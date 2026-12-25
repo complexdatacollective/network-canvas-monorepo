@@ -14,10 +14,10 @@ import {
 import {
   type EncryptedValue,
   type OutcomeOf,
-  readCachedOutcome,
   readEncryptedAttribute,
 } from '../interfaces/Anonymisation/decryptionScope';
 import {
+  outcomesIn,
   useDecryptedScope,
   useDecryptionScope,
 } from '../interfaces/Anonymisation/useDecryptionScope';
@@ -197,13 +197,7 @@ function useSorter(
   // than kept here, so the order stops reflecting it as soon as the key goes.
   const sort = useCallback(
     <T extends NcNode>(subset: T[]) =>
-      sortNodes(
-        subset,
-        rules,
-        variablesForType,
-        (value) => (scope ? readCachedOutcome(scope, value) : undefined),
-        locale,
-      ),
+      sortNodes(subset, rules, variablesForType, outcomesIn(scope), locale),
     [rules, variablesForType, scope, locale],
   );
   return { sort, settling: keyInForce && scope === undefined };

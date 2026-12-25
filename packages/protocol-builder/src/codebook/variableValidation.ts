@@ -22,7 +22,7 @@ import {
   validationRuleMessages,
 } from '@codaco/protocol-validation/messages';
 
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { unicodeModeRefusedPart } from './unicodeModeFault.ts';
 import {
   hasConflictingUse as roleMapHasConflictingUse,
@@ -1067,7 +1067,7 @@ export const crossClassPickErrors = ({
   values: UnknownRecord;
   initialValues: unknown;
   picks: readonly CrossClassPick[];
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   roleMap: VariableRoleMap;
   allVariables: UnknownRecord;
 }): Record<string, string> | undefined => {

@@ -10,6 +10,7 @@ import {
   type ContextualBinding,
   type DynamicValueRole,
   type DynamicValueSiteContext,
+  dynamicValueNameFor,
   interfaceTextValueContext,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
@@ -30,6 +31,8 @@ const NAME = testVariableId('name');
 const AGE = testVariableId('age');
 const EGO_NAME = testVariableId('ego-name');
 const NICKNAME = testId('dynamic/nickname');
+const ADULT = testId('dynamic/adult');
+const TODAY = testId('dynamic/today');
 
 const NODE_VARIABLES = {
   [NAME]: { name: 'Name', type: 'text' },
@@ -57,7 +60,15 @@ const sourceAtContext = (
         ? undefined
         : NODE_VARIABLES,
   dynamicAttributesFor: (role) =>
-    role === 'node' ? { [NICKNAME]: { name: 'Nickname' } } : undefined,
+    role === 'node'
+      ? {
+          [NICKNAME]: { name: 'Nickname', type: 'text' },
+          [ADULT]: { name: 'Adult', type: 'boolean' },
+        }
+      : undefined,
+  interviewDynamicAttributes: {
+    [TODAY]: { name: 'Interview date', type: 'datetime' },
+  },
 });
 
 const sourceAt = (
@@ -69,7 +80,6 @@ const sourceAt = (
     choices: dynamicValueChoices(context),
     entities: entitiesInContext(context),
     codebook: CODEBOOK,
-    readsDynamicAttributes: true,
   };
 };
 
@@ -83,12 +93,19 @@ const outline = (groups: ReturnType<typeof entityGroups>) =>
   }));
 
 describe('the groups of the Insert attribute menu', () => {
-  it('lists each entity’s attributes, dynamic attributes and functions, then the interview’s attributes and functions', () => {
+  it('lists each entity’s label, attributes, dynamic attributes and functions, then the interview’s dynamic attributes, attributes and functions', () => {
     expect(
       outline(
         entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
       ),
     ).toEqual([
+      {
+        id: 'node-label',
+        entity: 'Node',
+        label: undefined,
+        options: ['label'],
+        action: undefined,
+      },
       {
         id: 'node-attributes',
         entity: 'Node',
@@ -100,7 +117,7 @@ describe('the groups of the Insert attribute menu', () => {
         id: 'node-dynamic',
         entity: 'Node',
         label: 'Dynamic attributes',
-        options: ['label', 'Nickname'],
+        options: ['Adult', 'Nickname'],
         action: undefined,
       },
       {
@@ -110,26 +127,30 @@ describe('the groups of the Insert attribute menu', () => {
         options: [
           'Node number',
           'Find attribute (text to look for)',
-          'First letters (attribute, how many)',
-          'Initials (attribute)',
+          'First letters (text, how many)',
+          'Initials (text)',
         ],
         action: undefined,
       },
       {
         id: 'ego-attributes',
-        entity: 'Participant',
+        entity: 'Ego',
         label: 'Attributes',
         options: ['Name'],
         action: undefined,
       },
       {
         id: 'ego-functions',
-        entity: 'Participant',
+        entity: 'Ego',
         label: 'Functions',
-        options: [
-          'First letters (attribute, how many)',
-          'Initials (attribute)',
-        ],
+        options: ['First letters (text, how many)', 'Initials (text)'],
+        action: undefined,
+      },
+      {
+        id: 'interview-dynamic',
+        entity: 'Interview',
+        label: 'Dynamic attributes',
+        options: ['Interview date'],
         action: undefined,
       },
       {
@@ -143,25 +164,33 @@ describe('the groups of the Insert attribute menu', () => {
         id: 'interview-functions',
         entity: 'Interview',
         label: 'Functions',
-        options: ['Number of nodes (node type)', 'Today’s date'],
+        options: [
+          'Number of nodes (node type)',
+          'Add (value, value)',
+          'Subtract (subtract from, value to subtract)',
+          'Multiply (value, value)',
+          'Divide (value to divide, divide by)',
+          'Average (value, value)',
+          'Years since (date)',
+          'Today’s date',
+        ],
         action: undefined,
       },
     ]);
   });
 
-  it('lists a node’s label first among its dynamic attributes, saying what it is, and the node being placed as that node', () => {
-    const dynamicOf = (groups: ReturnType<typeof entityGroups>) =>
-      groups.find((group) => group.id === 'node-dynamic');
-    const dynamic = dynamicOf(
-      entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
-    );
-    expect(dynamic?.options[0]).toMatchObject({
-      label: 'label',
-      description: 'Text shown on the node',
+  it('lists a node’s label by itself before its attributes, saying what it is, and the node being placed as that node', () => {
+    const [first] = entityGroups(enIntl, sourceAt(), {
+      values: true,
+      functions: true,
+    });
+    expect(first).toMatchObject({
+      id: 'node-label',
+      options: [{ label: 'label', description: 'Text shown on the node' }],
     });
 
     const placing = sourceAt();
-    const placed = entityGroups(
+    const [placed] = entityGroups(
       enIntl,
       {
         ...placing,
@@ -171,7 +200,7 @@ describe('the groups of the Insert attribute menu', () => {
       },
       { values: true, functions: true },
     );
-    expect(dynamicOf(placed)?.options[0]?.description).toBe(
+    expect(placed?.options[0]?.description).toBe(
       'Text shown on the node being placed',
     );
   });
@@ -190,8 +219,7 @@ describe('the groups of the Insert attribute menu', () => {
       ],
     });
     expect(groups[0]).toMatchObject({
-      id: 'node-dynamic',
-      label: 'Dynamic attributes',
+      id: 'node-label',
       entity: { id: 'node', label: 'Node' },
       options: [
         {
@@ -204,7 +232,7 @@ describe('the groups of the Insert attribute menu', () => {
     // Nothing else of the node is offered: no attributes, no functions.
     expect(
       groups.filter((group) => group.entity?.id === 'node').map((g) => g.id),
-    ).toEqual(['node-dynamic']);
+    ).toEqual(['node-label']);
     // Without values (the rule editor) it is not listed.
     expect(
       entityGroups(enIntl, sourceAt(['ego']), {
@@ -230,7 +258,7 @@ describe('the groups of the Insert attribute menu', () => {
     expect(first?.entity?.color).toEqual(expect.stringMatching(/\S/));
   });
 
-  it('offers to create a dynamic attribute only where the codebook’s editors are given, on the entity’s type', () => {
+  it('offers to create a dynamic attribute only where the codebook’s editors are given, on the entity’s type or the interview', () => {
     const without = entityGroups(enIntl, sourceAt(), {
       values: true,
       functions: true,
@@ -250,40 +278,55 @@ describe('the groups of the Insert attribute menu', () => {
         'The new dynamic attribute is added to the Person node type.',
     });
     node?.action?.onAction();
-    expect(create).toHaveBeenCalledWith({
-      role: 'node',
-      entity: 'node',
-      type: PERSON,
-    });
+    expect(create).toHaveBeenCalledWith(
+      { entity: 'node', type: PERSON },
+      expect.any(Function),
+    );
+    const nameOf: unknown = create.mock.calls[0]?.[1];
+    expect(typeof nameOf === 'function' && nameOf(NICKNAME)).toBe(
+      dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'node',
+        id: NICKNAME,
+      }),
+    );
+
+    const interview = groups.find((group) => group.id === 'interview-dynamic');
+    expect(interview?.action?.description).toBe(
+      'The new dynamic attribute is added to the interview.',
+    );
+    interview?.action?.onAction();
+    expect(create).toHaveBeenLastCalledWith(
+      { entity: 'interview' },
+      expect.any(Function),
+    );
 
     // The participant has no dynamic attribute yet: its group is the row.
     const ego = groups.find((group) => group.id === 'ego-dynamic');
     expect(ego).toMatchObject({
       options: [],
       action: {
-        description: 'The new dynamic attribute is added to the participant.',
+        description: 'The new dynamic attribute is added to the ego.',
       },
     });
   });
 
-  it('offers no function to insert where the owner of the text cannot be written, except Today’s date', () => {
+  it('offers no function to insert where the owner of the text cannot be written', () => {
     const groups = entityGroups(enIntl, sourceAt(), {
       values: true,
       functions: false,
     });
     expect(groups.map((group) => group.id)).toEqual([
+      'node-label',
       'node-attributes',
       'node-dynamic',
       'ego-attributes',
+      'interview-dynamic',
       'interview-attributes',
-      'interview-functions',
-    ]);
-    expect(groups.at(-1)?.options.map((option) => option.value)).toEqual([
-      'now',
     ]);
   });
 
-  it('lists the functions alone for a rule, without Today’s date', () => {
+  it('lists the functions alone for a rule', () => {
     const groups = entityGroups(enIntl, sourceAt(), {
       values: false,
       functions: true,
@@ -293,26 +336,27 @@ describe('the groups of the Insert attribute menu', () => {
       'ego-functions',
       'interview-functions',
     ]);
-    expect(groups.at(-1)?.options.map((option) => option.label)).toEqual([
-      'Number of nodes (node type)',
-    ]);
+    expect(groups.at(-1)?.options.map((option) => option.label)).toContain(
+      'Today’s date',
+    );
   });
 
-  // Validation accepts First letters and Initials of an edge end's Label,
-  // and the interview reads them, so the menu offers them too.
-  it('offers the ends of an edge First letters and Initials of their label', () => {
+  // The Label is wording and never a parameter, and nothing else of an end
+  // of an edge can be read, so these functions would have nothing to read.
+  it('offers the ends of an edge their label, and neither First letters nor Initials', () => {
     const source = sourceAt(['edgeFrom', 'edgeTo']);
     const groups = entityGroups(enIntl, source, {
       values: true,
       functions: true,
     });
+    expect(groups.map((group) => group.id)).toEqual(
+      expect.arrayContaining(['edgeFrom-label', 'edgeTo-label']),
+    );
     expect(
       groups.find((group) => group.id === 'edgeFrom-functions')?.options,
     ).toEqual([
       expect.objectContaining({ label: 'Node number' }),
       expect.objectContaining({ label: 'Find attribute (text to look for)' }),
-      expect.objectContaining({ label: 'First letters (attribute, how many)' }),
-      expect.objectContaining({ label: 'Initials (attribute)' }),
     ]);
     expect(
       entityGroups(enIntl, source, {
@@ -320,7 +364,7 @@ describe('the groups of the Insert attribute menu', () => {
         functions: false,
         accepts: { type: 'text', role: 'edgeFrom', refusesEncrypted: false },
       }).flatMap((group) => group.options.map((option) => option.value)),
-    ).toEqual(['edgeFrom_label']);
+    ).toEqual([]);
   });
 });
 
@@ -335,7 +379,6 @@ const wordingSource = (
   choices: dynamicValueChoices(context),
   entities: entitiesInContext(context),
   codebook: CODEBOOK,
-  readsDynamicAttributes: true,
 });
 
 describe('the groups of the Insert attribute menu in built-in wording', () => {
@@ -367,8 +410,8 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
     expect(groups.map((group) => group.id)).toEqual([
       'contextual',
       'ego-attributes',
+      'interview-dynamic',
       'interview-attributes',
-      'interview-functions',
     ]);
     // The groups of the old menu for built-in wording are gone.
     expect(groups.map((group) => group.label)).not.toContain('Placeholders');
@@ -379,10 +422,13 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
 
   it('lists a Boolean contextual attribute, which only Logic can use', () => {
     const context: DynamicValueSiteContext = {
-      ...interfaceTextValueContext({
-        isYou: { value: 'personIsParticipant' },
-        name: { value: 'personName' },
-      }),
+      ...interfaceTextValueContext(
+        {
+          isYou: { value: 'personIsParticipant' },
+          name: { value: 'personName' },
+        },
+        CODEBOOK,
+      ),
     };
     const [contextual] = entityGroups(enIntl, wordingSource(context), {
       values: true,
@@ -392,7 +438,7 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
       (option) => option.label === 'The person is the participant',
     );
     expect(isYou?.unavailableReason).toBe(
-      'Use Logic to show different wording for each case',
+      'Use conditional text to show different words for each case',
     );
     expect(
       contextual?.options.find((option) => option.label === 'Person’s name')
@@ -401,15 +447,27 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
   });
 
   it('offers interface text its contextual attributes and the interview’s, and nothing of a stage', () => {
-    const context = interfaceTextValueContext({
-      max: { value: 'maximumCharacters' },
-    });
+    const context = interfaceTextValueContext(
+      { max: { value: 'maximumCharacters' } },
+      {
+        ...CODEBOOK,
+        interview: {
+          dynamicAttributes: {
+            [TODAY]: {
+              name: 'Interview date',
+              type: 'datetime',
+              value: { date: '2026-01-31' },
+            },
+          },
+        },
+      },
+    );
     expect(
       entityGroups(enIntl, wordingSource(context), {
         values: true,
         functions: false,
       }).map((group) => group.id),
-    ).toEqual(['contextual', 'interview-attributes', 'interview-functions']);
+    ).toEqual(['contextual', 'interview-dynamic', 'interview-attributes']);
   });
 });
 
@@ -427,6 +485,12 @@ describe('the values that a parameter of a function can read', () => {
       'Age',
       'Node number',
       'Number of nodes (node type)',
+      'Add (value, value)',
+      'Subtract (subtract from, value to subtract)',
+      'Multiply (value, value)',
+      'Divide (value to divide, divide by)',
+      'Average (value, value)',
+      'Years since (date)',
     ]);
     expect(groups.some((group) => group.action !== undefined)).toBe(false);
   });
@@ -437,24 +501,35 @@ describe('the values that a parameter of a function can read', () => {
       functions: true,
       accepts: { type: 'text', role: 'ego', refusesEncrypted: false },
     });
-    expect(groups.every((group) => group.entity?.label === 'Participant')).toBe(
-      true,
-    );
+    expect(groups.every((group) => group.entity?.label === 'Ego')).toBe(true);
     expect(listed(groups)).toContain('Name');
   });
 
-  it('leave out labels and dynamic attributes where they cannot be read, as in a rule', () => {
-    const groups = entityGroups(
-      enIntl,
-      { ...sourceAt(), readsDynamicAttributes: false },
-      {
+  it.each(['text', 'number', 'datetime'] as const)(
+    'never include a label, for a parameter of type %s',
+    (type) => {
+      const groups = entityGroups(enIntl, sourceAt(), {
         values: true,
-        functions: false,
-        accepts: { type: 'text', refusesEncrypted: false },
-      },
-    );
-    expect(listed(groups)).not.toContain('label');
-    expect(listed(groups)).not.toContain('Nickname');
+        functions: true,
+        accepts: { type, refusesEncrypted: false },
+      });
+      expect(groups.length).toBeGreaterThan(0);
+      expect(listed(groups)).not.toContain('label');
+    },
+  );
+
+  it('include the dynamic attributes of the type that it accepts', () => {
+    const of = (type: 'text' | 'datetime') =>
+      listed(
+        entityGroups(enIntl, sourceAt(), {
+          values: true,
+          functions: false,
+          accepts: { type, refusesEncrypted: false },
+        }),
+      );
+    expect(of('text')).toContain('Nickname');
+    expect(of('text')).not.toContain('Adult');
+    expect(of('datetime')).toEqual(['Interview date']);
   });
 });
 

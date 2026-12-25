@@ -219,6 +219,28 @@ This is also what allows the host to mount `Shell` once but render
 different stages without re-creating the Redux store: only the
 `currentStep` prop changes between renders.
 
+### When skip logic is read
+
+Skip logic is read when the participant is about to reach a stage, and not
+again while they are on it, so a stage can change an answer that its own skip
+logic uses. The same is true of a stage that is passed because it has nothing to
+ask. Next, Back and the stages menu read the route when they are pressed. A step
+that the host changes while the interview is open, and the first stage when the
+interview starts, are checked once: if the stage is off the route, the
+participant is moved on without seeing it, and `onStepChange` reports the step
+that they reach. An interview that opens again at a later step stays at that
+step.
+
+Today's date is read at the same moments. In a finished interview it is the
+date on which the interview finished.
+
+`getLastAvailableAuthoredStageIndex(protocol, network, today)`, and
+`buildStageAvailabilityMap(protocol, network, today)` from
+`@codaco/interview/stage-availability`, give a host the same route for an
+interview that it has stored. `interviewDate(finishTime)`, which both entry
+points export, gives `today`: pass the interview's finish time, or `null` for
+one that has not finished.
+
 ### Shell props
 
 | Prop                            | Type                                                                  | Required | Notes                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -240,6 +262,8 @@ different stages without re-creating the Redux store: only the
 | `statedLocale`                  | `string`                                                              | no       | A language the host states on the participant's behalf, as a `LanguageChooser` stage would. Each time it changes it replaces the participant's preference in place, keeping the step, the prompt and unsaved input. A language the protocol does not declare is ignored. Architect's preview passes its toolbar's choice once a preference is held, which `requestedLocales` cannot override. |
 | `onLocalePreferenceChange`      | `(locale: string) => void`                                            | no       | Told the preference the interview now holds whenever it changes: chosen on a `LanguageChooser` stage, stated through `statedLocale`, or restored from the tab's `sessionStorage`. For a host whose own controls follow the interview's language, as Architect's preview toolbar does. The language is not interview data: do not store it with the session or export it.                      |
 | `flags`                         | `{ isE2E?, isDevelopment? }`                                          | no       | `isE2E: true` exposes `window.__interviewStore` for Playwright fixtures. `isDevelopment: true` enables redux-logger.                                                                                                                                                                                                                                                                          |
+| `initialStageOverrideIndex`     | `number`                                                              | no       | Show this stage when the interview opens even if its skip logic would pass it, or it has nothing to ask. Needed only for the first stage, and for a step that is not the `storedStep`: an interview that opens at a later step otherwise stays there.                                                                                                                                         |
+| `storedStep`                    | `number`                                                              | no       | The step that the host has stored, for a host whose opening step can differ from it, as when an address names the step. An interview that opens at the later step that is stored stays there; one that opens at another step is checked against skip logic first. Default: `currentStep`.                                                                                                     |
 
 The package replaces a previous `onError` callback with internal `posthog.captureException` calls; render errors and asset-load failures are reported via the resolved analytics client (or suppressed when `disableAnalytics` is `true`). The host does not need to wire its own error sink.
 

@@ -1,164 +1,233 @@
 import {
-  codebookTextOf,
-  definitionKeysIn,
-  dynamicAttributeValueNames,
-  dynamicValueReferencesIn,
-  LABEL_DEFINITION_KEY,
-  type LocalizedString,
+  type Codebook,
+  collectDynamicAttributeReferences,
+  definitionOwnersOf,
+  type DefinitionOwner,
+  type DefinitionRead,
+  definitionReads,
+  type DefinitionRef,
+  labelRef,
+  ownerDefinitionOf,
+  ownerPath,
   parseDynamicValueName,
+  storedDefinition,
+  valueNamesIn,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
 
 import { memoizeByProtocol } from './memoizeByProtocol.ts';
 
-type EntityDefinition = Readonly<Record<string, unknown>>;
+/**
+ * One place that reads a dynamic attribute directly:
+ * - `stage`, a stage: its text, a condition, a function, its skip logic, or a
+ *   filter of its own, of a side panel or of a preset;
+ * - `interfaceText`, the interface text of the protocol, which belongs to no
+ *   stage;
+ * - `label`, the Label of the node type `type`, whose name is `name`;
+ * - `dynamicAttribute`, another dynamic attribute, of any owner.
+ *
+ * What a condition or a function of a codebook owner reads is read by the
+ * dynamic attributes and the Label that use it.
+ */
+export type DynamicAttributeUse =
+  | Readonly<{ kind: 'stage'; id: string; label: string }>
+  | Readonly<{ kind: 'interfaceText' }>
+  | Readonly<{ kind: 'label'; type: string; name: string }>
+  | Readonly<{
+      kind: 'dynamicAttribute';
+      owner: DefinitionOwner;
+      id: string;
+      name: string;
+    }>;
 
-export const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
-  isRecord(value) ? value : {};
+/** A definition of the codebook that reads something: a Label or a dynamic attribute. */
+export type DefinitionUse = Extract<
+  DynamicAttributeUse,
+  { kind: 'label' | 'dynamicAttribute' }
+>;
 
-/** The dynamic attribute `id` of an entity type, as it is stored. */
-export const dynamicAttributeOf = (
-  entityDefinition: EntityDefinition,
-  id: string,
-):
-  | Readonly<{ name: string; description?: string; text: LocalizedString }>
-  | undefined => {
-  // A node type's Label is stored as its `label`, and has no name of its
-  // own to edit.
-  if (id === LABEL_DEFINITION_KEY) {
-    return { name: '', text: codebookTextOf(entityDefinition.label) };
-  }
-  const stored = recordOf(entityDefinition.dynamicAttributes)[id];
-  if (!isRecord(stored)) return undefined;
-  return {
-    name: typeof stored.name === 'string' ? stored.name : '',
-    ...(typeof stored.description === 'string' && {
-      description: stored.description,
-    }),
-    text: isRecord(stored.text)
-      ? Object.fromEntries(
-          Object.entries(stored.text).filter(
-            (entry): entry is [string, string] => typeof entry[1] === 'string',
-          ),
-        )
-      : {},
-  };
-};
+/** The part of a protocol that can read a dynamic attribute. */
+type UsesProtocol = Readonly<{
+  codebook: Readonly<Codebook>;
+  stages: readonly Readonly<{ id: string; label: string }>[];
+  interfaceText?: unknown;
+}>;
 
-/** The dynamic attributes of the entity type, by name. */
-export const dynamicAttributesOf = (draft: EntityDefinition) =>
-  Object.keys(recordOf(draft.dynamicAttributes))
-    .flatMap((id) => {
-      const dynamicAttribute = dynamicAttributeOf(draft, id);
-      return dynamicAttribute === undefined
-        ? []
-        : [{ id, ...dynamicAttribute }];
-    })
-    .toSorted((first, second) => first.name.localeCompare(second.name));
-
-/** Whether `names` include the dynamic attribute `id`, by any role. */
-const namesDynamicAttribute = (names: readonly string[], id: string) =>
-  names.some((name) => {
-    const parsed = parseDynamicValueName(name);
-    return parsed?.kind === 'dynamicAttribute' && parsed.id === id;
+/** The definitions of the codebook that are places of their own. */
+const definitionPlaces = (
+  codebook: Readonly<Codebook>,
+): Readonly<{ ref: DefinitionRef; use: DefinitionUse }>[] =>
+  definitionOwnersOf(codebook).flatMap((owner) => {
+    const definition = ownerDefinitionOf(codebook, owner);
+    const dynamicAttributes = Object.entries(
+      definition?.dynamicAttributes ?? {},
+    ).map(([id, { name }]) => ({
+      ref: { owner, kind: 'dynamicAttribute', id } as const,
+      use: { kind: 'dynamicAttribute', owner, id, name } as const,
+    }));
+    if (owner.entity !== 'node') return dynamicAttributes;
+    const { type } = owner;
+    const use = { kind: 'label', type, name: definition?.name ?? '' } as const;
+    return [{ ref: labelRef(type), use }, ...dynamicAttributes];
   });
 
 /**
- * The value names in every string of a stage: the names that its text
- * shows (`dynamicValueReferencesIn`), and a string that is itself a name,
- * such as the value that a stage's use of a function reads. Names are
- * parsed rather than searched for, because a name writes an id with
- * underscores for its hyphens.
+ * What a definition reads directly, or through the conditions and functions of
+ * its owner, but not through another dynamic attribute.
  */
-const valueNamesIn = (value: unknown): string[] => {
-  if (typeof value === 'string') {
-    return [
-      value,
-      ...(value.includes('{')
-        ? dynamicValueReferencesIn(value).map(({ name }) => name)
-        : []),
-    ];
+const ownReadsOf = (
+  codebook: Readonly<Codebook>,
+  definition: DefinitionRef,
+): readonly DefinitionRead[] => {
+  const functions = new Set<string>();
+  const reads = [...definitionReads(codebook, definition)];
+  // The list grows as it is read: each function adds what it reads.
+  for (const read of reads) {
+    if (read.kind !== 'definition') continue;
+    const { ref } = read;
+    if (ref.kind === 'function' && !functions.has(ref.id)) {
+      functions.add(ref.id);
+      reads.push(...definitionReads(codebook, ref));
+    }
   }
-  if (Array.isArray(value)) return value.flatMap(valueNamesIn);
-  return isRecord(value) ? Object.values(value).flatMap(valueNamesIn) : [];
+  return reads;
+};
+
+/** The ids of the dynamic attributes among what a definition reads itself. */
+const dynamicAttributesReadBy = (
+  codebook: Readonly<Codebook>,
+  definition: DefinitionRef,
+): ReadonlySet<string> =>
+  new Set(
+    ownReadsOf(codebook, definition).flatMap((read) =>
+      read.kind === 'definition' && read.ref.kind === 'dynamicAttribute'
+        ? [read.ref.id]
+        : [],
+    ),
+  );
+
+type CodebookPath = readonly (string | number)[];
+
+/**
+ * Where a definition is written, and everything that it uses, from the
+ * codebook. A condition is one of them even where its rules read no value,
+ * such as a rule that only asks whether there is a node of a type.
+ */
+const pathsUsedBy = (
+  codebook: Readonly<Codebook>,
+  definition: DefinitionRef,
+): readonly CodebookPath[] => {
+  const [stored, path] = storedDefinition(codebook, definition);
+  return [
+    path,
+    ...valueNamesIn(stored).flatMap((name) => {
+      const parsed = parseDynamicValueName(name);
+      return parsed?.kind === 'condition'
+        ? [[...ownerPath(definition.owner), 'conditions', parsed.conditionId]]
+        : [];
+    }),
+    ...ownReadsOf(codebook, definition).map((read) => read.path),
+  ];
 };
 
 /**
- * Where text shows the dynamic attribute `id`: the stages whose text names
- * it (by any role: its id is unique in the protocol), the entity type's
- * Label, and its other dynamic attributes, as the type is being edited.
- * The uses of functions that read it, directly or through other functions,
- * are counted with the text that shows them (`definitionKeysIn`).
+ * The part of an owner that `path` (from the codebook) is in, as a key: its
+ * Label, or one of its dynamic attributes, conditions or functions.
  */
-export const placesShowing = (
-  draft: EntityDefinition,
-  self: 'node' | 'edge' | 'ego',
-  stages: readonly Readonly<{ id: string; label: string }>[],
-  id: string,
-): Readonly<{
-  stages: readonly Readonly<{ id: string; label: string }>[];
-  label: boolean;
-  dynamicAttributes: readonly string[];
-}> => {
-  const owner = { self, functions: draft.functions };
-  const shows = (definition: unknown) =>
-    definitionKeysIn(dynamicAttributeValueNames(definition), owner).includes(
-      id,
-    );
-  return {
-    stages: stages.filter((stage) =>
-      namesDynamicAttribute(valueNamesIn(stage), id),
-    ),
-    label: Object.hasOwn(draft, LABEL_DEFINITION_KEY) && shows(draft.label),
-    dynamicAttributes: dynamicAttributesOf(draft).flatMap((other) =>
-      other.id !== id && shows(other.text) ? [other.name] : [],
-    ),
+const partKey = (path: CodebookPath): string => {
+  const inOwner = path[0] === 'node' || path[0] === 'edge' ? 2 : 1;
+  return JSON.stringify(
+    path.slice(0, inOwner + (path[inOwner] === 'label' ? 1 : 2)),
+  );
+};
+
+/** The definitions that use each part of the codebook's owners, by `partKey`. */
+const usesByPart = new WeakMap<
+  Readonly<Codebook>,
+  ReadonlyMap<string, ReadonlySet<DefinitionUse>>
+>();
+
+const usesByPartOf = (codebook: Readonly<Codebook>) => {
+  const known = usesByPart.get(codebook);
+  if (known !== undefined) return known;
+  const uses = new Map<string, Set<DefinitionUse>>();
+  for (const { ref, use } of definitionPlaces(codebook)) {
+    for (const path of pathsUsedBy(codebook, ref)) {
+      const key = partKey(path);
+      uses.set(key, (uses.get(key) ?? new Set()).add(use));
+    }
+  }
+  usesByPart.set(codebook, uses);
+  return uses;
+};
+
+/**
+ * The Labels and dynamic attributes that something at `path` (from the
+ * codebook) belongs to: the definition that it is written in, or every one
+ * that uses the condition or the function that it is written in. None for a
+ * path anywhere else in the codebook.
+ */
+export const definitionsUsing = (
+  codebook: Readonly<Codebook>,
+  path: CodebookPath,
+): readonly DefinitionUse[] => [
+  ...(usesByPartOf(codebook).get(partKey(path)) ?? []),
+];
+
+/**
+ * Every dynamic attribute that something reads, by id, with the places that
+ * read it (`DynamicAttributeUse`): stages first, in their order, then the
+ * interface text, then the codebook. A rule that only tests whether it has an
+ * answer reads it too. A dynamic attribute that is not listed can be deleted.
+ *
+ * An editor gives the codebook with its draft in place, so that a use that was
+ * just removed does not count.
+ */
+export const dynamicAttributeUses = (
+  protocol: UsesProtocol,
+): ReadonlyMap<string, readonly DynamicAttributeUse[]> => {
+  const { codebook, stages } = protocol;
+  const uses = new Map<string, Map<string, DynamicAttributeUse>>();
+  const add = (id: string, place: string, use: DynamicAttributeUse) => {
+    const places = uses.get(id) ?? new Map<string, DynamicAttributeUse>();
+    places.set(place, use);
+    uses.set(id, places);
   };
+  const references = collectDynamicAttributeReferences(protocol);
+  for (const { dynamicAttributeId, path } of references) {
+    const [part, index] = path;
+    const stage =
+      part === 'stages' && typeof index === 'number'
+        ? stages[index]
+        : undefined;
+    if (stage !== undefined) {
+      const { id, label } = stage;
+      add(dynamicAttributeId, `stage ${id}`, { kind: 'stage', id, label });
+    }
+  }
+  for (const { dynamicAttributeId, path } of references) {
+    if (path[0] === 'interfaceText') {
+      add(dynamicAttributeId, 'interfaceText', { kind: 'interfaceText' });
+    }
+  }
+  for (const { ref, use } of definitionPlaces(codebook)) {
+    for (const id of dynamicAttributesReadBy(codebook, ref)) {
+      // One that reads itself, which the schema refuses, can be deleted.
+      if (use.kind === 'dynamicAttribute' && use.id === id) continue;
+      add(id, JSON.stringify(ref), use);
+    }
+  }
+  return new Map([...uses].map(([id, places]) => [id, [...places.values()]]));
 };
 
-type DynamicAttributeUse = Readonly<{
-  id: string;
-  name: string;
-  places: ReturnType<typeof placesShowing>;
-  /** Whether anything shows it. */
-  inUse: boolean;
-}>;
+/** `dynamicAttributeUses` of a whole protocol, worked out once for each. */
+export const dynamicAttributeUsesOf = memoizeByProtocol(dynamicAttributeUses);
 
-/**
- * Every dynamic attribute of the codebook except the node types' Labels, by
- * id, with the places that show it. The same places refuse its deletion in
- * the editor of its type.
- */
-export const dynamicAttributeUsesOf = memoizeByProtocol(
-  (protocol): ReadonlyMap<string, DynamicAttributeUse> => {
-    const { codebook, stages } = protocol;
-    const owners = [
-      ...(codebook.ego ? [['ego', codebook.ego] as const] : []),
-      ...Object.values(codebook.node ?? {}).map(
-        (definition) => ['node', definition] as const,
-      ),
-      ...Object.values(codebook.edge ?? {}).map(
-        (definition) => ['edge', definition] as const,
-      ),
-    ];
-    return new Map(
-      owners.flatMap(([entity, definition]) =>
-        dynamicAttributesOf(definition).map(({ id, name }) => {
-          const places = placesShowing(definition, entity, stages, id);
-          return [
-            id,
-            {
-              id,
-              name,
-              places,
-              inUse:
-                places.label ||
-                places.stages.length > 0 ||
-                places.dynamicAttributes.length > 0,
-            },
-          ] as const;
-        }),
-      ),
-    );
-  },
-);
+/** The id and the name of every dynamic attribute of the codebook. */
+export const dynamicAttributeNames = (
+  codebook: Codebook,
+): readonly Readonly<{ id: string; name: string }>[] =>
+  definitionOwnersOf(codebook).flatMap((owner) =>
+    Object.entries(
+      ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
+    ).map(([id, { name }]) => ({ id, name })),
+  );

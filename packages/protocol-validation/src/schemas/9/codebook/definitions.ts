@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CodebookNameSchema } from '@codaco/shared-consts';
+import { CodebookNameSchema, readOwnProperty } from '@codaco/shared-consts';
 
 import { assetReference } from '../asset-reference.ts';
 import {
@@ -10,10 +10,7 @@ import {
   type NodeColorReference,
 } from '../color-reference.ts';
 import { ConditionsSchema } from '../conditions.ts';
-import {
-  CodebookDynamicAttributesSchema,
-  CodebookTextSchema,
-} from '../dynamic-attributes.ts';
+import { CodebookDynamicAttributesSchema } from '../dynamic-attributes.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { FunctionsSchema } from '../functions.ts';
@@ -23,6 +20,7 @@ import {
   EgoVariablesSchema,
   VariablesSchema,
 } from '../variables/index.ts';
+import { LabelSchema } from './label.ts';
 
 export type NodeColor = NodeColorReference;
 
@@ -67,14 +65,8 @@ export function resolveNodeShapeReference(
   const id = getCustomShapeId(reference);
   // Own entries only: an id such as `constructor` must not reach the
   // prototype.
-  const custom =
-    customShapes && Object.hasOwn(customShapes, id)
-      ? customShapes[id]
-      : undefined;
-  const svg =
-    custom && Object.hasOwn(shapeSvgs, custom.asset)
-      ? shapeSvgs[custom.asset]
-      : undefined;
+  const custom = readOwnProperty(customShapes, id);
+  const svg = readOwnProperty(shapeSvgs, custom?.asset);
   return typeof svg === 'string' ? { svg } : 'circle';
 }
 
@@ -159,17 +151,14 @@ const ShapeSchema = z.strictObject({
 });
 
 /**
- * An entity type's dynamic attributes, and what their text (and a node
- * type's own Label) reads besides its attributes, by id: the conditions that
- * its inline logic chooses a version by (see `conditions.ts`) and the uses
- * of functions that it shows or compares (see `functions.ts`). Each is about
- * the entity itself, named by its role (`node`, `edge`, `ego`).
+ * The dynamic attributes of an owner (an entity type, the participant or the
+ * interview), and what they, and a node type's own Label, name, by id: the
+ * conditions that choose between cases of a value or versions of the Label
+ * (see `conditions.ts`), and the uses of functions that they read (see
+ * `functions.ts`). Those of an entity type are about the entity itself, named
+ * by its role (`node`, `edge`, `ego`).
  */
-const entityDefinitions = {
-  /**
-   * The entity type's dynamic attributes other than a Label, by id: each a
-   * name and one line of text (see `dynamic-attributes.ts`).
-   */
+const ownDefinitions = {
   dynamicAttributes: CodebookDynamicAttributesSchema.optional(),
   conditions: ConditionsSchema.optional(),
   functions: FunctionsSchema.optional(),
@@ -183,14 +172,13 @@ const NodeDefinitionSchema = z.strictObject({
   customShapes: CustomShapesSchema.optional(),
   shape: ShapeSchema,
   /**
-   * The Label: the built-in dynamic attribute that labels each node of this
-   * type, wherever the interview shows it, as the node type's own text.
-   * Written with the starting Label when the type is created
-   * (`withDefaultNodeLabel`, see `default-node-label.ts`), and never
-   * removed.
+   * The Label: the translatable string that labels each node of this type,
+   * wherever one is shown during the interview (see `label.ts`). Written
+   * with the starting Label when the type is created (`withDefaultNodeLabel`,
+   * see `default-node-label.ts`), and never removed.
    */
-  label: CodebookTextSchema,
-  ...entityDefinitions,
+  label: LabelSchema,
+  ...ownDefinitions,
   /**
    * Names that a roster file of this node type may use for a layout, each
    * with the id of the layout it names, read before the layouts' own names.
@@ -249,7 +237,7 @@ const EdgeDefinitionSchema = z.strictObject({
   name: CodebookNameSchema,
   color: EdgeColorReferenceSchema.optional(),
   variables: EdgeVariablesSchema.optional(),
-  ...entityDefinitions,
+  ...ownDefinitions,
   // Stored only when true: an undirected type carries no `directed` key.
   directed: z.literal(true).optional(),
   // Absent means any two nodes may connect.
@@ -261,11 +249,19 @@ export type EdgeDefinition = z.infer<typeof EdgeDefinitionSchema>;
 
 const EgoDefinitionSchema = z.strictObject({
   variables: EgoVariablesSchema.optional(),
-  ...entityDefinitions,
+  ...ownDefinitions,
 });
 
 export { EgoDefinitionSchema };
 export type EgoDefinition = z.infer<typeof EgoDefinitionSchema>;
+
+/**
+ * The interview's own dynamic attributes: values that belong to no one in it,
+ * such as how many nodes there are. The interview is not an entity: it has no
+ * attributes that a participant answers.
+ */
+export const InterviewDefinitionSchema = z.strictObject(ownDefinitions);
+export type InterviewDefinition = z.infer<typeof InterviewDefinitionSchema>;
 
 export const EntityDefinition = z.union([
   NodeDefinitionSchema,

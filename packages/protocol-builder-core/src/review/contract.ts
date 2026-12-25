@@ -63,6 +63,9 @@ export const FINDING_CATEGORIES = [
 
 export type FindingCategory = (typeof FINDING_CATEGORIES)[number];
 
+/** The parts of the codebook that a problem can be in. */
+export const CODEBOOK_ENTITIES = ['node', 'edge', 'ego', 'interview'] as const;
+
 /**
  * One edit to the protocol. A fix is a list of these, applied in order.
  *
@@ -123,10 +126,11 @@ export const FindingSchema = z.strictObject({
   /**
    * Where the problem is. A stage's id when it is about one stage; a codebook
    * entity (and its type id, for a node or edge type) when it is about the
-   * data model; all null when it is about the protocol as a whole.
+   * data model, where `interview` is the dynamic attributes of the interview;
+   * all null when it is about the protocol as a whole.
    */
   stageId: z.string().nullable(),
-  codebookEntity: z.enum(['node', 'edge', 'ego']).nullable(),
+  codebookEntity: z.enum(CODEBOOK_ENTITIES).nullable(),
   codebookTypeId: z.string().nullable(),
   fix: FindingFixSchema,
 });

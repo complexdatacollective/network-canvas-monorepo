@@ -65,7 +65,9 @@ async function fetchExportInputs(
  * its nodes as they were labelled before schema 9, from the codebook alone.
  * GraphML labels each node of a current protocol with its type's Label, in
  * the protocol's default language, so a current protocol hands over its
- * languages. Its stages say which node types have each layout.
+ * languages. The values of its dynamic attributes are worked out from the whole
+ * codebook that it hands over. Its stages say which node types have each
+ * layout.
  */
 function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
   if (protocol.schemaVersion === 8) return schema8ExportInput(protocol);

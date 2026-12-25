@@ -3,24 +3,25 @@ import type { Locator, Page } from '@playwright/test';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
-  optionCaseKey,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
 import { expect, test } from '../fixtures/architect-test.js';
 import {
   EGO_FIRST_NAME_ID,
-  EGO_MOOD_ID,
   FORM_FIELD_IDS,
-  MOOD_OPTION_IDS,
   protocolWithCensus,
   protocolWithCustomLabel,
   protocolWithFormLogic,
   protocolWithSpanishForm,
 } from '../fixtures/piped-text-protocol.js';
-import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
-import { chooseAttribute } from '../pageobjects/editor-sections/variables.js';
+import {
+  finishRule,
+  ruleDialog,
+  selectAttribute,
+  selectOperator,
+} from '../pageobjects/editor-sections/rule-builder.js';
 import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -196,7 +197,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveCount(0);
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
-    await chooseFromInsertMenu(text, /^Form Field/);
+    await chooseFromInsertMenu(text, /^Form field/);
     // Only the form's own fields, by their attributes, in the list that opens
     // with the settings of the new field.
     const settings = text.getByRole('group', { name: 'Field settings' });
@@ -312,7 +313,7 @@ test.describe('the translation table, for text that differs between languages', 
     });
   }
 
-  test("copies one language's text of a form into another, with its fields and logic blocks", async ({
+  test("copies one language's text of a form into another, with its fields and conditional sections", async ({
     architectPage: page,
     seed,
   }) => {
@@ -340,7 +341,7 @@ test.describe('the translation table, for text that differs between languages', 
     await expect(spanish).toBeFocused();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('ControlOrMeta+v');
-    await expect(spanish.locator('[data-logic-block]')).toHaveCount(1);
+    await expect(spanish.locator('[data-conditional-section]')).toHaveCount(1);
     await expect(spanish.locator('[data-field-id]')).toHaveCount(3);
     await translationTable(page)
       .getByRole('button', { name: 'Save', exact: true })
@@ -415,7 +416,7 @@ test.describe('the translation table, for text that differs between languages', 
     );
   });
 
-  test("creates the rules of a logic block in a form's text, which the stage has once the table is saved", async ({
+  test("creates the rules of a conditional section in a form's text, which the stage has once the table is saved", async ({
     architectPage: page,
     seed,
   }) => {
@@ -441,32 +442,31 @@ test.describe('the translation table, for text that differs between languages', 
     });
     const attributes = new TextAttributes(page);
 
-    // A logic block whose rules are written here.
-    await chooseFromInsertMenu(text, /^Logic block/);
-    const block = page.getByRole('group', {
-      name: 'Logic block settings',
+    // A conditional section whose rules are written here.
+    await chooseFromInsertMenu(text, /^Conditional section/);
+    const block = editor.locator('[data-conditional-section-view]');
+    const settings = block.getByRole('group', {
+      name: 'Conditional section settings',
       exact: true,
     });
-    await expect(block).toBeVisible();
-    await attributes.chooseLogic(block, 'If … else');
-    await block.getByRole('button', { name: 'Add new rule' }).click();
-    const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
+    await expect(settings).toBeVisible();
+    await attributes.chooseWhatCasesDependOn(settings, 'Rules');
+    await block.getByRole('button', { name: 'Add a rule' }).click();
+    const rule = ruleDialog(page);
     await expect(rule).toBeVisible();
-    await expectDrawnOver(rule, block);
-    await rule.getByRole('radio', { name: /^Participant/ }).click();
-    await chooseAttribute(
-      rule.locator('[data-field-name="options.attribute"]'),
-      'first_name',
+    // By its element, as roles behind an open dialog are not exposed.
+    await expectDrawnOver(
+      rule,
+      page.locator('[data-conditional-section-view]'),
     );
-    await rule
-      .getByRole('combobox', { name: 'Operator' })
-      .selectOption({ label: 'is exactly' });
+    await rule.getByRole('radio', { name: /^Ego - / }).click();
+    await selectAttribute(rule, 'first_name');
+    await selectOperator(rule, 'is exactly');
     await rule.getByRole('textbox', { name: 'Attribute value' }).fill('Sam');
-    await rule.getByRole('button', { name: 'Finish and Close' }).click();
-    await rule.waitFor({ state: 'detached' });
-    await expect(block.getByRole('button', { name: /^Edit rule/ })).toHaveCount(
-      1,
-    );
+    await finishRule(rule);
+    await expect(
+      block.getByRole('button', { name: 'first_name is Sam', exact: true }),
+    ).toBeVisible();
 
     await translationTable(page)
       .getByRole('button', { name: 'Save', exact: true })
@@ -486,7 +486,7 @@ test.describe('the translation table, for text that differs between languages', 
     );
     const [conditionId] = Object.keys(stage.conditions ?? {});
     expect(conditionId).toBeDefined();
-    // The text's logic block tests the new rules.
+    // The cases of the section depend on the new rules.
     expect(names).toContainEqual({ kind: 'condition', conditionId });
     expect(stage.conditions?.[conditionId ?? '']).toMatchObject({
       rules: [
@@ -500,51 +500,39 @@ test.describe('the translation table, for text that differs between languages', 
 });
 
 test.describe('the translation table, for the codebook', () => {
-  const PARTICIPANT = /^Codebook · Participant$/;
-  const MOOD_WORDING = 'Dynamic attribute › Mood wording';
-  const SPANISH_CELL = `Codebook · Participant ${MOOD_WORDING} Spanish`;
+  const EGO = /^Codebook · Ego$/;
+  const CHEERFUL = 'Dynamic attribute › Mood wording › Option 1 label';
+  const SPANISH_CELL = `Codebook · Ego ${CHEERFUL} Spanish`;
 
-  test("has one row for a dynamic attribute, whose translation starts from the source language's logic", async ({
+  test('has a row for the label of each option of a dynamic attribute, and none for the attribute itself', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithSpanishForm());
     const opened = await openTable(page);
-    const rows = stageRows(opened, PARTICIPANT);
-    const wording = row(rows, MOOD_WORDING);
-    await expect(wording).toHaveCount(1);
+    const rows = stageRows(opened, EGO);
+    await expect(
+      rows.getByRole('rowheader', { name: /^Dynamic attribute/ }),
+    ).toHaveText([
+      /Mood wording › Option 1 label/,
+      /Mood wording › Option 2 label/,
+      /Mood wording › Option 3 label/,
+    ]);
+    const cheerful = row(rows, CHEERFUL);
+    await expect(cheerful.getByRole('cell').first()).toContainText('cheerful');
 
-    // The English cell is drawn as text with inline logic: a version for
-    // each answer of the mood.
-    const english = wording.getByRole('cell').first();
-    await expect(english).toContainText(/each answer: mood/);
-    await expect(english).toContainText(/Happy\s*happy/);
-    // Spanish has no wording yet, but already has the English logic, with
-    // each version marked as waiting for its translation.
-    const spanish = wording.getByRole('cell').nth(1);
-    await expect(spanish).toContainText(
-      /each answer: mood\s*If not known\s*Not translated yet\.\s*Happy\s*Not translated yet\.\s*Sad\s*Not translated yet\.\s*Calm\s*Not translated yet\.\s*Any other answer\s*Not translated yet\./,
-    );
+    // Escape leaves the cell that is being edited, and not the table.
+    await opened.getByRole('button', { name: SPANISH_CELL }).click();
+    const cellText = opened.getByRole('textbox', { name: SPANISH_CELL });
+    await expect(cellText).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(cellText).toBeHidden();
+    await expect(opened).toBeVisible();
 
-    // Translated version by version.
     await opened.getByRole('button', { name: SPANISH_CELL }).click();
     const box = opened.getByRole('textbox', { name: SPANISH_CELL });
     await expect(box).toBeFocused();
-    await box.getByRole('button', { name: /each answer/ }).click();
-    const logic = new TextAttributes(page).logicPopover();
-    await expect(logic).toBeVisible();
-    for (const [version, text] of [
-      ['Happy', 'contento'],
-      ['Sad', 'triste'],
-      ['Calm', 'tranquilo'],
-      ['If not known', 'bien'],
-      ['Any other answer', 'bien'],
-    ] as const) {
-      await logic.getByRole('textbox', { name: `Show: ${version}` }).click();
-      await page.keyboard.type(text);
-    }
-    await page.keyboard.press('Escape');
-    await expect(logic).toBeHidden();
+    await page.keyboard.type('alegre');
     await translationTable(page)
       .getByRole('button', { name: 'Save', exact: true })
       .click();
@@ -552,26 +540,18 @@ test.describe('the translation table, for the codebook', () => {
 
     const saved = await readProtocolJson(page, (protocol) =>
       JSON.stringify(protocol.codebook.ego?.dynamicAttributes).includes(
-        'contento',
+        'alegre',
       ),
     );
     const [attribute] = Object.values(
       saved.codebook.ego?.dynamicAttributes ?? {},
     );
-    const translated = attribute?.text.es ?? '';
-    // The same logic as the English text: a select on the mood.
-    const [choice] = switchesIn(translated);
-    expect(choice?.argument).toBe(
-      dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'ego',
-        variableId: EGO_MOOD_ID,
-      }),
-    );
-    expect(choice?.keys).toEqual(switchesIn(attribute?.text.en ?? '')[0]?.keys);
-    expect(translated).toContain(
-      `${optionCaseKey(MOOD_OPTION_IDS.happy)} {contento}`,
-    );
+    if (attribute?.type !== 'categorical') throw new Error('not categorical');
+    expect(attribute.options.map(({ label }) => label)).toEqual([
+      { en: 'cheerful', es: 'alegre' },
+      { en: 'gloomy' },
+      { en: 'well' },
+    ]);
   });
 
   test('has a row for the starting label of a node type, under the node type', async ({
@@ -582,7 +562,7 @@ test.describe('the translation table, for the codebook', () => {
     const table = await openTable(page);
     const rows = stageRows(table, /^Codebook · Person · node type$/);
     const label = rows.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: /^label/ }),
+      has: page.getByRole('rowheader', { name: /^Label/ }),
     });
     await expect(label).toHaveCount(1);
     // Network Canvas's wording, which shows "Node" and the node's
@@ -609,7 +589,7 @@ test.describe('the translation table, for the codebook', () => {
     const table = await openTable(page);
     const rows = stageRows(table, /^Codebook · Person · node type$/);
     const label = rows.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: /^label/ }),
+      has: page.getByRole('rowheader', { name: /^Label/ }),
     });
     await expect(label).toHaveCount(1);
     await expect(label.getByRole('cell').first()).toContainText('⭐');

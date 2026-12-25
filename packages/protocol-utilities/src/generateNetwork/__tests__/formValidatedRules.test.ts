@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ContentNodes,
-  dynamicValueNameFor,
   type LocalizedString,
   printContentDocument,
   type Stage,
   type StructuralCodebook,
-  TRUE_CASE,
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
@@ -20,6 +18,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { whenMissing, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { resolveGenerationConfig } from '../config.ts';
@@ -199,36 +198,6 @@ const codebook = {
 
 const field = (variable: string, prefix = '') =>
   ({ kind: 'field', fieldId: testId(`${prefix}field-${variable}`) }) as const;
-
-/** A logic block that shows `content` only while a value has no answer. */
-const whenMissing = (
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
-    missing: content,
-    versions: [],
-    other: [],
-  },
-});
-
-/** A logic block that shows `content` only when a Boolean value is true. */
-const whenTrue = (
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
-});
 
 const form = (content: ContentNodes, prefix = '') => {
   const asked = content.flatMap((node) =>
@@ -573,7 +542,7 @@ describe('a value that people added from a data file may carry', () => {
   });
   const panel = panelMapping([X]);
   const hiddenWhenX = alterForm('alter', [
-    whenMissing(X, [field(U, 'alter-')]),
+    whenMissing('node', X, [field(U, 'alter-')]),
   ]);
 
   it('is not read as always missing where a column of the panel is mapped to it', () => {
@@ -643,7 +612,9 @@ describe('a value that a stage gives without a form is drawn without its own rul
     // where the Sociogram gives it.
     const stages = [
       nameGenerator('ng', [field(NAME, 'ng-')], 3),
-      alterForm('alter', [whenTrue(NEVER, [field(HIGHLIGHT, 'alter-')])]),
+      alterForm('alter', [
+        whenTrue('node', NEVER, [field(HIGHLIGHT, 'alter-')]),
+      ]),
       sociogram('s'),
     ];
     for (const network of networks(stages)) {
@@ -860,7 +831,9 @@ describe('a value that a later form asks again', () => {
         given: { [SAME_AS_K1]: true },
       }),
       nameGenerator('ng2', [field(NAME, 'ng2-'), field(SAME_AS_K1, 'ng2-')], 1),
-      alterForm('alter', [whenMissing(NEVER, [field(SAME_AS_K1, 'alter-')])]),
+      alterForm('alter', [
+        whenMissing('node', NEVER, [field(SAME_AS_K1, 'alter-')]),
+      ]),
     ];
     for (const network of networks(stages)) {
       const [first, second] = nodesOf(network) as [

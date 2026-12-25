@@ -1,4 +1,5 @@
 import type { Codebook } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type {
   EdgeWithResequencedID,
@@ -6,7 +7,6 @@ import type {
   SessionWithResequencedIDs,
 } from '../input';
 import type { ExportFormat } from '../options';
-import { getOwn } from '../utils/general';
 
 /**
  * Partition a network as needed for edge-list and adjacency-matrix formats.
@@ -29,7 +29,8 @@ export const partitionByType = (
   partitionEntityId?: string;
 })[] => {
   const getEntityName = (uuid: string, type: 'node' | 'edge') =>
-    getOwn(codebook[type], uuid)?.name ?? null;
+    readOwnProperty<Readonly<{ name: string }>>(codebook[type], uuid)?.name ??
+    null;
 
   switch (format) {
     // For graphml and ego formats, we don't need to do any processing because

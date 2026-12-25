@@ -172,6 +172,7 @@ const variablesOf = (codebook: Codebook, subject: SectionRef) => {
     case 'codebookEdge':
       return asRecord(codebook.edge?.[subject.typeId]?.variables);
     case 'assets':
+    case 'codebookInterview':
     case 'codebookLayout':
     case 'settings':
     case 'stage':
@@ -248,6 +249,7 @@ const patchReplacing = (
     case 'codebookEdge':
       return { edge: { [subject.typeId]: definition } };
     case 'assets':
+    case 'codebookInterview':
     case 'codebookLayout':
     case 'settings':
     case 'stage':
@@ -480,7 +482,7 @@ const addFieldFromToolbar = async (
   }
   // Selected: a new field goes in after it, never from its question.
   await selectField(harness, editor, first);
-  await chooseFromInsertMenu(harness.user, /^Form Field/, editor);
+  await chooseFromInsertMenu(harness.user, /^Form field/, editor);
   const picker = await attributeList();
   const fieldId = await fieldInSettings();
   const row = await rowOf(picker);

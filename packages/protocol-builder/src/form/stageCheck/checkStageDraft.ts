@@ -142,7 +142,11 @@ export async function checkStageDraft(
   const editorWording =
     localization === undefined
       ? []
-      : sharedWordingIssues(wording, localization.defaultLocale);
+      : sharedWordingIssues(
+          wording,
+          localization.defaultLocale,
+          protocol.codebook,
+        );
   const wordingWithEditorProblem = new Set(
     editorWording.map(({ path: [, group, key] }) =>
       wordingKey(String(group), String(key)),

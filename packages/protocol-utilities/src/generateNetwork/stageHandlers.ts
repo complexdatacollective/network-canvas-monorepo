@@ -1,8 +1,5 @@
 import {
-  buildConnectivityIndex,
-  type ConnectivityIndex,
-  createNetworkIndex,
-  type NetworkIndex,
+  type InterviewReads,
   networkPanelNodes,
   type StageLogicSources,
   stageLogicSources,
@@ -34,6 +31,8 @@ import {
   getStageFilteredEdges,
   getStageFilteredNetwork,
   getStageFilteredNodes,
+  interviewReadsOf,
+  ruleReadsOf,
 } from './filtering.ts';
 import { answerForm, readForm } from './formAnswers.ts';
 import {
@@ -70,8 +69,8 @@ export function handleNameGenerators(
 
   // `createNodesForStage` draws the fields of a stage form that are always
   // shown as it builds each node (`nodeVariablesDrawnOnCreation`), and the
-  // form then answers the fields of each logic block that those answers show
-  // (`answerForm`). A value that the node was given rather than drawn (a
+  // form then answers the fields of each conditional section that those answers
+  // show (`answerForm`). A value that the node was given rather than drawn (a
   // roster row's, a prompt's) is the interface's, not the form's, and stays,
   // except a prompt's value for a variable that the form asks: the form's
   // answer replaces it (`CreationForm.asks`).
@@ -90,7 +89,7 @@ export function handleNameGenerators(
             // The network as the interview has it while the node is added:
             // with the nodes added before it, on this stage too, and not the
             // node.
-            const network = networkOf([...draft.nodes, ...earlier]);
+            const interview = interviewReadsOf(ctx, draft, earlier);
             answerForm(
               {
                 ...answerClaims(
@@ -103,14 +102,15 @@ export function handleNameGenerators(
                 attributes,
                 subjects: {
                   ...withLogicEntities(
-                    formSourcesOf(ctx, draft, stage, network),
+                    formSourcesOf(ctx, draft, stage, interview),
                     {
                       attributes: { node: attributes },
                       // A node not saved yet has no edges, and the next Node
                       // number of its type.
-                      nodeNumbers: { node: network.countOf(nodeType) + 1 },
+                      nodeNumbers: {
+                        node: interview.networkIndex.countOf(nodeType) + 1,
+                      },
                     },
-                    ctx.codebook,
                   ),
                   answers: 'node',
                 },
@@ -189,12 +189,14 @@ function addFromNetworkPanels(
 
   const network = getStageFilteredNetwork(ctx, draft, stage);
   const nodesOfType = network.nodes.filter((node) => node.type === nodeType);
+  const reads = ruleReadsOf(ctx, draft, stage);
   const listed = new Set(
     panels.flatMap((panel) =>
       networkPanelNodes(
-        { nodes: nodesOfType, edges: network.edges, ego: network.ego },
+        { nodes: nodesOfType, edges: network.edges },
         prompt.id,
         panel.filter,
+        reads,
       ).map((node) => node[entityPrimaryKeyProperty]),
     ),
   );
@@ -689,60 +691,35 @@ export function handleEgoForm(
 }
 
 /**
- * How the network's nodes are connected, for the conditions that a form's
- * logic reads. The nodes and edges are indexed only when a condition first
- * asks about edges, and the index is then kept, so ask for it again once
- * nodes or edges are added.
- */
-const connectivityOf = (draft: NetworkDraft): ConnectivityIndex => {
-  let index: ConnectivityIndex | undefined;
-  const built = () =>
-    (index ??= buildConnectivityIndex(draft.nodes, draft.edges));
-  return {
-    edgesOf: (nodeId) => built().edgesOf(nodeId),
-    degree: (nodeId, edgeType) => built().degree(nodeId, edgeType),
-    typeOf: (nodeId) => built().typeOf(nodeId),
-    extremes: (nodeType, edgeType) => built().extremes(nodeType, edgeType),
-  };
-};
-
-/**
- * The network's nodes in order, for Node number and Number of nodes. The
- * index is built only when a function first reads it, from `nodes` as they
- * are when this is called.
- */
-const networkOf = (nodes: readonly NcNode[]): NetworkIndex => {
-  const listed = [...nodes];
-  let index: NetworkIndex | undefined;
-  const built = () => (index ??= createNetworkIndex(listed));
-  return {
-    positionOf: (nodeId) => built().positionOf(nodeId),
-    countOf: (type) => built().countOf(type),
-    orderSignature: (type) => built().orderSignature(type),
-  };
-};
-
-/**
  * What a form's logic on `stage` reads before the form's entity is on
  * screen, as the interview gives it (`stageLogicSources`): the stage's
  * conditions and functions, the participant's attributes, the codebook's
- * variables, the interview's language, and the network (`network`, else the
- * network as it is now). Synthetic data knows no protocol name or interview
- * id; logic reads today's date and the form's labels as `formShownFields`
- * gives them.
+ * attributes and dynamic attributes, the interview's language, today's date,
+ * and the network (`interview`, else the interview as the draft is now).
+ * Synthetic data knows no protocol name or interview id; `formShownFields`
+ * gives logic the form's labels.
+ *
+ * It gives no `values`, because each form writes its answers in place while
+ * the forms after it are still to be read from the same sources.
  */
 const formSourcesOf = (
   ctx: GenerationContext,
   draft: NetworkDraft,
   stage: Stage,
-  network: NetworkIndex = networkOf(draft.nodes),
+  {
+    codebook,
+    today,
+    networkIndex,
+    connectivity,
+  }: InterviewReads = interviewReadsOf(ctx, draft),
 ): StageLogicSources =>
   stageLogicSources(stage, {
-    codebook: ctx.codebook,
+    codebook,
     egoAttributes: draft.egoAttributes,
     intrinsics: { interviewLanguage: ctx.formLanguage },
-    network,
-    connectivity: connectivityOf(draft),
+    networkIndex,
+    connectivity,
+    today,
   });
 
 /** Removes the answers to `variables` from `attributes`. */
@@ -778,14 +755,10 @@ export function handleAlterForm(
       reading,
       attributes,
       subjects: {
-        ...withLogicEntities(
-          base,
-          {
-            attributes: { node: attributes },
-            ids: { node: node[entityPrimaryKeyProperty] },
-          },
-          ctx.codebook,
-        ),
+        ...withLogicEntities(base, {
+          attributes: { node: attributes },
+          ids: { node: node[entityPrimaryKeyProperty] },
+        }),
         answers: 'node',
       },
       draw: (variables, answers, shown) =>
@@ -833,30 +806,24 @@ export function handleAlterEdgeForm(
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
     const subjects = {
-      ...withLogicEntities(
-        base,
-        {
-          attributes: {
-            edge: attrs,
-            ...(from === undefined
-              ? {}
-              : { edgeFrom: from[entityAttributesProperty] }),
-            ...(to === undefined
-              ? {}
-              : { edgeTo: to[entityAttributesProperty] }),
-          },
-          ids: {
-            edge: edge[entityPrimaryKeyProperty],
-            edgeFrom: edge.from,
-            edgeTo: edge.to,
-          },
-          types: {
-            ...(from === undefined ? {} : { edgeFrom: from.type }),
-            ...(to === undefined ? {} : { edgeTo: to.type }),
-          },
+      ...withLogicEntities(base, {
+        attributes: {
+          edge: attrs,
+          ...(from === undefined
+            ? {}
+            : { edgeFrom: from[entityAttributesProperty] }),
+          ...(to === undefined ? {} : { edgeTo: to[entityAttributesProperty] }),
         },
-        ctx.codebook,
-      ),
+        ids: {
+          edge: edge[entityPrimaryKeyProperty],
+          edgeFrom: edge.from,
+          edgeTo: edge.to,
+        },
+        types: {
+          ...(from === undefined ? {} : { edgeFrom: from.type }),
+          ...(to === undefined ? {} : { edgeTo: to.type }),
+        },
+      }),
       answers: 'edge' as const,
     };
     answerForm({

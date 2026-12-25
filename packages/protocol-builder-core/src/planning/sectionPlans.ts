@@ -13,6 +13,7 @@ import type {
 } from '../contract/schemas.ts';
 import { retirableAssetsInSections } from '../retiredAssets.ts';
 import type { SectionDoc } from '../sections/apply.ts';
+import { isEmptyInterviewSection } from '../sections/protocolDocument.ts';
 import {
   ASSETS_SECTION,
   SETTINGS_SECTION,
@@ -63,6 +64,8 @@ export type CreateRequest = CarriedChanges &
     nextId: () => string;
   }>;
 
+const INTERVIEW_SECTION = sectionId({ kind: 'codebookInterview' });
+
 const CODEBOOK_CHANGED_MESSAGE =
   'This codebook section changed since you read it, or was created by someone else. Review it and try again.';
 
@@ -101,7 +104,7 @@ export function planSubmit(
   }
   return planCarried({ documents, access }, request, {
     target: id,
-    writes: [[id, document]],
+    writes: [submittedWrite(documents, id, document)],
     isStage: parseSectionId(id).kind === 'stage',
   });
 }
@@ -133,8 +136,12 @@ export function planCreate(
   const blocked = access.blockedBy(touched, NOTHING_OWNED);
   if (blocked.length > 0) return { status: 'blocked', blocked };
 
-  // The ego codebook is the one section of its kind, so it has no id.
-  const id = kind === 'codebookEgo' ? undefined : request.nextId();
+  // The ego's and the interview's sections are each the one of their kind, so
+  // they have no id.
+  const id =
+    kind === 'codebookEgo' || kind === 'codebookInterview'
+      ? undefined
+      : request.nextId();
   const target = createdSectionId(kind, id);
   if (documents[target] !== undefined) {
     return { status: 'exists', sectionId: target };
@@ -281,12 +288,33 @@ function planCodebook(
     (id) => documents[id] !== undefined && !access.callerHolds(id),
   );
   return unread === undefined
-    ? { status: 'ok', writes }
+    ? {
+        status: 'ok',
+        writes: writes.map(([id, document]) =>
+          submittedWrite(documents, id, document),
+        ),
+      }
     : {
         status: 'invalidShape',
         sectionId: unread,
         issues: [{ path: ['codebook'], message: CODEBOOK_CHANGED_MESSAGE }],
       };
+}
+
+/**
+ * The write of a section that an editor submitted. A document that leaves the
+ * interview without definitions removes its section (see `Submit`).
+ */
+function submittedWrite(
+  documents: PlanContext['documents'],
+  id: ProtocolSectionId,
+  document: SectionDoc,
+): SectionWrite {
+  const removes =
+    id === INTERVIEW_SECTION &&
+    documents[id] !== undefined &&
+    isEmptyInterviewSection(document);
+  return [id, removes ? undefined : document];
 }
 
 /**
@@ -349,7 +377,9 @@ function createdSectionId(
   kind: CreatableSectionKind,
   id: string | undefined,
 ): ProtocolSectionId {
-  if (kind === 'codebookEgo') return sectionId({ kind: 'codebookEgo' });
+  if (kind === 'codebookEgo' || kind === 'codebookInterview') {
+    return sectionId({ kind });
+  }
   if (id === undefined) throw new Error(`a ${kind} section needs an id`);
   if (kind === 'stage') return sectionId({ kind: 'stage', stageId: id });
   if (kind === 'codebookLayout') {

@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
-import {
-  dynamicValueNameFor,
-  messageStructure,
-} from '@codaco/protocol-validation';
+import { messageStructure } from '@codaco/protocol-validation';
+import { conditionName } from '@codaco/protocol-validation/testing';
 
 import {
   hasUntranslatedVersion,
@@ -14,8 +12,7 @@ import {
   withMissingVersions,
 } from '../sourceLogic.ts';
 
-const condition = (name: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId: testId(name) });
+const condition = (name: string) => conditionName(testId(name));
 
 const IS_YOU = condition('condition/you');
 const HAS_NAME = condition('condition/named');
@@ -71,14 +68,14 @@ describe('startingTranslation', () => {
     ).toBeUndefined();
   });
 
-  it('keeps the logic blocks and fields of text of several lines', () => {
+  it('keeps the conditional sections and fields of text of several lines', () => {
     const form = `Please answer.\n\n![](field:age)\n\n{${IS_YOU}, select, true {You.\n\n![](field:job)} other {Them.}}`;
     expect(startingTranslation(form, 'es', true)).toBe(
       `![](field:age)\n\n{${IS_YOU}, select, true {![](field:job)} other {}}`,
     );
   });
 
-  it('starts nothing for text of several lines without a logic block', () => {
+  it('starts nothing for text of several lines without a conditional section', () => {
     expect(
       startingTranslation(
         `Hi {${IS_YOU}, select, true {you} other {them}}.`,
@@ -135,7 +132,7 @@ describe('isUnwrittenLogic', () => {
     ).toBe(true);
   });
 
-  it('reads a form with words in a logic block, or around it, as a translation', () => {
+  it('reads a form with words in a conditional section, or around it, as a translation', () => {
     expect(
       isUnwrittenLogic(
         `![](field:age)\n\n{${IS_YOU}, select, true {Tú.\n\n![](field:job)} other {}}`,

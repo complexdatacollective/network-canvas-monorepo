@@ -554,6 +554,7 @@ export function RowDialog({
       <RowFields
         name={name}
         row={session.row}
+        normalize={normalize}
         {...(session.editIndex === undefined
           ? {}
           : { editIndex: session.editIndex })}
@@ -574,12 +575,14 @@ export function RowDialog({
 function RowFields({
   name,
   row,
+  normalize,
   editIndex,
   formId,
   Editor,
 }: Readonly<{
   name: string;
   row: RowValues;
+  normalize: RowListConfig['normalize'];
   editIndex?: number;
   formId: string;
   Editor: RowEditorComponent;
@@ -603,18 +606,20 @@ function RowFields({
     if (storeApi === undefined) return null;
     const listPath = safeKeyPath(name);
     if (listPath === undefined) return null;
+    const read = () =>
+      documentFromSubmission({
+        currentFields: row,
+        submittedValues: storeApi.getState().getFormValues(),
+        mountedPaths: mountedPathsOf(storeApi),
+        dormantFields: dormantFieldsOf(storeApi),
+        emptied: 'keep',
+      });
     return {
       listPath,
-      read: () =>
-        documentFromSubmission({
-          currentFields: row,
-          submittedValues: storeApi.getState().getFormValues(),
-          mountedPaths: mountedPathsOf(storeApi),
-          dormantFields: dormantFieldsOf(storeApi),
-          emptied: 'keep',
-        }),
+      read,
+      committed: () => normalize?.(read()) ?? read(),
     };
-  }, [name, row, storeApi]);
+  }, [name, row, normalize, storeApi]);
 
   return (
     <EditedRowContext value={editedRow}>

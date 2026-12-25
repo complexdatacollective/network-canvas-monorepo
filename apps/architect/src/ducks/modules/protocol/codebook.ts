@@ -34,9 +34,9 @@ const errorMessages = defineMessages({
   attributeInUse: {
     id: 'architect.codebook.error.attributeInUse',
     defaultMessage:
-      'This attribute is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.',
+      'This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.',
     description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
+      'Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete an attribute or a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places.',
   },
   typeInUse: {
     id: 'architect.codebook.error.typeInUse',
@@ -56,7 +56,7 @@ const errorMessages = defineMessages({
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { get, omit, size } from 'es-toolkit/compat';
 
-import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
 import { clearEncryptedAttributes } from '@codaco/protocol-builder-core/stages/encryptedAttributes';
 import {
   createEntityTypeId,
@@ -64,10 +64,12 @@ import {
   type Codebook,
   type EdgeDefinition,
   type EntityDefinition,
+  type InterviewDefinition,
   type LayoutDefinition,
   type Variable,
   withoutRosterLayoutNamesOf,
 } from '@codaco/protocol-validation';
+import { getEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
   CodebookNameSchema,
   normalizeCodebookName,
@@ -77,11 +79,7 @@ import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import type { RootState } from '~/ducks/store';
 import { getVariablesForSubject } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
-import {
-  getEdgeIndex,
-  getEntityTypeUsageHitsById,
-  getNodeIndex,
-} from '~/selectors/indexes';
+import { getEntityTypeUsageHitsById } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
 
@@ -312,7 +310,7 @@ export const deleteVariableAsync = createAppAsyncThunk(
 );
 
 /**
- * Whether the protocol references this entity type anywhere — the same indexes
+ * Whether the protocol references this entity type anywhere — the same hits
  * the Codebook's "used in" tags are built from (`entityWithUsageOf`), read
  * again here at the moment of the write.
  *
@@ -324,12 +322,7 @@ const getEntityTypeIsUsed = (
   state: RootState,
   entity: Entity,
   type: string,
-): boolean => {
-  if (entity === 'ego') return false;
-  const typeIndex =
-    entity === 'node' ? getNodeIndex(state) : getEdgeIndex(state);
-  return buildSearch([typeIndex]).has(type);
-};
+): boolean => entity !== 'ego' && getEntityTypeUsageHitsById(state).has(type);
 
 /**
  * The name of the first edge type whose allowed connections name this node
@@ -341,17 +334,17 @@ const edgeTypeNamingNodeTypeInRule = (
   entity: Entity,
   type: string,
 ): string | undefined => {
-  if (entity !== 'node') return undefined;
-  const hit = (getEntityTypeUsageHitsById(state).get(type) ?? []).find(
-    ({ entity: hitEntity, path }) =>
-      hitEntity === 'node' &&
-      path[0] === 'codebook' &&
-      // An edge type names a node type only in its allowed connections.
-      path[1] === 'edge',
+  const codebook = getProtocol(state)?.codebook;
+  if (entity !== 'node' || !codebook) return undefined;
+  const edgeType = Object.entries(codebook.edge ?? {}).find(([edgeTypeId]) =>
+    getEndpointRules(codebook, edgeTypeId)?.some(
+      ({ sourceType, targetType }) =>
+        sourceType === type || targetType === type,
+    ),
   );
-  const edgeTypeId = hit?.path[2];
-  if (typeof edgeTypeId !== 'string') return undefined;
-  return getProtocol(state)?.codebook.edge?.[edgeTypeId]?.name ?? edgeTypeId;
+  if (edgeType === undefined) return undefined;
+  const [edgeTypeId, { name }] = edgeType;
+  return name ?? edgeTypeId;
 };
 
 export const deleteTypeAsync = createAppAsyncThunk(
@@ -387,6 +380,23 @@ export const deleteTypeAsync = createAppAsyncThunk(
 );
 
 // Reducer helpers
+
+/**
+ * Writes `definition` as what the codebook draft has of the interview. A
+ * codebook contains `interview` only while the interview has definitions, so
+ * an empty definition removes it.
+ */
+export const writeInterview = (
+  codebook: Codebook,
+  definition: InterviewDefinition,
+): void => {
+  if (isEmptyInterviewSection(definition)) {
+    delete codebook.interview;
+  } else {
+    codebook.interview = definition;
+  }
+};
+
 const getStateWithUpdatedType = (
   state: Codebook,
   entity: Entity,
@@ -472,6 +482,12 @@ const codebookSlice = createSlice({
         configuration,
       );
     },
+    setInterview: (
+      state,
+      action: PayloadAction<{ definition: InterviewDefinition }>,
+    ) => {
+      writeInterview(state, action.payload.definition);
+    },
     setLayout: (state, action: PayloadAction<SetLayoutPayload>) => {
       const { layoutId, definition } = action.payload;
       return {
@@ -528,7 +544,7 @@ const codebookSlice = createSlice({
   },
 });
 
-export const { deleteLayout, setLayout } = codebookSlice.actions;
+export const { deleteLayout, setInterview, setLayout } = codebookSlice.actions;
 
 // Export the reducer as default
 export default codebookSlice.reducer;

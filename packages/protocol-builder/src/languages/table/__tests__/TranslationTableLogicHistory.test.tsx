@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   testId,
+  testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
 import {
@@ -14,8 +15,10 @@ import {
 import { readCellValue, translationFieldName } from '../cellNames.ts';
 import { dynamicValuesProtocol } from './dynamicValuesProtocol.ts';
 import {
+  clickPill,
   isMarkedUnsaved,
   openCell,
+  openConditionalText,
   pressRedo,
   pressUndo,
   type RenderedTable,
@@ -24,12 +27,10 @@ import {
 
 const SAM = testId('condition/sam');
 const SAM_NAME = dynamicValueNameFor({ kind: 'condition', conditionId: SAM });
-const PREFERRED_NAME = testId('dynamic/preferred-name');
-const PREFERRED_NAME_VALUE = dynamicValueNameFor({
-  kind: 'dynamicAttribute',
-  role: 'ego',
-  id: PREFERRED_NAME,
-});
+const PERSON = testTypeId('person');
+const LABEL_VALUE = dynamicValueNameFor({ kind: 'label', role: 'node' });
+const LABEL_POPOVER = 'Label of Person nodes';
+const NICKNAME = testVariableId('nickname');
 
 const nameRule = (value: string) => ({
   id: testId(`rule/${value}`),
@@ -50,17 +51,17 @@ const SAM_CONDITION = {
 const NAME_FIELD = testId('field/first-name');
 
 /**
- * An Ego Form whose one question shows the participant's preferred name (a
- * dynamic attribute) and then inline logic: one version for Sam, and another
+ * A form about each person whose one question shows the person's label and
+ * then conditional text: one version where the participant is Sam, and another
  * for everyone else.
  */
 const protocol = (() => {
   const base = dynamicValuesProtocol({ en: 'Welcome' });
   const field = {
     id: NAME_FIELD,
-    variable: testVariableId('firstName'),
+    variable: NICKNAME,
     prompt: {
-      en: `Hello {${PREFERRED_NAME_VALUE}}. {${SAM_NAME}, select, true {Is your name still Sam?} other {What is your name?}}`,
+      en: `About {${LABEL_VALUE}}. {${SAM_NAME}, select, true {What do you call them, Sam?} other {What do you call them?}}`,
     },
   };
   const content = fieldBlockMarkdown(NAME_FIELD);
@@ -76,16 +77,25 @@ const protocol = (() => {
             component: 'Text',
           },
         },
-        dynamicAttributes: {
-          [PREFERRED_NAME]: { name: 'Preferred name', text: { en: 'Friend' } },
+      },
+      node: {
+        [PERSON]: {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {
+            [NICKNAME]: { name: 'nickname', type: 'text', component: 'Text' },
+          },
+          label: { en: 'Friend' },
         },
       },
     },
     stages: [
       {
         id: testId('stage/about'),
-        type: 'EgoForm',
-        label: 'About you',
+        type: 'AlterForm',
+        label: 'About each person',
+        subject: { entity: 'node', types: [PERSON] },
         conditions: { [SAM]: SAM_CONDITION },
         form: { content: { en: content }, fields: [field] },
       },
@@ -110,7 +120,7 @@ const samRulesInCell = (form: RenderedTable['form']) => {
 };
 
 /**
- * Opens the English cell, opens the settings of its inline logic, deletes
+ * Opens the English cell, opens the settings of its conditional text, deletes
  * the rule for Samuel there, and closes the settings: a change to the
  * stage's logic, not to the cell's text. Gives back the cell's editor.
  */
@@ -122,14 +132,9 @@ const deleteSamuelRuleIn = async (
   { user, form }: RenderedTable,
   editor: HTMLElement,
 ) => {
-  const logic = editor.querySelector<HTMLElement>(
-    '[data-versions-mode="settings"] [data-versions-pill]',
-  );
-  if (logic === null) throw new Error('The editor shows no inline logic.');
-  await user.click(logic);
-  const settings = await screen.findByRole('dialog', { name: 'Logic' });
+  const settings = await openConditionalText(user, editor);
   const [, samuel] = within(settings).getAllByRole('button', {
-    name: /^Delete rule:/,
+    name: /^Remove rule:/,
   });
   if (samuel === undefined) throw new Error('The logic has one rule.');
   await user.click(samuel);
@@ -138,45 +143,41 @@ const deleteSamuelRuleIn = async (
   );
   await user.keyboard('{Escape}');
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    expect(
+      screen.queryByRole('group', {
+        name: 'Conditional text settings',
+      }),
+    ).toBeNull(),
   );
   return editor;
 };
 
 /**
- * Presses `pill`, as a pointer does: the editor reads what is under the
- * pointer, which jsdom cannot place.
- */
-const clickPill = async (user: RenderedTable['user'], pill: HTMLElement) => {
-  const original = document.elementFromPoint.bind(document);
-  const target = pill.querySelector('data') ?? pill;
-  document.elementFromPoint = () => target;
-  try {
-    await user.click(target);
-  } finally {
-    document.elementFromPoint = original;
-  }
-};
-
-/**
- * Opens the popover of the preferred name's pill in the cell whose editor is
- * `editor`, from which that dynamic attribute's own wording can be changed.
+ * Opens the popover of the label's pill in the cell whose editor is
+ * `editor`, from which the label's own wording can be changed.
  * Gives back the popover.
  */
-const openPreferredNamePopover = async (
+const openLabelPopover = async (
   user: RenderedTable['user'],
   editor: HTMLElement,
 ) => {
   const pill = await waitFor(() => {
     const found = editor.querySelector<HTMLElement>(
-      `[data-inline-value="${PREFERRED_NAME_VALUE}"]`,
+      `[data-inline-value="${LABEL_VALUE}"]`,
     );
     if (found === null) throw new Error('The text shows no pill.');
     return found;
   });
   await clickPill(user, pill);
-  return screen.findByRole('dialog', { name: 'Preferred name' });
+  const popover = await screen.findByRole('dialog', { name: LABEL_POPOVER });
+  // The popover takes the keyboard a moment after it is drawn. Until then a
+  // key goes to the cell, where Escape stops the editing.
+  await waitFor(() => expect(popover).toContainElement(focused()));
+  return popover;
 };
+
+const focused = () =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
 describe('TranslationTable: a change to a rule made from a cell', () => {
   it('is taken back by Undo in the cell', async () => {
@@ -189,7 +190,7 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
     // The cell changes the logic no more: the stage's own rules stand.
     await waitFor(() => expect(samRulesInCell(table.form)).toBeUndefined());
     expect(isMarkedUnsaved(editor)).toBe(false);
-    expect(editor).toHaveTextContent('Is your name still Sam?');
+    expect(editor).toHaveTextContent('What do you call them, Sam?');
   });
 
   it('is made again by Redo in the cell', async () => {
@@ -237,12 +238,10 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
   it('is taken back by Undo after a popover of another row’s wording has opened and closed', async () => {
     const table = renderTranslationTable(protocol);
     const editor = await openCell(table.user, CELL);
-    await openPreferredNamePopover(table.user, editor);
+    await openLabelPopover(table.user, editor);
     await table.user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Preferred name' }),
-      ).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: LABEL_POPOVER })).toBeNull(),
     );
 
     await deleteSamuelRuleIn(table, editor);
@@ -259,9 +258,9 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
     await openCell(table.user, /Back button English$/);
     const reopened = await openCell(table.user, CELL);
 
-    const popover = await openPreferredNamePopover(table.user, reopened);
+    const popover = await openLabelPopover(table.user, reopened);
     const wording = await within(popover).findByRole('textbox', {
-      name: 'Preferred name',
+      name: LABEL_POPOVER,
     });
     await table.user.click(wording);
     await waitFor(() => expect(wording).toHaveFocus());
@@ -273,9 +272,7 @@ describe('TranslationTable: a change to a rule made from a cell', () => {
     expect(samRulesInCell(table.form)).toEqual([testId('rule/Sam')]);
     await table.user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Preferred name' }),
-      ).toBeNull(),
+      expect(screen.queryByRole('dialog', { name: LABEL_POPOVER })).toBeNull(),
     );
     expect(samRulesInCell(table.form)).toEqual([testId('rule/Sam')]);
     expect(isMarkedUnsaved(reopened)).toBe(true);

@@ -116,6 +116,7 @@ export type TranslationPlace =
   | { kind: 'stage'; stageId: string }
   | { kind: 'codebook'; entity: 'node' | 'edge'; entityType: string }
   | { kind: 'ego' }
+  | { kind: 'interview' }
   | { kind: 'protocol' }
   /** The words the interview itself shows, such as its buttons. */
   | { kind: 'interface' };
@@ -139,8 +140,8 @@ export const locateTranslation = (
       };
     }
   }
-  if (root === 'codebook' && first === 'ego') {
-    return { key: 'ego', place: { kind: 'ego' }, field: path.slice(2) };
+  if (root === 'codebook' && (first === 'ego' || first === 'interview')) {
+    return { key: first, place: { kind: first }, field: path.slice(2) };
   }
   if (
     root === 'codebook' &&
@@ -227,8 +228,9 @@ const PLACE_ORDER: Record<TranslationPlace['kind'], number> = {
   stage: 0,
   codebook: 1,
   ego: 2,
-  protocol: 3,
-  interface: 4,
+  interview: 3,
+  protocol: 4,
+  interface: 5,
 };
 
 /**

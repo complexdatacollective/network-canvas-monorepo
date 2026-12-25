@@ -12,6 +12,7 @@ export type SplittableProtocol = Readonly<Record<string, unknown>> &
       node?: Readonly<Record<string, SectionDoc>> | undefined;
       edge?: Readonly<Record<string, SectionDoc>> | undefined;
       ego?: SectionDoc | undefined;
+      interview?: SectionDoc | undefined;
       layouts?: Readonly<Record<string, SectionDoc>> | undefined;
     }>;
     stages: readonly (SectionDoc & Readonly<{ id: string }>)[];
@@ -50,6 +51,9 @@ export function protocolSections(
   }
   if (codebook.ego !== undefined) {
     sections.set(sectionId({ kind: 'codebookEgo' }), codebook.ego);
+  }
+  if (codebook.interview !== undefined) {
+    sections.set(sectionId({ kind: 'codebookInterview' }), codebook.interview);
   }
   for (const [layoutId, definition] of Object.entries(codebook.layouts ?? {})) {
     sections.set(sectionId({ kind: 'codebookLayout', layoutId }), definition);

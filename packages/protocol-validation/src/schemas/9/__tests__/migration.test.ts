@@ -446,7 +446,7 @@ describe('Migrating rules about the participant in filters from schema 8 to 9', 
     ).toEqual([
       expect.objectContaining({
         message:
-          'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
+          'A side panel that lists the rows of a data file cannot filter them by a rule about the ego. Remove this rule.',
         path: ['stages', 0, 'panels', 1, 'filter', 'rules', 1, 'type'],
       }),
     ]);

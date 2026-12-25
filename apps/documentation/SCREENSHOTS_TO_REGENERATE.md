@@ -56,7 +56,6 @@ gained a Language Chooser interface. These images predate that work:
 | Image                                      | Page                                                | What changed                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `architect/overview-screen.png`            | `design-protocols/getting-started.en.mdx`           | The protocol navigation has a **Languages** tab between **Codebook** and **Summary**.                                                                                                                                                                                                                            |
-| `architect/codebook-web.png`               | `design-protocols/key-concepts/codebook.en.mdx`     | Same navigation change. Check every other Architect capture that shows the protocol navigation bar too.                                                                                                                                                                                                          |
 | `key-concepts/interfaces/utilities.png`    | `design-protocols/key-concepts/interfaces.en.mdx`   | The utility interfaces now include **Language Chooser**, between Information and Anonymisation.                                                                                                                                                                                                                  |
 | `interviewer-guide/interview-settings.png` | `collect-data/interviewer/using-interviewer.en.mdx` | The Display options panel shows **Text size** and **Language** as labelled fields, not under headings, and the **Exit interview** and **Display options** buttons have the same border as the navigation toolbar. Retake it once the interview controls are final. The alt text already describes the new panel. |
 
@@ -104,13 +103,13 @@ images predate that work:
 | Image                                                     | Page                                                                                                                   | What changed                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `interface-documentation/information/architect-items.png` | `design-protocols/interface-documentation/information.en.mdx`                                                          | ✅ Recaptured on 15 December 2026, with the image block selected and its settings open, because the image settings became a compact popup.                                                                                                                                                                                                         |
-| `architect/localization/editor-missing-translation.png`   | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | ✅ Recaptured on 15 December 2026, because the note under the field now ends with "English wording": the Welcome stage's **Rich Text** field with Spanish chosen, and a toolbar that includes **Logic** and **Logic block**. The image's description names that field on both pages, in English, Spanish and French.                               |
+| `architect/localization/editor-missing-translation.png`   | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | ✅ Recaptured on 15 December 2026, because the note under the field now ends with "English wording": the Welcome stage's **Rich Text** field with Spanish chosen, and a toolbar with buttons for conditional text and conditional sections. The image's description names that field on both pages, in English, Spanish and French.                |
 | `architect/localization/translation-table.png`            | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | ✅ Recaptured on 15 December 2026, because it showed the removed **Page heading** and **Item** rows: the Language Chooser and Welcome stages, with the Welcome stage's name and heading translated into Spanish, and the whole page in one **Content** row. Its description on the Translating your protocol page was rewritten in English.        |
 | `architect-guide/information-interface.png`               | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Page heading** field and list of items. Recapture the Information stage editor as it opens: the **Configure content** section with its empty **Create or edit content** editor.                                                                                                                                                |
 | `architect-guide/edit-item.png`                           | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Create item** dialog, so the tutorial now shows this capture only to Architect Classic readers. Recapture the **Configure content** section with "Welcome to the Sample Protocol" as a heading and an image block selected so that its settings show, then show it in the `current` block of "Adding images, video and audio". |
 
 The Architect captures that show a rich text editor's toolbar were retaken on
-2 December 2026, so they show its current grouping and its **Logic** button
+2 December 2026, so they show its current grouping and its button for conditional text
 (see "Forms as rich text" below). `information-interface.png` and
 `edit-item.png`, listed above, are still outstanding, and are marked as
 outstanding in the Building a protocol table.
@@ -391,12 +390,13 @@ images in `/assets/img/custom-node-shapes/` are new and current.
 ## Forms as rich text (schema 9)
 
 Stage forms became rich text documents with field blocks, and the rich text
-toolbar gained **Attribute**, **Field**, **Logic** and **Logic block** buttons
+toolbar gained buttons that add an attribute, a field, conditional text and a
+conditional section
 in place of the syringe and the inline versions. The captures that showed the
 old field list, the field dialog, the Ego Form introduction panel or the old
 toolbar were first retaken on 27 November 2026. Block frames (a field has no
 border of its own, and its attribute and its settings button appear only when
-it is hovered or selected), the **Logic** button, the "First node: Label" wording,
+it is hovered or selected), the button for conditional text, the "First node: Label" wording,
 the **Data file columns** section of a roster stage, the name of the
 **Form** section and the removal of the **Task introduction** section all
 arrived after that, so these captures were retaken again on 2 December 2026
@@ -406,9 +406,10 @@ its example content, with two exceptions. `adding-roster.png` now shows the
 place of the data file and the box that listed its attributes, because the
 tutorial asks the reader to map each column at that point.
 `piped-text/logic-block.png` is now 1496 by 882 pixels (it was 1504 by 758),
-because each version of the logic block is now drawn in a frame of its own,
-which makes the block taller. In `editor-missing-translation.png`, the
-guidance under **Rich Text** now names **Logic** as well as **Logic block**.
+because each version of the conditional section is now drawn in a frame of its own,
+which makes the section taller. In `editor-missing-translation.png`, the
+guidance under **Rich Text** now names both conditional text and conditional
+sections.
 The retaken captures are:
 
 - Building a protocol: the captures marked "2 December 2026" in the table
@@ -446,8 +447,8 @@ The editor has changed again since 2 December:
   and **Show the question beside the answer** switches.
 - The input control opens in its own **Input control** popup.
 - The settings of an image block open in a smaller popup, and the settings
-  button of a logic block has moved.
-- The **Logic** button has a new icon, and the **Attribute** button has an
+  button of a conditional section has moved.
+- The button for conditional text has a new icon, and the **Attribute** button has an
   arrow.
 - The **Data file columns** section of a roster stage shows a **Type** control
   beside an attribute whose type nothing else in the protocol depends on.
@@ -495,30 +496,38 @@ attribute, and need to be retaken:
 - Interface documentation: `ego-form/architect-ego-form.png`,
   `per-alter-form/architect-form.png` and `per-edge-form/architect-form.png`.
 
-These captures need to be compared with the current editor, and retaken if
-they show a block's buttons or settings:
-`interface-documentation/information/architect-items.png` and
-`piped-text/logic-block.png`.
+This capture needs to be compared with the current editor, and retaken if
+it shows a block's buttons or settings:
+`interface-documentation/information/architect-items.png`.
 
-## Node labels and dynamic attributes (schema 9)
+## Node labels, dynamic attributes and conditional text (schema 9)
 
-Every node type now has a Label, and dynamic attributes belong to node types,
-edge types and the participant. The Attribute list groups what it offers by
-entity. The four Piped Text captures that show the Attribute list, a prompt or
-a dynamic attribute were recaptured in December 2026 from Architect driving the
-Sample Protocol, and their English descriptions were rewritten.
+Every node type has a Label, which is a translatable string. Dynamic
+attributes have a type, and belong to a node type, an edge type, the ego or the
+interview. The names **Conditional text** and **Conditional section** are new. The Attribute list shows the label of a node
+first, and then its attributes, dynamic attributes and functions. These
+captures were retaken on 25 December 2026 from Architect with the Sample
+Protocol, and their English descriptions were rewritten where the content
+changed. Each keeps its file name, but some have a new size.
 
-| Image                                          | Status                            |
-| ---------------------------------------------- | --------------------------------- |
-| `/assets/img/piped-text/insert-menu.png`       | ✅ Recaptured on 15 December 2026 |
-| `/assets/img/piped-text/value-in-question.png` | ✅ Recaptured on 15 December 2026 |
-| `/assets/img/piped-text/pair-prompt.png`       | ✅ Recaptured on 15 December 2026 |
-| `/assets/img/piped-text/dynamic-attribute.png` | ✅ Recaptured on 15 December 2026 |
+| Image                                          | Page                                     | Status                            |
+| ---------------------------------------------- | ---------------------------------------- | --------------------------------- |
+| `/assets/img/piped-text/insert-menu.png`       | Piped Text                               | ✅ Recaptured on 25 December 2026 |
+| `/assets/img/piped-text/value-in-question.png` | Piped Text, Building a protocol          | ✅ Recaptured on 25 December 2026 |
+| `/assets/img/piped-text/pair-prompt.png`       | Piped Text, Building a protocol          | ✅ Recaptured on 25 December 2026 |
+| `/assets/img/piped-text/dynamic-attribute.png` | Dynamic Attributes and Functions         | ✅ Recaptured on 25 December 2026 |
+| `/assets/img/piped-text/logic-block.png`       | Piped Text (it is a conditional section) | ✅ Recaptured on 25 December 2026 |
+| `/assets/img/architect/codebook-web.png`       | Codebook (with the Interview section)    | ✅ Recaptured on 25 December 2026 |
+
+For `dynamic-attribute.png`, the ego was given the Text attributes `nickname`
+and `name`. For `logic-block.png`, the conditional section was added to the
+"Generating Nodes" stage. For `codebook-web.png`, the interview was given the
+dynamic attribute `network_size`, and the sections other than Clinic and
+Interview were closed.
 
 Outstanding: the Spanish and French descriptions of these images still
 describe the earlier captures. They are updated with the other translations of
-these pages: `piped-text.es.mdx` and `piped-text.fr.mdx`, and
-`building-a-protocol.es.mdx` and `building-a-protocol.fr.mdx`.
+these pages.
 
 ## Preview settings and language (December 2026)
 
@@ -565,17 +574,15 @@ recaptured.
 
 ## One-row toolbar with an Insert menu (December 2026)
 
-The toolbar of Architect's rich text editor is now one row. **Field**,
-**Logic**, **Logic block**, the horizontal line, emoji, images, audio and video
-are in an **Insert** menu. Undo and redo are at the end of the row. A field of
-one line has its buttons at the end of the line, and has no toolbar above it.
+The toolbar of Architect's rich text editor is now one row. **Attribute**,
+**Form field**, **Conditional text**, **Conditional section**, images, audio,
+video, the horizontal line and emoji are in an **Insert** menu. Undo and redo
+are at the end of the row. A field of one line has its buttons at the end of the line, and has no toolbar above it.
 
 Outstanding: every Architect capture that shows a rich text editor. These
 include:
 
 - Forms: `key-concepts/forms/form.png` and `field.png`.
-- Piped Text: `insert-menu.png`, `value-in-question.png`, `pair-prompt.png`,
-  `dynamic-attribute.png` and `logic-block.png`.
 - Building a protocol: `form-fields.png`, `input-control.png`,
   `validation.png`, `ego-form.png`, `ego-form-fields.png`,
   `fields-inputs-prompts.png`, `dyad-prompt.png` and `catbin-prompt.png`.
@@ -592,5 +599,5 @@ The Codebook page of Architect is now one table with a list of its sections
 beside it. An attribute is edited in its own row, dynamic attributes are rows
 of the table, and network files are no longer on the page.
 
-Outstanding: `architect/codebook-web.png` (Codebook), and every other Architect
-capture that shows the Codebook page.
+`architect/codebook-web.png` (Codebook) was retaken on 25 December 2026.
+Outstanding: every other Architect capture that shows the Codebook page.

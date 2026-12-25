@@ -9,9 +9,7 @@ import sampleProtocol from '@codaco/protocols/sample';
 import {
   assetIndexOf,
   buildSearch,
-  edgeIndexOf,
   entityTypeUsageHitsByIdOf,
-  nodeIndexOf,
   variableIndexOf,
   variableUsageHitsOf,
 } from '../indexes.ts';
@@ -390,7 +388,7 @@ describe('indexes', () => {
   });
 
   describe('entityTypeUsageHitsByIdOf()', () => {
-    it('groups the structured type-reference hits by type id', () => {
+    it('groups the uses of each type by its id, in a NetworkComposer stage too', () => {
       const protocol = {
         schemaVersion: 9,
         name: 'test',
@@ -429,6 +427,21 @@ describe('indexes', () => {
           entity: 'edge',
         },
       ]);
+      expect(entityTypeUsageHitsByIdOf(state).get('person-type-id')).toEqual([
+        {
+          path: ['stages', 0, 'nodes', 0, 'subject', 'type'],
+          typeId: 'person-type-id',
+          entity: 'node',
+        },
+        {
+          path: ['stages', 0, 'nodes', 0, 'quickAdd'],
+          typeId: 'person-type-id',
+          entity: 'node',
+        },
+      ]);
+      expect(entityTypeUsageHitsByIdOf(state).has('absent-type-id')).toBe(
+        false,
+      );
     });
   });
 
@@ -578,55 +591,6 @@ describe('indexes', () => {
       });
 
       expect(Object.values(assetIndexOf(state))).not.toContain(assetId);
-    });
-  });
-
-  describe('nodeIndexOf()', () => {
-    it('extracts subject references into type index', () => {
-      const subject = nodeIndexOf(testProtocol);
-
-      expect(subject).toMatchSnapshot();
-    });
-  });
-
-  describe('edgeIndexOf()', () => {
-    it('extracts subject references into type index', () => {
-      const subject = edgeIndexOf(testProtocol);
-
-      expect(subject).toMatchSnapshot();
-    });
-
-    it('detects edge types used by a NetworkComposer stage (edges[].subject)', () => {
-      const protocol = {
-        schemaVersion: 9,
-        name: 'test',
-        codebook: { edge: { 'friendship-type-id': { name: 'Friendship' } } },
-        stages: [
-          {
-            id: 's1',
-            type: 'NetworkComposer',
-            label: 'Composer',
-            nodes: [
-              {
-                id: 'composer-node-1',
-                subject: { entity: 'node', type: 'person-type-id' },
-                label: { en: 'Add a person' },
-                quickAdd: 'name-variable-id',
-              },
-            ],
-            edges: [
-              {
-                id: 'composer-edge-1',
-                subject: { entity: 'edge', type: 'friendship-type-id' },
-                label: { en: 'Connection' },
-              },
-            ],
-          },
-        ],
-      };
-      const state = asProtocol(protocol);
-
-      expect(Object.values(edgeIndexOf(state))).toContain('friendship-type-id');
     });
   });
 });

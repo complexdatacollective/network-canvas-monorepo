@@ -105,7 +105,7 @@ import {
 import { markdownTextShapeAt } from '../../localization/textShape.ts';
 import { FormOfItsOwnContext } from '../../localization/useDynamicValueSite.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -171,7 +171,7 @@ const NO_RENDERED_VARIABLES: ReadonlySet<string> = new Set();
  */
 const composerRenderedElsewhere = (
   stages: readonly Readonly<Stage>[],
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
   editedStageId: string,
 ): ReadonlySet<string> => {
   if (subject === undefined || subject.entity === 'ego') {
@@ -217,7 +217,7 @@ const renderStrong = (chunks: ReactNode) => <strong>{chunks}</strong>;
  * outside any one row.
  */
 type ComposerFormScope = Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /**
    * What the open row's picker names right now, for a codebook write to be
    * judged against when it answers.
@@ -265,7 +265,7 @@ export type ComposerFormFieldsProps = Readonly<{
    * Whose attributes these fields record into. A composer's node form collects
    * the stage's own subject; each connection form collects its edge type's.
    */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** See `ComposerFormScope.draftUnvalidated`. Give a stable array. */
   draftUnvalidatedVariables?: readonly string[];
   label: string;

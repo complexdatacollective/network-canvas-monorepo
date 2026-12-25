@@ -20,6 +20,12 @@ When you create a protocol in Architect, you define variables by:
 3. Assigning an [input control](/en/design-protocols/key-concepts/input-controls) that determines how participants provide data
 4. Optionally configuring [validation rules](/en/design-protocols/key-concepts/field-validation)
 
+<AppOnly app="current">
+
+A schema 9 protocol can also have [dynamic attributes](/en/design-protocols/key-concepts/dynamic-attributes). The participant is not asked for the value of a dynamic attribute. It is worked out during the interview from your variables, such as an age from a date of birth.
+
+</AppOnly>
+
 ## Variable types
 
 Network Canvas supports several variable types, each designed for different kinds of data:
@@ -34,7 +40,7 @@ Number variables collect numerical data like ages, counts, ratings, or measureme
 
 ### Boolean
 
-Boolean variables collect binary true/false or yes/no data. Available input controls include Toggle and Checkbox (single). Examples include lives nearby (true/false), provides emotional support (yes/no), and family member (true/false). In exported data, boolean variables appear as `true`/`false` in CSV and as boolean values in GraphML.
+Boolean variables collect data that can have only two values, yes and no. Available input controls include Toggle and Checkbox (single). Examples include lives nearby, provides emotional support, and family member. In exported data, boolean variables appear as `true`/`false` in CSV and as boolean values in GraphML.
 
 ### Categorical (Nominal)
 
@@ -113,7 +119,7 @@ A variable can carry an `encrypted` flag, which marks its values for on-device e
 
 When creating a field on a [form](/en/design-protocols/key-concepts/forms):
 
-1. <AppOnly app="current">In the toolbar of the form editor, choose **Insert**, and then choose **Form Field**. In the list of attributes that opens, choose an existing attribute, or type a new name (use descriptive names: `close_friend`, `contact_frequency`), choose **Create “…”**, and then choose the type of answer that the attribute records. Attributes that can't be used in this field are dimmed in the list; choose one to see why.</AppOnly><AppOnly app="classic">Click **Create new** or select an existing variable, then enter a variable name (use descriptive names: `close_friend`, `contact_frequency`)</AppOnly>
+1. <AppOnly app="current">In the toolbar of the form editor, choose **Insert**, and then choose **Form field**. In the list of attributes that opens, choose an existing attribute, or type a new name (use descriptive names: `close_friend`, `contact_frequency`), choose **Create “…”**, and then choose the type of answer that the attribute records. Attributes that can't be used in this field are dimmed in the list; choose one to see why.</AppOnly><AppOnly app="classic">Click **Create new** or select an existing variable, then enter a variable name (use descriptive names: `close_friend`, `contact_frequency`)</AppOnly>
 2. Select an [input control](/en/design-protocols/key-concepts/input-controls)<AppOnly app="classic">—this sets the variable type</AppOnly>
 3. Configure any control-specific options
 4. Set [validation rules](/en/design-protocols/key-concepts/field-validation) if needed
@@ -209,6 +215,8 @@ Most variables are exported as a single column named after the variable, but cat
 - A **layout** gets one column for each coordinate: `_x` and `_y` in CSV files, `_X` and `_Y` in GraphML files, and `_screenSpaceX` and `_screenSpaceY` when screen layout coordinates are exported.
 
 This means that two different names can still produce the same column. Architect checks for this whenever you name a variable, add an option, or change an option's value, and it explains which column would clash. As with duplicate names, capitalization is ignored. The check covers CSV and GraphML, including the screen layout columns, because you choose names long before you choose export options.
+
+[Dynamic attributes](/en/design-protocols/key-concepts/dynamic-attributes) are exported in the same way as variables of their type, so the check includes them. The dynamic attributes of the interview are exported in the ego file. For this reason, the ego and the interview cannot both have an attribute called `age`, for example.
 
 Architect refuses a name or option in each of these situations:
 
@@ -352,6 +360,12 @@ nodeID,networkCanvasEgoUUID,networkCanvasUUID,name,age,close_friend
 edgeID,from,to,networkCanvasEgoUUID,networkCanvasUUID,networkCanvasSourceUUID,networkCanvasTargetUUID,relationship_strength,frequency
 1,1,2,abc123,edg001,xyz789,uvw456,strong,weekly
 ```
+
+<AppOnly app="current">
+
+[Dynamic attributes](/en/analyze-data/data-export#dynamic-attributes) are columns too, after the variables of the same file. The dynamic attributes of the interview are in the ego file.
+
+</AppOnly>
 
 For a full reference mapping every variable type to its exported CSV columns and GraphML attributes—along with advice on analyzing each type—see the [Export Data Dictionary](/en/analyze-data/data-dictionary).
 

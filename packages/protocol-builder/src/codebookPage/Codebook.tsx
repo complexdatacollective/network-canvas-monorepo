@@ -154,9 +154,11 @@ const withAttributes = (
       return keptHere.has(attribute.id) ? [attribute] : [];
     });
     if (matching === undefined && attributes.length === 0) return [];
+    const { label: _label, ...rest } = section;
     return [
       {
-        ...section,
+        ...rest,
+        ...(matching?.label === undefined ? {} : { label: matching.label }),
         attributes,
         dynamicAttributes: matching?.dynamicAttributes ?? [],
       },
@@ -190,8 +192,8 @@ export type CodebookProps = {
 
 /**
  * The codebook of the open protocol: the participant, the node types and edge
- * types with their attributes, and the layouts, as one table with a list of
- * its sections beside it.
+ * types with their attributes, the interview's dynamic attributes, and the
+ * layouts, as one table with a list of its sections beside it.
  */
 const Codebook = (props: CodebookProps) => {
   const { adapter, protocol } = useEditorHost();
@@ -430,11 +432,16 @@ const CodebookContent = ({
     });
   };
 
-  const { deleteAttribute, deleteType, deleteLayout } = useCodebookDeletion(
-    undoScope,
-    sectionsOf,
-  );
-  const { editEntity, addVariable, addLayout, dialogs } = useCodebookEditors({
+  const { deleteAttribute, deleteDynamicAttribute, deleteType, deleteLayout } =
+    useCodebookDeletion(undoScope, sectionsOf);
+  const {
+    createEntity,
+    editEntity,
+    editDynamicAttribute,
+    addVariable,
+    addLayout,
+    dialogs,
+  } = useCodebookEditors({
     onCreated: (created) =>
       goTo(typeSectionKey(created), {
         ...(created.attribute === undefined
@@ -465,8 +472,20 @@ const CodebookContent = ({
     const { attribute } = link;
     const sectionKey = typeSectionKey(link);
     const all = readSections();
+    const section = all.find(({ key }) => key === sectionKey);
     // A link to a type that is no longer in the codebook leads nowhere.
-    if (!all.some(({ key }) => key === sectionKey)) return;
+    if (section === undefined) return;
+    // A dynamic attribute is edited in a dialog, and not in its row.
+    if (
+      attribute !== undefined &&
+      section.kind === 'type' &&
+      section.dynamicAttributes.some(({ id }) => id === attribute)
+    ) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the URL asked for this, and only once it has rendered
+      goTo(sectionKey, { attributeId: attribute, highlight: true });
+      editDynamicAttribute(section.subject, attribute, { fromLink: true });
+      return;
+    }
     if (attribute !== undefined && hasRow(all, { sectionKey, id: attribute })) {
       const openLinked = () => {
         setOpenAttribute({ sectionKey, id: attribute });
@@ -480,11 +499,12 @@ const CodebookContent = ({
     }
     // oxlint-disable-next-line react/set-state-in-effect -- the URL asked for this, and only once it has rendered
     goTo(sectionKey, { highlight: true });
-    // The participant has no editor of its own; an attribute that is gone
-    // leads to the type that it belonged to.
-    if (link.entity === 'ego' || attribute !== undefined) onLinkClosed?.();
-    else editEntity(link.entity, link.type, { fromLink: true });
+    // The participant and the interview have no editor of that kind; an
+    // attribute that is gone leads to the type that it belonged to.
+    if (link.type === undefined || attribute !== undefined) onLinkClosed?.();
+    else editEntity(link, { fromLink: true });
   }, [
+    editDynamicAttribute,
     editEntity,
     editorRef,
     followedLink,
@@ -524,7 +544,7 @@ const CodebookContent = ({
           unusedCount={unusedCount}
           current={current}
           onSelect={goTo}
-          onCreateType={(entity) => editEntity(entity)}
+          onCreateType={createEntity}
         />
         <div ref={tableRef} className="min-w-0">
           <output aria-live="polite" className="sr-only" lang="en">
@@ -641,23 +661,29 @@ const CodebookContent = ({
                   onAttributeSaved={() => setSaved(openAttribute)}
                   editorRef={editorRef}
                   onEditType={(focus) =>
-                    editEntity(
-                      subject.entity,
-                      subject.type,
-                      focus === undefined ? {} : { focus },
+                    editEntity(subject, focus === undefined ? {} : { focus })
+                  }
+                  onAddAttribute={addVariable}
+                  onEditDynamicAttribute={(id) =>
+                    editDynamicAttribute(subject, id)
+                  }
+                  onDeleteDynamicAttribute={(attribute) =>
+                    deleteDynamicAttribute(
+                      subject,
+                      attribute,
+                      focusAfterDeletion,
                     )
                   }
-                  onAddAttribute={() => addVariable(subject)}
-                  onDeleteAttribute={(attribute) =>
+                  onDeleteAttribute={(owner, attribute) =>
                     deleteAttribute(
-                      subject,
+                      owner,
                       attribute,
                       focusAfterDeletion,
                       closeAttribute,
                     )
                   }
                   onDeleteType={() => {
-                    if (subject.entity !== 'ego') {
+                    if (subject.type !== undefined) {
                       deleteType(subject, section.name, () =>
                         findRouteFocusTarget(),
                       );

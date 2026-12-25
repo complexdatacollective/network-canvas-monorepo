@@ -50,7 +50,10 @@ import { isOptionList } from '../../form/arrayFields/Options.tsx';
 import { focusFirstInvalidControl } from '../../form/focusFirstInvalidControl.ts';
 import { useReadOnlyReasonId } from '../../host/ReadOnlyReason.tsx';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
-import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
+import type {
+  AttributeSubject,
+  ProtocolBuilderProtocolContext,
+} from '../../protocol-context.ts';
 import LockedOptions from '../../sections/LockedOptions.tsx';
 import {
   LockedOptionsSection,
@@ -68,8 +71,8 @@ import {
   draftRefusalMessage,
   DuplicateVariableNameError,
   InvalidCodebookDraftError,
+  type CodebookBesideAttributes,
   type CodebookDraftIssue,
-  type CodebookSubject,
   type CodebookVariableDraft,
 } from '../editing.ts';
 import type {
@@ -269,7 +272,7 @@ type VariableEditorCommonProps = Readonly<{
    * inner editor then starts a fresh draft synchronously.
    */
   openId: string | number;
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   authoritativeDocument: Readonly<SectionDoc>;
   variableId: string;
   initialDraft: CodebookVariableDraft;
@@ -372,11 +375,10 @@ export type VariableEditorProps =
         mode: 'update';
         protocolContext?: never;
         /**
-         * The codebook's layouts, which a node attribute may not be named
-         * like or share an export column with. `undefined` where the
-         * codebook has none.
+         * The rest of the codebook, whose layouts and dynamic attributes the
+         * attribute may not be named like or share an export column with.
          */
-        layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
+        codebook: CodebookBesideAttributes;
       }>);
 
 type VariableEditorInstanceProps = VariableEditorProps extends infer TProps
@@ -741,7 +743,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
               authoritativeDocument,
               variableId,
               protocolContext: props.protocolContext,
-              layouts: props.protocolContext.codebook.layouts,
+              codebook: props.protocolContext.codebook,
               draft: submittedDraft,
               localization,
             })
@@ -749,7 +751,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
               subject,
               authoritativeDocument,
               variableId,
-              layouts: props.layouts,
+              codebook: props.codebook,
               draft: submittedDraft,
               replaceProperties,
               localization,

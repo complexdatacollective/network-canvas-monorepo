@@ -2,7 +2,11 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { createProtocolObjectId } from '@codaco/protocol-validation';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import {
+  createProtocolObjectId,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -89,6 +93,30 @@ describe('a text Network Canvas words, in the translation table', () => {
     });
   });
 
+  it('names a dynamic attribute of the interview that the wording shows', () => {
+    const SIZE = testId('dynamic attribute/size');
+    const shown = dynamicValueNameFor({
+      kind: 'interviewDynamicAttribute',
+      id: SIZE,
+    });
+    renderTranslationTable({
+      ...study({ navigation: { back: { en: `Back {${shown}}` } } }),
+      codebook: {
+        interview: {
+          dynamicAttributes: {
+            [SIZE]: {
+              name: 'Network size',
+              type: 'number',
+              value: { number: 3 },
+            },
+          },
+        },
+      },
+    });
+
+    expect(backCell().closest('td')).toHaveTextContent(/^Back Network size/);
+  });
+
   it("goes back to Network Canvas's wording when its cell is left empty, and stores nothing for it", async () => {
     const { host, user } = renderTranslationTable(
       study({ navigation: { back: { en: 'Previous' } } }),
@@ -161,23 +189,23 @@ describe('a text Network Canvas words, in the translation table', () => {
 
     const header = screen
       .getAllByRole('rowheader')
-      .find((each) => each.firstElementChild?.textContent === 'label');
+      .find((each) => each.firstElementChild?.textContent === 'Label');
     const row = header?.closest('tr');
     if (!row) throw new Error('expected the label row');
     const japanese = within(row).getAllByRole('cell')[1];
     const starting = japanese?.querySelector('[data-starting-translation]');
     if (!starting) throw new Error('expected the English wording’s logic');
-    // One If … else, as any text with inline logic: the rule of each
+    // Conditional text, as any text with conditional text: the rule of each
     // version, with none of the English wording, each waiting for its
     // translation.
     expect(
       Array.from(
-        starting.querySelectorAll('[data-branch-summary]'),
+        starting.querySelectorAll('[data-case-summary]'),
         (version) => version.textContent,
       ),
     ).toEqual([
-      'If: Find attribute (name) has an answerNot translated yet.',
-      'Else if: Find attribute (label) has an answerNot translated yet.',
+      'If Find attribute (name) has an answerNot translated yet.',
+      'Else if Find attribute (label) has an answerNot translated yet.',
       'OtherwiseNot translated yet.',
     ]);
     expect(starting).not.toHaveTextContent(/Node\b/);

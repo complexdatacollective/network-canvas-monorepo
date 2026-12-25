@@ -27,4 +27,28 @@ describe('the place of a problem', () => {
       ).toMatchObject({ label: link });
     },
   );
+
+  it.each([
+    ['ego', 'Codebook · Ego'],
+    ['interview', 'Codebook · Interview'],
+    // A type that is no longer in the codebook.
+    ['node', 'Codebook'],
+  ] as const)(
+    'names the part of the codebook that a problem is in: %s',
+    (entity, expected) => {
+      expect(
+        formatLocation(
+          english,
+          {
+            kind: 'codebook',
+            entity,
+            typeId: null,
+            typeName: null,
+            place: { page: 'codebook' },
+          },
+          { numbersStages: true },
+        ),
+      ).toBe(expected);
+    },
+  );
 });

@@ -1,64 +1,58 @@
-import { ArrowRight } from 'lucide-react';
-import { type ReactNode, useContext, useId, useRef, useState } from 'react';
+import { ArrowRight, Plus, X } from 'lucide-react';
+import { type ReactNode, useId, useRef } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import type { ConfirmOptions } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
-import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   findAttributeCandidates,
-  FUNCTION_DEFINITIONS,
-  type FunctionKind,
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
-import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
-import { useHasProtocolBuilderHost } from '../../state/context.ts';
-import { nodeTypeColor } from '../attributeGroups.ts';
-import EntityTypePickerField from '../EntityTypePickerField.tsx';
 import { VariablePill } from '../VariablePill.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
-import { valueDescription } from './entityGroups.ts';
 import {
-  type CatalogFunction,
   firstLettersOf,
+  functionDescription,
   functionName,
   functionParameterMessages,
   functionParameters,
-  functionDescription,
   initialsOf,
 } from './functionCatalog.ts';
 import {
-  FunctionParameterMenu,
-  literalMessages,
-} from './FunctionParameterMenu.tsx';
-import {
-  chosenInSlot,
-  clearedSlot,
-  type FunctionParameterDraft,
   type FunctionPillData,
   type FunctionUseDraft,
+  isWithinControl,
+  nestedIdOf,
+  parameterValueOf,
+  parameterValuesOf,
+  type ValueDraft,
+} from './functionDraft.ts';
+import {
+  slotKeyOf,
   subjectRoleOf,
+  valueInSlot,
+  withAddedValue,
+  withoutValueAt,
+  withValueInSlot,
+} from './functionPill.ts';
+import {
   parameterProblemOf,
   parameterProblemText,
-  type SlotChoice,
-  slotKeyOf,
-  slotShapeOf,
-  typedIntoSlot,
-} from './functionPill.ts';
+} from './functionProblems.ts';
+import { ParameterValueField } from './ParameterValueField.tsx';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 
 const messages = defineMessages({
   findAttributeDescription: {
     id: 'protocolBuilder.functions.findAttributeDescription',
     defaultMessage:
-      'Shows the answer to the first of the node’s Text attributes that has an answer and whose name contains the text to look for. When the text to look for is a regular expression, the attribute’s name must match the regular expression instead. Attributes whose whole name is the text to look for, or whose whole name matches the regular expression, are tried first. The other attributes are tried after them. Within each of these two groups, attributes are tried in the order in which the codebook lists them.',
+      'The answer to the first of the node’s Text attributes that has an answer and whose name contains the text to look for. When the text to look for is a regular expression, the attribute’s name must match the regular expression instead. Attributes whose whole name is the text to look for, or whose whole name matches the regular expression, are tried first. The other attributes are tried after them. Within each of these two groups, attributes are tried in the order in which the codebook lists them.',
     description:
       'Explains the function Find attribute above its parameters. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation. A regular expression is a pattern of text written in a standard notation. The codebook is where the protocol defines its node types and their attributes.',
   },
@@ -88,35 +82,17 @@ const messages = defineMessages({
     description:
       'Note under the parameters of a function, in a protocol with more than one language: a change to a parameter in one language changes it in every language.',
   },
-  kindLabel: {
-    id: 'protocolBuilder.functions.searchKind',
-    defaultMessage: 'Look for',
+  listedValue: {
+    id: 'protocolBuilder.functions.listedValue',
+    defaultMessage: '{label} {number}',
     description:
-      'Label of the choice between Text and Regular expression for the parameter of the function Find attribute: how the text that it looks for is read.',
+      'Label of one of the values of a function that takes several, such as each number that the function Add adds: “Value 1”, “Value 2” and so on. label is the name of the parameter, such as “Value”; number is the place of the value among the others.',
   },
-  anyValue: {
-    id: 'protocolBuilder.functions.useValue',
-    defaultMessage: 'Use a value',
+  addValue: {
+    id: 'protocolBuilder.functions.addValue',
+    defaultMessage: 'Add a value',
     description:
-      'Button beside a parameter of a function that the researcher can type, such as the text that Find attribute looks for. It opens a list of values of the right type, such as an attribute that contains text, whose answer is used instead.',
-  },
-  chooseValue: {
-    id: 'protocolBuilder.functions.chooseValue',
-    defaultMessage: 'Choose a value',
-    description:
-      'Button for a parameter of a function that can only be a value, such as the attribute whose first letters First letters takes. It opens a list of values of the right type.',
-  },
-  removeValue: {
-    id: 'protocolBuilder.functions.removeValue',
-    defaultMessage: 'Remove',
-    description:
-      'Button beside the value chosen for a parameter of a function, which takes the value out of the parameter.',
-  },
-  nodeTypePlaceholder: {
-    id: 'protocolBuilder.functions.nodeTypePlaceholder',
-    defaultMessage: 'Choose a node type',
-    description:
-      'Shown in the node type control of the function Number of nodes before the researcher has chosen the node type whose nodes it counts.',
+      'Button under the values of a function that takes several, such as the numbers that the function Add adds. It adds a field for one more value.',
   },
   matchesNow: {
     id: 'protocolBuilder.functions.matchesNow',
@@ -170,11 +146,9 @@ const exampleTags = {
 };
 
 type ParametersProps = Readonly<{
-  /** The function, or Today's date, which has no parameters. */
-  kind: CatalogFunction;
-  /** The pill's own use, among `data`'s; absent for Today's date. */
-  rootId?: string;
-  data?: FunctionPillData;
+  /** The pill's own use, among `data`'s. */
+  rootId: string;
+  data: FunctionPillData;
   onChange: (data: FunctionPillData) => void;
   /** A field loses the keyboard: a new undo step for the next change. */
   onFieldBlur?: () => void;
@@ -192,7 +166,6 @@ type ParametersProps = Readonly<{
  * function's pill opens.
  */
 export function FunctionParameters({
-  kind,
   rootId,
   data,
   onChange,
@@ -204,9 +177,9 @@ export function FunctionParameters({
   const intl = useAppIntl();
   const id = useId();
   const localization = useProtocolLocalization();
-  const use =
-    rootId === undefined || data === undefined ? undefined : data.uses[rootId];
-  const description = descriptionOf(intl, kind, use, source);
+  const use = data.uses[rootId];
+  if (use === undefined) return null;
+  const kind = use.function;
   const parameters = functionParameters(kind);
   const multilingual = (localization?.locales.length ?? 0) > 1;
   return (
@@ -218,14 +191,14 @@ export function FunctionParameters({
         </Heading>
       </PillPopoverHeading>
       <Paragraph intent="smallText" emphasis="muted">
-        {description}
+        {descriptionOf(intl, use, source)}
       </Paragraph>
       {parameters.length === 0 && (
         <Paragraph intent="smallText" emphasis="muted">
           {intl.formatMessage(messages.noParameters)}
         </Paragraph>
       )}
-      {rootId !== undefined && data !== undefined && use !== undefined && (
+      <div className="mb-4">
         <UseParameters
           rootId={rootId}
           ofUse={rootId}
@@ -234,20 +207,18 @@ export function FunctionParameters({
           {...(onFieldBlur !== undefined && { onFieldBlur })}
           {...(refuses !== undefined && { refuses })}
           source={source}
+          showsProblems
           readOnly={readOnly}
         />
+      </div>
+      {(kind === 'firstLetters' || kind === 'initials') && (
+        <Paragraph intent="smallText" emphasis="muted">
+          {intl.formatMessage(messages.example, {
+            ...exampleOf(intl, use),
+            ...exampleTags,
+          })}
+        </Paragraph>
       )}
-      {use !== undefined &&
-        (use.function === 'firstLetters' || use.function === 'initials') && (
-          <Paragraph intent="smallText" emphasis="muted">
-            {intl.formatMessage(messages.example, {
-              ...exampleOf(use, intl.locale, (descriptor) =>
-                intl.formatMessage(descriptor),
-              ),
-              ...exampleTags,
-            })}
-          </Paragraph>
-        )}
       {parameters.length > 0 && multilingual && (
         <Paragraph intent="smallText" emphasis="muted" margin="none">
           {intl.formatMessage(messages.languagesNote)}
@@ -260,49 +231,53 @@ export function FunctionParameters({
 /** What a function does, as its parameters' heading says it. */
 const descriptionOf = (
   intl: IntlShape,
-  kind: CatalogFunction,
-  use: FunctionUseDraft | undefined,
+  use: FunctionUseDraft,
   source: FunctionParameterSource,
 ): string => {
-  switch (kind) {
+  switch (use.function) {
     case 'findAttribute':
       return intl.formatMessage(messages.findAttributeDescription);
     case 'nodeNumber': {
       const type = source.entities.find(
-        (each) => each.role === use?.about,
+        (each) => each.role === use.about,
       )?.type;
-      const name =
-        type === undefined ? undefined : source.codebook?.node?.[type]?.name;
-      return typeof name === 'string'
-        ? intl.formatMessage(messages.nodeNumberDescription, { nodeType: name })
-        : intl.formatMessage(messages.nodeNumberAnyTypeDescription);
+      return type === undefined || source.codebook?.node?.[type] === undefined
+        ? intl.formatMessage(messages.nodeNumberAnyTypeDescription)
+        : intl.formatMessage(messages.nodeNumberDescription, {
+            nodeType: source.naming.nodeTypeName(type),
+          });
     }
     case 'numberOfNodes':
     case 'firstLetters':
     case 'initials':
+    case 'add':
+    case 'subtract':
+    case 'multiply':
+    case 'divide':
+    case 'average':
+    case 'yearsSince':
     case 'today':
     default:
-      return functionDescription(intl, kind);
+      return functionDescription(intl, use.function);
   }
 };
 
 /** What First letters or Initials makes of an example name. */
 const exampleOf = (
+  intl: IntlShape,
   use: FunctionUseDraft,
-  locale: string,
-  say: (descriptor: (typeof messages)['exampleName']) => string,
 ): Readonly<{ example: string; result: string }> => {
   if (use.function === 'initials') {
-    const example = say(messages.exampleFullName);
-    return { example, result: initialsOf(example, locale) };
+    const example = intl.formatMessage(messages.exampleFullName);
+    return { example, result: initialsOf(example, intl.locale) };
   }
-  const example = say(messages.exampleName);
-  const count = use.parameters.count;
+  const example = intl.formatMessage(messages.exampleName);
+  const count = parameterValueOf(use, 'count');
   const letters =
     count !== undefined && typeof count !== 'string' && 'number' in count
       ? count.number
       : 1;
-  return { example, result: firstLettersOf(example, letters, locale) };
+  return { example, result: firstLettersOf(example, letters, intl.locale) };
 };
 
 type UseParametersProps = Readonly<{
@@ -313,287 +288,269 @@ type UseParametersProps = Readonly<{
   onFieldBlur?: () => void;
   source: FunctionParameterSource;
   refuses?: (name: string) => boolean;
-  readOnly: boolean;
+  /**
+   * Whether each parameter that is not complete says what it needs: always in
+   * the popover of a pill, and in a form once saving it has been refused.
+   */
+  showsProblems?: boolean;
+  /**
+   * Makes a change that puts `after` in the place of `before`, at once or after
+   * asking: for a form, whose changes cannot be undone. `finalFocus` is where the
+   * keyboard goes once a change that asked has removed the control that made it.
+   */
+  confirmChange?: (
+    before: ValueDraft,
+    after: ValueDraft,
+    change: () => void,
+    finalFocus?: ConfirmOptions['finalFocus'],
+  ) => void;
+  /**
+   * Whether each control is beside its label. For rows with the width of a
+   * dialog: half of a popover, or of a case, is too narrow for the control.
+   */
+  inline?: boolean;
+  disabled?: boolean;
+  readOnly?: boolean;
 }>;
 
-/** A field for each parameter of the use `ofUse` of a pill. */
+/**
+ * A row for each parameter of the use `ofUse`, and beneath each the rows of the
+ * function that gives its value, to any depth.
+ */
 function UseParameters(props: UseParametersProps) {
   const use = props.data.uses[props.ofUse];
   if (use === undefined) return null;
   return (
     <>
-      {FUNCTION_DEFINITIONS[use.function].parameters.map((parameter) => (
+      {functionParameters(use.function).map((parameter) => {
+        const ParameterField =
+          parameter.repeated === undefined
+            ? FunctionParameterField
+            : RepeatedParameterFields;
+        return (
+          <ParameterField
+            key={parameter.key}
+            {...props}
+            use={use}
+            parameter={parameter}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** The rows of a function that gives a value, set in beneath that value. */
+export function NestedParameters(props: UseParametersProps) {
+  const use = props.data.uses[props.ofUse];
+  if (use === undefined || functionParameters(use.function).length === 0) {
+    return null;
+  }
+  return (
+    <div className="border-outline ms-4 mt-1.5 border-s-2 ps-5">
+      <UseParameters {...props} />
+    </div>
+  );
+}
+
+type ParameterProps = UseParametersProps &
+  Readonly<{
+    use: FunctionUseDraft;
+    parameter: FunctionParameterDefinition;
+  }>;
+
+/**
+ * The rows of a parameter that is a list of values (`repeated`): one for
+ * each value, numbered, and a button that adds one more. A value that the
+ * function can do without has a button that deletes it.
+ */
+function RepeatedParameterFields(props: ParameterProps) {
+  const intl = useAppIntl();
+  const {
+    rootId,
+    ofUse,
+    use,
+    parameter,
+    data,
+    onChange,
+    onFieldBlur,
+    confirmChange,
+  } = props;
+  const addButton = useRef<HTMLButtonElement>(null);
+  const places = parameterValuesOf(use, parameter).map((_, index) => index);
+  const removable = places.length > (parameter.repeated?.min ?? 0);
+  return (
+    <>
+      {places.map((index) => (
         <FunctionParameterField
-          key={parameter.key}
+          key={index}
           {...props}
-          use={use}
-          parameter={parameter}
+          index={index}
+          {...(removable && {
+            onDelete: () => {
+              const slotKey = slotKeyOf(ofUse, parameter.key, index);
+              const remove = () => {
+                onChange(withoutValueAt(rootId, data, slotKey));
+                onFieldBlur?.();
+                // The button that was pressed may be gone.
+                addButton.current?.focus();
+              };
+              if (confirmChange === undefined) remove();
+              else {
+                confirmChange(
+                  valueInSlot(data, slotKey),
+                  { uses: {}, value: undefined },
+                  remove,
+                  () => addButton.current,
+                );
+              }
+            },
+          })}
         />
       ))}
+      {props.readOnly !== true && (
+        <Button
+          ref={addButton}
+          type="button"
+          size="sm"
+          icon={<Plus aria-hidden />}
+          disabled={props.disabled}
+          onClick={() => {
+            onChange(withAddedValue(data, ofUse, parameter.key));
+            onFieldBlur?.();
+          }}
+        >
+          {intl.formatMessage(messages.addValue)}
+        </Button>
+      )}
     </>
   );
 }
 
 /**
- * One parameter's field, by the kinds that it accepts: a box for text, a
- * regular expression or a number (with a choice between text and a regular
- * expression where it takes both); a node type; and, where it can read a
- * value, a button that opens the menu of values of its type
- * (`FunctionParameterMenu`). A chosen value is drawn as its pill with
- * Remove, which goes back to typing. A function chosen as the value has its
- * own fields beneath it.
+ * One parameter: a field whose control chooses its value
+ * (`ParameterValueField`). A function chosen as the value has its own rows beneath it.
+ * For a parameter that is a list, it is the value at `index`, with its number
+ * in its label.
  */
 function FunctionParameterField({
-  rootId,
-  ofUse,
+  index,
+  onDelete,
   use,
   parameter,
-  data,
-  onChange,
-  onFieldBlur,
-  source,
-  refuses,
-  readOnly,
-}: UseParametersProps &
+  ...shared
+}: ParameterProps &
   Readonly<{
-    use: FunctionUseDraft;
-    parameter: FunctionParameterDefinition;
+    /** The place of the value, for a parameter that is a list. */
+    index?: number;
+    /** Deletes the value and its place in the list, where it can be. */
+    onDelete?: () => void;
   }>) {
   const intl = useAppIntl();
   const id = useId();
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const hasHost = useHasProtocolBuilderHost();
-  const stageForm = useContext(StageEditorFormContext);
-  const kind: FunctionKind = use.function;
-  const value: FunctionParameterDraft | undefined =
-    use.parameters[parameter.key];
-  const shape = slotShapeOf(parameter, value, data);
-  const slotKey = slotKeyOf(ofUse, parameter.key);
-  const parameterMessages = functionParameterMessages(kind, parameter.key);
-  const label =
+  const {
+    rootId,
+    ofUse,
+    data,
+    onChange,
+    onFieldBlur,
+    source,
+    refuses,
+    showsProblems = false,
+    confirmChange,
+    inline = false,
+    disabled = false,
+    readOnly = false,
+  } = shared;
+  const slotKey = slotKeyOf(ofUse, parameter.key, index);
+  const draft = valueInSlot(data, slotKey);
+  const nested = nestedIdOf(draft.value);
+  const parameterMessages = functionParameterMessages(
+    use.function,
+    parameter.key,
+  );
+  const parameterLabel =
     parameterMessages === undefined
       ? parameter.label
       : intl.formatMessage(parameterMessages.label);
-  const problem = parameterProblemOf(parameter, value);
-  const errors =
-    problem === undefined ? [] : [parameterProblemText(intl, problem)];
-  const nodeTypes = Object.keys(source.codebook?.node ?? {});
-  const choose = (choice: SlotChoice) => {
-    onChange(chosenInSlot(rootId, data, slotKey, choice, nodeTypes).data);
-    onFieldBlur?.();
-  };
-  const menu =
-    menuAnchor === null ? null : (
-      <FunctionParameterMenu
-        anchor={menuAnchor}
-        kind={kind}
-        parameter={parameter}
-        value={value}
-        role={subjectRoleOf(use, data)}
-        source={source}
-        {...(refuses !== undefined && { refuses })}
-        onChoose={(choice) => {
-          setMenuAnchor(null);
-          choose(choice);
-          menuButton.current?.focus();
-        }}
-        onDismiss={() => {
-          setMenuAnchor(null);
-          menuButton.current?.focus();
-        }}
-      />
-    );
-  const valueButton = parameter.values !== undefined && !readOnly && (
-    <Button
-      ref={menuButton}
-      type="button"
-      // Spaced from what follows as a field is (`fieldSpacingVariants`).
-      className="not-last:mb-8"
-      aria-haspopup="listbox"
-      aria-expanded={menuAnchor !== null}
-      onClick={(event) => setMenuAnchor(event.currentTarget)}
-    >
-      {intl.formatMessage(
-        parameter.literals.length > 0
-          ? messages.anyValue
-          : messages.chooseValue,
-      )}
-    </Button>
-  );
-
-  if (shape.kind === 'nodeType') {
-    const field = {
-      name: `${id}-nodeType`,
-      label,
-      value: shape.type,
-      readOnly,
-      errors,
-      showErrors: problem !== undefined,
-      onChange: (next: unknown) => {
-        if (typeof next === 'string' && next !== '') {
-          choose({ kind: 'nodeType', type: next });
-        }
-      },
-    };
-    // In a stage editor, the node type is chosen as every node type of the
-    // stage editor is; elsewhere, from a list of the codebook's types.
-    return hasHost && stageForm !== null ? (
-      <UnconnectedField
-        {...field}
-        component={EntityTypePickerField}
-        entityType="node"
-        // A function counts the nodes of a type that the protocol already
-        // has: there is nothing here to make a type for.
-        allowCodebookEditing={false}
-      />
-    ) : (
-      <UnconnectedField
-        {...field}
-        component={SelectField}
-        placeholder={intl.formatMessage(messages.nodeTypePlaceholder)}
-        options={Object.entries(source.codebook?.node ?? {}).map(
-          ([type, definition]) => {
-            const color = nodeTypeColor(source.codebook, type);
-            return {
-              value: type,
-              label:
-                typeof definition.name === 'string' ? definition.name : type,
-              ...(color !== undefined && { color }),
-            };
-          },
-        )}
-      />
-    );
-  }
-
-  if (shape.kind === 'literal') {
-    const both =
-      parameter.literals.includes('text') &&
-      parameter.literals.includes('pattern');
-    return (
-      <div onBlur={onFieldBlur} className="not-last:mb-8">
-        {both && (
-          <UnconnectedField
-            name={`${id}-kind`}
-            label={intl.formatMessage(messages.kindLabel)}
-            component={RadioGroupField}
-            orientation="horizontal"
-            readOnly={readOnly}
-            value={shape.literal}
-            options={[
-              {
-                value: 'text',
-                label: intl.formatMessage(literalMessages.text),
-              },
-              {
-                value: 'pattern',
-                label: intl.formatMessage(literalMessages.pattern),
-              },
-            ]}
-            onChange={(next: unknown) => {
-              if (next === 'text' || next === 'pattern') {
-                choose({ kind: 'literal', literal: next });
-              }
-            }}
-          />
-        )}
-        <UnconnectedField
-          name={`${id}-value`}
-          label={label}
-          component={InputField}
-          value={shape.text}
-          readOnly={readOnly}
-          inputMode={shape.literal === 'number' ? 'numeric' : 'text'}
-          errors={errors}
-          showErrors={problem !== undefined}
-          onChange={(next: string | undefined) =>
-            onChange(typedIntoSlot(rootId, data, slotKey, next ?? ''))
-          }
-        />
-        {valueButton}
-        {menu}
-        {kind === 'findAttribute' && (
-          <FindAttributePreview use={use} source={source} />
-        )}
-      </div>
-    );
-  }
-
-  // A value, a nested function, or nothing chosen yet.
+  const label =
+    index === undefined
+      ? parameterLabel
+      : intl.formatMessage(messages.listedValue, {
+          label: parameterLabel,
+          number: index + 1,
+        });
+  const problem = showsProblems
+    ? parameterProblemOf(parameter, draft.value)
+    : undefined;
   const labelId = `${id}-label`;
-  const chosenName = shape.kind === 'nested' ? undefined : shape.name;
-  const nestedKind =
-    shape.kind === 'nested' ? data.uses[shape.id]?.function : undefined;
   return (
-    <div role="group" aria-labelledby={labelId} className="mb-6">
-      <Paragraph id={labelId} intent="smallText" margin="none">
-        {label}
-      </Paragraph>
-      <div className="mt-2 flex flex-wrap items-start gap-2">
-        {shape.kind === 'nested' ? (
-          <VariablePill
-            {...source.naming.pillFor(`function_${shape.id}`)}
-            name={functionName(intl, nestedKind ?? kind)}
-            kind="function"
-            size="sm"
-            description={
-              nestedKind === undefined
-                ? undefined
-                : functionDescription(intl, nestedKind)
+    // Not a <fieldset>: Chromium stops drawing rows that are sized by a
+    // container query when one inside it changes.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/prefer-tag-over-role -- see above; the blur bubbles up from the controls inside
+    <div
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
+      role="group"
+      aria-labelledby={labelId}
+      // As a field is: the field is in the row of its delete button, where its
+      // own margin has no effect.
+      className="min-w-0 not-last:mb-8"
+      onBlur={onFieldBlur}
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <UnconnectedField
+            name={`${id}-value`}
+            label={<span id={labelId}>{label}</span>}
+            inline={inline}
+            inlineControlWidth="half"
+            errors={
+              problem === undefined ? [] : [parameterProblemText(intl, problem)]
             }
-          />
-        ) : (
-          chosenName !== undefined && (
-            <VariablePill
-              {...source.naming.pillFor(chosenName)}
-              size="sm"
-              description={valueDescription(intl, source, chosenName)}
-            />
-          )
-        )}
-        {(shape.kind === 'nested' || chosenName !== undefined) && !readOnly ? (
-          <Button
-            type="button"
-            onClick={() => {
-              onChange(clearedSlot(rootId, data, slotKey));
-              onFieldBlur?.();
-            }}
-          >
-            {intl.formatMessage(messages.removeValue)}
-          </Button>
-        ) : (
-          valueButton
-        )}
-      </div>
-      {problem !== undefined && (
-        <Paragraph
-          intent="smallText"
-          margin="none"
-          className="text-destructive mt-1"
-        >
-          {errors[0]}
-        </Paragraph>
-      )}
-      {menu}
-      {kind === 'findAttribute' && (
-        <FindAttributePreview use={use} source={source} />
-      )}
-      {shape.kind === 'nested' && (
-        // The nested function's own fields, set in from the parameter.
-        <div className="border-outline mt-3 border-s-2 ps-3">
-          <UseParameters
-            rootId={rootId}
-            ofUse={shape.id}
-            data={data}
-            onChange={onChange}
-            {...(onFieldBlur !== undefined && { onFieldBlur })}
-            {...(refuses !== undefined && { refuses })}
+            showErrors={problem !== undefined}
+            component={ParameterValueField}
+            parameter={parameter}
+            value={draft}
             source={source}
+            limits={{
+              role: subjectRoleOf(use, data),
+              refuses,
+              withinControl: isWithinControl(data, ofUse),
+            }}
+            aria-invalid={problem !== undefined}
+            disabled={disabled}
             readOnly={readOnly}
+            onChange={(next, how) => {
+              const change = () =>
+                onChange(withValueInSlot(rootId, data, slotKey, next));
+              if (how === 'typed') {
+                change();
+                return;
+              }
+              const choose = () => {
+                change();
+                onFieldBlur?.();
+              };
+              if (confirmChange === undefined) choose();
+              else confirmChange(draft, next, choose);
+            }}
           />
         </div>
+        {onDelete !== undefined && !readOnly && (
+          <IconButton
+            icon={<X />}
+            variant="text"
+            // Read only by a screen reader, so English.
+            aria-label={`Delete value ${(index ?? 0) + 1}`}
+            disabled={disabled}
+            onClick={onDelete}
+          />
+        )}
+      </div>
+      {use.function === 'findAttribute' && (
+        <FindAttributePreview use={use} source={source} />
       )}
+      {nested !== undefined && <NestedParameters {...shared} ofUse={nested} />}
     </div>
   );
 }
@@ -612,7 +569,7 @@ function FindAttributePreview({
   const type = source.entities.find((each) => each.role === use.about)?.type;
   const definition =
     type === undefined ? undefined : source.codebook?.node?.[type];
-  const search = use.parameters.search;
+  const search = parameterValueOf(use, 'search');
   if (
     definition === undefined ||
     type === undefined ||
@@ -621,7 +578,7 @@ function FindAttributePreview({
   ) {
     return null;
   }
-  const nodeType = typeof definition.name === 'string' ? definition.name : type;
+  const nodeType = source.naming.nodeTypeName(type);
   if ('value' in search) {
     return (
       <Paragraph

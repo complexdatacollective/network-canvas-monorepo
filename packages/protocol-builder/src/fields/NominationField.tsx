@@ -17,7 +17,7 @@ import {
 
 import { shapeAssetIds } from '../codebook/customShapes.ts';
 import { useNodeShapeSvgs } from '../codebook/useNodeShapeSvgs.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { codebookLabel } from '../rules/ruleCodebook.ts';
 import {
   BOOLEAN_TYPE,
@@ -132,7 +132,7 @@ function NominationRow({
   onVariable,
 }: NominationRowProps) {
   const intl = useAppIntl();
-  const subject = useMemo<CodebookSubject>(
+  const subject = useMemo<AttributeSubject>(
     () => ({ entity: 'node', type }),
     [type],
   );

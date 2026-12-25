@@ -203,7 +203,7 @@ const SOURCE_OF_EDITOR = new WeakMap<Editor, InlineValuesSource>();
 /**
  * Draws again, with every value of `editor`'s source, a value that the
  * editor shows outside a value of its own text (a value inside the pill of
- * inline logic): `redraw` runs whenever what values are drawn as changes,
+ * conditional text): `redraw` runs whenever what values are drawn as changes,
  * at the same moment as the values in the text, once the source gives the
  * newest values. Returns what stops it. In an editor that holds no inline
  * values, nothing is redrawn.

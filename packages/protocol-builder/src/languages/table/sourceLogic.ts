@@ -4,6 +4,7 @@ import {
   type ContentNodes,
   emptiedSelectVersions,
   FALSE_CASE,
+  flatMapMessageNodes,
   isBlankMarkdown,
   isBlankText,
   type LocaleTag,
@@ -95,32 +96,25 @@ const pluralKeys = (node: MessageSwitch, locale: LocaleTag): string[] => [
 ];
 
 /**
- * A switch with every word taken out: its versions contain only the logic
- * inside them, and a plural has a version for each plural category of
- * `locale`.
+ * The switches of `nodes` with every word taken out: their versions contain
+ * only the logic inside them, and a plural has a version for each plural
+ * category of `locale`.
  */
-const outlineSwitch = (
-  node: MessageSwitch,
+const outlineSwitches = (
+  nodes: readonly MessageNode[],
   locale: LocaleTag,
-): MessageSwitch => {
-  const outlineOf = (version: MessageVersion | undefined): MessageNode[] =>
-    (version?.nodes ?? [])
-      .filter(isSwitch)
-      .map((inner) => outlineSwitch(inner, locale));
-  const versionAt = (key: string) =>
-    node.versions.find((version) => version.key === key);
-  const versions: MessageVersion[] =
-    node.type === 'plural'
-      ? pluralKeys(node, locale).map((key) => ({
-          key,
-          nodes: outlineOf(versionAt(key) ?? versionAt(OTHER)),
-        }))
-      : node.versions.map((version) => ({
-          key: version.key,
-          nodes: outlineOf(version),
-        }));
-  return { ...node, versions };
-};
+): MessageNode[] =>
+  flatMapMessageNodes(nodes, (node) => {
+    if (!isSwitch(node)) return [];
+    if (node.type !== 'plural') return [node];
+    const versionAt = (key: string) =>
+      node.versions.find((version) => version.key === key);
+    const versions = pluralKeys(node, locale).map((key) => ({
+      key,
+      nodes: (versionAt(key) ?? versionAt(OTHER))?.nodes ?? [],
+    }));
+    return [{ ...node, versions }];
+  });
 
 const outlineContent = (
   nodes: ContentNodes,
@@ -138,7 +132,7 @@ const outlineContent = (
     }
   });
 
-/** A logic block with every word taken out (see `outlineSwitch`). */
+/** A conditional section with every word taken out (see `outlineSwitches`). */
 const outlineLogic = (logic: ContentLogic, locale: LocaleTag): ContentLogic => {
   const outline = (nodes: ContentNodes) => outlineContent(nodes, locale);
   switch (logic.kind) {
@@ -189,7 +183,7 @@ const outlineLogic = (logic: ContentLogic, locale: LocaleTag): ContentLogic => {
   }
 };
 
-const hasLogicBlock = (nodes: ContentNodes): boolean =>
+const hasConditionalSection = (nodes: ContentNodes): boolean =>
   nodes.some((node) => node.kind === 'logic');
 
 /**
@@ -199,10 +193,10 @@ const hasLogicBlock = (nodes: ContentNodes): boolean =>
  * categories of `locale`. Words outside the logic are left out. Undefined
  * when the source contains no logic.
  *
- * In text of several lines (`multiLine`), the logic is the source's logic
- * blocks, and a form's fields stay where the source places them. A switch
+ * In text of several lines (`multiLine`), the logic is the source's conditional
+ * sections, and a form's fields stay where the source places them. A switch
  * inside a paragraph of such text is left out, as on its own it would read as
- * a logic block.
+ * a conditional section.
  */
 export const startingTranslation = (
   source: string,
@@ -213,18 +207,18 @@ export const startingTranslation = (
     const reading = readContentDocument(source);
     if (reading.problems.length > 0) return undefined;
     const outline = outlineContent(reading.nodes, locale);
-    return hasLogicBlock(outline) ? printContentDocument(outline) : undefined;
+    return hasConditionalSection(outline)
+      ? printContentDocument(outline)
+      : undefined;
   }
   const nodes = nodesOf(source);
   if (nodes === undefined || !containsLogic(nodes)) return undefined;
-  return printMessageStructure(
-    nodes.filter(isSwitch).map((node) => outlineSwitch(node, locale)),
-  );
+  return printMessageStructure(outlineSwitches(nodes, locale));
 };
 
 /**
  * Whether content shows words: a run of markdown with words in it, at any
- * depth of its inline logic, or a logic block with such content in any
+ * depth of its conditional text, or a conditional section with such content in any
  * version. A form's fields are not words.
  */
 const contentHasWords = (nodes: ContentNodes): boolean =>
@@ -242,7 +236,7 @@ const contentHasWords = (nodes: ContentNodes): boolean =>
     }
   });
 
-/** Whether content contains logic: a logic block, or inline logic. */
+/** Whether content contains logic: a conditional section, or conditional text. */
 const contentHasLogic = (nodes: ContentNodes): boolean =>
   nodes.some(
     (node) =>
@@ -344,18 +338,14 @@ const withCaseOn = (
   argument: string,
   key: string,
 ): MessageNode[] =>
-  nodes.map((node) => {
-    if (!isSwitch(node)) return node;
-    const versions = node.versions.map((version) => ({
-      ...version,
-      nodes: withCaseOn(version.nodes, argument, key),
-    }));
-    return node.argument === argument &&
-      node.type === 'select' &&
-      !versions.some((version) => version.key === key)
-      ? { ...node, versions: withVersion(versions, { key, nodes: [] }) }
-      : { ...node, versions };
-  });
+  flatMapMessageNodes(nodes, (node) => [
+    isSwitch(node) &&
+    node.argument === argument &&
+    node.type === 'select' &&
+    !node.versions.some((version) => version.key === key)
+      ? { ...node, versions: withVersion(node.versions, { key, nodes: [] }) }
+      : node,
+  ]);
 
 /** A new link of an If chain: its version empty, then `otherwise`. */
 const chainLink = (
@@ -383,38 +373,30 @@ const withChainLink = (
   link: Readonly<{ argument: string; key: string }>,
 ): MessageNode[] => {
   let placed = false;
-  const place = (level: readonly MessageNode[]): MessageNode[] =>
-    level.map((node) => {
-      if (placed || !isSwitch(node)) return node;
-      if (isYesNoSelect(node) && chain.has(node.argument)) {
-        if (after === undefined) {
-          placed = true;
-          return chainLink(link.argument, link.key, [node]);
-        }
-        if (node.argument === after) {
-          placed = true;
-          return {
-            ...node,
-            versions: node.versions.map((version) =>
-              version.key === OTHER
-                ? {
-                    ...version,
-                    nodes: [chainLink(link.argument, link.key, version.nodes)],
-                  }
-                : version,
-            ),
-          };
-        }
-      }
-      return {
+  return flatMapMessageNodes(nodes, (node) => {
+    if (placed || !isYesNoSelect(node) || !chain.has(node.argument)) {
+      return [node];
+    }
+    if (after === undefined) {
+      placed = true;
+      return [chainLink(link.argument, link.key, [node])];
+    }
+    if (node.argument !== after) return [node];
+    placed = true;
+    return [
+      {
         ...node,
-        versions: node.versions.map((version) => ({
-          ...version,
-          nodes: place(version.nodes),
-        })),
-      };
-    });
-  return place(nodes);
+        versions: node.versions.map((version) =>
+          version.key === OTHER
+            ? {
+                ...version,
+                nodes: [chainLink(link.argument, link.key, version.nodes)],
+              }
+            : version,
+        ),
+      },
+    ];
+  });
 };
 
 /**

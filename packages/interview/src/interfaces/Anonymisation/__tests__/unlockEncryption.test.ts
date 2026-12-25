@@ -217,6 +217,8 @@ describe('unlocking an interview', () => {
       showPassphrasePrompter: false,
       passphrasePrompterDismissed: false,
       localePreference: null,
+      today: expect.any(String),
+      stageDate: expect.any(String),
     });
 
     expect(synced.length).toBeGreaterThan(0);

@@ -49,7 +49,9 @@ The prompt appears above the canvas while the participant draws their family. Us
 <!-- field: nodeConfiguration.nameAttribute -->
 <!-- scene: family-pedigree-labels -->
 
-The **Name** attribute defines which attribute is used for the node's label. Names are optional. A relative left unnamed is labeled by how they are related to the participant, such as "Maternal aunt", and that label is saved as their name when the participant leaves the stage. The participant is labeled "You", and that label is saved as their name unless they already have one.
+The **Name** attribute stores the name that the participant gives to each person. Names are optional. While the participant draws the family, the name of a relative left unnamed is a description of how they are related to the participant, such as "Maternal aunt", and a participant who has no name is called "You". These words are saved as names when the participant leaves the stage.
+
+Each person is shown with the Label of the node type, which by default shows their name. Read more about [node labeling](https://documentation.networkcanvas.com/design-protocols/key-concepts/node-labelling).
 
 ## Record sex assigned at birth
 
@@ -136,15 +138,15 @@ The choice changes only the words participants read and is not reflected in the 
 <!-- section: person-form-fields -->
 <!-- field: form.content -->
 
-Switch on **Additional person fields** to ask more about each family member. The participant is shown these questions for every person they add, and also for themselves.
+Switch on **Additional form fields** to ask more about each family member. The participant is shown these questions for every person they add, and also for themselves.
 
-The questions are written as a form: one rich text document in which each question is a **field**. To add a field, choose **Insert** in the toolbar, and then choose **Form Field**. The settings of the new field open. Choose the attribute to which the answers are saved, press Escape to close the settings, and then type the question in the field. To change the input control of a field, click the input control. To change the attribute, options and validation of a field, hold the pointer over the field or select it, and then choose its settings button. The form must contain at least one field.
+The questions are written as a form: one rich text document in which each question is a **field**. To add a field, choose **Insert** in the toolbar, and then choose **Form field**. The settings of the new field open. Choose the attribute to which the answers are saved, press Escape to close the settings, and then type the question in the field. To change the input control of a field, click the input control. To change the attribute, options and validation of a field, hold the pointer over the field or select it, and then choose its settings button. The form must contain at least one field.
 
-To show some questions only in some cases, choose **Insert** in the toolbar, and then choose **Logic block**. When the participant saves a person, the answers to any fields that the logic hides are cleared.
+To show some questions only in some cases, choose **Insert** in the toolbar, and then choose **Conditional section**. When the participant saves a person, the answers to any fields that the conditional section hides are cleared.
 
 Read more about [forms](https://documentation.networkcanvas.com/design-protocols/key-concepts/forms).
 
-> Do: Word each question for the person that it asks about, such as "How old are you?" for the participant and "How old is this person?" for a relative. Place the cursor in the question, choose **Insert** in the toolbar, choose **Logic**, and then choose **If … else**. Then add a rule that the attribute that marks the participant is true.
+> Do: Word each question for the person that it asks about, such as "How old are you?" for the participant and "How old is this person?" for a relative. Place the cursor in the question, choose **Insert** in the toolbar, choose **Conditional text**, and then choose **Rules**. Then add a rule that the attribute that marks the participant is true.
 
 > Avoid: Long forms with many items. Participants answer the additional person fields for every family member, so shorter forms reduce response burden and encourage more complete family trees.
 
@@ -180,7 +182,7 @@ A ring in the toolbar fills to show the participant their progress, and interact
 
 Nomination prompts ask the participant to select any family member with a given attribute, such as "Who in your family has had heart disease?" Switch on this section to add them.
 
-Each prompt records a true or false attribute: true for everyone the participant selects, false for anyone they select and then deselect, and blank for everyone else.
+Each prompt records a Boolean attribute: true for everyone the participant selects, false for anyone they select and then deselect, and blank for everyone else.
 
 > Do: Use a nomination prompt when you want to know which relatives a condition applies to. The participant looks over the whole family and selects everyone it applies to, instead of answering the same question for each person one at a time.
 

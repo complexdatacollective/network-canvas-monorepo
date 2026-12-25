@@ -100,8 +100,8 @@
     "description": "Text of the informational banner across the protocol editor when another browser tab holds the saved copy of the protocol. This tab can only be browsed, not edited, until the other tab is closed."
   },
   "architect.codebook.error.attributeInUse": {
-    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
-    "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
+    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.",
+    "description": "Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete an attribute or a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places."
   },
   "architect.codebook.error.duplicateName": {
     "defaultMessage": "Attribute with name \"{name}\" already exists",

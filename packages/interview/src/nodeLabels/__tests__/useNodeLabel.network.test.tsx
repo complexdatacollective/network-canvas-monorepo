@@ -11,7 +11,12 @@ import {
   type Label,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  conditionName,
+  formOf,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -45,10 +50,6 @@ const NAME = dynamicValueNameFor({
 
 const conditionId = (label: string) => testId(`condition ${label}`);
 
-/** The name text gives the condition called `label`. */
-const conditionName = (label: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId: conditionId(label) });
-
 const place = (
   id: string,
   attributes: NcNode[typeof entityAttributesProperty],
@@ -80,8 +81,10 @@ function storeWith(
   own: Partial<NodeDefinition>,
   nodes: NcNode[],
   edges: NcEdge[] = [],
+  interview?: Codebook['interview'],
 ) {
   const codebook: Codebook = {
+    ...(interview && { interview }),
     node: {
       [PLACE]: { ...nodeTypeFixture({ name: 'Place', variables }), ...own },
       [ROAD]: nodeTypeFixture({ name: 'Road', variables }),
@@ -168,7 +171,7 @@ const edgeRule = (id: string, options: Record<string, unknown>) => ({
  */
 const CONNECTED_LABEL = {
   label: {
-    en: `{${conditionName('near')}, select, true {📍 {${NAME}}} other {{${conditionName('linked')}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
+    en: `{${conditionName(conditionId('near'))}, select, true {📍 {${NAME}}} other {{${conditionName(conditionId('linked'))}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
   } satisfies Label,
   conditions: {
     [conditionId('linked')]: edgeRule('r1', {
@@ -236,6 +239,74 @@ describe('a label that reads the order of the nodes', () => {
       { wrapper: wrapperFor(store) },
     );
     expect(result.current).toBe('Node 4');
+  });
+});
+
+describe('a label that shows a number that the interview counts', () => {
+  const ROADS = testId('dynamic roads');
+  const NUMBER_OF_ROADS = testId('function number of roads');
+  const roads = dynamicValueNameFor({
+    kind: 'interviewDynamicAttribute',
+    id: ROADS,
+  });
+  const interview: Codebook['interview'] = {
+    functions: {
+      [NUMBER_OF_ROADS]: { function: 'numberOfNodes', nodeType: ROAD },
+    },
+    dynamicAttributes: {
+      [ROADS]: {
+        name: 'roads',
+        type: 'number',
+        value: {
+          value: functionName(NUMBER_OF_ROADS),
+        },
+      },
+    },
+  };
+  const a = place('a', { [NAME_VAR]: 'Harbour' });
+  const addNodeOfType = async (store: TestStore, type: string, id: string) =>
+    act(async () => {
+      await store.dispatch(
+        addNode({
+          type,
+          modelData: { [entityPrimaryKeyProperty]: id },
+          currentStep: 0,
+        }),
+      );
+    });
+
+  it('follows the number, and is not redrawn for a node that it does not count', async () => {
+    const store = storeWith(
+      { label: { en: `{${NAME}}, {${roads}} roads` } },
+      [a],
+      [],
+      interview,
+    );
+    const label = renderLabel(store, a);
+    expect(label.result.current).toBe('Harbour, 0 roads');
+    const before = label.renders();
+
+    await addNodeOfType(store, PLACE, 'b');
+    expect(label.renders()).toBe(before);
+
+    await addNodeOfType(store, ROAD, 'r');
+    expect(label.result.current).toBe('Harbour, 1 roads');
+  });
+
+  it('follows the number in something that labels many nodes at once', async () => {
+    const store = storeWith(
+      { label: { en: `{${NAME}}, {${roads}} roads` } },
+      [a],
+      [],
+      interview,
+    );
+    const { result } = renderHook(() => useNodeLabeller(() => undefined), {
+      wrapper: wrapperFor(store),
+    });
+    expect(result.current(a)).toBe('Harbour, 0 roads');
+
+    await addNodeOfType(store, ROAD, 'r');
+    expect(result.current(a)).toBe('Harbour, 1 roads');
   });
 });
 

@@ -3,8 +3,13 @@ import type {
   TranslationPlace,
   TranslationRow,
 } from '@codaco/protocol-builder-core/derived/translationRows';
-import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  type LocaleTag,
+  ownerDefinitionOf,
+} from '@codaco/protocol-validation';
 
+import { untypedOwnerName } from '../../display/codebookUsage.ts';
 import type { EditorPlace, ProtocolEditorHost } from '../../host/editorHost.ts';
 import { interfaceDisplayName } from '../../interfaces/interfaceNames.ts';
 import { nameLocalizedText } from '../../localization/localizedTextNames.ts';
@@ -26,7 +31,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.languages.textPlaces.codebook',
     defaultMessage: 'Codebook',
     description:
-      'Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type or the participant. The name of the entry follows it.',
+      'Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type, the participant or the interview. The name of the entry follows it.',
   },
   nodeTypeDetail: {
     id: 'protocolBuilder.languages.textPlaces.nodeTypeDetail',
@@ -39,12 +44,6 @@ const messages = defineMessages({
     defaultMessage: 'edge type',
     description:
       'Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is an edge type. Written in lower case because it follows the name, as in “Codebook · Knows · edge type”.',
-  },
-  participant: {
-    id: 'protocolBuilder.languages.textPlaces.participant',
-    defaultMessage: 'Participant',
-    description:
-      'Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Participant, so nothing was saved.”',
   },
   nodeType: {
     id: 'protocolBuilder.languages.textPlaces.nodeType',
@@ -85,7 +84,7 @@ type PlaceName = Readonly<{ text: string; lang: LocaleTag | null }>;
 /**
  * How the heading of the place's group of rows in the translation table
  * reads: "Stage 4 · Welcome · Information", "Codebook · Person · node type",
- * "Codebook · Participant", "Interview text".
+ * "Codebook · Ego", "Interview text".
  */
 export type PlaceHeading = Readonly<{
   /** What the heading begins with, such as "Stage 4" or "Codebook". */
@@ -169,19 +168,22 @@ export const describePlace = (
         variableNames: (id) => definition?.variables?.[id]?.name,
       };
     }
-    case 'ego': {
+    case 'ego':
+    case 'interview': {
       // The refused save names the group as the table's heading names it.
-      const participant = intl.formatMessage(messages.participant);
+      const owner = untypedOwnerName(place.kind, intl);
       return {
-        kind: participant,
+        kind: owner,
         name: null,
         heading: {
           place: intl.formatMessage(messages.codebook),
-          name: { text: participant, lang: null },
+          name: { text: owner, lang: null },
           detail: null,
         },
-        target: { page: 'codebook', link: { entity: 'ego' } },
-        variableNames: (id) => codebook.ego?.variables?.[id]?.name,
+        target: { page: 'codebook', link: { entity: place.kind } },
+        variableNames: (id) =>
+          ownerDefinitionOf(codebook, { entity: place.kind })?.variables?.[id]
+            ?.name,
       };
     }
     case 'interface': {

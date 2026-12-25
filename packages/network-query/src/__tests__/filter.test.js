@@ -5,9 +5,9 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
-import getFilter from '../filter';
+import getFilter, { filteredNetwork } from '../filter';
 import { operators } from '../predicate';
-import { generateRuleConfig, getEntityGenerator } from './helpers';
+import { generateRuleConfig, getEntityGenerator, readsOf } from './helpers';
 
 const generateEntity = getEntityGenerator();
 
@@ -120,7 +120,8 @@ describe('filter', () => {
       value: 20,
     });
     const run = (rules, join, age) =>
-      getFilter({ rules, join })(withEgo(age)).nodes.length;
+      getFilter({ rules, join }, readsOf(withEgo(age)))(withEgo(age)).nodes
+        .length;
 
     it('keeps the whole network under OR when the participant matches, and nothing when no rule matches', () => {
       expect(run([egoOlderThan(10)], 'OR', 50)).toEqual(4);
@@ -157,7 +158,7 @@ describe('filter', () => {
         join: 'OR',
       };
 
-      const filter = getFilter(filterConfig);
+      const filter = getFilter(filterConfig, readsOf(network));
       const result = filter(network);
       expect(result.nodes.length).toEqual(2);
     });
@@ -177,7 +178,7 @@ describe('filter', () => {
         join: 'OR',
       };
 
-      const filter = getFilter(filterConfig);
+      const filter = getFilter(filterConfig, readsOf(network));
       const { nodes, edges } = filter(network);
       const names = nodes.map((node) => node[entityAttributesProperty].name);
       expect(names).toEqual(['Theodore']);
@@ -195,7 +196,7 @@ describe('filter', () => {
         join: 'OR',
       };
 
-      const filter2 = getFilter(filterConfig2);
+      const filter2 = getFilter(filterConfig2, readsOf(network));
       const result2 = filter2(network);
       expect(result2.nodes.length).toEqual(1);
     });
@@ -219,7 +220,7 @@ describe('filter', () => {
     };
 
     it('matches are combined', () => {
-      const filter = getFilter(filterConfig);
+      const filter = getFilter(filterConfig, readsOf(network));
       const result = filter(network);
       const names = result.nodes.map(
         (node) => node[entityAttributesProperty].name,
@@ -229,7 +230,7 @@ describe('filter', () => {
     });
 
     it('orphaned edges are removed', () => {
-      const filter = getFilter(filterConfig);
+      const filter = getFilter(filterConfig, readsOf(network));
       const result = filter(network);
       expect(result.edges.length).toEqual(2);
     });
@@ -254,7 +255,7 @@ describe('filter', () => {
         join: 'OR',
       };
 
-      const filter = getFilter(filterConfig2);
+      const filter = getFilter(filterConfig2, readsOf(network));
       const result = filter(network);
       expect(result.nodes.length).toEqual(3);
     });
@@ -279,7 +280,7 @@ describe('filter', () => {
       join: 'AND',
     };
 
-    const filter = getFilter(filterConfig);
+    const filter = getFilter(filterConfig, readsOf(network));
 
     it('matches are refined', () => {
       const result = filter(network);
@@ -307,7 +308,7 @@ describe('filter', () => {
         ],
       };
 
-      const filter = getFilter(filterConfig);
+      const filter = getFilter(filterConfig, readsOf(network));
 
       const result = filter(network);
       const names = result.nodes.map(
@@ -329,7 +330,7 @@ describe('filter', () => {
         ],
       };
 
-      const filter = getFilter(filterConfig);
+      const filter = getFilter(filterConfig, readsOf(network));
 
       const result = filter(network);
       expect(result.edges.length).toEqual(2);
@@ -353,16 +354,19 @@ describe('a filter on whether an attribute has been answered', () => {
     edges: [],
   };
   const names = (operator) =>
-    getFilter({
-      rules: [
-        generateRuleConfig('node', {
-          type: 'person',
-          operator,
-          attribute: 'nickname',
-        }),
-      ],
-      join: 'AND',
-    })(nicknames).nodes.map((node) => node[entityAttributesProperty].name);
+    getFilter(
+      {
+        rules: [
+          generateRuleConfig('node', {
+            type: 'person',
+            operator,
+            attribute: 'nickname',
+          }),
+        ],
+        join: 'AND',
+      },
+      readsOf(nicknames),
+    )(nicknames).nodes.map((node) => node[entityAttributesProperty].name);
 
   it('keeps only the nodes with an answer', () => {
     expect(names(operators.EXISTS)).toEqual(['Ann']);
@@ -393,7 +397,7 @@ describe('Edge cases', () => {
       join: 'OR',
     };
 
-    const filter = getFilter(filterConfig);
+    const filter = getFilter(filterConfig, readsOf(network2));
 
     const result = filter(network2);
     const names = result.nodes.map(
@@ -401,5 +405,31 @@ describe('Edge cases', () => {
     );
     expect(names).toEqual(['Person 1', 'Person 2', 'Org 1', 'Org 2']);
     expect(result.edges.length).toEqual(2);
+  });
+});
+
+describe('filteredNetwork', () => {
+  it('gives the network itself without a filter', () => {
+    const reads = readsOf(network);
+    expect(filteredNetwork(network, undefined, reads)).toBe(network);
+    expect(filteredNetwork(network, null, reads)).toBe(network);
+  });
+
+  it('gives what the filter keeps', () => {
+    const config = {
+      rules: [
+        generateRuleConfig('node', {
+          type: 'person',
+          operator: operators.EXACTLY,
+          attribute: 'name',
+          value: 'Rufus',
+        }),
+      ],
+      join: 'OR',
+    };
+    const reads = readsOf(network);
+    const kept = filteredNetwork(network, config, reads);
+    expect(kept.nodes).toEqual([network.nodes[2]]);
+    expect(kept).toEqual(getFilter(config, reads)(network));
   });
 });

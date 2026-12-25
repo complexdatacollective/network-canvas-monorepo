@@ -203,6 +203,60 @@ describe('Protocol Summary stage', () => {
   });
 });
 
+describe('Protocol Summary rules that compare the result of a function', () => {
+  it.each(['skipLogic', 'filter'] as const)(
+    'names the function in %s',
+    (setting) => {
+      const COUNT = testId('function/count');
+      const filter = {
+        rules: [
+          {
+            type: 'function' as const,
+            id: testId('rule/count'),
+            options: {
+              function: COUNT,
+              operator: 'GREATER_THAN' as const,
+              value: 2,
+            },
+          },
+        ],
+      };
+      const withPeople: CurrentProtocol = {
+        ...protocol,
+        codebook: { node: { [PERSON]: nodeTypeFixture({ name: 'Person' }) } },
+      };
+      render(
+        <SummaryContext.Provider
+          value={{
+            protocol: withPeople,
+            protocolName: withPeople.name,
+            index: [],
+          }}
+        >
+          <Stage
+            id="stage"
+            label="A stage"
+            stageNumber={1}
+            type="Sociogram"
+            configuration={{
+              functions: {
+                [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+              },
+              ...(setting === 'skipLogic'
+                ? { skipLogic: { action: 'SKIP', filter } }
+                : { filter }),
+            }}
+          />
+        </SummaryContext.Provider>,
+      );
+
+      expect(
+        screen.getByText(/Number of nodes/).closest('tr'),
+      ).toHaveTextContent(/Number of nodes.*Person.*greater than.*2/i);
+    },
+  );
+});
+
 describe('Protocol Summary edge labels participants see', () => {
   const withEdgeType = {
     ...protocol,
@@ -646,7 +700,7 @@ describe('Protocol Summary form text', () => {
     },
   ];
 
-  it('prints the text of a form with each field where the text places it, including a field inside a logic block', () => {
+  it('prints the text of a form with each field where the text places it, including a field inside a conditional section', () => {
     render(
       <SummaryContext.Provider
         value={{
@@ -698,23 +752,23 @@ describe('Protocol Summary form text', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/field:/)).not.toBeInTheDocument();
 
-    // A field outside the logic block is drawn in the text itself.
+    // A field outside the conditional section is drawn in the text itself.
     const first = document.querySelector(
       `[data-field-summary="${NAME_FIELD}"]`,
     );
     expect(first).toHaveTextContent('Are you employed?');
     expect(first?.closest('[data-logic-summary]')).toBeNull();
 
-    // The field inside the logic block is drawn in the branch that shows it,
+    // The field inside the conditional section is drawn in the case that shows it,
     // with its hint, its attribute and its input control.
-    const inBranch = document.querySelector(
-      `[data-logic-summary="answers"] [data-branch-summary="true"] [data-field-summary="${EMPLOYER_FIELD}"]`,
+    const inCase = document.querySelector(
+      `[data-logic-summary="answers"] [data-case-summary="true"] [data-field-summary="${EMPLOYER_FIELD}"]`,
     );
-    expect(inBranch).toHaveTextContent('Who is your employer?');
-    expect(inBranch).toHaveTextContent('The organisation that pays you.');
-    expect(inBranch).toHaveTextContent('employer');
+    expect(inCase).toHaveTextContent('Who is your employer?');
+    expect(inCase).toHaveTextContent('The organisation that pays you.');
+    expect(inCase).toHaveTextContent('employer');
     expect(
-      within(inBranch as HTMLElement).getByText('Input control'),
+      within(inCase as HTMLElement).getByText('Input control'),
     ).toBeInTheDocument();
   });
 
@@ -767,7 +821,7 @@ describe('Protocol Summary form text', () => {
 });
 
 describe('Protocol Summary text that reads by a number answer', () => {
-  it('shows a logic block on a number answer as the number’s pill and a branch for each form of the number', () => {
+  it('shows a conditional section on a number answer as the number’s pill and a case for each form of the number', () => {
     const czechProtocol = {
       ...protocol,
       localization: { defaultLocale: 'cs', locales: ['cs'] },
@@ -804,22 +858,20 @@ describe('Protocol Summary text that reads by a number answer', () => {
     );
 
     // The block is named by its logic and the number's pill, and each form
-    // of the number in the protocol's language is a labelled branch.
+    // of the number in the protocol's language is a labelled case.
     const block = document.querySelector('[data-logic-summary="number"]');
-    expect(block).toHaveTextContent(
-      'Content for singular or plural numbers: Hours',
-    );
+    expect(block).toHaveTextContent('Conditional section Hours');
     expect(
       block?.querySelector('data[data-attribute-type="number"]'),
     ).toHaveTextContent('Hours');
     expect(
-      [...(block?.querySelectorAll('[data-branch-summary]') ?? [])].map(
-        (branch) => branch.getAttribute('data-branch-summary'),
+      [...(block?.querySelectorAll('[data-case-summary]') ?? [])].map(
+        (sectionCase) => sectionCase.getAttribute('data-case-summary'),
       ),
-    ).toEqual(['missing', 'one', 'few', 'many', 'other']);
-    expect(
-      block?.querySelector('[data-branch-summary="few"]'),
-    ).toHaveTextContent('When it is 2, 3, 4Několik hodin.');
+    ).toEqual(['one', 'few', 'many', 'other', 'missing']);
+    expect(block?.querySelector('[data-case-summary="few"]')).toHaveTextContent(
+      'When it is 2, 3, 4Několik hodin.',
+    );
   });
 });
 

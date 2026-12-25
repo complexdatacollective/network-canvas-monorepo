@@ -20,6 +20,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../../__tests__/testIds';
+
 const externalDataMock = vi.fn();
 
 vi.mock('../../../../hooks/useExternalData', () => ({
@@ -318,6 +319,7 @@ describe('NodePanel title with a dynamic value', () => {
             ego: { [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
           },
         }),
+        ui: () => ({ today: '2026-12-24', stageDate: '2026-12-24' }),
       },
     });
     const stage = { id: 'stage', type: 'NameGenerator' } as unknown as Stage;

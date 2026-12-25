@@ -31,7 +31,6 @@ import {
   protocolStrings,
 } from '../../testing/localeSweep.ts';
 import CodebookEntityEditor from '../components/CodebookEntityEditor.tsx';
-import CodebookSurface from '../components/CodebookSurface.tsx';
 import VariableEditor from '../components/VariableEditor.tsx';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
 import VariableValidationEditor from '../validation/VariableValidationEditor.tsx';
@@ -55,8 +54,8 @@ const COMMENT = testVariableId('comment');
  * The codebook read in the researcher's own language, through both routes the
  * copy in this directory takes.
  *
- * `CodebookSurface` renders its own words with `useAppIntl()`. A validation
- * refusal takes the other route: it is produced with no formatter at all,
+ * An editor renders its own words with `useAppIntl()`. A validation refusal
+ * takes the other route: it is produced with no formatter at all,
  * encoded with `createMessageError`, and only chooses its words where it is
  * rendered. The two have to agree, and the refusal is the harder case —
  * its sentence carries a REFERENCE to the rule's own name, so a half-converted
@@ -163,72 +162,7 @@ const renderInSpanish = (children: ReactNode) =>
     </AppI18nProvider>,
   );
 
-const inSpanish = () => (
-  <CodebookSurface
-    context={context}
-    onCreateEntity={() => undefined}
-    onEditEntity={() => undefined}
-    onCreateVariable={() => undefined}
-    onEditVariable={() => undefined}
-  />
-);
-
 describe('the codebook read in Spanish', () => {
-  it('names the surface, its sections and its empty states in Spanish', () => {
-    renderInSpanish(inSpanish());
-
-    // Literals rather than `esIntl.formatMessage(...)` of the same descriptor:
-    // re-formatting what the component formats would pass whatever the catalog
-    // said, including nothing.
-    expect(
-      screen.getByRole('heading', { name: 'Libro de códigos', level: 2 }),
-    ).toBeVisible();
-    expect(
-      screen.getByText(
-        'Revisa los tipos de entidad y los atributos que tiene cada uno.',
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('heading', { name: 'Tipos de nodo', level: 2 }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('heading', { name: 'Tipos de vínculo', level: 2 }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Crear tipo de vínculo' }),
-    ).toBeVisible();
-  });
-
-  it('assembles a whole card name rather than splicing a translated noun', () => {
-    renderInSpanish(inSpanish());
-
-    // The entity, its codebook name and the verb are one message per case, so
-    // Spanish is free to order them its own way. These fail if any of the four
-    // goes back to a template with a noun dropped into it.
-    expect(
-      screen.getByRole('article', { name: 'Tipo de nodo: Person' }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('article', { name: 'Atributos de ego' }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Edit Edge type: Knows' }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', {
-        name: 'Create attribute for Node type: Person',
-      }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', {
-        name: 'Edit attribute Consent for Ego attributes',
-      }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('list', { name: 'Person attributes' }),
-    ).toHaveTextContent('Age');
-  });
-
   it('reads a validation refusal, and the rule it names, in Spanish', () => {
     // `ruleMapPrecheck` takes no formatter: the refusal it returns is encoded,
     // and the rule's own name travels inside it as a second encoded message.
@@ -721,7 +655,7 @@ describe('the codebook editors swept for English', () => {
       <VariableEditor
         openId="locale-switch-variable"
         mode="update"
-        layouts={undefined}
+        codebook={{}}
         subject={{ entity: 'node', type: PERSON }}
         authoritativeDocument={{
           ...PERSON_DOCUMENT,

@@ -597,7 +597,7 @@ Not Taking Part
 Rules
 <td>
 <strong>
-Participant
+Ego
 has
 <span data-rule-part="attribute">
 <data value="participant_consent" data-attribute-type="boolean">
@@ -1603,7 +1603,7 @@ Question
 <span lang="en" dir="ltr">
 <p>
 Did you visit
-<data value="label" data-attribute-type="dynamic">
+<data value="label" data-attribute-type="label">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 label
@@ -1634,7 +1634,7 @@ Question
 <span lang="en" dir="ltr">
 <p>
 Overall, how would you describe your experience at
-<data value="label" data-attribute-type="dynamic">
+<data value="label" data-attribute-type="label">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 label
@@ -1991,7 +1991,7 @@ Prompt
 <span lang="en" dir="ltr">
 <p>
 Tap each clinic or health care provider that
-<data value="label" data-attribute-type="dynamic">
+<data value="label" data-attribute-type="label">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 label
@@ -2202,12 +2202,12 @@ Prompt
 <span lang="en" dir="ltr">
 <p>
 To the best of your knowledge, do
-<data value="First node: label" data-attribute-type="dynamic">
+<data value="First node: label" data-attribute-type="label">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 First node: label
 and
-<data value="Second node: label" data-attribute-type="dynamic">
+<data value="Second node: label" data-attribute-type="label">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Second node: label
@@ -2255,12 +2255,12 @@ Prompt
 <span lang="en" dir="ltr">
 <p>
 To the best of your knowledge, does
-<data value="First node: label" data-attribute-type="dynamic">
+<data value="First node: label" data-attribute-type="label">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 First node: label
 ask
-<data value="Second node: label" data-attribute-type="dynamic">
+<data value="Second node: label" data-attribute-type="label">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Second node: label
@@ -3538,41 +3538,13 @@ Ego Form
 <h2>
 <bdi>
 Person
-<table>
-<tbody>
-<tr>
-<td>
-Layouts
-<td>
-<a href="#layout-ee090c9b-2b70-4648-a6db-328d4ef4dbfe">
-<bdi>
-sociogram_layout
-<a href="#layout-88271ba2-301d-402c-8407-cfa89446ca1d">
-<bdi>
-box_layout
-<a href="#layout-820e7722-59db-4878-a017-928502270abd">
-<bdi>
-clinic_sociogram_layout
-<h2>
-Dynamic attributes
-<table>
-<thead>
-<tr>
-<th>
-Name
-<th>
-Value
-<tbody>
-<tr>
-<td>
-<span id="dynamic-attribute-label">
-<data value="label" data-attribute-type="dynamic">
+<div id="label-3d5c30be-e733-490e-868d-fcc0dc3d5a4d">
+<data value="label" data-attribute-type="label">
 <span aria-hidden="true">
-<span dir="auto">
+<span lang="en" dir="auto">
 label
 <span dir="auto">
 Text shown on the node
-<td>
 <span lang="en" dir="ltr">
 <p>
 <data value="Find attribute (name)" data-attribute-type="function">
@@ -3592,6 +3564,21 @@ Node
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Node number
+<table>
+<tbody>
+<tr>
+<td>
+Layouts
+<td>
+<a href="#layout-ee090c9b-2b70-4648-a6db-328d4ef4dbfe">
+<bdi>
+sociogram_layout
+<a href="#layout-88271ba2-301d-402c-8407-cfa89446ca1d">
+<bdi>
+box_layout
+<a href="#layout-820e7722-59db-4878-a017-928502270abd">
+<bdi>
+clinic_sociogram_layout
 <table>
 <thead>
 <tr>
@@ -3921,35 +3908,13 @@ People and Clinics Sociogram
 <h2>
 <bdi>
 Clinic
-<table>
-<tbody>
-<tr>
-<td>
-Layouts
-<td>
-<a href="#layout-820e7722-59db-4878-a017-928502270abd">
-<bdi>
-clinic_sociogram_layout
-<h2>
-Dynamic attributes
-<table>
-<thead>
-<tr>
-<th>
-Name
-<th>
-Value
-<tbody>
-<tr>
-<td>
-<span id="dynamic-attribute-label">
-<data value="label" data-attribute-type="dynamic">
+<div id="label-14a93cae-06c6-4d40-9c19-66c9ac434d34">
+<data value="label" data-attribute-type="label">
 <span aria-hidden="true">
-<span dir="auto">
+<span lang="en" dir="auto">
 label
 <span dir="auto">
 Text shown on the node
-<td>
 <span lang="en" dir="ltr">
 <p>
 <data value="Find attribute (name)" data-attribute-type="function">
@@ -3969,6 +3934,15 @@ Node
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Node number
+<table>
+<tbody>
+<tr>
+<td>
+Layouts
+<td>
+<a href="#layout-820e7722-59db-4878-a017-928502270abd">
+<bdi>
+clinic_sociogram_layout
 <table>
 <thead>
 <tr>
@@ -4053,26 +4027,13 @@ Clinic or Health Care Provider Name Generator
 <h2>
 <bdi>
 University
-<h2>
-Dynamic attributes
-<table>
-<thead>
-<tr>
-<th>
-Name
-<th>
-Value
-<tbody>
-<tr>
-<td>
-<span id="dynamic-attribute-label">
-<data value="label" data-attribute-type="dynamic">
+<div id="label-a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32">
+<data value="label" data-attribute-type="label">
 <span aria-hidden="true">
-<span dir="auto">
+<span lang="en" dir="auto">
 label
 <span dir="auto">
 Text shown on the node
-<td>
 <span lang="en" dir="ltr">
 <p>
 <data value="Find attribute (name)" data-attribute-type="function">
@@ -4260,26 +4221,13 @@ University Roster
 <h2>
 <bdi>
 Classmate
-<h2>
-Dynamic attributes
-<table>
-<thead>
-<tr>
-<th>
-Name
-<th>
-Value
-<tbody>
-<tr>
-<td>
-<span id="dynamic-attribute-label">
-<data value="label" data-attribute-type="dynamic">
+<div id="label-83c596f7-2244-425c-b2ed-4186dbf4c815">
+<data value="label" data-attribute-type="label">
 <span aria-hidden="true">
-<span dir="auto">
+<span lang="en" dir="auto">
 label
 <span dir="auto">
 Text shown on the node
-<td>
 <span lang="en" dir="ltr">
 <p>
 <data value="Find attribute (name)" data-attribute-type="function">

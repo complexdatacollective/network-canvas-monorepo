@@ -170,7 +170,7 @@ function scaffold(options: PedigreeOptions = {}) {
   /** The pedigree's step: its index among the stages. */
   const step = options.before ? 1 : 0;
 
-  return { synth, fp, step, person, relate, parents };
+  return { synth, people, fp, step, person, relate, parents };
 }
 
 /** A person on the canvas, by their accessible name. */
@@ -816,7 +816,6 @@ function seedDescribedParents(
   ego: Seed = {},
 ) {
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -831,7 +830,6 @@ function seedDescribedParents(
 /** Unnamed parents and an unnamed sister, each described. */
 function seedUnnamedFamily({ person, relate, parents }: Seeders) {
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -848,15 +846,15 @@ function seedUnnamedFamily({ person, relate, parents }: Seeders) {
  * A sibling, a partner and a child added with the mouse, none of them named,
  * on a stage that does not ask about gender identity: the gendered words
  * follow sex assigned at birth. Leaving the stage saves each unnamed
- * person's label as their name, and the stage's metadata records who holds
- * one; the participant's own name and a typed name are left alone.
+ * person's words as their name, the participant's too, and the stage's
+ * metadata records who holds them; a typed name is left alone.
  */
 function siblingPartnerChildAndGeneratedLabels(): ScenarioDefinition {
   const { synth, fp, step, person, relate, parents } = scaffold({
     framing: 'gendered',
     askGenderIdentity: false,
   });
-  person('ego', { name: 'Ari', sex: 'intersex', isEgo: true });
+  person('ego', { sex: 'intersex', isEgo: true });
   person('mum', { sex: 'female' });
   person('dad', { name: 'Rob', sex: 'male' });
   relate('mum', 'dad', 'partner');
@@ -933,7 +931,7 @@ function siblingPartnerChildAndGeneratedLabels(): ScenarioDefinition {
           const name = node[ATTR][fp.name];
           return typeof name === 'string' && name !== '';
         }),
-      ).toHaveLength(2);
+      ).toHaveLength(1);
 
       await leaveForward(ctx);
       const after = await networkOf(ctx);
@@ -942,11 +940,12 @@ function siblingPartnerChildAndGeneratedLabels(): ScenarioDefinition {
         expect(named(label), `${label} saved as a name`).toBeDefined();
       }
       expect(named('Rob')).toBeDefined();
-      expect(named('Ari')?.[ATTR][fp.ego]).toBe(true);
+      // The participant had no name either, and is saved as "You".
+      expect(named('You')?.[ATTR][fp.ego]).toBe(true);
 
       const kindBetween = (a: string | undefined, b: string | undefined) =>
         linksBetween(after, a, b)[0]?.[ATTR][fp.kind];
-      const ego = named('Ari')?.[PK];
+      const ego = named('You')?.[PK];
       const partner = named('Partner')?.[PK];
       const son = named('Son')?.[PK];
       const sister = named('Sister')?.[PK];
@@ -956,10 +955,10 @@ function siblingPartnerChildAndGeneratedLabels(): ScenarioDefinition {
       expect(kindBetween('mum', sister)).toEqual(['biological']);
       expect(kindBetween('dad', sister)).toEqual(['biological']);
 
-      // The stage records who holds a saved label, and only them.
+      // The stage records whose name is words that it saved, and only them.
       const metadata = await pedigreeMetadata(page, step);
       expect(Object.keys(metadata?.generatedLabels ?? {}).toSorted()).toEqual(
-        ['Mother', 'Sister', 'Partner', 'Son']
+        ['You', 'Mother', 'Sister', 'Partner', 'Son']
           .map((label) => named(label)?.[PK] ?? label)
           .toSorted(),
       );
@@ -980,7 +979,6 @@ function relationshipToParticipantRecorded(): ScenarioDefinition {
   });
   person('ego', {
     isEgo: true,
-    name: 'Ari',
     sex: 'intersex',
     gender: 'nonBinary',
     relationship: 'child',
@@ -1019,7 +1017,7 @@ function relationshipToParticipantRecorded(): ScenarioDefinition {
       expect(relationshipOf('Julie')).toEqual(['parent']);
       expect(relationshipOf('Rob')).toEqual(['parent']);
       expect(relationshipOf('Mia')).toEqual(['child']);
-      expect(relationshipOf('Ari')).toBeUndefined();
+      expect(relationshipOf('You')).toBeUndefined();
       expect(relationshipOf('Kim')).toBeUndefined();
     },
   };
@@ -1249,7 +1247,6 @@ function genderIdentityTerms(): ScenarioDefinition {
     ],
   });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -1705,12 +1702,12 @@ function formFieldsMissingDetails(): ScenarioDefinition {
 }
 
 /**
- * A question showing the node label ("Node label" in Architect) names each
- * relative as the pedigree does, never by the codebook's label rules, which
- * would show the type's label for anyone unnamed: an unnamed relative by the
- * word the canvas shows for them, the participant as "You", a relative being
- * added as they are drawn while the panel's answers change, and a relative
- * whose name is cleared by the word saving gives them.
+ * A question that shows the Label of the person it asks about calls each
+ * person what the canvas does, also before anything is saved: an unnamed
+ * relative by the word for how they are related, the participant without a name
+ * as "You", a relative being added as they are drawn while the panel's answers
+ * change, and a relative whose name is cleared by the word that saving gives
+ * them.
  */
 function dynamicValuesNameRelativesAsDrawn(): ScenarioDefinition {
   const { synth, fp, person, relate, parents } = scaffold({
@@ -1779,6 +1776,135 @@ function dynamicValuesNameRelativesAsDrawn(): ScenarioDefinition {
 }
 
 /**
+ * The person type's Label is what every stage shows: both pedigree stages,
+ * the researcher's question about a person, and an Ordinal Bin in between.
+ * On the Family Pedigree it is shown before anything is saved, for a relative
+ * without a name (by their words) as for one with a name. A participant whose
+ * node has a name is shown by it, and is still called "you" by the stage's
+ * own words and to a screen reader.
+ */
+function nodeTypeLabelShown(): ScenarioDefinition {
+  const { synth, people, fp, person, relate, parents } = scaffold({
+    askGenderIdentity: false,
+    nominationPrompts: [{ text: 'Who has had heart disease?' }],
+  });
+  const typedName = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: fp.name,
+  });
+  people.setLabel({ text: { 'en-US': `★ {${typedName}}` } });
+  const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
+  fp.addFormField({
+    component: 'Number',
+    prompt: { 'en-US': `How old is {${label}}?` },
+  });
+  person('ego', { name: 'Ari', sex: 'female', isEgo: true });
+  person('mum', { sex: 'female' });
+  person('dad', { name: 'Tom', sex: 'male' });
+  relate('mum', 'dad', 'partner');
+  parents('mum', 'dad', 'ego');
+
+  const closeness = people.addVariable({
+    name: 'closeness',
+    type: 'ordinal',
+    options: [
+      { label: 'Not close', value: 1 },
+      { label: 'Close', value: 2 },
+    ],
+  });
+  synth
+    .addStage('OrdinalBin', {
+      subject: { entity: 'node', types: [fp.personType] },
+    })
+    .addPrompt({ text: 'How close are you?', variable: closeness.id });
+  const [heart] = fp.nominations;
+  if (heart === undefined) throw new Error('The pedigree records no condition');
+  synth.addStage('NarrativePedigree', {
+    sourceStageId: fp.id,
+    showAtRiskStatuses: false,
+    diseases: [
+      {
+        id: 'heart',
+        label: 'Heart disease',
+        color: 'node-color-seq-1',
+        attribute: heart,
+        inheritancePattern: 'autosomalDominant',
+      },
+    ],
+  });
+
+  return {
+    id: 'node-type-label-shown',
+    covers: ['codebook.node.label=custom'],
+    seedNetwork: true,
+    build: () => synth,
+    run: async (ctx) => {
+      const { page, interview, stage } = ctx;
+      const symbolOf = (uid: string) =>
+        page.locator(`[data-person-id="${uid}"]`);
+      const labels = { ego: '★ Ari', mum: '★ Mother', dad: '★ Tom' };
+      const expectSymbols = async () => {
+        for (const [uid, shown] of Object.entries(labels)) {
+          await expect(symbolOf(uid)).toHaveText(shown);
+        }
+        await expect(member(page, labels.mum)).toBeVisible();
+        await expect(member(page, labels.dad)).toBeVisible();
+        await expect(member(page, 'You')).toBeVisible();
+      };
+      await expectSymbols();
+      // Her words are shown, and are not saved yet.
+      const seeded = await networkOf(ctx);
+      expect(
+        seeded.nodes.find((node) => node[PK] === 'mum')?.[ATTR][fp.name],
+      ).toBeFalsy();
+
+      // The panel of each: the question shows the Label.
+      const cancel = async () => {
+        await panel(page)
+          .getByRole('button', { name: 'Cancel', exact: true })
+          .click();
+        await expect(panel(page)).toHaveCount(0);
+      };
+      await member(page, labels.mum).click();
+      await expect(
+        panel(page).getByRole('spinbutton', { name: 'How old is ★ Mother?' }),
+      ).toBeVisible();
+      await cancel();
+      await member(page, 'You').click();
+      await expect(
+        panel(page).getByRole('heading', { name: 'About you', level: 2 }),
+      ).toBeVisible();
+      await expect(
+        panel(page).getByRole('spinbutton', { name: 'How old is ★ Ari?' }),
+      ).toBeVisible();
+      await cancel();
+
+      // Past the nomination prompt, to the end of the stage, where the words
+      // are saved.
+      await interview.nextButton.click();
+      await expect(
+        page.getByRole('heading', { name: 'Who has had heart disease?' }),
+      ).toBeVisible();
+      await expectSymbols();
+      await leaveForward(ctx);
+
+      // Every later stage reads the same from what was saved.
+      await interview.next();
+      for (const shown of Object.values(labels)) {
+        await expect(stage.ordinalBin.getNodeInDrawer(shown)).toBeVisible();
+      }
+      await interview.next();
+      for (const shown of Object.values(labels)) {
+        await expect(
+          page.getByRole('button', { name: `Focus on ${shown}`, exact: true }),
+        ).toBeVisible();
+      }
+    },
+  };
+}
+
+/**
  * A question asked about each person in the family can be worded for the
  * participant: "Are you still living?" when it is about them, and "Is this
  * person still living?" for everyone else.
@@ -1787,7 +1913,7 @@ function dynamicValuesWordedForParticipant(): ScenarioDefinition {
   const { synth, fp, person, relate, parents } = scaffold({
     askGenderIdentity: false,
   });
-  // The question is inline logic on a condition about the attribute that
+  // The question is conditional text on a condition about the attribute that
   // marks the participant.
   const isParticipant = createConditionId();
   fp.stageEntry.conditions = {
@@ -1896,8 +2022,10 @@ function nominationPrompts(): ScenarioDefinition {
     build: () => synth,
     run: async (ctx) => {
       const { page, interview } = ctx;
-      const flag = async (name: string, attribute: string | undefined) =>
-        nodeNamed(await networkOf(ctx), fp.name, name)?.[ATTR][attribute ?? ''];
+      const flag = async (uid: string, attribute: string | undefined) =>
+        (await networkOf(ctx)).nodes.find((node) => node[PK] === uid)?.[ATTR][
+          attribute ?? ''
+        ];
 
       await interview.nextButton.click();
       await expect(page.getByRole('heading', { name: HEART })).toBeVisible();
@@ -1909,14 +2037,14 @@ function nominationPrompts(): ScenarioDefinition {
       await expect(rob).toHaveAttribute('aria-pressed', 'false');
       await rob.click();
       await expect(rob).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(() => flag('Rob', heart)).toBe(true);
+      await expect.poll(() => flag('dad', heart)).toBe(true);
       await expect(panel(page)).toHaveCount(0);
       await expect(page.getByTestId('pedigree-menu-parent')).toHaveCount(0);
       await rob.click();
       await expect(rob).toHaveAttribute('aria-pressed', 'false');
-      await expect.poll(() => flag('Rob', heart)).toBe(false);
+      await expect.poll(() => flag('dad', heart)).toBe(false);
       await rob.click();
-      await expect.poll(() => flag('Rob', heart)).toBe(true);
+      await expect.poll(() => flag('dad', heart)).toBe(true);
 
       await interview.nextButton.click();
       await expect(page.getByRole('heading', { name: OVARIAN })).toBeVisible();
@@ -1925,7 +2053,7 @@ function nominationPrompts(): ScenarioDefinition {
       await expect(you).toBeEnabled();
       await julie.click();
       await expect(julie).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(() => flag('Julie', ovarian)).toBe(true);
+      await expect.poll(() => flag('mum', ovarian)).toBe(true);
 
       await interview.nextButton.click();
       await expect(page.getByRole('heading', { name: PROSTATE })).toBeVisible();
@@ -1934,31 +2062,30 @@ function nominationPrompts(): ScenarioDefinition {
       await expect(you).toBeEnabled();
       await you.click();
       await expect(you).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(() => flag('Ari', prostate)).toBe(true);
+      await expect.poll(() => flag('ego', prostate)).toBe(true);
 
       // Each prompt keeps its own answers.
       await page.getByTestId('previous-button').click();
       await expect(page.getByRole('heading', { name: OVARIAN })).toBeVisible();
       await expect(julie).toHaveAttribute('aria-pressed', 'true');
       await expect(you).toHaveAttribute('aria-pressed', 'false');
-      expect(await flag('Julie', heart)).not.toBe(true);
+      expect(await flag('mum', heart)).not.toBe(true);
     },
   };
 }
 
 /**
- * A parent's sex at birth saved by mistake can be corrected from the
- * parents' own panels: the newest answer wins. Julie, who carried Ari, and
+ * A parent's sex at birth saved by mistake can be corrected from the parents'
+ * own panels: the newest answer wins. Julie, who carried the participant, and
  * Rob were saved the wrong way round. Rob can still be made female, which
- * clears Julie's sex at birth; Julie can then be made male, which removes
- * the record that she carried Ari, leaving it unanswered rather than
+ * clears Julie's sex at birth; Julie can then be made male, which removes the
+ * record that she carried the participant, leaving it unanswered rather than
  * recording that she did not.
  */
 function sexChangeGivesWay(): ScenarioDefinition {
   const { synth, fp, person, relate, parents } = scaffold();
   person('ego', {
     isEgo: true,
-    name: 'Ari',
     sex: 'intersex',
     gender: 'nonBinary',
   });
@@ -2000,12 +2127,11 @@ function sexChangeGivesWay(): ScenarioDefinition {
       const network = await networkOf(ctx);
       const julie = nodeNamed(network, fp.name, 'Julie');
       const rob = nodeNamed(network, fp.name, 'Rob');
-      const ari = nodeNamed(network, fp.name, 'Ari');
       expect(julie?.[ATTR][fp.sexAssignedAtBirth]).toEqual(['male']);
       expect(rob?.[ATTR][fp.sexAssignedAtBirth]).toEqual(['female']);
-      const [julieToAri] = linksBetween(network, julie?.[PK], ari?.[PK]);
-      expect(julieToAri?.[ATTR][fp.kind]).toEqual(['biological']);
-      expect(julieToAri?.[ATTR][fp.gestationalCarrier]).toBeUndefined();
+      const [julieToEgo] = linksBetween(network, julie?.[PK], 'ego');
+      expect(julieToEgo?.[ATTR][fp.kind]).toEqual(['biological']);
+      expect(julieToEgo?.[ATTR][fp.gestationalCarrier]).toBeUndefined();
     },
   };
 }
@@ -2040,7 +2166,7 @@ function touchGestures(): ScenarioDefinition {
  */
 function connectAndDisconnect(): ScenarioDefinition {
   const { synth, fp, person, relate } = scaffold();
-  person('ego', { name: 'Ella', gender: 'woman', sex: 'female', isEgo: true });
+  person('ego', { gender: 'woman', sex: 'female', isEgo: true });
   person('mum', { name: 'Rachel', gender: 'woman', sex: 'female' });
   person('dad', { name: 'Tom', gender: 'man', sex: 'male' });
   relate('mum', 'ego', 'biological', { carrier: true });
@@ -2061,7 +2187,7 @@ function connectAndDisconnect(): ScenarioDefinition {
       const tom = member(page, 'Tom');
       const rachel = member(page, 'Rachel');
 
-      // The partnership is Tom's only connection to Ella.
+      // The partnership is Tom's only connection to the participant.
       await page.getByTestId('pedigree-tool-disconnect').click();
       await expect(hint).toHaveText(
         'Select a person, then select someone they are connected to, to remove that connection.',
@@ -2143,7 +2269,7 @@ function relationshipKindsDrawn(): ScenarioDefinition {
   const { synth, person, relate } = scaffold({
     completeness: { scope: 'parents', enforcement: 'required' },
   });
-  person('ego', { name: 'Maya', gender: 'woman', sex: 'female', isEgo: true });
+  person('ego', { gender: 'woman', sex: 'female', isEgo: true });
   person('mother', { name: 'Ana', gender: 'woman', sex: 'female' });
   person('father', { name: 'Luis', gender: 'man', sex: 'male' });
   person('donor', { gender: 'woman', sex: 'female' });
@@ -2232,7 +2358,7 @@ function wordingConnectAndDisconnect(): ScenarioDefinition {
     wording: ownWords(...words),
   });
   setSharedWords(synth, ...words);
-  person('ego', { name: 'Ella', gender: 'woman', sex: 'female', isEgo: true });
+  person('ego', { gender: 'woman', sex: 'female', isEgo: true });
   person('mum', { name: 'Rachel', gender: 'woman', sex: 'female' });
   person('dad', { name: 'Tom', gender: 'man', sex: 'male' });
   relate('mum', 'ego', 'biological', { carrier: true });
@@ -2263,7 +2389,7 @@ function wordingConnectAndDisconnect(): ScenarioDefinition {
         ).toHaveCount(0);
       }
 
-      // The partnership is Tom's only connection to Ella.
+      // The partnership is Tom's only connection to the participant.
       await page.getByTestId('pedigree-tool-disconnect').click();
       await expect(hint).toHaveText(plainWord('disconnectHint'));
       await tom.click();
@@ -2376,7 +2502,7 @@ function wordingConnectReasons(): ScenarioDefinition {
     'you',
   ] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
-  person('ego', { name: 'Ella', gender: 'woman', sex: 'female', isEgo: true });
+  person('ego', { gender: 'woman', sex: 'female', isEgo: true });
   person('mum', { name: 'Rachel', gender: 'woman', sex: 'female' });
   person('dad', { name: 'Tom', gender: 'man', sex: 'male' });
   person('gran', { name: 'Joan', gender: 'woman', sex: 'female' });
@@ -2389,8 +2515,8 @@ function wordingConnectReasons(): ScenarioDefinition {
   relate('dad', 'ego', 'biological');
   relate('gran', 'mum', 'biological', { carrier: true });
   relate('mum', 'pat', 'partner');
-  // Zoe, Ella's half-sister, was conceived with Kim's egg and carried by
-  // Sue, a surrogate: neither gives way to a new parent.
+  // Zoe, the participant's half-sister, was conceived with Kim's egg and
+  // carried by Sue, a surrogate: neither gives way to a new parent.
   relate('dad', 'zoe', 'biological');
   relate('kim', 'zoe', 'donor');
   relate('sue', 'zoe', 'surrogate', { carrier: true });
@@ -2403,8 +2529,8 @@ function wordingConnectReasons(): ScenarioDefinition {
     run: async ({ page }) => {
       await page.getByTestId('pedigree-tool-connect').click();
 
-      // Joan is Ella's grandmother: she can be her parent, but Ella cannot be
-      // hers, and the menu says why.
+      // Joan is the participant's grandmother: she can be her parent, but the
+      // participant cannot be hers, and the menu says why.
       await member(page, 'Joan').click();
       await member(page, 'You').click();
       const menu = page.getByRole('menu');
@@ -2429,10 +2555,10 @@ function wordingConnectReasons(): ScenarioDefinition {
       const escaped = (text: string) =>
         text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-      // Pat could be a parent of Ella, though Rachel and Tom are recorded as
-      // her genetic parents, and Rachel as having carried her. The newest
-      // answer wins: every choice is offered, and one that takes Rachel's
-      // place says so beneath it.
+      // Pat could be a parent of the participant, though Rachel and Tom are
+      // recorded as her genetic parents, and Rachel as having carried her. The
+      // newest answer wins: every choice is offered, and one that takes
+      // Rachel's place says so beneath it.
       await page.getByTestId('pedigree-tool-connect').click();
       await member(page, 'Pat').click();
       await member(page, 'You').click();
@@ -2552,7 +2678,6 @@ function wordingPeopleAndPanel(): ScenarioDefinition {
   synth.setInterfaceText('buttons', 'save', OWN_WORDS.save);
   synth.setInterfaceText('buttons', 'dontKnow', OWN_WORDS.dontKnow);
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -2664,14 +2789,15 @@ function wordingPeopleAndPanel(): ScenarioDefinition {
       ).toBeVisible();
       await cancel();
 
-      // Leaving saves the stage's own kinship words for the unnamed.
+      // Leaving saves the stage's own words for the unnamed, the participant
+      // among them.
       await interviewLeave(ctx);
       const network = await networkOf(ctx);
       expect(nodeNamed(network, fp.name, mother)).toBeDefined();
       expect(
         nodeNamed(network, fp.name, 'Sister term - matrix check'),
       ).toBeDefined();
-      expect(nodeNamed(network, fp.name, OWN_YOU)).toBeUndefined();
+      expect(nodeNamed(network, fp.name, OWN_YOU)?.[PK]).toBe('ego');
     },
   };
 }
@@ -2701,7 +2827,6 @@ function wordingGeneratedLabelsPartners(): ScenarioDefinition {
     wording: ownWords(...words),
   });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -2770,7 +2895,6 @@ function wordingFramingChoice(): ScenarioDefinition {
   });
   setSharedWords(synth, ...words);
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -2930,7 +3054,6 @@ function wordingAddParent(): ScenarioDefinition {
   ] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -2971,10 +3094,10 @@ function wordingAddParent(): ScenarioDefinition {
         }),
       ).toBeVisible();
 
-      // Julie and Rob are recorded as Ari's genetic parents, and Julie as
-      // having carried them. The newest answer wins: a female genetic parent
-      // takes Julie's place, and a surrogate takes her place as the one who
-      // carried them, and each says so once chosen.
+      // Julie and Rob are recorded as the participant's genetic parents, and
+      // Julie as having carried them. The newest answer wins: a female genetic
+      // parent takes Julie's place, and a surrogate takes her place as the one
+      // who carried them, and each says so once chosen.
       const kindAnswer = (name: string) =>
         kind.getByRole('radio', { name, exact: true });
       await kindAnswer('Biological parent').click();
@@ -3037,7 +3160,8 @@ function wordingAddParent(): ScenarioDefinition {
       await expect(form.getByText(/ends Julie carrying/)).toHaveCount(0);
 
       // Choosing siblings the new parent is also a parent of keeps one
-      // question, whose answer is recorded for Ari and for each of them.
+      // question, whose answer is recorded for the participant and for each of
+      // them.
       await form.getByRole('checkbox', { name: 'Bea', exact: true }).check();
       await form.getByRole('checkbox', { name: 'Bo', exact: true }).check();
       await expect(carried).toBeVisible();
@@ -3064,7 +3188,6 @@ function wordingAddParentSiblingsCarried(): ScenarioDefinition {
   const words = ['carriedSiblingsPregnancyLabel'] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -3142,10 +3265,11 @@ function wordingAddChild(): ScenarioDefinition {
     'otherParentBiologicalLabel',
   ] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
-  person('ego', { name: 'Ari', gender: 'woman', sex: 'female', isEgo: true });
+  person('ego', { gender: 'woman', sex: 'female', isEgo: true });
   person('mum', { name: 'Julie', gender: 'woman', sex: 'female' });
   person('pam', { name: 'Pam', gender: 'woman', sex: 'female' });
-  // Julie is Ari's egg donor, so gives way to no other genetic parent.
+  // Julie is the participant's egg donor, so gives way to no other genetic
+  // parent.
   relate('mum', 'ego', 'donor', { carrier: true });
   relate('ego', 'pam', 'partner');
 
@@ -3162,8 +3286,8 @@ function wordingAddChild(): ScenarioDefinition {
         await expect(panel(page)).toHaveCount(0);
       };
 
-      // Julie, Ari's egg donor, is her one genetic parent so far; another of
-      // her sex cannot be a second, nor take a donor's place.
+      // Julie, the participant's egg donor, is her one genetic parent so far;
+      // another of her sex cannot be a second, nor take a donor's place.
       await addRelativeOf(page, 'You', 'parent');
       await describe(page, { sex: 'Female' });
       await expect(
@@ -3303,7 +3427,6 @@ function wordingEditPerson(): ScenarioDefinition {
   // answer.
   synth.setInterfaceText('buttons', 'dontKnow', OWN_WORDS.dontKnow);
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -3311,7 +3434,7 @@ function wordingEditPerson(): ScenarioDefinition {
   person('mum', { name: 'Julie', gender: 'woman', sex: 'female' });
   person('dad', { name: 'Rob', gender: 'man', sex: 'male' });
   // Pam is intersex, so cannot take the place of Julie or Rob as a genetic
-  // parent: Ari's genetic parents are full for her.
+  // parent: the participant's genetic parents are full for her.
   person('pam', { name: 'Pam', gender: 'woman', sex: 'intersex' });
   person('lee', { name: 'Lee', gender: 'man', sex: 'male' });
   person('bea', { name: 'Bea', gender: 'woman', sex: 'female' });
@@ -3344,7 +3467,8 @@ function wordingEditPerson(): ScenarioDefinition {
       };
 
       await member(page, 'You').click();
-      // How each parent is related to Ari, and who of them carried Ari.
+      // How each parent is related to the participant, and who of them carried
+      // the participant.
       for (const parent of ['Julie', 'Rob', 'Pam']) {
         await expect(
           form.getByRole('radiogroup', {
@@ -3352,8 +3476,8 @@ function wordingEditPerson(): ScenarioDefinition {
           }),
         ).toBeVisible();
       }
-      // One question asks which parent carried Ari: Julie, as recorded, or
-      // Pam, but not Rob, who is male at birth.
+      // One question asks which parent carried the participant: Julie, as
+      // recorded, or Pam, but not Rob, who is male at birth.
       const carrier = form.getByRole('radiogroup', {
         name: /^Carrier of the pregnancy - matrix check/,
       });
@@ -3372,8 +3496,8 @@ function wordingEditPerson(): ScenarioDefinition {
           exact: true,
         }),
       ).toBeEnabled();
-      // Julie carried Ari, so Pam cannot be a surrogate, and the form says
-      // so, and that Ari has two genetic parents already.
+      // Julie carried the participant, so Pam cannot be a surrogate, and the
+      // form says so, and that the participant has two genetic parents already.
       await expect(
         form
           .getByText(
@@ -3394,8 +3518,8 @@ function wordingEditPerson(): ScenarioDefinition {
         }),
       ).toBeVisible();
 
-      // Bea shares Ari's parents, so may be an identical twin; Cal shares
-      // only Julie, so may not, and is not asked whether they are.
+      // Bea shares the participant's parents, so may be an identical twin; Cal
+      // shares only Julie, so may not, and is not asked whether they are.
       await expect(
         form.getByText('Multiple births count - matrix check'),
       ).toBeVisible();
@@ -3430,11 +3554,12 @@ function wordingEditPerson(): ScenarioDefinition {
           name: /^Still with Rob - matrix check/,
         }),
       ).toBeVisible();
-      // Julie carried Ari, Bea and Cal, and is a genetic parent beside Rob
-      // (of Ari and Bea) and Dan (of Cal), who are male at birth. She may
-      // still be recorded as male: the newest answer wins, and the field says
-      // what saving it changes, in the stage's own words. What is about Ari
-      // is said once, about Ari, and not again for Bea and Cal.
+      // Julie carried the participant, Bea and Cal, and is a genetic parent
+      // beside Rob (of the participant and Bea) and Dan (of Cal), who are male
+      // at birth. She may still be recorded as male: the newest answer wins,
+      // and the field says what saving it changes, in the stage's own words.
+      // What is about the participant is said once, about the participant, and
+      // not again for Bea and Cal.
       const sexField = form.getByRole('radiogroup', {
         name: /^Sex assigned at birth/,
       });
@@ -3794,7 +3919,6 @@ function wordingSiblingBiologicalParent(): ScenarioDefinition {
   const words = ['siblingBiologicalParentLabel'] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -3846,7 +3970,6 @@ function wordingSiblingDonors(): ScenarioDefinition {
   const words = ['sharedDonorsLabel'] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -3900,7 +4023,6 @@ function wordingSiblingSurrogate(): ScenarioDefinition {
   const words = ['sharedSurrogateLabel'] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -3955,7 +4077,6 @@ function wordingSiblingParents(): ScenarioDefinition {
     wording: ownWords(...words),
   });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -4038,7 +4159,6 @@ function wordingStandIns(): ScenarioDefinition {
   const words = ['disconnectStandIn', 'standInPlaceTaken'] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -4055,7 +4175,7 @@ function wordingStandIns(): ScenarioDefinition {
       const standIn = member(page, 'Biological father');
       await expect(standIn).toBeVisible();
 
-      // The stand-in's connection to Ari cannot be removed.
+      // The stand-in's connection to the participant cannot be removed.
       const hint = page.getByTestId('pedigree-connect-hint');
       await page.getByTestId('pedigree-tool-disconnect').click();
       await standIn.click();
@@ -4067,7 +4187,7 @@ function wordingStandIns(): ScenarioDefinition {
       await page.keyboard.press('Escape');
       await page.getByTestId('pedigree-tool-pointer').click();
 
-      // Hal shares Ari's unnamed father, with a mother of his own.
+      // Hal shares the participant's unnamed father, with a mother of his own.
       await addRelativeOf(page, 'You', 'sibling');
       await describe(page, { name: 'Hal', gender: 'Man', sex: 'Male' });
       await panel(page)
@@ -4079,8 +4199,8 @@ function wordingStandIns(): ScenarioDefinition {
       await submitPanel(page, 'Save');
       await expect(member(page, 'Hal')).toBeVisible();
 
-      // A biological father added to Ari takes the stand-in's place for Hal
-      // too, so Hal is chosen and cannot be unticked, saying why.
+      // A biological father added to the participant takes the stand-in's place
+      // for Hal too, so Hal is chosen and cannot be unticked, saying why.
       await addRelativeOf(page, 'You', 'parent');
       await describe(page, { sex: 'Male' });
       await choose(page, /^What kind of parent/, 'Biological parent');
@@ -4108,7 +4228,7 @@ function wordingStandIns(): ScenarioDefinition {
 function wordingRemovePerson(): ScenarioDefinition {
   const words = ['removeConfirmTitle', 'removeConfirmDescription'] as const;
   const { synth, person, relate } = scaffold({ wording: ownWords(...words) });
-  person('ego', { name: 'Ella', gender: 'woman', sex: 'female', isEgo: true });
+  person('ego', { gender: 'woman', sex: 'female', isEgo: true });
   person('mum', { name: 'Rachel', gender: 'woman', sex: 'female' });
   person('dad', { name: 'Tom', gender: 'man', sex: 'male' });
   person('bea', { name: 'Bea', gender: 'woman', sex: 'female' });
@@ -4134,7 +4254,7 @@ function wordingRemovePerson(): ScenarioDefinition {
       await alone.getByRole('button', { name: 'Cancel' }).click();
       await expect(alone).toHaveCount(0);
 
-      // Tom is connected to Ella only through Rachel.
+      // Tom is connected to the participant only through Rachel.
       await member(page, 'Rachel').click();
       await panel(page).getByRole('button', { name: 'Delete' }).click();
       const withOthers = page.getByRole('dialog', {
@@ -4160,7 +4280,6 @@ function wordingChangeWouldCutOff(): ScenarioDefinition {
   const words = ['changeWouldCutOff'] as const;
   const { synth, fp, person } = scaffold({ wording: ownWords(...words) });
   person('ego', {
-    name: 'Ari',
     gender: 'nonBinary',
     sex: 'intersex',
     isEgo: true,
@@ -4214,6 +4333,7 @@ export const familyPedigreeScenarios: InterfaceScenarios = {
     completenessGrandparentsRequired(),
     formFieldsMissingDetails(),
     dynamicValuesNameRelativesAsDrawn(),
+    nodeTypeLabelShown(),
     dynamicValuesWordedForParticipant(),
     nominationPrompts(),
     sexChangeGivesWay(),

@@ -5,6 +5,7 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../../StageEditor.tsx';
+import { chooseOption } from '../../../testing/chooseOptionStories.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -88,16 +89,12 @@ const chooseInRow = async (
   heading: string,
   option: RegExp | string,
 ) => {
-  await userEvent.click(
+  await chooseOption(
+    canvasElement,
     within(await mappingRow(canvasElement, heading)).getByRole('combobox', {
       name: /^Attribute/,
     }),
-  );
-  // The list opens in a popup outside the editor.
-  await userEvent.click(
-    await within(canvasElement.ownerDocument.body).findByRole('option', {
-      name: option,
-    }),
+    option,
   );
 };
 

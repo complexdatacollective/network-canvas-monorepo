@@ -124,8 +124,25 @@ describe('issues selectors', () => {
                   en: `{${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: shown })}}`,
                 },
                 dynamicAttributes: {
-                  [shown]: { name: 'Shown', text: { en: 'Pal' } },
-                  [spare]: { name: 'Spare', text: { en: 'Pal' } },
+                  [shown]: {
+                    name: 'Shown',
+                    type: 'number',
+                    value: { number: 3 },
+                  },
+                  [spare]: {
+                    name: 'Spare',
+                    type: 'number',
+                    value: { number: 3 },
+                  },
+                },
+              },
+            },
+            interview: {
+              dynamicAttributes: {
+                [testVariableId('interview dynamic attribute')]: {
+                  name: 'Study',
+                  type: 'number',
+                  value: { number: 3 },
                 },
               },
             },
@@ -133,7 +150,7 @@ describe('issues selectors', () => {
         }),
       );
 
-      expect(result.names).toEqual(['Unused variable', 'Spare']);
+      expect(result.names).toEqual(['Unused variable', 'Spare', 'Study']);
     });
   });
 

@@ -342,9 +342,10 @@ function arabicInterview() {
         name: 'the menu for a relative',
         open: async (page) => {
           // The person holding focus shows their menu.
+          // Their Label sets off the name, a value, from the Arabic around it.
           await page
             .getByTestId('pedigree-person')
-            .getByLabel('مريم', { exact: true })
+            .getByLabel(/^\u2068مريم\u2069$/)
             .focus();
           await expect(page.getByTestId('pedigree-menu-parent')).toBeVisible();
         },
@@ -356,20 +357,21 @@ function arabicInterview() {
   if (!diabetes) throw new Error('The pedigree records no condition');
   const relativeOf = (
     uid: string,
-    relativeName: string,
+    relativeName: string | undefined,
     sex: 'male' | 'female',
     extra: Record<string, unknown> = {},
   ) =>
     synth.addManualNode(pedigree.id, relative.id, uid, {
       [pedigree.ego]: false,
       [diabetes]: false,
-      [pedigree.name]: relativeName,
+      ...(relativeName === undefined ? {} : { [pedigree.name]: relativeName }),
       [pedigree.sexAssignedAtBirth]: [sex],
       ...extra,
     });
   relativeOf('mother', 'مريم', 'female', { [diabetes]: true });
   relativeOf('father', 'Sam', 'male');
-  relativeOf('me', 'نور', 'female', { [pedigree.ego]: true });
+  // The participant has no name, so the stage's word for them is shown.
+  relativeOf('me', undefined, 'female', { [pedigree.ego]: true });
   const relate = (
     uid: string,
     from: string,

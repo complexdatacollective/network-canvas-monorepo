@@ -1,4 +1,5 @@
 import {
+  CODEBOOK_ENTITIES,
   FINDING_CATEGORIES,
   FINDING_SEVERITIES,
   FIX_OPERATION_KINDS,
@@ -55,7 +56,7 @@ export const REVIEW_OUTPUT_SCHEMA = {
           stageId: nullable({ type: 'string' }),
           codebookEntity: nullable({
             type: 'string',
-            enum: ['node', 'edge', 'ego'],
+            enum: [...CODEBOOK_ENTITIES],
           }),
           codebookTypeId: nullable({ type: 'string' }),
           fix: {

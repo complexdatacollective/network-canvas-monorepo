@@ -60,10 +60,7 @@ import type {
   SyncHandler,
 } from './contract/types';
 import { DecryptLockedAnswers } from './dynamicValues/DecryptLockedAnswers';
-import {
-  InterviewDynamicValues,
-  StageDynamicValues,
-} from './dynamicValues/DynamicValueScope';
+import { StageDynamicValues } from './dynamicValues/DynamicValueScope';
 import useInterviewNavigation from './hooks/useInterviewNavigation';
 import { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
 import { navigationMessages } from './i18n/navigationMessages';
@@ -99,6 +96,7 @@ import {
   InterviewToastProvider,
   InterviewToastViewport,
 } from './toast/InterviewToast';
+import { interviewDate } from './utils/interviewDate';
 
 // `interface` is required (not `type`) so this declaration MERGES with the
 // global Window from lib.dom.d.ts instead of replacing it. Exposes the live
@@ -136,6 +134,7 @@ type InterviewProps = {
   initialTextScale?: number;
   onTextScaleChange?: (scale: number) => void;
   initialStageOverrideIndex?: number;
+  storedStep?: number;
   reviewMode?: boolean;
 };
 
@@ -295,6 +294,7 @@ function ActiveInterview({
   textScale,
   onTextScaleChange,
   initialStageOverrideIndex,
+  storedStep,
   reviewMode,
 }: InterviewProps & {
   textScale: number;
@@ -318,7 +318,7 @@ function ActiveInterview({
     disableMoveBackward,
     pulseNext,
     progress,
-  } = useInterviewNavigation(initialStageOverrideIndex, reviewMode);
+  } = useInterviewNavigation(initialStageOverrideIndex, reviewMode, storedStep);
   const promptIndex = useSelector(getPromptIndex);
 
   useStageNavigationAnalytics({
@@ -587,11 +587,11 @@ function InterviewLocalization({
         localePreference={localePreference}
         onLocalePreferenceChange={handleLocalePreferenceChange}
       >
-        <InterviewDynamicValues>
+        <StageDynamicValues stage={undefined}>
           <InterfaceTextOverlay interfaceText={interfaceText}>
             {children}
           </InterfaceTextOverlay>
-        </InterviewDynamicValues>
+        </StageDynamicValues>
       </ProtocolLocalizationProvider>
     </InterviewI18nProvider>
   );
@@ -715,11 +715,23 @@ type ShellProps = {
    */
   interactionSounds?: boolean;
   /**
-   * Allow this unavailable stage to render on the initial visit only. The
-   * override is cleared as soon as stage navigation occurs. Architect preview
-   * uses this to show the stage being edited without removing its skip logic.
+   * Show this stage when the interview opens, even if its skip logic would
+   * pass it, or it has nothing to ask. Needed only for the first stage, and
+   * for a step that is not the `storedStep`: an interview that opens at a
+   * later step otherwise stays there. Architect's preview uses this to show
+   * the stage being edited without removing its skip logic.
    */
   initialStageOverrideIndex?: number;
+  /**
+   * The step that the host has stored for this interview, where that can
+   * differ from the step that it opens at, as when an address names the step.
+   * An interview that opens at the later step that is stored stays there, even
+   * if that stage's skip logic is now met, because the participant had reached
+   * it. One that opens at another step is checked against skip logic first, as
+   * it is when the host changes the step. Without this, the opening step is
+   * taken to be the stored one.
+   */
+  storedStep?: number;
 };
 
 const Shell = ({
@@ -748,6 +760,7 @@ const Shell = ({
   onTextScaleChange,
   interactionSounds = false,
   initialStageOverrideIndex,
+  storedStep,
 }: ShellProps) => {
   // The store factory receives a stable forwarder rather than onSync itself
   // (the sync middleware closes over it once at store creation). Hosts
@@ -887,12 +900,16 @@ const Shell = ({
       getLastAvailableAuthoredStageIndex(
         payload.protocol,
         payload.session.network,
+        // The interview keeps its finish while it is changed, and the export
+        // uses it.
+        interviewDate(payload.session.finishTime),
       ) ?? null
     );
   }, [
     currentStep,
     openFinishedAsActive,
     payload.protocol,
+    payload.session.finishTime,
     payload.session.network,
   ]);
   const opensAsActive = openFinishedAsActive && automaticReentryStep !== null;
@@ -954,6 +971,7 @@ const Shell = ({
     const lastAvailableStage = getLastAvailableAuthoredStageIndex(
       payload.protocol,
       payload.session.network,
+      interviewDate(payload.session.finishTime),
     );
     const hasAuthoredStage = reviewEnd > 0;
 
@@ -969,6 +987,7 @@ const Shell = ({
     currentStep,
     initialStageOverrideIndex,
     payload.protocol,
+    payload.session.finishTime,
     payload.session.network,
     reviewMode,
   ]);
@@ -1028,6 +1047,7 @@ const Shell = ({
                           initialStageOverrideIndex={
                             reviewEntry.initialStageOverrideIndex
                           }
+                          storedStep={storedStep}
                           reviewMode={reviewMode}
                         />
                       </CurrentStepProvider>

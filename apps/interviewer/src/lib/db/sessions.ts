@@ -3,6 +3,7 @@ import { v4 as uuid } from 'uuid';
 import {
   getInterviewProgress,
   getLastAvailableAuthoredStageIndex,
+  interviewDate,
   type SessionFinish,
 } from '@codaco/interview';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
@@ -522,6 +523,8 @@ export function markSessionUnfinished(
     const lastAvailableStage = getLastAvailableAuthoredStageIndex(
       protocol,
       existing.network,
+      // The finish is being undone, so the interview reads today's date again.
+      interviewDate(null),
     );
     const currentStep = lastAvailableStage ?? 0;
     const { progress } = getInterviewProgress(protocol.stages, currentStep);

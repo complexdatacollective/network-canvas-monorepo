@@ -7,9 +7,7 @@ import { displayAssetManifestOf } from '../assets.ts';
 import { dynamicAttributeUsesOf } from '../dynamicAttributes.ts';
 import {
   assetIndexOf,
-  edgeIndexOf,
   entityTypeUsageHitsByIdOf,
-  nodeIndexOf,
   variableIndexOf,
 } from '../indexes.ts';
 import {
@@ -35,13 +33,11 @@ const DERIVED: Readonly<
   defaultLanguageTextProblemOf,
   displayAssetManifestOf,
   dynamicAttributeUsesOf,
-  edgeIndexOf,
   entityTypeUsageHitsByIdOf,
   fallbackLanguageMissingOf,
   labelCollisionsOf,
   layoutEntriesOf,
   localizationCoverageOf,
-  nodeIndexOf,
   protocolAsShown,
   translationGroupsOf,
   unreachableLayoutReadsOf,

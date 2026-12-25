@@ -1,16 +1,19 @@
-export type Entity = 'node' | 'edge' | 'ego';
-
-/** A node type, an edge type or the participant. */
+/** A node type, an edge type or the participant: what can have attributes. */
 export type EntityRef =
   | Readonly<{ entity: 'node' | 'edge'; type: string }>
   | Readonly<{ entity: 'ego'; type?: undefined }>;
 
+/** What can have dynamic attributes: any of those, or the interview. */
+export type OwnerRef =
+  | EntityRef
+  | Readonly<{ entity: 'interview'; type?: undefined }>;
+
 /**
- * Where on the Codebook page a link leads: to one attribute, whose row it
- * opens, or to a type, whose editor it opens. The participant has no editor
- * of that kind, so a link to it leads to its section.
+ * Where on the Codebook page a link leads: to one attribute, which it opens,
+ * or to a type, whose editor it opens. The participant and the interview have
+ * no editor of that kind, so a link to one of them leads to its section.
  */
-export type CodebookLink = EntityRef & Readonly<{ attribute?: string }>;
+export type CodebookLink = OwnerRef & Readonly<{ attribute?: string }>;
 
 /** The search parameters that `readCodebookLink` reads `link` back from. */
 export const codebookLinkParams = (link: CodebookLink): URLSearchParams => {
@@ -28,7 +31,9 @@ export const readCodebookLink = (
   const type = params.get('type');
   const attribute = params.get('attribute');
   const attributePart = attribute ? { attribute } : {};
-  if (entity === 'ego') return { entity, ...attributePart };
+  if (entity === 'ego' || entity === 'interview') {
+    return { entity, ...attributePart };
+  }
   if ((entity === 'node' || entity === 'edge') && type) {
     return { entity, type, ...attributePart };
   }

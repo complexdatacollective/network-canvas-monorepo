@@ -5,16 +5,17 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { assetBlockInsertion } from '../richText/assetBlockNode';
 import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
+import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
 import { fieldBlockInsertion } from '../richText/fieldBlockNode';
-import { logicBlockInsertion } from '../richText/logicBlockNode';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   press,
@@ -31,9 +32,9 @@ import { menuOffers } from './toolbarMenus';
  */
 
 const FIELD = field('f1', 'age', 'How old?', 'In years');
-const LOGIC = logic(
+const LOGIC = conditionalSection(
   { kind: 'conditions' },
-  branch('if', paragraph(text('Shown'))),
+  sectionCase('if', paragraph(text('Shown'))),
 );
 const FORM = doc(
   paragraph(text('Intro')),
@@ -59,7 +60,7 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 const render = () =>
   renderSections({
     value: FORM,
-    versions: { onActivate: () => undefined },
+    versions: OPENS_NOTHING,
     assetBlocks: { View: AssetView, pick: () => Promise.resolve('a2') },
     toolbarOptions: {
       headings: true,
@@ -156,7 +157,7 @@ const CARETS: readonly Readonly<{
   {
     where: 'inside a list item',
     caret: caretIn('One', 1),
-    // A list item holds no field or logic block. Its first line becomes a
+    // A list item holds no field or conditional section. Its first line becomes a
     // heading once it is lifted out of the list.
     expected: {
       field: false,
@@ -198,7 +199,7 @@ const CARETS: readonly Readonly<{
     pastedField: false,
   },
   {
-    where: 'in a branch of a logic block',
+    where: 'in a case of a conditional section',
     caret: caretIn('Shown', 2),
     expected: {
       field: true,
@@ -247,7 +248,7 @@ const nodesOf = (content: JSONContent): JSONContent[] => [
   ...(content.content ?? []).flatMap(nodesOf),
 ];
 
-/** The field `f1` and the logic block, as they are now. */
+/** The field `f1` and the conditional section, as they are now. */
 const originals = (editor: Editor) => {
   const nodes = nodesOf(json(editor));
   return {
@@ -302,8 +303,10 @@ describe('what can be put in or changed at the caret', () => {
           ),
         ],
         logic: [
-          view.insert().canInsertLogicBlocks,
-          can.command(logicBlockInsertion(null, [{ key: 'a', meta: null }])),
+          view.insert().canInsertConditionalSections,
+          can.command(
+            conditionalSectionInsertion(null, [{ key: 'a', meta: null }]),
+          ),
         ],
         rule: [
           await menuOffers(user, 'Insert', /^Horizontal line/),
@@ -516,7 +519,7 @@ describe('what can be put in or changed at the caret', () => {
     expect(types.slice(3, 6)).toEqual([
       'fieldBlock',
       'assetBlock',
-      'logicBlock',
+      'conditionalSection',
     ]);
 
     act(() => {
@@ -643,11 +646,11 @@ describe('what can be put in or changed at the caret', () => {
     }
   });
 
-  it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a logic block', async () => {
-    const listInBranch = doc(
-      logic(
+  it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a conditional section', async () => {
+    const listInCase = doc(
+      conditionalSection(
         { kind: 'conditions' },
-        branch('if', {
+        sectionCase('if', {
           type: 'bulletList',
           content: [{ type: 'listItem', content: [paragraph(text('One'))] }],
         }),
@@ -655,7 +658,7 @@ describe('what can be put in or changed at the caret', () => {
       paragraph(text('End')),
     );
     const view = renderSections({
-      value: listInBranch,
+      value: listInCase,
       toolbarOptions: { headings: true, lists: true },
     });
     const editor = await view.editor();
@@ -671,7 +674,7 @@ describe('what can be put in or changed at the caret', () => {
     };
     expect(json(editor)).toEqual(
       doc(
-        logic({ kind: 'conditions' }, branch('if', heading)),
+        conditionalSection({ kind: 'conditions' }, sectionCase('if', heading)),
         paragraph(text('End')),
       ),
     );
@@ -679,6 +682,6 @@ describe('what can be put in or changed at the caret', () => {
     act(() => {
       editor.chain().focus().toggleBulletList().run();
     });
-    expect(json(editor)).toEqual(listInBranch);
+    expect(json(editor)).toEqual(listInCase);
   });
 });

@@ -1,11 +1,30 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
+import type { EditorAccess } from '../../host/editorHost.ts';
+import { createMemoryEditorHost } from '../../testing/memoryEditorHost.tsx';
+import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
+import CodebookPage from '../CodebookPage.tsx';
+import { developmentProtocol } from './developmentProtocol.ts';
 import { renderCodebook, sectionNamed } from './renderCodebook.tsx';
 
+const STUDY = '7f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
+
+/** With a node type that nothing uses, and a dynamic attribute of the interview. */
 const withUnusedType = (protocol: CurrentProtocol) => {
+  protocol.codebook.interview = {
+    dynamicAttributes: {
+      [STUDY]: {
+        name: 'Study',
+        type: 'number',
+        value: { number: 3 },
+      },
+    },
+  };
   const [person] = Object.values(protocol.codebook.node ?? {});
   if (person === undefined) throw new Error('No node type.');
   protocol.codebook.node = {
@@ -32,6 +51,11 @@ describe('Codebook while another person edits the protocol', () => {
       screen.getByRole('button', { name: 'Create node type' }),
       screen.getByRole('button', { name: 'Create edge type' }),
       screen.getByRole('button', { name: 'Edit dynamic attributes of Ego' }),
+      screen.getByRole('button', {
+        name: 'Edit dynamic attributes of Interview',
+      }),
+      screen.getByRole('button', { name: 'Create dynamic attribute' }),
+      screen.getByRole('button', { name: 'Edit dynamic attribute Study' }),
       ...screen.getAllByRole('button', { name: /^Edit type / }),
       ...screen.getAllByRole('button', { name: 'Add attribute' }),
       screen.getByRole('button', { name: 'Add layout' }),
@@ -80,6 +104,20 @@ describe('Codebook while another person edits the protocol', () => {
     expect(save).toHaveAccessibleDescription(REASON);
   });
 
+  it('shows the dynamic attribute that a link names, without a form', async () => {
+    renderCodebook({
+      readOnly: true,
+      prepare: withUnusedType,
+      link: { entity: 'interview', attribute: STUDY },
+    });
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Study' }));
+    expect(dialog.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(
+      dialog.queryByRole('button', { name: 'Save' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('gives focus to the row that was opened last', async () => {
     const { user } = renderCodebook({ readOnly: true });
     await user.click(
@@ -122,9 +160,13 @@ it('offers every control while the protocol can be edited', () => {
     'Create node type',
     'Create edge type',
     'Edit dynamic attributes of Ego',
+    'Edit dynamic attributes of Interview',
     'Edit type person',
     'Add attribute',
     'Add layout',
+    'Create dynamic attribute',
+    'Edit dynamic attribute Study',
+    'Delete dynamic attribute Study',
     'Delete type Unused',
   ]) {
     const buttons = screen.getAllByRole('button', { name });
@@ -135,4 +177,44 @@ it('offers every control while the protocol can be edited', () => {
       expect(button).not.toHaveAccessibleDescription(/read it but not change/);
     }
   }
+});
+
+it('keeps what was typed for a dynamic attribute when another person takes over the protocol', async () => {
+  const protocol = structuredClone(developmentProtocol);
+  withUnusedType(protocol);
+  const memory = createMemoryEditorHost({ protocol });
+  const listeners = new Set<() => void>();
+  let snapshot = memory.protocol.getSnapshot();
+  const setAccess = (access: EditorAccess) =>
+    act(() => {
+      snapshot = { ...snapshot, access };
+      for (const listener of listeners) listener();
+    });
+  renderWithEditorHost(<CodebookPage undoScope="whileEditing" />, {
+    host: {
+      ...memory,
+      protocol: {
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+        getSnapshot: () => snapshot,
+      },
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('button', { name: 'Edit dynamic attribute Study' }),
+  );
+  const name = await screen.findByRole('textbox', { name: /^Name/ });
+  await user.type(name, ' 2');
+
+  setAccess({
+    state: 'readOnly',
+    reason: { kind: 'person', displayName: Redacted.make('Ada') },
+  });
+
+  expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Study 2');
 });

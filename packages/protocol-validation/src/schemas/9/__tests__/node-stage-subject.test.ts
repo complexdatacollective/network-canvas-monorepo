@@ -3,11 +3,11 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ProtocolSchemaV9 } from '../schema.ts';
 import {
   nodeTypeCapabilityOf,
   STAGE_NODE_TYPE_CAPABILITY,
 } from '../stage-capabilities.ts';
+import { problemsOf } from './codebookFixtures.ts';
 
 type Fields = Record<string, unknown>;
 
@@ -84,15 +84,6 @@ const withComposerNodes = (nodes: (entries: Fields[]) => unknown[]) => {
   return { protocol, index: composerIndex(protocol) };
 };
 
-const issuesFor = (protocol: Fields) => {
-  const result = ProtocolSchemaV9.safeParse(protocol);
-  if (result.success) return [];
-  return result.error.issues.map((issue) => ({
-    path: issue.path.join('.'),
-    message: issue.message,
-  }));
-};
-
 const withSubject = (stageIndex: number, subject: unknown) => {
   const protocol = loadFixture();
   const stage = stagesOf(protocol)[stageIndex];
@@ -135,7 +126,7 @@ describe('node stage subjects', () => {
   // checked through them (below) rather than through a stage subject.
   it('the fixture covers every stage type that takes a node subject', () => {
     const fixture = loadFixture();
-    expect(issuesFor(fixture)).toEqual([]);
+    expect(problemsOf(fixture)).toEqual([]);
     expect(
       new Set([
         ...nodeSubjectStageIndexes(fixture).map(({ type }) => type),
@@ -147,7 +138,7 @@ describe('node stage subjects', () => {
 
   it('rejects an empty types list', () => {
     for (const { index } of nodeSubjectStageIndexes(loadFixture())) {
-      expect(issuesFor(withSubjectTypes(index, []))).toContainEqual(
+      expect(problemsOf(withSubjectTypes(index, []))).toContainEqual(
         expect.objectContaining({ path: `stages.${index}.subject.types` }),
       );
     }
@@ -165,7 +156,7 @@ describe('node stage subjects', () => {
       stages.some(({ type }) => nodeTypeCapabilityOf(type) === 'several'),
     ).toBe(true);
     for (const { index, type } of stages) {
-      const issues = issuesFor(withSubjectTypes(index, [first, first]));
+      const issues = problemsOf(withSubjectTypes(index, [first, first]));
       if (nodeTypeCapabilityOf(type) === 'several') {
         expect(issues, type).toContainEqual({
           path: `stages.${index}.subject.types.1`,
@@ -185,7 +176,7 @@ describe('node stage subjects', () => {
       ({ type }) => nodeTypeCapabilityOf(type) === 'several',
     ) ?? { index: -1 };
     expect(
-      issuesFor(withSubjectTypes(index, ['no-such-type', 'no-such-type'])),
+      problemsOf(withSubjectTypes(index, ['no-such-type', 'no-such-type'])),
     ).toContainEqual({
       path: `stages.${index}.subject.types.1`,
       message: 'Node type "no-such-type" is listed more than once.',
@@ -202,7 +193,7 @@ describe('node stage subjects', () => {
     expect(single.length).toBeGreaterThan(0);
     for (const { index, type } of single) {
       expect(
-        issuesFor(withSubjectTypes(index, types.slice(0, 2))),
+        problemsOf(withSubjectTypes(index, types.slice(0, 2))),
         type,
       ).toContainEqual(
         expect.objectContaining({ path: `stages.${index}.subject.types` }),
@@ -219,7 +210,7 @@ describe('node stage subjects', () => {
     expect(several.map(({ type }) => type)).toContain('Sociogram');
     for (const { index, type } of several) {
       expect(
-        issuesFor(withSubjectTypes(index, types.slice(0, 2))),
+        problemsOf(withSubjectTypes(index, types.slice(0, 2))),
         type,
       ).not.toContainEqual(
         expect.objectContaining({ path: `stages.${index}.subject.types` }),
@@ -230,7 +221,7 @@ describe('node stage subjects', () => {
   it('rejects an unknown node type in types', () => {
     for (const { index } of nodeSubjectStageIndexes(loadFixture())) {
       expect(
-        issuesFor(withSubjectTypes(index, ['no-such-type'])),
+        problemsOf(withSubjectTypes(index, ['no-such-type'])),
       ).toContainEqual({
         path: `stages.${index}.subject`,
         message:
@@ -248,7 +239,7 @@ describe('node stage subjects', () => {
         { entity: 'node', types: [first], type: second },
       ]) {
         expect(
-          issuesFor(withSubject(index, subject)),
+          problemsOf(withSubject(index, subject)),
           JSON.stringify(subject),
         ).toContainEqual(
           expect.objectContaining({ path: `stages.${index}.subject` }),
@@ -312,7 +303,7 @@ describe('node stage subjects', () => {
   describe('a Network Composer', () => {
     it('rejects an empty node entry list', () => {
       const { protocol, index } = withComposerNodes(() => []);
-      expect(issuesFor(protocol)).toContainEqual(
+      expect(problemsOf(protocol)).toContainEqual(
         expect.objectContaining({ path: `stages.${index}.nodes` }),
       );
     });
@@ -326,7 +317,7 @@ describe('node stage subjects', () => {
       const type = isRecord(first?.subject) ? String(first.subject.type) : '';
       const name = typeNameOf(protocol, 'node', type);
       expect(name).not.toBe(type);
-      expect(issuesFor(protocol)).toContainEqual({
+      expect(problemsOf(protocol)).toContainEqual({
         path: `stages.${index}.nodes.1.subject.type`,
         message: `Network Composer node entries list node type "${name}" more than once.`,
       });
@@ -349,7 +340,7 @@ describe('node stage subjects', () => {
       ];
       const name = typeNameOf(protocol, 'edge', type);
       expect(name).not.toBe(type);
-      expect(issuesFor(protocol)).toContainEqual({
+      expect(problemsOf(protocol)).toContainEqual({
         path: `stages.${index}.edges.1.subject.type`,
         message: `Network Composer edge entries list edge type "${name}" more than once.`,
       });
@@ -359,7 +350,7 @@ describe('node stage subjects', () => {
       const { protocol, index } = withComposerNodes(([entry]) => [
         { ...entry, subject: { entity: 'node', type: 'unknown-type' } },
       ]);
-      expect(issuesFor(protocol)).toContainEqual({
+      expect(problemsOf(protocol)).toContainEqual({
         path: `stages.${index}.nodes.0.subject.type`,
         message:
           'Node type "unknown-type" of a Network Composer node entry is not defined in the codebook.',
@@ -371,7 +362,7 @@ describe('node stage subjects', () => {
       const index = composerIndex(fixture);
       const [type] = nodeTypeIds(fixture);
       expect(
-        issuesFor(withSubjectTypes(index, [type])).map((issue) => issue.path),
+        problemsOf(withSubjectTypes(index, [type])).map((issue) => issue.path),
       ).toContain(`stages.${index}`);
     });
   });

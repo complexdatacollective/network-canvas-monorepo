@@ -29,9 +29,14 @@ import { isVariableType, type RuleAttributeType } from '../rules/operators.ts';
  *
  * A layout of the codebook is not an attribute, but the layout picker and a
  * rule about a node's position name one with the same pill, in a mark of its
- * own (`'layout'`).
+ * own (`'layout'`). A dynamic attribute has the colour and mark of its own
+ * type, inside a border and a glow that turn slowly (`dynamic`).
  */
-export type VariablePillKind = RuleAttributeType | 'dynamic' | 'function';
+export type VariablePillKind =
+  | RuleAttributeType
+  | 'function'
+  /** The Label of a node, which looks like an attribute of type Text. */
+  | 'label';
 
 /**
  * `inline` sits in a line of text and keeps its baseline; `sm` is for a field
@@ -42,8 +47,7 @@ export type VariablePillSize = 'inline' | 'sm' | 'md' | 'lg';
 
 export type VariablePillProps = Readonly<{
   /**
-   * What the pill shows: the attribute's name (never translated), a dynamic
-   * attribute's values ("their / her / his", see `dynamicAttributePillName`),
+   * What the pill shows: the attribute's name (never translated),
    * a function with its parameters ("First letters (nickname, 1)"), or the name
    * of an interview value such as "Interview ID".
    */
@@ -55,6 +59,11 @@ export type VariablePillProps = Readonly<{
    * kind.
    */
   kind?: VariablePillKind;
+  /**
+   * Whether the attribute is a dynamic one: a value that the codebook defines
+   * from other values. `kind` is its type.
+   */
+  dynamic?: boolean;
   /**
    * Whether the codebook no longer describes this attribute. A reference that
    * still names one has to be read back (the researcher cannot repair what the
@@ -106,6 +115,9 @@ const FUNCTION_ICON_URL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3"/><path d="M9 11.2h5.7"/></svg>',
 )}`;
 
+const TEXT_ICON_URL = new URL('./icons/text-variable.svg', import.meta.url)
+  .href;
+
 /**
  * Where each mark is served from.
  *
@@ -125,8 +137,8 @@ const ICON_URLS = {
   number: new URL('./icons/number-variable.svg', import.meta.url).href,
   ordinal: new URL('./icons/ordinal-variable.svg', import.meta.url).href,
   scalar: new URL('./icons/scalar-variable.svg', import.meta.url).href,
-  text: new URL('./icons/text-variable.svg', import.meta.url).href,
-  dynamic: new URL('./icons/dynamic-variable.svg', import.meta.url).href,
+  text: TEXT_ICON_URL,
+  label: TEXT_ICON_URL,
   function: FUNCTION_ICON_URL,
 } as const satisfies Record<VariablePillKind, string>;
 
@@ -150,7 +162,7 @@ const ACCENT_CLASSES = {
   ordinal: '[--variable-pill-accent:oklch(var(--sea-green))]',
   scalar: '[--variable-pill-accent:oklch(var(--kiwi))]',
   text: '[--variable-pill-accent:oklch(var(--cerulean-blue))]',
-  dynamic: '[--variable-pill-accent:oklch(var(--navy-taupe))]',
+  label: '[--variable-pill-accent:oklch(var(--cerulean-blue))]',
   function: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
 } as const satisfies Record<VariablePillKind, string>;
 
@@ -197,7 +209,7 @@ const ENGLISH_KIND_NAMES = {
   datetime: 'Date',
   layout: 'Layout',
   location: 'Location',
-  dynamic: 'Dynamic',
+  label: 'Label',
   function: 'Function',
 } as const satisfies Record<VariablePillKind, string>;
 
@@ -212,16 +224,22 @@ export const variableKindEnglishName = (kind: VariablePillKind): string =>
  */
 const variablePillKindDescription = ({
   kind,
+  dynamic = false,
   missing = false,
-}: Pick<VariablePillProps, 'kind' | 'missing'>): string | undefined => {
+}: Pick<VariablePillProps, 'kind' | 'dynamic' | 'missing'>):
+  | string
+  | undefined => {
   if (missing && kind === 'function') {
     return '(function whose parameters are no longer in the protocol)';
   }
   if (missing) return '(attribute is no longer in the codebook)';
   if (kind === undefined) return undefined;
   if (kind === 'layout') return '(layout)';
-  if (kind === 'dynamic') return '(dynamic attribute)';
   if (kind === 'function') return '(function)';
+  if (kind === 'label') return '(label)';
+  if (dynamic) {
+    return `(dynamic attribute, type: ${ENGLISH_KIND_NAMES[kind]})`;
+  }
   return `(attribute type: ${ENGLISH_KIND_NAMES[kind]})`;
 };
 
@@ -232,9 +250,13 @@ const variablePillKindDescription = ({
 export const variablePillDescription = ({
   name,
   kind,
+  dynamic = false,
   missing = false,
-}: Pick<VariablePillProps, 'name' | 'kind' | 'missing'>): string => {
-  const described = variablePillKindDescription({ kind, missing });
+}: Pick<
+  VariablePillProps,
+  'name' | 'kind' | 'dynamic' | 'missing'
+>): string => {
+  const described = variablePillKindDescription({ kind, dynamic, missing });
   return described === undefined ? name : `${name} ${described}`;
 };
 
@@ -253,16 +275,17 @@ type VariablePillClassNames = Readonly<{
  */
 const variablePillClassNames = ({
   kind,
+  dynamic = false,
   missing = false,
   size = 'lg',
   dashed = false,
   className,
 }: Pick<
   VariablePillProps,
-  'kind' | 'missing' | 'size' | 'dashed' | 'className'
+  'kind' | 'dynamic' | 'missing' | 'size' | 'dashed' | 'className'
 >): VariablePillClassNames => {
   const inline = size === 'inline';
-  const glows = kind === 'dynamic' && !missing && !dashed;
+  const glows = dynamic && !missing && !dashed;
   let accent: string = NEUTRAL_ACCENT_CLASS;
   if (missing) accent = MISSING_ACCENT_CLASS;
   else if (kind !== undefined) accent = ACCENT_CLASSES[kind];
@@ -346,13 +369,18 @@ const DASHED_MARK = '{ }';
 const rootAttributes = ({
   name,
   kind,
+  dynamic,
   missing,
   size,
-}: Pick<VariablePillProps, 'name' | 'kind' | 'missing' | 'size'>) => ({
+}: Pick<
+  VariablePillProps,
+  'name' | 'kind' | 'dynamic' | 'missing' | 'size'
+>) => ({
   'value': name,
   // The pill's own statement of the kind of value that it stands for: an
   // accent is not something a test can assert on without asserting a colour.
   ...(kind === undefined ? {} : { 'data-attribute-type': kind }),
+  ...(dynamic === true ? { 'data-attribute-dynamic': '' } : {}),
   ...(missing === true ? { 'data-attribute-missing': '' } : {}),
   'data-variable-pill-size': size ?? 'lg',
 });
@@ -635,34 +663,3 @@ export function VariableKindMark({
     </span>
   );
 }
-
-/** How many characters of a dynamic attribute's values a pill shows. */
-const DYNAMIC_NAME_LIMIT = 30;
-
-/**
- * What a dynamic attribute's pill shows: its distinct wordings, in branch
- * order, joined by " / " ("their / her / his"), ending in an ellipsis after
- * about 30 characters. Counted in graphemes, so an accented letter or an
- * emoji is never cut in half.
- */
-export const dynamicAttributePillName = (
-  wordings: readonly string[],
-  locale?: string,
-): string => {
-  const distinct = [
-    ...new Set(
-      wordings.map((wording) => wording.trim()).filter((w) => w !== ''),
-    ),
-  ];
-  const joined = distinct.join(' / ');
-  const graphemes = [
-    ...new Intl.Segmenter(locale, { granularity: 'grapheme' }).segment(joined),
-  ].map((part) => part.segment);
-  if (graphemes.length <= DYNAMIC_NAME_LIMIT) return joined;
-  // Cut where it falls, without a separator left hanging before the ellipsis.
-  const cut = graphemes
-    .slice(0, DYNAMIC_NAME_LIMIT)
-    .join('')
-    .replace(/[\s/]+$/u, '');
-  return `${cut}…`;
-};

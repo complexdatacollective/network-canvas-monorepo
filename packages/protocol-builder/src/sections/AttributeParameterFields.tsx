@@ -18,7 +18,7 @@ import RevealWhenChosen from '../form/RevealWhenChosen.tsx';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
   variablesForSubject,
-  type CodebookSubject,
+  type AttributeSubject,
 } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
@@ -30,7 +30,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export type AttributeParameterFieldsProps = Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   variableId: string | undefined;
   rowComponent: unknown;
   invented?: string;

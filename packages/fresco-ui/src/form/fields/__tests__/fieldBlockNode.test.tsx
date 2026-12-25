@@ -12,6 +12,7 @@ import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
+import { OPENS_NOTHING } from '../../../testing/versions';
 import {
   copyAll,
   doc,
@@ -532,7 +533,7 @@ describe('a field block', () => {
       editor.commands.setTextSelection(4);
     });
     expect(view.insert().canInsertFieldBlocks).toBe(false);
-    expect(view.insert().canInsertLogicBlocks).toBe(false);
+    expect(view.insert().canInsertConditionalSections).toBe(false);
     press(editor, 'f', { mod: true, shift: true });
     let element: HTMLElement | null = null;
     act(() => {
@@ -1018,7 +1019,10 @@ describe('a field block', () => {
   });
 
   it('cannot be put in a field that holds none', async () => {
-    const view = renderSections({ fieldBlocks: null, logicBlocks: null });
+    const view = renderSections({
+      fieldBlocks: null,
+      conditionalSections: null,
+    });
     const editor = await view.editor();
 
     expect(view.insert().canInsertFieldBlocks).toBe(false);
@@ -1150,7 +1154,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ]) {
       const view = renderSections({
         value: form,
-        versions: { onActivate: () => undefined },
+        versions: OPENS_NOTHING,
         toolbarOptions: {
           headings: true,
           lists: true,
@@ -1182,7 +1186,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ) => {
       const view = renderSections({
         value: FORM,
-        versions: { onActivate: () => undefined },
+        versions: OPENS_NOTHING,
         toolbarOptions: { headings: true, lists: true },
       });
       const editor = await view.editor();
@@ -1204,7 +1208,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ]);
     expect(withField[2]?.attrs?.fieldId).toBe('new-1');
 
-    // A heading, a list, and inline logic, each on a new line at the end.
+    // A heading, a list, and conditional text, each on a new line at the end.
     const withHeading = await atEnd((_view, editor) => {
       editor.commands.toggleHeading({ level: 2 });
     });

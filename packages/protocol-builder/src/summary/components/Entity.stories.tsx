@@ -131,11 +131,7 @@ export const UndirectedEdgeTypeWithoutRules: Story = {
 
 /** A node type lists the layouts it is placed in, linked to their pages. */
 export const NodeTypeWithLayouts: Story = {
-  args: {
-    entity: 'node',
-    type: PERSON,
-    definition: protocol.codebook.node?.[PERSON],
-  },
+  args: { entity: 'node', type: PERSON },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(

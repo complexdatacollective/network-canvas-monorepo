@@ -72,7 +72,48 @@ describe('the starting label, in the 8 to 9 migration', () => {
     }
   });
 
-  it('turns nothing in schema 8 text into logic: text that looks like an ICU select stays as written', () => {
+  // Schema 8 accepted any key in the codebook. None of these had a meaning.
+  it('removes what a schema 8 file has under the names of schema 9 definitions', () => {
+    const document = asSchema8Protocol(completeProtocol());
+    const stray = {
+      dynamicAttributes: { a: { name: 'A', type: 'nonsense' } },
+      conditions: { b: { rules: 'nonsense' } },
+      functions: { c: { function: 'nonsense' } },
+    };
+    const codebook: unknown = valueAt(document, ['codebook']);
+    if (!isRecord(codebook)) throw new Error('No codebook');
+    const entitiesOf = (protocol: unknown): unknown[] => [
+      ...(['node', 'edge'] as const).flatMap((entity) => {
+        const types = valueAt(protocol, ['codebook', entity]);
+        return isRecord(types) ? Object.values(types) : [];
+      }),
+      valueAt(protocol, ['codebook', 'ego']),
+    ];
+    const entities = entitiesOf(document);
+    expect(entities.length).toBeGreaterThan(3);
+    for (const entity of entities) {
+      if (!isRecord(entity)) throw new Error('No definition');
+      Object.assign(entity, structuredClone(stray));
+    }
+    codebook.interview = structuredClone(stray);
+
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
+
+    expect(valueAt(migrated, ['codebook'])).not.toHaveProperty('interview');
+    const { conditions, functions } = startingLabel();
+    for (const entity of entitiesOf(migrated)) {
+      expect(entity).not.toHaveProperty('dynamicAttributes');
+      const isNode = isRecord(entity) && 'label' in entity;
+      expect(valueAt(entity, ['conditions'])).toEqual(
+        isNode ? conditions : undefined,
+      );
+      expect(valueAt(entity, ['functions'])).toEqual(
+        isNode ? functions : undefined,
+      );
+    }
+  });
+
+  it('turns nothing in schema 8 text into conditional text: text that looks like an ICU select stays as written', () => {
     const document = asSchema8Protocol(completeProtocol());
     const select =
       '{gender, select, female {Is she} other {Is this person}} here?';

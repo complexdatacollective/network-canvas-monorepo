@@ -109,9 +109,9 @@ export const chooseVersion = <T>(logic: Logic<T>, inputs: LogicInputs): T => {
 /**
  * One block that a document shows (`shownContent`): a run of markdown or a
  * field, with `at`, its place in the document. `at` gives the block's index
- * and, for a block inside a logic block, the logic block's index, the index
+ * and, for a block inside a conditional section, the conditional section's index, the index
  * of the version shown (in `logicVersions` order) and the block's index in
- * that version, and so on: so markdown in two versions of one logic block
+ * that version, and so on: so markdown in two versions of one conditional section
  * is never taken for the same run, and a key built from `at` stays the same
  * while the same version is shown.
  */
@@ -120,7 +120,7 @@ export type ShownContentBlock = Readonly<{ at: readonly number[] }> &
 
 /**
  * The blocks that a document shows, in order, where logic reads `inputs`,
- * as one flat list: each logic block is replaced by the blocks of the
+ * as one flat list: each conditional section is replaced by the blocks of the
  * version that it chooses (`chooseVersion`), read in turn.
  */
 export const shownContent = (
@@ -148,7 +148,7 @@ export const shownContent = (
 
 /**
  * The fields a document shows, in order, where logic reads `inputs`: the
- * fields of the versions that its logic blocks choose (`shownContent`).
+ * fields of the versions that its conditional sections choose (`shownContent`).
  */
 export const shownFieldIds = (
   nodes: ContentNodes,

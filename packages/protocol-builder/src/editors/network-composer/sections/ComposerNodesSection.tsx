@@ -49,7 +49,7 @@ import {
   useProtocolLocalization,
 } from '../../../localization/ProtocolLocalization.tsx';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../../protocol-context.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -499,7 +499,7 @@ function NodeEntryDetails({
   const protocolContext = useProtocolContext();
   const { identity, readOnly } = useStageEditorForm();
   const setStageValue = useSetStageValue();
-  const subject = useMemo<CodebookSubject>(
+  const subject = useMemo<AttributeSubject>(
     () => ({ entity: 'node', type }),
     [type],
   );

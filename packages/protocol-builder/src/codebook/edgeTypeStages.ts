@@ -140,7 +140,7 @@ export const stagesLeftWithUnworkableOneToManyTypes = (
 };
 
 /** `stages` with `judged` in place of the stage `stageId`, or added to them. */
-const withStage = <S extends { id: string }>(
+export const withStage = <S extends { id: string }>(
   stages: readonly S[],
   stageId: string,
   judged: S | undefined,
@@ -152,20 +152,24 @@ const withStage = <S extends { id: string }>(
 };
 
 /**
- * The stages an edge type's change is judged against inside a stage edit:
+ * The stages that a change to the codebook is judged against inside a stage edit:
  * the stage under edit as the researcher has it now (`draft`), in place of the
  * copy the protocol holds. A draft that is not a valid stage yet, which is the
  * usual state of a stage mid-edit, cannot be judged as one, so the stored copy
- * stays in its place; a new stage is added only once its draft is valid.
+ * stays in its place; a new stage is added only once its draft is valid. Of
+ * several drafts, the first that is a valid stage is judged.
  * `heldByDraft` reads what the locks need from a draft of any shape.
  */
 export const stagesWithDraft = (
   stages: readonly Readonly<Stage>[],
   stageId: string,
-  draft: SectionDoc,
+  ...drafts: readonly SectionDoc[]
 ): Readonly<Stage>[] => {
-  const parsed = stageSchema.safeParse(draft);
-  return withStage(stages, stageId, parsed.success ? parsed.data : undefined);
+  for (const draft of drafts) {
+    const parsed = stageSchema.safeParse(draft);
+    if (parsed.success) return withStage(stages, stageId, parsed.data);
+  }
+  return [...stages];
 };
 
 /**

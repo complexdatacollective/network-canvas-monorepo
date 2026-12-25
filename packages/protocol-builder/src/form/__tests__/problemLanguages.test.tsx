@@ -81,7 +81,7 @@ describe('a problem with the wording in one language', () => {
 
     await waitFor(() =>
       expect(contentState(harness)).toBe(
-        'Has a problem. Create or edit content contains logic that has no rules. Add a rule to the logic, or delete the logic. The problem is in the español wording.',
+        'Has a problem. Create or edit content contains conditional text or a conditional section with a case that has no rules. Add a rule to the case, or delete the case. The problem is in the español wording.',
       ),
     );
   });

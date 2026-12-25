@@ -4,8 +4,12 @@ import { testId, testTypeId, testVariableId } from '../../__tests__/testIds.ts';
 import {
   dynamicValueNameFor,
   dynamicValueReferencesIn,
+  optionCaseKey,
 } from '../../schemas/9/dynamic-values.ts';
+import { ProtocolStructureSchema } from '../../schemas/9/protocol-structure.ts';
+import { conditionName, functionName } from '../../testing/fixtures.ts';
 import { freshenProtocolFragmentIds } from '../freshenProtocolFragmentIds.ts';
+import { valueAt } from '../protocolObjectIdRewrite.ts';
 
 const INITIALS = testId('initials');
 const LETTERS = testId('letters');
@@ -13,8 +17,6 @@ const COUNT = testId('count');
 const SEARCH = testId('search');
 const MANY = testId('many');
 
-const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
 const EGO_NAME = dynamicValueNameFor({
   kind: 'attribute',
   role: 'ego',
@@ -64,7 +66,7 @@ const information = {
     },
   },
   content: {
-    en: `Hello {${functionName(LETTERS)}}{${dynamicValueNameFor({ kind: 'condition', conditionId: MANY })}, select, true {, and everyone} other {}}.`,
+    en: `Hello {${functionName(LETTERS)}}{${conditionName(MANY)}, select, true {, and everyone} other {}}.`,
   },
 };
 
@@ -143,7 +145,154 @@ describe('freshenProtocolFragmentIds and functions', () => {
   });
 });
 
+describe('freshenProtocolFragmentIds and every place that names a function', () => {
+  const USED = testId('used');
+  const SUM = testId('sum');
+  const compares = (id: string) => ({
+    rules: [
+      {
+        type: 'function',
+        id: testId('comparing rule'),
+        options: { function: id, operator: 'EXISTS' },
+      },
+    ],
+  });
+  const panel = {
+    id: testId('panel'),
+    title: { en: 'People' },
+    dataSource: 'existing',
+  };
+
+  it.each([
+    [
+      'skip logic',
+      { skipLogic: { action: 'SKIP', filter: compares(USED) } },
+      ['skipLogic', 'filter'],
+    ],
+    ['the filter of the stage', { filter: compares(USED) }, ['filter']],
+    [
+      'the filter of a preset',
+      { presets: [{ id: testId('preset'), filter: compares(USED) }] },
+      ['presets', 0, 'filter'],
+    ],
+    [
+      'the filter of a side panel',
+      { panels: [{ ...panel, filter: compares(USED) }] },
+      ['panels', 0, 'filter'],
+    ],
+    [
+      'a condition',
+      { conditions: { [MANY]: compares(USED) } },
+      ['conditions', MANY],
+    ],
+  ])(
+    'gives the function that a rule of %s compares its new key',
+    (_, extra, path) => {
+      const stage = {
+        id: testId('stage/any'),
+        type: 'Information',
+        label: 'Welcome',
+        functions: { [USED]: { function: 'today' } },
+        content: { en: 'Hello' },
+        ...extra,
+      };
+      const { fragment } = freshenProtocolFragmentIds(stage as unknown, [USED]);
+      const [key] = Object.keys((fragment as Stage).functions);
+      expect(key).not.toBe(USED);
+      expect(
+        valueAt(fragment, [...path, 'rules', 0, 'options', 'function']),
+      ).toBe(key);
+    },
+  );
+
+  it('gives the function that the second value of another reads its new key', () => {
+    const stage = {
+      id: testId('stage/any'),
+      type: 'Information',
+      label: 'Welcome',
+      functions: {
+        [SUM]: {
+          function: 'add',
+          values: [{ number: 1 }, { value: functionName(USED) }],
+        },
+        [USED]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
+      },
+      content: { en: `{${functionName(SUM)}}` },
+    };
+    const { fragment, idMap } = freshenProtocolFragmentIds(stage as unknown, [
+      USED,
+    ]);
+    expect(valueAt(fragment, ['functions', SUM, 'values', 1, 'value'])).toBe(
+      functionName(idMap.get(USED) ?? ''),
+    );
+  });
+});
+
 describe('freshenProtocolFragmentIds and dynamic attributes', () => {
+  it('gives an option of a dynamic attribute a new id, in its value and in the text that chooses by it', () => {
+    const GROUP = testId('group');
+    const CHILD = testId('child');
+    const ADULT = testId('adult');
+    const group = dynamicValueNameFor({
+      kind: 'interviewDynamicAttribute',
+      id: GROUP,
+    });
+    const protocol = {
+      codebook: {
+        interview: {
+          dynamicAttributes: {
+            [GROUP]: {
+              name: 'Group',
+              type: 'categorical',
+              options: [
+                { id: CHILD, value: 'child', label: { en: 'Child' } },
+                { id: ADULT, value: 'adult', label: { en: 'Adult' } },
+              ],
+              value: {
+                cases: [
+                  { conditionId: MANY, when: 'met', value: { option: CHILD } },
+                ],
+                otherwise: { option: ADULT },
+              },
+            },
+          },
+        },
+      },
+      stages: [
+        {
+          id: testId('stage/information'),
+          type: 'Information',
+          label: 'Welcome',
+          content: {
+            en: `{${group}, select, missing {} ${optionCaseKey(CHILD)} {Hi} ${optionCaseKey(ADULT)} {Hello} other {}}`,
+          },
+        },
+      ],
+    };
+    const { fragment, idMap } = freshenProtocolFragmentIds(
+      protocol as unknown,
+      [CHILD, ADULT],
+      ProtocolStructureSchema,
+    );
+    const child = idMap.get(CHILD) ?? '';
+    const adult = idMap.get(ADULT) ?? '';
+    expect(
+      valueAt(fragment, [
+        'codebook',
+        'interview',
+        'dynamicAttributes',
+        GROUP,
+        'value',
+      ]),
+    ).toEqual({
+      cases: [{ conditionId: MANY, when: 'met', value: { option: child } }],
+      otherwise: { option: adult },
+    });
+    expect(valueAt(fragment, ['stages', 0, 'content', 'en'])).toBe(
+      `{${group}, select, missing {} ${optionCaseKey(child)} {Hi} ${optionCaseKey(adult)} {Hello} other {}}`,
+    );
+  });
+
   it('keeps the name of a codebook entity type’s dynamic attribute that a stage shows', () => {
     const NICKNAME = testId('nickname');
     const codebook = dynamicValueNameFor({

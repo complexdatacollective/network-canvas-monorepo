@@ -119,7 +119,7 @@ List findings most serious first, and at most 12. If there are more, keep the 12
 - **fix.changes**: one entry per change, in words the researcher reads before agreeing to it, starting with where the change is: "Stage 10 · Who knows whom: show only the people rated close or very close".
 - Plain language, as the researcher would write it. No markdown, no JSON, no ids in these four texts. Refer to stages as "Stage N · Label", using the numbering and labels of the stage list you are given, and to variables, node types and edge types by their names.
 - Write title, explanation, fix.summary and fix.changes in the language the request names for findings. Text written INTO the protocol (prompts, labels, options) stays in the protocol's own default language, whatever language the findings are in.
-- **stageId**: the id of the stage the problem is about, when it is about one stage. **codebookEntity** and **codebookTypeId**: when it is about the data model, the entity ("node", "edge" or "ego") and, for a node or edge type, its type id. Use null for whatever does not apply; all three are null when the finding is about the protocol as a whole.
+- **stageId**: the id of the stage the problem is about, when it is about one stage. **codebookEntity** and **codebookTypeId**: when it is about the data model, the entity ("node", "edge", "ego" or "interview") and, for a node or edge type, its type id. Use null for whatever does not apply; all three are null when the finding is about the protocol as a whole.
 
 ## Fixes
 

@@ -22,9 +22,10 @@ import {
   parseDynamicValueName,
   TRUE_CASE,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
+import { codebookLabel } from '../../rules/ruleCodebook.ts';
 import {
   variablePillKindOf,
   type VariablePillProps,
@@ -33,8 +34,8 @@ import {
   contextualCaseLabel,
   contextualValueName,
 } from './contextualValueNames.ts';
-import { functionUseText, todayMessages } from './functionCatalog.ts';
-import { draftOfUse } from './functionPill.ts';
+import { functionUseText } from './functionCatalog.ts';
+import { draftOfUse } from './functionDraft.ts';
 
 export const valueNamingMessages = defineMessages({
   protocolName: {
@@ -77,7 +78,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.label',
     defaultMessage: 'label',
     description:
-      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to dynamic attributes. A node is one entity in the network, which may not be a person.',
+      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): the label of a node, which is shown on the node during the interview. Every node type has a label, which the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to attributes. A node is one entity in the network, which may not be a person.',
   },
   deletedAttribute: {
     id: 'protocolBuilder.dynamicText.deletedAttribute',
@@ -89,13 +90,13 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.deletedDynamicAttribute',
     defaultMessage: 'Deleted dynamic attribute',
     description:
-      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, that is worked out for each node, edge or participant.',
+      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute is a value, such as a nickname or an age, that is worked out during the interview from other values.',
   },
   deletedOption: {
     id: 'protocolBuilder.dynamicText.deletedOption',
     defaultMessage: 'Deleted option',
     description:
-      'Label of a version of a piece of text that was written for one answer to an attribute, when that answer (one of the attribute’s options) has been deleted from the codebook.',
+      'Label of a case of conditional text or of a conditional section that was written for one answer to an attribute, when that answer (one of the attribute’s options) has been deleted from the codebook.',
   },
   deletedCondition: {
     id: 'protocolBuilder.dynamicText.deletedCondition',
@@ -107,13 +108,13 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.yes',
     defaultMessage: 'Yes',
     description:
-      'Label of the version of a piece of text shown when a yes-or-no attribute is yes.',
+      'Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is yes.',
   },
   no: {
     id: 'protocolBuilder.dynamicText.no',
     defaultMessage: 'No',
     description:
-      'Label of the version of a piece of text shown when a yes-or-no attribute is no.',
+      'Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is no.',
   },
 });
 
@@ -211,7 +212,6 @@ export type ValueNaming = Readonly<{
 
 /** What each value that the interview knows is called. */
 const INTRINSIC_NAMES = {
-  now: todayMessages.name,
   protocolName: valueNamingMessages.protocolName,
   interviewLanguage: valueNamingMessages.interviewLanguage,
   interviewId: valueNamingMessages.interviewId,
@@ -248,15 +248,18 @@ export const namingFor = (
   ): PresentationalText => ofEntity(role, { text: attribute, dir: 'auto' });
   const labelOf = (role: DynamicValueRole): PresentationalText =>
     ofEntity(role, intl.formatMessage(valueNamingMessages.label));
-  // The name of a dynamic attribute of the codebook entity type of `role`.
-  const codebookDynamicAttributeName = (
-    role: DynamicValueRole,
-    id: string,
-  ): string | undefined => {
-    const definitions = sources.context.dynamicAttributesFor?.(role);
-    return definitions !== undefined && Object.hasOwn(definitions, id)
-      ? definitions[id]?.name
-      : undefined;
+  /** The dynamic attribute of a role's entity type, or of the interview. */
+  const codebookDynamicAttribute = (
+    parsed: Extract<
+      ParsedDynamicValuePath,
+      { kind: 'dynamicAttribute' | 'interviewDynamicAttribute' }
+    >,
+  ) => {
+    const definitions =
+      parsed.kind === 'dynamicAttribute'
+        ? sources.context.dynamicAttributesFor?.(parsed.role)
+        : sources.context.interviewDynamicAttributes;
+    return readOwnProperty(definitions, parsed.id);
   };
   const variableOfParsed = (
     parsed: ParsedDynamicValuePath | undefined,
@@ -268,6 +271,16 @@ export const namingFor = (
     return isRecord(atSite)
       ? atSite
       : codebookVariable(sources.codebook, parsed.variableId);
+  };
+  /** The options of the attribute or the dynamic attribute that `name` names. */
+  const optionsOf = (name: string): readonly unknown[] => {
+    const parsed = parseDynamicValueName(name);
+    const options =
+      parsed?.kind === 'dynamicAttribute' ||
+      parsed?.kind === 'interviewDynamicAttribute'
+        ? codebookDynamicAttribute(parsed)?.options
+        : variableOfParsed(parsed)?.options;
+    return Array.isArray(options) ? options : [];
   };
   // An option's label as the protocol words it, in the language that it is
   // read in, or the researcher's own words where nobody recorded one.
@@ -281,9 +294,7 @@ export const namingFor = (
   };
   const functionUseOf = (id: string): FunctionUse | undefined => {
     const functions = sources.context.functions;
-    return functions !== undefined && Object.hasOwn(functions, id)
-      ? functions[id]
-      : undefined;
+    return readOwnProperty(functions, id);
   };
   // How the built-in wording that the text is binds a contextual value's
   // name, where it binds it.
@@ -291,14 +302,10 @@ export const namingFor = (
     name: string,
   ): ContextualBindingEntry | undefined => {
     const binding = sources.context.contextual;
-    return binding !== undefined && Object.hasOwn(binding, name)
-      ? binding[name]
-      : undefined;
+    return readOwnProperty(binding, name);
   };
-  const nodeTypeName = (type: string): string => {
-    const definition = sources.codebook?.node?.[type];
-    return typeof definition?.name === 'string' ? definition.name : type;
-  };
+  const nodeTypeName = (type: string): string =>
+    codebookLabel(sources.codebook?.node?.[type]?.name, type);
   // A use of a function, with its parameters, said of the node that it is
   // read on where that is one of two nodes. The values that it reads are
   // named as they are anywhere else, so each says whose it is.
@@ -347,10 +354,16 @@ export const namingFor = (
           : intl.formatMessage(valueNamingMessages.deletedCondition);
       case 'dynamicAttribute': {
         // A codebook entity type's, by its name.
-        const named = codebookDynamicAttributeName(parsed.role, parsed.id);
+        const named = codebookDynamicAttribute(parsed)?.name;
         return named === undefined
           ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
           : attributeLabel(parsed.role, named);
+      }
+      case 'interviewDynamicAttribute': {
+        const named = codebookDynamicAttribute(parsed)?.name;
+        return named === undefined
+          ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
+          : { text: named, dir: 'auto' };
       }
       case 'function':
         return functionLabel(parsed.id, new Set());
@@ -397,11 +410,7 @@ export const namingFor = (
       return contextualCaseLabel(intl, contextual.value, key);
     }
     if (key === TRUE_CASE || key === FALSE_CASE) {
-      const variable = variableOfParsed(parseDynamicValueName(argument));
-      const options: unknown[] = Array.isArray(variable?.options)
-        ? variable.options
-        : [];
-      const option = options.find(
+      const option = optionsOf(argument).find(
         (each) => isRecord(each) && each.value === (key === TRUE_CASE),
       );
       const label = isRecord(option) ? optionLabel(option.label) : undefined;
@@ -412,11 +421,7 @@ export const namingFor = (
     }
     const optionId = optionIdFromCaseKey(key);
     if (optionId === undefined) return undefined;
-    const variable = variableOfParsed(parseDynamicValueName(argument));
-    const options: unknown[] = Array.isArray(variable?.options)
-      ? variable.options
-      : [];
-    const option = options.find(
+    const option = optionsOf(argument).find(
       (each) => isRecord(each) && each.id === optionId,
     );
     if (!isRecord(option)) {
@@ -450,20 +455,23 @@ export const namingFor = (
         : interfaceLanguage(label, sources.interfaceLanguage);
     const shown = { name: presentationalTextValue(label), ...language };
     switch (parsed?.kind) {
-      // Today's date is presented as a function; the interview attributes
-      // are text.
       case 'intrinsic':
-        return { ...shown, kind: parsed.name === 'now' ? 'function' : 'text' };
-      // A node's Label is a dynamic attribute of its type.
+        return { ...shown, kind: 'text' };
       case 'label':
-        return { ...shown, kind: 'dynamic' };
+        return { ...shown, kind: 'label' };
       case 'condition':
         return { ...shown, kind: 'boolean' };
       case 'dynamicAttribute':
-        return codebookDynamicAttributeName(parsed.role, parsed.id) ===
-          undefined
-          ? { ...shown, kind: 'dynamic', missing: true }
-          : { ...shown, kind: 'dynamic' };
+      case 'interviewDynamicAttribute': {
+        const attribute = codebookDynamicAttribute(parsed);
+        return attribute === undefined
+          ? { ...shown, missing: true }
+          : {
+              ...shown,
+              kind: variablePillKindOf(attribute.type),
+              dynamic: true,
+            };
+      }
       case 'attribute': {
         const variable = variableOfParsed(parsed);
         return variable === undefined

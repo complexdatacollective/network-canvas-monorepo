@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   emptiedSelectVersions,
+  flatMapMessageNodes,
   type MessageNode,
   messageStructure,
   printMessageStructure,
@@ -182,5 +183,48 @@ describe('emptiedSelectVersions', () => {
 
   it('gives nothing for a message that cannot be read', () => {
     expect(emptiedSelectVersions(DECEASED, '{you, select, true {')).toEqual([]);
+  });
+});
+
+describe('flatMapMessageNodes', () => {
+  const mapped = (
+    message: string,
+    map: Parameters<typeof flatMapMessageNodes>[1],
+  ) => {
+    const structure = messageStructure(message);
+    if (!('nodes' in structure)) throw new Error(`unreadable: ${message}`);
+    return printMessageStructure(flatMapMessageNodes(structure.nodes, map));
+  };
+
+  it('maps the nodes inside the versions of every switch', () => {
+    expect(
+      mapped(
+        'Hi {a, select, x {{name}} other {{n, plural, one {{name}} other {# {b}}}}}',
+        (node) =>
+          node.kind === 'argument' && node.name === 'name' ? [] : [node],
+      ),
+    ).toBe('Hi {a, select, x {} other {{n, plural, one {} other {# {b}}}}}');
+  });
+
+  it('gives the switch to the callback before its versions are mapped', () => {
+    const seen: string[] = [];
+    expect(
+      mapped('{a, select, x {{b}} y {{c}} other {}}', (node) => {
+        if (node.kind === 'argument') seen.push(node.name);
+        if (node.kind !== 'switch') return [node];
+        return [
+          { ...node, versions: node.versions.filter(({ key }) => key !== 'x') },
+        ];
+      }),
+    ).toBe('{a, select, y {{c}} other {}}');
+    expect(seen).toEqual(['c']);
+  });
+
+  it('leaves out a switch, with everything in it, that is mapped to nothing', () => {
+    expect(
+      mapped('Hi {a, select, x {{b}} other {}}there', (node) =>
+        node.kind === 'switch' ? [] : [node],
+      ),
+    ).toBe('Hi there');
   });
 });

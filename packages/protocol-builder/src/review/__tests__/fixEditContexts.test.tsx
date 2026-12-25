@@ -6,7 +6,9 @@ import {
   FIRST_STRONG_ISOLATE as FSI,
   POP_DIRECTIONAL_ISOLATE as PDI,
 } from '@codaco/app-i18n/messages';
+import { categoricalDynamicAttribute } from '@codaco/protocol-builder-core/testing/categoricalDynamicAttribute';
 import {
+  testId,
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
@@ -34,9 +36,28 @@ const protocol = {
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables: {},
-        dynamicAttributes: {
-          [NICKNAME]: { name: ARABIC_NICKNAME, text: { en: 'Friend' } },
-        },
+        ...categoricalDynamicAttribute({
+          id: NICKNAME,
+          name: ARABIC_NICKNAME,
+          options: [
+            {
+              id: testId('option/friend'),
+              value: 'friend',
+              label: { en: 'Friend' },
+            },
+            {
+              id: testId('option/relative'),
+              value: 'relative',
+              label: { en: 'Relative' },
+            },
+          ],
+          rule: {
+            id: testId('rule/friend'),
+            type: 'node',
+            options: { type: PERSON, operator: 'EXISTS' },
+          },
+          about: 'node',
+        }),
       },
     },
     edge: {},
@@ -51,7 +72,9 @@ const textPath = [
   PERSON,
   'dynamicAttributes',
   NICKNAME,
-  'text',
+  'options',
+  0,
+  'label',
 ];
 
 const edit: FixTextEdit = {
@@ -79,7 +102,7 @@ describe('the heading over an edit of a fix', () => {
     });
 
     expect(result.current[edit.path]).toBe(
-      `Dynamic attribute › ${FSI}${ARABIC_NICKNAME}${PDI}`,
+      `Dynamic attribute › ${FSI}${ARABIC_NICKNAME}${PDI} › Option 1 label`,
     );
   });
 });

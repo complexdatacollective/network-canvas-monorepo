@@ -41,6 +41,9 @@ export function sectionsFromProtocol(
         node: recordsIn(book.node),
         edge: recordsIn(book.edge),
         ...(Predicate.isObject(book.ego) ? { ego: book.ego } : {}),
+        ...(Predicate.isObject(book.interview)
+          ? { interview: book.interview }
+          : {}),
         layouts: recordsIn(book.layouts),
       },
       stages: stageDocs,

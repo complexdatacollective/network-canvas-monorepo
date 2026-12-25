@@ -7,7 +7,9 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { formatAssetType } from '../../display/assetMetadataMessages.ts';
+import { untypedOwnerName } from '../../display/codebookUsage.ts';
 import { useStageNumbers } from '../../host/EditorHostProvider.tsx';
+import { hasInterviewDynamicAttributes } from '../helpers.ts';
 import DualLink from './DualLink.tsx';
 import EntityBadge from './EntityBadge.tsx';
 import { heldInterfaceText, INTERFACE_TEXT_ANCHOR } from './InterfaceText.tsx';
@@ -36,12 +38,6 @@ const messages = defineMessages({
     defaultMessage: 'Codebook',
     description:
       'Group heading in the table of contents of the printable protocol summary, above the links to the ego, node types and edge types of the codebook.',
-  },
-  ego: {
-    id: 'protocolBuilder.protocolSummary.contents.ego',
-    defaultMessage: 'Ego',
-    description:
-      'Entry in the table of contents of the printable protocol summary that links to the ego, the codebook entry for the interviewee, with its variables.',
   },
   nodeTypes: {
     id: 'protocolBuilder.protocolSummary.contents.nodeTypes',
@@ -137,9 +133,7 @@ const Contents = () => {
             <ul>
               {protocol.codebook?.ego && (
                 <li>
-                  <DualLink to="#ego">
-                    {intl.formatMessage(messages.ego)}
-                  </DualLink>
+                  <DualLink to="#ego">{untypedOwnerName('ego', intl)}</DualLink>
                 </li>
               )}
               <Group label={intl.formatMessage(messages.nodeTypes)}>
@@ -161,6 +155,13 @@ const Contents = () => {
                     ))}
                   </ul>
                 </Group>
+              )}
+              {hasInterviewDynamicAttributes(protocol.codebook) && (
+                <li>
+                  <DualLink to="#interview">
+                    {untypedOwnerName('interview', intl)}
+                  </DualLink>
+                </li>
               )}
               {!isEmpty(layouts) && (
                 <Group label={intl.formatMessage(messages.layouts)}>

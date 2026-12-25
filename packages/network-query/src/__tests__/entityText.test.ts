@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  type AttributeDynamicValueRole,
+  asEntityAttributeReference,
   type Codebook,
   DEFAULT_NODE_LABEL,
   dynamicValueNameFor,
@@ -11,18 +11,23 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 
 import {
   type DynamicTextPart,
   encryptionOf,
   resolveTextParts,
-  type TextSources,
 } from '../entityText.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
+import type { LogicSources } from '../sources.ts';
 import {
-  attributeName,
+  describedBy,
   formattersIn,
-  functionName,
   testId,
   testTypeId,
   testVariableId,
@@ -72,16 +77,15 @@ const labelName = (role: LabelledDynamicValueRole) =>
   dynamicValueNameFor({ kind: 'label', role });
 
 const N = {
-  name: attributeName(NAME),
-  age: attributeName(AGE),
-  born: attributeName(BORN),
-  closeness: attributeName(CLOSENESS),
-  languages: attributeName(LANGUAGES),
-  smokes: attributeName(SMOKES),
-  partner: attributeName(NAME, 'dyadTarget'),
+  name: attributeName('ego', NAME),
+  age: attributeName('ego', AGE),
+  born: attributeName('ego', BORN),
+  closeness: attributeName('ego', CLOSENESS),
+  languages: attributeName('ego', LANGUAGES),
+  smokes: attributeName('ego', SMOKES),
+  partner: attributeName('dyadTarget', NAME),
   first: labelName('dyadSource'),
   second: labelName('dyadTarget'),
-  today: dynamicValueNameFor({ kind: 'intrinsic', name: 'now' }),
   language: dynamicValueNameFor({
     kind: 'intrinsic',
     name: 'interviewLanguage',
@@ -90,11 +94,10 @@ const N = {
 
 const sources = (
   ego: Record<string, unknown>,
-  extra: Partial<TextSources> = {},
-): TextSources => ({
-  intrinsics: { now: new Date('2026-10-13T12:00:00Z') },
+  extra: Partial<LogicSources> = {},
+): LogicSources => ({
   attributes: { ego },
-  variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
+  ...describedBy({ ego: VARIABLES }),
   ...extra,
 });
 
@@ -105,7 +108,7 @@ const resolve = (
   message: string,
   ego: Record<string, unknown>,
   locale = 'en',
-  extra?: Partial<TextSources>,
+  extra?: Partial<LogicSources>,
 ) => {
   const parts = resolveTextParts(
     message,
@@ -135,7 +138,7 @@ describe('resolveTextParts', () => {
     ).toBe('Nobody');
     expect(
       resolve(
-        `{${attributeName(testVariableId('gone'))}, select, missing {Nobody} other {Somebody}}`,
+        `{${attributeName('ego', testVariableId('gone'))}, select, missing {Nobody} other {Somebody}}`,
         {},
       ).text,
     ).toBe('Nobody');
@@ -268,7 +271,7 @@ describe('resolveTextParts', () => {
         `{${N.languages}, select, missing {?} other {{${N.languages}}}}`,
         { [LANGUAGES]: languages },
         locale,
-        { variablesFor: () => localized },
+        describedBy({ ego: localized }),
       ).text;
     expect(resolveIn('es', ['en', 'fr', 'es'])).toBe(
       'Inglés, Francés y Español',
@@ -310,6 +313,8 @@ describe('resolveTextParts', () => {
     ]) {
       expect(resolve(message, { [BORN]: stored }).text).toBe(stored);
     }
+    // A number, which a data file can contain, is not a date.
+    expect(resolve(message, { [BORN]: 2024 }).text).toBe('2024');
     expect(resolve(message, { [BORN]: '2024-03-05T12:00:00Z' }).text).toBe(
       'March 5, 2024',
     );
@@ -355,28 +360,61 @@ describe('resolveTextParts', () => {
     ).toEqual(['Is ', { name: N.first, text: '  ' }, ' here?']);
   });
 
-  it('chooses a version by a condition already judged', () => {
-    const id = testId('condition judged');
-    const met = dynamicValueNameFor({ kind: 'condition', conditionId: id });
+  it('chooses a version by a condition', () => {
+    const id = testId('condition has a name');
+    const met = conditionName(id);
     const message = `{${met}, select, true {Met} false {Not met} other {?}}`;
-    expect(
-      resolve(message, {}, 'en', { conditionFacts: { [id]: true } }).text,
-    ).toBe('Met');
-    expect(
-      resolve(message, {}, 'en', { conditionFacts: { [id]: false } }).text,
-    ).toBe('Not met');
+    const conditions = {
+      [id]: {
+        rules: [
+          {
+            type: 'ego' as const,
+            id: testId('rule has a name'),
+            options: {
+              attribute: asEntityAttributeReference(NAME),
+              operator: 'EXISTS' as const,
+            },
+          },
+        ],
+      },
+    };
+    expect(resolve(message, { [NAME]: 'Ada' }, 'en', { conditions }).text).toBe(
+      'Met',
+    );
+    expect(resolve(message, {}, 'en', { conditions }).text).toBe('Not met');
   });
 
   it("shows today's date, and the interview's language by its name", () => {
-    expect(resolve(`Since {${N.today}}`, {}).text).toBe(
-      'Since October 13, 2026',
-    );
-    const intrinsics = { now: new Date(), interviewLanguage: 'es' };
+    const TODAY = testId('function today');
+    expect(
+      resolve(`Since {${functionName(TODAY)}}`, {}, 'en', {
+        functions: { [TODAY]: { function: 'today' } },
+        today: '2026-10-13',
+      }).text,
+    ).toBe('Since October 13, 2026');
+    const intrinsics = { interviewLanguage: 'es' };
     expect(resolve(`In {${N.language}}`, {}, 'en', { intrinsics }).text).toBe(
       'In Spanish',
     );
     // A host that does not say shows nothing.
     expect(resolve(`In {${N.language}}`, {}).text).toBe('In ');
+  });
+
+  it('gives a function the interview’s language as its tag, the same in every language', () => {
+    const LETTERS = testId('letters of the language');
+    const extra: Partial<LogicSources> = {
+      intrinsics: { interviewLanguage: 'es' },
+      functions: {
+        [LETTERS]: {
+          function: 'firstLetters',
+          from: { value: N.language },
+          count: { number: 5 },
+        },
+      },
+    };
+    const message = `{${functionName(LETTERS)}}`;
+    expect(resolve(message, {}, 'en', extra).text).toBe('es');
+    expect(resolve(message, {}, 'fr', extra).text).toBe('es');
   });
 
   it('never parses a value as message syntax', () => {
@@ -437,18 +475,13 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   const LOOP_ID = testId('dynamic loop');
   const INITIALS_ID = testId('function initials');
   const NUMBER_ID = testId('function node number');
-  const PEEK_ID = testId('dynamic peek');
   const WHO_ID = testId('dynamic who');
-  const CALLED_ID = testId('dynamic called');
+  const NICKNAME_ID = testId('dynamic nickname');
   const HAS_NICKNAME = testId('condition has a nickname');
-  const LABEL_INITIALS_FN = testId('function initials of the label');
-  const LABEL_INITIALS_ID = testId('dynamic initials of the label');
   const PROTOCOL_NAME = dynamicValueNameFor({
     kind: 'intrinsic',
     name: 'protocolName',
   });
-  const ownDynamic = (role: AttributeDynamicValueRole, id: string) =>
-    dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
 
   const codebook = {
     ego: {
@@ -456,7 +489,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
       dynamicAttributes: {
         [GREETING_ID]: {
           name: 'greeting',
-          text: { en: `Dear {${attributeName(NAME, 'ego')}}` },
+          type: 'text',
+          value: { value: attributeName('ego', NAME) },
         },
       },
     },
@@ -472,13 +506,9 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         functions: {
           [INITIALS_ID]: {
             function: 'initials',
-            from: { value: attributeName(NICKNAME, 'node') },
+            from: { value: attributeName('node', NICKNAME) },
           },
           [NUMBER_ID]: { function: 'nodeNumber', about: 'node' },
-          [LABEL_INITIALS_FN]: {
-            function: 'initials',
-            from: { value: labelName('node') },
-          },
         },
         conditions: {
           [HAS_NICKNAME]: {
@@ -497,31 +527,20 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           },
         },
         dynamicAttributes: {
-          [PEEK_ID]: {
-            name: 'peek',
-            text: {
-              en: `[{${attributeName(NAME, 'ego')}}|{${PROTOCOL_NAME}}|{${attributeName(NICKNAME, 'node')}}]`,
-            },
+          [NICKNAME_ID]: {
+            name: 'known as',
+            type: 'text',
+            value: { value: attributeName('node', NICKNAME) },
           },
           [WHO_ID]: {
             name: 'who',
-            text: {
-              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: HAS_NICKNAME })}, select, true {known} other {unknown}}`,
-            },
-          },
-          [CALLED_ID]: {
-            name: 'called',
-            text: { en: `called {${labelName('node')}}` },
-          },
-          [LABEL_INITIALS_ID]: {
-            name: 'initials of the label',
-            text: { en: `initials {${functionName(LABEL_INITIALS_FN)}}` },
+            type: 'boolean',
+            conditionId: HAS_NICKNAME,
           },
           [LOOP_ID]: {
             name: 'loop',
-            text: {
-              en: `again {${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: LOOP_ID })}}`,
-            },
+            type: 'text',
+            value: { value: dynamicAttributeName('node', LOOP_ID) },
           },
         },
       },
@@ -533,7 +552,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         dynamicAttributes: {
           [TIE_ID]: {
             name: 'tie',
-            text: { en: `for {${attributeName(SINCE, 'edge')}} years` },
+            type: 'number',
+            value: { value: attributeName('edge', SINCE) },
           },
         },
       },
@@ -545,7 +565,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     { _uid: 'b', type: PERSON, attributes: {} },
   ];
 
-  const onScreen = (extra: Partial<TextSources> = {}): TextSources => ({
+  const onScreen = (extra: Partial<LogicSources> = {}): LogicSources => ({
     attributes: {
       ego: { [NAME]: 'Ada' },
       dyadSource: { [NICKNAME]: 'Jim Bob' },
@@ -555,11 +575,11 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     entityIds: { dyadSource: 'a', dyadTarget: 'b' },
     types: { dyadSource: PERSON, dyadTarget: PERSON, edge: KNOWS },
     codebook,
-    network: createNetworkIndex(nodes),
+    networkIndex: createNetworkIndex(nodes),
     ...extra,
   });
 
-  const shown = (message: string, extra?: Partial<TextSources>) =>
+  const shown = (message: string, extra?: Partial<LogicSources>) =>
     textOf(resolveTextParts(message, 'en', onScreen(extra), formattersIn()));
 
   it('shows the Label of each node on screen, read on that node', () => {
@@ -569,34 +589,60 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   });
 
   it('shows the dynamic attributes of the participant and of an edge', () => {
-    const greeting = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'ego',
-      id: GREETING_ID,
-    });
-    const tie = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'edge',
-      id: TIE_ID,
-    });
-    expect(shown(`{${greeting}}, known {${tie}}`)).toBe(
+    const greeting = dynamicAttributeName('ego', GREETING_ID);
+    const tie = dynamicAttributeName('edge', TIE_ID);
+    expect(shown(`Dear {${greeting}}, known for {${tie}} years`)).toBe(
       'Dear Ada, known for 3 years',
     );
   });
 
-  it('reads only its own entity and today’s date in a type’s dynamic attribute', () => {
+  it('shows a dynamic attribute as a value, and a Label as wording that contains values', () => {
+    const name = dynamicAttributeName('dyadSource', NICKNAME_ID);
+    const label = labelName('dyadTarget');
+    expect(
+      resolveTextParts(
+        `{${name}} {${label}}`,
+        'en',
+        onScreen(),
+        formattersIn(),
+      ),
+    ).toEqual([
+      { name, text: 'Jim Bob' },
+      ' ',
+      expect.objectContaining({ name: label, text: 'S 2', wording: true }),
+    ]);
+  });
+
+  it('chooses a version by a Boolean dynamic attribute', () => {
+    const message = `{${dynamicAttributeName('dyadSource', WHO_ID)}, select, true {known} false {unknown} other {?}}`;
+    expect(shown(message)).toBe('known');
+    expect(shown(message, { attributes: { dyadSource: {} } })).toBe('unknown');
+  });
+
+  it('reads only its own node in a Label', () => {
     const intrinsics = { protocolName: 'Study' };
     expect(
-      shown(`{${attributeName(NAME, 'ego')}} {${PROTOCOL_NAME}}`, {
+      shown(`{${attributeName('ego', NAME)}} {${PROTOCOL_NAME}}`, {
         intrinsics,
       }),
     ).toBe('Ada Study');
+    const curious = {
+      ...codebook,
+      node: {
+        [PERSON]: {
+          ...codebook.node?.[PERSON],
+          label: {
+            en: `[{${attributeName('ego', NAME)}}|{${PROTOCOL_NAME}}|{${attributeName('node', NICKNAME)}}]`,
+          },
+        },
+      },
+    } as Codebook;
     expect(
-      shown(`{${ownDynamic('dyadSource', PEEK_ID)}}`, { intrinsics }),
+      shown(`{${labelName('dyadSource')}}`, { intrinsics, codebook: curious }),
     ).toBe('[||Jim Bob]');
   });
 
-  it('shows the label that the host gives in place of the codebook Label only in the stage’s own text', () => {
+  it('shows the label that the host gives in place of the codebook Label', () => {
     const labelOverrides = { dyadSource: 'You' };
     expect(shown(`{${labelName('dyadSource')}}`, { labelOverrides })).toBe(
       'You',
@@ -604,27 +650,11 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     expect(shown(`{${labelName('dyadTarget')}}`, { labelOverrides })).toBe(
       'S 2',
     );
-    // A type's dynamic attribute shows the codebook Label, on every stage.
-    expect(
-      shown(`{${ownDynamic('dyadSource', CALLED_ID)}}`, { labelOverrides }),
-    ).toBe('called JB 1');
-    expect(shown(`{${ownDynamic('dyadSource', CALLED_ID)}}`)).toBe(
-      'called JB 1',
-    );
-  });
-
-  it('gives a function of the Label in a type’s dynamic attribute the codebook Label, not the host’s', () => {
-    const initials = `{${ownDynamic('dyadSource', LABEL_INITIALS_ID)}}`;
-    // The Label is "JB 1", whose initials are "J1".
-    expect(shown(initials)).toBe('initials J1');
-    expect(shown(initials, { labelOverrides: { dyadSource: 'You' } })).toBe(
-      'initials J1',
-    );
   });
 
   it('reads the Label and dynamic attributes of an entity that is not on screen as missing', () => {
     const message = (role: 'dyadSource' | 'dyadTarget') =>
-      `{${labelName(role)}, select, missing {gone} other {here}} {${ownDynamic(role, WHO_ID)}, select, missing {gone} other {here}}`;
+      `{${labelName(role)}, select, missing {gone} other {here}} {${dynamicAttributeName(role, WHO_ID)}, select, missing {gone} other {here}}`;
     expect(shown(message('dyadTarget'))).toBe('here here');
     expect(
       shown(message('dyadTarget'), {
@@ -654,28 +684,24 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
       },
     } as unknown as Codebook;
     expect(
-      shown(`[{${functionName(findName)}}]`, {
+      shown(`[{${functionName(findName)}}] {${labelName('node')}}`, {
         attributes: { node: { [NAMED]: 'Ada' } },
         types: { node: OLD },
         codebook: old,
         functions: {
           [findName]: {
             function: 'firstLetters',
-            from: { value: labelName('node') },
+            from: { value: attributeName('node', NAMED) },
             count: { number: 1 },
           },
         },
       }),
-    ).toBe('[A]');
+    ).toBe('[A] Ada');
   });
 
-  it('shows nothing where a dynamic attribute shows itself', () => {
-    const loop = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'dyadSource',
-      id: LOOP_ID,
-    });
-    expect(shown(`[{${loop}}]`)).toBe('[again]');
+  it('shows nothing where a dynamic attribute reads itself', () => {
+    const loop = dynamicAttributeName('dyadSource', LOOP_ID);
+    expect(shown(`[{${loop}}]`)).toBe('[]');
   });
 
   it('asks to decrypt only the encrypted answers that the words shown need, each node’s own', () => {
@@ -704,7 +730,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     // Both nodes show their nickname, which has the same id in each.
     expect(
       asked(
-        `{${ownDynamic('dyadSource', PEEK_ID)}} {${ownDynamic('dyadTarget', PEEK_ID)}}`,
+        `{${dynamicAttributeName('dyadSource', NICKNAME_ID)}} {${dynamicAttributeName('dyadTarget', NICKNAME_ID)}}`,
       ),
     ).toEqual([decrypt.dyadSource, decrypt.dyadTarget]);
     // The Label shows the initials of the nickname.
@@ -713,13 +739,13 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     // anything, needs no plaintext.
     expect(
       asked(
-        `{${attributeName(NICKNAME, 'dyadSource')}, select, missing {none} other {one}} {${labelName('dyadTarget')}, select, missing {gone} other {here}}`,
+        `{${attributeName('dyadSource', NICKNAME)}, select, missing {none} other {one}} {${labelName('dyadTarget')}, select, missing {gone} other {here}}`,
       ),
     ).toEqual([]);
     // Nor does an answer in a version that is not shown.
     expect(
       asked(
-        `{${attributeName(NICKNAME, 'dyadSource')}, select, missing {{${labelName('dyadTarget')}}} other {one}}`,
+        `{${attributeName('dyadSource', NICKNAME)}, select, missing {{${labelName('dyadTarget')}}} other {one}}`,
       ),
     ).toEqual([]);
   });
@@ -745,7 +771,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         attributes: { node: attributes },
         types: { node: OLD },
         entityIds: { node: 'b' },
-        network: createNetworkIndex([
+        networkIndex: createNetworkIndex([
           { _uid: 'a', type: OLD, attributes: {} },
           { _uid: 'b', type: OLD, attributes: {} },
         ]),
@@ -759,7 +785,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
 describe('resolveTextParts, with the contextual values of built-in wording', () => {
   const withValues = (
     message: string,
-    contextual: NonNullable<TextSources['contextual']>,
+    contextual: NonNullable<LogicSources['contextual']>,
     locale = 'en',
   ) => resolve(message, {}, locale, { contextual });
 

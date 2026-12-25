@@ -1,4 +1,4 @@
-import type { Variable } from '@codaco/protocol-validation';
+import type { ExportedAttribute } from '@codaco/protocol-validation/exported-attributes';
 import {
   type ExportColumnEntity,
   type ExportColumnOrigin,
@@ -10,14 +10,21 @@ import {
   reservedExportColumns,
   toCanonicalText,
   variableExportColumnEntries,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
-import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
+import type {
+  ColumnAttributes,
+  ColumnCodebook,
+} from '../../utils/columnCodebook';
+import {
+  ENCRYPTED_VALUE,
+  isEncryptedAttribute,
+} from '../../utils/encryptedAttribute';
 import {
   getEntityAttributes,
-  getOwn,
   isCategoricalOptionSelected,
 } from '../../utils/general';
 
@@ -40,7 +47,7 @@ type CsvColumnContext = Readonly<{
 type CsvEntityType = Readonly<{
   /** The node or edge type's name. The ego has none. */
   name?: string;
-  variables: Readonly<Record<string, Variable>> | undefined;
+  variables: ColumnAttributes | undefined;
   /** The layouts the type is exported with, by id. */
   layouts?: readonly (readonly [string, { name: string }])[];
   /** Every entity of the type in the file. */
@@ -99,7 +106,7 @@ const positionCell = (
   exportOptions: ExportOptions,
 ): unknown => {
   if (encrypted) {
-    return axis === 'x' || axis === 'y' ? 'ENCRYPTED' : undefined;
+    return axis === 'x' || axis === 'y' ? ENCRYPTED_VALUE : undefined;
   }
   return layoutCell(data, axis, exportOptions);
 };
@@ -112,7 +119,7 @@ const headerKey = (column: string) =>
 const variableCell =
   (
     variableId: string,
-    variable: Variable,
+    variable: ExportedAttribute,
     origin: ExportColumnOrigin,
     exportOptions: ExportOptions,
   ): ReadCell =>
@@ -123,10 +130,10 @@ const variableCell =
     const encrypted = isEncryptedAttribute(row, variableId, variable);
     switch (origin.kind) {
       case 'name':
-        return encrypted ? 'ENCRYPTED' : data;
+        return encrypted ? ENCRYPTED_VALUE : data;
       case 'option':
         return encrypted
-          ? 'ENCRYPTED'
+          ? ENCRYPTED_VALUE
           : isCategoricalOptionSelected(data, origin.value);
       case 'layout':
         return positionCell(data, encrypted, origin.axis, exportOptions);
@@ -213,7 +220,10 @@ const planCsvColumns = (
   const undeclared = new Set<string>();
   for (const row of type.entities) {
     for (const attribute of Object.keys(getEntityAttributes(row))) {
-      if (!getOwn(type.variables, attribute) && !layoutIds.has(attribute)) {
+      if (
+        !readOwnProperty(type.variables, attribute) &&
+        !layoutIds.has(attribute)
+      ) {
         undeclared.add(attribute);
       }
     }
@@ -224,8 +234,8 @@ const planCsvColumns = (
       owner: attribute,
       cell: (row) =>
         isEncryptedAttribute(row, attribute, undefined)
-          ? 'ENCRYPTED'
-          : getOwn(getEntityAttributes(row), attribute),
+          ? ENCRYPTED_VALUE
+          : readOwnProperty(getEntityAttributes(row), attribute),
     });
   }
 
@@ -272,7 +282,7 @@ const planCsvColumns = (
 
 /** The ego's variable columns. */
 export const planEgoColumns = (
-  variables: Readonly<Record<string, Variable>> | undefined,
+  variables: ColumnAttributes,
   ego: NcEgo,
   context: CsvColumnContext,
 ): CsvColumn[] =>
@@ -295,17 +305,7 @@ type TypedEntity = NcEntity & Readonly<{ type: string }>;
  */
 export const planTypedColumns = (
   entity: 'node' | 'edge',
-  definitions:
-    | Readonly<
-        Record<
-          string,
-          Readonly<{
-            name: string;
-            variables?: Readonly<Record<string, Variable>>;
-          }>
-        >
-      >
-    | undefined,
+  definitions: ColumnCodebook['node' | 'edge'],
   entities: readonly TypedEntity[],
   context: CsvColumnContext,
   layoutsFor?: (
@@ -323,7 +323,7 @@ export const planTypedColumns = (
     }
   }
   if (entitiesByType.size === 0) {
-    for (const type of Object.keys(definitions ?? {})) {
+    for (const type of Object.keys(definitions)) {
       entitiesByType.set(type, []);
     }
   }
@@ -333,7 +333,7 @@ export const planTypedColumns = (
     { header: string; cells: Map<string, ReadCell> }
   >();
   for (const [type, typeEntities] of entitiesByType) {
-    const definition = getOwn(definitions, type);
+    const definition = readOwnProperty(definitions, type);
     for (const { header, cell } of planCsvColumns(
       entity,
       {

@@ -5,8 +5,13 @@ import { expect, it } from 'vitest';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 
+import { useEditorHost } from '../../host/EditorHostProvider.tsx';
+import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
   createMemoryEditorHost,
   type MemoryEditorHost,
@@ -28,10 +33,20 @@ import {
 const PERSON = typeId('node', 'person');
 const SPARE_ATTRIBUTE = testId('spare/attribute');
 const SPARE_TYPE = testId('spare/type');
+const SPARE_DYNAMIC = testId('spare/dynamic attribute');
+const COUNTED_TYPE = testId('counted/type');
+const COUNT = testId('function/count');
+const READ_DYNAMIC = testId('read/dynamic attribute');
 
 type Deletion = (deletion: ReturnType<typeof useCodebookDeletion>) => void;
 
-const Ask = ({ ask, undoScope }: { ask: Deletion; undoScope: UndoScope }) => {
+const AskButton = ({
+  ask,
+  undoScope,
+}: {
+  ask: Deletion;
+  undoScope: UndoScope;
+}) => {
   const intl = useAppIntl();
   const [sectionsOf] = useState(() => makeCodebookSectionsOf(intl));
   const deletion = useCodebookDeletion(undoScope, sectionsOf);
@@ -46,11 +61,36 @@ const withSpares = (protocol: CurrentProtocol) => {
     ...person.variables,
     [SPARE_ATTRIBUTE]: { name: 'spare', type: 'text' },
   };
+  person.dynamicAttributes = {
+    ...person.dynamicAttributes,
+    [SPARE_DYNAMIC]: {
+      name: 'spare_dynamic',
+      type: 'number',
+      value: { number: 1 },
+    },
+  };
   edited.codebook.node = {
     ...edited.codebook.node,
-    [SPARE_TYPE]: { ...person, name: 'Spare', variables: {} },
+    [SPARE_TYPE]: {
+      ...person,
+      name: 'Spare',
+      variables: {},
+      dynamicAttributes: {},
+    },
   };
   return edited;
+};
+
+const Ask = (props: Parameters<typeof AskButton>[0]) => {
+  const { adapter, protocol } = useEditorHost();
+  return (
+    <ProtocolBuilder
+      adapter={adapter}
+      protocolId={protocol.getSnapshot().protocolId}
+    >
+      <AskButton {...props} />
+    </ProtocolBuilder>
+  );
 };
 
 /** Confirms a deletion, whatever the page would offer. */
@@ -91,7 +131,7 @@ it.each<{ what: string; ask: Deletion; reason: string }>([
         noFocus,
       ),
     reason:
-      'This type is in use and cannot be deleted. Remove it from the stage "Family Pedigree" first.',
+      'This type is in use and cannot be deleted. Remove it from the stages "Family Pedigree" and "Narrative Pedigree" first.',
   },
   {
     what: 'a layout',
@@ -106,6 +146,23 @@ it.each<{ what: string; ask: Deletion; reason: string }>([
     reason:
       'This node type is used in the allowed connections of the edge type "Works at" and cannot be deleted. Remove it from those connections first.',
   },
+  {
+    what: 'a node type that only a dynamic attribute counts',
+    ask: ({ deleteType }) =>
+      deleteType({ entity: 'node', type: COUNTED_TYPE }, 'Counted', noFocus),
+    reason:
+      'This type is in use and cannot be deleted. Remove it from everything that uses it first.',
+  },
+  {
+    what: 'a dynamic attribute',
+    ask: ({ deleteDynamicAttribute }) =>
+      deleteDynamicAttribute(
+        { entity: 'interview' },
+        { id: READ_DYNAMIC, name: 'read' },
+        noFocus,
+      ),
+    reason: 'This attribute is in use and cannot be deleted. Remove it from',
+  },
 ])('names what uses $what, and deletes nothing', async ({ ask, reason }) => {
   const protocol = withSpares(protocolShowingUnplacedLayout());
   protocol.codebook.edge = {
@@ -114,6 +171,39 @@ it.each<{ what: string; ask: Deletion; reason: string }>([
       name: 'Works at',
       color: 'edge-color-seq-1',
       endpointRules: [{ sourceType: PERSON, targetType: SPARE_TYPE }],
+    },
+  };
+  const { [PERSON]: person } = protocol.codebook.node ?? {};
+  if (person === undefined) throw new Error('No person type.');
+  protocol.codebook.node = {
+    ...protocol.codebook.node,
+    [COUNTED_TYPE]: {
+      ...person,
+      name: 'Counted',
+      variables: {},
+      dynamicAttributes: {},
+    },
+  };
+  protocol.codebook.interview = {
+    functions: {
+      [COUNT]: { function: 'numberOfNodes', nodeType: COUNTED_TYPE },
+    },
+    dynamicAttributes: {
+      [READ_DYNAMIC]: {
+        name: 'read',
+        type: 'number',
+        value: { value: dynamicValueNameFor({ kind: 'function', id: COUNT }) },
+      },
+      [testId('reader/dynamic attribute')]: {
+        name: 'reader',
+        type: 'number',
+        value: {
+          value: dynamicValueNameFor({
+            kind: 'interviewDynamicAttribute',
+            id: READ_DYNAMIC,
+          }),
+        },
+      },
     },
   };
   const host = await confirmDeletion(protocol, ask);
@@ -158,3 +248,41 @@ it.each<[UndoScope, string]>([
   await host.history.undo();
   expect(attribute()).toBeDefined();
 });
+
+it.each([
+  { what: 'a node type', owner: { entity: 'node', type: PERSON } },
+  { what: 'the interview', owner: { entity: 'interview' } },
+] as const)(
+  'deletes a dynamic attribute of $what, and Undo restores it',
+  async ({ owner }) => {
+    const protocol = withSpares(developmentProtocol);
+    protocol.codebook.interview = {
+      dynamicAttributes: {
+        [SPARE_DYNAMIC]: {
+          name: 'spare_dynamic',
+          type: 'number',
+          value: { number: 1 },
+        },
+      },
+    };
+    const host = await confirmDeletion(protocol, ({ deleteDynamicAttribute }) =>
+      deleteDynamicAttribute(
+        owner,
+        { id: SPARE_DYNAMIC, name: 'spare_dynamic' },
+        noFocus,
+      ),
+    );
+    const attribute = () => {
+      const { node, interview } = host.protocol.getSnapshot().protocol.codebook;
+      const definition =
+        owner.entity === 'node' ? node?.[owner.type] : interview;
+      return definition?.dynamicAttributes?.[SPARE_DYNAMIC];
+    };
+
+    await agree();
+    await waitFor(() => expect(attribute()).toBeUndefined());
+
+    await host.history.undo();
+    expect(attribute()).toBeDefined();
+  },
+);

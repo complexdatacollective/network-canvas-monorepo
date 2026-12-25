@@ -265,6 +265,62 @@ describe('the changes between two versions of a protocol', () => {
     ]);
   });
 
+  it('show the dynamic attributes of the interview', () => {
+    const [added, edited, removed] = [
+      createProtocolObjectId(),
+      createProtocolObjectId(),
+      createProtocolObjectId(),
+    ];
+    const attribute = (name: string, value: number) => ({
+      name,
+      type: 'number' as const,
+      value: { number: value },
+    });
+    const from = fixtureProtocol();
+    from.codebook.interview = {
+      dynamicAttributes: {
+        [edited]: attribute('size', 1),
+        [removed]: attribute('old', 1),
+      },
+    };
+    const to = structuredClone(from);
+    to.codebook.interview = {
+      dynamicAttributes: {
+        [added]: attribute('new', 1),
+        [edited]: attribute('household_size', 2),
+      },
+    };
+    const what = 'Dynamic attribute of the interview';
+    const linkTo = (id: string) => ({
+      page: 'codebook',
+      link: { entity: 'interview', attribute: id },
+    });
+    expect(compareProtocols({ from, to, intl })).toEqual([
+      expect.objectContaining({
+        kind: 'added',
+        label: 'new',
+        what,
+        place: linkTo(added),
+      }),
+      expect.objectContaining({
+        kind: 'edited',
+        label: 'household_size',
+        what,
+        before: 'size',
+        after: 'household_size',
+        detail: ['Different settings'],
+        affectsData: false,
+        place: linkTo(edited),
+      }),
+      expect.objectContaining({
+        kind: 'removed',
+        label: 'old',
+        what,
+        place: null,
+      }),
+    ]);
+  });
+
   it('include the resources, the languages and the details', () => {
     const changes = changesAfter((protocol) => {
       const [resource] = Object.values(protocol.assetManifest ?? {});

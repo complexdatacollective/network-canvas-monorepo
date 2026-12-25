@@ -8,7 +8,7 @@ import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { FAMILY_PEDIGREE_SLOTS } from '@codaco/protocol-validation';
 
 import { familyPedigreeMessages } from '../editors/family-pedigree/sections/pedigreeMessages.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import {
@@ -32,7 +32,10 @@ const FAMILY_MEMBER_SECTION = sectionId({
   kind: 'codebookNode',
   typeId: FAMILY_MEMBER,
 });
-const PERSON_SUBJECT: CodebookSubject = { entity: 'node', type: FAMILY_MEMBER };
+const PERSON_SUBJECT: AttributeSubject = {
+  entity: 'node',
+  type: FAMILY_MEMBER,
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

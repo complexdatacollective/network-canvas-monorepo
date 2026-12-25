@@ -9,6 +9,7 @@ import {
   contentHash,
   type SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
   sectionId,
   type ProtocolSectionId,
@@ -18,6 +19,7 @@ import {
   createVariableId,
 } from '@codaco/protocol-validation';
 
+import type { AttributeSubject } from '../protocol-context.ts';
 import { attempt, type Refusal } from '../state/attempt.ts';
 import { readCreatedSection } from '../state/channel.ts';
 import type { CodebookRefusal } from '../state/codebookRefusal.ts';
@@ -189,7 +191,12 @@ export const writeRefusal = (
     case 'PromotionFailed':
       return promotionRefusal(refusal.failure.resourceId);
     case 'SectionExists':
-      return { kind: 'sectionCreatedElsewhere' };
+      return {
+        kind:
+          refusal.sectionId === sectionId({ kind: 'codebookInterview' })
+            ? 'interviewSectionCreatedElsewhere'
+            : 'sectionCreatedElsewhere',
+      };
   }
   // Every refusal is placed above: a new one does not type-check here.
   return refusal satisfies never;
@@ -353,9 +360,10 @@ export function useCodebookSectionWrite(): (
   const { adapter, protocolId } = useProtocolBuilderContext();
   const queryClient = useQueryClient();
   const stagedCodebook = useStagedCodebookStore();
-  // The participant's own section is CREATED by the first attribute, and a
-  // create is the one write here a retry can be recognised as.
-  const egoKey = useKeptRequestId();
+  // The participant's own section is CREATED by the first attribute, and the
+  // interview's by the first dynamic attribute. A create is the one write here
+  // a retry can be recognised as.
+  const singletonKey = useKeptRequestId();
 
   return useCallback(
     (subject, next, promote, fills) =>
@@ -365,9 +373,9 @@ export function useCodebookSectionWrite(): (
               stagedCodebook,
               sectionIdForCodebookSubject(subject),
               next,
-              // The participant's section is the one a change may bring into
-              // being, as the write below does.
-              subject.entity === 'ego' ? {} : undefined,
+              // The participant's and the interview's sections are the ones
+              // a change may bring into being, as the write below does.
+              'type' in subject ? undefined : {},
               fills,
             ),
           )
@@ -381,24 +389,33 @@ export function useCodebookSectionWrite(): (
             // is what brings it into being. `create` mints it and serialises the
             // call, so the write that adds the attribute is also the write that
             // creates the section — there is no empty section to write first.
-            subject.entity === 'ego'
-              ? () =>
-                  createEgoCodebook(
+            // The interview's section is made in the same way, by its first
+            // dynamic attribute.
+            'type' in subject
+              ? undefined
+              : () =>
+                  createSingleton(
                     { adapter, queryClient, protocolId },
-                    egoKey,
+                    subject.entity,
+                    singletonKey,
                     next,
                     promote,
-                  )
-              : undefined,
+                  ),
             promote,
           ),
-    [adapter, egoKey, protocolId, queryClient, stagedCodebook],
+    [adapter, singletonKey, protocolId, queryClient, stagedCodebook],
   );
 }
 
+/** The parts of the codebook that a protocol has at most one of. */
+type SingletonSubject = Extract<
+  CodebookSubject,
+  { entity: 'ego' | 'interview' }
+>;
+
 /**
- * Adds the participant's first attribute, which is what creates the section
- * holding them.
+ * Adds the participant's first attribute, or the interview's first dynamic
+ * attribute, which is what creates the section holding them.
  *
  * The draft is laid over an empty codebook rather than over a document the
  * host handed back, because there is none: `create` is atomic and takes no
@@ -406,9 +423,10 @@ export function useCodebookSectionWrite(): (
  * first attribute of their own is answered `SectionExists` rather than
  * overwritten.
  */
-async function createEgoCodebook(
+async function createSingleton(
   deps: CreateDeps,
-  egoKey: KeptRequestId,
+  entity: SingletonSubject['entity'],
+  key: KeptRequestId,
   next: SectionUpdate,
   promote?: ResourcePromotion,
 ): Promise<CodebookWriteOutcome> {
@@ -418,16 +436,24 @@ async function createEgoCodebook(
   } catch (error: unknown) {
     return builderRefusal(error);
   }
+  // A collaborator has already removed the interview's last dynamic attribute.
+  if (entity === 'interview' && isEmptyInterviewSection(document)) {
+    return {
+      status: 'applied',
+      sectionId: sectionIdForCodebookSubject({ entity }),
+    };
+  }
   const { adapter, protocolId } = deps;
-  const requestId = egoKey.forAsk(contentHash(document));
+  const kind = entity === 'ego' ? 'codebookEgo' : 'codebookInterview';
+  const requestId = key.forAsk(`${kind}\u0000${contentHash(document)}`);
   const created = await attempt(adapter, 'Create', {
     protocolId,
     requestId,
-    kind: 'codebookEgo',
+    kind,
     document: Redacted.make(document),
     ...(promote === undefined ? {} : { promote }),
   });
-  if (created.answered) egoKey.settled(requestId);
+  if (created.answered) key.settled(requestId);
   if (created.isSuccess) {
     await readCreatedSection(deps, created.data.sectionId);
     return { status: 'applied', sectionId: created.data.sectionId };
@@ -521,7 +547,7 @@ export function useCreateCodebookEntity(): (
  * or refuses naming who holds one.
  */
 export function useDeleteCodebookVariable(): (
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ) => Promise<CodebookWriteOutcome> {
   const { adapter, protocolId } = useProtocolBuilderContext();

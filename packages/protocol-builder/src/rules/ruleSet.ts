@@ -4,7 +4,11 @@ import {
   defineMessages,
 } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
-import type { Codebook } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  RULE_SITES,
+  type RuleSite,
+} from '@codaco/protocol-validation';
 
 import {
   type DataFileRowAttributes,
@@ -34,92 +38,25 @@ const englishIntl = createAppIntl({ locale: 'en' });
 export type RuleSetJoin = 'AND' | 'OR';
 
 /**
- * What a rule set is for.
- *
- * A network filter narrows the entities a stage works on; a query asks a
- * yes/no question about the whole network. The two panel variants are filters
- * as well — a side panel beside a name generator is narrowed by the same
- * builder — but what they narrow is not the stage's network, so what their
- * rules may be about is not the stage filter's answer either.
+ * What the rules at `site` can be about: the one table that the protocol
+ * schema checks rules by (`RULE_SITES`). It says both what the rule editor
+ * offers there and what a stored rule is held to, so that a rule which the
+ * schema would refuse is reported on its own row. Which functions a rule can
+ * compare depends on what they read (`ruleSiteAllowsFunction`).
  */
-export type RuleSetVariant =
-  | 'filter'
-  | 'query'
-  | 'interviewNetworkPanel'
-  | 'externalDataPanel';
-
-/**
- * What a rule set of each kind may be ABOUT.
- *
- * The protocol schema's own rule, and the reason this is a property of the set
- * rather than of the rule: `validateFilterRules` is called with ego rules
- * refused for a stage's node/edge filter and allowed for skip logic, because
- * an ego rule inside a filter is degenerate at runtime — it either keeps every
- * entity or none. The editor already declines to OFFER an ego rule in a
- * filter; this is what lets a rule that arrived some other way be reported
- * rather than saved and refused by the schema with no row to point at.
- *
- * Which targets a set builds and which it may HOLD are different questions,
- * and only this one belongs here: a rule set that does not offer edge rules is
- * still a rule set the schema lets one sit in, so an edge rule in one is the
- * researcher's own rule and not a problem to report.
- *
- * A side panel's filter answers both questions at once, because what it may
- * hold follows from what it is narrowing and nothing else:
- *
- * - `interviewNetworkPanel` — the interview's own network. The schema
- *   accepts ego rules in such a panel's filter, and the interview hands that
- *   filter the session's real edges and its real ego (`getPanelNodes`,
- *   existing branch), where network-query's `filter` tests an ego rule
- *   against the participant and keeps or drops the whole network by it. All
- *   three targets ask about something that is really there.
- * - `externalDataPanel` — an imported file, which is a flat list of node rows.
- *   The schema refuses an edge rule and an ego rule there, since the
- *   interview filters the rows with no edges and no participant
- *   (`filterExternalPanelNodes`).
- */
-const RULE_SET_TARGETS: Readonly<
-  Record<RuleSetVariant, readonly RuleTargetType[]>
-> = Object.freeze({
-  filter: Object.freeze(['node', 'edge'] as const),
-  query: Object.freeze(['node', 'edge', 'ego'] as const),
-  interviewNetworkPanel: Object.freeze(['node', 'edge', 'ego'] as const),
-  externalDataPanel: Object.freeze(['node'] as const),
-});
-
-export const ruleSetTargets = (
-  variant: RuleSetVariant,
-): readonly RuleTargetType[] => RULE_SET_TARGETS[variant];
-
-/**
- * Whether a rule set of this kind may compare an encrypted attribute's
- * answers. Every set may check whether one is answered.
- *
- * None may. A set that reads interview answers is checked without the
- * participant's passphrase. An external-data panel reads the rows of a data
- * file, and no column of a file can be mapped to an encrypted attribute
- * (protocol-validation's `findColumnMappingProblems`), so its rows never carry
- * one. The protocol schema refuses the comparison in every rule set
- * (`validateFilterRules`).
- */
-const RULE_SET_ALLOWS_ENCRYPTED_ATTRIBUTES: Readonly<
-  Record<RuleSetVariant, boolean>
-> = Object.freeze({
-  filter: false,
-  query: false,
-  interviewNetworkPanel: false,
-  externalDataPanel: false,
-});
-
-export const ruleSetAllowsEncryptedAttributes = (
-  variant: RuleSetVariant,
-): boolean => RULE_SET_ALLOWS_ENCRYPTED_ATTRIBUTES[variant];
+export const ruleSetTargets = (site: RuleSite): readonly RuleTargetType[] => {
+  const { edge, ego, interview } = RULE_SITES[site];
+  return [
+    'node',
+    ...(edge ? ['edge' as const] : []),
+    ...(ego ? ['ego' as const] : []),
+    ...(interview ? ['interview' as const] : []),
+  ];
+};
 
 type RuleSetReading = Readonly<{
   intl?: IntlShape;
-  /** See `ruleSetAllowsEncryptedAttributes`. Off unless the set says so. */
-  allowEncryptedAttributes?: boolean;
-  /** See `DescribeRuleInput`'s `functions`: a condition's. */
+  /** See `DescribeRuleInput`'s `functions`. */
   functions?: FunctionRuleReading;
   /**
    * The attributes that the rows of a data file carry, for a set that reads
@@ -353,6 +290,9 @@ const RULE_PROBLEM_SUMMARIES: Readonly<
   // belong to the owner of the rules, not to the codebook; the row says what
   // is wrong.
   missingFunction: 'unusable',
+  // What the function reads is not something that rules here can read: like
+  // `targetNotOffered`, nothing about the codebook.
+  functionNotAllowed: 'unusable',
 });
 
 const ruleProblemSummary = (problem: RuleProblem): RuleProblemSummary =>
@@ -381,12 +321,7 @@ export const ruleSetIssues = (
   value: unknown,
   codebook: Readonly<Codebook>,
   targets: readonly RuleTargetType[],
-  {
-    intl = englishIntl,
-    allowEncryptedAttributes = false,
-    functions,
-    dataFileRows,
-  }: RuleSetReading = {},
+  { intl = englishIntl, functions, dataFileRows }: RuleSetReading = {},
 ): RuleSetIssue[] => {
   const rules = ruleSetRules(value);
   // Worked out once for the set rather than per rule: whether an id is a
@@ -399,7 +334,6 @@ export const ruleSetIssues = (
       codebook,
       targets,
       duplicateIds,
-      allowEncryptedAttributes,
       intl,
       ...(functions !== undefined && { functions }),
     });
@@ -435,19 +369,13 @@ export const ruleSetValidationMessage = (
   value: unknown,
   codebook: Readonly<Codebook>,
   targets: readonly RuleTargetType[],
-  {
-    intl = englishIntl,
-    allowEncryptedAttributes = false,
-    functions,
-    dataFileRows,
-  }: RuleSetReading = {},
+  { intl = englishIntl, functions, dataFileRows }: RuleSetReading = {},
 ): string | undefined => {
   const shape = ruleSetProblem(value, intl);
   if (shape !== undefined) return shape;
 
   const issues = ruleSetIssues(value, codebook, targets, {
     intl,
-    allowEncryptedAttributes,
     ...(functions !== undefined && { functions }),
     ...(dataFileRows !== undefined && { dataFileRows }),
   });

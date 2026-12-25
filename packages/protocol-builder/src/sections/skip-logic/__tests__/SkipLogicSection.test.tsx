@@ -10,6 +10,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
 
+import { findRuleEditor } from '../../../rules/__tests__/ruleEditorSteps.ts';
 import type { RuleDraft } from '../../../rules/rule.ts';
 import {
   loadFixtureStage,
@@ -281,9 +282,7 @@ describe('a stage editor composing the skip-logic section', () => {
       screen.getByRole('button', { name: 'Add new skip logic rule' }),
     );
 
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Construct a Rule',
-    });
+    const dialog = await findRuleEditor();
     // Opened on a new rule rather than on one of the set's own: it asks what
     // the rule is about, which a rule that already had an answer would not.
     expect(

@@ -5,7 +5,7 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -24,9 +24,9 @@ const DELETED_ATTRIBUTE = testVariableId('deleted-attribute');
 const PERSON_TYPE = fixtureTypeId('node', 'person');
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 
-const EGO: CodebookSubject = { entity: 'ego' };
+const EGO: AttributeSubject = { entity: 'ego' };
 const EGO_SECTION = sectionId({ kind: 'codebookEgo' });
-const PERSON: CodebookSubject = { entity: 'node', type: PERSON_TYPE };
+const PERSON: AttributeSubject = { entity: 'node', type: PERSON_TYPE };
 
 /**
  * The section over one attribute, inside a stage editor.
@@ -36,7 +36,7 @@ const PERSON: CodebookSubject = { entity: 'node', type: PERSON_TYPE };
  * point of the surface is that the write reaches the protocol.
  */
 const open = (
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string | undefined,
   options: Readonly<{ readOnly?: true }> = {},
 ) =>

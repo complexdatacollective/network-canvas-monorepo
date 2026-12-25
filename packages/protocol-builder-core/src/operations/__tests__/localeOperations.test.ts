@@ -1512,7 +1512,8 @@ describe('setTranslations', () => {
             dynamicAttributes: {
               [GREETING]: {
                 name: 'Greeting',
-                text: { en: `Hi {${initials}}` },
+                type: 'text',
+                value: { value: initials },
               },
             },
             conditions: {

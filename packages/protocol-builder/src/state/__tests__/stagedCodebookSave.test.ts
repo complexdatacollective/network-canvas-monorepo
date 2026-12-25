@@ -222,6 +222,35 @@ describe('withStagedCodebook', () => {
     ]);
   });
 
+  // The interview always exists, and its section is absent while it is empty.
+  it('sends what the edit added to the interview when a collaborator emptied its section, and nothing when that is nothing', async () => {
+    const interview = sectionId({ kind: 'codebookInterview' });
+    const base = { dynamicAttributes: { a: { name: 'total' } } };
+    const sectionsAfter = async (edited: SectionDoc) => {
+      const host = newHost();
+      const { saves, write } = recordingWrite();
+      await withStagedCodebook(
+        host.adapter,
+        host.protocolId,
+        { [interview]: { base, edited } },
+        write,
+      );
+      return saves[0]?.sections;
+    };
+
+    expect(
+      await sectionsAfter({
+        dynamicAttributes: { ...base.dynamicAttributes, b: { name: 'mean' } },
+      }),
+    ).toEqual([
+      {
+        sectionId: interview,
+        document: { dynamicAttributes: { b: { name: 'mean' } } },
+      },
+    ]);
+    expect(await sectionsAfter({})).toEqual([]);
+  });
+
   it('drops the edits to a section a collaborator deleted, and writes the rest', async () => {
     const host = newHost();
     const family = heldBy(host, FAMILY);
@@ -436,6 +465,30 @@ describe('readSavedCodebook', () => {
       sectionIds: [PERSON, PLACE],
     });
     expect(cached(queryClient, host, PLACE)).toEqual(host.store.read(PLACE));
+  });
+
+  it('forgets a section that the save removed', async () => {
+    const host = newHost();
+    const queryClient = new QueryClient();
+    const interview = sectionId({ kind: 'codebookInterview' });
+    const listKey = host.adapter.rpcKey('ListSections', {
+      protocolId: host.protocolId,
+    });
+    queryClient.setQueryData(listKey, { sectionIds: [PERSON, interview] });
+    queryClient.setQueryData(getKey(host, interview), {
+      document: Redacted.make({ dynamicAttributes: {} }),
+      revision: host.store.read(PERSON).revision,
+    });
+
+    await readSavedCodebook(
+      queryClient,
+      host.adapter,
+      host.protocolId,
+      savedOf(interview),
+    );
+
+    expect(queryClient.getQueryData(listKey)).toEqual({ sectionIds: [PERSON] });
+    expect(cached(queryClient, host, interview)).toBeUndefined();
   });
 
   it('reads a section the stage changed even when the save sent nothing for it', async () => {

@@ -4,12 +4,13 @@ import { getEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 
 import { codebookRefusalMessage } from '../codebook/compoundFailureCopy.ts';
 import { writeRefusal } from '../codebook/writes.ts';
-import type { EntityRef } from '../display/codebookLinks.ts';
+import type { EntityRef, OwnerRef } from '../display/codebookLinks.ts';
 import type { UsageMeta } from '../display/codebookUsage.ts';
 import { quotedNameListValue } from '../naming/quotedNameList.ts';
 import type { attempt } from '../state/attempt.ts';
 import {
   type CodebookSection,
+  inStagesOnly,
   stagesAmong,
   typeSectionKey,
 } from './codebookSections.ts';
@@ -20,14 +21,14 @@ const messages = defineMessages({
     defaultMessage:
       '{count, plural, one {This attribute is in use and cannot be deleted. Remove it from the stage {stages} first.} other {This attribute is in use and cannot be deleted. Remove it from the stages {stages} first.}}',
     description:
-      'Shown in the dialog that asks the researcher to confirm deleting an attribute, when stages use the attribute, so nothing was deleted. stages is the names of the stages, in quotation marks and joined as a list; count is how many there are. A stage is one step of an interview.',
+      'Shown in the dialog that asks the researcher to confirm deleting an attribute or a dynamic attribute, when only stages use it, so nothing was deleted. stages is the names of the stages, in quotation marks and joined as a list; count is how many there are. A stage is one step of an interview.',
   },
   attributeElsewhere: {
     id: 'protocolBuilder.codebook.error.attributeElsewhere',
     defaultMessage:
       'This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.',
     description:
-      'Shown in the dialog that asks the researcher to confirm deleting an attribute, when the codebook itself uses the attribute, so nothing was deleted. “Used in” is a heading in the row of the attribute on the Codebook page.',
+      'Shown in the dialog that asks the researcher to confirm deleting an attribute, or a dynamic attribute, when something other than a stage uses it, so nothing was deleted. “Used in” is a heading in the row of the attribute on the Codebook page.',
   },
   typeInStages: {
     id: 'protocolBuilder.codebook.error.typeInStages',
@@ -42,6 +43,13 @@ const messages = defineMessages({
       '{count, plural, one {This node type is used in the allowed connections of the edge type {edgeTypes} and cannot be deleted. Remove it from those connections first.} other {This node type is used in the allowed connections of the edge types {edgeTypes} and cannot be deleted. Remove it from those connections first.}}',
     description:
       'Shown in the dialog that asks the researcher to confirm deleting a node type, when edge types name it in the list of pairs of node types that their edges may connect, so nothing was deleted. edgeTypes is the names of those edge types, in quotation marks and joined as a list; count is how many there are.',
+  },
+  typeElsewhere: {
+    id: 'protocolBuilder.codebook.error.typeElsewhere',
+    defaultMessage:
+      'This type is in use and cannot be deleted. Remove it from everything that uses it first.',
+    description:
+      'Shown in the dialog that asks the researcher to confirm deleting a node type or an edge type, when something other than a stage uses the type, such as a dynamic attribute or the label of a node type, so nothing was deleted.',
   },
   layoutInStages: {
     id: 'protocolBuilder.codebook.error.layoutInStages',
@@ -69,25 +77,31 @@ const usedInStages = (message: StagesMessage, usage: readonly UsageMeta[]) => {
 
 const typeSectionOf = (
   sections: readonly CodebookSection[],
-  subject: EntityRef,
+  subject: OwnerRef,
 ) =>
   sections
     .filter((section) => section.kind === 'type')
     .find(({ key }) => key === typeSectionKey(subject));
 
-/** Why an attribute cannot be deleted, if something uses it. */
+/**
+ * Why an attribute, or a dynamic attribute, cannot be deleted, if something
+ * uses it. Stages are named only where nothing else uses it.
+ */
 export const attributeInUse = (
   sections: readonly CodebookSection[],
-  subject: EntityRef,
+  subject: OwnerRef,
   attributeId: string,
 ): string | undefined => {
-  const attribute = typeSectionOf(sections, subject)?.attributes.find(
-    ({ id }) => id === attributeId,
-  );
+  const section = typeSectionOf(sections, subject);
+  const attribute = [
+    ...(section?.attributes ?? []),
+    ...(section?.dynamicAttributes ?? []),
+  ].find(({ id }) => id === attributeId);
   if (!attribute?.inUse) return undefined;
   return (
-    usedInStages(messages.attributeInStages, attribute.usage) ??
-    createMessageError(messages.attributeElsewhere)
+    (inStagesOnly(attribute.usage)
+      ? usedInStages(messages.attributeInStages, attribute.usage)
+      : undefined) ?? createMessageError(messages.attributeElsewhere)
   );
 };
 
@@ -97,21 +111,25 @@ export const typeInUse = (
   subject: Extract<EntityRef, { type: string }>,
   codebook: CurrentProtocol['codebook'],
 ): string | undefined => {
-  const inStages = usedInStages(
-    messages.typeInStages,
-    typeSectionOf(sections, subject)?.usage ?? [],
-  );
-  if (inStages !== undefined || subject.entity === 'edge') return inStages;
-  const edgeTypes = Object.entries(codebook.edge ?? {})
-    .filter(([edgeTypeId]) =>
-      getEndpointRules(codebook, edgeTypeId)?.some(
-        ({ sourceType, targetType }) =>
-          sourceType === subject.type || targetType === subject.type,
-      ),
-    )
-    .map(([, { name }]) => name);
+  const section = typeSectionOf(sections, subject);
+  if (!section?.inUse) return undefined;
+  if (inStagesOnly(section.usage)) {
+    const inStages = usedInStages(messages.typeInStages, section.usage);
+    if (inStages !== undefined) return inStages;
+  }
+  const edgeTypes =
+    subject.entity === 'edge'
+      ? []
+      : Object.entries(codebook.edge ?? {})
+          .filter(([edgeTypeId]) =>
+            getEndpointRules(codebook, edgeTypeId)?.some(
+              ({ sourceType, targetType }) =>
+                sourceType === subject.type || targetType === subject.type,
+            ),
+          )
+          .map(([, { name }]) => name);
   return edgeTypes.length === 0
-    ? undefined
+    ? createMessageError(messages.typeElsewhere)
     : createMessageError(messages.typeInEndpointRules, {
         count: edgeTypes.length,
         edgeTypes: quotedNameListValue(edgeTypes),
@@ -141,6 +159,16 @@ type DeletionTag =
   | 'RefactorDeleteEntityType'
   | 'RefactorDeleteVariable';
 
+/** Why the host did not make a deletion, if it did not. */
+export const hostRefusal = async (
+  deletion: ReturnType<typeof attempt<DeletionTag>>,
+): Promise<string | undefined> => {
+  const result = await deletion;
+  return result.isSuccess
+    ? undefined
+    : codebookRefusalMessage(writeRefusal(result.refusal));
+};
+
 /**
  * Asks the host to delete something that nothing uses. Resolves to why nothing
  * was deleted, if nothing was: a host may take the references out of the stages
@@ -148,12 +176,11 @@ type DeletionTag =
  */
 export const deleteUnused = async (
   inUse: () => string | undefined,
-  remove: () => ReturnType<typeof attempt<DeletionTag>>,
+  remove: () => Promise<string | undefined>,
 ): Promise<string | undefined> => {
   const used = inUse();
   if (used !== undefined) return used;
-  const result = await remove();
-  if (result.isSuccess) return undefined;
+  const refusal = await remove();
   // Something may have come into use in the meantime.
-  return inUse() ?? codebookRefusalMessage(writeRefusal(result.refusal));
+  return refusal === undefined ? undefined : (inUse() ?? refusal);
 };

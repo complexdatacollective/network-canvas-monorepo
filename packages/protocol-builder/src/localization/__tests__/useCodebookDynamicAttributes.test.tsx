@@ -8,14 +8,20 @@ import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
-import { fixtureTypeId } from '../../testing/protocolFixture.ts';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { useCodebookDynamicAttributes } from '../useCodebookDynamicAttributes.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON });
+const INTERVIEW_SECTION = sectionId({ kind: 'codebookInterview' });
 const DYNAMIC = testId('dynamic attribute/initials');
-const INITIALS = testId('function/initials of the label');
+const INITIALS = testId('function/initials of the name');
+const SIZE = testId('dynamic attribute/size');
+const COUNT = testId('function/number of nodes');
 const UNUSED = testId('function/unused');
 const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
 
@@ -24,7 +30,16 @@ const DEFINITIONS = {
   functions: {
     [INITIALS]: {
       function: 'initials',
-      from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: fixtureVariableId(
+            { entity: 'node', typeName: 'person' },
+            'name',
+          ),
+        }),
+      },
     },
     [UNUSED]: { function: 'nodeNumber', about: 'node' },
   },
@@ -39,15 +54,38 @@ function Writes() {
       <Button
         type="button"
         onClick={() =>
-          void saveDynamicAttribute(
-            { entity: 'node', type: PERSON },
-            DYNAMIC,
-            { name: ' Initials ', text: { 'en-US': `{${initials}}` } },
-            DEFINITIONS,
-          ).then((answer) => setOutcome(answer.status))
+          void saveDynamicAttribute({ entity: 'node', type: PERSON }, DYNAMIC, {
+            attribute: {
+              name: 'Initials',
+              type: 'text',
+              value: { value: initials },
+            },
+            ...DEFINITIONS,
+          }).then((answer) => setOutcome(answer.status))
         }
       >
         Save the dynamic attribute
+      </Button>
+      <Button
+        type="button"
+        onClick={() =>
+          void saveDynamicAttribute({ entity: 'interview' }, SIZE, {
+            attribute: {
+              name: 'Size',
+              type: 'number',
+              value: {
+                value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+              },
+            },
+            conditions: {},
+            functions: {
+              ...DEFINITIONS.functions,
+              [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+            },
+          }).then((answer) => setOutcome(answer.status))
+        }
+      >
+        Save the interview’s
       </Button>
       <Button
         type="button"
@@ -71,7 +109,7 @@ const personIn = (harness: ReturnType<typeof renderWrites>) =>
   harness.host.store.read(PERSON_SECTION).document;
 
 describe('useCodebookDynamicAttributes', () => {
-  it('keeps a dynamic attribute with the stage, and writes it with the functions that its text reads when the stage is saved', async () => {
+  it('keeps a dynamic attribute with the stage, and writes it with the functions that its value reads when the stage is saved', async () => {
     const harness = renderWrites();
     const before = personIn(harness);
     await harness.user.click(
@@ -91,7 +129,11 @@ describe('useCodebookDynamicAttributes', () => {
     );
     await waitFor(() =>
       expect(personIn(harness).dynamicAttributes).toEqual({
-        [DYNAMIC]: { name: 'Initials', text: { 'en-US': `{${initials}}` } },
+        [DYNAMIC]: {
+          name: 'Initials',
+          type: 'text',
+          value: { value: initials },
+        },
       }),
     );
     // Beside the functions that the label reads already, and without the
@@ -99,6 +141,37 @@ describe('useCodebookDynamicAttributes', () => {
     expect(personIn(harness).functions).toEqual({
       ...labelFunctions,
       [INITIALS]: DEFINITIONS.functions[INITIALS],
+    });
+  });
+
+  it('creates the interview’s part of the codebook with its first dynamic attribute', async () => {
+    const harness = renderWrites();
+    expect(harness.host.store.has(INTERVIEW_SECTION)).toBe(false);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Save the interview’s' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('outcome')).toHaveTextContent('applied'),
+    );
+    expect(harness.host.store.has(INTERVIEW_SECTION)).toBe(false);
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Save stage' }),
+    );
+    await waitFor(() =>
+      expect(harness.host.store.has(INTERVIEW_SECTION)).toBe(true),
+    );
+    expect(harness.host.store.read(INTERVIEW_SECTION).document).toEqual({
+      dynamicAttributes: {
+        [SIZE]: {
+          name: 'Size',
+          type: 'number',
+          value: {
+            value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+          },
+        },
+      },
+      functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
     });
   });
 

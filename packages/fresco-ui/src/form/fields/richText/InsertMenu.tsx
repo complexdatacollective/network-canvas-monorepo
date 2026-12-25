@@ -2,6 +2,7 @@
 
 import { ChevronDown, Plus } from 'lucide-react';
 import {
+  Fragment,
   type RefObject,
   useEffect,
   useId,
@@ -16,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../DropdownMenu';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
@@ -26,10 +28,11 @@ import { AtCaret } from './AtCaret';
 import type { CaretPlace } from './caretPlace';
 import { KeyCap, ToolbarButton, type ToolbarLook } from './EditorToolbar';
 import { placeListAtCaret, useFollowCaret } from './followCaret';
-import type {
-  RichTextInsertItem,
-  RichTextInsertState,
-  RichTextInsertTools,
+import {
+  INSERT_GROUPS,
+  type RichTextInsertItem,
+  type RichTextInsertState,
+  type RichTextInsertTools,
 } from './insertTools';
 import { ariaShortcut } from './keys';
 import { toolbarMessages } from './toolbarMessages';
@@ -47,9 +50,9 @@ export type InsertMenuContents = Readonly<{
 }>;
 
 /**
- * The items in alphabetical order, as the interface's language sorts them. An
- * item for a line of its own that is off, and has no reason of its own, says
- * why it cannot be added where the caret is.
+ * The items by group (`RichTextInsertItem.group`), each group in the order in
+ * which its items are given. An item for a line of its own that is off, and
+ * has no reason of its own, says why it cannot be added where the caret is.
  */
 function useListedItems({
   items,
@@ -59,14 +62,24 @@ function useListedItems({
   const notHere = intl.formatMessage(toolbarMessages.insertNotHere, {
     place: caretPlace,
   });
-  return items
-    .map((item) =>
-      item.disabled && item.place === 'ownLine'
-        ? { ...item, reason: item.reason ?? notHere }
-        : item,
-    )
-    .toSorted((a, b) => a.label.localeCompare(b.label, intl.locale));
+  const listed = items.map((item) =>
+    item.disabled && item.place === 'ownLine'
+      ? { ...item, reason: item.reason ?? notHere }
+      : item,
+  );
+  return INSERT_GROUPS.flatMap((group) =>
+    listed.filter((item) => item.group === group),
+  );
 }
+
+/** Whether a line separates the item at `index` from the one before it. */
+const startsGroup = (
+  items: readonly RichTextInsertItem[],
+  index: number,
+): boolean => {
+  const before = items[index - 1];
+  return before !== undefined && items[index]?.group !== before.group;
+};
 
 /** Marks what adds something that the text lacks (`RichTextInsertItem.missing`). */
 function MissingDot({ className }: Readonly<{ className?: string }>) {
@@ -172,18 +185,20 @@ export function InsertMenu({
         className={MENU_WIDTH}
         finalFocus={finalFocus}
       >
-        {items.map((item) => (
-          <DropdownMenuItem
-            key={item.key}
-            disabled={item.disabled}
-            className="gap-3 px-3"
-            {...(item.shortcut !== undefined && {
-              'aria-keyshortcuts': ariaShortcut(item.shortcut),
-            })}
-            onClick={() => pick(() => item.onSelect(null))}
-          >
-            <InsertItemContent item={item} />
-          </DropdownMenuItem>
+        {items.map((item, index) => (
+          <Fragment key={item.key}>
+            {startsGroup(items, index) && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              disabled={item.disabled}
+              className="gap-3 px-3"
+              {...(item.shortcut !== undefined && {
+                'aria-keyshortcuts': ariaShortcut(item.shortcut),
+              })}
+              onClick={() => pick(() => item.onSelect(null))}
+            >
+              <InsertItemContent item={item} />
+            </DropdownMenuItem>
+          </Fragment>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -356,14 +371,23 @@ export function TypedInsertMenu({
           onMouseDown={(event) => event.preventDefault()}
         >
           <MenuScrollArea>
-            {items.map((item) => (
-              <TypedOption
-                key={item.key}
-                item={item}
-                highlighted={item === highlighted}
-                onPick={() => pick(item)}
-                onHighlight={() => setMoved({ typed, key: item.key })}
-              />
+            {items.map((item, index) => (
+              <Fragment key={item.key}>
+                {/* A list of options cannot contain a separator, so the line
+                    is hidden from a screen reader. */}
+                {startsGroup(items, index) && (
+                  <DropdownMenuSeparator
+                    aria-hidden
+                    data-insert-group-line=""
+                  />
+                )}
+                <TypedOption
+                  item={item}
+                  highlighted={item === highlighted}
+                  onPick={() => pick(item)}
+                  onHighlight={() => setMoved({ typed, key: item.key })}
+                />
+              </Fragment>
             ))}
           </MenuScrollArea>
         </Surface>

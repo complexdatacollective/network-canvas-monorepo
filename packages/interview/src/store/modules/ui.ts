@@ -6,6 +6,7 @@ import {
 
 import type { LocaleTag } from '@codaco/protocol-validation';
 
+import { interviewDate } from '../../utils/interviewDate';
 import { transitionStage } from './session';
 
 type UIState = {
@@ -33,14 +34,32 @@ type UIState = {
    * `localization/localePreferenceStorage`).
    */
   localePreference: LocaleTag | null;
+  /**
+   * The device's date (`YYYY-MM-DD`), as it was when the interview opened or
+   * at the latest navigation: what the route is read by. Kept here rather than
+   * read by a selector, which would keep yesterday's result until something
+   * else in the state changed.
+   */
+  today: string;
+  /**
+   * `today` as it was when the stage on screen was reached: what that stage
+   * reads as today's date. A stage that is being left still shows its own.
+   */
+  stageDate: string;
 };
 
-const initialState: UIState = {
-  FORM_IS_READY: false,
-  encryptionKeyId: null,
-  showPassphrasePrompter: false,
-  passphrasePrompterDismissed: false,
-  localePreference: null,
+// A function, so that the date is read each time a store is made.
+const initialState = (): UIState => {
+  const today = interviewDate();
+  return {
+    today,
+    stageDate: today,
+    FORM_IS_READY: false,
+    encryptionKeyId: null,
+    showPassphrasePrompter: false,
+    passphrasePrompterDismissed: false,
+    localePreference: null,
+  };
 };
 
 /** A passphrase was turned away because it does not open the interview. */
@@ -85,12 +104,22 @@ const uiSlice = createSlice({
       ...state,
       localePreference: action.payload ?? state.localePreference,
     }),
+    // The participant is about to reach a stage, so the date is read again.
+    dateRead: {
+      prepare: () => ({ payload: interviewDate() }),
+      reducer: (state, action: PayloadAction<string>) =>
+        state.today === action.payload
+          ? state
+          : { ...state, today: action.payload },
+    },
   },
   extraReducers: (builder) => {
-    // Reset showPassphrasePrompter when the stage transitions
+    // The stage has been left: reset showPassphrasePrompter, and let the stage
+    // that was reached read the date that its route was read by.
     builder.addCase(transitionStage, (state) => ({
       ...state,
       showPassphrasePrompter: false,
+      stageDate: state.today,
     }));
   },
   selectors: {
@@ -113,6 +142,7 @@ export const {
   remindPassphrase,
   setLocalePreference,
   localePreferenceRestored,
+  dateRead,
 } = uiSlice.actions;
 
 // Export the selectors

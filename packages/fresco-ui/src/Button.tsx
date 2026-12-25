@@ -294,7 +294,36 @@ const buttonBaseVariants = [
   buttonSpecificVariants,
 ] as const;
 
-const buttonVariants = cva({ composes: [...buttonBaseVariants] });
+// A label that wraps between its words: the button then grows from the height
+// of its size (`heightVariants`) instead of keeping it.
+const wrappingLabelVariants = cva({
+  variants: {
+    wrap: {
+      true: 'h-auto max-w-full py-1.5 text-wrap',
+      false: '',
+    },
+    size: {
+      sm: '',
+      md: '',
+      lg: '',
+      xl: '',
+    },
+  },
+  defaultVariants: {
+    wrap: false,
+    size: 'md',
+  },
+  compoundVariants: [
+    { wrap: true, size: 'sm', className: 'min-h-10' },
+    { wrap: true, size: 'md', className: 'min-h-12' },
+    { wrap: true, size: 'lg', className: 'min-h-16' },
+    { wrap: true, size: 'xl', className: 'min-h-20' },
+  ],
+});
+
+const buttonVariants = cva({
+  composes: [...buttonBaseVariants, wrappingLabelVariants],
+});
 
 type BaseButtonProps = {
   variant?: VariantProps<typeof buttonVariants>['variant'];
@@ -302,6 +331,13 @@ type BaseButtonProps = {
   asChild?: boolean;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
+  /**
+   * Lets a label that is wider than the button's container wrap between its
+   * words, instead of being cut short. The button is then at least as high as
+   * its size, and as much higher as its label needs.
+   * @default false
+   */
+  wrap?: boolean;
 };
 
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
@@ -362,6 +398,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       iconPosition = 'left',
       selected,
       textStyle,
+      wrap = false,
       type = 'button',
       ...props
     },
@@ -378,6 +415,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       // open disclosure describes the prop's own concern, not the ARIA one.
       selected: selected || hasAriaSelectedState(props),
       textStyle,
+      wrap,
       className,
     });
 
@@ -434,6 +472,7 @@ type IconButtonProps = Omit<
   | 'iconPosition'
   | 'color'
   | 'textStyle'
+  | 'wrap'
   | 'aria-label'
   | 'aria-labelledby'
 > &
@@ -518,6 +557,7 @@ const ButtonSkeleton = (props: ButtonProps) => {
       color: props.color,
       size: props.size ?? defaultSize,
       textStyle: props.textStyle,
+      wrap: props.wrap,
     }),
     props.className,
   );

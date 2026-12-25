@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { interviewCategoricalAttribute } from '@codaco/protocol-builder-core/testing/categoricalDynamicAttribute';
 import {
   testId,
   testTypeId,
@@ -265,6 +266,7 @@ const NICKNAME = testVariableId('nickname');
 const SHY = testVariableId('shy');
 const EGO_NICKNAME = testVariableId('ego nickname');
 const GREETING = testId('dynamic attribute/greeting');
+const WAVE = testId('dynamic attribute/wave');
 const IS_SHY = testId('condition/is shy');
 
 const nickname = dynamicValueNameFor({
@@ -274,7 +276,7 @@ const nickname = dynamicValueNameFor({
 });
 
 /**
- * Person has its own Label, with inline logic; Place uses the starting Label;
+ * Person has its own Label, with conditional text; Place uses the starting Label;
  * the participant has the dynamic attribute "greeting". Nothing but that
  * codebook text uses `nickname`, `shy` or `ego_nickname`.
  */
@@ -285,16 +287,33 @@ const textProtocol = {
   assetManifest: {},
   codebook: {
     ego: {
-      variables: { [EGO_NICKNAME]: { name: 'ego_nickname', type: 'text' } },
+      variables: {
+        [EGO_NICKNAME]: { name: 'ego_nickname', type: 'text' },
+      },
       dynamicAttributes: {
         [GREETING]: {
           name: 'greeting',
-          text: {
-            en: `Hello {${dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId: EGO_NICKNAME })}}`,
+          type: 'text',
+          description: 'What we call them',
+          value: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'ego',
+              variableId: EGO_NICKNAME,
+            }),
           },
         },
       },
     },
+    interview: interviewCategoricalAttribute({
+      id: WAVE,
+      name: 'wave',
+      options: [
+        { id: testId('option/first'), value: 1, label: { en: 'First wave' } },
+        { id: testId('option/later'), value: 2, label: { en: 'Later wave' } },
+      ],
+      nodeType: TEXT_PERSON,
+    }),
     node: {
       [TEXT_PERSON]: {
         name: 'Person',
@@ -334,7 +353,26 @@ const textProtocol = {
     },
     edge: {},
   },
-  stages: [],
+  stages: [
+    {
+      id: testId('stage/welcome'),
+      type: 'Information',
+      label: 'Welcome',
+      content: { en: 'Hello' },
+      skipLogic: {
+        action: 'SKIP',
+        filter: {
+          rules: [
+            {
+              type: 'interview',
+              id: testId('rule/wave'),
+              options: { attribute: WAVE, operator: 'INCLUDES', value: [1] },
+            },
+          ],
+        },
+      },
+    },
+  ],
 } as unknown as CurrentProtocol;
 
 const renderCodebook = () =>
@@ -360,7 +398,7 @@ const usedInCell = (variableId: string) =>
   within(section(`variable-${variableId}`)).getAllByRole('cell')[2];
 
 describe('printable summary codebook', () => {
-  it('prints a node type’s own label, with its inline logic as versions', () => {
+  it('prints a node type’s own label, with its conditional text as versions', () => {
     renderCodebook();
     const person = section(`entity-${TEXT_PERSON}`);
     expect(within(person).getByText('label')).toBeVisible();
@@ -370,19 +408,57 @@ describe('printable summary codebook', () => {
     expect(person).toHaveTextContent(/Friend/);
   });
 
-  it('prints the starting label as any label, with its inline logic as versions', () => {
+  it('prints the starting label as any label, with its conditional text as versions', () => {
     renderCodebook();
     const place = section(`entity-${TEXT_PLACE}`);
     expect(within(place).getByText('label')).toBeVisible();
     expect(place).toHaveTextContent(/Node/);
   });
 
-  it('prints the participant’s dynamic attributes with their value', () => {
+  it('prints each dynamic attribute with its description, its type and its value', () => {
     renderCodebook();
     const ego = within(section('ego'));
     expect(ego.getByText('Dynamic attributes')).toBeVisible();
-    expect(ego.getByText('greeting')).toBeVisible();
-    expect(ego.getByText(/Hello/)).toBeVisible();
+    const row = section(`dynamic-attribute-${GREETING}`).closest('tr');
+    if (row === null) throw new Error('The dynamic attribute has no row.');
+    const [name, type, value, usedIn] = within(row).getAllByRole('cell');
+    expect(name).toHaveTextContent(/^greeting.*What we call them$/);
+    expect(type).toHaveTextContent('Text');
+    expect(value).toHaveTextContent('ego_nickname');
+    expect(usedIn).toBeEmptyDOMElement();
+  });
+
+  it('prints the interview’s dynamic attributes, with their options and the stage whose skip logic uses them', () => {
+    renderCodebook();
+    const interview = within(section('interview'));
+    expect(
+      interview.getByRole('heading', { level: 1, name: 'Interview' }),
+    ).toBeVisible();
+    expect(interview.getByText('First wave')).toBeVisible();
+    expect(interview.getByText('First wave or Later wave')).toBeVisible();
+    expect(interview.getByRole('link', { name: 'Welcome' })).toHaveAttribute(
+      'href',
+      `#stage-${testId('stage/welcome')}`,
+    );
+    // The interview has no attributes of its own to list.
+    expect(
+      interview.queryByText('No attributes to display.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('has no section and no contents entry for an interview without dynamic attributes', () => {
+    const codebook = renderSummary(<Codebook />);
+    expect(codebook.container.querySelector('#interview')).toBeNull();
+    codebook.unmount();
+    const contents = renderSummary(<Contents />);
+    expect(contents.container.querySelector('a[href="#interview"]')).toBeNull();
+    contents.unmount();
+
+    renderSummary(<Contents />, textProtocol);
+    expect(screen.getByRole('link', { name: 'Interview' })).toHaveAttribute(
+      'href',
+      '#interview',
+    );
   });
 
   it('names the label or dynamic attribute that uses an attribute in Used In', () => {
@@ -392,7 +468,7 @@ describe('printable summary codebook', () => {
     );
     expect(usedInCell(SHY)).toHaveTextContent('Used in the label of “Person”');
     expect(usedInCell(EGO_NICKNAME)).toHaveTextContent(
-      'Used in the participant’s dynamic attribute “greeting”',
+      'Used in the ego’s dynamic attribute “greeting”',
     );
   });
 });

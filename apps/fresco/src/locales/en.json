@@ -4059,6 +4059,10 @@
     "defaultMessage": "Different attribute type",
     "description": "What is different in an attribute between two versions of a protocol: the kind of answer that it stores, for example a number in place of text."
   },
+  "fresco.compareProtocols.codebookSection": {
+    "defaultMessage": "Section of the codebook",
+    "description": "Shown below the word “Interview” in the list of changes between two versions of a protocol."
+  },
   "fresco.compareProtocols.defaultLanguage": {
     "defaultMessage": "Default language",
     "description": "Setting of a protocol, in the list of changes between two versions of it."
@@ -4068,7 +4072,7 @@
     "description": "Part of the details of a protocol, in the list of changes between two versions of it. Noun."
   },
   "fresco.compareProtocols.dynamicAttribute": {
-    "defaultMessage": "{entity, select, node {Dynamic attribute of the node type “{type}”} edge {Dynamic attribute of the edge type “{type}”} other {Dynamic attribute of ego}}",
+    "defaultMessage": "{entity, select, node {Dynamic attribute of the node type “{type}”} edge {Dynamic attribute of the edge type “{type}”} interview {Dynamic attribute of the interview} other {Dynamic attribute of ego}}",
     "description": "Shown below the name of a dynamic attribute in the list of changes between two versions of a protocol. type is the name of the node type or edge type. Ego is the participant."
   },
   "fresco.compareProtocols.edgeType": {
@@ -4094,6 +4098,10 @@
   "fresco.compareProtocols.interfaceText": {
     "defaultMessage": "Wording of buttons and messages",
     "description": "Part of a protocol, in the list of changes between two versions of it: the wording of the interview that belongs to no stage."
+  },
+  "fresco.compareProtocols.interview": {
+    "defaultMessage": "Interview",
+    "description": "Name of the part of the codebook that belongs to the interview as a whole, in the list of changes between two versions of a protocol. Noun."
   },
   "fresco.compareProtocols.language": {
     "defaultMessage": "Language",

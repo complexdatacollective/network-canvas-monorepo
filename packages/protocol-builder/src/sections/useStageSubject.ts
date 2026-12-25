@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { useStageValue } from '../form/stageFormHooks.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 
 /** Which part of the network a section's codebook reads belong to. */
 export type SubjectEntity = 'node' | 'edge' | 'ego';
@@ -125,7 +125,7 @@ function useSingleStageNodeType(): string | undefined {
  */
 export function useStageSubject(
   entity: SubjectEntity,
-): CodebookSubject | undefined {
+): AttributeSubject | undefined {
   const value = useStageValue('subject');
   const nodeType = useSingleStageNodeType();
 

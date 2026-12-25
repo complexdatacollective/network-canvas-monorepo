@@ -1,5 +1,9 @@
+import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+
+import type * as ExportPipelineRunner from '../exportPipelineRunner';
 import { runExport } from '../exportSessions';
 import type { ExportWorkerMessage, ExportWorkerStart } from '../exportWorker';
 
@@ -81,6 +85,80 @@ class FakeWorker extends EventTarget {
     this.dispatchEvent(new MessageEvent('message', { data: message }));
   }
 }
+
+describe('runExport without a worker', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    runPipelineWithData.mockReset();
+  });
+
+  it('writes a dynamic attribute of the interview to the ego file', async () => {
+    const actual = await vi.importActual<typeof ExportPipelineRunner>(
+      '../exportPipelineRunner',
+    );
+    runPipelineWithData.mockImplementation(actual.runPipelineWithData);
+    vi.stubGlobal('Worker', undefined);
+    const PERSON = '6c139b87-6a3c-4590-819d-1fe9355f6863';
+    const PEOPLE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c01';
+    const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c02';
+    getSessionsForExport.mockResolvedValue([
+      {
+        id: 's1',
+        caseId: 'case-1',
+        startedAt: 1722772800000,
+        finishedAt: 1722776400000,
+        network: {
+          nodes: ['a', 'b'].map((id) => ({
+            _uid: id,
+            type: PERSON,
+            attributes: {},
+          })),
+          edges: [],
+          ego: { _uid: 'ego', attributes: {} },
+        },
+        protocolHash: 'hash-1',
+      },
+    ]);
+    getProtocolsByHashes.mockResolvedValue([
+      {
+        ...currentProtocolRow(),
+        codebook: {
+          node: { [PERSON]: { name: 'Person', label: { en: 'Person' } } },
+          interview: {
+            dynamicAttributes: {
+              [PEOPLE]: {
+                name: 'people',
+                type: 'number',
+                value: {
+                  value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+                },
+              },
+            },
+            functions: {
+              [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+            },
+          },
+        },
+      },
+    ]);
+
+    const { blob, result } = await runExport({
+      options: { ...exportOptions, exportCSV: true },
+      sessionIds: ['s1'],
+    });
+
+    expect(result.failedExports).toEqual([]);
+    if (blob === null) throw new Error('No archive was written');
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    const [egoFile] = zip.file(/_ego\.csv$/);
+    const [headers = '', cells = ''] = (
+      (await egoFile?.async('string')) ?? ''
+    ).split('\r\n');
+    expect(headers.split(',').at(-1)).toBe('people');
+    expect(cells.split(',').at(-1)).toBe('2');
+  });
+});
 
 describe('runExport via the export worker', () => {
   afterEach(() => {
@@ -315,7 +393,7 @@ describe('runExport via the export worker', () => {
     });
   });
 
-  it('schema 8 export through Interviewer hands every edge type over as undirected with no endpoint rules', async () => {
+  it('schema 8 export through Interviewer hands every edge type over as undirected with no endpoint rules or dynamic attributes', async () => {
     getSessionsForExport.mockResolvedValue([
       {
         id: 's8',
@@ -326,8 +404,8 @@ describe('runExport via the export worker', () => {
         protocolHash: 'hash-8',
       },
     ]);
-    // Schema 8 edge types accepted any key, so a hand-edited file can carry
-    // the two that make a schema 9 edge type directed or limit its endpoints.
+    // Schema 8 edge types accepted any key, so a hand-edited file can contain
+    // those that schema 9 added.
     getProtocolsByHashes.mockResolvedValue([
       {
         hash: 'hash-8',
@@ -340,6 +418,7 @@ describe('runExport via the export worker', () => {
               color: 'edge-color-seq-1',
               directed: true,
               endpointRules: [{ sourceType: 'person', targetType: 'person' }],
+              dynamicAttributes: { stray: { name: 'stray', type: 'text' } },
             },
             likes: { name: 'Likes' },
           },

@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import StageEditor from '../../StageEditor.tsx';
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import {
   fixtureStageId,
   fixtureVariableId,
@@ -57,13 +58,7 @@ export const OrderingTheRoster: Story = {
     const attribute = within(sortable).getByRole('combobox', {
       name: /Attribute/,
     });
-    await userEvent.click(attribute);
-    // The list opens in a popup outside the editor.
-    await userEvent.click(
-      await within(canvasElement.ownerDocument.body).findByRole('option', {
-        name: 'name',
-      }),
-    );
+    await chooseOption(canvasElement, attribute, 'name');
     await waitFor(() => expect(attribute).toHaveTextContent('name'));
     await userEvent.type(
       within(sortable).getByRole('textbox', { name: /Label/ }),

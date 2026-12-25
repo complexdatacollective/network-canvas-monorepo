@@ -10,6 +10,7 @@ import FormStoreProvider, {
 import { translationGroupsOf } from '@codaco/protocol-builder-core/derived/translationRows';
 import {
   testId,
+  testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
 import {
@@ -215,24 +216,24 @@ const renderTableDefinitions = (
   return { definitions, form, logic, type, save, stage, cell, host };
 };
 
-const PREFERRED_NAME = testId('dynamic/preferred-name');
-const PREFERRED_NAME_TEXT = [
-  'codebook',
-  'ego',
-  'dynamicAttributes',
-  PREFERRED_NAME,
-  'text',
-];
+const PERSON = testTypeId('person');
+const NICKNAME = testVariableId('nickname');
+const PERSON_LABEL = ['codebook', 'node', PERSON, 'label'];
 
-/** The form above, and a dynamic attribute of the participant. */
-const withDynamicAttribute = {
+/** The form above, and a node type whose Label shows no values. */
+const withNodeType = {
   ...protocol,
   codebook: {
     ...protocol.codebook,
-    ego: {
-      ...protocol.codebook.ego,
-      dynamicAttributes: {
-        [PREFERRED_NAME]: { name: 'Preferred name', text: { en: 'Friend' } },
+    node: {
+      [PERSON]: {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [NICKNAME]: { name: 'nickname', type: 'text', component: 'Text' },
+        },
+        label: { en: 'Friend' },
       },
     },
   },
@@ -261,7 +262,7 @@ const LETTERS_USE = {
 };
 
 describe('the logic that a cell of the translation table writes', () => {
-  it('is saved with the text that uses it: a new function, and the rules of a new logic block', async () => {
+  it('is saved with the text that uses it: a new function, and the rules of a new conditional section', async () => {
     const table = renderTableDefinitions();
 
     act(() => {
@@ -273,7 +274,7 @@ describe('the logic that a cell of the translation table writes', () => {
         [LETTERS]: LETTERS_USE,
       });
     });
-    // The cell's text shows the new function, and its logic block
+    // The cell's text shows the new function, and its conditional section
     // tests the new rules.
     const content = [
       `# About {${INITIALS_NAME}}, {${LETTERS_NAME}}`,
@@ -324,18 +325,28 @@ describe('the logic that a cell of the translation table writes', () => {
   });
 });
 
-describe('the logic that the cell of a dynamic attribute writes', () => {
-  it('belongs to the dynamic attribute’s entity type, and is saved there rather than on the stage', async () => {
-    const table = renderTableDefinitions(withDynamicAttribute, [
-      { path: PREFERRED_NAME_TEXT, locale: 'en' },
+describe('the logic that the cell of a node type’s label writes', () => {
+  it('belongs to the node type, and is saved there rather than on the stage', async () => {
+    const table = renderTableDefinitions(withNodeType, [
+      { path: PERSON_LABEL, locale: 'en' },
     ]);
+    const nicknameLetters = {
+      ...LETTERS_USE,
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: NICKNAME,
+        }),
+      },
+    };
 
     act(() => {
-      table.definitions(1).functions.set({ [LETTERS]: LETTERS_USE });
+      table.definitions(1).functions.set({ [LETTERS]: nicknameLetters });
     });
-    act(() => table.type(PREFERRED_NAME_TEXT, `{${LETTERS_NAME}}`));
+    act(() => table.type(PERSON_LABEL, `{${LETTERS_NAME}}`));
     expect(table.definitions(1).functions.values).toEqual({
-      [LETTERS]: LETTERS_USE,
+      [LETTERS]: nicknameLetters,
     });
     // The stage's own cell reads only the stage's functions.
     expect(table.definitions(0).functions.values).toEqual({
@@ -346,17 +357,16 @@ describe('the logic that the cell of a dynamic attribute writes', () => {
 
     expect(result).toEqual({ success: true });
     const { codebook } = table.host.protocol.getSnapshot().protocol;
-    expect(codebook?.ego?.functions).toEqual({ [LETTERS]: LETTERS_USE });
-    expect(codebook?.ego?.dynamicAttributes?.[PREFERRED_NAME]?.text).toEqual({
-      en: `{${LETTERS_NAME}}`,
-    });
+    const person = codebook.node?.[PERSON];
+    expect(person?.functions).toEqual({ [LETTERS]: nicknameLetters });
+    expect(person?.label).toEqual({ en: `{${LETTERS_NAME}}` });
     expect(table.stage().functions).toEqual({ [INITIALS]: INITIALS_USE });
   });
 });
 
 describe('the logic that a cell changed', () => {
-  // The English text has a logic block on whether the participant is Sam.
-  const withLogicBlock = (() => {
+  // The English text has a conditional section on whether the participant is Sam.
+  const withConditionalSection = (() => {
     const seeded = structuredClone(protocol) as unknown as {
       stages: [
         {
@@ -382,8 +392,8 @@ describe('the logic that a cell changed', () => {
     ],
   };
 
-  it('is changed when a rule of its logic block is, though the text is not', async () => {
-    const table = renderTableDefinitions(withLogicBlock);
+  it('is changed when a rule of its conditional section is, though the text is not', async () => {
+    const table = renderTableDefinitions(withConditionalSection);
     expect(table.logic().changed).toBe(false);
 
     act(() => {
@@ -415,7 +425,9 @@ describe('the logic that a cell changed', () => {
 
     /** The first cell changes the rule; the second, the function that the heading shows: it keeps the first two letters of the name in place of its initials. */
     const changeBoth = async () => {
-      const table = renderTableDefinitions(withLogicBlock, [QUESTION_EN]);
+      const table = renderTableDefinitions(withConditionalSection, [
+        QUESTION_EN,
+      ]);
       act(() => {
         table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
       });
@@ -430,7 +442,9 @@ describe('the logic that a cell changed', () => {
 
     /** Both cells change the same rule. */
     const changeSameRule = async () => {
-      const table = renderTableDefinitions(withLogicBlock, [QUESTION_EN]);
+      const table = renderTableDefinitions(withConditionalSection, [
+        QUESTION_EN,
+      ]);
       act(() => {
         table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
       });

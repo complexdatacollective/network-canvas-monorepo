@@ -10,13 +10,15 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import type { EntityRef } from '../display/codebookLinks.ts';
+import type { EntityRef, OwnerRef } from '../display/codebookLinks.ts';
 import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import { useCodebookDynamicAttributes } from '../localization/useCodebookDynamicAttributes.ts';
 import { attempt } from '../state/attempt.ts';
 import type { CodebookSection } from './codebookSections.ts';
 import {
   attributeInUse,
   deleteUnused,
+  hostRefusal,
   layoutInUse,
   typeInUse,
 } from './deletionRefusals.ts';
@@ -127,13 +129,18 @@ const CONFIRMATIONS = {
   },
 } as const;
 
-/** Deletes parts of the codebook, each after a confirmation. */
+/**
+ * Deletes parts of the codebook, each after a confirmation. Used inside a
+ * `ProtocolBuilder`.
+ */
 export const useCodebookDeletion = (
   undoScope: UndoScope,
   sectionsOf: (protocol: CurrentProtocol) => readonly CodebookSection[],
 ) => {
   const { adapter, protocol } = useEditorHost();
   const { confirm } = useDialog();
+  const { deleteDynamicAttribute: removeDynamicAttribute } =
+    useCodebookDynamicAttributes();
   const confirmations = CONFIRMATIONS[undoScope];
   const sections = useCallback(
     () => sectionsOf(protocol.getSnapshot().protocol),
@@ -181,19 +188,49 @@ export const useCodebookDeletion = (
           deleteUnused(
             () => attributeInUse(sections(), subject, attribute.id),
             () =>
-              attempt(adapter, 'RefactorDeleteVariable', {
-                protocolId,
-                subject:
-                  subject.entity === 'ego'
-                    ? { entity: 'ego' }
-                    : { entity: subject.entity, type: subject.type },
-                variableId: attribute.id,
-              }),
+              hostRefusal(
+                attempt(adapter, 'RefactorDeleteVariable', {
+                  protocolId,
+                  subject:
+                    subject.entity === 'ego'
+                      ? { entity: 'ego' }
+                      : { entity: subject.entity, type: subject.type },
+                  variableId: attribute.id,
+                }),
+              ),
           ),
         focusAfter,
         onDeleted,
       }),
     [adapter, ask, confirmations, sections],
+  );
+
+  const deleteDynamicAttribute = useCallback(
+    (
+      owner: OwnerRef,
+      { id, name }: Readonly<{ id: string; name: string }>,
+      focusAfter: () => HTMLElement | null,
+    ) =>
+      ask({
+        title: deletionMessages.deleteAttribute,
+        description: confirmations.attribute,
+        values: { name },
+        remove: () =>
+          deleteUnused(
+            () => attributeInUse(sections(), owner, id),
+            async () => {
+              const outcome = await removeDynamicAttribute(
+                owner.type === undefined
+                  ? { entity: owner.entity }
+                  : { entity: owner.entity, type: owner.type },
+                id,
+              );
+              return outcome.status === 'refused' ? outcome.message : undefined;
+            },
+          ),
+        focusAfter,
+      }),
+    [ask, confirmations, removeDynamicAttribute, sections],
   );
 
   const deleteType = useCallback(
@@ -215,11 +252,13 @@ export const useCodebookDeletion = (
                 protocol.getSnapshot().protocol.codebook,
               ),
             () =>
-              attempt(adapter, 'RefactorDeleteEntityType', {
-                protocolId,
-                entity,
-                typeId: type,
-              }),
+              hostRefusal(
+                attempt(adapter, 'RefactorDeleteEntityType', {
+                  protocolId,
+                  entity,
+                  typeId: type,
+                }),
+              ),
           ),
         focusAfter,
       }),
@@ -239,15 +278,20 @@ export const useCodebookDeletion = (
           deleteUnused(
             () => layoutInUse(sections(), id),
             () =>
-              attempt(adapter, 'Delete', {
-                protocolId,
-                sectionId: sectionId({ kind: 'codebookLayout', layoutId: id }),
-              }),
+              hostRefusal(
+                attempt(adapter, 'Delete', {
+                  protocolId,
+                  sectionId: sectionId({
+                    kind: 'codebookLayout',
+                    layoutId: id,
+                  }),
+                }),
+              ),
           ),
         focusAfter,
       }),
     [adapter, ask, confirmations, sections],
   );
 
-  return { deleteAttribute, deleteType, deleteLayout };
+  return { deleteAttribute, deleteDynamicAttribute, deleteType, deleteLayout };
 };

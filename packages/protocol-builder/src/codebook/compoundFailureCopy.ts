@@ -95,6 +95,13 @@ const messages = defineMessages({
     description:
       'Refusal shown when the researcher added the first attribute asked of the participant themselves at the same moment as a collaborator, so the protocol already held the part of the codebook this change would have created.',
   },
+  interviewSectionCreatedElsewhere: {
+    id: 'protocolBuilder.compoundFailure.interviewSectionCreatedElsewhere',
+    defaultMessage:
+      'Somebody else has just added the first dynamic attribute of the interview, so nothing was saved. Try again to add yours to theirs.',
+    description:
+      'Refusal shown when the researcher added the first dynamic attribute of the interview at the same moment as a collaborator, so the protocol already contained the part of the codebook that this change would have created. A dynamic attribute is a value that the codebook defines from other values; one of the interview is about the whole interview.',
+  },
   protocolGone: {
     id: 'protocolBuilder.compoundFailure.protocolGone',
     defaultMessage:
@@ -178,6 +185,8 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
       return createMessageError(messages.sectionGone);
     case 'sectionCreatedElsewhere':
       return createMessageError(messages.sectionCreatedElsewhere);
+    case 'interviewSectionCreatedElsewhere':
+      return createMessageError(messages.interviewSectionCreatedElsewhere);
     case 'subjectGone':
       return createMessageError(messages.subjectGone);
     case 'protocolGone':

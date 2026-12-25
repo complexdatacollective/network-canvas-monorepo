@@ -16,7 +16,7 @@ import { fixtureStageId } from './protocolFixture.ts';
 /**
  * What the stories of the researcher's text editor share: an Information
  * stage's page, and a page that shows the participant's name and contains a
- * logic block about whether the participant gave their name.
+ * conditional section about whether the participant gave their name.
  */
 
 export const INFORMATION_STAGE = fixtureStageId('information-1');
@@ -39,6 +39,11 @@ const EGO_NAME = '63dd79a3-4154-52ad-b515-fb3cc8d24811';
 
 const NAME_GIVEN = testId('story/condition/name-given');
 
+const TODAY = testId('story/function/today');
+
+/** The name that the stage's use of Today's date has in the text. */
+export const TODAY_VALUE = dynamicValueNameFor({ kind: 'function', id: TODAY });
+
 /** The name that the participant's name has in the text. */
 export const EGO_NAME_VALUE = dynamicValueNameFor({
   kind: 'attribute',
@@ -51,24 +56,25 @@ const NAME_GIVEN_NAME = dynamicValueNameFor({
   conditionId: NAME_GIVEN,
 });
 
-/** The content of the logic block that is shown when its rules are met. */
+/** The content of the section that is shown when its rules are met. */
 export const SHOWN_WHEN_MET = 'Thank you for telling us your name.';
 
 /** The page's text, as it is stored. */
 export const pageText = [
   '# Welcome',
   '',
-  `Your name is {${EGO_NAME_VALUE}}. Today is {now}.`,
+  `Your name is {${EGO_NAME_VALUE}}. Today is {${TODAY_VALUE}}.`,
   '',
   `{${NAME_GIVEN_NAME}, select, true {${SHOWN_WHEN_MET}} other {Please tell us your name.}}`,
 ].join('\n');
 
-/** The Information stage with the page above, and its condition. */
+/** The Information stage with the page above, its condition and its function. */
 export const seedPageWithLogic = (host: InMemoryHost) => {
   const page = sectionId({ kind: 'stage', stageId: INFORMATION_STAGE });
   host.store.applyAsCollaborator(page, {
     ...host.store.read(page).document,
     content: { 'en-US': pageText },
+    functions: { [TODAY]: { function: 'today' } },
     conditions: {
       [NAME_GIVEN]: {
         rules: [
@@ -84,29 +90,23 @@ export const seedPageWithLogic = (host: InMemoryHost) => {
 };
 
 /**
- * Selects the page's logic block with a click on its heading, as a
- * researcher does: its tab, with its settings button, shows while it is
- * selected. Resolves to the block.
+ * Selects the page's conditional section with a click on its first caption,
+ * as a researcher does: its settings show while it is selected. Resolves to
+ * the section.
  */
-export const selectLogicBlock = async (
+export const selectConditionalSection = async (
   canvasElement: HTMLElement,
 ): Promise<HTMLElement> => {
-  const heading = await waitFor(() => {
-    const found = canvasElement.querySelector('[data-logic-block-heading]');
-    if (found === null) throw new Error('No logic block');
+  const caption = await waitFor(() => {
+    const found = canvasElement.querySelector(
+      '[data-conditional-section-heading]',
+    );
+    if (found === null) throw new Error('No conditional section');
     return found;
   });
-  // On its start, past its icon: the middle of the heading may be the
-  // attribute's pill, which is a control of its own.
-  const { left, right, top, height } = heading.getBoundingClientRect();
-  const rtl = getComputedStyle(heading).direction === 'rtl';
-  await userEvent.pointer({
-    keys: '[MouseLeft]',
-    target: heading,
-    coords: { clientX: rtl ? right - 4 : left + 4, clientY: top + height / 2 },
-  });
-  const block = heading.closest<HTMLElement>('[data-logic-block-view]');
-  if (block === null) throw new Error('No logic block');
+  await userEvent.click(caption.querySelector('[lang]') ?? caption);
+  const block = caption.closest<HTMLElement>('[data-conditional-section-view]');
+  if (block === null) throw new Error('No conditional section');
   await waitFor(() => expect(block).toHaveAttribute('data-selected'));
   return block;
 };

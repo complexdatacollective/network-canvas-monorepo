@@ -16,7 +16,7 @@ export const formDocumentMessages = defineMessages({
   description: {
     id: 'protocolBuilder.formDocument.description',
     defaultMessage:
-      'Add fields, text, and even images or video to create your form. Use logic blocks to conditionally show or hide different content.',
+      'Add fields, text, and even images or video to create your form. Use conditional sections to show content only in some cases.',
     description: 'Description of the form section of a stage editor.',
   },
   nameGeneratorDescription: {
@@ -89,15 +89,15 @@ export const formDocumentMessages = defineMessages({
   },
   fieldButton: {
     id: 'protocolBuilder.formDocument.fieldButton',
-    defaultMessage: 'Form Field',
+    defaultMessage: 'Form field',
     description:
       'Item of the form editor’s Insert menu that adds a field: one question that the participant answers, saved to an attribute.',
   },
   fieldButtonDescription: {
     id: 'protocolBuilder.formDocument.fieldButtonDescription',
-    defaultMessage: 'Assign a value to an attribute via a form field.',
+    defaultMessage: 'Ask a question and save the answer to an attribute.',
     description:
-      'What “Form Field” does, under its name in the form editor’s Insert menu.',
+      'What “Form field” does, under its name in the form editor’s Insert menu.',
   },
   chooseAttribute: {
     id: 'protocolBuilder.formDocument.chooseAttribute',

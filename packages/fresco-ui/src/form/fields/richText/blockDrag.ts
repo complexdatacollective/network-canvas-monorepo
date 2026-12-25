@@ -140,7 +140,7 @@ export const blockDragPlugin = () =>
             }),
           ]);
         }
-        // The empty line of a branch that shows nothing goes as a block is
+        // The empty line of a case that shows nothing goes as a block is
         // dropped there (`moveBlockTo`).
         const $to = state.doc.resolve(to);
         const replaced =

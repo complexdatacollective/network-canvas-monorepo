@@ -15,22 +15,11 @@ import {
   ncUUIDProperty,
 } from '@codaco/shared-consts';
 
-import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
-import type { ExportOptions } from '../options';
-import { runRecordedExport } from './exportHarness';
+import { csvFile, fileFor, runRecordedExport } from './exportHarness';
 import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
-
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
 
 const codebook: Codebook = {
   ego: {
@@ -146,21 +135,6 @@ const interview = (metadata: ValueMetadata): InterviewExportInput => ({
   },
 });
 
-const fileEnding = (files: Map<string, string>, ending: string) => {
-  const found = [...files].find(([name]) => name.endsWith(ending));
-  if (!found) throw new Error(`No ${ending} file was written`);
-  return found[1];
-};
-
-const csvRows = (csv: string) => {
-  const [headerRow = '', ...rows] = csv.split('\r\n').filter(Boolean);
-  const headers = parseCsvRecord(headerRow);
-  return rows.map((row) => {
-    const cells = parseCsvRecord(row);
-    return new Map(headers.map((header, index) => [header, cells[index]]));
-  });
-};
-
 const dataOf = (element: Element | undefined) =>
   new Map(
     Array.from(element?.getElementsByTagName('data') ?? []).map((datum) => [
@@ -194,17 +168,21 @@ describe.each([
   let graphml: Document;
 
   beforeAll(async () => {
-    const run = await runRecordedExport(options, [interview(metadata)], {
-      hash: 'protocol-1',
-      name: 'Secure protocol',
-      codebook,
-      layoutNodeTypes: {},
-      ...currentProtocolLanguages,
-    });
+    const run = await runRecordedExport(
+      exportOptions(false),
+      [interview(metadata)],
+      {
+        hash: 'protocol-1',
+        name: 'Secure protocol',
+        codebook,
+        layoutNodeTypes: {},
+        ...currentProtocolLanguages,
+      },
+    );
     files = run.files;
     failedExports = run.result.failedExports;
     graphml = new DOMParser().parseFromString(
-      fileEnding(files, '.graphml'),
+      fileFor(files, '.graphml'),
       MIME_TYPE.XML_APPLICATION,
     );
   });
@@ -214,7 +192,7 @@ describe.each([
   });
 
   it('writes the marker in place of each encrypted value in the node list', () => {
-    const rows = csvRows(fileEnding(files, 'Person.csv'));
+    const { rows } = csvFile(files, 'Person.csv');
 
     expect(rows.map((row) => row.get('name'))).toEqual([
       'ENCRYPTED',
@@ -246,12 +224,10 @@ describe.each([
   });
 
   it('still writes the values that are not encrypted', () => {
-    expect(csvRows(fileEnding(files, '_ego.csv'))[0]?.get('note')).toBe(
+    expect(csvFile(files, '_ego.csv').rows[0]?.get('note')).toBe(
       'visible to the researcher',
     );
-    expect(csvRows(fileEnding(files, 'Knows.csv'))[0]?.get('since')).toBe(
-      '2019',
-    );
+    expect(csvFile(files, 'Knows.csv').rows[0]?.get('since')).toBe('2019');
   });
 
   it('writes no ciphertext or metadata to any file', () => {
@@ -412,17 +388,21 @@ describe('an export of values whose storage, not the codebook, says they are enc
   let graphml: Document;
 
   beforeAll(async () => {
-    const run = await runRecordedExport(options, [recordedInterview], {
-      hash: 'protocol-1',
-      name: 'Secure protocol',
-      codebook: recordedCodebook,
-      layoutNodeTypes: {},
-      ...currentProtocolLanguages,
-    });
+    const run = await runRecordedExport(
+      exportOptions(false),
+      [recordedInterview],
+      {
+        hash: 'protocol-1',
+        name: 'Secure protocol',
+        codebook: recordedCodebook,
+        layoutNodeTypes: {},
+        ...currentProtocolLanguages,
+      },
+    );
     files = run.files;
     failedExports = run.result.failedExports;
     graphml = new DOMParser().parseFromString(
-      fileEnding(files, '.graphml'),
+      fileFor(files, '.graphml'),
       MIME_TYPE.XML_APPLICATION,
     );
   });
@@ -459,7 +439,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
   });
 
   it('writes the marker for every value an entity records as encrypted, in every CSV file', () => {
-    const [person] = csvRows(fileEnding(files, 'Person.csv'));
+    const [person] = csvFile(files, 'Person.csv').rows;
 
     expect(
       ['name', 'age', 'pets_cat', 'pets_dog', 'roster-note'].map((column) =>
@@ -467,12 +447,8 @@ describe('an export of values whose storage, not the codebook, says they are enc
       ),
     ).toEqual(Array.from({ length: 5 }, () => 'ENCRYPTED'));
     expect(person?.get('city')).toBe('Lisbon');
-    expect(csvRows(fileEnding(files, 'Knows.csv'))[0]?.get('since')).toBe(
-      'ENCRYPTED',
-    );
-    expect(csvRows(fileEnding(files, '_ego.csv'))[0]?.get('note')).toBe(
-      'ENCRYPTED',
-    );
+    expect(csvFile(files, 'Knows.csv').rows[0]?.get('since')).toBe('ENCRYPTED');
+    expect(csvFile(files, '_ego.csv').rows[0]?.get('note')).toBe('ENCRYPTED');
   });
 
   it('writes the marker for every value an entity records as encrypted, in the GraphML file, under keys that hold text', () => {
@@ -499,7 +475,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
   });
 
   it('writes the marker for an encrypted variable’s ciphertext that has lost its record', () => {
-    expect(csvRows(fileEnding(files, 'Contact.csv'))[0]?.get('name')).toBe(
+    expect(csvFile(files, 'Contact.csv').rows[0]?.get('name')).toBe(
       'ENCRYPTED',
     );
     const contact = namedDataOf(graphmlNode('contact-1'));
@@ -508,7 +484,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
   });
 
   it('writes a value of an encrypted variable that was stored in the clear as it is stored, as the interview shows it', () => {
-    expect(csvRows(fileEnding(files, 'Contact.csv'))[1]?.get('name')).toBe(
+    expect(csvFile(files, 'Contact.csv').rows[1]?.get('name')).toBe(
       'Ana from the roster',
     );
     const contact = namedDataOf(graphmlNode('contact-2'));
@@ -517,7 +493,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
   });
 
   it('writes a plaintext value as it is stored, though the entity still records an earlier encrypted one', () => {
-    const row = csvRows(fileEnding(files, 'Contact.csv'))[2];
+    const row = csvFile(files, 'Contact.csv').rows[2];
     expect([row?.get('name'), row?.get('roster-note')]).toEqual([
       'Bea',
       'met at work',

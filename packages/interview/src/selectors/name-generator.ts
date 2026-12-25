@@ -11,10 +11,10 @@ import { getNodeVariables } from './interface';
 import {
   getCurrentStage,
   getNetworkEdges,
-  getNetworkEgo,
   getNetworkNodesForType,
   getPromptId,
   getSingleStageNodeType,
+  getStageRuleReads,
 } from './session';
 import { notInSet } from './utils';
 
@@ -93,13 +93,14 @@ export const getPanelNodes = (
     getNetworkNodesForType,
     getPromptId,
     getNetworkEdges,
-    getNetworkEgo,
-    (nodesOfType, promptId, networkEdges, networkEgo) => {
+    getStageRuleReads,
+    (nodesOfType, promptId, networkEdges, reads) => {
       if (panelConfig.dataSource === 'existing') {
         return networkPanelNodes(
-          { nodes: nodesOfType, edges: networkEdges, ego: networkEgo },
+          { nodes: nodesOfType, edges: networkEdges },
           promptId,
           panelConfig.filter,
+          reads,
         );
       }
 

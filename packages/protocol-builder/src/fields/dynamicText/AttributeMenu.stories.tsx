@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { WordingRow } from '../../form/WordingRow.tsx';
 import { nameGeneratorWordingMessages } from '../../sections/name-generator-wording/nameGeneratorWording.tsx';
@@ -13,6 +16,7 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import { CodebookDefinitionSlotContext } from './codebookDefinitionSlot.ts';
 
 const meta = {
   title: 'Protocol Builder/Fields/Dynamic text/Attribute menu',
@@ -22,7 +26,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from Attribute in the Insert menu or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its dynamic attributes (a node’s label first), and the functions that read it; then, under Interview, the interview’s own attributes and the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
+          'The list of what a text can show, opened from Attribute in the Insert menu or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), the node’s label, its attributes, its dynamic attributes, and the functions that read it; then, under Interview, the dynamic attributes of the interview, the interview’s own attributes and the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
       },
     },
   },
@@ -50,21 +54,17 @@ export const FromTheToolbar: Story = {
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
-    await expect(menu.getByText('Participant')).toBeVisible();
+    await expect(menu.getByText('Ego')).toBeVisible();
     await expect(menu.getByText('Interview')).toBeVisible();
     await expect(
       menu.getByRole('option', { name: /Today’s date/ }),
-    ).toBeVisible();
-    // The participant has no dynamic attributes yet, but one can be made.
-    await expect(
-      menu.getByRole('option', { name: /Create dynamic attribute/ }),
     ).toBeVisible();
 
     // The highlight stays on a row while the pointer is over a heading.
     const initials = menu.getByRole('option', { name: /^Initials/ });
     await userEvent.hover(initials);
     await waitFor(() => expect(initials).toHaveAttribute('data-highlighted'));
-    await userEvent.hover(menu.getByText('Participant'));
+    await userEvent.hover(menu.getByText('Ego'));
     await awaitPassiveEffects();
     await expect(initials).toHaveAttribute('data-highlighted');
 
@@ -83,7 +83,7 @@ export const FromTheToolbar: Story = {
  * that Network Canvas supplies where the notice is shown; the notice must
  * show the minimum number of nodes, which is marked until it does. Whether
  * a person is the participant, or another contextual attribute with cases,
- * is listed but chosen through Logic.
+ * is listed but chosen through conditional text.
  */
 export const BuiltInWording: Story = {
   args: {
@@ -172,7 +172,7 @@ export const AFunctionWithParameters: Story = {
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
     await userEvent.click(
-      menu.getByRole('option', { name: /^Initials \(attribute\)/ }),
+      menu.getByRole('option', { name: /^Initials \(text\)/ }),
     );
 
     // In the text at once, with the keyboard in its attribute.
@@ -221,7 +221,7 @@ export const AnIncompleteFunctionIsTakenBack: Story = {
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
     await userEvent.click(
-      menu.getByRole('option', { name: /^Initials \(attribute\)/ }),
+      menu.getByRole('option', { name: /^Initials \(text\)/ }),
     );
     await body.findByRole('listbox', { name: 'Choose a value' });
     // The menu is drawn before it takes the keyboard: an Escape sent sooner
@@ -247,18 +247,42 @@ export const AnIncompleteFunctionIsTakenBack: Story = {
     );
     await expect(
       await canvas.findByText(
-        'Initials was removed, because it needs an attribute.',
+        'Initials was removed, because it needs a value.',
       ),
     ).toBeInTheDocument();
   },
 };
 
+const CREATED = testId('story/dynamic-attribute/created');
+
 /**
- * Each entity’s dynamic attributes end with a row that creates one on its
- * type. The row opens the dialog that creates it, and the new dynamic
- * attribute is put in once it exists.
+ * The page's text with a stand-in for the editor that creates a dynamic
+ * attribute: it says whose the new one is, and creates it at once.
+ */
+function CreatingDynamicAttributes() {
+  const [owner, setOwner] = useState<string>();
+  return (
+    <CodebookDefinitionSlotContext
+      value={{
+        createDynamicAttribute: ({ entity }, onCreated) => {
+          setOwner(entity);
+          onCreated(CREATED);
+        },
+      }}
+    >
+      {pageContentField}
+      <output data-testid="created-for">{owner}</output>
+    </CodebookDefinitionSlotContext>
+  );
+}
+
+/**
+ * Where the editor of dynamic attributes is available, the dynamic attributes
+ * of each entity and of the interview end with a row that creates one there.
+ * The new dynamic attribute is put in the text once it exists.
  */
 export const CreateADynamicAttribute: Story = {
+  args: { children: <CreatingDynamicAttributes /> },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
@@ -270,30 +294,30 @@ export const CreateADynamicAttribute: Story = {
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
-    const create = menu.getByRole('option', {
+    const [forParticipant, forInterview] = menu.getAllByRole('option', {
       name: /Create dynamic attribute/,
     });
-    await expect(create).toHaveAccessibleDescription(
-      'The new dynamic attribute is added to the participant.',
+    if (forParticipant === undefined || forInterview === undefined) {
+      throw new Error('A row that creates a dynamic attribute is missing.');
+    }
+    await expect(forParticipant).toHaveAccessibleDescription(
+      'The new dynamic attribute is added to the ego.',
     );
-    await userEvent.click(create);
-
-    const dialog = within(
-      await body.findByRole('dialog', { name: 'Create a dynamic attribute' }),
+    await expect(forInterview).toHaveAccessibleDescription(
+      'The new dynamic attribute is added to the interview.',
     );
-    await userEvent.type(
-      dialog.getByRole('textbox', { name: 'Name' }),
-      'Nickname',
+    await userEvent.click(forInterview);
+    await expect(canvas.getByTestId('created-for')).toHaveTextContent(
+      'interview',
     );
-    await userEvent.click(dialog.getByRole('textbox', { name: 'Value' }));
-    await userEvent.keyboard('Pal');
-    await userEvent.click(
-      dialog.getByRole('button', { name: 'Create and insert' }),
-    );
-    await waitFor(async () => {
-      await expect(
-        editor.querySelector('[data-inline-value^="ego_dynamic_"]'),
-      ).not.toBeNull();
+    const name = dynamicValueNameFor({
+      kind: 'interviewDynamicAttribute',
+      id: CREATED,
     });
+    await waitFor(() =>
+      expect(
+        editor.querySelector(`[data-inline-value="${name}"]`),
+      ).not.toBeNull(),
+    );
   },
 };

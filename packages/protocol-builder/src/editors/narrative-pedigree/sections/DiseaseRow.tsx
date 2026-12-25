@@ -27,7 +27,7 @@ import type {
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import {
   diseaseRowIssue,
@@ -109,7 +109,7 @@ const siblingVariables = (
  * form store of its own, but the stage editor context is deliberately not
  * re-provided, so everything in the dialog can still see the stage around it.
  */
-export function useDiseaseSubject(): CodebookSubject | null {
+export function useDiseaseSubject(): AttributeSubject | null {
   const protocolContext = useProtocolContext();
   const sourceStageId = useStageValue(SOURCE_FIELD);
   return useMemo(() => {

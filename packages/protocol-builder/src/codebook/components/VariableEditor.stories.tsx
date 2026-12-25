@@ -355,7 +355,7 @@ function VariableEditorDemo({
             <VariableEditor
               {...common}
               mode="update"
-              layouts={undefined}
+              codebook={{}}
               variableId={held.variableId}
               initialDraft={held.draft}
             />

@@ -34,7 +34,15 @@ import {
   repairEmptyObjects,
 } from '../redcap/networkFile';
 import { buildPlan } from '../redcap/perTypeInstruments';
-import { type RebuiltNetwork, rowsToNetwork } from '../redcap/rowsToNetwork';
+import { rowsToNetwork } from '../redcap/rowsToNetwork';
+import { supplementFromFile } from './supplementFromFile';
+import {
+  interviewDateWithheld,
+  mayLackEncryptedAnswers,
+  withoutEncryptedAnswers,
+  withoutTodaysDate,
+  withoutWithheldAttributes,
+} from './withheldAttributes';
 
 type Ctx = {
   pid: number;
@@ -127,78 +135,6 @@ async function ajax<T>(action: string, payload: unknown): Promise<T> {
   return res;
 }
 
-/** `items` in the order of `ref`; items that `ref` does not contain go last. */
-function order<T extends { _uid: string }>(
-  items: T[],
-  ref: readonly { _uid: string }[],
-): T[] {
-  const pos = new Map(ref.map((r, i) => [r._uid, i]));
-  return items
-    .map((x, i) => ({ x, k: pos.get(x._uid) ?? ref.length + i }))
-    .toSorted((a, b) => a.k - b.k)
-    .map(({ x }) => x);
-}
-
-/**
- * The "fields" source with the network file at hand: the fields stay the
- * authority for every codebook variable and for which nodes and edges exist;
- * the file adds what REDCap fields do not hold: attributes that are not in the
- * codebook (data from external rosters), and the order of nodes and edges
- * across types (the exporter numbers nodes in network order).
- */
-function supplementFromFile(
-  rebuilt: RebuiltNetwork,
-  file: InterviewExportInput['network'],
-  plan: ReturnType<typeof buildPlan>,
-): RebuiltNetwork {
-  const declared = new Map<string, Set<string>>();
-  for (const e of plan.entities)
-    declared.set(
-      e.typeId ?? 'ego',
-      new Set(e.variables.map((v) => v.variableId)),
-    );
-  const extra = <E extends { attributes: Record<string, unknown> }>(
-    e: E,
-    from: { attributes: unknown } | undefined,
-    type: string,
-  ): E => {
-    if (
-      !from ||
-      typeof from.attributes !== 'object' ||
-      from.attributes === null
-    )
-      return e;
-    const known = declared.get(type) ?? new Set<string>();
-    // In the file's order (GraphML writes <data> in attribute order): codebook
-    // variables take the fields' value, other attributes the file's.
-    const attributes: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(from.attributes)) {
-      if (!known.has(k)) attributes[k] = v;
-      else if (k in e.attributes) attributes[k] = e.attributes[k];
-    }
-    for (const [k, v] of Object.entries(e.attributes))
-      if (!(k in attributes)) attributes[k] = v;
-    return { ...e, attributes };
-  };
-  const fileNodes = new Map(file.nodes.map((n) => [n._uid, n]));
-  const fileEdges = new Map(file.edges.map((n) => [n._uid, n]));
-  return {
-    ego: extra(
-      rebuilt.ego,
-      file.ego?._uid === rebuilt.ego._uid ? file.ego : undefined,
-      'ego',
-    ),
-    nodes: order(
-      rebuilt.nodes.map((n) => extra(n, fileNodes.get(n._uid), n.type)),
-      file.nodes,
-    ),
-    edges: order(
-      rebuilt.edges.map((n) => extra(n, fileEdges.get(n._uid), n.type)),
-      file.edges,
-    ),
-  };
-}
-
 function blankSentinel(
   files: Record<string, Uint8Array>,
 ): Record<string, string> {
@@ -214,7 +150,10 @@ type ExportVersion = {
   hash: string;
   plan: ReturnType<typeof buildPlan>;
   input: ProtocolExportInput;
-  /** Variables left out because REDCap withholds their fields from this user. */
+  /**
+   * The attributes left out because REDCap withholds their fields from this
+   * user, and the dynamic attributes that read them.
+   */
   withheld: string[];
   /** The protocol is in the current schema, so the interview's hash is the same as this one. */
   hashesMatch: boolean;
@@ -226,34 +165,16 @@ async function exportVersion(
 ): Promise<ExportVersion> {
   const { protocol, names } = await preparePayload(payload);
   const plan = buildPlan(protocol, { hostInstrument: ctx.host, names });
-  // Variables whose fields REDCap withholds from this user leave the codebook,
-  // so their columns are left out, as REDCap's own export leaves them out.
-  const removed = new Set(ctx.removedFields);
-  const withheld: string[] = [];
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a validated protocol's codebook is the exporter's codebook; the two types are declared separately
-  const codebook = structuredClone(
+  const { codebook, withheld } = withoutWithheldAttributes(
     protocol.codebook,
-  ) as unknown as ProtocolExportInput['codebook'];
-  for (const e of plan.entities) {
-    const defs =
-      e.entity === 'ego'
-        ? codebook.ego?.variables
-        : (
-            codebook[e.entity] as
-              | Record<string, { variables?: Record<string, unknown> }>
-              | undefined
-          )?.[e.typeId!]?.variables;
-    for (const v of e.variables) {
-      const fields =
-        v.redcapType === 'checkbox'
-          ? [v.field]
-          : [v.field, v.fieldY].filter(Boolean);
-      if (fields.some((f) => removed.has(f!)) && defs) {
-        delete (defs as Record<string, unknown>)[v.variableId];
-        withheld.push(`${e.typeName}.${v.variableName}`);
-      }
-    }
-  }
+    plan.entities,
+    {
+      removedFields: ctx.removedFields,
+      withheldInstruments: ctx.forms
+        .filter(({ right }) => right === '0')
+        .map(({ form }) => form),
+    },
+  );
   const hash = hashProtocol(protocol);
   const source: unknown = JSON.parse(payload.protocol);
   const schemaVersion =
@@ -360,7 +281,10 @@ async function run(
   }
   const warnings: string[] = [];
   const sessions: InterviewExportInput[] = [];
+  // A start date is missing, so its columns are written blank.
   let datesWithheld = false;
+  let todayWithheld = false;
+  let encryptedAnswersMissing = false;
   for (const [key, rows] of byRecord) {
     const base = rows.find((r) => !r.redcap_repeat_instrument) ?? {};
     const record = base[ctx.recordIdField] ?? key;
@@ -388,6 +312,11 @@ async function run(
     } else {
       const rebuilt = rowsToNetwork(plan, rows, record);
       warnings.push(...rebuilt.warnings);
+      if (
+        !stored &&
+        mayLackEncryptedAnswers(rebuilt.network, version.input.codebook)
+      )
+        encryptedAnswersMissing = true;
       // With full rights, the network file supplies what fields cannot hold.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- rowsToNetwork builds the network that the exporter reads; RebuiltNetwork declares only the parts that it sets
       network = (stored
@@ -395,6 +324,7 @@ async function run(
             rebuilt.network,
             repairEmptyObjects(stored.session.network),
             plan,
+            version.input.codebook,
           )
         : rebuilt.network) as unknown as InterviewExportInput['network'];
     }
@@ -408,6 +338,15 @@ async function run(
       base.nc_started_iso;
     const finished = (file?.session.finishTime ?? null) || base.nc_finished_iso;
     if (!started) datesWithheld = true;
+    if (
+      interviewDateWithheld({
+        started,
+        finished,
+        status: base.nc_status,
+        removedFields: ctx.removedFields,
+      })
+    )
+      todayWithheld = true;
     const outcome = base.nc_outcome || file?.finish?.outcome || null;
     sessions.push({
       id: base.nc_session_id || file?.session.id || `redcap-${ctx.pid}-${key}`,
@@ -424,6 +363,28 @@ async function run(
     warnings.push(
       'the protocol is in an earlier schema version, so the version of the protocol that each interview used cannot be identified: the interviews are exported with the current version',
     );
+
+  if (encryptedAnswersMissing) {
+    const blank = new Set<string>();
+    for (const [hash, input] of Object.entries(protocols)) {
+      const without = withoutEncryptedAnswers(input.codebook);
+      protocols[hash] = { ...input, codebook: without.codebook };
+      for (const name of without.withheld) withheld.add(name);
+      for (const name of without.blank) blank.add(name);
+    }
+    warnings.push(
+      `Encrypted answers are not stored in the record fields. The dynamic attributes that read them are left out, and these attributes are blank for each node whose answer is encrypted: ${[...blank].join(', ')}.`,
+    );
+  }
+
+  // The date of an interview is what Today's date is in its export.
+  if (todayWithheld) {
+    for (const [hash, input] of Object.entries(protocols)) {
+      const without = withoutTodaysDate(input.codebook);
+      protocols[hash] = { ...input, codebook: without.codebook };
+      for (const name of without.withheld) withheld.add(name);
+    }
+  }
 
   const exported = await runPipelineWithData({
     data: { sessions, protocols },
@@ -517,7 +478,7 @@ function main() {
         },
         `As in REDCap's own Data Exports, ${ctx.removedFields.length} fields are left out for you: `,
         h('code', {}, ctx.removedFields.join(', ')),
-        '. The variables in these fields are left out of the files. Node and edge IDs that are left out are replaced by IDs made from the instance numbers.',
+        '. The attributes in these fields are left out of the files, and so are the dynamic attributes that read them. Node and edge IDs that are left out are replaced by IDs made from the instance numbers.',
         ctx.hashRecordId ? ' Record IDs are replaced by hashed values.' : '',
       ),
     );
@@ -563,7 +524,7 @@ function main() {
         h(
           'label',
           { class: 'form-check-label', for: 'nc-supplement' },
-          'Add what REDCap fields do not contain from the network file: data from external sources such as rosters, and the order of the nodes.',
+          'Add what REDCap fields do not contain from the network file: data from external sources such as rosters, encrypted answers (exported as ENCRYPTED), and the order of the nodes.',
         ),
       ),
     ),
@@ -732,7 +693,7 @@ function main() {
           ),
         ),
         res.withheld.length
-          ? h('p', {}, `Variables left out: ${res.withheld.join(', ')}.`)
+          ? h('p', {}, `Attributes left out: ${res.withheld.join(', ')}.`)
           : '',
         res.warnings.length || res.failed.length
           ? h(

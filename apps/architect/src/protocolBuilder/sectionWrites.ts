@@ -33,6 +33,7 @@ import {
   createProtocolObjectId,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
+  InterviewDefinitionSchema,
   createVariableId,
   isFinishSessionStage,
   LayoutDefinitionSchema,
@@ -48,6 +49,7 @@ import {
   createEdgeAsync,
   createTypeAsync,
   deleteLayout,
+  setInterview,
   setLayout,
   updateTypeAsync,
 } from '~/ducks/modules/protocol/codebook';
@@ -84,6 +86,7 @@ export type CreatableSectionKind =
   | 'codebookNode'
   | 'codebookEdge'
   | 'codebookEgo'
+  | 'codebookInterview'
   | 'codebookLayout';
 
 function refuseParse(
@@ -95,6 +98,19 @@ function refuseParse(
     status: 'refused',
     issues: toSectionIssues(schema, document, error.issues),
   };
+}
+
+/** What a section's schema makes of a document, or why it refuses it. */
+function parseSection<T>(
+  schema: z.ZodType<T>,
+  document: unknown,
+):
+  | Readonly<{ status: 'parsed'; data: T }>
+  | (SectionWrite & { status: 'refused' }) {
+  const parsed = schema.safeParse(document);
+  return parsed.success
+    ? { status: 'parsed', data: parsed.data }
+    : refuseParse(schema, document, parsed.error);
 }
 
 function refuse(
@@ -199,48 +215,32 @@ export function stageCodebook(sections: readonly StageCodebookSection[]):
     const document = Redacted.value(redacted);
     const ref = parseSectionId(id);
     if (ref.kind === 'codebookNode') {
-      const parsed = NodeDefinitionSchema.safeParse(document);
-      if (!parsed.success) {
-        return {
-          ...refuseParse(NodeDefinitionSchema, document, parsed.error),
-          sectionId: id,
-        };
-      }
+      const parsed = parseSection(NodeDefinitionSchema, document);
+      if (parsed.status === 'refused') return { ...parsed, sectionId: id };
       codebook.push({
         entity: 'node',
         type: ref.typeId,
         definition: parsed.data,
       });
     } else if (ref.kind === 'codebookEdge') {
-      const parsed = EdgeDefinitionSchema.safeParse(document);
-      if (!parsed.success) {
-        return {
-          ...refuseParse(EdgeDefinitionSchema, document, parsed.error),
-          sectionId: id,
-        };
-      }
+      const parsed = parseSection(EdgeDefinitionSchema, document);
+      if (parsed.status === 'refused') return { ...parsed, sectionId: id };
       codebook.push({
         entity: 'edge',
         type: ref.typeId,
         definition: parsed.data,
       });
     } else if (ref.kind === 'codebookEgo') {
-      const parsed = EgoDefinitionSchema.safeParse(document);
-      if (!parsed.success) {
-        return {
-          ...refuseParse(EgoDefinitionSchema, document, parsed.error),
-          sectionId: id,
-        };
-      }
+      const parsed = parseSection(EgoDefinitionSchema, document);
+      if (parsed.status === 'refused') return { ...parsed, sectionId: id };
       codebook.push({ entity: 'ego', definition: parsed.data });
+    } else if (ref.kind === 'codebookInterview') {
+      const parsed = parseSection(InterviewDefinitionSchema, document);
+      if (parsed.status === 'refused') return { ...parsed, sectionId: id };
+      codebook.push({ entity: 'interview', definition: parsed.data });
     } else if (ref.kind === 'codebookLayout') {
-      const parsed = LayoutDefinitionSchema.safeParse(document);
-      if (!parsed.success) {
-        return {
-          ...refuseParse(LayoutDefinitionSchema, document, parsed.error),
-          sectionId: id,
-        };
-      }
+      const parsed = parseSection(LayoutDefinitionSchema, document);
+      if (parsed.status === 'refused') return { ...parsed, sectionId: id };
       codebook.push({
         entity: 'layout',
         layoutId: ref.layoutId,
@@ -428,27 +428,29 @@ export function submitSection(
     case 'stage':
       return submitStage(store, ref.stageId, document, interfaceText, codebook);
     case 'codebookNode': {
-      const parsed = NodeDefinitionSchema.safeParse(document);
-      if (!parsed.success)
-        return refuseParse(NodeDefinitionSchema, document, parsed.error);
+      const parsed = parseSection(NodeDefinitionSchema, document);
+      if (parsed.status === 'refused') return parsed;
       return writeEntityDefinition(store, 'node', ref.typeId, parsed.data);
     }
     case 'codebookEdge': {
-      const parsed = EdgeDefinitionSchema.safeParse(document);
-      if (!parsed.success)
-        return refuseParse(EdgeDefinitionSchema, document, parsed.error);
+      const parsed = parseSection(EdgeDefinitionSchema, document);
+      if (parsed.status === 'refused') return parsed;
       return writeEntityDefinition(store, 'edge', ref.typeId, parsed.data);
     }
     case 'codebookEgo': {
-      const parsed = EgoDefinitionSchema.safeParse(document);
-      if (!parsed.success)
-        return refuseParse(EgoDefinitionSchema, document, parsed.error);
+      const parsed = parseSection(EgoDefinitionSchema, document);
+      if (parsed.status === 'refused') return parsed;
       return writeEntityDefinition(store, 'ego', EGO_TYPE, parsed.data);
     }
+    case 'codebookInterview': {
+      const parsed = parseSection(InterviewDefinitionSchema, document);
+      if (parsed.status === 'refused') return parsed;
+      store.dispatch(setInterview({ definition: parsed.data }));
+      return { status: 'written' };
+    }
     case 'codebookLayout': {
-      const parsed = LayoutDefinitionSchema.safeParse(document);
-      if (!parsed.success)
-        return refuseParse(LayoutDefinitionSchema, document, parsed.error);
+      const parsed = parseSection(LayoutDefinitionSchema, document);
+      if (parsed.status === 'refused') return parsed;
       store.dispatch(
         setLayout({ layoutId: ref.layoutId, definition: parsed.data }),
       );
@@ -580,22 +582,20 @@ export async function createSection(
     return { status: 'created', sectionId: target };
   }
 
-  // The ego codebook is the one creatable singleton: a protocol whose
-  // researcher has given the participant no attributes yet has no such
-  // section, and adding the first one is what creates it.
-  if (kind === 'codebookEgo') {
+  // The sections of the participant and of the interview are singletons that
+  // can be created: a protocol whose participant has no attributes yet, or
+  // whose interview has no dynamic attributes, has no such section, and adding
+  // the first one is what creates it.
+  if (kind === 'codebookEgo' || kind === 'codebookInterview') {
     const target = sectionId({ kind });
-    if (getProtocol(store.getState())?.codebook.ego !== undefined) {
+    const entity = kind === 'codebookEgo' ? 'ego' : 'interview';
+    if (getProtocol(store.getState())?.codebook[entity] !== undefined) {
       return { status: 'exists', sectionId: target };
     }
-    const parsed = EgoDefinitionSchema.safeParse(document);
-    if (!parsed.success)
-      return {
-        ...refuseParse(EgoDefinitionSchema, document, parsed.error),
-        sectionId: target,
-      };
-    await writeEntityDefinition(store, 'ego', EGO_TYPE, parsed.data);
-    return { status: 'created', sectionId: target };
+    const written = await submitSection(store, { kind }, document);
+    return written.status === 'refused'
+      ? { ...written, sectionId: target }
+      : { status: 'created', sectionId: target };
   }
 
   // A layout's id is a variable id: layouts and attributes share one
@@ -603,12 +603,8 @@ export async function createSection(
   if (kind === 'codebookLayout') {
     const layoutId = createVariableId();
     const target = sectionId({ kind, layoutId });
-    const parsed = LayoutDefinitionSchema.safeParse(document);
-    if (!parsed.success)
-      return {
-        ...refuseParse(LayoutDefinitionSchema, document, parsed.error),
-        sectionId: target,
-      };
+    const parsed = parseSection(LayoutDefinitionSchema, document);
+    if (parsed.status === 'refused') return { ...parsed, sectionId: target };
     store.dispatch(setLayout({ layoutId, definition: parsed.data }));
     return { status: 'created', sectionId: target };
   }
@@ -617,12 +613,8 @@ export async function createSection(
   // with one this call would have taken — as the in-memory host's is.
   const target = sectionId({ kind, typeId: createEntityTypeId() });
   if (kind === 'codebookNode') {
-    const parsed = NodeDefinitionSchema.safeParse(document);
-    if (!parsed.success)
-      return {
-        ...refuseParse(NodeDefinitionSchema, document, parsed.error),
-        sectionId: target,
-      };
+    const parsed = parseSection(NodeDefinitionSchema, document);
+    if (parsed.status === 'refused') return { ...parsed, sectionId: target };
     const created = await store
       .dispatch(createTypeAsync({ entity: 'node', configuration: parsed.data }))
       .unwrap();
@@ -632,12 +624,8 @@ export async function createSection(
     };
   }
 
-  const parsed = EdgeDefinitionSchema.safeParse(document);
-  if (!parsed.success)
-    return {
-      ...refuseParse(EdgeDefinitionSchema, document, parsed.error),
-      sectionId: target,
-    };
+  const parsed = parseSection(EdgeDefinitionSchema, document);
+  if (parsed.status === 'refused') return { ...parsed, sectionId: target };
   const created = await store.dispatch(createEdgeAsync(parsed.data)).unwrap();
   return {
     status: 'created',

@@ -25,7 +25,7 @@ import VariablePickerField, {
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../../protocol-context.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -116,7 +116,7 @@ const CHOOSE_AN_ATTRIBUTE = createMessageError(messages.fieldRequired);
  * the researcher's own — so it falls back to the type id rather than to a noun
  * this section chose.
  */
-const useTypeName = (subject: CodebookSubject | undefined): string => {
+const useTypeName = (subject: AttributeSubject | undefined): string => {
   const protocolContext = useProtocolContext();
   if (subject === undefined || subject.entity === 'ego') return '';
   return (

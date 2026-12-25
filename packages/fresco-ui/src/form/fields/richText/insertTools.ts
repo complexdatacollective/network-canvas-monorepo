@@ -2,8 +2,8 @@ import type { JSONContent } from '@tiptap/core';
 import type { ReactNode, RefObject } from 'react';
 
 import type { PresentationalText } from '../../../PresentationalText';
+import type { RichTextConditionalSectionCase } from './conditionalSectionNode';
 import type { CaretAt } from './followCaret';
-import type { RichTextLogicBranch } from './logicBlockNode';
 import type { RichTextVersionPlace } from './versionsNode';
 
 /**
@@ -55,12 +55,12 @@ export type RichTextCommands = Readonly<{
     attrs: Readonly<{ fieldId: string; variable: string }>,
   ) => HTMLElement | null;
   /**
-   * Puts in a logic block, selected, at the caret, and gives back its frame.
-   * Null where none can go (`RichTextInsertState.canInsertLogicBlocks`).
+   * Puts in a conditional section, selected, at the caret, and gives back its frame.
+   * Null where none can go (`RichTextInsertState.canInsertConditionalSections`).
    */
-  insertLogicBlock: (
+  insertConditionalSection: (
     meta: unknown,
-    branches: readonly RichTextLogicBranch[],
+    cases: readonly RichTextConditionalSectionCase[],
   ) => HTMLElement | null;
   /**
    * Puts in a set of versions (`RichTextVersionsAttributes`), selected, at
@@ -70,9 +70,9 @@ export type RichTextCommands = Readonly<{
    * line, and with everything selected (Mod-a) that is the first line of
    * the text. With `wrapSelection`, what is selected, or the whole line when
    * nothing is, becomes the content of the first version instead, as one
-   * line (an empty line keeps the content given for that version). In
-   * `'settings'` mode the element's settings open at once
-   * (`RichTextVersionsOptions.onActivate`). Gives back the element as
+   * line (an empty line keeps the content given for that version). The
+   * element's settings open at once: `RichTextVersionsOptions.onActivate` is
+   * called as soon as the element is drawn. Gives back the element as
    * drawn, or null where none can go: the field holds no versions, cannot
    * be edited, or no versions are given, or a block is selected
    * (`RichTextInsertState.canInsertVersions` is false).
@@ -151,8 +151,8 @@ export type RichTextInsertAbility = Readonly<{
    * caret is in. Not with the caret in a list.
    */
   canInsertFieldBlocks: boolean;
-  /** Whether a logic block (`insertLogicBlock`) can go in at the caret now. */
-  canInsertLogicBlocks: boolean;
+  /** Whether a conditional section (`insertConditionalSection`) can go in at the caret now. */
+  canInsertConditionalSections: boolean;
   /** Whether a set of versions (`insertVersions`) can go in at the caret now. */
   canInsertVersions: boolean;
   /**
@@ -182,9 +182,19 @@ export type RichTextInsertState = Readonly<{
 }> &
   RichTextInsertAbility;
 
+/** The groups of the Insert menu, in the order in which it lists them. */
+export const INSERT_GROUPS = ['content', 'media', 'symbol'] as const;
+
 /** One thing that the toolbar's Insert menu can add to the text. */
 export type RichTextInsertItem = Readonly<{
   key: string;
+  /**
+   * The group of the menu that it is listed in: what the text says and asks
+   * (`content`), what is put between its paragraphs (`media`), or symbols.
+   * A line separates the groups, and each lists its items in the order in
+   * which they are given.
+   */
+  group: (typeof INSERT_GROUPS)[number];
   /**
    * Where it goes: among the words of the sentence, or on a line of its own
    * below the caret's (below the whole field, with the caret in a field's

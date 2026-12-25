@@ -49,6 +49,34 @@ describe('PrismaProtocolRepository', () => {
     expect(protocols['version-1']?.codebook).toEqual(emptyCodebook);
   });
 
+  // The export works out the dynamic attributes from them.
+  it('keeps the dynamic attributes of the codebook, those of the interview too', async () => {
+    const people = '00000000-0000-4000-8000-000000000011';
+    const born = '00000000-0000-4000-8000-000000000012';
+    const codebook = {
+      ...emptyCodebook,
+      ego: {
+        dynamicAttributes: {
+          [born]: {
+            name: 'born',
+            type: 'datetime',
+            value: { date: '2000-01-02' },
+          },
+        },
+      },
+      interview: {
+        dynamicAttributes: {
+          [people]: { name: 'people', type: 'number', value: { number: 3 } },
+        },
+      },
+    };
+    mockFindMany.mockResolvedValue([row(codebook)]);
+
+    const protocols = await Effect.runPromise(getProtocols);
+
+    expect(protocols['version-1']?.codebook).toEqual(codebook);
+  });
+
   // GraphML labels each node with its Label in the protocol's default
   // language.
   it("hands over a schema 9 protocol's languages", async () => {

@@ -85,7 +85,6 @@ function Menu({
     choices: environment.choices,
     entities: environment.entities,
     codebook: CODEBOOK,
-    readsDynamicAttributes: true,
   };
   const parameter = FUNCTION_DEFINITIONS[kind].parameters.find(
     (each) => each.key === parameterKey,
@@ -198,6 +197,28 @@ export const ChooseANodeType: Story = {
         `{"kind":"nodeType","type":"${PLACE}"}`,
       ),
     );
+  },
+};
+
+/**
+ * How many letters First letters keeps: a number that is typed is under the
+ * same heading as in the list for the value of a dynamic attribute.
+ */
+export const EnterAValue: Story = {
+  args: { kind: 'firstLetters', parameterKey: 'count' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open the menu' }),
+    );
+    const menu = within(
+      await body.findByRole('listbox', { name: 'Choose a value' }),
+    );
+    const entered = menu.getByRole('group', { name: 'Value that you enter' });
+    await expect(
+      within(entered).getByRole('option', { name: 'Number' }),
+    ).toBeInTheDocument();
   },
 };
 

@@ -63,7 +63,7 @@ const ruleSubjectMessages = defineMessages({
     id: 'protocolBuilder.ruleDescription.subjectAlterAttribute',
     defaultMessage: '{entity} where {attribute}',
     description:
-      'Subject of a sentence reading a rule back to a researcher, for a rule about a network member (an alter) rather than about the interview participant. entity is the codebook name of the node or edge type; attribute is the codebook name of the variable the rule asks about. A comparison follows.',
+      'Subject of a sentence reading a rule back to a researcher, for a rule about a node or an edge, or about the interview itself, rather than about the ego (the interview participant). entity is the codebook name of the node or edge type, or the word for the interview, as in “Interview where”; attribute is the codebook name of the variable the rule asks about. A comparison follows.',
   },
   egoAttribute: {
     id: 'protocolBuilder.ruleDescription.subjectEgoAttribute',
@@ -142,6 +142,26 @@ export const ruleSubjectMessage = (
     ? ruleSubjectMessages.egoAttribute
     : ruleSubjectMessages.alterAttribute;
 };
+
+/**
+ * What a rule about the ego and one about the interview are offered as, in the
+ * rule editors of stages (`RuleSetField.tsx`) and of cases (`CaseRules.tsx`).
+ */
+export const ownerTargetMessages = defineMessages({
+  ego: {
+    id: 'protocolBuilder.ruleSet.targetEgo',
+    defaultMessage: 'Ego - compare one of the attributes of the ego.',
+    description:
+      'Choice offered when a researcher starts a rule: the rule compares an attribute recorded for the ego, which is the term of social network analysis for the person being interviewed.',
+  },
+  interview: {
+    id: 'protocolBuilder.ruleSet.targetInterview',
+    defaultMessage:
+      'Interview - compare one of the dynamic attributes of the interview.',
+    description:
+      'Choice offered when a researcher starts a rule: the rule compares a dynamic attribute of the interview itself, which belongs to no node, edge or participant. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values.',
+  },
+});
 
 /**
  * What an unanswered control inside the rule editor says.

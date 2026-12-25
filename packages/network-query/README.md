@@ -4,14 +4,26 @@ utility for querying against a network
 
 ## Methods
 
-### `query(network, query)`
+### `createInterviewReads({ network, codebook, today })`
 
-Query a network, and return a boolean depending on whether the query matches.
+Returns what rules can read of an interview: its whole network, its codebook
+and today's date (`YYYY-MM-DD`). Create it again when any of the three
+changes. The other methods take `reads`, which is `{ interview, functions }`:
+this object, and the functions of the stage that contains the rules.
+
+### `getQuery(query)(reads)`
+
+Query an interview, and return a boolean depending on whether the query matches.
 
 A query can be comprised of multiple rules, joined by an operator.
 
-### `filter(network, query)`
+### `filter(query, reads)(network)`
 
 Filter a network by one or more queries, returning a network. Queries
 are joined by an operator which determines if the network is filtered
 cumulatively (AND) or if any query can match each entity (OR).
+
+### `filteredNetwork(network, query, reads)`
+
+The same, for a filter that may be absent: without one it returns `network`
+itself.

@@ -1,10 +1,10 @@
 import type { PluralCategory } from './pluralCounts.ts';
 
 /**
- * Logic: what chooses which one of several versions is shown. A logic block
- * and inline logic are the same kinds of logic; they differ only in what a
- * version is, which is `T`: a document for a logic block (`ContentLogic`),
- * part of a line for inline logic (`InlineLogic`).
+ * Logic: what chooses which one of several versions is shown. A conditional section
+ * and conditional text are the same kinds of logic; they differ only in what a
+ * version is, which is `T`: a document for a conditional section (`ContentLogic`),
+ * part of a line for conditional text (`ConditionalText`).
  *
  * The one choice between versions is `chooseVersion`; what logic reads is
  * `logicReads`; its versions, in the order they are written, are

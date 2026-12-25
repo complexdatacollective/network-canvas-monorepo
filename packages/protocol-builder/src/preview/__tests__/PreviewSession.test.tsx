@@ -15,6 +15,7 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
   getLastAvailableAuthoredStageIndex,
+  interviewDate,
   InterviewI18nProvider,
   ProtocolLocalizationProvider,
 } from '@codaco/interview';
@@ -721,6 +722,7 @@ describe('PreviewSession', () => {
         getLastAvailableAuthoredStageIndex(
           call.payload.protocol,
           call.payload.session.network,
+          interviewDate(),
         ),
       ).toBe(4);
       expect(call.initialStageOverrideIndex).toBeUndefined();
@@ -759,6 +761,7 @@ describe('PreviewSession', () => {
         getLastAvailableAuthoredStageIndex(
           call.payload.protocol,
           call.payload.session.network,
+          interviewDate(),
         ),
       ).toBe(0);
       expect(call.initialStageOverrideIndex).toBe(3);

@@ -7,19 +7,25 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   asEntityAttributeReference,
   type SkipLogic,
+  type StageSubject,
 } from '@codaco/protocol-validation';
-import { entityAttributesProperty } from '@codaco/shared-consts';
+import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
-import { testId, testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { createSoundSpy } from '../../sounds/__tests__/soundSpy';
 import { InteractionSoundsProvider } from '../../sounds/InteractionSounds';
 import { createWritesInFlightMiddleware } from '../../store/middleware/writesInFlight';
 import protocol from '../../store/modules/protocol';
-import session, { updateEgo, updatePrompt } from '../../store/modules/session';
+import session, {
+  deleteNode,
+  updateEgo,
+  updatePrompt,
+} from '../../store/modules/session';
 import ui from '../../store/modules/ui';
 import { WritesInFlightProvider } from '../../store/WritesInFlightContext';
 import useInterviewNavigation from '../useInterviewNavigation';
+import { renderHostedNavigation } from './renderHostedNavigation';
 
 const AGREES = testVariableId('agrees');
 
@@ -30,6 +36,7 @@ type TestStage = {
   items: never[];
   skipLogic?: SkipLogic;
   prompts?: { id: string; text: string }[];
+  subject?: StageSubject;
 };
 
 // `count` authored stages, followed by the finish stage every protocol ends
@@ -75,7 +82,11 @@ const skipWhenDeclined = (
   destination,
 });
 
-function makeStore(stages: TestStage[], extraMiddleware: Middleware[] = []) {
+function makeStore(
+  stages: TestStage[],
+  extraMiddleware: Middleware[] = [],
+  nodes: NcNode[] = [],
+) {
   return configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -83,7 +94,7 @@ function makeStore(stages: TestStage[], extraMiddleware: Middleware[] = []) {
         id: 's',
         promptIndex: 0,
         network: {
-          nodes: [],
+          nodes,
           edges: [],
           ego: { [entityAttributesProperty]: {} },
         },
@@ -114,32 +125,17 @@ function renderStatefulNavigation(
   initialStep = 0,
   initialStageOverrideIndex?: number,
   reviewMode = false,
+  nodes: NcNode[] = [],
 ) {
-  const store = makeStore(stages);
-  const onStepChange = vi.fn();
-
-  function Wrapper({ children }: { children: ReactNode }) {
-    const [step, setStep] = useState(initialStep);
-    return (
-      <Provider store={store}>
-        <CurrentStepProvider
-          currentStep={step}
-          onStepChange={(nextStep, meta) => {
-            onStepChange(nextStep, meta);
-            setStep(nextStep);
-          }}
-        >
-          {children}
-        </CurrentStepProvider>
-      </Provider>
-    );
-  }
-
-  const { result } = renderHook(
-    () => useInterviewNavigation(initialStageOverrideIndex, reviewMode),
-    { wrapper: Wrapper },
-  );
-  return { result, onStepChange, store };
+  const store = makeStore(stages, [], nodes);
+  return {
+    store,
+    ...renderHostedNavigation(store, {
+      initialStep,
+      initialStageOverrideIndex,
+      reviewMode,
+    }),
+  };
 }
 
 // Navigation in a store that tracks the session writes under way, as the
@@ -389,18 +385,36 @@ describe('useInterviewNavigation targeted skip routes', () => {
     expect(result.current.disableMoveForward).toBe(true);
   });
 
-  it('still recovers backward from an untargeted hidden review stage', () => {
-    const stages = makeStages(3);
+  it('goes backward when the host moves a review to an untargeted hidden stage', () => {
+    const stages = makeStages(4);
     stages[2]!.skipLogic = ALWAYS_SKIPPED;
-    const { result, onStepChange } = renderStatefulNavigation(
+    const { result, onStepChange, hostMovesTo } = renderStatefulNavigation(
       stages,
-      2,
+      0,
       undefined,
       true,
     );
 
-    expect(result.current.canRenderStage).toBe(false);
-    expect(onStepChange).toHaveBeenLastCalledWith(1, expect.anything());
+    hostMovesTo(2);
+    expect(onStepChange.mock.calls.map(([step]) => step)).toEqual([1]);
+    expect(result.current.currentStep).toBe(1);
+    expect(result.current.canRenderStage).toBe(true);
+  });
+
+  it('stays where the host moves a review when the route from there leads only to the finish stage', () => {
+    const stages = makeStages(4);
+    stages[2]!.skipLogic = skipTo({ type: 'finish' });
+    const { result, onStepChange, hostMovesTo } = renderStatefulNavigation(
+      stages,
+      0,
+      undefined,
+      true,
+    );
+
+    hostMovesTo(2);
+    expect(onStepChange).not.toHaveBeenCalled();
+    expect(result.current.currentStep).toBe(2);
+    expect(result.current.canRenderStage).toBe(true);
   });
 
   it('returns Back to the decision screen and reopens the range when the answer changes', async () => {
@@ -490,46 +504,66 @@ describe('useInterviewNavigation targeted skip routes', () => {
 
   it('uses an initial override for one hidden screen and clears it on navigation', async () => {
     const stages = makeStages(4);
-    stages[2]!.skipLogic = ALWAYS_SKIPPED;
-    const { result, onStepChange } = renderStatefulNavigation(stages, 2, 2);
+    stages[0]!.skipLogic = ALWAYS_SKIPPED;
+    const { result, onStepChange, hostMovesTo } = renderStatefulNavigation(
+      stages,
+      0,
+      0,
+    );
 
     expect(result.current.canRenderStage).toBe(true);
+    expect(onStepChange).not.toHaveBeenCalled();
 
     await act(async () => {
       await result.current.moveForward();
     });
 
-    expect(onStepChange).toHaveBeenLastCalledWith(3, expect.anything());
+    expect(onStepChange).toHaveBeenLastCalledWith(1, expect.anything());
+    act(() => result.current.handleExitComplete());
+
+    // The host sends the participant back there: the override was for the
+    // opening alone.
+    hostMovesTo(0);
+    expect(onStepChange).toHaveBeenCalledTimes(2);
+    expect(onStepChange).toHaveBeenLastCalledWith(1, expect.anything());
   });
 
-  it('gates an unavailable resumed screen before recovering to the route', () => {
+  it('opens again at an unavailable screen that was already reached, and stays', () => {
     const stages = makeStages(4);
     stages[2]!.skipLogic = ALWAYS_SKIPPED;
     const { result, onStepChange } = renderStatefulNavigation(stages, 2);
 
-    expect(result.current.canRenderStage).toBe(false);
-    expect(onStepChange).toHaveBeenLastCalledWith(1, expect.anything());
+    expect(result.current.canRenderStage).toBe(true);
+    expect(onStepChange).not.toHaveBeenCalled();
+  });
 
+  it('starts past a first screen that is unavailable, without rendering it', () => {
+    const stages = makeStages(3);
+    stages[0]!.skipLogic = ALWAYS_SKIPPED;
+    const { result, onStepChange } = renderStatefulNavigation(stages, 0);
+
+    expect(result.current.canRenderStage).toBe(false);
+    expect(onStepChange.mock.calls.map(([step]) => step)).toEqual([1]);
     act(() => result.current.handleExitComplete());
     expect(result.current.canRenderStage).toBe(true);
   });
 
-  it('recovers a resumed targeted local skip forward to its destination', () => {
+  it('follows a targeted skip forward to its destination when the host moves the step to it', () => {
     const stages = makeStages(4);
     stages[2]!.skipLogic = skipTo({ type: 'finish' });
-    const { result, onStepChange } = renderStatefulNavigation(stages, 2);
+    const { onStepChange, hostMovesTo } = renderStatefulNavigation(stages, 0);
 
-    expect(result.current.canRenderStage).toBe(false);
-    expect(onStepChange).toHaveBeenLastCalledWith(4, expect.anything());
+    hostMovesTo(2);
+    expect(onStepChange.mock.calls.map(([step]) => step)).toEqual([4]);
   });
 
-  it('recovers a resumed bypassed screen forward along the active route', () => {
+  it('follows the active route forward when the host moves the step to a bypassed screen', () => {
     const stages = makeStages(5);
     stages[1]!.skipLogic = skipTo({ type: 'stage', stageId: 's4' });
-    const { result, onStepChange } = renderStatefulNavigation(stages, 2);
+    const { onStepChange, hostMovesTo } = renderStatefulNavigation(stages, 0);
 
-    expect(result.current.canRenderStage).toBe(false);
-    expect(onStepChange).toHaveBeenLastCalledWith(4, expect.anything());
+    hostMovesTo(2);
+    expect(onStepChange.mock.calls.map(([step]) => step)).toEqual([4]);
   });
 
   it('disables Back when raw earlier screens exist but none are on the active route', () => {
@@ -538,6 +572,177 @@ describe('useInterviewNavigation targeted skip routes', () => {
     const { result } = renderStatefulNavigation(stages, 1);
 
     expect(result.current.disableMoveBackward).toBe(true);
+  });
+});
+
+describe('useInterviewNavigation on a stage that comes off the route', () => {
+  const PERSON = testTypeId('person');
+  const decline = { set: { [AGREES]: false }, unset: [] };
+  const steps = (onStepChange: ReturnType<typeof vi.fn>) =>
+    onStepChange.mock.calls.map(([step]) => step);
+
+  it.each<
+    [
+      string,
+      SkipLogic['destination'],
+      number,
+      { jump: boolean; review: boolean },
+    ]
+  >([
+    ['without a destination', undefined, 2, { jump: false, review: false }],
+    [
+      'with a destination',
+      { type: 'stage', stageId: 's3' },
+      3,
+      { jump: false, review: false },
+    ],
+    ['reached by a jump', undefined, 2, { jump: true, review: false }],
+    ['in a review', undefined, 2, { jump: false, review: true }],
+  ])(
+    'stays on a stage whose own skip logic an answer meets (%s), and passes it afterwards',
+    async (_, destination, next, { jump, review }) => {
+      const stages = makeStages(5);
+      stages[1]!.skipLogic = {
+        ...skipWhenDeclined({ type: 'finish' }),
+        destination,
+      };
+      const { result, onStepChange, store } = renderStatefulNavigation(
+        stages,
+        0,
+        undefined,
+        review,
+      );
+      await act(async () => {
+        await (jump
+          ? result.current.goToStage(1)
+          : result.current.moveForward());
+      });
+      act(() => result.current.handleExitComplete());
+
+      await act(async () => {
+        await store.dispatch(updateEgo(decline));
+      });
+      expect(result.current.canRenderStage).toBe(true);
+      expect(result.current.currentStep).toBe(1);
+      expect(steps(onStepChange)).toEqual([1]);
+
+      await act(async () => {
+        await result.current.moveForward();
+      });
+      act(() => result.current.handleExitComplete());
+      expect(steps(onStepChange)).toEqual([1, next]);
+
+      await act(async () => {
+        await result.current.moveBackward();
+      });
+      expect(steps(onStepChange)).toEqual([1, next, 0]);
+    },
+  );
+
+  it('stays on an unavailable stage that a jump was confirmed to, whatever is answered there', async () => {
+    const stages = makeStages(4);
+    stages[2]!.skipLogic = ALWAYS_SKIPPED;
+    const { result, onStepChange, store } = renderStatefulNavigation(stages);
+    await act(async () => {
+      await result.current.goToStage(2, () => Promise.resolve(true));
+    });
+    act(() => result.current.handleExitComplete());
+    await act(async () => {
+      await store.dispatch(updateEgo(decline));
+    });
+    expect(result.current.canRenderStage).toBe(true);
+    expect(steps(onStepChange)).toEqual([2]);
+
+    await act(async () => {
+      await result.current.moveForward();
+    });
+    act(() => result.current.handleExitComplete());
+    await act(async () => {
+      await result.current.moveBackward();
+    });
+    expect(steps(onStepChange)).toEqual([2, 3, 1]);
+  });
+
+  it('stays on a stage that no longer has anybody to ask about, and passes it afterwards', async () => {
+    const stages = makeStages(3);
+    stages[1] = {
+      ...stages[1]!,
+      type: 'AlterForm',
+      subject: { entity: 'node', types: [PERSON] },
+    };
+    const { result, onStepChange, store } = renderStatefulNavigation(
+      stages,
+      0,
+      undefined,
+      false,
+      [{ _uid: 'ann', type: PERSON, attributes: {} }],
+    );
+    await act(async () => {
+      await result.current.moveForward();
+    });
+    act(() => result.current.handleExitComplete());
+
+    act(() => {
+      store.dispatch(deleteNode('ann'));
+    });
+    expect(result.current.canRenderStage).toBe(true);
+    expect(steps(onStepChange)).toEqual([1]);
+
+    await act(async () => {
+      await result.current.moveForward();
+    });
+    act(() => result.current.handleExitComplete());
+    await act(async () => {
+      await result.current.moveBackward();
+    });
+    expect(steps(onStepChange)).toEqual([1, 2, 0]);
+  });
+
+  it('reports one step change to a host that applies it some renders later', async () => {
+    const stages = makeStages(3);
+    stages[1]!.skipLogic = skipWhenDeclined({ type: 'finish' });
+    const store = makeStore(stages);
+    const onStepChange = vi.fn();
+    let applyStep: () => void = () => undefined;
+    let renderHost: () => void = () => undefined;
+    function Wrapper({ children }: { children: ReactNode }) {
+      const [step, setStep] = useState(1);
+      const [, setRenders] = useState(0);
+      renderHost = () => setRenders((renders) => renders + 1);
+      return (
+        <Provider store={store}>
+          <CurrentStepProvider
+            currentStep={step}
+            onStepChange={(nextStep) => {
+              onStepChange(nextStep);
+              applyStep = () => setStep(nextStep);
+            }}
+          >
+            {children}
+          </CurrentStepProvider>
+        </Provider>
+      );
+    }
+    const { result } = renderHook(() => useInterviewNavigation(), {
+      wrapper: Wrapper,
+    });
+    await act(async () => {
+      await store.dispatch(updateEgo(decline));
+    });
+    await act(async () => {
+      await result.current.moveForward();
+    });
+    act(() => renderHost());
+    act(() => {
+      store.dispatch(updatePrompt(0));
+    });
+    expect(steps(onStepChange)).toEqual([3]);
+
+    act(() => applyStep());
+    act(() => result.current.handleExitComplete());
+    expect(result.current.currentStep).toBe(3);
+    expect(result.current.canRenderStage).toBe(true);
+    expect(steps(onStepChange)).toEqual([3]);
   });
 });
 
@@ -890,7 +1095,7 @@ describe('useInterviewNavigation goToStage (progress-bar jump)', () => {
     expect(onStepChange).toHaveBeenCalledWith(2, expect.anything());
   });
 
-  it('lands on a confirmed skipped stage without being bounced by recovery', async () => {
+  it('lands on a confirmed skipped stage and stays there', async () => {
     const stages = makeStages(4);
     stages[2]!.skipLogic = ALWAYS_SKIPPED;
     const { result, onStepChange } = renderStatefulNavigation(stages, 0);

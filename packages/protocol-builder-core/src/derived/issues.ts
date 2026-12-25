@@ -12,7 +12,10 @@ import {
   getMapboxTokenId,
   RETIRED_MAPBOX_TOKEN_IDS,
 } from '../resources/mapboxTokens.ts';
-import { dynamicAttributeUsesOf } from './dynamicAttributes.ts';
+import {
+  dynamicAttributeNames,
+  dynamicAttributeUsesOf,
+} from './dynamicAttributes.ts';
 import { assetIndexOf, buildSearch } from './indexes.ts';
 import { memoizeByProtocol } from './memoizeByProtocol.ts';
 import {
@@ -71,12 +74,13 @@ export const unusedVariablesOf = (
   protocol: CurrentProtocol,
   isUsed: IsUsedMap = variableUsageOf(protocol),
 ): UnusedSummary => {
+  const dynamicAttributeUses = dynamicAttributeUsesOf(protocol);
   const names = [
     ...Object.entries(getAllVariablesByUUID(protocol.codebook))
       .filter(([id]) => !isUsed[id])
       .map(([id, variable]) => variable.name ?? id),
-    ...[...dynamicAttributeUsesOf(protocol).values()]
-      .filter(({ inUse }) => !inUse)
+    ...dynamicAttributeNames(protocol.codebook)
+      .filter(({ id }) => !dynamicAttributeUses.has(id))
       .map(({ name }) => name),
   ];
   return { count: names.length, names };

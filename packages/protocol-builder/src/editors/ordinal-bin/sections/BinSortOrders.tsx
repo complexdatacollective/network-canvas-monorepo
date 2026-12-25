@@ -3,13 +3,13 @@ import { useMemo } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import type { RowValues } from '../../../form/rowDialog.tsx';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import SortRulesSection from '../../../sections/prompts/SortRulesSection.tsx';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 import { binMessages } from './binMessages.ts';
 
 export type BinSortOrdersProps = Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The prompt as the dialog opened on it, for the rules each group holds. */
   item: RowValues;
   /**

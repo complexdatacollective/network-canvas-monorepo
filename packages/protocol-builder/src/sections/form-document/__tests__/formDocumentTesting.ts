@@ -208,7 +208,7 @@ export const editIn = async (harness: Harness, language: RegExp) => {
 export const newFieldPicker = async (harness: Harness) => {
   const editor = await formEditor();
   await harness.user.click(editor);
-  await chooseFromInsertMenu(harness.user, /^Form Field/, editor);
+  await chooseFromInsertMenu(harness.user, /^Form field/, editor);
   return attributeList();
 };
 

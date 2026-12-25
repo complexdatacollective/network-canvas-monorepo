@@ -13,7 +13,7 @@ import {
 
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -38,7 +38,7 @@ export type CodebookVariableInlineEditorHandle = Readonly<{
 }>;
 
 export type CodebookVariableInlineEditorProps = Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   variableId: string;
   /**
    * Why the attribute's type cannot be changed here. The type can be changed
@@ -146,7 +146,7 @@ export default function CodebookVariableInlineEditor({
           authoritativeDocument={document}
           variableId={variableId}
           initialDraft={{ ...seed.variable }}
-          layouts={protocolContext.codebook.layouts}
+          codebook={protocolContext.codebook}
           managedByStages={managedByStages(subject, variableId) ?? null}
           interfaceOptions={interfaceOptions}
           readOnly={readOnly}
@@ -174,7 +174,7 @@ export default function CodebookVariableInlineEditor({
                   authoritativeDocument,
                   variableId,
                   submittedDocument: submitted,
-                  layouts: protocolContext.codebook.layouts,
+                  codebook: protocolContext.codebook,
                   ...(ownedProperties === undefined ? {} : { ownedProperties }),
                 }),
               );

@@ -1,10 +1,14 @@
-import React, { useContext } from 'react';
+import React, { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 
+import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
+import { resolveTranslation } from '../../localization/localizedText.ts';
+import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
 import Rule from './Rule.tsx';
 import SummaryContext from './SummaryContext.tsx';
+import { SummaryDynamicValuesContext } from './SummaryText.tsx';
 
 const messages = defineMessages({
   join: {
@@ -45,8 +49,40 @@ type RulesProps = {
   filter?: FilterType | null;
 };
 
+/** The functions of the stage being summarized, as its rules name them. */
+const useStageFunctions = () => {
+  const intl = useAppIntl();
+  const direction = useAppDirection();
+  const { protocol } = useContext(SummaryContext);
+  const site = useContext(SummaryDynamicValuesContext);
+  const { codebook, localization } = protocol;
+  return useMemo(() => {
+    if (site === undefined) return undefined;
+    const { context, conditions } = site;
+    return functionRuleReadingOf({
+      functions: context.functions ?? {},
+      codebook,
+      naming: namingFor(intl, {
+        context,
+        codebook,
+        conditions: conditions?.values ?? {},
+        labelText: (label) =>
+          label === undefined
+            ? { text: '' }
+            : resolveTranslation(
+                label,
+                localization,
+                localization.defaultLocale,
+              ),
+        interfaceLanguage: { lang: intl.locale, dir: direction },
+      }),
+    });
+  }, [codebook, direction, intl, localization, site]);
+};
+
 const Rules = ({ filter = null }: RulesProps) => {
   const { protocol } = useContext(SummaryContext);
+  const functions = useStageFunctions();
 
   if (!filter) {
     return null;
@@ -61,7 +97,11 @@ const Rules = ({ filter = null }: RulesProps) => {
         return (
           <React.Fragment key={key}>
             <div className="flex w-full grow items-center gap-6 not-last:mb-2.5">
-              <Rule rule={rule} codebook={protocol.codebook} />
+              <Rule
+                rule={rule}
+                codebook={protocol.codebook}
+                functions={functions}
+              />
             </div>
             {index !== rules.length - 1 && join && <Join value={join} />}
           </React.Fragment>

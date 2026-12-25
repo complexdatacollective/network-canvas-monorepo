@@ -19,6 +19,12 @@ import { isProtocolObjectId } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { RuleEditorHost } from '../../rules/__tests__/ruleEditorHost.tsx';
+import {
+  findRuleEditor,
+  pressFinishAndClose,
+  RULE_EDITOR,
+  saveRule,
+} from '../../rules/__tests__/ruleEditorSteps.ts';
 import type { RuleDraft } from '../../rules/rule.ts';
 import type { RuleSetValue } from '../../rules/ruleSet.ts';
 import BuilderSection from '../../sections/BuilderSection.tsx';
@@ -196,7 +202,7 @@ function renderEditor(sections: Record<string, SectionDoc> = ruleSections()) {
 
 const openRuleEditor = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: ADD_RULE }));
-  return await screen.findByRole('dialog', { name: 'Construct a Rule' });
+  return await findRuleEditor();
 };
 
 const nodeRule = (id: string, typeId = PERSON): RuleDraft => ({
@@ -250,13 +256,13 @@ describe('the rule set field', () => {
     await openRuleEditor(user);
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - compare one of the participant’s attributes.',
+        name: 'Ego - compare one of the attributes of the ego.',
       }),
     );
 
     const picker = await openAttributePicker(
       user,
-      await waitFor(() => attributeField('Participant attribute')),
+      await waitFor(() => attributeField('Ego attribute')),
     );
     expect(
       within(picker).getByRole('option', { name: 'EgoName' }),
@@ -276,13 +282,7 @@ describe('the rule set field', () => {
     await user.click(await screen.findByRole('radio', { name: 'Person' }));
     await user.click(await screen.findByRole('option', { name: /Presence/ }));
     await user.click(await screen.findByRole('radio', { name: 'exists' }));
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Construct a Rule' }),
-      ).toBeNull(),
-    );
+    await saveRule(user);
 
     const saved = probedRuleSet();
     expect(saved?.rules).toHaveLength(1);
@@ -300,11 +300,11 @@ describe('the rule set field', () => {
     renderEditor(ruleSections());
 
     await openRuleEditor(user);
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+    await pressFinishAndClose(user);
 
     // Still open, with the missing choice reported rather than a rule saved.
     expect(
-      screen.getByRole('dialog', { name: 'Construct a Rule' }),
+      screen.getByRole('dialog', { name: RULE_EDITOR }),
     ).toBeInTheDocument();
     expect(probedRuleSet()).toBeNull();
   });
@@ -612,14 +612,8 @@ describe('two stored rules that share an identifier', () => {
     await user.click(
       screen.getAllByRole('button', { name: /^Edit rule:/ })[1]!,
     );
-    await screen.findByRole('dialog', { name: 'Construct a Rule' });
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Construct a Rule' }),
-      ).toBeNull(),
-    );
+    await findRuleEditor();
+    await saveRule(user);
 
     // The rule the researcher opened is the rule that was saved — the second
     // one, not the first the shared id used to resolve to — and it comes back
@@ -667,7 +661,7 @@ describe('a stored rule that does not say what it is about', () => {
 
       expect(
         screen.getByText(
-          'This rule does not say whether it is about a node, an edge, or the participant. Edit or delete the rule.',
+          'This rule does not say what it is about. Edit or delete the rule.',
         ),
       ).toBeInTheDocument();
       expect(
@@ -677,9 +671,7 @@ describe('a stored rule that does not say what it is about', () => {
       // And the edit control opens the editor the field told them to open,
       // where the target question is asked again.
       await user.click(screen.getByRole('button', { name: /^Edit rule:/ }));
-      expect(
-        await screen.findByRole('dialog', { name: 'Construct a Rule' }),
-      ).toBeInTheDocument();
+      expect(await findRuleEditor()).toBeInTheDocument();
     },
   );
 });

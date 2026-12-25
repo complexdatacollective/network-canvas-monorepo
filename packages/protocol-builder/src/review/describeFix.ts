@@ -1,4 +1,7 @@
-import type { Finding } from '@codaco/protocol-builder-core/review/contract';
+import {
+  CODEBOOK_ENTITIES,
+  type Finding,
+} from '@codaco/protocol-builder-core/review/contract';
 import {
   findArrayMember,
   formatPath,
@@ -387,6 +390,8 @@ export const describeFixTextEdits = (
     operation.op === 'set' ? describeSetSafely(protocol, operation) : [],
   );
 
+type CodebookEntity = (typeof CODEBOOK_ENTITIES)[number];
+
 /** Where a finding is, for display and for a link to it. */
 export type FindingLocation =
   | {
@@ -400,8 +405,8 @@ export type FindingLocation =
     }
   | {
       kind: 'codebook';
-      entity: 'node' | 'edge' | 'ego';
-      /** Null for ego, or when the type no longer exists. */
+      entity: CodebookEntity;
+      /** Null for ego and the interview, or when the type no longer exists. */
       typeId: string | null;
       typeName: string | null;
       place: EditorPlace;
@@ -433,7 +438,7 @@ export const resolveFindingLocation = (
     }
   }
   const entity = finding.codebookEntity;
-  if (entity === 'ego') {
+  if (entity === 'ego' || entity === 'interview') {
     return {
       kind: 'codebook',
       entity,
@@ -474,8 +479,8 @@ export type FixPlace = FindingLocation | { kind: 'stages'; place: EditorPlace };
 
 const STAGES: FixPlace = { kind: 'stages', place: { page: 'stages' } };
 
-const isCodebookEntity = (value: unknown): value is 'node' | 'edge' | 'ego' =>
-  value === 'node' || value === 'edge' || value === 'ego';
+const isCodebookEntity = (value: unknown): value is CodebookEntity =>
+  CODEBOOK_ENTITIES.some((entity) => entity === value);
 
 /**
  * The id of the one stage `operations` add, when adding it is the only
@@ -577,7 +582,9 @@ export const resolveFixPlace = (
     stageId: null,
     codebookEntity: entity,
     codebookTypeId:
-      entity !== 'ego' && types.size === 1 && typeId !== undefined
+      (entity === 'node' || entity === 'edge') &&
+      types.size === 1 &&
+      typeId !== undefined
         ? typeId
         : null,
   });

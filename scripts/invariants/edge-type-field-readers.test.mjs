@@ -595,7 +595,7 @@ describe('edge type field readers', () => {
       "const d = Reflect.get(definition, 'directed');",
       "const d = get(definition, 'directed', false);",
       "const d = get(codebook, ['edge', type, 'directed']);",
-      "const d = getOwn(getOwn(codebook.edge, type), 'directed') === true;",
+      "const d = readOwnProperty(readOwnProperty(codebook.edge, type), 'directed') === true;",
       "const KEY = 'directed'; const d = definition[KEY];",
       "const { ['directed']: d } = definition;",
       "element.setAttribute(name, 'directed');",

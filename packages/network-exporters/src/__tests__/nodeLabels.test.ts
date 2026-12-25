@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   type Codebook,
   DEFAULT_NODE_LABEL_WORDING,
-  dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 import {
+  attributeName,
+  conditionName,
+  functionName,
   nodeTypeFixture,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
@@ -16,23 +18,16 @@ import {
   ncUUIDProperty,
 } from '@codaco/shared-consts';
 
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type {
   CurrentProtocolExportInput,
   InterviewExportInput,
 } from '../input';
 import type { ExportOptions } from '../options';
-import { runRecordedExport } from './exportHarness';
+import { runRecordedExport, withTimeZone } from './exportHarness';
 import { testObjectId, testTypeId, testVariableId } from './testIds';
 
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: false,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options: ExportOptions = { ...exportOptions(false), exportCSV: false };
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -174,7 +169,7 @@ describe('the GraphML label an export writes for each node', () => {
               variables: { [NAME]: { name: 'name', type: 'text' } },
             }),
             label: {
-              en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}}`,
+              en: `{${attributeName('node', NAME)}}`,
             },
           },
           [PLACE]: nodeTypeFixture({ name: 'Place' }),
@@ -199,7 +194,7 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
   const TWO_EDGES = testObjectId('condition two edges');
   const MOST_EDGES = testObjectId('condition most edges');
   const select = (conditionId: string, yes: string, no: string) =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {${yes}} other {${no}}}`;
+    `{${conditionName(conditionId)}, select, true {${yes}} other {${no}}}`;
   const condition = (
     id: string,
     ruleOptions: Record<string, string | number | boolean>,
@@ -295,6 +290,7 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
 });
 
 describe("a GraphML label that shows Today's date", () => {
+  const TODAY = testObjectId('today');
   const datedCodebook: Codebook = {
     node: {
       [PERSON]: {
@@ -302,8 +298,9 @@ describe("a GraphML label that shows Today's date", () => {
           variables: { [NAME]: { name: 'name', type: 'text' } },
         }),
         label: {
-          en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}} (seen {now})`,
+          en: `{${attributeName('node', NAME)}} (seen {${functionName(TODAY)}})`,
         },
+        functions: { [TODAY]: { function: 'today' } },
       },
     },
   };
@@ -319,19 +316,14 @@ describe("a GraphML label that shows Today's date", () => {
     },
   };
 
-  const labelIn = async (timeZone: string) => {
-    const before = process.env.TZ;
-    process.env.TZ = timeZone;
-    try {
-      return (await exportedLabels({ codebook: datedCodebook }, lateEvening))[
-        'person-1'
-      ];
-    } finally {
-      // Assigning undefined to process.env stores the string 'undefined'.
-      if (before === undefined) delete process.env.TZ;
-      else process.env.TZ = before;
-    }
-  };
+  const labelIn = (timeZone: string) =>
+    withTimeZone(
+      timeZone,
+      async () =>
+        (await exportedLabels({ codebook: datedCodebook }, lateEvening))[
+          'person-1'
+        ],
+    );
 
   it('shows the date of the interview in UTC, wherever the export runs', async () => {
     expect(await labelIn('America/Chicago')).toBe('Ada (seen January 2, 2025)');

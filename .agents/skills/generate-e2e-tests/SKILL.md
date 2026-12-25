@@ -42,14 +42,16 @@ From the extracted JSON, build a **stage map** — for each stage (by index), ex
 - `subject` — the codebook entry the stage is about: `{ entity: 'node', types: [typeId] }` on a node stage (one type on every stage type at present), `{ entity: 'edge', type }` on an edge stage (null for Information/Anonymisation)
 - `form.content` — the form's text in each language (a schema 9 form is a document): headings and
   paragraphs, with each question placed as a field block `![](field:<field id>)` in the order in
-  which the participant sees it. A field inside a logic block (a `select` standing alone in the
-  text, such as `{condition_<id>, select, true {…} other {…}}`) is shown only when that version is
-  chosen, and its answer is cleared when the form is submitted while it is hidden. Languages may
+  which the participant sees it. A field inside a conditional section (a `select` standing alone in
+  the text, such as `{condition_<id>, select, true {…} other {…}}`) is shown only when that
+  version is chosen, and its answer is cleared when the form is submitted while it is hidden. Languages may
   place different fields.
 - `form.fields[]` — array of `{ id, variable, prompt, hint? }`; `id` is the id in the field block
   and `variable` references a codebook variable
-- `dynamicAttributes` and `conditions` — the stage's dynamic attributes and the rules that its
-  logic blocks and dynamic attributes read
+- `conditions` and `functions` — the rules on which the cases of the stage's conditional text and
+  conditional sections depend, and the uses of functions in its text and rules. Dynamic attributes
+  belong to the codebook, not to a stage: see the `dynamicAttributes` of a node type, an edge type,
+  `ego` or `interview`
 - `prompts[]` — array of prompt objects (with `createEdge`, `variable`, `highlight`, etc.)
 - `panels[]` — side panel configuration
 - `behaviours` — `maxNodes`, `minNodes`, `freeDraw`, etc.

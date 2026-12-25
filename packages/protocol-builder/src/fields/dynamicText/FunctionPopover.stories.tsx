@@ -29,14 +29,15 @@ import {
   functionPillDataOf,
   functionValueName,
   pillDataFor,
-  pillLeaving,
   pillUses,
-} from './functionPill.ts';
+} from './functionDraft.ts';
 import { FunctionPopover } from './FunctionPopover.tsx';
+import { pillLeaving } from './functionProblems.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const PERSON = testTypeId('person');
 const FIND = testId('function/find');
+const TODAY = testId('function/today');
 const NODE_VARIABLES = {
   [testVariableId('first-name')]: { name: 'First name', type: 'text' },
   [testVariableId('name')]: { name: 'Name', type: 'text' },
@@ -146,6 +147,7 @@ function PopoverHarness({ valueName }: Readonly<{ valueName: string }>) {
         about: 'node',
         search: { text: 'name' },
       },
+      [TODAY]: { function: 'today' },
     },
   });
   const owner: EditorOwner = {
@@ -239,17 +241,25 @@ export const FindAttribute: Story = {
       ),
     );
 
-    // "Use a value" is drawn as a button, with a fill of its own, and starts
-    // where the fields above it start.
-    const useValue = popover.getByRole('button', { name: 'Use a value' });
-    await expect(getComputedStyle(useValue).backgroundColor).not.toBe(
-      'rgba(0, 0, 0, 0)',
-    );
-    await expect(useValue.getBoundingClientRect().left).toBeCloseTo(
+    // The list of values starts where the label above it starts.
+    const values = popover.getByRole('combobox', { name: /^Text to look for/ });
+    await expect(values.getBoundingClientRect().left).toBeCloseTo(
       popover
         .getByText('Text to look for', { exact: true })
         .getBoundingClientRect().left,
       0,
+    );
+    // Choosing from it leaves the popover open.
+    await userEvent.click(values);
+    await userEvent.click(
+      within(
+        await body.findByRole('listbox', { name: 'Text to look for' }),
+      ).getByRole('option', { name: /^Regular expression/ }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('functions')).toHaveTextContent(
+        '"search":{"pattern":"first"}',
+      ),
     );
 
     await userEvent.click(
@@ -295,7 +305,7 @@ export const ReopenedAfterRefusedEdit: Story = {
 
 /** Today's date: what it shows, and no parameters. */
 export const TodaysDate: Story = {
-  args: { valueName: 'now' },
+  args: { valueName: functionValueName(TODAY) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
@@ -308,7 +318,7 @@ export const TodaysDate: Story = {
     // Once the popover has finished opening.
     await waitFor(() =>
       expect(
-        popover.getByText(/^The date on the day of the interview/),
+        popover.getByText(/^The date on which the interview takes place/),
       ).toBeVisible(),
     );
     await expect(

@@ -1,127 +1,137 @@
+import { Plus, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@codaco/fresco-ui/DropdownMenu';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
-import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
+import RichSelectGroupField from '@codaco/fresco-ui/form/fields/RichSelectGroup';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import {
   type PresentationalText,
   presentationalTextValue,
 } from '@codaco/fresco-ui/PresentationalText';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import {
-  asConditionDraft,
   type ConditionDraft,
+  conditionIn,
 } from '../../localization/conditionText.ts';
 import {
   type ConditionVersionMeta,
   conditionVersionKey,
-  OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
-import {
-  conditionProblem,
-  storedCondition,
-} from '../../rules/ConditionRulesControl.tsx';
+import { storedCondition } from '../../rules/conditionScope.ts';
 import {
   type FormAnswerScope,
   formAnswerGroups,
-  FormAnswerScopeProvider,
 } from '../../rules/formAnswerScope.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import VariablePickerField from '../VariablePickerField.tsx';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
-import { variablePillKindOf } from '../VariablePill.tsx';
 import {
-  ConditionVersions,
-  LOGIC_CASE_CLASSES,
-  LogicCaseHeading,
-} from './ConditionVersions.tsx';
+  focusAfterCaseRemoval,
+  useFocusAfterCaseRemoval,
+} from './caseFocus.ts';
+import { CaseLabel } from './CaseLabel.tsx';
+import { CaseRules } from './CaseRules.tsx';
+import { conditionalTextOf } from './conditionalTextModel.ts';
 import {
   type DynamicTextEnvironment,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
+import { choiceOption } from './entityGroups.ts';
 import {
   caseKeysOf,
-  type LogicBlockState,
-  logicBlockWithOption,
-  logicBlockWithValue,
+  type LogicState,
+  logicWithKind,
+  logicWithValue,
   newConditionVersion,
-} from './logicBlockModel.ts';
+} from './logicModel.ts';
 import {
   answerChoices,
-  isLogicOption,
-  LOGIC_OPTIONS,
+  isLogicKind,
+  type LogicKind,
+  logicKindChoices,
   logicMessages,
-  logicOptionDescription,
-  logicOptionLabel,
-  logicOptionUnavailableReason,
+  type LogicSubject,
   numberChoices,
 } from './logicOptions.ts';
+import { conditionalTextLabels, ruleCaseHeading } from './versionLabels.ts';
 
 const messages = defineMessages({
   attribute: {
     id: 'protocolBuilder.logicBlock.attribute',
     defaultMessage: 'Attribute',
     description:
-      'Label of the control where a researcher chooses the attribute whose answer (or number) decides which version of a logic block, or of logic inside a sentence, is shown.',
+      'Label of the control where a researcher chooses the attribute whose answer (or number) decides which case of conditional text, of a conditional section or of a dynamic attribute applies.',
   },
-  answersWithVersions: {
-    id: 'protocolBuilder.logicBlock.answersWithVersions',
-    defaultMessage: 'Answers that have their own version of the content',
+  addCase: {
+    id: 'protocolBuilder.logic.addCase',
+    defaultMessage: 'Add case',
     description:
-      'Label of the list of the possible answers to the chosen attribute (the options of a categorical or ordinal attribute, the two answers to a Boolean attribute, or the cases of a contextual attribute), each with a checkbox. A ticked answer has its own version of the content of the logic block, which is shown when the participant gives that answer. Every other answer shares the version under “Any other answer”. The researcher writes every version; the participant does not.',
+      'Button under the cases of conditional text, of a conditional section or of a dynamic attribute. Where the cases depend on rules, it adds a case with rules of its own. Where they depend on an answer, it opens a list of the answers that have no case.',
   },
-  answersWithWording: {
-    id: 'protocolBuilder.inlineLogic.answersWithWording',
-    defaultMessage: 'Answers that have their own version of the wording',
+  wordingOnly: {
+    id: 'protocolBuilder.inlineLogic.wordingOnly',
+    defaultMessage: 'Only the words of each case can be changed here.',
     description:
-      'Label of the list of the possible answers to the chosen attribute (the options of a categorical or ordinal attribute, the two answers to a Boolean attribute, or the cases of a contextual attribute), each with a checkbox. A ticked answer has its own version of the wording of logic inside a sentence, which is shown when the participant gives that answer. Every other answer shares the version under “Any other answer”. The researcher writes every version; the participant does not.',
+      'Note in the settings of conditional text or of a conditional section, where its rules and cases are shown but cannot be changed.',
   },
   dropTitle: {
     id: 'protocolBuilder.logicBlock.dropTitle',
     defaultMessage: 'Delete content?',
     description:
-      'Title of the dialog that asks a researcher to confirm a change to a logic block that removes versions that contain content. A version is one of the alternatives, of which the participant is shown one.',
+      'Title of the dialog that asks a researcher to confirm a change to a conditional section that removes cases that contain content, such as paragraphs or questions.',
   },
   dropDescription: {
     id: 'protocolBuilder.logicBlock.dropDescription',
     defaultMessage:
-      'This change removes {count, plural, one {a version that contains content} other {# versions that contain content}}. The content is deleted with {count, plural, one {it} other {them}}.',
+      'This change removes {count, plural, one {a case that contains content} other {# cases that contain content}}. The content is deleted with {count, plural, one {it} other {them}}.',
     description:
-      'Explanation in the dialog that asks a researcher to confirm a change to a logic block. count is how many versions with content the change removes. A version is one of the alternatives, of which the participant is shown one.',
+      'Explanation in the dialog that asks a researcher to confirm a change to a conditional section. count is how many cases with content the change removes. The content is paragraphs or questions.',
   },
   dropConfirm: {
     id: 'protocolBuilder.logicBlock.dropConfirm',
     defaultMessage: 'Delete content',
     description:
-      'Button that confirms a change to a logic block that deletes the content of some of its versions.',
+      'Button that confirms a change to a conditional section that deletes the content of some of its cases.',
   },
   dropWordingTitle: {
     id: 'protocolBuilder.inlineLogic.dropTitle',
-    defaultMessage: 'Delete wording?',
+    defaultMessage: 'Delete words?',
     description:
-      'Title of the dialog that asks a researcher to confirm a change to logic inside a sentence that removes cases that contain wording. A case is one of the alternatives, of which the participant is shown one.',
+      'Title of the dialog that asks a researcher to confirm a change to conditional text that removes cases that contain words.',
   },
   dropWordingDescription: {
     id: 'protocolBuilder.inlineLogic.dropDescription',
     defaultMessage:
-      'This change removes {count, plural, one {a case that contains wording} other {# cases that contain wording}}. The wording is deleted with {count, plural, one {it} other {them}}.',
+      'This change removes {count, plural, one {a case that contains words} other {# cases that contain words}}. The words are deleted with {count, plural, one {it} other {them}}.',
     description:
-      'Explanation in the dialog that asks a researcher to confirm a change to logic inside a sentence. count is how many cases with wording the change removes. A case is one of the alternatives, of which the participant is shown one.',
+      'Explanation in the dialog that asks a researcher to confirm a change to conditional text. count is how many cases with words the change removes.',
   },
   dropWordingConfirm: {
     id: 'protocolBuilder.inlineLogic.dropConfirm',
-    defaultMessage: 'Delete wording',
+    defaultMessage: 'Delete words',
     description:
-      'Button that confirms a change to logic inside a sentence that deletes the wording of some of its cases.',
+      'Button that confirms a change to conditional text that deletes the words of some of its cases.',
   },
 });
 
-/** What the question before removing versions says, by what they contain. */
-const dropMessagesFor = (subject: LogicSubject) =>
+/** What the question before removing cases says, by what they contain. */
+const dropMessagesFor = (subject: LogicSubject): LogicDeletionWords =>
   subject === 'content'
     ? {
         title: messages.dropTitle,
@@ -133,9 +143,6 @@ const dropMessagesFor = (subject: LogicSubject) =>
         description: messages.dropWordingDescription,
         confirm: messages.dropWordingConfirm,
       };
-
-/** What logic chooses between: content (a logic block) or wording. */
-type LogicSubject = 'content' | 'wording';
 
 /**
  * Writes the conditions `written` (by id) to the owner of the text, beside
@@ -167,296 +174,190 @@ export const writeConditionsTo = (
 };
 
 /**
- * Whether logic chooses by rules (“If … else” or “If not … else”) and none
- * of its “If” rows has a rule in `conditions` (the owner's): logic that
- * cannot be saved, as a condition needs at least one rule. Logic just put in
- * is like this until its first rule is saved, and closing its settings
- * before then takes it out again, as cancelling the rules would.
+ * Whether the cases depend on rules and none of them has a rule in
+ * `conditions` (the owner's): logic that cannot be saved, as a condition
+ * needs at least one rule. Logic just put in is like this until its first
+ * rule is saved, and closing its settings before then takes it out again, as
+ * cancelling the rules would.
  */
 export const logicWithoutRules = (
-  state: LogicBlockState,
+  state: LogicState,
   conditions: Readonly<Record<string, unknown>>,
 ): boolean =>
-  (state.option === 'if' || state.option === 'ifNot') &&
+  state.kind === 'rules' &&
   state.conditionVersions.every(
     ({ conditionId }) =>
-      asConditionDraft(
-        Object.hasOwn(conditions, conditionId)
-          ? conditions[conditionId]
-          : undefined,
-      ).rules.length === 0,
+      conditionIn(conditions, conditionId).rules.length === 0,
   );
 
+/** What the question before deleting something that the logic contains says. */
+type LogicDeletionWords = Readonly<{
+  title: MessageDescriptor;
+  /** It can name how many cases are deleted, as `count`. */
+  description: MessageDescriptor;
+  confirm: MessageDescriptor;
+}>;
+
 /**
- * Asks before a change to logic deletes versions that contain something:
- * content (a logic block) or wording (inline logic), as `subject` says.
- * Resolves to whether the change may go ahead. `onAsking` is told while the
- * question is open, so that the settings stay open behind it.
+ * Asks before something that the logic contains is deleted, and resolves to
+ * whether it may be. The question takes the keyboard but not the selection of
+ * the text, and is answered without leaving the form that the logic may be in,
+ * so the settings stay open behind it.
  */
-export const useVersionDropConfirmation = (
-  subject: LogicSubject,
-  onAsking: (asking: boolean) => void,
-): ((dropped: number) => Promise<boolean>) => {
+export const useLogicDeletionQuestion = () => {
   const intl = useAppIntl();
   const { confirm } = useDialog();
-  const asked = dropMessagesFor(subject);
-  return async (dropped) => {
-    if (dropped === 0) return true;
-    onAsking(true);
+  return async (
+    words: LogicDeletionWords,
+    {
+      count = 1,
+      finalFocus,
+    }: Readonly<{
+      count?: number;
+      finalFocus?: ReturnType<typeof focusAfterCaseRemoval>;
+    }> = {},
+  ): Promise<boolean> => {
     const confirmed = await confirm({
-      title: intl.formatMessage(asked.title),
-      description: intl.formatMessage(asked.description, {
-        count: dropped,
-      }),
-      confirmLabel: intl.formatMessage(asked.confirm),
+      title: intl.formatMessage(words.title),
+      description: intl.formatMessage(words.description, { count }),
+      confirmLabel: intl.formatMessage(words.confirm),
       cancelLabel: intl.formatMessage(commonMessages.cancel),
       intent: 'destructive',
-      // Answered without leaving the form that the logic may be in.
       dataAttributes: FORM_DOCUMENT_POPUP.attributes,
+      ...(finalFocus !== undefined && { finalFocus }),
       onConfirm: () => undefined,
-    }).finally(() => {
-      onAsking(false);
     });
     return confirmed === true;
   };
 };
 
 /**
- * The attribute options of logic that reads an attribute's answers or
- * number.
+ * Asks before a change to logic deletes cases that contain something:
+ * content (a conditional section) or words (conditional text), as `subject`
+ * says. Resolves to whether the change may go ahead.
  */
-const attributeOptionsFor = (
-  environment: DynamicTextEnvironment,
-  kind: 'answers' | 'number',
-): VariablePickerOption[] =>
-  (kind === 'answers'
-    ? answerChoices(environment.choices)
-    : numberChoices(environment.choices)
-  ).map((choice) => {
-    const type = variablePillKindOf(choice.variableType);
-    return {
-      value: choice.name,
-      label: presentationalTextValue(environment.naming.valueLabel(choice)),
-      ...(type !== undefined && { type }),
-    };
-  });
+export const useVersionDropConfirmation = (
+  subject: LogicSubject,
+): ((dropped: number) => Promise<boolean>) => {
+  const ask = useLogicDeletionQuestion();
+  return async (dropped) =>
+    dropped === 0 ||
+    ask(dropMessagesFor(subject), {
+      count: dropped,
+      // Found before the question opens.
+      finalFocus: focusAfterCaseRemoval(document.activeElement),
+    });
+};
 
 /**
- * The versions of logic whose versions are written in its settings (inline
- * logic): the keys of its versions, the heading of each, and what draws the
- * version itself (its Show field).
+ * Makes the cases of logic just put in depend on `kind`, and resolves to
+ * whether they now do: `change` can ask first, and be refused.
  */
-type LogicCases = Readonly<{
-  keys: readonly string[];
-  heading: (key: string) => PresentationalText;
-  content: (key: string) => ReactNode;
-}>;
+export const changeLogicKind = async (
+  kind: LogicKind,
+  state: LogicState,
+  choices: DynamicTextEnvironment['choices'],
+  change: (
+    next: LogicState,
+    written: Readonly<Record<string, ConditionDraft>>,
+  ) => Promise<boolean>,
+): Promise<boolean> => {
+  if (kind === state.kind) return true;
+  const changed = logicWithKind(state, kind, choices);
+  return change(changed.state, changed.written);
+};
 
-type LogicSettingsControlsProps = Readonly<{
+/** The attribute options of logic that reads an attribute's answers or number. */
+const attributeOptionsFor = (
+  { choices, naming }: DynamicTextEnvironment,
+  kind: Exclude<LogicKind, 'rules'>,
+): VariablePickerOption[] =>
+  (kind === 'answers' ? answerChoices : numberChoices)(choices).map((choice) =>
+    choiceOption(naming, choice),
+  );
+
+/** What each part of the settings of logic is given. */
+type LogicPartProps = Readonly<{
   /** Unique among the controls on screen. */
   name: string;
-  subject: LogicSubject;
-  state: LogicBlockState;
+  state: LogicState;
   /**
    * Makes a change of the logic, with the conditions that it adds (new
    * condition versions, whose conditions have no rules yet).
    */
   apply: (
-    next: LogicBlockState,
+    next: LogicState,
     written?: Readonly<Record<string, ConditionDraft>>,
   ) => void;
-  /**
-   * In a form, the answers that the rules can read as the participant types
-   * them (see `formAnswerScopeOf`).
-   */
-  formScope?: FormAnswerScope;
-  /** For logic whose versions are written in its settings. */
-  cases?: LogicCases;
-  /**
-   * Whether the logic was put in as these settings opened. Its rows' problems
-   * are then shown only once their rules have been changed here; otherwise
-   * the problems of the rows that it already had are shown at once.
-   */
-  justPutIn?: boolean;
 }>;
 
+type LogicKindRowProps = LogicPartProps &
+  Readonly<{
+    subject: LogicSubject;
+    /**
+     * In a form, the answers that the rules can read as the participant types
+     * them (see `formAnswerScopeOf`).
+     */
+    formScope?: FormAnswerScope;
+  }>;
+
 /**
- * The one editor of logic and its rules, which a logic block's settings and
- * inline logic's settings both draw: the logic (“If … else”, “If not …
- * else”, a version for each answer, or wording for singular or plural
- * numbers), the rules of each condition version of an “If” (with “Else if”),
- * or the attribute whose answers or number it reads and the answers that
- * have a version of their own. With `cases`, each version is drawn under its
- * case, as inline logic writes its versions in its settings.
- *
- * A condition version's problem (no rules, say) is shown at once for a row
- * that the logic already had as its settings opened, since that problem
- * already stops the stage from being saved. For a row added here, and for
- * logic just put in, it is shown once the row's rules have been changed, as
- * a form shows a field's problem once the field has been changed: logic just
- * put in is not met with errors.
+ * What the cases depend on, and the attribute that they read, each with its
+ * label beside it, side by side where the container has room for both labels
+ * beside their controls, and for the name of a function in the second. Each is
+ * alone in its column, so that neither adds the space that a field has below it:
+ * what draws the row spaces it from the cases, the same for every kind. Where
+ * one is above the other, the first column has that space, and the labels have
+ * the same least width, so that the controls start at the same place. The field
+ * stays where it is, with focus in it, as it changes.
  */
-export function LogicSettingsControls({
+export function LogicKindRow({
   name,
   subject,
   state,
   apply,
   formScope,
-  cases,
-  justPutIn = false,
-}: LogicSettingsControlsProps) {
+}: LogicKindRowProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
   const { choices, changesLogic } = environment;
-  // Where only the wording can be changed, the logic is shown, not offered
-  // for change; each case's wording (`cases`) stays editable.
   const readOnly = !changesLogic;
-  // The condition versions whose rules have been changed here.
-  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
-  // The condition versions that the logic had as its settings opened.
-  const [hadAtOpening] = useState<ReadonlySet<string>>(
-    () =>
-      new Set(
-        justPutIn
-          ? []
-          : state.conditionVersions.map(({ conditionId }) => conditionId),
-      ),
-  );
-  const availability = {
-    writesConditions: environment.conditions.writes,
-    choices,
-  };
-
-  const versionConditions: Record<string, ConditionDraft> = Object.fromEntries(
-    state.conditionVersions.map((conditionVersion) => [
-      conditionVersion.conditionId,
-      asConditionDraft(
-        Object.hasOwn(
-          environment.conditions.values,
-          conditionVersion.conditionId,
-        )
-          ? environment.conditions.values[conditionVersion.conditionId]
-          : undefined,
-      ),
-    ]),
-  );
-  const rowProblems = Object.fromEntries(
-    state.conditionVersions.flatMap((conditionVersion) => {
-      if (
-        !touched.has(conditionVersion.conditionId) &&
-        !hadAtOpening.has(conditionVersion.conditionId)
-      ) {
-        return [];
-      }
-      const problem = conditionProblem(
-        versionConditions[conditionVersion.conditionId] ?? { rules: [] },
-        environment.conditions.scope,
-        intl,
-      );
-      return problem === undefined
-        ? []
-        : [[conditionVersion.conditionId, problem]];
-    }),
-  );
-
-  const readsAttribute =
-    state.option === 'answers' || state.option === 'number';
+  const { kind } = state;
   const variableOfChoice = (option: VariablePickerOption) =>
     choices.find((choice) => choice.name === option.value)?.variableId ?? '';
   const attributeOptions =
-    state.option === 'answers' || state.option === 'number'
-      ? attributeOptionsFor(environment, state.option)
-      : [];
-  const answerOptions =
-    state.option === 'answers'
-      ? (
-          choices.find((choice) => choice.name === state.value)?.options ?? []
-        ).map((option) => ({
-          value: option.caseKey,
-          label:
-            environment.naming.answerLabel(state.value ?? '', option.caseKey) ??
-            option.caseKey,
-        }))
-      : [];
-
-  const caseOf = (key: string) =>
-    cases === undefined ? null : (
-      <div key={key} data-logic-case={key} className={LOGIC_CASE_CLASSES}>
-        <LogicCaseHeading>{cases.heading(key)}</LogicCaseHeading>
-        {cases.content(key)}
-      </div>
-    );
-  const conditionCases =
-    cases === undefined
-      ? undefined
-      : {
-          heading: ({ conditionId }: ConditionVersionMeta) =>
-            cases.heading(conditionVersionKey(conditionId)),
-          content: ({ conditionId }: ConditionVersionMeta) =>
-            cases.content(conditionVersionKey(conditionId)),
-        };
-
-  // The fields are spaced by their own margins, as every list of fields is.
+    kind === 'rules' ? [] : attributeOptionsFor(environment, kind);
   return (
-    <>
-      {/*
-        The logic, and the attribute that it reads, side by side: the
-        attribute is chosen for the logic. What each kind of logic does is
-        said in the list it is chosen from. The attribute's column is as
-        wide as its pill (at most 45% of the row), and the logic takes the
-        rest, so that the name of the chosen logic is read in full: the
-        settings name it nowhere else. Side by side, the first field's own
-        margin spaces the pair from what follows; alone, the logic is spaced
-        by the margin of the element around it. Either way the logic's
-        field stays where it is, with focus in it, as it changes.
-      */}
-      <div
-        className={
-          readsAttribute
-            ? 'grid grid-cols-[minmax(0,1fr)_fit-content(45%)] gap-x-4'
-            : 'not-last:mb-8'
-        }
-      >
+    <div className="grid gap-x-6 @max-[52rem]:[--inline-label-width:min(45%,14rem)] @min-[52rem]:grid-cols-[minmax(20rem,2fr)_minmax(20rem,3fr)]">
+      <div className="min-w-0 not-last:mb-8 @min-[52rem]:not-last:mb-0">
         <UnconnectedField
           name={`${name}-logic`}
           label={intl.formatMessage(logicMessages.logicLabel)}
+          inline
+          inlineControlWidth="fill"
           component={SelectField}
           readOnly={readOnly}
-          options={LOGIC_OPTIONS.map((option) => {
-            const unavailable =
-              option === state.option
-                ? undefined
-                : logicOptionUnavailableReason(intl, option, availability);
-            return {
-              value: option,
-              label: logicOptionLabel(intl, option, subject),
-              // What the option does, or why it cannot be chosen here.
-              description:
-                unavailable ?? logicOptionDescription(intl, option, subject),
-              disabled: unavailable !== undefined,
-            };
-          })}
-          value={state.option}
+          options={logicKindChoices(
+            intl,
+            subject,
+            { writesConditions: environment.conditions.writes, choices },
+            kind,
+          )}
+          value={kind}
           onChange={(next) => {
-            if (!isLogicOption(next) || next === state.option) return;
-            const written: Record<string, ConditionDraft> = {};
-            const changed = logicBlockWithOption(
-              state,
-              next,
-              choices,
-              (when) => {
-                const added = newConditionVersion(when);
-                written[added.conditionVersion.conditionId] = added.condition;
-                return added.conditionVersion;
-              },
-            );
-            apply(changed, written);
+            if (!isLogicKind(next) || next === kind) return;
+            const changed = logicWithKind(state, next, choices);
+            apply(changed.state, changed.written);
           }}
         />
-        {readsAttribute && (
+      </div>
+      {kind !== 'rules' && (
+        <div className="min-w-0">
           <UnconnectedField
             name={`${name}-attribute`}
             label={intl.formatMessage(messages.attribute)}
+            inline
+            inlineControlWidth="fill"
             component={VariablePickerField}
             {...(formScope === undefined
               ? { options: attributeOptions }
@@ -468,6 +369,7 @@ export function LogicSettingsControls({
                     variableOfChoice,
                   ),
                 })}
+            optionPill={({ value }) => environment.naming.pillFor(value)}
             readOnly={readOnly}
             value={state.value}
             onChange={(next) => {
@@ -476,86 +378,438 @@ export function LogicSettingsControls({
                 next !== '' &&
                 next !== state.value
               ) {
-                apply(logicBlockWithValue(state, next, choices));
+                apply(logicWithValue(state, next, choices));
               }
             }}
           />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The first question about logic just put in: what its cases depend on, each
+ * choice a card that says what it does, or why it cannot be chosen here. The
+ * arrow keys move between the cards, and Space or Enter chooses one.
+ */
+export function LogicKindChoice({
+  name,
+  subject,
+  onChoose,
+}: Readonly<{
+  /** Unique among the controls on screen. */
+  name: string;
+  subject: LogicSubject;
+  onChoose: (kind: LogicKind) => void;
+}>) {
+  const intl = useAppIntl();
+  const { conditions, choices } = useDynamicTextEnvironment();
+  return (
+    <UnconnectedField
+      name={name}
+      label={intl.formatMessage(logicMessages.logicLabel)}
+      component={RichSelectGroupField}
+      size="sm"
+      options={logicKindChoices(intl, subject, {
+        writesConditions: conditions.writes,
+        choices,
+      })}
+      onChange={(next) => {
+        if (isLogicKind(next)) onChoose(next);
+      }}
+    />
+  );
+}
+
+type LogicCaseControlProps = LogicPartProps &
+  Readonly<{
+    /** The key of the case, as the text records it. */
+    caseKey: string;
+    /** What the case is called, where what draws it names it itself. */
+    heading?: PresentationalText;
+    /**
+     * Whether the logic had the case as its settings opened. What is wrong
+     * with its rules is then drawn as a problem at once; for a case added
+     * here, only once its rules have been changed.
+     */
+    hadAtOpening: boolean;
+    /** Whether what the case gives is drawn beside it, in the same row. */
+    besideContent?: boolean;
+  }>;
+
+/**
+ * What selects one case: for rules, the If or If not choice and the rules,
+ * each a sentence in a button that opens the rule dialog; for an answer or a
+ * number, its name. A case that can be removed has a button for that, at the
+ * end of the first row: beside the rules where there is room, and in a narrow
+ * place beside the If or If not choice alone, with the rules under both, so that
+ * the rules do not lose the width of the button.
+ */
+export function LogicCaseControl({
+  name,
+  state,
+  apply,
+  caseKey,
+  heading,
+  hadAtOpening,
+  besideContent = false,
+}: LogicCaseControlProps) {
+  const intl = useAppIntl();
+  const environment = useDynamicTextEnvironment();
+  // Where only the wording can be changed, the logic is shown, not offered
+  // for change.
+  const readOnly = !environment.changesLogic;
+  const [touched, setTouched] = useState(false);
+  const removing = useFocusAfterCaseRemoval();
+  const index = state.conditionVersions.findIndex(
+    ({ conditionId }) => conditionVersionKey(conditionId) === caseKey,
+  );
+  const conditionVersion = state.conditionVersions[index];
+
+  /** The button that removes the case, leaving the logic `next`. */
+  const removeButton = (label: string, next: LogicState) => (
+    <IconButton
+      icon={<X />}
+      // Read only by a screen reader, so English.
+      aria-label={label}
+      variant="text"
+      size="sm"
+      className="col-start-2 row-start-1 shrink-0"
+      onClick={(event) => {
+        removing(event.currentTarget);
+        apply(next);
+      }}
+    />
+  );
+
+  if (conditionVersion === undefined) {
+    const { meta } = conditionalTextOf(state, environment.locale);
+    const label =
+      heading ??
+      conditionalTextLabels({
+        intl,
+        naming: environment.naming,
+        locale: environment.locale,
+      }).versionLabel(meta, caseKey);
+    return (
+      <div
+        className={cx(
+          'flex min-w-0 items-center gap-2 text-sm',
+          // Level with the control in what the case gives, whatever is under
+          // that control.
+          besideContent ? 'min-h-12 self-start' : 'min-h-10',
         )}
+      >
+        <CaseLabel
+          label={label}
+          className="min-w-0 flex-1 font-bold wrap-break-word"
+        />
+        {state.answerKeys.includes(caseKey) &&
+          !readOnly &&
+          removeButton(`Remove the case: ${presentationalTextValue(label)}`, {
+            ...state,
+            answerKeys: state.answerKeys.filter((each) => each !== caseKey),
+          })}
       </div>
-      {(state.option === 'if' || state.option === 'ifNot') && (
-        <FormAnswerScopeProvider value={formScope}>
-          <ConditionVersions
-            name={name}
-            conditionVersions={state.conditionVersions}
-            conditions={versionConditions}
-            problems={rowProblems}
-            {...(conditionCases !== undefined && { cases: conditionCases })}
-            onChange={(conditionVersions, conditions) => {
-              setTouched((before) => {
-                const changed = conditionVersions
-                  .map(({ conditionId }) => conditionId)
-                  // A version just added has not been changed yet.
-                  .filter(
-                    (conditionId) =>
-                      Object.hasOwn(versionConditions, conditionId) &&
-                      conditions[conditionId] !==
-                        versionConditions[conditionId],
-                  );
-                return changed.every((conditionId) => before.has(conditionId))
-                  ? before
-                  : new Set([...before, ...changed]);
+    );
+  }
+
+  const { conditionId, when } = conditionVersion;
+  const whenOption = (value: ConditionVersionMeta['when']) => ({
+    value,
+    label: ruleCaseHeading(intl, value, index),
+  });
+  return (
+    <div className="@container w-full min-w-0">
+      <div className="grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-sm @min-[28rem]:flex">
+        <div className="contents min-w-0 flex-1 flex-wrap items-start gap-2 @min-[28rem]:flex">
+          <SelectField
+            name={`${name}-${conditionId}-when`}
+            // Read only by a screen reader, so English.
+            aria-label={`When case ${index + 1} is shown`}
+            size="sm"
+            className="w-auto max-w-full shrink-0 justify-self-start font-bold"
+            readOnly={readOnly}
+            options={[whenOption('met'), whenOption('notMet')]}
+            value={when}
+            onChange={(next) => {
+              if ((next !== 'met' && next !== 'notMet') || next === when)
+                return;
+              apply({
+                ...state,
+                conditionVersions: state.conditionVersions.map((each) =>
+                  each.conditionId === conditionId
+                    ? { ...each, when: next }
+                    : each,
+                ),
               });
-              const rowsChanged =
-                conditionVersions.length !== state.conditionVersions.length ||
-                conditionVersions.some(
-                  (conditionVersion, index) =>
-                    conditionVersion.conditionId !==
-                    state.conditionVersions[index]?.conditionId,
-                );
-              const written = Object.fromEntries(
-                conditionVersions.flatMap((conditionVersion) => {
-                  const condition = conditions[conditionVersion.conditionId];
-                  return condition === undefined
-                    ? []
-                    : [[conditionVersion.conditionId, condition]];
-                }),
-              );
-              if (rowsChanged) {
-                apply({ ...state, conditionVersions }, written);
-              } else {
-                writeConditionsTo(environment, written);
-              }
             }}
           />
-          {caseOf(OTHERWISE_VERSION)}
-        </FormAnswerScopeProvider>
-      )}
-      {state.option === 'answers' && answerOptions.length > 0 && (
-        <UnconnectedField
-          name={`${name}-answers`}
-          label={intl.formatMessage(
-            subject === 'content'
-              ? messages.answersWithVersions
-              : messages.answersWithWording,
-          )}
-          component={CheckboxGroupField}
-          options={answerOptions}
-          readOnly={readOnly}
-          value={[...state.answerKeys]}
-          onChange={(next) => {
-            const ticked = new Set((next ?? []).map(String));
-            apply({
+          <CaseRules
+            name={`${name}-${conditionId}`}
+            condition={conditionIn(environment.conditions.values, conditionId)}
+            readOnly={readOnly}
+            showsProblem={touched || hadAtOpening}
+            onChange={(condition) => {
+              setTouched(true);
+              writeConditionsTo(environment, { [conditionId]: condition });
+            }}
+          />
+        </div>
+        {index > 0 &&
+          !readOnly &&
+          removeButton(`Remove case ${index + 1}`, {
+            ...state,
+            conditionVersions: state.conditionVersions.filter(
+              (each) => each.conditionId !== conditionId,
+            ),
+          })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The button that adds a case: with rules of its own, or, where the cases
+ * depend on an answer, from a list of the answers that have none. Null where
+ * there is no case to add. Like each button under the cases, its words wrap
+ * where the settings are narrower than it (a cell of the translation table).
+ */
+const useAddCase = ({
+  state,
+  apply,
+}: Pick<LogicPartProps, 'state' | 'apply'>): ReactNode => {
+  const intl = useAppIntl();
+  const { choices, changesLogic, naming, locale } = useDynamicTextEnvironment();
+  if (!changesLogic) return null;
+  const addCaseLabel = intl.formatMessage(messages.addCase);
+  if (state.kind === 'rules') {
+    return (
+      <Button
+        color="primary"
+        wrap
+        icon={<Plus aria-hidden />}
+        onClick={() => {
+          const added = newConditionVersion();
+          apply(
+            {
               ...state,
-              // In the attribute's order, whatever order they were ticked in.
-              answerKeys: caseKeysOf(choices, state.value).filter((key) =>
-                ticked.has(key),
-              ),
-            });
-          }}
-        />
+              conditionVersions: [
+                ...state.conditionVersions,
+                added.conditionVersion,
+              ],
+            },
+            { [added.conditionVersion.conditionId]: added.condition },
+          );
+        }}
+      >
+        {addCaseLabel}
+      </Button>
+    );
+  }
+  const answers =
+    state.kind === 'answers' ? caseKeysOf(choices, state.value) : [];
+  const removed = answers.filter((key) => !state.answerKeys.includes(key));
+  if (removed.length === 0) return null;
+  const { meta } = conditionalTextOf(state, locale);
+  const labels = conditionalTextLabels({ intl, naming, locale });
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button color="primary" wrap icon={<Plus aria-hidden />} />}
+      >
+        {addCaseLabel}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {removed.map((key) => (
+          <DropdownMenuItem
+            key={key}
+            onClick={() =>
+              apply({
+                ...state,
+                // In the attribute's order, whatever order they are added in.
+                answerKeys: answers.filter(
+                  (each) => each === key || state.answerKeys.includes(each),
+                ),
+              })
+            }
+          >
+            <CaseLabel label={labels.versionLabel(meta, key)} />
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+/** Under the settings where only the wording can be changed: says so. */
+export function LogicWordingOnly() {
+  const intl = useAppIntl();
+  const { changesLogic, editable } = useDynamicTextEnvironment();
+  if (changesLogic || !editable) return null;
+  return (
+    <div className="pt-2 pb-4">
+      <Alert variant="info">
+        <AlertDescription>
+          {intl.formatMessage(messages.wordingOnly)}
+        </AlertDescription>
+      </Alert>
+    </div>
+  );
+}
+
+/**
+ * The row under the cases: Add case, or, where the logic has no case to add of
+ * its own, the button in its place that the owner of the settings gives
+ * (`addCase`), and at the far end what else the owner gives (`children`), such
+ * as the button that deletes the logic.
+ * Draws nothing where it has neither. Its own padding keeps the buttons, with
+ * the ring of the one that has focus, clear of the edge of whatever scrolls.
+ */
+export function LogicFooter({
+  state,
+  apply,
+  className,
+  addCase,
+  children,
+}: Pick<LogicPartProps, 'state' | 'apply'> &
+  Readonly<{
+    className?: string;
+    addCase?: ReactNode;
+    children?: ReactNode;
+  }>) {
+  const add = useAddCase({ state, apply }) ?? addCase;
+  if (add === undefined && children === undefined) return null;
+  return (
+    <div
+      data-logic-footer=""
+      className={cx('flex flex-wrap items-center gap-2 pt-3 pb-2', className)}
+    >
+      {add}
+      {children !== undefined && (
+        <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {children}
+        </div>
       )}
-      {(state.option === 'answers' || state.option === 'number') &&
-        cases?.keys.map(caseOf)}
-    </>
+    </div>
+  );
+}
+
+type LogicCaseRowsProps = LogicPartProps &
+  Readonly<{
+    /** The keys of the cases, in order. */
+    keys: readonly string[];
+    /** What each case is called, where what draws the rows names them. */
+    heading?: (key: string) => PresentationalText;
+    /**
+     * Whether the logic was put in as its settings opened. The problems of
+     * its cases are then shown only once their rules have been changed here;
+     * otherwise the problems of the cases that it already had are shown at
+     * once.
+     */
+    justPutIn?: boolean;
+    /**
+     * Whether the problems of every case are shown whatever `justPutIn` says:
+     * once a form that the logic is in has refused to be saved.
+     */
+    showsProblems?: boolean;
+    /**
+     * What a case gives, drawn beside what selects it where the container has
+     * room, and under it elsewhere: its words, or its value.
+     */
+    content?: (key: string) => ReactNode;
+  }>;
+
+/**
+ * A row for each case: what selects it (`LogicCaseControl`) and, with
+ * `content`, what it gives. It needs a `DynamicTextEnvironment` and an
+ * ancestor that is a size container, and no text editor.
+ *
+ * That a case has no rules is always said. It is drawn as a problem at once
+ * for a case that the logic already had as its settings opened, since that
+ * problem already stops the text from being saved. For a case added here,
+ * and for logic just put in, any problem is drawn as one only once the
+ * case's rules have been changed.
+ */
+export function LogicCaseRows({
+  name,
+  state,
+  apply,
+  keys,
+  heading,
+  justPutIn = false,
+  showsProblems = false,
+  content,
+}: LogicCaseRowsProps) {
+  // The cases that the logic had as its settings opened.
+  const [hadAtOpening] = useState<ReadonlySet<string>>(
+    () => new Set(justPutIn ? [] : keys),
+  );
+  return (
+    <div>
+      {keys.map((key) => (
+        <div
+          key={key}
+          data-logic-case={key}
+          className={cx(
+            'border-outline border-t py-2',
+            content !== undefined &&
+              'grid gap-x-4 gap-y-2 @min-[42rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,1fr)]',
+          )}
+        >
+          <LogicCaseControl
+            name={name}
+            state={state}
+            apply={apply}
+            caseKey={key}
+            {...(heading !== undefined && { heading: heading(key) })}
+            hadAtOpening={showsProblems || hadAtOpening.has(key)}
+            besideContent={content !== undefined}
+          />
+          {content?.(key)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type LogicSettingsControlsProps = Omit<LogicKindRowProps, 'formScope'> &
+  LogicCaseRowsProps &
+  Readonly<{
+    /** Drawn at the far end of the row under the cases. */
+    footer?: ReactNode;
+  }>;
+
+/**
+ * The settings of logic in one piece: what the cases depend on
+ * (`LogicKindRow`), a row for each case (`LogicCaseRows`), and the row that
+ * adds a case (`LogicFooter`).
+ */
+export function LogicSettingsControls({
+  subject,
+  footer,
+  ...rows
+}: LogicSettingsControlsProps) {
+  const { name, state, apply } = rows;
+  return (
+    <div className="@container">
+      <div className="mb-3">
+        <LogicKindRow
+          name={name}
+          subject={subject}
+          state={state}
+          apply={apply}
+        />
+      </div>
+      <LogicCaseRows {...rows} />
+      <LogicFooter
+        state={state}
+        apply={apply}
+        className="border-outline border-t"
+      >
+        {footer}
+      </LogicFooter>
+    </div>
   );
 }

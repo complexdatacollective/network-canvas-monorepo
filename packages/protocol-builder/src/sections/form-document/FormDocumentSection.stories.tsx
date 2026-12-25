@@ -6,7 +6,10 @@ import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
-import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  fieldBlockMarkdown,
+} from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
 import { egoFormStageEditor } from '../../editors/ego-form/EgoFormStageEditor.ts';
@@ -84,7 +87,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its top edge names its attribute and shows a settings button and a delete button; the settings button opens the field’s settings in a popover, in which its attribute is chosen and its input control and validation are set. The Form Field item of the Insert menu (or Mod-Shift-F) adds a field and opens its settings.',
+          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its top edge names its attribute and shows a settings button and a delete button; the settings button opens the field’s settings in a popover, in which its attribute is chosen and its input control and validation are set. The Form field item of the Insert menu (or Mod-Shift-F) adds a field and opens its settings.',
       },
     },
   },
@@ -263,7 +266,7 @@ const chooseThenType = async (
   await userEvent.setup({ delay: null }).keyboard(`{Escape}${text}`);
 };
 
-/** The Insert menu’s Form Field item adds a field and opens its settings at the attribute list. */
+/** The Insert menu’s Form field item adds a field and opens its settings at the attribute list. */
 export const InsertFieldFromToolbar: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
@@ -274,7 +277,7 @@ export const InsertFieldFromToolbar: Story = {
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
 
-    await chooseFromInsertMenu(canvasElement, /^Form Field/);
+    await chooseFromInsertMenu(canvasElement, /^Form field/);
 
     const picker = await attributeList(canvasElement.ownerDocument.body);
     const added = await fieldInSettings(canvasElement.ownerDocument.body);
@@ -304,7 +307,7 @@ export const InsertFieldWithKeyboard: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
-    // The key is named on the editor and on the Insert menu’s Form Field item,
+    // The key is named on the editor and on the Insert menu’s Form field item,
     // which does the same, and described in the editor's description.
     await expect(editor).toHaveAttribute(
       'aria-keyshortcuts',
@@ -316,7 +319,7 @@ export const InsertFieldWithKeyboard: Story = {
       within(canvasElement).getByRole('button', { name: 'Insert' }),
     );
     await expect(
-      await body.findByRole('menuitem', { name: /^Form Field/ }),
+      await body.findByRole('menuitem', { name: /^Form field/ }),
     ).toHaveAttribute('aria-keyshortcuts', key);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(body.queryByRole('menu')).toBeNull());
@@ -630,55 +633,49 @@ export const ChooseInputControlBeforeAttribute: Story = {
 };
 
 /**
- * A field moved into a logic block's branch, so the question is asked only
- * in some cases. A field moves by its handle, or by Mod-Shift-ArrowDown
+ * A field moved into a case of a conditional section, so that the question is
+ * asked only in that case. A field moves by its handle, or by Mod-Shift-ArrowDown
  * while it is selected, which is what this drives.
  */
-export const MoveFieldIntoLogicBranch: Story = {
+export const MoveFieldIntoACase: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
 
-    // A logic block after the first field, with content for each answer:
-    // one with rules that were never written is taken out as its settings
-    // close.
+    // A conditional section after the first field, with content for each
+    // answer: one with rules that were never written is taken out as the
+    // researcher leaves it.
     await caretInQuestion(editor, RELATIONSHIP_FIELD);
     // Selected, so that what goes in goes after it: nothing goes in with
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
-    await chooseFromInsertMenu(canvasElement, /^Logic block/);
+    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
     const settings = await body.findByRole('group', {
-      name: 'Logic block settings',
+      name: 'Conditional section settings',
     });
     await userEvent.click(
-      within(settings).getByRole('combobox', { name: 'Logic' }),
-    );
-    await userEvent.click(
-      await body.findByRole('option', {
-        name: /^Different content for each answer/,
-      }),
+      within(settings).getByRole('option', { name: /^An answer/ }),
     );
     await waitFor(() =>
       expect(
-        editor.querySelector('[data-logic-block="answers"]'),
+        editor.querySelector('[data-conditional-section="answers"]'),
       ).not.toBeNull(),
     );
-    await userEvent.keyboard('{Escape}');
+
+    // The first field moves down into the section's first case.
+    await caretInQuestion(editor, RELATIONSHIP_FIELD);
     await waitFor(() =>
       expect(
-        body.queryByRole('group', { name: 'Logic block settings' }),
+        body.queryByRole('group', { name: 'Conditional section settings' }),
       ).toBeNull(),
     );
-
-    // The first field moves down into the logic block's first branch.
-    await caretInQuestion(editor, RELATIONSHIP_FIELD);
     await userEvent.keyboard('{Escape}');
     await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
 
     await waitFor(() =>
       expect(
-        fieldFrame(editor, RELATIONSHIP_FIELD).closest('[data-logic-branches]'),
+        fieldFrame(editor, RELATIONSHIP_FIELD).closest('[data-section-cases]'),
       ).not.toBeNull(),
     );
   },
@@ -781,5 +778,253 @@ export const EditControlSettingsInline: Story = {
 
     await waitFor(() => expect(control).toHaveTextContent('Inseparable'));
     await expect(control).not.toHaveTextContent('Very close');
+  },
+};
+
+const YEARS_KNOWN = testId('story/dynamic-attribute/years known');
+const YEARS_KNOWN_VALUE = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: YEARS_KNOWN,
+});
+const PEOPLE = testId('story/function/people');
+const PEOPLE_VALUE = dynamicValueNameFor({ kind: 'function', id: PEOPLE });
+const KNOWN_FOR_YEARS = 'Think of the years that you have known them.';
+
+/** The control that gives the person's type a dynamic attribute. */
+const ADD_YEARS_KNOWN = 'Add a dynamic attribute as a collaborator';
+
+/** The person's type with a dynamic attribute that is a number. */
+const personWithYearsKnown = (): SectionDoc => ({
+  ...fixtureProtocolSections()[
+    sectionId({ kind: 'codebookNode', typeId: PERSON })
+  ],
+  dynamicAttributes: {
+    [YEARS_KNOWN]: {
+      name: 'years known',
+      type: 'number',
+      value: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: AGE,
+        }),
+      },
+    },
+  },
+});
+
+/**
+ * A conditional section of a form that depends on a dynamic attribute. The list
+ * of what it can depend on has the answers on the form first, then the
+ * dynamic attributes and the functions, each under a heading of their own and
+ * with the pill that they have in every other list.
+ */
+export const SectionByADynamicAttribute: Story = {
+  args: {
+    stage: {
+      ...ALTER_FORM,
+      fields: {
+        ...ALTER_FORM.fields,
+        form: {
+          ...ALTER_FORM.fields.form,
+          content: {
+            'en-US': [
+              `You named {${PEOPLE_VALUE}} people.`,
+              fieldBlockMarkdown(AGE_FIELD),
+              `{${YEARS_KNOWN_VALUE}, select, missing {} other {{${YEARS_KNOWN_VALUE}, plural, one {Think of last year.} other {${KNOWN_FOR_YEARS}}}}}`,
+            ].join('\n\n'),
+          },
+        },
+        functions: {
+          [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
+        },
+      },
+    },
+    localization: undefined,
+    collaboratorRevision: {
+      controlLabel: ADD_YEARS_KNOWN,
+      section: sectionId({ kind: 'codebookNode', typeId: PERSON }),
+      document: personWithYearsKnown(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const page = canvasElement.ownerDocument.body;
+    const editor = await formEditor(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: ADD_YEARS_KNOWN }),
+    );
+    await waitFor(() =>
+      expect(
+        editor.querySelector('[data-section-cases]')?.parentElement,
+      ).toHaveTextContent(KNOWN_FOR_YEARS),
+    );
+    await userEvent.click(within(editor).getByText(KNOWN_FOR_YEARS));
+    const settings = within(
+      await within(canvasElement).findByRole('group', {
+        name: 'Conditional section settings',
+      }),
+    );
+    const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+    const pillIn = (element: Element | null | undefined) =>
+      element?.querySelector('[data-variable-pill-size]');
+    await waitFor(() =>
+      expect(pillIn(attribute)).toHaveAttribute('data-attribute-dynamic'),
+    );
+    await expect(attribute).toHaveTextContent('years known');
+
+    await userEvent.click(attribute);
+    const list = await attributeList(page);
+    const groups = Array.from(
+      list.querySelectorAll<HTMLElement>('[data-attribute-group]'),
+    );
+    await expect(groups.map(({ dataset }) => dataset.attributeGroup)).toEqual([
+      'form-answers',
+      'dynamic-attributes',
+      'functions',
+    ]);
+    await expect(groups[1]).toHaveTextContent('years known');
+    await expect(pillIn(groups[1])).toHaveAttribute('data-attribute-dynamic');
+    await expect(pillIn(groups[2])).toHaveAttribute(
+      'data-attribute-type',
+      'function',
+    );
+    // It can depend on the function in the same way.
+    await userEvent.click(
+      within(list).getByRole('option', { name: /^Number of nodes/ }),
+    );
+    await waitFor(() =>
+      expect(
+        pillIn(settings.getByRole('combobox', { name: /^Attribute/ })),
+      ).toHaveAttribute('data-attribute-type', 'function'),
+    );
+  },
+};
+
+const EMPLOYED = testId('story/ego/employed');
+const EMPLOYER = testId('story/ego/employer');
+const EMPLOYED_FIELD = testId('story/field/employed');
+const EMPLOYER_FIELD = testId('story/field/employer');
+const IS_EMPLOYED = testId('story/condition/employed');
+const ABOUT_THE_JOB = 'Tell us about your main job.';
+
+/** The control that puts the participant's work attributes in the codebook. */
+const ADD_WORK = 'Add the work attributes as a collaborator';
+const EGO_CODEBOOK = sectionId({ kind: 'codebookEgo' });
+
+const egoWithWork = (): SectionDoc => {
+  const ego = fixtureProtocolSections()[EGO_CODEBOOK] ?? {};
+  return {
+    ...ego,
+    variables: {
+      ...(isRecord(ego.variables) ? ego.variables : {}),
+      [EMPLOYED]: { name: 'employed', type: 'boolean', component: 'Boolean' },
+      [EMPLOYER]: { name: 'employer', type: 'text', component: 'Text' },
+    },
+  };
+};
+
+const ifEmployed = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: IS_EMPLOYED,
+});
+
+/**
+ * A form with a conditional section: a paragraph and a question that are
+ * shown only if the participant is employed. While nothing in it is selected,
+ * a line branches to the caption of each case. With the caret in a case, the
+ * section shows its settings in place, and the field in it keeps its own.
+ */
+export const ConditionalSection: Story = {
+  args: {
+    stageId: testId('story/work-form'),
+    stage: {
+      type: 'EgoForm',
+      fields: {
+        ...loadFixtureStage('ego-form-1').fields,
+        form: {
+          content: {
+            'en-US': [
+              '# About your work',
+              fieldBlockMarkdown(EMPLOYED_FIELD),
+              `{${ifEmployed}, select, true {${ABOUT_THE_JOB}\n\n${fieldBlockMarkdown(EMPLOYER_FIELD)}} other {}}`,
+              'Thank you.',
+            ].join('\n\n'),
+          },
+          fields: [
+            {
+              id: EMPLOYED_FIELD,
+              variable: EMPLOYED,
+              prompt: { 'en-US': 'Are you currently employed?' },
+            },
+            {
+              id: EMPLOYER_FIELD,
+              variable: EMPLOYER,
+              prompt: { 'en-US': 'Who is your employer?' },
+            },
+          ],
+        },
+        conditions: {
+          [IS_EMPLOYED]: {
+            rules: [
+              {
+                id: testId('story/rule/employed'),
+                type: 'ego',
+                options: {
+                  attribute: EMPLOYED,
+                  operator: 'EXACTLY',
+                  value: true,
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+    localization: undefined,
+    collaboratorRevision: {
+      controlLabel: ADD_WORK,
+      section: EGO_CODEBOOK,
+      document: egoWithWork(),
+    },
+    renderEditor: ({ actions, ...editor }) => (
+      <StageEditor
+        {...editor}
+        registry={egoFormStageEditor}
+        actions={actions}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: ADD_WORK }),
+    );
+    const section = await waitFor(() => {
+      const found = editor.querySelector<HTMLElement>(
+        '[data-conditional-section-view]',
+      );
+      if (found === null) throw new Error('No conditional section');
+      expect(found).toHaveTextContent(/If .*employed/);
+      return found;
+    });
+    const settings = { name: 'Conditional section settings' };
+    await expect(within(section).queryByRole('group', settings)).toBeNull();
+
+    await userEvent.click(within(section).getByText(ABOUT_THE_JOB));
+    await within(section).findByRole('group', settings);
+
+    // The caret in the field's question: the section's settings stay, and
+    // the field, selected, shows its tab.
+    await caretInQuestion(editor, EMPLOYER_FIELD);
+    await userEvent.keyboard('{Escape}');
+    await expect(
+      await within(fieldFrame(editor, EMPLOYER_FIELD)).findByRole('button', {
+        name: 'Field settings',
+      }),
+    ).toBeVisible();
+    await expect(within(section).getByRole('group', settings)).toBeVisible();
   },
 };

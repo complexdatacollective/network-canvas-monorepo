@@ -38,7 +38,10 @@ import type {
   GenerationContext,
   NetworkDraft,
 } from './generateNetwork/context.ts';
-import { buildCurrentNetwork } from './generateNetwork/filtering.ts';
+import {
+  buildCurrentNetwork,
+  ruleReadsOf,
+} from './generateNetwork/filtering.ts';
 import { askedStages } from './generateNetwork/formAnswers.ts';
 import { markStageInProgress } from './generateNetwork/inProgress.ts';
 import {
@@ -104,9 +107,9 @@ export type GenerateNetworkParams = {
    * The language that the participant reads, as a locale tag. Forms are
    * answered as the form's document in this language asks them: a field that
    * the document does not place is neither drawn nor checked against its
-   * rules, and a field that a logic block hides is not answered. A form without a document in this language is read in
-   * the closest related language, else in the protocol's default language
-   * (see `localization`).
+   * rules, and a field that a conditional section hides is not answered. A form
+   * without a document in this language is read in the closest related
+   * language, else in the protocol's default language (see `localization`).
    */
   formLanguage: string;
   /**
@@ -320,7 +323,7 @@ export function generateNetwork(
 
     if (respectSkipLogicAndFiltering && stage.skipLogic) {
       const { skipLogic } = stage;
-      if (isStageSkipped(skipLogic, buildCurrentNetwork(draft))) {
+      if (isStageSkipped(skipLogic, ruleReadsOf(ctx, draft, stage))) {
         // A stage that is skipped draws nobody, so the people its roster held
         // back are people nobody is waiting for.
         releaseExternalRosterValues(ctx, stage);

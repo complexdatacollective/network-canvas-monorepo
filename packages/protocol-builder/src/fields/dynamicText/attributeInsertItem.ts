@@ -15,7 +15,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  inlineLogicMetaOf,
+  conditionalTextMetaOf,
   OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
 
@@ -37,13 +37,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.localizedMessage.requiredMissing',
     defaultMessage: 'This wording is missing something that it requires.',
     description:
-      'Shown under “Attribute” in the Insert menu, above wording supplied by Network Canvas, while the version of the wording being written lacks something that it must include, such as the name of the person. Also read by a screen reader as the description of the Insert button, which shows a dot for sighted users.',
+      'Shown under “Attribute” in the Insert menu, above wording supplied by Network Canvas, while the case of the wording being written lacks something that it must include, such as the name of the person. Also read by a screen reader as the description of the Insert button, which shows a dot for sighted users.',
   },
 });
 
 /**
  * Whether the version of the wording that the caret is in (`place`, the
- * versions of inline logic around it, outermost first) is one that `where`
+ * versions of conditional text around it, outermost first) is one that `where`
  * names: for each Boolean or categorical value that `where` lists, logic on
  * that value around the caret is in the version for its case. Logic on a
  * value that does not surround the caret stands for every case. The version
@@ -56,7 +56,7 @@ const isPlaceWhere = (
 ): boolean =>
   Object.entries(where).every(([name, key]) =>
     place.every(({ meta, key: version }) => {
-      const logic = inlineLogicMetaOf(meta);
+      const logic = conditionalTextMetaOf(meta);
       if (logic?.kind !== 'answers' || logic.value !== name) return true;
       return (
         version === key || (version === OTHERWISE_VERSION && key !== TRUE_CASE)
@@ -90,6 +90,7 @@ export const attributeInsertItem = (
   missing: readonly MissingContextualValue[] = [],
 ): RichTextInsertItem => ({
   key: 'attribute',
+  group: 'content',
   place: 'sentence',
   icon: createElement(Braces),
   label: intl.formatMessage(messages.attribute),

@@ -4,7 +4,7 @@ import {
   fieldIdsIn,
   headingLevelsIn,
   readContentDocument,
-  readInlineLogic,
+  readConditionalText,
 } from './contentDocument.ts';
 import { messageStructure } from './messageStructure.ts';
 
@@ -24,9 +24,9 @@ export const CONTENT_DOCUMENT_PROBLEMS: Readonly<
   Record<Exclude<ContentDocumentProblemKind, 'unreadable'>, string>
 > & { fieldNotAllowedHere: string } = {
   inlineChoice:
-    'This wording contains inline logic that Network Canvas cannot read. Inline logic chooses its version by conditions, by each answer of an attribute, or by whether a number is singular or plural, and none of its versions can contain a line break.',
+    'This wording contains conditional text that Network Canvas cannot read. Conditional text chooses its case by rules, by each answer to an attribute, or by whether a number is singular or plural, and none of its cases can contain a line break.',
   unrecognisedLogic:
-    'This wording chooses between versions in a way that is not a logic block. A logic block chooses its version by conditions, by each answer of an attribute, or by whether a number is singular or plural.',
+    'This wording chooses between cases in a way that is not a conditional section. A conditional section chooses its case by rules, by each answer to an attribute, or by whether a number is singular or plural.',
   fieldNotOwnParagraph:
     'A field in this form is not a paragraph of its own. Put the field on its own, outside any heading, link or quotation, with a blank line before and after it.',
   fieldInList:
@@ -68,11 +68,11 @@ const FIELD_PROBLEMS: ReadonlySet<ContentDocumentProblemKind> =
 /**
  * Why a translation of a text with this shape cannot be read as the
  * document that it must be, or undefined when it can:
- * - in one-line or plain text, a choice between versions that is not inline
- *   logic (`inlineChoice`, see `readInlineLogic`): only markdown of several
- *   lines has logic blocks;
- * - in markdown of several lines, a choice that is neither a logic block nor
- *   inline logic, and a field that is not a block of its own, or that the
+ * - in one-line or plain text, a choice between versions that is not conditional
+ *   text (`inlineChoice`, see `readConditionalText`): only markdown of several
+ *   lines has conditional sections;
+ * - in markdown of several lines, a choice that is neither a conditional section nor
+ *   conditional text, and a field that is not a block of its own, or that the
  *   text cannot contain;
  * - in text whose headings are limited, a heading larger than the limit, in
  *   any version of its logic.
@@ -97,7 +97,8 @@ export const findContentDocumentTextProblem = (
     const structure = messageStructure(message);
     return 'nodes' in structure &&
       structure.nodes.some(
-        (node) => node.kind === 'switch' && readInlineLogic(node) === undefined,
+        (node) =>
+          node.kind === 'switch' && readConditionalText(node) === undefined,
       )
       ? CONTENT_DOCUMENT_PROBLEMS.inlineChoice
       : undefined;

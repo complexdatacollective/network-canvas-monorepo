@@ -15,7 +15,7 @@ const CONDITION = dynamicValueNameFor({
 });
 
 const NO_RULES =
-  'Create or edit content contains logic that has no rules. Add a rule to the logic, or delete the logic.';
+  'Create or edit content contains conditional text or a conditional section with a case that has no rules. Add a rule to the case, or delete the case.';
 
 /** An Information stage whose text has logic that chooses by a condition with no rules. */
 const openWithLogicWithoutRules = () => {

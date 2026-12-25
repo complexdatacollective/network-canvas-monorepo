@@ -246,6 +246,12 @@ export const summaryMessages = defineMessages({
     description:
       'Label in the printable protocol summary. Researcher-authored content and identifiers are displayed separately.',
   },
+  usedIn: {
+    id: 'protocolBuilder.protocolSummary.variables.usedIn',
+    defaultMessage: 'Used In',
+    description:
+      'Column header in the tables of attributes and of dynamic attributes of the printable protocol summary; each row lists the stages and the parts of the codebook that use the attribute.',
+  },
   content: {
     id: 'protocolBuilder.summary.label.content',
     defaultMessage: 'Content',

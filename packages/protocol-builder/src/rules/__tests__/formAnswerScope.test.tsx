@@ -10,10 +10,16 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import {
   attributeField,
+  attributeGroupsIn,
   closeAttributePicker,
   openAttributePicker,
 } from '../../testing/attributePicker.ts';
@@ -62,7 +68,7 @@ const SECTIONS: Record<string, SectionDoc> = {
   [sectionId({ kind: 'codebookNode', typeId: PERSON })]: person,
 };
 
-/** Age is asked above the logic block, and Flag inside it. */
+/** Age is asked above the conditional section, and Flag inside it. */
 const SCOPE: FormAnswerScope = {
   outside: new Set([AGE]),
   inside: new Set([FLAG]),
@@ -83,7 +89,7 @@ const renderRule = (scope: FormAnswerScope | undefined) =>
           open
           seed={RULE}
           ruleTypes={[{ label: 'Node', value: 'node' }]}
-          allowedTargets={ruleSetTargets('filter')}
+          allowedTargets={ruleSetTargets('stageFilter')}
           onSave={() => undefined}
           onCancel={() => undefined}
         />
@@ -91,25 +97,7 @@ const renderRule = (scope: FormAnswerScope | undefined) =>
     </RuleEditorHost>,
   );
 
-/** Each group of the open list, with the ids of its attributes. */
-const groupsIn = (popup: HTMLElement) =>
-  Object.fromEntries(
-    [...popup.querySelectorAll<HTMLElement>('[data-attribute-group]')].map(
-      (group) => [
-        group.dataset.attributeGroup ?? '',
-        [
-          ...group.querySelectorAll<HTMLElement>(
-            '[role="option"][data-attribute-id]',
-          ),
-        ].map(
-          (row) =>
-            `${row.dataset.attributeId ?? ''}${row.dataset.unavailable === undefined ? '' : ' (not available)'}`,
-        ),
-      ],
-    ),
-  );
-
-describe('a rule of a logic block in a form', () => {
+describe('a rule of a conditional section in a form', () => {
   it('lists the answers on the form first, then the attributes recorded before it', async () => {
     const user = userEvent.setup();
     renderRule(SCOPE);
@@ -118,7 +106,7 @@ describe('a rule of a logic block in a form', () => {
       await waitFor(() => attributeField('Node attribute')),
     );
 
-    expect(groupsIn(popup)).toEqual({
+    expect(attributeGroupsIn(popup)).toEqual({
       'form-answers': [AGE, `${FLAG} (not available)`],
       'earlier-answers': [NOTE],
     });
@@ -163,19 +151,63 @@ describe('formAnswerGroups', () => {
       },
     ]);
   });
+
+  it('gives the dynamic attributes and the functions that cases can depend on groups of their own', () => {
+    const age = {
+      value: attributeName('node', AGE),
+      label: 'Age',
+      type: 'number',
+    } as const;
+    const note = { value: attributeName('node', NOTE), label: 'Note' };
+    const doubled = {
+      value: dynamicAttributeName('node', createProtocolObjectId()),
+      label: 'Doubled age',
+      type: 'number',
+      dynamic: true,
+    } as const;
+    const count = {
+      value: functionName(createProtocolObjectId()),
+      label: 'Number of nodes (Person)',
+    };
+
+    expect(
+      formAnswerGroups(
+        [count, doubled, note, age],
+        SCOPE,
+        intl,
+        ({ value }) =>
+          [AGE, NOTE].find(
+            (variable) => attributeName('node', variable) === value,
+          ) ?? '',
+      ),
+    ).toEqual([
+      { id: 'form-answers', label: 'Answers on this form', options: [age] },
+      {
+        id: 'earlier-answers',
+        label: 'Answers from earlier stages',
+        options: [note],
+      },
+      {
+        id: 'dynamic-attributes',
+        label: 'Dynamic attributes',
+        options: [doubled],
+      },
+      { id: 'functions', label: 'Functions', options: [count] },
+    ]);
+  });
 });
 
 describe('formAnswerScopeOf', () => {
   const intl = createAppIntl({ locale: 'en', messages: {} });
 
   /**
-   * Age is asked above an outer logic block. One version of the outer block
-   * contains an inner block, which asks Flag; the other version asks Note.
-   * Seen from the inner block (as fresco-ui's `fieldScope()` gives it):
+   * Age is asked above an outer conditional section. One case of the outer
+   * section contains an inner section, which asks Flag; the other case asks
+   * Note. Seen from the inner section (as fresco-ui's `fieldScope()` gives it):
    */
-  const innerBlockScope = {
+  const innerSectionScope = {
     inside: ['flag-field'],
-    otherVersions: ['note-field'],
+    otherCases: ['note-field'],
     outside: ['age-field'],
   };
   const variables: Record<string, string> = {
@@ -184,8 +216,8 @@ describe('formAnswerScopeOf', () => {
     'note-field': NOTE,
   };
 
-  it('treats a field in another version of an enclosing logic block as never shown with the nested block', () => {
-    const scope = formAnswerScopeOf(innerBlockScope, (id) => variables[id]);
+  it('treats a field in another case of an enclosing conditional section as never shown with the nested section', () => {
+    const scope = formAnswerScopeOf(innerSectionScope, (id) => variables[id]);
 
     expect(scope).toEqual({
       outside: new Set([AGE]),
@@ -212,26 +244,26 @@ describe('formAnswerScopeOf', () => {
             value: FLAG,
             label: 'Flag',
             unavailableReason:
-              'A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.',
+              'A field inside this conditional section collects the answer to this attribute, so the cases of the section cannot depend on this attribute.',
           },
           {
             value: NOTE,
             label: 'Note',
             unavailableReason:
-              'The answer to this attribute is collected only by fields in another version of the larger logic block that contains this one, so those fields are never shown together with this logic block.',
+              'The answer to this attribute is collected only by fields in another case of the larger conditional section that contains this one, so those fields are never shown together with this conditional section.',
           },
         ],
       },
     ]);
   });
 
-  it('puts each attribute in one set only, the fields outside the block first', () => {
-    // Two fields collect Age: one outside the block, one inside it. A field
+  it('puts each attribute in one set only, the fields outside the section first', () => {
+    // Two fields collect Age: one outside the section, one inside it. A field
     // without an attribute yet is left out.
     const scope = formAnswerScopeOf(
       {
         inside: ['age-again', 'flag-field', 'unnamed'],
-        otherVersions: ['flag-again', 'note-field'],
+        otherCases: ['flag-again', 'note-field'],
         outside: ['age-field'],
       },
       (id) =>

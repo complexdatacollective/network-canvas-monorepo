@@ -455,9 +455,10 @@ export const SummaryWording = ({
   interfaceText?: boolean;
 }) => {
   const stageSite = useContext(SummaryDynamicValuesContext);
+  const { protocol } = useContext(SummaryContext);
   const contextual = wording?.contextualValues;
   const site: DynamicMessageSite | undefined = interfaceText
-    ? { context: interfaceTextValueContext(contextual) }
+    ? { context: interfaceTextValueContext(contextual, protocol.codebook) }
     : stageSite === undefined || contextual === undefined
       ? stageSite
       : { ...stageSite, context: { ...stageSite.context, contextual } };

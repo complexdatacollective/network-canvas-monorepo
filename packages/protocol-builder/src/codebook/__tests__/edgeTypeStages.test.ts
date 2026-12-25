@@ -4,9 +4,12 @@ import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   testId,
   testTypeId,
+  testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type Codebook,
+  collectEntityTypeUses,
+  dynamicValueNameFor,
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
@@ -16,6 +19,7 @@ import {
   heldByDraft,
   stagesLeftWithoutWork,
   stagesLeftWithUnworkableOneToManyTypes,
+  stagesUsingEdgeType,
   stagesWithDraft,
 } from '../edgeTypeStages.ts';
 
@@ -84,6 +88,69 @@ const codebook: Codebook = {
   },
   edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
 };
+
+describe('the stages that a change of direction changes', () => {
+  it('leaves out a stage that only reads the edge type’s attribute through a function', () => {
+    const DURATION = testVariableId('duration');
+    const SUM = testId('sum');
+    const reader = asStage({
+      id: UNDER_EDIT,
+      type: 'Sociogram',
+      label: 'Map',
+      subject: { entity: 'node', types: [PERSON] },
+      layout: testVariableId('layout'),
+      background: { concentricCircles: 4 },
+      functions: {
+        [SUM]: {
+          function: 'add',
+          values: [
+            {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'edge',
+                variableId: DURATION,
+              }),
+            },
+            { number: 1 },
+          ],
+        },
+      },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('rule'),
+            options: { function: SUM, operator: 'GREATER_THAN', value: 3 },
+          },
+        ],
+      },
+      prompts: [{ id: testId('prompt'), text: { 'en-US': 'Place them' } }],
+    });
+    const stages = [reader, OTHER_STAGE];
+    const withDuration: Codebook = {
+      ...codebook,
+      edge: {
+        [EDGE]: {
+          name: 'edge',
+          color: 'edge-color-seq-1',
+          variables: { [DURATION]: { name: 'duration', type: 'number' } },
+        },
+      },
+    };
+    // The stage uses the type all the same, so the type cannot be deleted.
+    expect(
+      collectEntityTypeUses({ codebook: withDuration, stages }).some(
+        ({ typeId, path }) => typeId === EDGE && path[1] === 0,
+      ),
+    ).toBe(true);
+
+    expect(
+      stagesUsingEdgeType(stages, withDuration, EDGE, ({ id }) => id).map(
+        ({ id }) => id,
+      ),
+    ).toEqual([OTHER]);
+  });
+});
 
 describe('the stages that an edge type change leaves without work', () => {
   const dyadCensus = (id: string, nodeTypes: string[]) =>

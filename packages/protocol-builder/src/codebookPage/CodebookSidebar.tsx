@@ -37,12 +37,6 @@ const messages = defineMessages({
     description:
       'Label of the checkbox at the top of the Codebook page, read by the researcher. When it is ticked, the page lists only the node types, edge types, variables and layouts that are not in use.',
   },
-  participant: {
-    id: 'protocolBuilder.codebook.sidebar.participant',
-    defaultMessage: 'Participant',
-    description:
-      'Heading of the first group in the list of sections on the Codebook page: the participant (the person being interviewed), whose own attributes the codebook lists. Read by the researcher who designs the protocol.',
-  },
   nodeTypes: {
     id: 'protocolBuilder.codebook.sidebar.nodeTypes',
     defaultMessage: 'Node types',
@@ -88,7 +82,7 @@ const messages = defineMessages({
 });
 
 type Group = Readonly<{
-  id: 'ego' | 'node' | 'edge' | 'layouts';
+  id: 'ego' | 'node' | 'edge' | 'interview' | 'layouts';
   heading?: MessageDescriptor;
   /** Says that the codebook has none of these. */
   empty?: MessageDescriptor;
@@ -96,7 +90,8 @@ type Group = Readonly<{
 }>;
 
 const GROUPS: readonly Group[] = [
-  { id: 'ego', heading: messages.participant },
+  // The sections of the ego, the interview and the layouts name themselves.
+  { id: 'ego' },
   {
     id: 'node',
     heading: messages.nodeTypes,
@@ -109,7 +104,7 @@ const GROUPS: readonly Group[] = [
     empty: messages.noEdgeTypesYet,
     create: { entity: 'edge', label: messages.createEdgeType },
   },
-  // The one section of layouts names itself.
+  { id: 'interview' },
   { id: 'layouts' },
 ];
 

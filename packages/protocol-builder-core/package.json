@@ -71,6 +71,7 @@
     "./sections/validation": "./src/sections/validation.ts",
     "./stages/encryptedAttributes": "./src/stages/encryptedAttributes.ts",
     "./stages/stageGuards": "./src/stages/stageGuards.ts",
+    "./testing/categoricalDynamicAttribute": "./src/testing/categoricalDynamicAttribute.ts",
     "./testing/reviewFixtures": "./src/testing/reviewFixtures.ts",
     "./testing/testId": "./src/testing/testId.ts"
   },

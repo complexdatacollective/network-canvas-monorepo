@@ -8,6 +8,7 @@ import {
   type NodeDefinition,
 } from '@codaco/protocol-validation';
 import {
+  attributeName,
   nodeTypeFixture,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
@@ -25,20 +26,13 @@ import {
   testVariableId,
 } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
-import type { ExportOptions } from '../../../options';
+import { columnCodebook } from '../../../utils/columnCodebook';
+import { exportOptions } from '../../__tests__/namesFixture';
 import getDataElementGenerator from '../generateDataElements';
 import getKeyElementGenerator from '../generateKeyElements';
 import { type LabelledProtocol, nodeLabeller } from '../nodeLabel';
 
-const exportOptions: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: false,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options = exportOptions(false);
 
 const PERSON = testTypeId('person');
 const NAME = testVariableId('name-uuid');
@@ -80,15 +74,26 @@ const labelsOf = async (
   nodes: NodeWithResequencedID[],
   protocol: LabelledProtocol,
 ) => {
+  const columns = columnCodebook(protocol.codebook);
   const { keyIds } = await getKeyElementGenerator(
     protocol.codebook,
-    exportOptions,
+    columns,
+    options,
   )({ ego: [], node: nodes, edge: [] });
   const fragment = getDataElementGenerator(
     protocol.codebook,
-    exportOptions,
+    columns,
+    options,
     keyIds,
-    nodeLabeller(protocol, { nodes, edges: [] }),
+    nodeLabeller(protocol, {
+      nodes,
+      edges: [],
+      ego: {
+        [entityPrimaryKeyProperty]: 'ego-1',
+        [entityAttributesProperty]: {},
+      },
+      date: undefined,
+    }),
   )(nodes);
   return Array.from(fragment.children).map((nodeElement) => {
     const labels = Array.from(nodeElement.getElementsByTagName('data')).filter(
@@ -163,8 +168,8 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       {},
       {
-        en: `Person {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
-        fr: `Personne {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        en: `Person {${attributeName('node', NICKNAME)}}`,
+        fr: `Personne {${attributeName('node', NICKNAME)}}`,
       },
     );
     expect(
@@ -212,7 +217,7 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       { variables: { [AGE]: { name: 'age', type: 'number' } } },
       {
-        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: AGE })}}`,
+        en: `{${attributeName('node', AGE)}}`,
       },
     );
     expect(
@@ -227,9 +232,9 @@ describe('GraphML node labels', () => {
     ).toEqual(['1,234.5', '1E-7', '2.5E21']);
   });
 
-  it("writes a researcher's Label, choosing its words by its inline logic", async () => {
+  it("writes a researcher's Label, choosing its words by its conditional text", async () => {
     const HAS_NICKNAME = testObjectId('has-nickname-condition');
-    const nickname = `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`;
+    const nickname = `{${attributeName('node', NICKNAME)}}`;
     const hasNickname = dynamicValueNameFor({
       kind: 'condition',
       conditionId: HAS_NICKNAME,
@@ -268,7 +273,7 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       {},
       {
-        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        en: `{${attributeName('node', NICKNAME)}}`,
       },
     );
     expect(
@@ -358,7 +363,7 @@ describe('GraphML node labels', () => {
 
   it('labels a node only "Encrypted" when its Label shows an encrypted answer beside others', async () => {
     const attribute = (variableId: string) =>
-      `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId })}}`;
+      `{${attributeName('node', variableId)}}`;
     const codebook = personCodebook(
       { variables: personVariables(true) },
       { en: `${attribute(NAME)} ${attribute(NICKNAME)}` },

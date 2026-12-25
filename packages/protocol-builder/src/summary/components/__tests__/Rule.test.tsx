@@ -23,6 +23,8 @@ const SINCE = testVariableId('since');
 const EGO_NAME = testVariableId('egoName');
 const EGO_AGE = testVariableId('egoAge');
 const HOME = testVariableId('home');
+const BIRTH_YEAR = testVariableId('birthYear');
+const HOUSEHOLD = testVariableId('household');
 
 const codebook = {
   node: {
@@ -50,6 +52,13 @@ const codebook = {
           ],
         },
       },
+      dynamicAttributes: {
+        [BIRTH_YEAR]: {
+          name: 'Birth year',
+          type: 'number',
+          value: { number: 1980 },
+        },
+      },
     }),
   },
   edge: {
@@ -63,6 +72,15 @@ const codebook = {
     variables: {
       [EGO_NAME]: { name: 'EgoName', type: 'text' },
       [EGO_AGE]: { name: 'EgoAge', type: 'number' },
+    },
+  },
+  interview: {
+    dynamicAttributes: {
+      [HOUSEHOLD]: {
+        name: 'Household',
+        type: 'number',
+        value: { number: 4 },
+      },
     },
   },
   layouts: { [HOME]: { name: 'Home' } },
@@ -101,17 +119,17 @@ const sentence = (rule: unknown) => {
 it.each([
   // The ego's own attribute, asked about only for whether it has an answer.
   // The comparison follows the attribute, as in every other ego rule: ending
-  // at the attribute ("Participant has EgoName") read as a rule that had not
+  // at the attribute ("Ego has EgoName") read as a rule that had not
   // been finished.
   [
     'ego attribute presence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'EXISTS' } },
-    'Participant has EgoName that has an answer',
+    'Ego has EgoName that has an answer',
   ],
   [
     'ego attribute absence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'NOT_EXISTS' } },
-    'Participant has EgoName that has no answer',
+    'Ego has EgoName that has no answer',
   ],
   [
     'ego attribute comparison',
@@ -119,7 +137,28 @@ it.each([
       type: 'ego',
       options: { attribute: EGO_AGE, operator: 'GREATER_THAN', value: 30 },
     },
-    'Participant has EgoAge that is greater than 30',
+    'Ego has EgoAge that is greater than 30',
+  ],
+  [
+    'node dynamic attribute comparison',
+    {
+      type: 'node',
+      options: {
+        type: PERSON,
+        attribute: BIRTH_YEAR,
+        operator: 'LESS_THAN',
+        value: 1990,
+      },
+    },
+    'Person where Birth year is less than 1990',
+  ],
+  [
+    'interview dynamic attribute comparison',
+    {
+      type: 'interview',
+      options: { attribute: HOUSEHOLD, operator: 'EXACTLY', value: 4 },
+    },
+    'Interview where Household is exactly equal to 4',
   ],
   [
     'node type presence',

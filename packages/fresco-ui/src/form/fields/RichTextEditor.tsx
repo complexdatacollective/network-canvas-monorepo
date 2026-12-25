@@ -101,6 +101,7 @@ import type { CreateFormFieldProps } from '../Field/types';
 import { textEntryDirection } from '../textEntryDirection';
 import { getInputState } from '../utils/getInputState';
 import InputField from './InputField';
+import { afterEffects } from './richText/afterEffects';
 import {
   ContentAtCaret,
   insertAtCaret,
@@ -133,6 +134,14 @@ import {
 } from './richText/blockFrames';
 import { caretPlaceOf } from './richText/caretPlace';
 import { ClearOfToolbar } from './richText/clearOfToolbar';
+import { createConditionalSectionNodes } from './richText/conditionalSectionExtension';
+import {
+  insertConditionalSection,
+  conditionalSectionInsertion,
+  type ConditionalSectionsSource,
+  type RichTextConditionalSections,
+} from './richText/conditionalSectionNode';
+import { ConditionalSectionsContext } from './richText/conditionalSectionsContext';
 import {
   EditorToolbar,
   type FormattingMark,
@@ -200,14 +209,6 @@ import {
   type RichTextVersionsInsert,
 } from './richText/insertTools';
 import { type ListKind, ListMenu } from './richText/ListMenu';
-import { createLogicBlockNodes } from './richText/logicBlockExtension';
-import {
-  insertLogicBlock,
-  logicBlockInsertion,
-  type LogicBlocksSource,
-  type RichTextLogicBlocks,
-} from './richText/logicBlockNode';
-import { LogicBlocksContext } from './richText/logicBlocksContext';
 import { MoreMenu } from './richText/MoreMenu';
 import {
   asOneLine,
@@ -233,15 +234,24 @@ import {
 } from './richText/typedSuggestions';
 import { useCaretHandBack } from './richText/useCaretHandBack';
 import {
-  activateOnceDrawn,
   NestedEditingContext,
   type RichTextVersionsActivate,
   type RichTextVersionsOptions,
+  settingsIn,
   type VersionFieldSupport,
   VersionsNode,
   versionPlaceOf,
 } from './richText/versionsNode';
 import { VERSIONS_NODE } from './richText/versionsNodeName';
+import {
+  VERSIONS_SETTINGS,
+  VersionsSettingsContext,
+  VersionsSettingsShelf,
+} from './richText/versionsSettings';
+import {
+  openVersionsSettings,
+  VersionsSettingsPlace,
+} from './richText/versionsSettingsPlace';
 
 const messages = defineMessages({
   emojiMenu: {
@@ -315,7 +325,7 @@ const messages = defineMessages({
     id: 'frescoUi.richTextEditor.emptyVersion',
     defaultMessage: 'Shows nothing',
     description:
-      'Muted hint shown inside an empty version of a piece of text, such as the version shown when a participant’s name is not known. An empty version is allowed: in that case nothing is shown in its place. The hint is not part of the text.',
+      'Muted hint shown inside an empty case of conditional text, such as the case for a participant’s name that is not known. An empty case is allowed: nothing is shown in its place when it applies. The hint is not part of the text.',
   },
   linkUrlLabel: {
     id: 'frescoUi.richTextEditor.linkUrlLabel',
@@ -365,8 +375,8 @@ const SingleLineDocument = TiptapNode.create({
 });
 
 /**
- * A document whose blocks can include sections: a form's fields and logic
- * blocks, which stand among the document's own blocks but never inside a
+ * A document whose blocks can include sections: a form's fields and conditional
+ * sections, which stand among the document's own blocks but never inside a
  * list item, a heading or a paragraph.
  */
 const SectionDocument = TiptapNode.create({
@@ -375,7 +385,11 @@ const SectionDocument = TiptapNode.create({
   content: `(block | ${SECTION_GROUP})+`,
 });
 
-export type { RichTextInlineValues, RichTextFieldBlocks, RichTextLogicBlocks };
+export type {
+  RichTextInlineValues,
+  RichTextFieldBlocks,
+  RichTextConditionalSections,
+};
 export type {
   InlineValueLeaving,
   InlineValueMenuRequest,
@@ -400,14 +414,22 @@ export {
   FIELD_LABEL_NODE,
 } from './richText/fieldBlockNode';
 export type {
-  RichTextLogicBlockContent,
-  RichTextLogicBlockFieldScope,
-  RichTextLogicBlockViewProps,
-  RichTextLogicBranch,
-  RichTextLogicBranchContent,
-  RichTextLogicBranchLabelProps,
-} from './richText/logicBlockNode';
-export { LOGIC_BLOCK_NODE, LOGIC_BRANCH_NODE } from './richText/logicBlockNode';
+  RichTextConditionalSectionActions,
+  RichTextConditionalSectionContent,
+  RichTextConditionalSectionFieldScope,
+  RichTextConditionalSectionViewProps,
+  RichTextConditionalSectionCase,
+  RichTextConditionalSectionCaseChange,
+  RichTextConditionalSectionCaseContent,
+  RichTextConditionalSectionCaseLabelProps,
+  RichTextConditionalSectionCaseSettingsProps,
+} from './richText/conditionalSectionNode';
+export {
+  CONDITIONAL_SECTION_NODE,
+  CONDITIONAL_SECTION_CASE_NODE,
+} from './richText/conditionalSectionNode';
+export { useLeavingConditionalSection } from './richText/conditionalSectionOpen';
+export { ConditionalSectionSettingsRow } from './richText/conditionalSectionSettings';
 export type {
   RichTextCommands,
   RichTextInsertAbility,
@@ -443,11 +465,8 @@ export {
   RICH_TEXT_COVERED_TOP,
   useBlockShowsChrome,
 } from './richText/blockFrames';
-export {
-  BlockShelf,
-  BlockShelfRoot,
-  firstSettingsControlIn,
-} from './richText/blockShelf';
+export { BlockShelf, BlockShelfRoot } from './richText/blockShelf';
+export { firstSettingsControlIn } from './richText/settingsControls';
 export type {
   BlockShelfChange,
   BlockShelfTakeOut,
@@ -493,16 +512,21 @@ export type {
   RichTextVersionsInsert,
 } from './richText/insertTools';
 export { RichTextVersionField } from './richText/versionsNode';
-export { VERSIONS_NODE };
+export type { RichTextVersionsSettings } from './richText/versionsSettings';
+export { VERSIONS_NODE, VERSIONS_SETTINGS };
 export { useInlineSettingsOpen } from './richText/inlineFocus';
+export { LogicIcon } from './richText/LogicIcon';
 export {
-  InlineLogicPillMark,
-  inlineLogicPillLookClasses,
-  InlineLogicPillSeparator,
-  InlineLogicTogetherRun,
-  LogicBlockIcon,
-  LogicIcon,
+  ConditionalTextNothing,
+  ConditionalTextPillMark,
+  conditionalTextPillLookClasses,
+  ConditionalTextPillSeparator,
+  ConditionalTextTogetherRun,
+  ConditionalSectionIcon,
+  shownVersions,
 } from './richText/versionsPill';
+
+const NO_SETTINGS: RichTextVersionsOptions['settings'] = [];
 
 const swallowKeystroke = () => true;
 
@@ -607,8 +631,8 @@ type ExtensionOptions = {
   fieldBlocks?: FieldBlocksSource;
   /** Whether those fields' blocks contain their text (`RichTextFieldBlocks.text`). */
   fieldBlockText?: RichTextFieldBlockText;
-  /** Where the field's logic blocks come from, when it holds any. */
-  logicBlocks?: LogicBlocksSource;
+  /** Where the field's conditional sections come from, when it holds any. */
+  conditionalSections?: ConditionalSectionsSource;
   /** Whether the text can hold files as blocks (see `AssetBlockNode`). */
   assetBlocks?: boolean;
   /** The interface's language, which a placeholder is written in. */
@@ -1113,7 +1137,7 @@ function createCustomExtensions({
   inlineValues,
   fieldBlocks,
   fieldBlockText = 'editable',
-  logicBlocks,
+  conditionalSections,
   assetBlocks = false,
   interfaceLang,
   versions,
@@ -1126,7 +1150,8 @@ function createCustomExtensions({
 }: ExtensionOptions): AnyExtension[] {
   // A section needs other blocks to sit among, which one line does not have.
   const holdsSections =
-    !singleLine && (fieldBlocks !== undefined || logicBlocks !== undefined);
+    !singleLine &&
+    (fieldBlocks !== undefined || conditionalSections !== undefined);
   const CustomParagraph = Paragraph.extend({
     addCommands() {
       return {
@@ -1325,8 +1350,8 @@ function createCustomExtensions({
         }),
       );
     }
-    if (logicBlocks !== undefined) {
-      extensions.push(...createLogicBlockNodes(logicBlocks));
+    if (conditionalSections !== undefined) {
+      extensions.push(...createConditionalSectionNodes(conditionalSections));
     }
   }
 
@@ -1343,7 +1368,10 @@ function createCustomExtensions({
   }
 
   if (versions) {
-    extensions.push(VersionsNode);
+    extensions.push(
+      VersionsNode,
+      VersionsSettingsPlace.configure({ singleLine }),
+    );
   }
 
   if (inlineValues !== undefined || versions) {
@@ -1452,7 +1480,7 @@ function createCustomExtensions({
 // shared ring (`interactiveStateVariants`) looks for. The field has the same
 // ring for as long as the researcher is working in it (`data-working`): in
 // its text, in its toolbar, or in what either has opened over the page. While
-// that is in one of its blocks, or on a value or inline logic that is
+// that is in one of its blocks, or on a value or conditional text that is
 // selected, that has the ring in place of the field (`data-focused-part`), so
 // that only one of them has it at a time. An input in a block's settings is
 // inside the field too, and the shared ring looks for one; its selector is the
@@ -1491,7 +1519,7 @@ type TextState = Pick<EditorState, 'schema' | 'doc' | 'selection'>;
 
 /**
  * Where the first line of the text starts: the first line of its own, outside
- * its sections (a form's fields, logic blocks), that a set of versions can go
+ * its sections (a form's fields, conditional sections), that a set of versions can go
  * in. Undefined where it has none.
  */
 const firstVersionsLineOf = (state: TextState): number | undefined => {
@@ -1551,8 +1579,7 @@ const versionsInsertRange = (
  * its first line, or wraps that (or, with nothing selected, the caret's
  * line) into the first version (`RichTextCommands.insertVersions`; see
  * `versionsInsertRange`), and selects it. At a gap, on the line that typing
- * there makes (see `lineAtGap`). Its settings open as soon as it is drawn.
- * Refused where none can go.
+ * there makes (see `lineAtGap`). Refused where none can go.
  */
 const versionsInsertion =
   (insert: RichTextVersionsInsert): Command =>
@@ -1579,9 +1606,7 @@ const versionsInsertion =
       // content goes (see `placeInline`): there is no line to wrap.
       if (selectedBlockAt(scratch.selection) !== null) {
         const node = make(null);
-        if (!placeInline(scratch, Fragment.from(node))) return false;
-        if (dispatch !== undefined) activateOnceDrawn(node);
-        return true;
+        return placeInline(scratch, Fragment.from(node));
       }
       const wrap = insert.wrapSelection === true;
       lineAtGap(scratch);
@@ -1602,7 +1627,6 @@ const versionsInsertion =
       scratch.replaceWith(from, to, node);
       scratch.setSelection(NodeSelection.create(scratch.doc, from));
       scratch.scrollIntoView();
-      if (dispatch !== undefined) activateOnceDrawn(node);
       return true;
     });
 
@@ -1610,7 +1634,7 @@ const versionsInsertion =
 /**
  * Whether the command `name` can run in `editor` now, as `editor.can()`
  * says; false in an editor without that command (a version's line has no
- * headings, lists, rules, files, fields or logic blocks).
+ * headings, lists, rules, files, fields or conditional sections).
  */
 const canRun = (
   editor: Editor,
@@ -1634,7 +1658,7 @@ const NOTHING_AVAILABLE = {
   text: false,
   assetBlock: false,
   fieldBlock: false,
-  logicBlock: false,
+  conditionalSection: false,
   versions: false,
 };
 
@@ -1673,7 +1697,7 @@ const availableAt = (
       canRun(editor, 'setMark', (can) => can.setMark('link')),
     // The rest are run through Tiptap's `command`: each is refused in an
     // editor whose schema has no such thing (a version's line has no files,
-    // fields or logic blocks).
+    // fields or conditional sections).
     text: editor.can().command(insertAtCaret({ type: 'text', text: ' ' })),
     assetBlock: editor.can().command(assetBlockInsertion('')),
     fieldBlock: editor
@@ -1681,9 +1705,9 @@ const availableAt = (
       .command(
         fieldBlockInsertion({ fieldId: '', variable: '' }, fieldBlockText),
       ),
-    logicBlock: editor
+    conditionalSection: editor
       .can()
-      .command(logicBlockInsertion(null, [{ key: '', meta: null }])),
+      .command(conditionalSectionInsertion(null, [{ key: '', meta: null }])),
     versions: editor
       .can()
       .command(
@@ -1694,7 +1718,7 @@ const availableAt = (
 
 /**
  * Whether the document ends in a block that holds no line of its own (a
- * field, a logic block, a file, a rule), after which a line can be typed:
+ * field, a conditional section, a file, a rule), after which a line can be typed:
  * where ProseMirror's gap cursor can stand at its end.
  */
 const endsInBlock = (doc: ProseMirrorNode): boolean => {
@@ -1983,15 +2007,15 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      */
     'fieldBlocks'?: RichTextFieldBlocks;
     /**
-     * Lets the text hold logic blocks: content shown only in some cases, one
-     * branch for each, drawn by the consumer (see `RichTextLogicBlocks`). The
-     * value holds one as `{ type: 'logicBlock', attrs: { meta }, content:
-     * [logicBranch…] }`. Not for a single-line field.
+     * Lets the text hold conditional sections: content shown only in some cases,
+     * drawn by the consumer (see `RichTextConditionalSections`). The value
+     * holds one as `{ type: 'conditionalSection', attrs: { meta }, content:
+     * [conditionalSectionCase…] }`. Not for a single-line field.
      */
-    'logicBlocks'?: RichTextLogicBlocks;
+    'conditionalSections'?: RichTextConditionalSections;
     /**
      * The consumer's tools for putting things in the text (values, fields,
-     * logic blocks): controls drawn in the toolbar beside the Insert menu,
+     * conditional sections): controls drawn in the toolbar beside the Insert menu,
      * and items of that menu (see `RichTextInsertTools`). Typing `{` asks
      * the controls for a value at the caret, and typing `/` opens the menu
      * there.
@@ -2005,12 +2029,13 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      */
     'commandsRef'?: Ref<RichTextCommands>;
     /**
-     * Whether the text can contain versions: inline logic, a piece of text
+     * Whether the text can contain versions: conditional text, a piece of text
      * that reads differently in different cases (see
      * `RichTextVersionsAttributes`). Each set of versions is a pill that
      * shows its versions; clicking it, or Enter or Space while it is
-     * selected, calls `onActivate` for the consumer to open its settings,
-     * where each version is written in a `RichTextVersionField`. Put one in
+     * selected, calls `onActivate` for the consumer to give its `settings`,
+     * which open under its line and where each version is written in a
+     * `RichTextVersionField`. Put one in
      * with `RichTextCommands.insertVersions`. Without it, the text contains
      * no versions.
      */
@@ -2102,7 +2127,7 @@ export default function RichTextEditorField({
   singleLine = false,
   inlineValues: inlineValuesProp,
   fieldBlocks: fieldBlocksProp,
-  logicBlocks: logicBlocksProp,
+  conditionalSections: conditionalSectionsProp,
   insertTools,
   commandsRef,
   versions: versionsOption,
@@ -2118,6 +2143,7 @@ export default function RichTextEditorField({
   const intl = useAppIntl();
   const offersVersions = versionsOption !== undefined;
   const onActivateVersions = versionsOption?.onActivate;
+  const versionsSettings = versionsOption?.settings ?? NO_SETTINGS;
   const onChangeRef = useRef(onChange);
   // Where in the text what is open (`openMenu`) was asked for: the editor,
   // and the position. Null when it was asked for from the toolbar, and once
@@ -2286,18 +2312,18 @@ export default function RichTextEditorField({
     }),
     [assetBlocks, disabled, readOnly, isActive],
   );
-  // What the consumer gives for values, fields and logic blocks, read by the
+  // What the consumer gives for values, fields and conditional sections, read by the
   // editor's extensions whenever they need it. The extensions are made once
   // for the editor's life: the consumer passing a new object must not rebuild
   // the editor, which would start its history again. Only whether the field
   // offers each at all changes the schema.
   const inlineValuesRef = useRef(inlineValuesProp);
   const fieldBlocksRef = useRef(fieldBlocksProp);
-  const logicBlocksRef = useRef(logicBlocksProp);
+  const conditionalSectionsRef = useRef(conditionalSectionsProp);
   useLayoutEffect(() => {
     inlineValuesRef.current = inlineValuesProp;
     fieldBlocksRef.current = fieldBlocksProp;
-    logicBlocksRef.current = logicBlocksProp;
+    conditionalSectionsRef.current = conditionalSectionsProp;
   });
   // What a value with slots says to a screen reader as it is left (a value
   // taken back, or put back to its last parameters).
@@ -2308,7 +2334,7 @@ export default function RichTextEditorField({
       announce: setInlineValueAnnouncement,
     },
     fieldBlocks: { current: () => fieldBlocksRef.current },
-    logicBlocks: { current: () => logicBlocksRef.current },
+    conditionalSections: { current: () => conditionalSectionsRef.current },
   }));
   const offersInsertMenu =
     offersEmoji ||
@@ -2320,11 +2346,12 @@ export default function RichTextEditorField({
   const offersFieldBlocks = fieldBlocksProp !== undefined && !singleLine;
   // Part of the schema, so changing it makes the editor again.
   const fieldBlockText = fieldBlocksProp?.text ?? 'editable';
-  const offersLogicBlocks = logicBlocksProp !== undefined && !singleLine;
+  const offersConditionalSections =
+    conditionalSectionsProp !== undefined && !singleLine;
   // Blocks have frames, a handle and (for those with settings) a tab in a
   // document that holds sections or files (see `BlockFrameLayer`).
   const showsBlockFrames =
-    offersFieldBlocks || offersLogicBlocks || holdsAssetBlocks;
+    offersFieldBlocks || offersConditionalSections || holdsAssetBlocks;
   // What the pointer is over, read by the frames and by the blocks' views.
   const [blockFrames] = useState(createBlockFrameStore);
   // A block's settings can open a dialog, which takes focus out of the field
@@ -2339,7 +2366,7 @@ export default function RichTextEditorField({
     () => blockFrames.framed() !== null,
     () => false,
   );
-  // What a field or logic block's view is told of the field around it.
+  // What a field or conditional section's view is told of the field around it.
   const fieldBlocksField = useMemo(
     () => ({
       blocks: fieldBlocksProp ?? null,
@@ -2348,13 +2375,12 @@ export default function RichTextEditorField({
     }),
     [fieldBlocksProp, disabled, readOnly, isActive],
   );
-  const logicBlocksField = useMemo(
+  const conditionalSectionsField = useMemo(
     () => ({
-      blocks: logicBlocksProp ?? null,
+      blocks: conditionalSectionsProp ?? null,
       editable: !disabled && !readOnly,
-      active: isActive,
     }),
-    [logicBlocksProp, disabled, readOnly, isActive],
+    [conditionalSectionsProp, disabled, readOnly],
   );
   const editorId = id ?? name ?? 'rich-text-editor';
   const editorName = name ?? editorId;
@@ -2502,7 +2528,9 @@ export default function RichTextEditorField({
         inlineValues: offersInlineValues ? sources.inlineValues : undefined,
         fieldBlocks: offersFieldBlocks ? sources.fieldBlocks : undefined,
         fieldBlockText,
-        logicBlocks: offersLogicBlocks ? sources.logicBlocks : undefined,
+        conditionalSections: offersConditionalSections
+          ? sources.conditionalSections
+          : undefined,
         assetBlocks: holdsAssetBlocks,
         interfaceLang: intl.locale,
         versions: offersVersions,
@@ -2517,7 +2545,7 @@ export default function RichTextEditorField({
       offersInlineValues,
       offersFieldBlocks,
       fieldBlockText,
-      offersLogicBlocks,
+      offersConditionalSections,
       sources,
       headingLevels,
       enclosingHeadingDepth,
@@ -2650,11 +2678,17 @@ export default function RichTextEditorField({
     onActivateRef.current = onActivateVersions;
   });
   const [activateVersions] = useState(
-    (): RichTextVersionsActivate =>
-      (...activation) =>
-        onActivateRef.current?.(...activation),
+    (): RichTextVersionsActivate => (handle) => onActivateRef.current?.(handle),
   );
-  // How a value is drawn, for the pill of inline logic.
+  // What a case is called, read when a pill's tooltip is drawn.
+  const caseLabelRef = useRef(versionsOption?.caseLabel);
+  useLayoutEffect(() => {
+    caseLabelRef.current = versionsOption?.caseLabel;
+  });
+  const [caseLabel] = useState(
+    () => (meta: unknown, key: string) => caseLabelRef.current?.(meta, key),
+  );
+  // How a value is drawn, for the pill of conditional text.
   const [valueSpec] = useState(
     () => (valueId: string) => sources.inlineValues.current()?.spec(valueId),
   );
@@ -2704,7 +2738,11 @@ export default function RichTextEditorField({
         state: showFieldState,
         singleLine: true,
       }),
-      contentClassName: editorContentVariants({ singleLine: true }),
+      contentClassName: editorContentVariants({
+        singleLine: true,
+        // Beside its case, it has less room than a field of its own.
+        className: 'flex-[1_1_8rem] ps-4',
+      }),
       flush: (next) => {
         if (next instanceof Node && fieldRef.current?.contains(next)) return;
         const pending = unemittedDocumentRef.current;
@@ -2736,6 +2774,7 @@ export default function RichTextEditorField({
       onActivate: activateVersions,
       valueSpec,
       versionField,
+      caseLabel,
     }),
     [
       versionExtensions,
@@ -2746,6 +2785,7 @@ export default function RichTextEditorField({
       activateVersions,
       valueSpec,
       versionField,
+      caseLabel,
     ],
   );
 
@@ -2931,7 +2971,7 @@ export default function RichTextEditorField({
     // the field offers — the single-line restriction included — rebuilds the
     // editor, and this effect runs once more against the outgoing one before
     // the new one arrives.
-    if (!editor || editor.isDestroyed) return;
+    if (!editor || editor.isDestroyed) return undefined;
 
     const rebuilt = syncedEditorRef.current !== editor;
     syncedEditorRef.current = editor;
@@ -2944,17 +2984,20 @@ export default function RichTextEditorField({
     if (rebuilt && unemittedDocumentRef.current !== null) {
       unemittedDocumentRef.current = null;
       onChangeRef.current?.(editor.getJSON());
-      return;
+      return undefined;
     }
 
     if (value === undefined) {
-      if (!editor.isEmpty) showHostDocument(editor, null);
-      return;
+      return afterEffects(() => {
+        if (!editor.isDestroyed && !editor.isEmpty) {
+          showHostDocument(editor, null);
+        }
+      });
     }
 
     // Don't overwrite the editor mid-edit; the effect re-runs on blur
     // (isFocused is a dependency) to apply any value change deferred here.
-    if (isFocused) return;
+    if (isFocused) return undefined;
 
     // The document comparison is the ONLY guard. A one-shot "ignore the next
     // sync" flag used to sit here as well, meant to swallow the echo of this
@@ -2969,9 +3012,6 @@ export default function RichTextEditorField({
     // single-line field flattens what it is given, so a host that keeps
     // sending two paragraphs would otherwise never match and the document
     // would be replaced again on every pass.
-    const incoming = singleLine
-      ? asOneLine(value, editor.schema)
-      : documentInSchema(value, editor.schema);
     // Compared as documents, not as JSON: the host's JSON can leave out an
     // attribute that has its default value (a field with no input control),
     // which the editor's JSON writes out, and the two are then the same
@@ -2980,9 +3020,15 @@ export default function RichTextEditorField({
     // selected field stay where they are), but it starts the history again:
     // each time the host sent back the editor's own document, the
     // researcher's edits would be taken out of Undo.
-    if (!documentFor(editor, incoming).eq(editor.state.doc)) {
-      showHostDocument(editor, incoming);
-    }
+    return afterEffects(() => {
+      if (editor.isDestroyed) return;
+      const incoming = singleLine
+        ? asOneLine(value, editor.schema)
+        : documentInSchema(value, editor.schema);
+      if (!documentFor(editor, incoming).eq(editor.state.doc)) {
+        showHostDocument(editor, incoming);
+      }
+    });
   }, [editor, value, isFocused, singleLine]);
 
   // A LAYOUT effect: the editable flag lives in the DOM as `contenteditable`,
@@ -3168,7 +3214,7 @@ export default function RichTextEditorField({
       },
       // Each in the text being written, a version's or else the field's,
       // at its caret, and only where it can go there: a version's line
-      // takes no field or logic block.
+      // takes no field or conditional section.
       insertFieldBlock: (attrs) => {
         const into = writingIn();
         if (into === null || !offersFieldBlocks) return null;
@@ -3177,10 +3223,10 @@ export default function RichTextEditorField({
           insertFieldBlockInto(into, attrs, fieldBlockText),
         );
       },
-      insertLogicBlock: (meta, branches) => {
+      insertConditionalSection: (meta, cases) => {
         const into = writingIn();
-        if (into === null || !offersLogicBlocks) return null;
-        return elementAt(into, insertLogicBlock(into, meta, branches));
+        if (into === null || !offersConditionalSections) return null;
+        return elementAt(into, insertConditionalSection(into, meta, cases));
       },
       insertVersions: (insert) => {
         const into = writingIn();
@@ -3194,6 +3240,7 @@ export default function RichTextEditorField({
         // Here and now: the settings that open take focus from it.
         into.view.focus();
         revealInserted(into, position);
+        openVersionsSettings(into, position);
         return elementAt(into, position);
       },
       removeInlineValues: (valueId) => {
@@ -3250,8 +3297,8 @@ export default function RichTextEditorField({
     insertContent: (content) => drawnCommands.current?.insertContent(content),
     insertFieldBlock: (attrs) =>
       drawnCommands.current?.insertFieldBlock(attrs) ?? null,
-    insertLogicBlock: (meta, branches) =>
-      drawnCommands.current?.insertLogicBlock(meta, branches) ?? null,
+    insertConditionalSection: (meta, cases) =>
+      drawnCommands.current?.insertConditionalSection(meta, cases) ?? null,
     insertVersions: (insert) =>
       drawnCommands.current?.insertVersions(insert) ?? null,
     removeInlineValues: (valueId) =>
@@ -3676,8 +3723,8 @@ export default function RichTextEditorField({
     commands,
     canInsertFieldBlocks:
       !isDisabled && offersFieldBlocks && available.fieldBlock,
-    canInsertLogicBlocks:
-      !isDisabled && offersLogicBlocks && available.logicBlock,
+    canInsertConditionalSections:
+      !isDisabled && offersConditionalSections && available.conditionalSection,
     canInsertVersions: !isDisabled && offersVersions && available.versions,
     canInsertInline: !isDisabled && available.text,
     versionPlace: versionPlaceOf(triggered?.editor ?? actOn),
@@ -3695,27 +3742,26 @@ export default function RichTextEditorField({
   };
 
   // What the Insert menu offers, in the toolbar and at the caret: the
-  // consumer's items and the field's own. The menu sorts them by name.
+  // consumer's items and the field's own. The menu lists them by group.
   const insertItems: readonly RichTextInsertItem[] = [
     ...(insertToolsItems?.(insertAbility) ?? []),
-    ...(offersEmoji
-      ? [
-          {
-            key: 'emoji',
-            place: 'sentence' as const,
-            icon: <Smile />,
-            label: intl.formatMessage(messages.emoji),
-            description: intl.formatMessage(messages.emojiDescription),
-            typed: ':',
-            disabled: isDisabled || !available.text,
-            onSelect: openEmojiMenu,
-          },
-        ]
-      : []),
+    ...(pickAsset === undefined
+      ? []
+      : ASSET_BLOCK_ITEMS.map(({ kind, message, description, Icon }) => ({
+          key: kind,
+          group: 'media' as const,
+          place: 'ownLine' as const,
+          icon: <Icon />,
+          label: intl.formatMessage(message),
+          description: intl.formatMessage(description),
+          disabled: isDisabled || !available.assetBlock,
+          onSelect: () => void pickAssetBlock(kind),
+        }))),
     ...(options.thematicBreak
       ? [
           {
             key: 'horizontalLine',
+            group: 'media' as const,
             place: 'ownLine' as const,
             icon: <Minus />,
             label: intl.formatMessage(messages.horizontalLine),
@@ -3740,17 +3786,21 @@ export default function RichTextEditorField({
           },
         ]
       : []),
-    ...(pickAsset === undefined
-      ? []
-      : ASSET_BLOCK_ITEMS.map(({ kind, message, description, Icon }) => ({
-          key: kind,
-          place: 'ownLine' as const,
-          icon: <Icon />,
-          label: intl.formatMessage(message),
-          description: intl.formatMessage(description),
-          disabled: isDisabled || !available.assetBlock,
-          onSelect: () => void pickAssetBlock(kind),
-        }))),
+    ...(offersEmoji
+      ? [
+          {
+            key: 'emoji',
+            group: 'symbol' as const,
+            place: 'sentence' as const,
+            icon: <Smile />,
+            label: intl.formatMessage(messages.emoji),
+            description: intl.formatMessage(messages.emojiDescription),
+            typed: ':',
+            disabled: isDisabled || !available.text,
+            onSelect: openEmojiMenu,
+          },
+        ]
+      : []),
   ];
   const insertContents = { items: insertItems, caretPlace: place };
   // The menu of everything that can be added, which is the only control that
@@ -3927,7 +3977,9 @@ export default function RichTextEditorField({
         >
           <AssetBlockFieldContext.Provider value={assetBlockField}>
             <FieldBlocksContext.Provider value={fieldBlocksField}>
-              <LogicBlocksContext.Provider value={logicBlocksField}>
+              <ConditionalSectionsContext.Provider
+                value={conditionalSectionsField}
+              >
                 <EditorContent
                   editor={editor}
                   className={editorContentVariants({
@@ -3935,7 +3987,7 @@ export default function RichTextEditorField({
                     blockFrames: showsBlockFrames,
                   })}
                 />
-              </LogicBlocksContext.Provider>
+              </ConditionalSectionsContext.Provider>
             </FieldBlocksContext.Provider>
           </AssetBlockFieldContext.Provider>
         </BlockFramesContext.Provider>
@@ -4086,6 +4138,19 @@ export default function RichTextEditorField({
         />
       )}
       {singleLine && toolbar}
+      {editor !== null && !editor.isDestroyed && (
+        <VersionsSettingsContext.Provider value={versionsSettings}>
+          {settingsIn(editor, versionsSettings).map((settings) => (
+            <VersionsSettingsShelf
+              key={settings.handle.id}
+              editor={editor}
+              singleLine={singleLine}
+              hasGutters={showsBlockFrames}
+              settings={settings}
+            />
+          ))}
+        </VersionsSettingsContext.Provider>
+      )}
     </div>
   );
 }

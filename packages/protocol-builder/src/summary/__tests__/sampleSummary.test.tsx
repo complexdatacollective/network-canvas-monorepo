@@ -12,9 +12,12 @@ afterEach(() => {
 });
 
 // The file was recorded from Architect's own summary, before the summary moved
-// to this package. Only six element names in it were changed afterwards, for the
-// order of the headings: the line with the date of the document is a paragraph,
-// the title of a form is an h3, and "Dynamic attributes" is an h2.
+// to this package. It was changed afterwards only for these reasons:
+// - the order of the headings: the line with the date of the document is a
+//   paragraph, and the title of a form is an h3;
+// - the Label of a node type is printed on its own, before the layouts, instead
+//   of in the table of dynamic attributes, and its pill has a kind of its own;
+// - a rule about the participant starts with "Ego".
 it('prints the sample protocol as the same document as before', async () => {
   // Local times, because the cover prints both in the time zone of the reader.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 0, 2, 3, 4, 5) });

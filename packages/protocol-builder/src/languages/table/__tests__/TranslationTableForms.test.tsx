@@ -87,7 +87,7 @@ const INITIALS = testId('initials');
 const INITIALS_NAME = dynamicValueNameFor({ kind: 'function', id: INITIALS });
 
 /**
- * The form above, whose English text also has a logic block on an attribute
+ * The form above, whose English text also has a conditional section on an attribute
  * that an earlier stage asked for, and shows the initials of the
  * participant's name.
  */
@@ -153,7 +153,7 @@ const protocolWithLogic = (() => {
 })();
 
 /**
- * The form with a logic block above, in a protocol that also has French,
+ * The form with a conditional section above, in a protocol that also has French,
  * into which nothing is translated yet.
  */
 const protocolWithFrench = {
@@ -405,7 +405,7 @@ describe('editing the text of a form in the translation table', () => {
     const { host, user } = renderTable();
     const editor = await openFormText(user, 'Spanish');
 
-    await chooseFromInsertMenu(user, editor, /^Form Field/);
+    await chooseFromInsertMenu(user, editor, /^Form field/);
 
     // The settings of the new field open under it, with the list open.
     const settings = await screen.findByRole('group', {
@@ -620,7 +620,7 @@ describe('editing the text of a form in the translation table', () => {
     expect(formOf(host)).toEqual(before);
   });
 
-  it('copies the text of one language into another with its fields, logic blocks and functions', async () => {
+  it('copies the text of one language into another with its fields, conditional sections and functions', async () => {
     const { host, user } = renderTable(protocolWithLogic);
 
     await openFormText(user, 'English');
@@ -648,7 +648,7 @@ describe('editing the text of a form in the translation table', () => {
 });
 
 describe('a form translated from its English text’s logic', () => {
-  it('starts the French text from the English logic blocks and fields', () => {
+  it('starts the French text from the English conditional sections and fields', () => {
     renderTable(protocolWithFrench);
 
     const starting = formCell('fr').querySelector(
@@ -684,7 +684,7 @@ describe('a form translated from its English text’s logic', () => {
       expect(form().getState().getFieldState(field)).toBeDefined(),
     );
     // The text that the cell started from, as the editor writes it once a
-    // word is typed and taken out again: the fields and the logic block, with
+    // word is typed and taken out again: the fields and the conditional section, with
     // no words.
     act(() =>
       form()

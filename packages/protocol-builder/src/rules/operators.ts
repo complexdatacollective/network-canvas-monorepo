@@ -184,19 +184,6 @@ const PRESENCE_OPERATORS: ReadonlySet<FilterOperator> = new Set(
   TypeLevelOperators.options,
 );
 
-/**
- * One of them, as a type, so a table keyed on them is total over the schema's
- * set rather than over whichever of them a reader happened to name.
- */
-export type PresenceOperator = (typeof TypeLevelOperators.options)[number];
-
-const PRESENCE_OPERATOR_NAMES: ReadonlySet<string> = new Set(
-  TypeLevelOperators.options,
-);
-
-export const isPresenceOperator = (value: unknown): value is PresenceOperator =>
-  typeof value === 'string' && PRESENCE_OPERATOR_NAMES.has(value);
-
 const operatorsOfKind = (
   kind: FilterOperandKind,
 ): ReadonlySet<FilterOperator> =>
@@ -805,7 +792,7 @@ export const rangeSatisfiesComparison = (
  * A presence rule about an attribute asks whether it has been answered, by
  * the definition that a form's required check uses (`isUnanswered`: blank
  * text and an empty list are no answer). Every rule reads it so — skip logic,
- * filters, and the rules of a logic block, a dynamic attribute or a dynamic
+ * filters, and the rules of a conditional section, a dynamic attribute or a dynamic
  * label (`predicate` in `@codaco/network-query`) — so every rule editor
  * offers it.
  *
@@ -841,11 +828,9 @@ const offeredOperators = (
  * What a rule's operator list is chosen for: an attribute of a given type, or
  * — before any attribute has been chosen — the entity itself.
  *
- * `encrypted` is an encrypted attribute in a rule set that reads interview
- * answers. Rules there are checked without the participant's passphrase, so
- * an answer is only ciphertext to them; whether the attribute was answered at
- * all is the one thing they can still read, and the presence operators are the
- * whole list.
+ * `encrypted` is an encrypted attribute. Rules are checked without the
+ * participant's passphrase, so whether the attribute was answered is all that
+ * they can read, and the presence operators are the whole list.
  */
 export type RuleOperatorSubject = RuleAttributeType | 'exists' | 'encrypted';
 

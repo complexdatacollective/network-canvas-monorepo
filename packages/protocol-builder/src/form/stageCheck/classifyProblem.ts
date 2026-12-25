@@ -21,6 +21,7 @@ export type ElsewherePlace =
       name: string | undefined;
     }>
   | Readonly<{ kind: 'codebookEgo' }>
+  | Readonly<{ kind: 'codebookInterview' }>
   | Readonly<{ kind: 'stageOrder' }>
   | Readonly<{ kind: 'resources' }>
   | Readonly<{ kind: 'settings' }>;
@@ -96,6 +97,7 @@ export function placeAt(
   }
   if (root === 'codebook') {
     if (second === 'ego') return { kind: 'codebookEgo' };
+    if (second === 'interview') return { kind: 'codebookInterview' };
     if ((second === 'node' || second === 'edge') && typeof third === 'string') {
       const entity = isRecord(protocol.codebook)
         ? protocol.codebook[second]
@@ -223,6 +225,8 @@ export function placeName(place: ElsewherePlace, stageNumbers = true): string {
       );
     case 'codebookEgo':
       return createMessageError(messages.placeCodebookEgo);
+    case 'codebookInterview':
+      return createMessageError(messages.placeCodebookInterview);
     case 'stageOrder':
       return createMessageError(messages.placeStageOrder);
     case 'resources':
@@ -287,6 +291,12 @@ const messages = defineMessages({
     defaultMessage: 'The ego in the codebook',
     description:
       'Names the ego’s part of the codebook in a list of problems that the open stage’s unsaved changes cause. Ego is the glossary term for the participant at the centre of the network.',
+  },
+  placeCodebookInterview: {
+    id: 'protocolBuilder.stageCheck.placeCodebookInterview',
+    defaultMessage: 'The interview in the codebook',
+    description:
+      'Names the interview’s part of the codebook, which contains its dynamic attributes, as the heading of the problems that were found in it.',
   },
   placeStageOrder: {
     id: 'protocolBuilder.stageCheck.placeStageOrder',

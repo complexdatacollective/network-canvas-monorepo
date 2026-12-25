@@ -1,14 +1,18 @@
 import { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
 import { assetBlocksInMessage } from '../localization/assetBlock.ts';
 import {
   type AssetReferenceDescriptor,
   getAssetReferenceDescriptor,
 } from '../schemas/9/asset-reference.ts';
+import type { DefinitionOwner } from '../schemas/9/codebook/owners.ts';
 import {
   resolveSubjectValue,
   type ResolvedSubject,
 } from '../schemas/9/common/subjects.ts';
+import { isDynamicAttributeReference } from '../schemas/9/dynamic-attribute-reference.ts';
 import { isDynamicValueNameReference } from '../schemas/9/dynamic-value-names.ts';
 import {
   type DynamicValueRole,
@@ -44,6 +48,7 @@ import {
 } from '../schemas/9/stage-subject-resolution.ts';
 import type { VariableType } from '../schemas/9/variables/types.ts';
 import { createPartTree, ensurePartNode } from './partTree.ts';
+import { codebookOwnersIn } from './textOwners.ts';
 
 export type EntityAttributeReferenceHit = {
   path: (string | number)[];
@@ -69,6 +74,25 @@ export type EntityAttributeReferenceHit = {
    * than text that contains it: what a function's parameter reads (see
    * `dynamicValueNameReference`).
    */
+  asName?: true;
+};
+
+/**
+ * A use of a dynamic attribute: in a rule, as a value of text, or as a value
+ * that a function or another dynamic attribute reads. It is a kind of its own
+ * because a dynamic attribute is not among the attributes of its owner, so
+ * nothing that looks an attribute up there may be given one.
+ */
+export type DynamicAttributeReferenceHit = {
+  path: (string | number)[];
+  dynamicAttributeId: string;
+  /**
+   * Who has it. Undefined where the codebook has no such dynamic attribute, or
+   * is not part of the value that is read.
+   */
+  owner?: DefinitionOwner;
+  /** As an attribute's (`EntityAttributeReferenceHit`). */
+  inMessage?: EntityAttributeReferenceHit['inMessage'];
   asName?: true;
 };
 
@@ -113,11 +137,16 @@ export type ProtocolObjectIdHit = {
 // One walk collects every reference kind; the public collectors filter.
 export type ReferenceHit =
   | ({ kind: 'attribute' } & EntityAttributeReferenceHit)
+  | ({ kind: 'dynamicAttribute' } & DynamicAttributeReferenceHit)
   | ({ kind: 'type' } & EntityTypeReferenceHit)
   | ({ kind: 'layout' } & LayoutReferenceHit)
   | ({ kind: 'asset' } & AssetReferenceHit)
   | ({ kind: 'stage' } & StageReferenceHit)
   | ({ kind: 'objectId' } & ProtocolObjectIdHit);
+
+type EntityTypeSubject = Exclude<ResolvedSubject, { entity: 'ego' }>;
+
+type AttributeOwners = ReadonlyMap<string, readonly EntityTypeSubject[]>;
 
 type WalkContext = {
   stageSubject?: ResolvedSubject;
@@ -129,11 +158,15 @@ type WalkContext = {
   // stage (NarrativePedigree). Empty when the walk was entered on a schema
   // fragment rather than a whole protocol.
   stages: readonly unknown[];
+  // The owner of each dynamic attribute of the protocol's codebook, by id: a
+  // rule names one in the same way as it names an attribute.
+  dynamicAttributeOwners: ReadonlyMap<string, DefinitionOwner>;
+  // The node and edge types that have each attribute of the protocol's
+  // codebook, by the attribute's id. Undefined when the walk was entered on a
+  // value without a codebook.
+  attributeOwners: AttributeOwners | undefined;
   readAssetBlocks: boolean;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // Zod types its child accessors (`.unwrap()`, `.in`, `.element`, `.valueType`,
 // `.options`, `.shape`) against the structural schema type, which lacks the
@@ -193,6 +226,7 @@ const hasReference = (schema: z.ZodType): boolean => {
     holdsAssetBlocks(node) ||
     dynamicValueSiteOf(node) !== undefined ||
     isDynamicValueNameReference(node) ||
+    isDynamicAttributeReference(node) ||
     getStageReferenceSite(node) !== undefined ||
     getProtocolObjectKind(node) !== undefined;
   if (!result) {
@@ -328,30 +362,41 @@ const resolveSubject = (
 };
 
 /**
- * The entity a dynamic value's role reads an attribute of, on a stage whose
- * subject is `stageSubject`: the participant for `ego`, the stage's edge type
- * for `edge`, and its node type for every role about a person. A role the
- * stage's subject cannot supply resolves to nothing; the dynamic value checks
- * report that at each site that uses it.
+ * The entity that the attribute `variableId` belongs to, where a stage reads
+ * it by `role`: the participant for `ego`, an edge type for `edge`, and a node
+ * type for every other role. The type is the stage's own where that type has
+ * the attribute. A function that a rule compares can read an attribute of any
+ * other type, which is then the one type that has it. An attribute that no
+ * type has, or that several others have, resolves to nothing: a caller that
+ * looks for the uses of a deleted attribute must not be told that it belongs to
+ * the stage's type. Without a codebook, the stage's type is all that is known.
  */
 const dynamicValueSubject = (
   role: DynamicValueRole,
-  stageSubject: ResolvedSubject | undefined,
+  variableId: string,
+  { stageSubject, attributeOwners }: WalkContext,
 ): ResolvedSubject | undefined => {
   if (role === 'ego') return { entity: 'ego' };
   const entity = role === 'edge' ? 'edge' : 'node';
-  return stageSubject?.entity === entity ? stageSubject : undefined;
+  const own = stageSubject?.entity === entity ? stageSubject : undefined;
+  if (attributeOwners === undefined) return own;
+  const owners = (attributeOwners.get(variableId) ?? []).filter(
+    (owner) => owner.entity === entity,
+  );
+  if (owners.some(({ type }) => type === own?.type)) return own;
+  return owners.length === 1 ? owners[0] : undefined;
 };
 
 type StringPlan = {
   kind: 'string';
-  node: z.ZodString;
+  node: z.ZodType;
   attribute: EntityAttributeReferenceDescriptor | undefined;
   type: EntityTypeReferenceDescriptor | undefined;
   layout: boolean;
   asset: AssetReferenceDescriptor | undefined;
   stageSite: string | undefined;
   dynamicValueName: boolean;
+  dynamicAttribute: boolean;
 };
 
 type ObjectPlan = {
@@ -438,7 +483,10 @@ const buildPlan = (schema: z.ZodType): WalkPlan => {
   const node = unwrap(schema);
   // Prune reference-free subtrees: nothing below can produce a hit.
   if (!hasReference(node)) return NO_PLAN;
-  if (node instanceof z.ZodString) {
+  // Only a `z.string()` is a `ZodString`; a dynamic attribute's id is a
+  // `z.uuid()`.
+  const dynamicAttribute = isDynamicAttributeReference(node);
+  if (node instanceof z.ZodString || dynamicAttribute) {
     return {
       kind: 'string',
       node,
@@ -448,6 +496,7 @@ const buildPlan = (schema: z.ZodType): WalkPlan => {
       asset: getAssetReferenceDescriptor(node),
       stageSite: getStageReferenceSite(node),
       dynamicValueName: isDynamicValueNameReference(node),
+      dynamicAttribute,
     };
   }
   const assetBlocks = holdsAssetBlocks(node);
@@ -507,6 +556,12 @@ const walkString = (
     // reference site without being one. Emitting a hit would put it in every
     // usage index as a variable id that no codebook can ever contain.
     if (attributeDescriptor.ignoreValues?.includes(value)) return [];
+    if (
+      attributeDescriptor.subject === 'filterRule' &&
+      ctx.dynamicAttributeOwners.has(value)
+    ) {
+      return [dynamicAttributeHit(value, path, ctx)];
+    }
     return [
       {
         kind: 'attribute',
@@ -544,79 +599,123 @@ const walkString = (
     if (assetDescriptor.ignoreValues?.includes(value)) return [];
     return [{ kind: 'asset', path, assetId: value }];
   }
-  if (plan.dynamicValueName) return dynamicNameHits(value, path, ctx);
+  if (plan.dynamicAttribute) return [dynamicAttributeHit(value, path, ctx)];
+  if (plan.dynamicValueName) {
+    return namedValueHits(value, path, ctx, []).map((hit) => ({
+      ...hit,
+      asName: true,
+    }));
+  }
   if (plan.stageSite !== undefined) {
     return [{ kind: 'stage', path, stageId: value, site: plan.stageSite }];
   }
   return [];
 };
 
+const dynamicAttributeHit = (
+  id: string,
+  path: (string | number)[],
+  ctx: WalkContext,
+): { kind: 'dynamicAttribute' } & DynamicAttributeReferenceHit => {
+  const owner = ctx.dynamicAttributeOwners.get(id);
+  return {
+    kind: 'dynamicAttribute',
+    path,
+    dynamicAttributeId: id,
+    ...(owner !== undefined && { owner }),
+  };
+};
+
 /**
- * The attributes text that shows dynamic values names, each a use of that
- * attribute, so that deleting it is blocked like deleting any other
- * attribute in use. Every translation is read. A name in the text of a
- * codebook entity type's dynamic attribute or own Label is about that entity
- * type, which the codebook path
- * names; any other is a stage's. Existence is checked where the text is,
- * with the rest of what it shows (`findDynamicValueProblems`).
+ * The attribute or dynamic attribute that `name` names, a use of it, so that
+ * deleting it is blocked like deleting any other in use. An attribute named in
+ * the codebook is one of the owner that the codebook path names; any other is a
+ * stage's. Existence is checked where the name is written, with the rest of what
+ * is read there (`findDynamicValueProblems`, `findFunctionProblems`,
+ * `findDynamicAttributeProblems`). `optionIds` are the options that text gives a
+ * version for in its selects on it.
  */
+const namedValueHits = (
+  name: string,
+  path: (string | number)[],
+  ctx: WalkContext,
+  optionIds: readonly string[],
+): (ReferenceHit &
+  Pick<EntityAttributeReferenceHit, 'inMessage' | 'asName'>)[] => {
+  const parsed = parseDynamicValueName(name);
+  const inMessage = { name, optionIds };
+  switch (parsed?.kind) {
+    case 'attribute':
+      return [
+        {
+          kind: 'attribute',
+          path,
+          variableId: parsed.variableId,
+          subject:
+            resolveSubject('owningVariable', path, ctx) ??
+            dynamicValueSubject(parsed.role, parsed.variableId, ctx),
+          existence: 'unchecked',
+          inMessage,
+        },
+      ];
+    case 'dynamicAttribute':
+    case 'interviewDynamicAttribute':
+      return [{ ...dynamicAttributeHit(parsed.id, path, ctx), inMessage }];
+    case 'intrinsic':
+    case 'contextual':
+    case 'label':
+    case 'condition':
+    case 'function':
+    case undefined:
+    default:
+      return [];
+  }
+};
+
+/** Every attribute and dynamic attribute that one translation names. */
 const dynamicTextHits = (
   locale: string,
   message: string,
   path: (string | number)[],
   ctx: WalkContext,
-): ReferenceHit[] => {
-  const hitPath = [...path, locale];
-  return dynamicValueReferencesIn(message).flatMap(
-    ({ name, parsed, caseKeys }): ReferenceHit[] => {
-      if (parsed?.kind !== 'attribute') return [];
-      return [
-        {
-          kind: 'attribute',
-          path: hitPath,
-          variableId: parsed.variableId,
-          subject:
-            resolveSubject('owningVariable', hitPath, ctx) ??
-            dynamicValueSubject(parsed.role, ctx.stageSubject),
-          existence: 'unchecked',
-          inMessage: {
-            name,
-            optionIds: caseKeys.flatMap((key) => {
-              const optionId = optionIdFromCaseKey(key);
-              return optionId === undefined ? [] : [optionId];
-            }),
-          },
-        },
-      ];
-    },
+): ReferenceHit[] =>
+  dynamicValueReferencesIn(message).flatMap(({ name, caseKeys }) =>
+    namedValueHits(
+      name,
+      [...path, locale],
+      ctx,
+      caseKeys.flatMap((key) => {
+        const optionId = optionIdFromCaseKey(key);
+        return optionId === undefined ? [] : [optionId];
+      }),
+    ),
   );
-};
 
-/**
- * The attribute that a function's parameter reads, named by the field at
- * `path` (see `dynamicValueNameReference`). A use of the attribute, as a
- * name in text is.
- */
-const dynamicNameHits = (
-  name: string,
-  path: (string | number)[],
-  ctx: WalkContext,
-): ReferenceHit[] => {
-  const parsed = parseDynamicValueName(name);
-  if (parsed?.kind !== 'attribute') return [];
-  return [
-    {
-      kind: 'attribute',
-      path,
-      variableId: parsed.variableId,
-      subject:
-        resolveSubject('owningVariable', path, ctx) ??
-        dynamicValueSubject(parsed.role, ctx.stageSubject),
-      existence: 'unchecked',
-      inMessage: { name, optionIds: [] },
-      asName: true,
-    },
-  ];
+/** The owner of each dynamic attribute of the codebook in `value`, by id. */
+const dynamicAttributeOwnersIn = (
+  value: unknown,
+): ReadonlyMap<string, DefinitionOwner> =>
+  new Map(
+    codebookOwnersIn(isRecord(value) ? value.codebook : undefined).flatMap(
+      ({ owner, definition: { dynamicAttributes } }) =>
+        isRecord(dynamicAttributes)
+          ? Object.keys(dynamicAttributes).map((id) => [id, owner] as const)
+          : [],
+    ),
+  );
+
+/** The node and edge types that have each attribute of the codebook in `value`. */
+const attributeOwnersIn = (value: unknown): AttributeOwners | undefined => {
+  const codebook = isRecord(value) ? value.codebook : undefined;
+  if (!isRecord(codebook)) return undefined;
+  const owners = new Map<string, EntityTypeSubject[]>();
+  for (const { owner, definition } of codebookOwnersIn(codebook)) {
+    if (!('type' in owner) || !isRecord(definition.variables)) continue;
+    for (const id of Object.keys(definition.variables)) {
+      owners.set(id, [...(owners.get(id) ?? []), owner]);
+    }
+  }
+  return owners;
 };
 
 const walkText = (
@@ -660,6 +759,31 @@ const partsOf = (value: unknown): unknown[] =>
     ? Object.entries(value).flatMap(([key, child]) => [key, ...partsOf(child)])
     : [value];
 
+/**
+ * What `value` refers to when read as each of `options`. De-duped on the full
+ * hit (path AND resolved subject/requireType): two branches can expose the
+ * same path with different validation metadata, and those are distinct
+ * references that must both survive.
+ */
+const walkAsEach = (
+  options: readonly z.ZodType[],
+  value: unknown,
+  path: (string | number)[],
+  ctx: WalkContext,
+): ReferenceHit[] => {
+  const seen = createPartTree<true>();
+  const merged: ReferenceHit[] = [];
+  for (const option of options) {
+    for (const hit of walk(option, value, path, ctx)) {
+      const node = ensurePartNode(seen, partsOf(hit));
+      if (node.value) continue;
+      node.value = true;
+      merged.push(hit);
+    }
+  }
+  return merged;
+};
+
 const walkUnion = (
   plan: UnionPlan,
   value: unknown,
@@ -667,9 +791,13 @@ const walkUnion = (
   ctx: WalkContext,
 ): ReferenceHit[] => {
   if (plan.discriminated && isRecord(value)) {
-    const match = plan.discriminated.branches.get(
-      value[plan.discriminated.discriminator],
-    );
+    const named = value[plan.discriminated.discriminator];
+    // Not chosen yet, as in a form field with a question and no input control:
+    // what it refers to counts, whichever branch it becomes.
+    if (named === undefined) {
+      return walkAsEach(plan.refOptions, value, path, ctx);
+    }
+    const match = plan.discriminated.branches.get(named);
     return match ? walk(match, value, path, ctx) : [];
   }
   // plain union: only reference-bearing branches can yield hits, so restrict
@@ -693,23 +821,10 @@ const walkUnion = (
     (option) => option.safeParse(value).success,
   );
   if (matchesRefFreeBranch) return [];
-  // De-dupe on the full hit (path AND resolved subject/requireType): two
-  // branches can expose the same path with different validation metadata,
-  // and those are distinct references that must both survive. A value whose
-  // discriminator names its branches is read only through those: a yes/no
-  // variable with an invalid name must not have its options read as a
-  // categorical variable's.
-  const seen = createPartTree<true>();
-  const merged: ReferenceHit[] = [];
-  for (const option of searchOptions) {
-    for (const hit of walk(option, value, path, ctx)) {
-      const node = ensurePartNode(seen, partsOf(hit));
-      if (node.value) continue;
-      node.value = true;
-      merged.push(hit);
-    }
-  }
-  return merged;
+  // A value whose discriminator names its branches is read only through
+  // those: a yes/no variable with an invalid name must not have its options
+  // read as a categorical variable's.
+  return walkAsEach(searchOptions, value, path, ctx);
 };
 
 const walk = (
@@ -731,6 +846,8 @@ const walk = (
       parent: value,
       filterRuleEntity: filterRuleEntityOf(value) ?? ctx.filterRuleEntity,
       stages: ctx.stages,
+      dynamicAttributeOwners: ctx.dynamicAttributeOwners,
+      attributeOwners: ctx.attributeOwners,
       readAssetBlocks: ctx.readAssetBlocks,
     };
     const children = plan.fields.flatMap(([key, child]) =>
@@ -772,6 +889,11 @@ export const isAttributeHit = (
 ): hit is { kind: 'attribute' } & EntityAttributeReferenceHit =>
   hit.kind === 'attribute';
 
+export const isDynamicAttributeHit = (
+  hit: ReferenceHit,
+): hit is { kind: 'dynamicAttribute' } & DynamicAttributeReferenceHit =>
+  hit.kind === 'dynamicAttribute';
+
 export const isTypeHit = (
   hit: ReferenceHit,
 ): hit is { kind: 'type' } & EntityTypeReferenceHit => hit.kind === 'type';
@@ -796,8 +918,11 @@ export const isObjectIdHit = (
  * Every reference and marked object in `value`, read through `schema`'s
  * metadata. The value may be invalid or partial. `stages` in the walk context
  * is seeded from the value so a stage whose subject lives on another stage
- * (NarrativePedigree) can resolve it; walking a schema fragment leaves it
- * empty.
+ * (NarrativePedigree) can resolve it, and so are the owners of its codebook's
+ * dynamic attributes, so that a rule that names one is not read as a rule about
+ * an attribute, and the types that have each of its attributes, so that one that
+ * a stage reads is given its own type; walking a schema fragment has none of
+ * these.
  *
  * `readAssetBlocks: false` leaves out the files text shows as blocks, which
  * are found by parsing the text's markdown: the costly part of a walk, and
@@ -810,5 +935,7 @@ export const walkSchemaReferences = (
 ): ReferenceHit[] =>
   walk(schema, value, [], {
     stages: isRecord(value) && Array.isArray(value.stages) ? value.stages : [],
+    dynamicAttributeOwners: dynamicAttributeOwnersIn(value),
+    attributeOwners: attributeOwnersIn(value),
     readAssetBlocks,
   });

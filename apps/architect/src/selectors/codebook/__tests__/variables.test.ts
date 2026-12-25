@@ -10,6 +10,10 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 import type { RootState } from '~/ducks/modules/root';
 import { closeStageDraft, publishStageDraft } from '~/test/editorDrafts';
 
@@ -240,11 +244,7 @@ describe('getIsUsed', () => {
         [testVariableId('function')]: {
           function: 'initials',
           from: {
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'ego',
-              variableId: variable5,
-            }),
+            value: attributeName('ego', variable5),
           },
         },
       },
@@ -271,24 +271,23 @@ describe('getIsUsed', () => {
           },
         },
       });
-    const shown = (variableId: string) =>
-      dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
 
     it('counts the attributes that a custom label shows, and those that a dynamic attribute reads through a function', () => {
       const result = getIsUsed(
         stateWithPerson({
-          label: { en: `{${shown(variable1)}}` },
+          label: { en: `{${attributeName('node', variable1)}}` },
           functions: {
             [INITIALS]: {
               function: 'initials',
-              from: { value: shown(variable2) },
+              from: { value: attributeName('node', variable2) },
             },
           },
           dynamicAttributes: {
             [testVariableId('initials attribute')]: {
               name: 'Initials',
-              text: {
-                en: `{${dynamicValueNameFor({ kind: 'function', id: INITIALS })}}`,
+              type: 'text',
+              value: {
+                value: functionName(INITIALS),
               },
             },
           },

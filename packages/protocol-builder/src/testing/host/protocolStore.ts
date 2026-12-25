@@ -1,7 +1,7 @@
 import { Redacted } from 'effect';
 
 import type {
-  CodebookSubject,
+  AttributeSubject,
   Presence,
   ProtocolEvent,
   ReadOnlyReason,
@@ -273,10 +273,16 @@ export class InMemoryProtocolStore {
       return { ...plan, holder: this.holderOf(request.sectionId) };
     }
     if (plan.status !== 'ok') return plan;
-    this.#commit(plan.writes, principal);
+    const previous = this.read(request.sectionId).revision;
+    const { sequence } = this.#commit(plan.writes, principal);
     return {
       status: 'written',
-      revision: this.read(request.sectionId).revision,
+      // The interview's section is removed by a write that leaves it empty
+      // (see `Submit`).
+      revision: this.#sections.get(request.sectionId)?.revision ?? {
+        ...previous,
+        sequence,
+      },
     };
   }
 
@@ -313,7 +319,7 @@ export class InMemoryProtocolStore {
   }
 
   deleteVariable(
-    subject: CodebookSubject,
+    subject: AttributeSubject,
     variableId: string,
     principal: HostPrincipal,
   ): RefactorOutcome {

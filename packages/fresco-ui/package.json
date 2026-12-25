@@ -147,6 +147,7 @@
     "./form/ResetFormWhenClosed": "./src/form/ResetFormWhenClosed.tsx",
     "./form/SubmitButton": "./src/form/SubmitButton.tsx",
     "./form/fields/ArrayField/ArrayField": "./src/form/fields/ArrayField/ArrayField.tsx",
+    "./form/fields/ArrayField/useRemovalConfirmation": "./src/form/fields/ArrayField/useRemovalConfirmation.tsx",
     "./form/fields/Boolean": "./src/form/fields/Boolean.tsx",
     "./form/fields/Checkbox": "./src/form/fields/Checkbox.tsx",
     "./form/fields/CheckboxGroup": "./src/form/fields/CheckboxGroup.tsx",
@@ -771,6 +772,10 @@
       "./form/fields/ArrayField/ArrayField": {
         "types": "./dist/form/fields/ArrayField/ArrayField.d.ts",
         "default": "./dist/form/fields/ArrayField/ArrayField.js"
+      },
+      "./form/fields/ArrayField/useRemovalConfirmation": {
+        "types": "./dist/form/fields/ArrayField/useRemovalConfirmation.d.ts",
+        "default": "./dist/form/fields/ArrayField/useRemovalConfirmation.js"
       },
       "./form/fields/Boolean": {
         "types": "./dist/form/fields/Boolean.d.ts",

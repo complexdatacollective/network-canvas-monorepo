@@ -200,6 +200,7 @@ export type CodebookPatch = Readonly<{
   node?: Readonly<Record<string, SectionDoc | null>>;
   edge?: Readonly<Record<string, SectionDoc | null>>;
   ego?: SectionDoc | null;
+  interview?: SectionDoc | null;
   layouts?: Readonly<Record<string, SectionDoc | null>>;
 }>;
 
@@ -1273,6 +1274,9 @@ function codebookSections(
   }
   if (patch.ego !== undefined) {
     changed[sectionId({ kind: 'codebookEgo' })] = patch.ego;
+  }
+  if (patch.interview !== undefined) {
+    changed[sectionId({ kind: 'codebookInterview' })] = patch.interview;
   }
   for (const [layoutId, definition] of Object.entries(patch.layouts ?? {})) {
     changed[sectionId({ kind: 'codebookLayout', layoutId })] = definition;

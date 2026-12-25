@@ -41,6 +41,8 @@ const isProtocolDocument = (value: unknown): value is CurrentProtocol =>
   isRecordOfRecords(value.codebook.edge) &&
   isRecordOfRecords(value.codebook.layouts) &&
   (value.codebook.ego === undefined || isRecord(value.codebook.ego)) &&
+  (value.codebook.interview === undefined ||
+    isRecord(value.codebook.interview)) &&
   Array.isArray(value.stages) &&
   value.stages.every(
     (stage) => isRecord(stage) && typeof stage.id === 'string',
@@ -68,7 +70,10 @@ const TextOwnerPathSchema = Schema.Union([
     Schema.Literals(['node', 'edge']),
     Schema.String,
   ]),
-  Schema.Tuple([Schema.Literal('codebook'), Schema.Literal('ego')]),
+  Schema.Tuple([
+    Schema.Literal('codebook'),
+    Schema.Literals(['ego', 'interview']),
+  ]),
 ]);
 
 const TextDefinitionsSchema = Schema.Union([

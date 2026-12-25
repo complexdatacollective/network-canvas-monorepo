@@ -194,7 +194,7 @@ test('a form field put in and left with no attribute is no change to undo', asyn
   const before = await fields.count();
 
   await focusFormEndForField(form);
-  await chooseFromInsertMenu(formEditor(form), /^Form Field/);
+  await chooseFromInsertMenu(formEditor(form), /^Form field/);
   const list = page.getByRole('combobox', {
     name: 'Find or create an attribute',
   });
@@ -213,7 +213,7 @@ test('a form field put in and left with no attribute is no change to undo', asyn
 
   // Undo pressed while its settings are open takes the field out as well.
   await focusFormEndForField(form);
-  await chooseFromInsertMenu(formEditor(form), /^Form Field/);
+  await chooseFromInsertMenu(formEditor(form), /^Form field/);
   await expect(fields).toHaveCount(before + 1);
   // The list of attributes can cover the toolbar.
   await expect(list).toBeVisible();
@@ -253,7 +253,7 @@ test('a form field put in and left with no attribute is no change to undo', asyn
     .toContain('undo_attribute');
 });
 
-test('logic put into a text and left with no rules is no change to undo', async ({
+test('conditional text put into a text and left with nothing chosen is no change to undo', async ({
   architectPage: page,
   seed,
 }) => {
@@ -267,8 +267,11 @@ test('logic put into a text and left with no rules is no change to undo', async 
   const text = editor.richText();
   const original = await text.innerText();
   await text.locator('p').first().click();
-  await chooseFromInsertMenu(editor.field('content'), /^Logic Change/);
-  const settings = page.getByRole('dialog', { name: 'Logic', exact: true });
+  await chooseFromInsertMenu(editor.field('content'), /^Conditional text/);
+  const settings = page.getByRole('group', {
+    name: 'Conditional text settings',
+    exact: true,
+  });
   await expect(settings).toBeVisible();
   await expect(text.locator('[data-versions-pill]')).not.toHaveCount(0);
   await page.keyboard.press('Escape');

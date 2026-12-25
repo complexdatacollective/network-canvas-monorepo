@@ -28,6 +28,7 @@ import {
 } from '../../localization/interfaceTextNames.ts';
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
+import { useProtocolContext } from '../../state/protocolContext.ts';
 import type { SharedWordingGroup } from './sharedWordingState.ts';
 
 const messages = defineMessages({
@@ -138,6 +139,7 @@ function SharedWord({
 }>) {
   const intl = useAppIntl();
   const { readOnly, storeApi } = useStageEditorForm();
+  const { codebook } = useProtocolContext();
   const join = useJoinStageStep();
   const { defaultLocale } = localization;
   const name = sharedWordingFieldName(group, wordKey);
@@ -168,8 +170,15 @@ function SharedWord({
   }, [group, join, name, standing, storeApi, wordKey]);
 
   const validation = useMemo(
-    () => sharedWordingValidation(group, wordKey, heldWording, defaultLocale),
-    [defaultLocale, group, heldWording, wordKey],
+    () =>
+      sharedWordingValidation(
+        group,
+        wordKey,
+        heldWording,
+        defaultLocale,
+        codebook,
+      ),
+    [codebook, defaultLocale, group, heldWording, wordKey],
   );
   const contextualValues = interfaceTextContextualValues(group, wordKey);
   // Interface text is shown on every stage of this kind and outside stages

@@ -120,6 +120,10 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * just deleted — is written, because drafts tolerate transient invalidity
    * and validity is enforced at publication.
    *
+   * An empty document for `codebookInterview`, on its own or among the codebook
+   * sections of a stage, removes the section: the protocol contains it only
+   * while the interview has definitions (`isEmptyInterviewSection`).
+   *
    * The write is made once for its `requestId`: a retry after a lost answer is
    * told what that attempt wrote — the revision and what it promoted — rather
    * than writing again.
@@ -150,8 +154,8 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * order — in the same revision. The host mints the id and serialises the
    * call, so it needs no lock of its own, and refuses while an editor holds
    * the pointer section, whose whole-section draft would take the new pointer
-   * straight back out. A singleton the protocol already has — `codebookEgo` —
-   * is refused rather than overwritten.
+   * straight back out. A singleton the protocol already has — `codebookEgo`
+   * or `codebookInterview` — is refused rather than overwritten.
    *
    * It takes `promote` on the same terms as `Submit`, and for the reason a
    * submit cannot cover: a stage being ADDED can carry a file the researcher

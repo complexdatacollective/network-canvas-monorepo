@@ -21,9 +21,9 @@ In the **Encrypted attributes** section of the stage editor, each node type in y
 
 ### Encrypted attributes in skip logic, filters and sorting
 
-Skip logic and filters are checked without the participant's passphrase, so they can't read the answers to an encrypted attribute. This means that a rule can't compare those answers, for example to check whether a name is "Alice". A rule can still check whether an encrypted attribute has been answered at all. When you build a rule on an encrypted attribute, Architect offers only **exists** and **does not exist**.
+Skip logic and filters are checked without the participant's passphrase, so they can't read the answers to an encrypted attribute. This means that a rule can't compare those answers, for example to check whether a name is "Alice". A rule can still check whether an encrypted attribute has been answered at all. When you build a rule on an encrypted attribute, Architect offers only **exists** and **does not exist**. The same applies to a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes#encrypted-attributes) whose value comes from an encrypted attribute.
 
-Architect won't let you encrypt an attribute while a rule compares its answers. Remove that rule first, or change it so that it only checks whether the attribute is answered.
+Architect won't let you encrypt an attribute while a rule compares its answers, either directly or through a function or a dynamic attribute. Remove that rule first, or change it so that it only checks whether the attribute is answered.
 
 A side panel that adds nodes from a data file can't use an encrypted attribute in its filter at all. The data file is stored in the protocol without encryption, so none of its columns can be mapped to an encrypted attribute, and the nodes in the panel have no value for it.
 

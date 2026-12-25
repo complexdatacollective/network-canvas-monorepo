@@ -500,6 +500,7 @@ const CreatableSectionKindSchema = Schema.Literals([
   'codebookNode',
   'codebookEdge',
   'codebookEgo',
+  'codebookInterview',
   'codebookLayout',
 ]);
 
@@ -540,13 +541,14 @@ export const CreateResultSchema = Schema.Struct({
   promoted: Schema.optionalKey(Schema.Array(ResourceDescriptorSchema)),
 });
 
-const CodebookSubjectSchema = Schema.Union([
+/** The owner of a codebook variable. The interview owns none. */
+const AttributeSubjectSchema = Schema.Union([
   Schema.Struct({ entity: Schema.Literal('node'), type: NonEmptyString }),
   Schema.Struct({ entity: Schema.Literal('edge'), type: NonEmptyString }),
   Schema.Struct({ entity: Schema.Literal('ego') }),
 ]);
 
-export type CodebookSubject = typeof CodebookSubjectSchema.Type;
+export type AttributeSubject = typeof AttributeSubjectSchema.Type;
 
 /**
  * A host that is reached over a network needs an id for a change that takes no
@@ -558,7 +560,7 @@ const repeatable = { requestId: Schema.optionalKey(RequestIdSchema) };
 export const DeleteVariableInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
   ...repeatable,
-  subject: CodebookSubjectSchema,
+  subject: AttributeSubjectSchema,
   variableId: NonEmptyString,
 });
 

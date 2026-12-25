@@ -17,6 +17,7 @@ import {
 } from '@codaco/shared-consts';
 
 import filter from '../filter.ts';
+import { readsOf } from './helpers.ts';
 
 /**
  * Which rows of a data file a side panel lists before and after the
@@ -451,7 +452,10 @@ const schema9Rows = (fileCase: FileCase, panel: Panel) =>
   );
 
 const listed = (stageFilter: Filter | undefined, rows: NcNetwork) =>
-  (stageFilter === undefined ? rows.nodes : filter(stageFilter)(rows).nodes)
+  (stageFilter === undefined
+    ? rows.nodes
+    : filter(stageFilter, readsOf(rows))(rows).nodes
+  )
     .map((node) => node[entityPrimaryKeyProperty])
     .toSorted();
 

@@ -208,7 +208,8 @@ export function pendingSharedWording(
  * Why a shared word cannot be saved as it reads, or undefined when it can:
  * every one needs words in the protocol's default language, and each
  * translation may show only what interface text can show (its own
- * contextual attributes and the interview attributes), and must show the
+ * contextual attributes, the interview attributes and the interview's dynamic
+ * attributes, which are read from `codebook`), and must show the
  * contextual attributes that its wording requires (`findSiteMessageProblem`).
  * The rule every shared word a stage save writes is held to.
  */
@@ -217,10 +218,12 @@ function sharedWordingProblem(
   key: string,
   value: LocalizedString,
   defaultLocale: string,
+  codebook: unknown,
 ): string | undefined {
   if (lacksDefaultLanguageWording(value, defaultLocale)) return REQUIRED;
   const context = interfaceTextValueContext(
     interfaceTextContextualValues(group, key),
+    codebook,
   );
   for (const [locale, message] of Object.entries(value)) {
     const problem = findSiteMessageProblem(message, context, locale);
@@ -244,13 +247,20 @@ export function sharedWordingValidation(
   key: string,
   held: LocalizedString | undefined,
   defaultLocale: string,
+  codebook: unknown,
 ): CustomFieldValidation {
   return {
     schema: z.unknown().check(
       z.superRefine((value, ctx) => {
         if (!isLocalizedString(value)) return;
         if (held !== undefined && isEqual(value, held)) return;
-        const problem = sharedWordingProblem(group, key, value, defaultLocale);
+        const problem = sharedWordingProblem(
+          group,
+          key,
+          value,
+          defaultLocale,
+          codebook,
+        );
         if (problem !== undefined) {
           ctx.addIssue({ code: 'custom', input: value, message: problem });
         }
@@ -267,9 +277,16 @@ export function sharedWordingValidation(
 export function sharedWordingIssues(
   updates: readonly InterfaceTextUpdate[],
   defaultLocale: string,
+  codebook: unknown,
 ): SectionValidationIssue[] {
   return updates.flatMap(({ group, key, value }) => {
-    const problem = sharedWordingProblem(group, key, value, defaultLocale);
+    const problem = sharedWordingProblem(
+      group,
+      key,
+      value,
+      defaultLocale,
+      codebook,
+    );
     return problem === undefined
       ? []
       : [

@@ -1,7 +1,7 @@
 import { isEqual, omit } from 'es-toolkit';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
-import type { EntityRef } from '@codaco/protocol-builder/display/codebookLinks';
+import type { OwnerRef } from '@codaco/protocol-builder/display/codebookLinks';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import {
   type CurrentProtocol,
@@ -111,6 +111,18 @@ const messages = defineMessages({
     description:
       'Shown below the word “Ego” in the list of changes between two versions of a protocol.',
   },
+  interview: {
+    id: 'fresco.compareProtocols.interview',
+    defaultMessage: 'Interview',
+    description:
+      'Name of the part of the codebook that belongs to the interview as a whole, in the list of changes between two versions of a protocol. Noun.',
+  },
+  codebookSection: {
+    id: 'fresco.compareProtocols.codebookSection',
+    defaultMessage: 'Section of the codebook',
+    description:
+      'Shown below the word “Interview” in the list of changes between two versions of a protocol.',
+  },
   attribute: {
     id: 'fresco.compareProtocols.attribute',
     defaultMessage:
@@ -121,7 +133,7 @@ const messages = defineMessages({
   dynamicAttribute: {
     id: 'fresco.compareProtocols.dynamicAttribute',
     defaultMessage:
-      '{entity, select, node {Dynamic attribute of the node type “{type}”} edge {Dynamic attribute of the edge type “{type}”} other {Dynamic attribute of ego}}',
+      '{entity, select, node {Dynamic attribute of the node type “{type}”} edge {Dynamic attribute of the edge type “{type}”} interview {Dynamic attribute of the interview} other {Dynamic attribute of ego}}',
     description:
       'Shown below the name of a dynamic attribute in the list of changes between two versions of a protocol. type is the name of the node type or edge type. Ego is the participant.',
   },
@@ -447,7 +459,11 @@ type EntityDefinition =
   | NonNullable<Codebook['node']>[string]
   | NonNullable<Codebook['edge']>[string]
   | NonNullable<Codebook['ego']>;
+type OwnerDefinition = EntityDefinition | NonNullable<Codebook['interview']>;
 type Attribute = NonNullable<EntityDefinition['variables']>[string];
+type DynamicAttribute = NonNullable<
+  OwnerDefinition['dynamicAttributes']
+>[string];
 
 const optionsOf = (attribute: Attribute) =>
   'options' in attribute
@@ -481,34 +497,57 @@ const attributeDetail = (
     : [...options, intl.formatMessage(messages.settings)];
 };
 
-const entityChanges = (
-  owner: EntityRef,
-  { kind, before, after }: Omit<Difference<EntityDefinition>, 'id'>,
+const dynamicAttributeDetail = (
+  before: DynamicAttribute,
+  after: DynamicAttribute,
+  intl: IntlShape,
+) => {
+  if (before.type !== after.type) {
+    return [intl.formatMessage(messages.attributeType)];
+  }
+  return isEqual(omit(before, ['name']), omit(after, ['name']))
+    ? []
+    : [intl.formatMessage(messages.settings)];
+};
+
+/** The attributes that store answers. The interview has only dynamic ones. */
+const variablesOf = (definition: OwnerDefinition | undefined) =>
+  definition !== undefined && 'variables' in definition
+    ? definition.variables
+    : undefined;
+
+const ownerChanges = (
+  owner: OwnerRef,
+  { kind, before, after }: Omit<Difference<OwnerDefinition>, 'id'>,
   affected: ReadonlySet<string>,
   intl: IntlShape,
 ): ProtocolChange[] => {
-  const nameOf = (definition: EntityDefinition | undefined) =>
+  const nameOf = (definition: OwnerDefinition | undefined) =>
     definition !== undefined && 'name' in definition
       ? definition.name
       : undefined;
   const typeName = nameOf(after) ?? nameOf(before) ?? '';
   const entity = {
-    id: `type:${owner.type ?? 'ego'}`,
+    id: `type:${owner.type ?? owner.entity}`,
     area: 'codebook',
-    label: typeName === '' ? intl.formatMessage(messages.ego) : typeName,
+    label:
+      owner.type === undefined
+        ? intl.formatMessage(messages[owner.entity])
+        : typeName,
     what: intl.formatMessage(
       {
         node: messages.nodeType,
         edge: messages.edgeType,
         ego: messages.participant,
+        interview: messages.codebookSection,
       }[owner.entity],
     ),
     place:
       after === undefined ? null : ({ page: 'codebook', link: owner } as const),
   } as const;
 
-  if (kind !== 'edited' && owner.entity !== 'ego') {
-    const count = Object.keys((after ?? before)?.variables ?? {}).length;
+  if (kind !== 'edited' && owner.type !== undefined) {
+    const count = Object.keys(variablesOf(after ?? before) ?? {}).length;
     return [
       change({
         ...entity,
@@ -523,7 +562,7 @@ const entityChanges = (
   }
 
   const names = { entity: owner.entity, type: typeName };
-  const attributes = differences(before?.variables, after?.variables).map(
+  const attributes = differences(variablesOf(before), variablesOf(after)).map(
     ({ id, kind: attributeKind, before: old, after: current }) =>
       change({
         id: `attribute:${id}`,
@@ -550,10 +589,13 @@ const entityChanges = (
       label: current?.name ?? old?.name ?? id,
       what: intl.formatMessage(messages.dynamicAttribute, names),
       ...renamed(old?.name, current?.name),
-      place: current ? { page: 'codebook', link: owner } : null,
+      detail: old && current ? dynamicAttributeDetail(old, current, intl) : [],
+      place: current
+        ? { page: 'codebook', link: { ...owner, attribute: id } }
+        : null,
     }),
   );
-  const settingsOf = (definition: EntityDefinition | undefined) =>
+  const settingsOf = (definition: OwnerDefinition | undefined) =>
     Object.fromEntries(
       Object.entries(definition ?? {}).filter(
         ([key]) => !['name', 'variables', 'dynamicAttributes'].includes(key),
@@ -600,17 +642,23 @@ const codebookChanges = ({ from, to, intl }: Comparison): ProtocolChange[] => {
   return [
     ...differences<EntityDefinition>(before.node, after.node).flatMap(
       ({ id, ...difference }) =>
-        entityChanges({ entity: 'node', type: id }, difference, affected, intl),
+        ownerChanges({ entity: 'node', type: id }, difference, affected, intl),
     ),
     ...differences<EntityDefinition>(before.edge, after.edge).flatMap(
       ({ id, ...difference }) =>
-        entityChanges({ entity: 'edge', type: id }, difference, affected, intl),
+        ownerChanges({ entity: 'edge', type: id }, difference, affected, intl),
     ),
-    ...entityChanges(
-      { entity: 'ego' },
-      { kind: 'edited', before: before.ego ?? {}, after: after.ego ?? {} },
-      affected,
-      intl,
+    ...(['ego', 'interview'] as const).flatMap((entity) =>
+      ownerChanges(
+        { entity },
+        {
+          kind: 'edited',
+          before: before[entity] ?? {},
+          after: after[entity] ?? {},
+        },
+        affected,
+        intl,
+      ),
     ),
     ...differences(before.layouts, after.layouts).map(
       ({ id, kind, before: old, after: current }) =>

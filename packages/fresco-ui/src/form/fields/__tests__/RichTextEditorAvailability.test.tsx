@@ -17,18 +17,19 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { insertAtCaret } from '../richText/allowedHere';
 import {
   assetBlockInsertion,
   type RichTextAssetBlockViewProps,
 } from '../richText/assetBlockNode';
+import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
 import { fieldBlockInsertion } from '../richText/fieldBlockNode';
-import { logicBlockInsertion } from '../richText/logicBlockNode';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   renderSections,
@@ -54,14 +55,14 @@ import { menuOffers, pressMenuItem } from './toolbarMenus';
  * - its Markdown typing rule, typed at the start of the same line;
  * - pasting the content the control puts in.
  *
- * After every action the field `f1` and the logic block are whole: nothing
+ * After every action the field `f1` and the conditional section are whole: nothing
  * split either of them.
  */
 
 const FIELD = field('f1', 'age', 'How old?', 'In years');
-const LOGIC = logic(
+const LOGIC = conditionalSection(
   { kind: 'conditions' },
-  branch('if', paragraph(text('Shown'))),
+  sectionCase('if', paragraph(text('Shown'))),
 );
 const VERSIONS: JSONContent = {
   type: 'versions',
@@ -96,7 +97,7 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 const draw = () =>
   renderSections({
     value: FORM,
-    versions: { onActivate: () => undefined },
+    versions: OPENS_NOTHING,
     assetBlocks: { View: AssetView, pick: () => Promise.resolve('a2') },
     toolbarOptions: {
       headings: true,
@@ -162,7 +163,7 @@ const CONTROLS = [
   'file',
   'attribute',
   'field',
-  'logicBlock',
+  'conditionalSection',
   'versions',
 ] as const;
 
@@ -195,10 +196,10 @@ const onMain =
     return Promise.resolve(main);
   };
 
-const BLOCK_CONTROLS = ['rule', 'file', 'field', 'logicBlock'] as const;
+const BLOCK_CONTROLS = ['rule', 'file', 'field', 'conditionalSection'] as const;
 
-// In a field's question or hint: words, bold, italic, values and inline
-// logic, and the blocks, which go below the field. No link, and nothing that
+// In a field's question or hint: words, bold, italic, values and conditional
+// text, and the blocks, which go below the field. No link, and nothing that
 // changes the line.
 const IN_FIELD_TEXT: Expected = {
   ...all(true),
@@ -221,13 +222,13 @@ const POSITIONS: readonly Position[] = [
     kind: 'text',
     place: onMain(caretIn('One', 1)),
     lineStart: caretIn('One', 0),
-    // A list item holds no field or logic block. Its first line becomes a
+    // A list item holds no field or conditional section. Its first line becomes a
     // heading once it is lifted out of the list, as nothing but a list is
     // ever lifted.
     expected: {
       ...all(true),
       field: false,
-      logicBlock: false,
+      conditionalSection: false,
     },
   },
   {
@@ -255,7 +256,7 @@ const POSITIONS: readonly Position[] = [
     onlyFromControl: BLOCK_CONTROLS,
   },
   {
-    where: 'in a branch of a logic block',
+    where: 'in a case of a conditional section',
     kind: 'text',
     place: onMain(caretIn('Shown', 2)),
     lineStart: caretIn('Shown', 0),
@@ -374,7 +375,7 @@ const markedText = (editor: Editor, mark: string, words: string) =>
   );
 
 /**
- * The field `f1` and the logic block are each still one block, with their
+ * The field `f1` and the conditional section are each still one block, with their
  * words in them: no action split either, or moved part of either into
  * another block.
  */
@@ -405,25 +406,27 @@ const expectWhole = (main: Editor, action: string) => {
     });
   }
 
-  const logicBlocks = nodes.filter((node) => node.type === 'logicBlock');
-  const conditions = logicBlocks.filter(
+  const conditionalSections = nodes.filter(
+    (node) => node.type === 'conditionalSection',
+  );
+  const conditions = conditionalSections.filter(
     (node) =>
       (node.attrs?.meta as { kind?: string } | null)?.kind === 'conditions',
   );
-  expect({ action, logicBlocks: conditions.length }).toEqual({
+  expect({ action, conditionalSections: conditions.length }).toEqual({
     action,
-    logicBlocks: 1,
+    conditionalSections: 1,
   });
   const [ownLogic] = conditions;
   expect({
     action,
-    branches: (ownLogic?.content ?? []).map((part) => part.attrs?.key),
-  }).toEqual({ action, branches: ['if'] });
+    cases: (ownLogic?.content ?? []).map((part) => part.attrs?.key),
+  }).toEqual({ action, cases: ['if'] });
   expect({ action, words: textOf(ownLogic ?? {}) }).toEqual({
     action,
     words: expect.stringMatching(/Sh[\s\S]*own/),
   });
-  for (const other of logicBlocks.filter((node) => node !== ownLogic)) {
+  for (const other of conditionalSections.filter((node) => node !== ownLogic)) {
     expect({ action, other: textOf(other) }).not.toEqual({
       action,
       other: expect.stringMatching(/Sh|own/),
@@ -928,29 +931,34 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
         ),
     },
   },
-  logicBlock: {
-    shown: ({ view }) => view.insert().canInsertLogicBlocks,
+  conditionalSection: {
+    shown: ({ view }) => view.insert().canInsertConditionalSections,
     can: (editor) =>
       editor
         .can()
-        .command(logicBlockInsertion(null, [{ key: 'a', meta: null }])),
+        .command(conditionalSectionInsertion(null, [{ key: 'a', meta: null }])),
     run: ({ view }) => {
       act(() => {
-        view.commands().insertLogicBlock(null, [{ key: 'a', meta: null }]);
+        view
+          .commands()
+          .insertConditionalSection(null, [{ key: 'a', meta: null }]);
       });
     },
     paste: {
       html: (main) =>
         blockHtml(
           main,
-          logic({ kind: 'pasted' }, branch('if', paragraph(text('Pasted')))),
+          conditionalSection(
+            { kind: 'pasted' },
+            sectionCase('if', paragraph(text('Pasted'))),
+          ),
         ),
-      count: (target) => countOf(target, 'logicBlock'),
+      count: (target) => countOf(target, 'conditionalSection'),
       find: (target) =>
         positionOf(
           target,
           (node) =>
-            node.type.name === 'logicBlock' &&
+            node.type.name === 'conditionalSection' &&
             (node.attrs.meta as { kind?: string } | null)?.kind === 'pasted',
         ),
     },
@@ -965,8 +973,8 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
         });
       });
     },
-    // A set of versions pasted over a selected block is the content the
-    // Logic control puts in, so it is checked there too.
+    // A set of versions pasted over a selected block is what the
+    // Conditional text control puts in, so it is checked here too.
     paste: {
       html: (main) =>
         inlineHtml(main, [
@@ -1146,17 +1154,19 @@ describe('a block put in from a field’s question or hint', () => {
   );
 
   it.each(cases)(
-    '$where, a logic block goes right below the field',
+    '$where, a conditional section goes right below the field',
     async (position) => {
       const { view, main } = await setUp(position);
       const below = indexOfField(main) + 1;
 
       act(() => {
-        view.commands().insertLogicBlock(null, [{ key: 'a', meta: null }]);
+        view
+          .commands()
+          .insertConditionalSection(null, [{ key: 'a', meta: null }]);
       });
 
-      expect(main.state.doc.child(below).type.name).toBe('logicBlock');
-      expectWhole(main, 'logic block');
+      expect(main.state.doc.child(below).type.name).toBe('conditionalSection');
+      expectWhole(main, 'conditional section');
     },
   );
 });

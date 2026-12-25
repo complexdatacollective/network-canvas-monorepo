@@ -1,6 +1,5 @@
 import { isEmpty, toPairs } from 'es-toolkit/compat';
-import type { ReactNode } from 'react';
-import React, { useContext, useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -17,11 +16,9 @@ import {
   variablePillKindOf,
 } from '../../fields/VariablePill.tsx';
 import { summaryMessages } from '../summaryMessages.ts';
-import DualLink from './DualLink.tsx';
-import { SummaryValue } from './helpers.tsx';
-import MiniTable from './MiniTable.tsx';
+import OptionsTable from './OptionsTable.tsx';
 import SummaryContext, { type IndexEntry } from './SummaryContext.tsx';
-import { SummaryMarkdown } from './SummaryText.tsx';
+import UsedIn from './UsedIn.tsx';
 const messages = defineMessages({
   name: {
     id: 'protocolBuilder.protocolSummary.variables.name',
@@ -34,12 +31,6 @@ const messages = defineMessages({
     defaultMessage: 'Type',
     description:
       "Column header in the table of variables of the printable protocol summary; each row shows the variable's data type, such as text or number.",
-  },
-  usedIn: {
-    id: 'protocolBuilder.protocolSummary.variables.usedIn',
-    defaultMessage: 'Used In',
-    description:
-      'Column header in the table of variables of the printable protocol summary; each row lists the stages that use the variable.',
   },
   noAttributesToDisplay: {
     id: 'protocolBuilder.protocolSummary.variables.noAttributesToDisplay',
@@ -86,7 +77,7 @@ const Variables = ({ variables }: VariablesProps) => {
           <tr>
             <th>{intl.formatMessage(messages.name)}</th>
             <th>{intl.formatMessage(messages.type)}</th>
-            <th>{intl.formatMessage(messages.usedIn)}</th>
+            <th>{intl.formatMessage(summaryMessages.usedIn)}</th>
           </tr>
         </thead>
         <tbody>
@@ -105,21 +96,6 @@ const Variables = ({ variables }: VariablesProps) => {
               ({ id }: { id: string }) => id === variableId,
             );
 
-            let optionsRows: ReactNode[][] = [];
-
-            if ('options' in config) {
-              optionsRows =
-                config.options?.map(({ value, label }) => [
-                  <span key={`val-${String(value)}`}>
-                    {<SummaryValue value={value} />}
-                  </span>,
-                  <SummaryMarkdown
-                    key={`label-${String(value)}`}
-                    value={label}
-                  />,
-                ]) ?? [];
-            }
-
             return (
               <tr key={variableId} id={`variable-${variableId}`}>
                 <td>
@@ -134,43 +110,13 @@ const Variables = ({ variables }: VariablesProps) => {
                   {typeLabel ? intl.formatMessage(typeLabel) : type}
                   <br />
                   <br />
-                  {optionsRows.length > 0 && (
-                    <MiniTable
-                      className="m-0 max-w-[7cm]"
-                      rows={[
-                        [
-                          intl.formatMessage(summaryMessages.value),
-                          intl.formatMessage(summaryMessages.label),
-                        ],
-                        ...optionsRows,
-                      ]}
-                    />
-                  )}
+                  <OptionsTable
+                    className="m-0 max-w-[7cm]"
+                    options={'options' in config ? config.options : undefined}
+                  />
                 </td>
                 <td>
-                  {getUsedIn(indexEntry).map(({ id, label }, usageIndex) => {
-                    const stage =
-                      id === undefined
-                        ? undefined
-                        : protocol.stages.find((each) => each.id === id);
-                    return (
-                      <React.Fragment key={id ?? `codebook-${usageIndex}`}>
-                        {stage ? (
-                          <DualLink
-                            to={`#stage-${stage.id}`}
-                            className="inline-block min-h-6"
-                          >
-                            {/* A stage name may be one long word; it breaks
-                                rather than widening the table. */}
-                            <bdi className="wrap-anywhere">{stage.label}</bdi>
-                          </DualLink>
-                        ) : (
-                          <bdi className="wrap-anywhere">{label}</bdi>
-                        )}
-                        <br />
-                      </React.Fragment>
-                    );
-                  })}
+                  <UsedIn usage={getUsedIn(indexEntry)} />
                 </td>
               </tr>
             );

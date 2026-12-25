@@ -309,7 +309,7 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="edit-1"
         mode="update"
-        layouts={undefined}
+        codebook={{}}
         subject={SUBJECT}
         authoritativeDocument={authoritativeDocument}
         variableId={PREFERENCE_ID}
@@ -364,7 +364,7 @@ describe('VariableEditor', () => {
         <VariableEditor
           openId="managed"
           mode="update"
-          layouts={undefined}
+          codebook={{}}
           subject={SUBJECT}
           authoritativeDocument={personDocument({ [GENDER_ID]: MANAGED })}
           variableId={GENDER_ID}
@@ -467,7 +467,7 @@ describe('VariableEditor', () => {
         <VariableEditor
           openId="row-choice"
           mode="update"
-          layouts={undefined}
+          codebook={{}}
           subject={SUBJECT}
           authoritativeDocument={personDocument({ [GENDER_ID]: GENDER })}
           variableId={GENDER_ID}
@@ -677,7 +677,7 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="edit-unchanged"
         mode="update"
-        layouts={undefined}
+        codebook={{}}
         subject={SUBJECT}
         authoritativeDocument={personDocument({ [COMMENT_ID]: existing })}
         variableId={COMMENT_ID}
@@ -712,7 +712,7 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="edit-type-change"
         mode="update"
-        layouts={undefined}
+        codebook={{}}
         subject={SUBJECT}
         authoritativeDocument={personDocument({ [BIRTHDAY_ID]: existing })}
         variableId={BIRTHDAY_ID}
@@ -751,7 +751,7 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="edit-encrypted-type-change"
         mode="update"
-        layouts={undefined}
+        codebook={{}}
         subject={SUBJECT}
         authoritativeDocument={personDocument({ [SECRET_ID]: existing })}
         variableId={SECRET_ID}
@@ -793,7 +793,7 @@ describe('VariableEditor', () => {
     const common = {
       openId: 'edit-live-remote',
       mode: 'update' as const,
-      layouts: undefined,
+      codebook: {},
       subject: SUBJECT,
       variableId: COMMENT_ID,
       onSubmitDocument,
@@ -1048,7 +1048,9 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="rename-onto-layout"
         mode="update"
-        layouts={{ [testVariableId('seating layout')]: { name: 'seating' } }}
+        codebook={{
+          layouts: { [testVariableId('seating layout')]: { name: 'seating' } },
+        }}
         subject={SUBJECT}
         authoritativeDocument={personDocument({ [AGE]: existing })}
         variableId={AGE}
@@ -1277,7 +1279,7 @@ describe('the settings the chosen input control takes', () => {
   ): Extract<VariableEditorProps, { mode: 'update' }> => ({
     openId: 'parameters-open',
     mode: 'update',
-    layouts: undefined,
+    codebook: {},
     subject: SUBJECT,
     authoritativeDocument: personDocument({ [SUBJECT_ID]: variable }),
     variableId: SUBJECT_ID,
@@ -1962,7 +1964,7 @@ describe('the two answers a boolean offers', () => {
   ): Extract<VariableEditorProps, { mode: 'update' }> => ({
     openId: 'boolean-open',
     mode: 'update',
-    layouts: undefined,
+    codebook: {},
     subject: SUBJECT,
     authoritativeDocument: personDocument({ [FLAGGED_ID]: variable }),
     variableId: FLAGGED_ID,

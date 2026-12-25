@@ -79,11 +79,13 @@ refused popup is a failure, not a pass.
   to translate" link. Last, adds American English with no offer and, made
   the default, it has the English wording and no download warning.
 - `dynamic-values` (Playwright) — creates an ego attribute, inserts it and
-  "Today’s date" into an Information stage through the toolbar's "Attribute"
-  menu, checks the menu's groups, creates an "If … else" dynamic attribute
-  whose rule reads the ego attribute, checks that the pills and the dynamic
-  attribute persist, and that the preview shows the filled-in text, nothing
-  for the unanswered attribute, and the "Otherwise" version.
+  "Today’s date" into an Information stage through "Attribute" in the
+  toolbar's "Insert" menu, checks the list's groups, creates a Text dynamic
+  attribute of the ego whose value is the ego attribute, adds conditional
+  text whose rule tests the dynamic attribute, checks that the pills, the
+  dynamic attribute and the conditional text persist, and that the preview
+  shows the date, nothing for the unanswered attribute and for the dynamic
+  attribute, and the "Otherwise" case.
 - `finish-stages` (pane) — the finish stage every protocol starts with, its
   confirmation and automatic modes, a second finish stage, the reorder rule
   (finish stages swap among themselves, never rise above another stage) and

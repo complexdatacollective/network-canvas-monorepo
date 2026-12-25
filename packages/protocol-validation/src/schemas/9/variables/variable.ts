@@ -457,7 +457,7 @@ export const createOptionId = (): ProtocolObjectId => createProtocolObjectId();
 
 // Each option has an id, by which text chooses a version for it (see
 // `optionCaseKey`). Answers are still stored, and exported, by `value`.
-const categoricalOptionsSchema = z
+export const categoricalOptionsSchema = z
   .array(
     z.strictObject({
       id: protocolObjectId('option'),

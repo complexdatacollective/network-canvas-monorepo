@@ -46,7 +46,7 @@ it('is, byte for byte, the prompt that is on record', () => {
     createHash('sha256')
       .update(`${REVIEW_SYSTEM_PROMPT}\n${message}`)
       .digest('hex'),
-  ).toBe('78f7e9d09bf8fcd41fe24b44058d67c46b6a0ee250edcf3e1a43a054e7003e0b');
+  ).toBe('6868c220cdf30890091fc937d9d486b7cf3dde70afa141a32c3a91e56e2a7577');
 });
 
 describe('the system prompt', () => {
@@ -83,7 +83,7 @@ describe('the protocol reference', () => {
       'Never remove, rename or replace the Label.',
     );
     expect(PROTOCOL_REFERENCE).toContain(
-      "keep its placeholders and its inline logic's select, keys and braces exactly as written",
+      "keep its placeholders and its conditional text's select, keys and braces exactly as written",
     );
     expect(PROTOCOL_REFERENCE).toContain(
       'The Label of a new node type shows the attribute that names each person: "label": { "en": "{node_<variable id>}" }.',
@@ -91,6 +91,26 @@ describe('the protocol reference', () => {
     // A type stores its own text: the value "default" is no longer valid.
     expect(PROTOCOL_REFERENCE).not.toContain('"default" (');
     expect(PROTOCOL_REFERENCE).not.toContain('"label": "default"');
+  });
+
+  // packages/protocol-validation/src/schemas/9/dynamic-attributes.ts: a dynamic
+  // attribute is a typed value with no translatable string of its own, and the
+  // interview can have them too.
+  it('describes dynamic attributes as typed values, which the interview can also have', () => {
+    const line = PROTOCOL_REFERENCE.split('\n').find((text) =>
+      text.startsWith('- "dynamicAttributes" ('),
+    );
+    expect(line).toContain('"type": "text" | "number" | "boolean"');
+    expect(line).not.toContain('"text": {');
+    expect(line).toContain(
+      'Never add, remove, rename or otherwise change a dynamic attribute.',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"interview"?: { "dynamicAttributes"?, "conditions"?, "functions"? }',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('{interview_dynamic_<id>}');
+    // Today's date is a function: the `now` placeholder is refused.
+    expect(PROTOCOL_REFERENCE).not.toContain('{now}');
   });
 
   // packages/protocol-validation/src/schemas/9/stages/base.ts (stageLabel): a
@@ -304,9 +324,9 @@ describe('the protocol reference', () => {
     );
   });
 
-  it('is version 10', () => {
+  it('is version 12', () => {
     expect(PROTOCOL_REFERENCE).toMatch(
-      /^# Protocol reference \(schema 9\), v10\n/u,
+      /^# Protocol reference \(schema 9\), v12\n/u,
     );
   });
 });

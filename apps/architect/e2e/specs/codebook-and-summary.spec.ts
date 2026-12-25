@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
+  type CurrentProtocol,
+  CurrentProtocolSchema,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { expect, test } from '../fixtures/architect-test.js';
 import {
@@ -11,6 +19,7 @@ import { typeIdNamed, variableIdNamed } from '../helpers/codebook-ids.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { assertBaselinesCommitted, makeCapture } from '../helpers/visual.js';
+import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
 import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
@@ -677,7 +686,7 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   ).toBeUndefined();
 });
 
-test('edits an attribute in its row, beside the dynamic attributes of its type', async ({
+test('opens the label of a node type from its row, and edits an attribute in its row', async ({
   architectPage: page,
   seed,
 }) => {
@@ -696,19 +705,14 @@ test('edits an attribute in its row, beside the dynamic attributes of its type',
     person.getByRole('button', { name: 'person', exact: true }),
   ).toBeFocused();
 
-  // Its Label is a dynamic attribute, listed with the others.
+  // Its label has a row of its own, which opens the editor of the type at the
+  // label's field.
   const label = person.getByRole('row', { name: /Edit the label of person/ });
-  await expect(label).toContainText('(dynamic attribute)');
+  await expect(label).toContainText('(label)');
   await label.getByRole('button').click();
-  const dialog = page.getByRole('dialog', {
-    name: 'Edit this dynamic attribute',
-  });
-  await expect(dialog).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
+  await expect(dialog.getByRole('textbox', { name: /^Label/ })).toBeFocused();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await page
-    .getByRole('dialog', { name: 'Edit this node type' })
-    .getByRole('button', { name: 'Cancel' })
-    .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await person
@@ -828,6 +832,8 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
   });
 }
 
+const PLACE_TYPE = testTypeId('place');
+
 /** Opens the node type editor of the Person type of `protocolWithCensus`. */
 async function editPersonType(page: Page) {
   await page.goto('/protocol/codebook');
@@ -841,7 +847,7 @@ async function editPersonType(page: Page) {
 }
 
 test.describe('the label of a node type', () => {
-  test('is the first of its dynamic attributes, and is edited in the dynamic attribute dialog, whose name it cannot change', async ({
+  test('is edited in a field of its own in the editor of the node type', async ({
     architectPage: page,
     seed,
   }) => {
@@ -851,34 +857,20 @@ test.describe('the label of a node type', () => {
     if (before === undefined) throw new Error('the type has a label');
     const dialog = await editPersonType(page);
 
-    // Listed first, with no Delete.
-    const first = dialog
-      .getByRole('list', { name: 'Dynamic attributes' })
-      .getByRole('listitem')
-      .first();
-    await expect(first).toContainText('label');
-    await expect(first.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
-
-    await dialog.getByRole('button', { name: 'Edit the label' }).click();
-    const labelDialog = page.getByRole('dialog', {
-      name: 'Edit this dynamic attribute',
-    });
-    await expect(labelDialog).toBeVisible();
-    const name = labelDialog.getByRole('textbox', { name: /^Name/ });
-    await expect(name).toHaveValue('label');
-    await expect(name).toBeDisabled();
+    // The label is not one of the dynamic attributes, of which there are none.
+    await expect(
+      dialog.getByRole('list', { name: 'Dynamic attributes' }),
+    ).toHaveCount(0);
 
     // The starting Label's logic, which an edit changes.
-    const value = labelDialog.getByRole('textbox', { name: /Value/ });
+    const value = dialog.getByRole('textbox', { name: /^Label/ });
     await expect(
       value.getByRole('button', {
-        name: /^If … else: Find attribute \(name\)/,
+        name: /^Conditional text: Find attribute \(name\)/,
       }),
     ).toBeVisible();
     await placeCaretAtEnd(value);
     await page.keyboard.type(' ⭐');
-    await labelDialog.getByRole('button', { name: 'Save' }).click();
-    await expect(labelDialog).toBeHidden();
     await dialog.getByRole('button', { name: 'Save entity' }).click();
     await expect(dialog).toBeHidden();
 
@@ -901,75 +893,151 @@ test.describe('the label of a node type', () => {
   });
 });
 
-test.describe('the dynamic attributes of a node type', () => {
-  test('are listed by name, created with a name and a value, and deleted when nothing shows them', async ({
+test.describe('dynamic attributes', () => {
+  test('of a node type are created with a name, a type and a value in its editor, and deleted when nothing uses them', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
     const dialog = await editPersonType(page);
     const section = dialog.getByRole('region', { name: 'Dynamic attributes' });
-    // Every node type has a label, which is the only one it starts with.
     const rowsIn = (region: Locator) =>
       region
         .getByRole('list', { name: 'Dynamic attributes' })
         .getByRole('listitem');
-    await expect(rowsIn(section)).toHaveCount(1);
-    await expect(rowsIn(section)).toContainText('label');
-
     await section
       .getByRole('button', { name: 'Create dynamic attribute' })
       .click();
-    const create = page.getByRole('dialog', {
-      name: 'Create a dynamic attribute',
-    });
-    await expect(
-      create.getByText(
-        'The new dynamic attribute is added to the Person node type, and you can use it in any stage.',
-      ),
-    ).toBeVisible();
-    await create.getByRole('textbox', { name: 'Name' }).fill('Greeting');
-    await create.getByRole('textbox', { name: 'Value' }).click();
-    await page.keyboard.type('Hello, friend');
-    await create.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(create).toBeHidden();
-
-    await expect(section.getByText('Greeting', { exact: true })).toBeVisible();
-    await expect(rowsIn(section)).toHaveCount(2);
+    const editor = new DynamicAttributeEditor(page, 'Person nodes');
+    await editor.describe('Weight', 'Number');
+    const [value] = await editor.values(1);
+    await editor.choose(value, /^A number/);
+    await editor.enterNumber('1.5');
+    await editor.save();
+    await expect(rowsIn(section)).toHaveCount(1);
+    await expect(rowsIn(section)).toContainText('Weight');
     await dialog.getByRole('button', { name: 'Save entity' }).click();
     await expect(dialog).toBeHidden();
 
+    const attributesOf = (protocol: CurrentProtocol) =>
+      Object.values(
+        protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+      );
     const saved = await readProtocolJson(
       page,
-      (protocol) =>
-        Object.keys(
-          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-        ).length > 0,
+      (protocol) => attributesOf(protocol).length > 0,
     );
-    expect(
-      Object.values(
-        saved.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-      ),
-    ).toEqual([{ name: 'Greeting', text: { en: 'Hello, friend' } }]);
+    expect(attributesOf(saved)).toEqual([
+      { name: 'Weight', type: 'number', value: { number: 1.5 } },
+    ]);
 
-    // Nothing shows it, so it can be deleted: it goes when the type is
-    // saved.
+    // Nothing uses it, so it can be deleted: it goes when the type is saved.
     const again = await editPersonType(page);
     const list = again.getByRole('region', { name: 'Dynamic attributes' });
-    await expect(list.getByText('Greeting', { exact: true })).toBeVisible();
     await list.getByRole('button', { name: /^Delete/ }).click();
-    await expect(rowsIn(list)).toHaveCount(1);
-    await expect(rowsIn(list)).toContainText('label');
+    await expect(rowsIn(list)).toHaveCount(0);
     await again.getByRole('button', { name: 'Save entity' }).click();
     const removed = await readProtocolJson(
       page,
-      (protocol) =>
-        Object.keys(
-          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-        ).length === 0,
+      (protocol) => attributesOf(protocol).length === 0,
     );
-    expect(
-      removed.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-    ).toEqual({});
+    expect(attributesOf(removed)).toEqual([]);
+  });
+
+  test('of the interview are created from the page, opened again from their row, and deleted', async ({
+    architectPage: page,
+    seed,
+  }) => {
+    const protocol = protocolWithCensus();
+    await seed(
+      CurrentProtocolSchema.parse({
+        ...protocol,
+        codebook: {
+          ...protocol.codebook,
+          node: {
+            ...protocol.codebook.node,
+            [PLACE_TYPE]: nodeTypeFixture({ name: 'Place' }),
+          },
+        },
+      }),
+    );
+    await page.goto('/protocol/codebook');
+    await page
+      .getByRole('button', { name: 'Create dynamic attribute' })
+      .click();
+    const editor = new DynamicAttributeEditor(page, 'the interview');
+    await editor.describe('combined node count', 'Number');
+    const [value] = await editor.values(1);
+    await editor.choose(value, /^Add/);
+    for (const [index, type] of ['Person', 'Place'].entries()) {
+      const added = editor.dialog.getByRole('group', {
+        name: `Value ${index + 1}`,
+        exact: true,
+      });
+      await editor.choose(
+        added.getByRole('combobox').first(),
+        /^Number of nodes/,
+      );
+      await editor.choose(added.getByRole('combobox').nth(1), type);
+    }
+    await expect(
+      editor.dialog.getByText(
+        'The value is the sum of the number of Person nodes and the number of Place nodes.',
+      ),
+    ).toBeVisible();
+    await editor.save();
+
+    const saved = await readProtocolJson(
+      page,
+      ({ codebook }) => codebook.interview !== undefined,
+    );
+    const interview = saved.codebook.interview;
+    const [attribute, ...others] = Object.values(
+      interview?.dynamicAttributes ?? {},
+    );
+    expect(others).toEqual([]);
+    expect(attribute).toMatchObject({
+      name: 'combined node count',
+      type: 'number',
+    });
+    const uses = Object.values(interview?.functions ?? {});
+    expect(uses).toHaveLength(3);
+    expect(uses).toEqual(
+      expect.arrayContaining([
+        { function: 'numberOfNodes', nodeType: PERSON_TYPE },
+        { function: 'numberOfNodes', nodeType: PLACE_TYPE },
+        {
+          function: 'add',
+          values: [
+            { value: expect.any(String) },
+            { value: expect.any(String) },
+          ],
+        },
+      ]),
+    );
+
+    await page
+      .getByRole('button', {
+        name: 'Edit dynamic attribute combined node count',
+      })
+      .click();
+    await expect(editor.name()).toHaveValue('combined node count');
+    await editor.cancelButton().click();
+    await expect(editor.dialog).toBeHidden();
+
+    await page
+      .getByRole('button', {
+        name: 'Delete dynamic attribute combined node count',
+      })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Delete attribute' })
+      .getByRole('button', { name: 'Delete attribute' })
+      .click();
+    const removed = await readProtocolJson(
+      page,
+      ({ codebook }) => codebook.interview === undefined,
+    );
+    expect(removed.codebook.interview).toBeUndefined();
   });
 });

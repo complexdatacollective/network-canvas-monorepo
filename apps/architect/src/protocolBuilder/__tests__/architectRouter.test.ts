@@ -2511,6 +2511,117 @@ describe("Architect's in-process protocol-builder host", () => {
     );
   });
 
+  describe('the section of the interview', () => {
+    const INTERVIEW = sectionId({ kind: 'codebookInterview' });
+    const SIZE = testVariableId('network size');
+    const definition = {
+      dynamicAttributes: {
+        [SIZE]: { name: 'Network size', type: 'number', value: { number: 1 } },
+      },
+    };
+    const interviewOf = (store: ArchitectStore) =>
+      getProtocol(store.getState())?.codebook.interview;
+    const created = async ({ client }: OpenProtocol) =>
+      client.call('Create', {
+        protocolId: PROTOCOL_ID,
+        requestId: nextRequestId(),
+        kind: 'codebookInterview',
+        document: Redacted.make(definition),
+      });
+
+    it('is created with the first dynamic attribute, and only once', async () => {
+      const opened = openProtocol();
+      expect(interviewOf(opened.store)).toBeUndefined();
+
+      expect((await created(opened)).sectionId).toBe(INTERVIEW);
+      expect(interviewOf(opened.store)).toEqual(definition);
+
+      const { error } = await safe(created(opened));
+      expect(error).toBeInstanceOf(SectionExists);
+    });
+
+    it('is removed by a write that leaves it empty, which Undo takes back', async () => {
+      const opened = openProtocol();
+      await created(opened);
+      const held = await opened.client.call('AcquireLock', {
+        protocolId: PROTOCOL_ID,
+        sectionId: INTERVIEW,
+      });
+      const requestId = nextRequestId();
+      const empty = {
+        protocolId: PROTOCOL_ID,
+        requestId,
+        sectionId: INTERVIEW,
+        document: Redacted.make({ dynamicAttributes: {} }),
+        revision: held.revision,
+      };
+
+      const { revision } = await opened.client.call('Submit', empty);
+
+      const codebook = getProtocol(opened.store.getState())?.codebook;
+      expect(codebook).not.toHaveProperty('interview');
+      expect(revision.sequence).toBeGreaterThan(held.revision.sequence);
+      const { error } = await safe(
+        opened.client.call('GetSection', {
+          protocolId: PROTOCOL_ID,
+          sectionId: INTERVIEW,
+        }),
+      );
+      expect(error).toBeInstanceOf(SectionNotFound);
+
+      opened.store.dispatch(timelineActions.undo());
+      expect(interviewOf(opened.store)).toEqual(definition);
+    });
+
+    it('is created and removed with a stage that is saved', async () => {
+      const { store, client } = openProtocol();
+      const submitWith = async (document: Record<string, unknown>) => {
+        const held = await client.call('AcquireLock', {
+          protocolId: PROTOCOL_ID,
+          sectionId: INFORMATION,
+        });
+        if (interviewOf(store) !== undefined) {
+          await client.call('AcquireLock', {
+            protocolId: PROTOCOL_ID,
+            sectionId: INTERVIEW,
+          });
+        }
+        await client.call('Submit', {
+          protocolId: PROTOCOL_ID,
+          requestId: nextRequestId(),
+          sectionId: INFORMATION,
+          document: held.document,
+          revision: held.revision,
+          codebook: [
+            { sectionId: INTERVIEW, document: Redacted.make(document) },
+          ],
+        });
+      };
+
+      await submitWith(definition);
+      expect(interviewOf(store)).toEqual(definition);
+
+      await submitWith({});
+      expect(getProtocol(store.getState())?.codebook).not.toHaveProperty(
+        'interview',
+      );
+    });
+
+    it('is refused when it is not shaped like one', async () => {
+      const { store, client } = openProtocol();
+      const { error } = await safe(
+        client.call('Create', {
+          protocolId: PROTOCOL_ID,
+          requestId: nextRequestId(),
+          kind: 'codebookInterview',
+          document: Redacted.make({ variables: {} }),
+        }),
+      );
+      expect(error).toBeInstanceOf(InvalidShape);
+      expect(interviewOf(store)).toBeUndefined();
+    });
+  });
+
   it('refuses to create an ego codebook the protocol already has', async () => {
     const { store, client } = openProtocol();
     const before = getProtocol(store.getState())?.codebook.ego;

@@ -17,6 +17,7 @@ import type {
 import {
   PARTICIPANT_WORDING_GROUPS,
   settingPath,
+  type WordingGroup,
 } from '../../../editors/family-pedigree/sections/participantWordingSettings.ts';
 import { familyPedigreeMessages } from '../../../editors/family-pedigree/sections/pedigreeMessages.ts';
 import { stageWordingMessages } from '../../../sections/supplied-wording/stageWordingMessages.ts';
@@ -39,60 +40,6 @@ const messages = defineMessages({
     defaultMessage: 'Family Pedigree',
     description:
       'Heading of the printable protocol summary section describing how a Family Pedigree stage records each family member and each relationship.',
-  },
-  trackerParents: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerParents',
-    defaultMessage: 'List item: missing parents',
-    description:
-      'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s missing parents.',
-  },
-  trackerSiblings: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerSiblings',
-    defaultMessage: 'List item: brothers and sisters',
-    description:
-      'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s brothers and sisters.',
-  },
-  trackerNoSiblings: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerNoSiblings',
-    defaultMessage: 'Button: no brothers or sisters',
-    description:
-      'Label, in the printable protocol summary, for the words of the button that answers that a person has no brothers or sisters.',
-  },
-  trackerSiblingsQuestion: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerSiblingsQuestion',
-    defaultMessage: 'Question about brothers and sisters',
-    description:
-      'Label, in the printable protocol summary, for the side panel’s question asking about a person’s brothers and sisters.',
-  },
-  trackerChildren: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerChildren',
-    defaultMessage: 'List item: children',
-    description:
-      'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s children.',
-  },
-  trackerNoChildren: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerNoChildren',
-    defaultMessage: 'Button: no children',
-    description:
-      'Label, in the printable protocol summary, for the words of the button that answers that a person has no children.',
-  },
-  trackerChildrenQuestion: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerChildrenQuestion',
-    defaultMessage: 'Question about children',
-    description:
-      'Label, in the printable protocol summary, for the side panel’s question asking about a person’s children.',
-  },
-  trackerDetails: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerDetails',
-    defaultMessage: 'List item: missing details',
-    description:
-      'Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for details still missing about a person.',
-  },
-  trackerRecommendedNote: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.trackerRecommendedNote',
-    defaultMessage: 'Note under the list',
-    description:
-      'Label, in the printable protocol summary, for the note shown under the Family Pedigree’s list of what is still needed when participants may continue without completing it.',
   },
   genderIdentity: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.genderIdentity',
@@ -144,23 +91,11 @@ const messages = defineMessages({
     description:
       'Printable protocol summary text for a completeness requirement that shows the participant what is missing but lets them continue.',
   },
-  framing: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.framing',
-    defaultMessage: 'Words for family members',
-    description:
-      'Label for the setting choosing the words used to describe family members, in the printable protocol summary.',
-  },
   framingGendered: {
     id: 'protocolBuilder.protocolSummary.stage.familyPedigree.framingGendered',
     defaultMessage: 'Everyday kinship words (mother, father, sister, brother)',
     description:
       'Printable protocol summary text for the wording setting that uses the usual kinship words. It is what the stage uses when no wording is chosen.',
-  },
-  framingParticipantPreference: {
-    id: 'protocolBuilder.protocolSummary.stage.familyPedigree.framingParticipantPreference',
-    defaultMessage: 'The participant chooses between the two',
-    description:
-      'Printable protocol summary text for the wording setting that lets the participant choose between everyday kinship words and egg parent and sperm parent words.',
   },
 });
 
@@ -175,7 +110,8 @@ const SCOPE_MESSAGES: Record<PedigreeCompletenessScope, MessageDescriptor> = {
 const FRAMING_MESSAGES: Record<FramingSetting, MessageDescriptor> = {
   gendered: messages.framingGendered,
   gamete: familyPedigreeMessages.framingGameteLabel,
-  participantPreference: messages.framingParticipantPreference,
+  participantPreference:
+    familyPedigreeMessages.framingParticipantPreferenceLabel,
 };
 
 const NOMINATION_LIMIT_MESSAGES: Record<
@@ -347,6 +283,41 @@ const FamilyPedigree = ({
           label: String(value),
         }));
 
+  // The participant-facing words that the stage stores, in the order in which
+  // participants meet them, under the names that the stage editor gives them.
+  // Words that the stage does not store have no row.
+  const wordsIn = (
+    root: WordingGroup['root'],
+    words: Readonly<Record<string, LocalizedString | undefined>>,
+  ) =>
+    PARTICIPANT_WORDING_GROUPS.filter((group) => group.root === root).flatMap(
+      (group) =>
+        group.settings.flatMap((setting) =>
+          textRow(
+            intl.formatMessage(setting.label),
+            `wording-${setting.key}`,
+            words[setting.key],
+            wordingSites.get(settingPath(group, setting)),
+          ),
+        ),
+    );
+  const checklistRows = wordsIn('completeness', {
+    'itemText.parents.listItem': itemText?.parents?.listItem,
+    'itemText.siblings.listItem': itemText?.siblings?.listItem,
+    'itemText.siblings.noneButton': itemText?.siblings?.noneButton,
+    'itemText.siblings.question': itemText?.siblings?.question,
+    'itemText.children.listItem': itemText?.children?.listItem,
+    'itemText.children.noneButton': itemText?.children?.noneButton,
+    'itemText.children.question': itemText?.children?.question,
+    'itemText.details.listItem': itemText?.details?.listItem,
+    // Shown to participants only when they may continue regardless.
+    'recommendedNote':
+      completeness?.enforcement === 'recommended'
+        ? completeness.recommendedNote
+        : undefined,
+  });
+  const wordingRows = wordsIn('wording', wording ?? {});
+
   const rows: [string, ReactNode][] = [
     ...(prompt
       ? ([
@@ -480,84 +451,15 @@ const FamilyPedigree = ({
       'relatives-not-recorded',
       completeness?.relativesNotRecordedAttribute,
     ),
-    ...textRow(
-      intl.formatMessage(messages.trackerParents),
-      'tracker-parents',
-      itemText?.parents?.listItem,
-      wordingSites.get('completeness.itemText.parents.listItem'),
-    ),
-    ...textRow(
-      intl.formatMessage(messages.trackerSiblings),
-      'tracker-siblings',
-      itemText?.siblings?.listItem,
-      wordingSites.get('completeness.itemText.siblings.listItem'),
-    ),
-    ...textRow(
-      intl.formatMessage(messages.trackerNoSiblings),
-      'tracker-no-siblings',
-      itemText?.siblings?.noneButton,
-      wordingSites.get('completeness.itemText.siblings.noneButton'),
-    ),
-    ...textRow(
-      intl.formatMessage(messages.trackerSiblingsQuestion),
-      'tracker-siblings-question',
-      itemText?.siblings?.question,
-      wordingSites.get('completeness.itemText.siblings.question'),
-    ),
-    ...textRow(
-      intl.formatMessage(messages.trackerChildren),
-      'tracker-children',
-      itemText?.children?.listItem,
-      wordingSites.get('completeness.itemText.children.listItem'),
-    ),
-    ...textRow(
-      intl.formatMessage(messages.trackerNoChildren),
-      'tracker-no-children',
-      itemText?.children?.noneButton,
-      wordingSites.get('completeness.itemText.children.noneButton'),
-    ),
-    ...textRow(
-      intl.formatMessage(messages.trackerChildrenQuestion),
-      'tracker-children-question',
-      itemText?.children?.question,
-      wordingSites.get('completeness.itemText.children.question'),
-    ),
-    ...textRow(
-      intl.formatMessage(messages.trackerDetails),
-      'tracker-details',
-      itemText?.details?.listItem,
-      wordingSites.get('completeness.itemText.details.listItem'),
-    ),
-    // Shown to participants only when they may continue regardless.
-    ...(completeness?.enforcement === 'recommended'
-      ? textRow(
-          intl.formatMessage(messages.trackerRecommendedNote),
-          'tracker-recommended-note',
-          completeness.recommendedNote,
-        )
-      : []),
+    ...checklistRows,
     // Always said, because a stage that stores no wording uses the everyday
     // words: the summary states what participants will read, not only what
     // the researcher chose.
     [
-      intl.formatMessage(messages.framing),
+      intl.formatMessage(familyPedigreeMessages.framingLabel),
       intl.formatMessage(FRAMING_MESSAGES[framing ?? 'gendered']),
     ],
   ];
-
-  // Every participant-facing word the stage holds, in the order participants
-  // meet it. A word the stage does not hold has no row.
-  const wordingRows: [string, ReactNode][] = PARTICIPANT_WORDING_GROUPS.flatMap(
-    (group) =>
-      group.settings.flatMap((setting) =>
-        textRow(
-          intl.formatMessage(setting.label),
-          `wording-${setting.key}`,
-          wording?.[setting.key],
-          wordingSites.get(settingPath(group, setting)),
-        ),
-      ),
-  );
 
   return (
     <>

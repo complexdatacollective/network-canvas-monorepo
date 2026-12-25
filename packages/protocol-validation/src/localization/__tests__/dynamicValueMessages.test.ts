@@ -75,23 +75,23 @@ describe('findDynamicMessageSyntaxProblem', () => {
 });
 
 describe('findDynamicMessageSyntaxProblem on blank text', () => {
-  it('refuses text that is blank in every version, but not one blank version', () => {
+  it('refuses text that is blank in every case, but not one blank case', () => {
     expect(
       findDynamicMessageSyntaxProblem('{name, select, missing {} other {}}'),
-    ).toContain('blank in every version');
+    ).toContain('blank in every case');
     // Spaces and zero-width characters show nothing either.
     expect(
       findDynamicMessageSyntaxProblem(
         '{name, select, missing { } other {{kind, select, friend {} other {\u200B}}}}',
       ),
-    ).toContain('blank in every version');
+    ).toContain('blank in every case');
     // Text only in versions no value reaches: a missing value never takes
     // an inner version for when it is present, nor the reverse.
     expect(
       findDynamicMessageSyntaxProblem(
         '{name, select, missing {{name, select, missing {} other {visible}}} other {{name, select, missing {visible} other {}}}}',
       ),
-    ).toContain('blank in every version');
+    ).toContain('blank in every case');
     expect(
       findDynamicMessageSyntaxProblem(
         '{name, select, missing {} other {{name}}}',
@@ -115,7 +115,7 @@ describe('findDynamicMessageSyntaxProblem on blank text', () => {
       .map((name) => `{${name}, select, x {} y {} z {} other {}}`)
       .join('');
     expect(findDynamicMessageSyntaxProblem(blank)).toContain(
-      'blank in every version',
+      'blank in every case',
     );
     expect(
       findDynamicMessageSyntaxProblem(
@@ -128,7 +128,7 @@ describe('findDynamicMessageSyntaxProblem on blank text', () => {
       findDynamicMessageSyntaxProblem(
         `${blank}{g, select, z {{g, select, z {} other {visible}}} other {}}`,
       ),
-    ).toContain('blank in every version');
+    ).toContain('blank in every case');
   });
 
   it('accepts wording that a select inside another chooses by a different case', () => {
@@ -171,7 +171,7 @@ describe('findDynamicValueProblem on a value with several cases at once', () => 
         kinds(['friend', 'family'], { multiple: false }),
         'en',
       ),
-    ).toContain('blank in every version');
+    ).toContain('blank in every case');
   });
 
   it('chooses, in each select, the first of its cases in the order of the cases', () => {
@@ -181,7 +181,7 @@ describe('findDynamicValueProblem on a value with several cases at once', () => 
       '{kind, select, missing {} friend {} family {{kind, select, friend {visible} other {}}} other {}}';
     expect(
       findDynamicValueProblem(message, kinds(['friend', 'family']), 'en'),
-    ).toContain('blank in every version');
+    ).toContain('blank in every case');
     expect(
       findDynamicValueProblem(message, kinds(['family', 'friend']), 'en'),
     ).toBeUndefined();
@@ -199,7 +199,7 @@ describe('findDynamicValueProblem on a value with several cases at once', () => 
         kinds(['friend', 'family'], { exhaustive: true }),
         'en',
       ),
-    ).toContain('blank in every version');
+    ).toContain('blank in every case');
   });
 });
 
@@ -239,7 +239,7 @@ describe('findDynamicValueProblem', () => {
     );
     refused(
       '{kind, select, colleague {x} other {y}}',
-      'This wording has a version that the "Kind" attribute of the participant can never choose.',
+      'This wording has a case that the "Kind" attribute of the participant can never choose.',
     );
   });
 
@@ -248,14 +248,14 @@ describe('findDynamicValueProblem', () => {
   });
 
   it('refuses text that shows nothing whatever the values are', () => {
-    refused('{name, select, missing {} other {}}', 'blank in every version');
+    refused('{name, select, missing {} other {}}', 'blank in every case');
   });
 
   it("reads only the plural versions the text's language can choose", () => {
     // English never chooses `few`, so this text shows nothing in English.
     const fewOnly =
       '{count, select, missing {} other {{count, plural, few {visible} other {}}}}';
-    refused(fewOnly, 'blank in every version');
+    refused(fewOnly, 'blank in every case');
     expect(
       findDynamicValueProblem(fewOnly, lookupOf(VALUES), 'cs'),
     ).toBeUndefined();
@@ -264,7 +264,7 @@ describe('findDynamicValueProblem', () => {
     // Cases the binding does not define are never chosen.
     refused(
       '{kind, select, missing {} friend {} family {} other {}}',
-      'blank in every version',
+      'blank in every case',
     );
   });
 
@@ -312,7 +312,7 @@ describe('findDynamicValueProblem', () => {
         'en',
       ),
     ).toBe(
-      'The singular and plural versions for the "Count" attribute of the participant cannot use an offset.',
+      'The singular and plural cases for the "Count" attribute of the participant cannot use an offset.',
     );
     expect(
       findDynamicValueProblem(
@@ -321,7 +321,7 @@ describe('findDynamicValueProblem', () => {
         'en',
       ),
     ).toBe(
-      'The "Name" attribute of the participant is not a number, so it cannot choose a version of the wording by number.',
+      'The "Name" attribute of the participant is not a number, so it cannot choose a case of the wording by number.',
     );
   });
 

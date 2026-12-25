@@ -30,18 +30,26 @@ describe('textPlaceOf', () => {
     });
   });
 
-  it('reads a node type’s label and the text of each codebook entity type’s dynamic attributes as text of the type', () => {
+  it('reads a node type’s label as text of the type, and the label of a dynamic attribute’s option as text without an owner', () => {
     const PERSON_TYPE = ['codebook', 'node', 'person'] as const;
     const KNOWS_TYPE = ['codebook', 'edge', 'knows'] as const;
     const EGO = ['codebook', 'ego'] as const;
+    const INTERVIEW = ['codebook', 'interview'] as const;
     expect(textPlaceOf([...PERSON_TYPE, 'label'])).toEqual({
       kind: 'text',
       owner: PERSON_TYPE,
     });
-    for (const owner of [PERSON_TYPE, KNOWS_TYPE, EGO]) {
+    for (const owner of [PERSON_TYPE, KNOWS_TYPE, EGO, INTERVIEW]) {
       expect(
-        textPlaceOf([...owner, 'dynamicAttributes', 'id-1', 'text']),
-      ).toEqual({ kind: 'text', owner });
+        textPlaceOf([
+          ...owner,
+          'dynamicAttributes',
+          'id-1',
+          'options',
+          0,
+          'label',
+        ]),
+      ).toEqual({ kind: 'text', owner: undefined });
     }
     expect(textPlaceOf([...PERSON_TYPE, 'variables', 'v', 'name']).kind).toBe(
       'text',

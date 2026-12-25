@@ -2,12 +2,28 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
+import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
 import { DynamicTextPreview } from './DynamicTextPreview.tsx';
 
 const STAGE_ID = fixtureStageId('anonymisation-1');
+
+const TODAY_ID = testId('story/function/today');
+const TODAY = dynamicValueNameFor({ kind: 'function', id: TODAY_ID });
+
+/** The stage, with the use of Today’s date that a preview shows. */
+const seedToday = (host: InMemoryHost) => {
+  const stage = sectionId({ kind: 'stage', stageId: STAGE_ID });
+  host.store.applyAsCollaborator(stage, {
+    ...host.store.read(stage).document,
+    functions: { [TODAY_ID]: { function: 'today' } },
+  });
+};
 
 const preview = (value: unknown) => (
   <div data-testid="preview">
@@ -58,7 +74,8 @@ export const PlainText: Story = {
 /** A value the text shows is drawn as its pill, named for what it holds. */
 export const ShowingAValue: Story = {
   args: {
-    children: preview({ en: 'Welcome. Today is {now}.' }),
+    children: preview({ en: `Welcome. Today is {${TODAY}}.` }),
+    seedEdit: seedToday,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -78,13 +95,13 @@ export const ShowingAValue: Story = {
 const CONDITION = 'condition_6f1c2a4e_0b3d_4c5e_9f7a_1d2e3f4a5b6c';
 
 /**
- * Inline logic in a row drawn on a coloured card, as a list of prompts or
+ * Conditional text in a row drawn on a coloured card, as a list of prompts or
  * fields draws its rows: the pill, its logic mark and the slash between its
  * versions are drawn in the colour of the text on the card, as the attribute
- * pills there are. In the logic block's own colour they were all but
+ * pills there are. In the conditional section's own colour they were all but
  * invisible on a purple card.
  */
-export const InlineLogicOnACard: Story = {
+export const ConditionalTextOnACard: Story = {
   args: {
     children: (
       <div
@@ -106,9 +123,9 @@ export const InlineLogicOnACard: Story = {
     const card = await canvas.findByTestId('card');
     const pill = await waitFor(() => {
       const found = card.querySelector<HTMLElement>(
-        '[data-inline-logic-summary]',
+        '[data-conditional-text-summary]',
       );
-      if (found === null) throw new Error('No pill of inline logic yet.');
+      if (found === null) throw new Error('No pill of conditional text yet.');
       return found;
     });
     await expect(pill).toHaveTextContent(
@@ -120,7 +137,7 @@ export const InlineLogicOnACard: Story = {
     const separator = pill.querySelector('[aria-hidden="true"]:not(svg)');
     await expect(mark).not.toBeNull();
     await expect(separator).toHaveTextContent('/');
-    // The mark is drawn in the card's text colour, not the logic block's
+    // The mark is drawn in the card's text colour, not the conditional section's
     // blue. The slash and the pill's edge are the same colour, faded.
     await expect(getComputedStyle(mark as Element).color).toBe(textColour);
   },

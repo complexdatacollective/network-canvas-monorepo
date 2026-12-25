@@ -1,4 +1,3 @@
-import type { Codebook } from '@codaco/protocol-validation';
 import {
   appVersionProperty,
   caseProperty,
@@ -19,9 +18,10 @@ import {
   sessionStartTimeProperty,
 } from '@codaco/shared-consts';
 
-import type { SessionWithResequencedIDs } from '../../input';
+import type { ExportCodebook, SessionWithResequencedIDs } from '../../input';
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
+import { columnCodebook } from '../../utils/columnCodebook';
 import { planEgoColumns } from './columns';
 import {
   csvEOL,
@@ -49,7 +49,7 @@ const printableAttribute = (attribute: string) => {
 
 export function* egoListRows(
   network: SessionWithResequencedIDs,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   reportWarning: (warning: ExportWarning) => void,
 ): Generator<string, void, void> {
@@ -67,12 +67,16 @@ export function* egoListRows(
     [finishOutcomeProperty]: sessionVariables[finishOutcomeProperty],
   };
   const protocolVersion = sessionVariables[protocolVersionProperty];
-  const columns = planEgoColumns(codebook.ego?.variables, network.ego, {
-    exportOptions,
-    protocolName: sessionVariables[protocolName],
-    hasProtocolVersion: protocolVersion !== undefined,
-    reportWarning,
-  });
+  const columns = planEgoColumns(
+    columnCodebook(codebook).ego.variables,
+    network.ego,
+    {
+      exportOptions,
+      protocolName: sessionVariables[protocolName],
+      hasProtocolVersion: protocolVersion !== undefined,
+      reportWarning,
+    },
+  );
 
   yield (
     [
@@ -97,7 +101,7 @@ export function* egoListRows(
 
 export function egoListBytes(
   network: SessionWithResequencedIDs,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   reportWarning: (warning: ExportWarning) => void,
 ): AsyncIterable<Uint8Array> {

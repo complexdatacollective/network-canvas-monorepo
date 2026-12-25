@@ -8,11 +8,7 @@ import type {
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import {
-  type Codebook,
-  FUNCTION_DEFINITIONS,
-  type Functions,
-} from '@codaco/protocol-validation';
+import type { Codebook, Functions } from '@codaco/protocol-validation';
 
 import { nodeTypeColor } from '../attributeGroups.ts';
 import {
@@ -24,26 +20,28 @@ import type { FunctionParameterSource } from './editorEnvironment.ts';
 import {
   type FunctionValueNames,
   functionParameters,
-  functionUseText,
 } from './functionCatalog.ts';
+import {
+  type FunctionPillData,
+  functionIdOf,
+  functionPillDataOf,
+  isWithinControl,
+} from './functionDraft.ts';
 import { FunctionParameterMenu } from './FunctionParameterMenu.tsx';
 import {
   chosenInSlot,
   clearedSlot,
-  type FunctionPillData,
-  functionIdOf,
-  functionPillDataOf,
-  parseSlotKey,
   pastedPill,
   type PillDrawing,
-  pillLeaving,
   pillParts,
   pillSlots,
   pillText,
+  slotAt,
   type SlotSpec,
   subjectRoleOf,
   typedIntoSlot,
 } from './functionPill.ts';
+import { pillLeaving } from './functionProblems.ts';
 
 /**
  * What a screen reader says of a selected function pill that has
@@ -184,9 +182,7 @@ export function useFunctionSlots({
     ...(note !== undefined && { note }),
   };
   const textOf = ({ rootId, data }: FunctionPill) =>
-    pillText(rootId, data, names, ofEntity, (use, useNames) =>
-      functionUseText(intl, use, useNames),
-    );
+    pillText(intl, rootId, data, names, ofEntity);
 
   const slots: RichTextInlineValueSlots = {
     frame: (name, data) => {
@@ -239,17 +235,10 @@ export function useFunctionSlots({
 
   const menuPill =
     menu === null ? undefined : functionPillOf(menu.id, menu.data);
-  const menuSlot = menu === null ? undefined : parseSlotKey(menu.key);
-  const menuUse =
-    menuPill === undefined || menuSlot === undefined
+  const menuSlot =
+    menu === null || menuPill === undefined
       ? undefined
-      : menuPill.data.uses[menuSlot.useId];
-  const menuParameter =
-    menuUse === undefined || menuSlot === undefined
-      ? undefined
-      : FUNCTION_DEFINITIONS[menuUse.function].parameters.find(
-          (parameter) => parameter.key === menuSlot.key,
-        );
+      : slotAt(menuPill.data, menu.key);
 
   /** The pill whose slot has the keyboard, found by its name. */
   const focusedPillIn = (pillNamed: PillNamed) =>
@@ -269,36 +258,34 @@ export function useFunctionSlots({
       menuPill === undefined ? undefined : refusesFor?.(menuPill.rootId);
     return (
       <>
-        {menu !== null &&
-          menuPill !== undefined &&
-          menuUse !== undefined &&
-          menuParameter !== undefined && (
-            <FunctionParameterMenu
-              anchor={menu.anchor}
-              kind={menuUse.function}
-              parameter={menuParameter}
-              value={menuUse.parameters[menuParameter.key]}
-              role={subjectRoleOf(menuUse, menuPill.data)}
-              source={source}
-              {...(menu.typed !== '' && { initialQuery: menu.typed })}
-              {...(refuses !== undefined && { refuses })}
-              onChoose={(choice) => {
-                const chosen = chosenInSlot(
-                  menuPill.rootId,
-                  menuPill.data,
-                  menu.key,
-                  choice,
-                  nodeTypes,
-                );
-                setMenu(null);
-                menu.choose(chosen.data, chosen.focus);
-              }}
-              onDismiss={() => {
-                setMenu(null);
-                menu.dismiss();
-              }}
-            />
-          )}
+        {menu !== null && menuPill !== undefined && menuSlot !== undefined && (
+          <FunctionParameterMenu
+            anchor={menu.anchor}
+            kind={menuSlot.use.function}
+            parameter={menuSlot.parameter}
+            value={menuSlot.value}
+            role={subjectRoleOf(menuSlot.use, menuPill.data)}
+            source={source}
+            {...(menu.typed !== '' && { initialQuery: menu.typed })}
+            {...(refuses !== undefined && { refuses })}
+            withinControl={isWithinControl(menuPill.data, menuSlot.useId)}
+            onChoose={(choice) => {
+              const chosen = chosenInSlot(
+                menuPill.rootId,
+                menuPill.data,
+                menu.key,
+                choice,
+                nodeTypes,
+              );
+              setMenu(null);
+              menu.choose(chosen.data, chosen.focus);
+            }}
+            onDismiss={() => {
+              setMenu(null);
+              menu.dismiss();
+            }}
+          />
+        )}
         {focused !== null && menu === null && bubble !== undefined && (
           // What is wrong with the slot's value, beside it while it has the
           // keyboard. A screen reader reads it from the slot's description,

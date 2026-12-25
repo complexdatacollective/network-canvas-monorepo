@@ -1,7 +1,5 @@
 import {
-  edgeIndexOf,
   entityTypeUsageHitsByIdOf,
-  nodeIndexOf,
   variableUsageHitsOf,
 } from '@codaco/protocol-builder-core/derived/indexes';
 import type { RootState } from '~/ducks/modules/root';
@@ -13,19 +11,8 @@ type VariableUsageHits = ReturnType<typeof variableUsageHitsOf>;
 
 // The answers while no protocol is open, shared so that each selector's result
 // keeps its identity.
-const NO_INDEX: Record<string, string> = Object.freeze({});
 const NO_TYPE_HITS: UsageHitsById = new Map();
 const NO_VARIABLE_HITS: VariableUsageHits = Object.freeze([]);
-
-export const getEdgeIndex = (state: RootState) => {
-  const protocol = getProtocol(state);
-  return protocol ? edgeIndexOf(protocol) : NO_INDEX;
-};
-
-export const getNodeIndex = (state: RootState) => {
-  const protocol = getProtocol(state);
-  return protocol ? nodeIndexOf(protocol) : NO_INDEX;
-};
 
 export const getEntityTypeUsageHitsById = (state: RootState): UsageHitsById => {
   const protocol = getProtocol(state);

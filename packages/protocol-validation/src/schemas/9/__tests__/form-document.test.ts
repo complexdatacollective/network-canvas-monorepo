@@ -12,10 +12,16 @@ import {
 } from '../../../localization/analyzeProtocolLocalization.ts';
 import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
+import {
+  attributeName,
+  conditionName,
+  functionName,
+} from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { FORM_DOCUMENT_PROBLEMS } from '../form-document-validation.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
+import { problemsOf } from './codebookFixtures.ts';
 
 const NAME_FIELD = testId('field-name');
 const AGE_FIELD = testId('field-age');
@@ -69,17 +75,6 @@ const protocolWith = (
       stages: [stage],
     }),
   );
-};
-
-/** The problems of a protocol, by path, with their messages. */
-const problemsOf = (protocol: unknown) => {
-  const result = ProtocolSchemaV9.safeParse(protocol);
-  return result.success
-    ? []
-    : result.error.issues.map(({ path, message }) => ({
-        path: path.join('.'),
-        message,
-      }));
 };
 
 const CONTENT = 'stages.0.form.content';
@@ -240,7 +235,7 @@ describe('the document of a form', () => {
   });
 });
 
-describe('logic blocks in the document of a form', () => {
+describe('conditional sections in the document of a form', () => {
   const answeredAge = {
     [ANSWERED]: {
       rules: [
@@ -253,9 +248,9 @@ describe('logic blocks in the document of a form', () => {
     },
   };
   const ifAnswered = (met: string) =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId: ANSWERED })}, select, true {${met}} other {}}`;
+    `{${conditionName(ANSWERED)}, select, true {${met}} other {}}`;
 
-  it('accepts a field that is shown only when the rules of a logic block are met', () => {
+  it('accepts a field that is shown only when the rules of a conditional section are met', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -270,7 +265,7 @@ describe('logic blocks in the document of a form', () => {
     ).toEqual([]);
   });
 
-  it('refuses a logic block that depends on a field inside it', () => {
+  it('refuses a conditional section that depends on a field inside it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -285,7 +280,7 @@ describe('logic blocks in the document of a form', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
@@ -308,12 +303,12 @@ describe('logic blocks in the document of a form', () => {
       ),
     ).toContainEqual({
       path: `${CONTENT}.en`,
-      message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
     });
   });
 
   // A condition on the participant's name, which the form asks outside
-  // every logic block.
+  // every conditional section.
   const NAMED = testId('named');
   const conditions = {
     ...answeredAge,
@@ -328,9 +323,9 @@ describe('logic blocks in the document of a form', () => {
     },
   };
   const ifNamed = (met: string, otherwise: string) =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId: NAMED })}, select, true {${met}} other {${otherwise}}}`;
+    `{${conditionName(NAMED)}, select, true {${met}} other {${otherwise}}}`;
 
-  it('refuses a logic block that depends on a field in another version of a logic block around it', () => {
+  it('refuses a conditional section that depends on a field in another case of a conditional section around it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -347,12 +342,12 @@ ${ifNamed(field(AGE_FIELD), `Then:\n\n${ifAnswered('Thanks.')}`)}`,
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOtherVersionField,
       },
     ]);
   });
 
-  it('accepts a logic block that depends on a field before it in the same version of a logic block around it', () => {
+  it('accepts a conditional section that depends on a field before it in the same version of a conditional section around it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -375,22 +370,16 @@ ${ifAnswered('Thanks.')}`,
   });
 });
 
-// Logic can read a field's answer through a function: the rules of a logic
-// block compare a function's result, or an answers block chooses by one.
+// Logic can read a field's answer through a function: the rules of a conditional
+// section compare a function's result, or an answers block chooses by one.
 // The check follows each function's input, through other functions, and
 // every attribute that Find attribute looks at.
-describe('logic blocks that read a field through a function', () => {
+describe('conditional sections that read a field through a function', () => {
   const FUNCTION = testId('function');
   const INNER = testId('inner-function');
   const HAS_RESULT = testId('has-result');
-  const functionName = (id: string) =>
-    dynamicValueNameFor({ kind: 'function', id });
   const egoValue = (variable: string) =>
-    dynamicValueNameFor({
-      kind: 'attribute',
-      role: 'ego',
-      variableId: testVariableId(variable),
-    });
+    attributeName('ego', testVariableId(variable));
   const hasResult = {
     [HAS_RESULT]: {
       rules: [
@@ -403,12 +392,12 @@ describe('logic blocks that read a field through a function', () => {
     },
   };
   const ifResult = (met: string, otherwise = '') =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId: HAS_RESULT })}, select, true {${met}} other {${otherwise}}}`;
+    `{${conditionName(HAS_RESULT)}, select, true {${met}} other {${otherwise}}}`;
   const initialsOfName = {
     [FUNCTION]: { function: 'initials', from: { value: egoValue('egoName') } },
   };
 
-  it('refuses a logic block whose rules compare a function of a field inside it', () => {
+  it('refuses a conditional section whose rules compare a function of a field inside it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -424,12 +413,12 @@ describe('logic blocks that read a field through a function', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
 
-  it('accepts a logic block whose rules compare a function of a field before it', () => {
+  it('accepts a conditional section whose rules compare a function of a field before it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -443,6 +432,38 @@ describe('logic blocks that read a field through a function', () => {
         ),
       ),
     ).toEqual([]);
+  });
+
+  it('follows a dynamic attribute to the field that its value, or a test of its presence, depends on', () => {
+    const GREETING = testId('greeting');
+    const greeting = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'ego',
+      id: GREETING,
+    });
+    const problemsReading = (inside: string, before: string) => {
+      const protocol = protocolWith(
+        egoForm(
+          localized(
+            `${field(before)}\n\n{${greeting}, select, missing {} other {${field(inside)}}}`,
+          ),
+        ),
+      );
+      Object.assign(protocol.codebook.ego, {
+        dynamicAttributes: {
+          [GREETING]: {
+            name: 'Greeting',
+            type: 'text',
+            value: { value: egoValue('egoName') },
+          },
+        },
+      });
+      return problemsOf(protocol).map(({ message }) => message);
+    };
+    expect(problemsReading(NAME_FIELD, AGE_FIELD)).toEqual([
+      FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
+    ]);
+    expect(problemsReading(AGE_FIELD, NAME_FIELD)).toEqual([]);
   });
 
   it('follows a function through the functions that it reads', () => {
@@ -471,18 +492,18 @@ describe('logic blocks that read a field through a function', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
 
-  it('refuses a logic block whose rules compare a function of a field in another version around it', () => {
+  it('refuses a conditional section whose rules compare a function of a field in another version around it', () => {
     expect(
       problemsOf(
         protocolWith(
           egoForm(
             localized(
-              `{${dynamicValueNameFor({ kind: 'condition', conditionId: ANSWERED })}, select, true {${field(NAME_FIELD)}} other {${field(AGE_FIELD)}\n\n${ifResult('Thanks.')}}}`,
+              `{${conditionName(ANSWERED)}, select, true {${field(NAME_FIELD)}} other {${field(AGE_FIELD)}\n\n${ifResult('Thanks.')}}}`,
             ),
             {
               conditions: {
@@ -504,7 +525,7 @@ describe('logic blocks that read a field through a function', () => {
       ),
     ).toContainEqual({
       path: `${CONTENT}.en`,
-      message: FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField,
+      message: FORM_DOCUMENT_PROBLEMS.sectionReadsOtherVersionField,
     });
   });
 
@@ -522,7 +543,7 @@ describe('logic blocks that read a field through a function', () => {
       ),
     ).toContainEqual({
       path: `${CONTENT}.en`,
-      message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
     });
   });
 
@@ -541,7 +562,7 @@ describe('logic blocks that read a field through a function', () => {
     ...extra,
   });
 
-  it('refuses a logic block whose rules compare Find attribute when it may read a field inside it', () => {
+  it('refuses a conditional section whose rules compare Find attribute when it may read a field inside it', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -560,12 +581,12 @@ describe('logic blocks that read a field through a function', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
 
-  it('accepts Find attribute when none of the attributes that it looks at is inside the logic block', () => {
+  it('accepts Find attribute when none of the attributes that it looks at is inside the conditional section', () => {
     expect(
       problemsOf(
         protocolWith(
@@ -584,7 +605,7 @@ describe('logic blocks that read a field through a function', () => {
     ).toEqual([]);
   });
 
-  it('refuses a logic block whose rules compare Find attribute with a search taken from an answer when a text attribute is inside it', () => {
+  it('refuses a conditional section whose rules compare Find attribute with a search taken from an answer when a text attribute is inside it', () => {
     const withSearch = (search: unknown) =>
       problemsOf(
         protocolWith(
@@ -600,7 +621,7 @@ describe('logic blocks that read a field through a function', () => {
     expect(withSearch({ value: 'protocolName' })).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
     expect(withSearch({ text: 'nothing like it' })).toEqual([]);

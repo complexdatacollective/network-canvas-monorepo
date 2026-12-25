@@ -18,6 +18,7 @@ import {
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
 
+import { interviewCategoricalAttribute } from '../../testing/categoricalDynamicAttribute.ts';
 import {
   localizationCoverageOf,
   translationGroupsOf,
@@ -102,6 +103,38 @@ describe('localizationCoverageOf()', () => {
 });
 
 describe('translationGroupsOf()', () => {
+  it('groups the text of the interview’s dynamic attributes in a place of its own', () => {
+    const protocol = trilingual();
+    const interview = interviewCategoricalAttribute({
+      id: createVariableId(),
+      name: 'network_size',
+      nodeType: PERSON,
+      options: [
+        { id: createProtocolObjectId(), value: 'big', label: { en: 'Big' } },
+        {
+          id: createProtocolObjectId(),
+          value: 'small',
+          label: { en: 'Small' },
+        },
+      ],
+    });
+    const groups = translationGroupsOf({
+      ...protocol,
+      codebook: { ...protocol.codebook, interview },
+    });
+    const group = groups.find(({ key }) => key === 'interview');
+
+    expect(group?.place).toEqual({ kind: 'interview' });
+    expect(group?.rows.map(({ value }) => value)).toEqual([
+      { en: 'Big' },
+      { en: 'Small' },
+    ]);
+    expect(groups.map(({ key }) => key).slice(-2)).toEqual([
+      'interview',
+      'interface',
+    ]);
+  });
+
   it('groups every text by the stage or codebook entry that holds it, stages first, and the interview’s own words last', () => {
     const groups = translationGroupsOf(trilingual());
     expect(groups.at(-1)).toMatchObject({
@@ -262,7 +295,9 @@ describe('translationGroupsOf()', () => {
         ?.rows.find(({ field }) => field.at(-1) === 'hint');
 
     it('offers values in a text that names none, when another text of its stage names one', () => {
-      expect(hintRow(withForm('How old are you on {now}?'))).toMatchObject({
+      expect(
+        hintRow(withForm('How old are you, for {protocolName}?')),
+      ).toMatchObject({
         dynamicValues: 'formField',
       });
     });

@@ -119,12 +119,12 @@ describe('walkthrough content', () => {
     expect(unknown).toEqual([]);
   });
 
-  // A logic block shows or hides whole paragraphs and fields. Wording that
-  // changes within a sentence or a question, such as a question worded for
-  // each person, needs inline logic: the toolbar's **Logic** button. A form
-  // cannot contain the same field twice, so two versions of one question in a
-  // logic block cannot be made.
-  it('points wording that changes by case at inline logic, not a logic block', () => {
+  // A conditional section shows or hides whole paragraphs and fields. Wording
+  // that changes within a sentence or a question, such as a question worded for
+  // each person, needs conditional text: the **Conditional text** item of the
+  // Insert menu. A form cannot contain the same field twice, so one question
+  // cannot be in two cases of a conditional section.
+  it('points wording that changes by case at conditional text, not a conditional section', () => {
     const sources = { ...stageSources, ...sharedSources };
     const misdirected = Object.entries(sources).flatMap(([path, source]) =>
       source
@@ -132,11 +132,26 @@ describe('walkthrough content', () => {
         .filter(
           (paragraph) =>
             /\bword(s|ed|ing)?\b/i.test(paragraph) &&
-            /logic block/i.test(paragraph) &&
-            !paragraph.includes('**Logic**'),
+            /conditional section/i.test(paragraph) &&
+            !paragraph.includes('**Conditional text**'),
         )
         .map((paragraph) => `${path}: ${paragraph.trim()}`),
     );
     expect(misdirected).toEqual([]);
+  });
+
+  // Architect called conditional text and conditional sections by these names
+  // before, and no control has them now.
+  it('names no control that Architect no longer has', () => {
+    const sources = { ...stageSources, ...sharedSources };
+    const outdated = Object.entries(sources).flatMap(([path, source]) =>
+      source
+        .split(/\n\s*\n/)
+        .filter((paragraph) =>
+          /\blogic blocks?\b|inline logic|\*\*Logic\*\*/i.test(paragraph),
+        )
+        .map((paragraph) => `${path}: ${paragraph.trim()}`),
+    );
+    expect(outdated).toEqual([]);
   });
 });

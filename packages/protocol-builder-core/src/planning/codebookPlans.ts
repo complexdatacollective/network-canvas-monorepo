@@ -1,7 +1,10 @@
-import { withoutRosterLayoutNamesOf } from '@codaco/protocol-validation';
+import {
+  entityTypeWithAttributes,
+  withoutRosterLayoutNamesOf,
+} from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
-import type { CodebookSubject } from '../contract/schemas.ts';
+import type { AttributeSubject } from '../contract/schemas.ts';
 import {
   planEdgeTypeDirection,
   type EdgeTypeDirectionChange,
@@ -68,7 +71,7 @@ export function planDeleteLayout(
 /** Removes a codebook variable and the references that can go with it. */
 export function planDeleteVariable(
   context: PlanContext,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): RemovalPlan {
   const owner = subjectSectionId(subject);
@@ -91,13 +94,13 @@ export function planDeleteEntityType(
   typeId: string,
 ): RemovalPlan {
   const owner = subjectSectionId({ entity, type: typeId });
-  if (context.documents[owner] === undefined) {
-    return { status: 'notFound', sectionId: owner };
-  }
+  const document = context.documents[owner];
+  if (document === undefined) return { status: 'notFound', sectionId: owner };
+  const type = entityTypeWithAttributes(entity, typeId, document);
   return planRemoval(
     context,
     [[owner, undefined]],
-    (after) => entityTypeReferences(assembledProtocol(after), entity, typeId),
+    (after) => entityTypeReferences(assembledProtocol(after), type),
     new Set([owner]),
   );
 }
@@ -138,7 +141,7 @@ function planRemoval(
   return unlessBlocked(access, [...seed, ...rewritten], owned);
 }
 
-function subjectSectionId(subject: CodebookSubject): ProtocolSectionId {
+function subjectSectionId(subject: AttributeSubject): ProtocolSectionId {
   if (subject.entity === 'ego') return sectionId({ kind: 'codebookEgo' });
   return subject.entity === 'node'
     ? sectionId({ kind: 'codebookNode', typeId: subject.type })

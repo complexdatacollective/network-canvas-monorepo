@@ -129,7 +129,7 @@ describe('researcher text of one line', () => {
     expect(ast(roundTrip(message, PLAIN).message ?? '')).toEqual(ast(message));
   });
 
-  it('refuses a choice inside the line that is not inline logic', () => {
+  it('refuses a choice inside the line that is not conditional text', () => {
     expect(
       problemOf(
         'Tell us about {not_a_value, select, a {A} other {B}}.',
@@ -152,11 +152,11 @@ describe('researcher text of several lines', () => {
   it.each([
     ['blocks with values', '# Hello {name}\n\n- one\n- two {name}'],
     [
-      'a conditions logic block',
+      'a conditions conditional section',
       `Before\n\n{${CONDITION_A}, select, true {Shown when met} other {Otherwise this}}\n\nAfter`,
     ],
     [
-      'an "If not" logic block',
+      'an "If not" conditional section',
       `{${CONDITION_A}, select, false {Not met} other {Met}}`,
     ],
     [
@@ -164,20 +164,20 @@ describe('researcher text of several lines', () => {
       `{${CONDITION_A}, select, true {First} other {{${CONDITION_B}, select, false {Second} other {Third}}}}`,
     ],
     [
-      'an answers logic block',
+      'an answers conditional section',
       `{${GENDER}, select, missing {Unknown} ${WOMAN} {# Her\n\nwords} ${MAN} {His} other {Theirs}}`,
     ],
     [
-      'a number logic block',
+      'a number conditional section',
       `{${AGE}, select, missing {No age} other {{${AGE}, plural, one {One year} other {{${AGE}} years}}}}`,
     ],
     [
-      'a logic block nested in a branch',
+      'a conditional section nested in a case',
       `{${CONDITION_A}, select, true {Outer\n\n{${CONDITION_B}, select, true {You} other {Them}}} other {}}`,
     ],
-    ['empty branches', `{${CONDITION_A}, select, true {} other {}}\n\nAfter`],
+    ['empty cases', `{${CONDITION_A}, select, true {} other {}}\n\nAfter`],
     [
-      'blank lines beside a logic block and in a branch',
+      'blank lines beside a conditional section and in a case',
       `Before\n\n&nbsp;\n\n{${CONDITION_A}, select, true {One\n\n&nbsp;\n\nTwo} other {}}\n\n&nbsp;\n\n&nbsp;\n\nAfter`,
     ],
     [
@@ -185,7 +185,7 @@ describe('researcher text of several lines', () => {
       `${fieldBlockMarkdown(FIELD_1)}\n\n&nbsp;\n\n&nbsp;\n\n${fieldBlockMarkdown(FIELD_2)}`,
     ],
     [
-      'an asset block in a branch',
+      'an asset block in a case',
       `{${CONDITION_A}, select, true {![A map](asset:a1)} other {Words}}`,
     ],
   ])('keeps %s', (_name, message) => {
@@ -227,18 +227,18 @@ describe('researcher text of several lines', () => {
     ).toBeUndefined();
   });
 
-  it('reads a logic block as a block with a branch for each version', () => {
+  it('reads a conditional section as a block with a node for each case', () => {
     const document = messageToDocument(
       `{${CONDITION_A}, select, true {Met} other {{${CONDITION_B}, select, false {Not B} other {}}}}`,
       DOCUMENT,
     );
     expect(document.content).toEqual([
       {
-        type: 'logicBlock',
+        type: 'conditionalSection',
         attrs: { meta: { kind: 'conditions' } },
         content: [
           {
-            type: 'logicBranch',
+            type: 'conditionalSectionCase',
             attrs: {
               key: `row:${COND_A}`,
               meta: { conditionId: COND_A, when: 'met' },
@@ -248,7 +248,7 @@ describe('researcher text of several lines', () => {
             ],
           },
           {
-            type: 'logicBranch',
+            type: 'conditionalSectionCase',
             attrs: {
               key: `row:${COND_B}`,
               meta: { conditionId: COND_B, when: 'notMet' },
@@ -261,7 +261,7 @@ describe('researcher text of several lines', () => {
             ],
           },
           {
-            type: 'logicBranch',
+            type: 'conditionalSectionCase',
             attrs: { key: 'otherwise', meta: null },
             content: [{ type: 'paragraph' }],
           },
@@ -270,7 +270,7 @@ describe('researcher text of several lines', () => {
     ]);
   });
 
-  it('keeps a literal # in a number branch, as text', () => {
+  it('keeps a literal # in a number case, as text', () => {
     const message = `{${AGE}, select, missing {} other {{${AGE}, plural, one {'#' Heading} other {Many}}}}`;
     const { message: written } = roundTrip(message, DOCUMENT);
     expect(written).toBe(message);
@@ -278,13 +278,13 @@ describe('researcher text of several lines', () => {
     expect(reading.problems).toEqual([]);
   });
 
-  it('shows the count of a number branch as the value it is on', () => {
+  it('shows the count of a number case as the value it is on', () => {
     const document = messageToDocument(
       `{${AGE}, select, missing {} other {{${AGE}, plural, other {# years}}}}`,
       DOCUMENT,
     );
-    const branch = document.content?.[0]?.content?.[1];
-    expect(branch?.content?.[0]?.content?.[0]).toEqual({
+    const sectionCase = document.content?.[0]?.content?.[0];
+    expect(sectionCase?.content?.[0]?.content?.[0]).toEqual({
       type: 'inlineValue',
       attrs: { id: AGE },
     });
@@ -293,7 +293,7 @@ describe('researcher text of several lines', () => {
     );
   });
 
-  it('refuses a choice inside a sentence that is not inline logic', () => {
+  it('refuses a choice inside a sentence that is not conditional text', () => {
     expect(
       problemOf('Hello {not_a_value, select, a {A} other {B}}', DOCUMENT),
     ).toBe('inlineChoice');
@@ -369,7 +369,7 @@ describe('a form document', () => {
     );
   });
 
-  it('names the inline logic in a field’s question as the editor names it', () => {
+  it('names the conditional text in a field’s question as the editor names it', () => {
     const block = fieldBlockNodeOf(
       FIELD_1,
       {
@@ -399,7 +399,7 @@ describe('a form document', () => {
     expect(Object.fromEntries(written.fieldTexts)).toEqual(fields);
   });
 
-  it('writes the inline logic in a field’s question and hint back into its prompt and hint', () => {
+  it('writes the conditional text in a field’s question and hint back into its prompt and hint', () => {
     const withLogic: Record<string, FieldText> = {
       [FIELD_1]: {
         variable: 'v1',
@@ -528,13 +528,13 @@ const firstVersions = (
   return undefined;
 };
 
-describe('inline logic in researcher text', () => {
+describe('conditional text in researcher text', () => {
   const IF_ELSE = `{${CONDITION_A}, select, true {Are you living?} other {{${CONDITION_B}, select, false {Is **{name}** living?} other {Is this person living?}}}}`;
 
   it('reads an “If” with an “Else if not” as one element with its versions', () => {
     const element = firstVersions(
       messageToDocument(`${IF_ELSE} Please answer.`, MARKDOWN_LINE, {
-        inlineLogic: {
+        conditionalText: {
           logicLabel: (meta) => `Logic ${meta.kind}`,
           versionLabel: (_meta, key) => `Version ${key}`,
         },
@@ -577,7 +577,7 @@ describe('inline logic in researcher text', () => {
     });
   });
 
-  it('shows the versions of answers before the version for no answer', () => {
+  it('shows the versions of answers before the version for any other answer, and that for no answer last', () => {
     const element = firstVersions(
       messageToDocument(
         `{${GENDER}, select, missing {them} ${WOMAN} {her} other {him}}`,
@@ -586,8 +586,8 @@ describe('inline logic in researcher text', () => {
     );
     expect(element?.attrs?.versions).toEqual([
       expect.objectContaining({ key: WOMAN }),
-      expect.objectContaining({ key: 'missing' }),
       expect.objectContaining({ key: 'otherwise' }),
+      expect.objectContaining({ key: 'missing' }),
     ]);
     expect(element?.attrs?.meta).toEqual({ kind: 'answers', value: GENDER });
   });
@@ -610,7 +610,7 @@ describe('inline logic in researcher text', () => {
       MARKDOWN_LINE,
     ],
     [
-      'inline logic inside a version',
+      'conditional text inside a version',
       `{${CONDITION_A}, select, true {You are {${GENDER}, select, missing {here} ${WOMAN} {_she_} other {they}}} other {Nobody}}`,
       MARKDOWN_LINE,
     ],
@@ -620,7 +620,7 @@ describe('inline logic in researcher text', () => {
       PLAIN,
     ],
     [
-      'inline logic in a paragraph and in a logic block',
+      'conditional text in a paragraph and in a conditional section',
       `Hello {${CONDITION_A}, select, true {you} other {them}}\n\n{${CONDITION_B}, select, true {Ask {${GENDER}, select, missing {them} other {her}}} other {}}`,
       DOCUMENT,
     ],
@@ -639,7 +639,7 @@ describe('inline logic in researcher text', () => {
     );
   });
 
-  it('keeps inline logic in the question of a field', () => {
+  it('keeps conditional text in the question of a field', () => {
     const question = `{${CONDITION_A}, select, true {Are you living?} other {Is this person living?}}`;
     const field: FieldText = {
       variable: 'v',

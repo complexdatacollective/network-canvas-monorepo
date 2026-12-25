@@ -1,3 +1,5 @@
+import { isRecord, valueAtPath } from '@codaco/shared-consts';
+
 import { findContentDocumentTextProblem } from '../../localization/contentDocumentProblems.ts';
 import {
   type DynamicValueLookup,
@@ -14,7 +16,6 @@ import {
   findMissingContextualValue,
 } from './contextual-values.ts';
 import {
-  codebookDefinitionValueContext,
   conditionsContextOf,
   type DynamicValueForm,
   type DynamicValueRole,
@@ -30,28 +31,17 @@ import {
   dynamicValueWithheldRolesAt,
   functionsContextOf,
   interfaceTextValueContext,
+  interviewDynamicAttributesOf,
+  labelValueContext,
   parseDynamicValueName,
-  namedDefinitionsIn,
+  dynamicAttributesIn,
+  variablesIn,
 } from './dynamic-values.ts';
 import type { Functions } from './functions.ts';
 
 type Path = (string | number)[];
 
 export type DynamicValueProblem = Readonly<{ path: Path; message: string }>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const valueAt = (value: unknown, path: readonly (string | number)[]) =>
-  path.reduce<unknown>(
-    (current, step) =>
-      Array.isArray(current) && typeof step === 'number'
-        ? current[step]
-        : isRecord(current) && typeof step === 'string'
-          ? current[step]
-          : undefined,
-    value,
-  );
 
 /** What of a stage decides which values its text can show. */
 const dynamicValueStageOf = (stage: unknown): DynamicValueStage => ({
@@ -108,42 +98,26 @@ const censusNodeTypesAt = (
   return [...new Set(sitePrompts.flatMap(censusPromptNodeTypesOf))];
 };
 
+/** What the codebook has of the entity type `subject`, or of the participant. */
+const definitionOf = (codebook: unknown, subject: ResolvedSubject): unknown =>
+  valueAtPath(
+    codebook,
+    subject.entity === 'ego' ? ['ego'] : [subject.entity, subject.type],
+  );
+
+/** The variables of a codebook entity type, by id, read leniently. */
 const variablesOf = (
   codebook: unknown,
   subject: ResolvedSubject | undefined,
-): Readonly<Record<string, DynamicValueVariable>> | undefined => {
-  if (subject === undefined) return undefined;
-  const variables =
-    subject.entity === 'ego'
-      ? valueAt(codebook, ['ego', 'variables'])
-      : valueAt(codebook, [subject.entity, subject.type, 'variables']);
-  if (!isRecord(variables)) return {};
-  return Object.fromEntries(
-    Object.entries(variables).flatMap(([id, variable]) =>
-      isRecord(variable) && typeof variable.type === 'string'
-        ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the codebook is raw here; only a record with a string `type` is kept, and the rest of a variable is read defensively
-          [[id, variable as DynamicValueVariable]]
-        : [],
-    ),
-  );
-};
+): Readonly<Record<string, DynamicValueVariable>> | undefined =>
+  subject && variablesIn(definitionOf(codebook, subject));
 
-/**
- * The dynamic attributes of a codebook entity type (its `dynamicAttributes`,
- * not its Label), by id, each with its name and its description, read
- * leniently.
- */
+/** The dynamic attributes of a codebook entity type, by id, read leniently. */
 const dynamicAttributesOf = (
   codebook: unknown,
   subject: ResolvedSubject | undefined,
-): ReturnType<typeof namedDefinitionsIn> | undefined =>
-  subject === undefined
-    ? undefined
-    : namedDefinitionsIn(
-        subject.entity === 'ego'
-          ? valueAt(codebook, ['ego'])
-          : valueAt(codebook, [subject.entity, subject.type]),
-      );
+): ReturnType<typeof dynamicAttributesIn> | undefined =>
+  subject && dynamicAttributesIn(definitionOf(codebook, subject));
 
 /**
  * The codebook entity that a role's value is read on, on a stage whose
@@ -181,7 +155,7 @@ const formOf = (
 ): (DynamicValueForm & { subject: ResolvedSubject }) | undefined => {
   for (let length = sitePath.length - 1; length > 0; length -= 1) {
     const own = resolveSubjectValue(
-      valueAt(stage, [...sitePath.slice(0, length), 'subject']),
+      valueAtPath(stage, [...sitePath.slice(0, length), 'subject']),
     );
     if (own !== undefined) {
       return { entity: own.entity, isStageSubject: false, subject: own };
@@ -245,6 +219,7 @@ export const dynamicValueContextFor = ({
     ...withFunctions(
       functionsContextOf(isRecord(stage) ? stage.functions : undefined),
     ),
+    ...interviewDynamicAttributesOf(codebook),
     dynamicAttributesFor: (role) =>
       dynamicAttributesOf(codebook, roleSubjectOf(role, stageSubject, form)),
     entityTypeOf: (role) => {
@@ -323,7 +298,8 @@ export const stageDynamicValueContext = ({
   };
 };
 
-type SiteHit = Readonly<{
+/** A localized string of a protocol, as the checks of its text read it. */
+export type SiteHit = Readonly<{
   path: Path;
   value: Readonly<Record<string, string>>;
   dynamicValues?: DynamicValueSite;
@@ -332,7 +308,7 @@ type SiteHit = Readonly<{
   /**
    * How the text is written (`collectLocalizedStrings` gives it). Without
    * it, a message is not read as a document, and a choice that is not a
-   * logic block is checked as any other.
+   * conditional section is checked as any other.
    */
   format?: 'plain' | 'markdown';
   lines?: 'single' | 'multiple';
@@ -436,10 +412,8 @@ export const findSiteMessageProblem = (
 
 /**
  * What the text at `path` (from the protocol's root) can show: a stage's
- * text, as its site says (`dynamicValueContextFor`); the text of a codebook
- * entity type's dynamic attribute or of a node type's Label
- * (`codebookDefinitionValueContext`); or interface text
- * (`interfaceTextValueContext`). Built-in wording can also show the
+ * text, as its site says (`dynamicValueContextFor`); a node type's Label
+ * (`labelValueContext`); or interface text (`interfaceTextValueContext`). Built-in wording can also show the
  * contextual values of its binding (`contextual`). Undefined for text that
  * is none of these.
  */
@@ -462,7 +436,7 @@ const ownSiteContextOf = (
 ): DynamicValueSiteContext | undefined => {
   const [root, second, third] = path;
   if (root === 'interfaceText' && site === 'interfaceText') {
-    return interfaceTextValueContext(undefined);
+    return interfaceTextValueContext(undefined, protocol.codebook);
   }
   if (root === 'stages' && typeof second === 'number') {
     const stage = protocol.stages[second];
@@ -474,27 +448,18 @@ const ownSiteContextOf = (
       site,
     });
   }
-  if (root !== 'codebook' || site !== 'codebookDefinition') return undefined;
-  if (second === 'ego') {
-    return codebookDefinitionValueContext({
-      codebook: protocol.codebook,
-      entity: 'ego',
-    });
-  }
-  if ((second === 'node' || second === 'edge') && typeof third === 'string') {
-    return codebookDefinitionValueContext({
-      codebook: protocol.codebook,
-      entity: second,
-      type: third,
-    });
-  }
-  return undefined;
+  return root === 'codebook' &&
+    second === 'node' &&
+    typeof third === 'string' &&
+    site === 'codebookDefinition'
+    ? labelValueContext({ codebook: protocol.codebook, type: third })
+    : undefined;
 };
 
 /**
- * Every problem with the dynamic values a protocol's stages show, that the
- * text of its codebook entity types' dynamic attributes and node types' own
- * Labels shows, and that its interface text shows: at each site, in each language, a name that refers to nothing (no
+ * Every problem with the dynamic values that a protocol's stages, the Labels of
+ * its node types and its interface text show: at each site, in each language, a
+ * name that refers to nothing (no
  * such attribute, condition, function, dynamic attribute or role), a value
  * that site cannot show, a version for a case the value does not have, and
  * any misuse `findDynamicValueProblem` finds.
@@ -520,7 +485,7 @@ export const findDynamicValueProblems = (
     if (context === undefined) continue;
     for (const [locale, message] of Object.entries(hit.value)) {
       // The field's own check reports what needs no stage, and a choice
-      // that is not a logic block.
+      // that is not a conditional section.
       if (
         findDynamicMessageSyntaxProblem(message) !== undefined ||
         (hit.format !== undefined &&

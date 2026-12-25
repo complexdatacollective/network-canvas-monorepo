@@ -10,7 +10,7 @@ import {
 import { CATEGORICAL_BIN_MAX_BINS } from '@codaco/protocol-validation';
 
 import { binMessages } from '../editors/ordinal-bin/sections/binMessages.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import {
   fixtureStageId,
@@ -32,7 +32,7 @@ const CONTACT_TYPE = fixtureVariableId(
 );
 
 /** Whose attributes a bin prompt sorts, which the stage's subject decides. */
-const PERSON_SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
+const PERSON_SUBJECT: AttributeSubject = { entity: 'node', type: PERSON };
 
 /** The codebook section a collaborator's edits below are written to. */
 const PERSON_TYPE = sectionId({ kind: 'codebookNode', typeId: PERSON });

@@ -13,16 +13,16 @@ import VariablePickerList, {
   type VariablePickerGroup,
 } from '../VariablePickerList.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
-import { entityGroups, parseFunctionRow } from './entityGroups.ts';
-import type { FunctionParameterDraft, SlotChoice } from './functionPill.ts';
+import { entityGroups, parseFunctionRow, rowPill } from './entityGroups.ts';
+import {
+  type FunctionParameterDraft,
+  type LiteralKind,
+  literalOf,
+  typedLiterals,
+} from './functionDraft.ts';
+import type { SlotChoice } from './functionPill.ts';
 
 const messages = defineMessages({
-  kindGroup: {
-    id: 'protocolBuilder.functions.parameterKind',
-    defaultMessage: 'Value that you type',
-    description:
-      'Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression or as a number.',
-  },
   nodeTypes: {
     id: 'protocolBuilder.functions.nodeTypes',
     defaultMessage: 'Node types',
@@ -40,6 +40,16 @@ const messages = defineMessages({
     defaultMessage: 'There is no value of the right type to choose here.',
     description:
       'Shown in place of the list of values for a parameter of a function, when nothing in context has the type of value that the parameter takes.',
+  },
+});
+
+/** The heading, in every list of values, of the kinds of value to type. */
+export const typedGroupMessages = defineMessages({
+  heading: {
+    id: 'protocolBuilder.functions.parameterKind',
+    defaultMessage: 'Value that you enter',
+    description:
+      'Heading in the list of values for a dynamic attribute or for a parameter of a function, above the entries that let the researcher type the value (as text, as a regular expression, as a number or as a date) instead of choosing an attribute or a function.',
   },
 });
 
@@ -61,9 +71,22 @@ export const literalMessages = defineMessages({
     id: 'protocolBuilder.functions.literalNumber',
     defaultMessage: 'Number',
     description:
-      'Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps: the parameter is a whole number that the researcher types.',
+      'Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps, or a number that the function Add adds: the parameter is a number that the researcher types.',
   },
-});
+  date: {
+    id: 'protocolBuilder.functions.literalDate',
+    defaultMessage: 'Date',
+    description:
+      'Entry in the list of values for the parameter of the function Years since: the parameter is a date that the researcher types.',
+  },
+}) satisfies Record<LiteralKind, unknown>;
+
+const LITERAL_KINDS: readonly LiteralKind[] = [
+  'text',
+  'pattern',
+  'number',
+  'date',
+];
 
 /** The accessible name of the menu: English. */
 const MENU_LABEL = 'Choose a value';
@@ -71,58 +94,81 @@ const MENU_LABEL = 'Choose a value';
 const SEARCH_LABEL = 'Find a value';
 
 // The rows that are not values: a literal kind, or a node type.
-const LITERAL_ROW = 'literal:';
+export const LITERAL_ROW = 'literal:';
 const NODE_TYPE_ROW = 'nodeType:';
 
-/** The literal that a parameter's value is written as now, if any. */
-const currentLiteral = (
-  value: FunctionParameterDraft | undefined,
-): 'text' | 'pattern' | 'number' | undefined => {
-  if (value === undefined || typeof value === 'string') return undefined;
-  if ('text' in value) return 'text';
-  if ('pattern' in value) return 'pattern';
-  if ('number' in value) return 'number';
-  return undefined;
-};
+/** What narrows the values that a parameter can take. */
+export type ParameterLimits = Readonly<{
+  /** The entity that the function is about, for a subject parameter. */
+  role?: DynamicValueRole | undefined;
+  /**
+   * A value that cannot be chosen: one that reads what is being edited
+   * (`readsPill`).
+   */
+  refuses?: ((name: string) => boolean) | undefined;
+  /** Whether the function is nested in a control parameter (`isWithinControl`). */
+  withinControl?: boolean;
+}>;
+
+/**
+ * The values and functions that `parameter` can read, in the Attribute menu's
+ * groups (`entityGroups` with `accepts`). An encrypted value cannot be chosen
+ * for a parameter that determines which answer a function reads, nor for one
+ * of a function nested in such a parameter (`withinControl`).
+ */
+export const parameterValueGroups = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+  parameter: FunctionParameterDefinition,
+  { role, refuses, withinControl = false }: ParameterLimits,
+): VariablePickerGroup[] =>
+  parameter.values === undefined
+    ? []
+    : entityGroups(intl, source, {
+        values: true,
+        functions: true,
+        accepts: {
+          type: parameter.values,
+          ...(parameter.effect === 'subject' && role !== undefined && { role }),
+          refusesEncrypted: withinControl || parameter.effect === 'control',
+          ...(refuses !== undefined && { refuses }),
+        },
+      });
 
 /**
  * The groups of a parameter's menu: how it is typed (where it can be typed
  * in more than one way, or it has a value now), then the node types (for
- * Number of nodes), then the values and functions of its type, in the
- * Attribute menu's groups (`entityGroups` with `accepts`).
+ * Number of nodes), then the values and functions of its type
+ * (`parameterValueGroups`).
  */
 export const parameterMenuGroups = (
   intl: IntlShape,
   source: FunctionParameterSource,
   parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
-  role: DynamicValueRole | undefined,
-  refuses?: (name: string) => boolean,
+  limits: ParameterLimits,
 ): VariablePickerGroup[] => {
   if (parameter.literals.includes('nodeType')) {
-    const types = Object.entries(source.codebook?.node ?? {});
+    const types = Object.keys(source.codebook?.node ?? {});
     return [
       {
         id: 'node-types',
         label: intl.formatMessage(messages.nodeTypes),
-        options: types.map(([type, definition]) => ({
+        options: types.map((type) => ({
           value: `${NODE_TYPE_ROW}${type}`,
-          label: typeof definition.name === 'string' ? definition.name : type,
+          label: source.naming.nodeTypeName(type),
         })),
       },
     ];
   }
-  const literals = parameter.literals.flatMap(
-    (literal): ('text' | 'pattern' | 'number')[] =>
-      literal === 'nodeType' ? [] : [literal],
-  );
-  const now = currentLiteral(value);
+  const literals = typedLiterals(parameter);
   const kinds =
-    literals.length > 1 || (literals.length > 0 && now === undefined)
+    literals.length > 1 ||
+    (literals.length > 0 && literalOf(value) === undefined)
       ? [
           {
             id: 'literal',
-            label: intl.formatMessage(messages.kindGroup),
+            label: intl.formatMessage(typedGroupMessages.heading),
             ordered: true,
             options: literals.map((literal) => ({
               value: `${LITERAL_ROW}${literal}`,
@@ -131,30 +177,16 @@ export const parameterMenuGroups = (
           },
         ]
       : [];
-  const values =
-    parameter.values === undefined
-      ? []
-      : entityGroups(intl, source, {
-          values: true,
-          functions: true,
-          accepts: {
-            type: parameter.values,
-            ...(parameter.effect === 'subject' &&
-              role !== undefined && { role }),
-            refusesEncrypted: parameter.effect === 'control',
-            ...(refuses !== undefined && { refuses }),
-          },
-        });
-  return [...kinds, ...values];
+  return [...kinds, ...parameterValueGroups(intl, source, parameter, limits)];
 };
 
 /** What a row of a parameter's menu chooses (`parameterMenuGroups`). */
-const choiceOfRow = (row: string): SlotChoice | undefined => {
+export const choiceOfRow = (row: string): SlotChoice | undefined => {
   if (row.startsWith(LITERAL_ROW)) {
-    const literal = row.slice(LITERAL_ROW.length);
-    return literal === 'text' || literal === 'pattern' || literal === 'number'
-      ? { kind: 'literal', literal }
-      : undefined;
+    const literal = LITERAL_KINDS.find(
+      (kind) => kind === row.slice(LITERAL_ROW.length),
+    );
+    return literal === undefined ? undefined : { kind: 'literal', literal };
   }
   if (row.startsWith(NODE_TYPE_ROW)) {
     return { kind: 'nodeType', type: row.slice(NODE_TYPE_ROW.length) };
@@ -176,8 +208,8 @@ const currentRow = (
 ): string | undefined => {
   if (value === undefined) return undefined;
   if (typeof value === 'string') return `${NODE_TYPE_ROW}${value}`;
-  if ('value' in value) return value.value;
-  const literal = currentLiteral(value);
+  if ('value' in value) return value.value === '' ? undefined : value.value;
+  const literal = literalOf(value);
   return literal === undefined ? undefined : `${LITERAL_ROW}${literal}`;
 };
 
@@ -196,6 +228,7 @@ export function FunctionParameterMenu({
   source,
   initialQuery,
   refuses,
+  withinControl = false,
   onChoose,
   onDismiss,
 }: Readonly<{
@@ -203,25 +236,20 @@ export function FunctionParameterMenu({
   kind: FunctionKind;
   parameter: FunctionParameterDefinition;
   value: FunctionParameterDraft | undefined;
-  /** The entity that the function is about, for a subject parameter. */
-  role: DynamicValueRole | undefined;
   source: FunctionParameterSource;
   /** What was typed in the slot to open the menu, which it searches for. */
   initialQuery?: string;
-  /** A value that is not listed: one that reads the pill being edited. */
-  refuses?: (name: string) => boolean;
   onChoose: (choice: SlotChoice) => void;
   onDismiss: () => void;
-}>) {
+}> &
+  ParameterLimits) {
   const intl = useAppIntl();
-  const groups = parameterMenuGroups(
-    intl,
-    source,
-    parameter,
-    value,
+  const groups = parameterMenuGroups(intl, source, parameter, value, {
     role,
     refuses,
-  );
+    withinControl,
+  });
+  const current = currentRow(value);
   return (
     <Popover
       open
@@ -254,15 +282,12 @@ export function FunctionParameterMenu({
               />
             ) : undefined
           }
-          optionPill={(option) => {
-            if (option.value.startsWith(LITERAL_ROW)) {
-              return { name: option.label, kind: 'text' };
-            }
-            return parseFunctionRow(option.value) === undefined
-              ? source.naming.pillFor(option.value)
-              : { name: option.label, kind: 'function' };
-          }}
-          {...(currentRow(value) !== undefined && { value: currentRow(value) })}
+          optionPill={(option) =>
+            option.value.startsWith(LITERAL_ROW)
+              ? { name: option.label, kind: 'text' }
+              : rowPill(source.naming, option)
+          }
+          {...(current !== undefined && { value: current })}
           emptyMessage={intl.formatMessage(messages.noValues)}
           searchPlaceholder={intl.formatMessage(messages.searchPlaceholder)}
           searchLabel={SEARCH_LABEL}

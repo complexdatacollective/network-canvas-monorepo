@@ -53,7 +53,7 @@ import {
 } from '../../localization/ProtocolLocalization.tsx';
 import { useStageDynamicValues } from '../../localization/useDynamicValueSite.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -193,7 +193,7 @@ const passPreviewValidation = () => ({ success: true as const });
 
 export type FieldPreviewPaneProps = Readonly<{
   /** Whose codebook the previewed field collects into. */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /**
    * The network composer's field row as the dialog opened on it; see
    * {@link RowValues}. The row carries its own caption (`label`), control
@@ -299,7 +299,7 @@ function FieldTrial({
   localization,
   locale,
 }: Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   field: ProtocolFieldDefinition;
   /**
    * Which attribute is tried. A change of attribute, or of the type and

@@ -28,14 +28,17 @@ import {
 } from '@codaco/protocol-validation';
 import { normalizeForComparison } from '@codaco/shared-consts';
 
-import type { CodebookSubject } from '../codebook/editing.ts';
 import { localizedFromText } from '../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,
 } from '../localization/ProtocolLocalization.tsx';
-import { variablesForSubject } from '../protocol-context.ts';
+import {
+  type AttributeSubject,
+  variablesForSubject,
+} from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
+import { useSubjectVariableScope } from '../sections/canvas/codebookChoices.ts';
 import {
   creatableTypesFor,
   type ColumnMappingEntry,
@@ -48,7 +51,7 @@ import {
   useNewAttribute,
 } from '../sections/form-document/NewAttributeTypeStep.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
-import { variableNameScope } from './variableNameRules.ts';
+import type { VariableNameScope } from './variableNameRules.ts';
 import VariablePickerField, {
   type CreateOptionOutcome,
   type VariablePickerOption,
@@ -198,7 +201,7 @@ export type ColumnMappingFieldProps = CreateFormFieldProps<
     /** The columns of the data file, in the order of the file. */
     columns: readonly DataFileColumn[] | undefined;
     /** The node type whose attributes the columns are stored in. */
-    subject: CodebookSubject | undefined;
+    subject: AttributeSubject | undefined;
   }
 >;
 
@@ -506,7 +509,7 @@ type ColumnRowProps = Readonly<{
   target: MappingTarget | undefined;
   variables: Readonly<Record<string, Readonly<Variable>>>;
   use: MappingUse;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   locked: boolean;
   /**
    * Whether the field's refusal is shown: a row whose attribute cannot store
@@ -543,10 +546,11 @@ function ColumnRow({
   const unstorable =
     held !== undefined && !columnCanBeStoredIn(column, held, target?.option);
 
-  // A new attribute cannot take a name that another attribute already has,
-  // compared as the codebook compares names when it creates one: ignoring
-  // letter case.
-  const nameTaken = Object.values(variables).some(
+  const nameScope = useSubjectVariableScope(subject);
+  // A new attribute cannot take a name that another attribute or dynamic
+  // attribute already has, compared as the codebook compares names when it
+  // creates one: ignoring letter case.
+  const nameTaken = nameScope?.variables.some(
     ({ name }) =>
       normalizeForComparison(name) === normalizeForComparison(heading),
   );
@@ -624,6 +628,7 @@ function ColumnRow({
               column={column}
               target={target}
               variables={variables}
+              nameScope={nameScope}
               use={use}
               disabled={locked}
               invalid={invalid && unstorable}
@@ -708,6 +713,8 @@ type ColumnAttributePickerProps = Readonly<{
   column: DataFileColumn;
   target: MappingTarget | undefined;
   variables: Readonly<Record<string, Readonly<Variable>>>;
+  /** What the name of a new attribute is checked against. */
+  nameScope: VariableNameScope | undefined;
   use: MappingUse;
   disabled: boolean;
   /** Whether a refused save is about this row, and sends focus to it. */
@@ -747,6 +754,7 @@ function ColumnAttributePicker({
   column,
   target,
   variables,
+  nameScope,
   use,
   disabled,
   invalid,
@@ -757,7 +765,6 @@ function ColumnAttributePicker({
 }: ColumnAttributePickerProps) {
   const { heading } = column;
   const intl = useAppIntl();
-  const protocolContext = useProtocolContext();
   const targetName = useTargetName(variables);
   const value = target === undefined ? undefined : targetValue(target);
 
@@ -885,12 +892,6 @@ function ColumnAttributePicker({
     ],
     [heading, intl, onChoose, onCreateFromHeading, target],
   );
-  const nameScope = useMemo(
-    () =>
-      variableNameScope('node', variables, protocolContext.codebook.layouts),
-    [protocolContext.codebook.layouts, variables],
-  );
-
   return (
     <VariablePickerField
       aria-labelledby={labelledBy}

@@ -141,8 +141,8 @@ function namesOf(entity: EntityConstraints, ids: string[]): string[] {
 /**
  * The variables of `variables` that no step of `lineages` asks in a field
  * that a form always shows. Their rules are not checked on every route: a
- * field inside a logic block may never be shown, and a value that is given
- * without a form is never checked (`StageWrite`).
+ * field inside a conditional section may never be shown, and a value that is
+ * given without a form is never checked (`StageWrite`).
  */
 function variablesNotAlwaysAsked(
   variables: Variables | undefined,
@@ -1216,8 +1216,8 @@ function analyseEntity(
  * rules that the interview checks on every route on the nodes that the prompt
  * creates (`checkedConstraints`, over their lineage alone), and pins the
  * prompt's values that no form asks on those nodes. A value that a form asks
- * later, even inside a logic block, is the participant's to change, so it is
- * not pinned, and nothing about it is proved.
+ * later, even inside a conditional section, is the participant's to change, so
+ * it is not pinned, and nothing about it is proved.
  *
  * A row is one candidate among many, so the draw moves on to the next one; a
  * prompt's values are stated by the protocol, every node that the stage
@@ -1526,10 +1526,10 @@ export function readFeasibility(
 
   // The network always carries an ego entity, but only an Ego Form asks its
   // variables, and the interview checks the rules of only the variables that
-  // a form asks. A field inside a logic block may never be shown, so it is not
-  // counted: when it is shown and its rules leave it no value, the draw leaves
-  // it blank. With no ego variable that an Ego Form always asks, no rule of
-  // the ego is checked on every route, and there is nothing to analyse.
+  // a form asks. A field inside a conditional section may never be shown, so it
+  // is not counted: when it is shown and its rules leave it no value, the draw
+  // leaves it blank. With no ego variable that an Ego Form always asks, no rule
+  // of the ego is checked on every route, and there is nothing to analyse.
   const egoLineages = [egoWrites(stages)];
   const egoUnvalidated = variablesNotAlwaysAsked(
     codebook.ego?.variables,

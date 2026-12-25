@@ -25,17 +25,14 @@ import {
 } from 'react';
 import { useMergeRefs } from 'react-best-merge-refs';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import {
-  createMessageError,
   defineMessages,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { MotionButton } from '../../../Button';
 import { ContainerButtonSize } from '../../../ContainerButtonSize';
-import useDialog from '../../../dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
@@ -61,6 +58,7 @@ import {
   type ArrayFieldOperation,
   type WithItemProperties,
 } from './useArrayFieldItems';
+import { useRemovalConfirmation } from './useRemovalConfirmation';
 
 export type {
   ArrayFieldOperation,
@@ -89,65 +87,7 @@ const messages = defineMessages({
     description:
       'Default empty state of the list field; mention the add button by its default label.',
   },
-  confirmDeleteTitle: {
-    id: 'frescoUi.arrayField.confirmDeleteTitle',
-    defaultMessage: 'Delete this {itemLabel}?',
-    description:
-      'Title of the confirmation raised before one row of a list is deleted, for a list that has named its rows. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
-  confirmDeleteDescription: {
-    id: 'frescoUi.arrayField.confirmDeleteDescription',
-    defaultMessage: 'This {itemLabel} will be removed from the list.',
-    description:
-      'Body of the confirmation raised before one row of a list is deleted, for a list that has named its rows. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
-  cannotBeUndone: {
-    id: 'frescoUi.arrayField.cannotBeUndone',
-    defaultMessage: 'This action cannot be undone.',
-    description:
-      'Body of the confirmation raised before one row of a list is deleted, for a list that has not named its rows.',
-  },
-  deleteUnavailable: {
-    id: 'frescoUi.arrayField.deleteUnavailable',
-    defaultMessage:
-      'This list stopped accepting changes while you were confirming, so nothing was removed. Try again once the list can be edited.',
-    description:
-      'Shown inside a delete confirmation when the list it was opened on stopped accepting changes while the reader was still deciding, so nothing was deleted.',
-  },
-  confirmDeleteAction: {
-    id: 'frescoUi.arrayField.confirmDeleteAction',
-    defaultMessage: 'Delete {itemLabel}',
-    description:
-      'Confirm button of the confirmation raised before one row of a list is deleted, for a list that has named its rows. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
 });
-
-/**
- * One sentence of the delete confirmation, formatted where it is rendered
- * rather than where the dialog was raised.
- *
- * A dialog outlives the click that opened it, and `DialogProvider` formats its
- * own copy on every render, so copy frozen into strings at click time would
- * leave the title, body and action in the language the reader has just left
- * while the rest of the dialog follows the new one.
- */
-function DeleteConfirmationMessage({
-  message,
-  itemLabel,
-}: {
-  message: MessageDescriptor;
-  itemLabel: MessageDescriptor;
-}) {
-  const intl = useAppIntl();
-
-  return (
-    <>
-      {intl.formatMessage(message, {
-        itemLabel: intl.formatMessage(itemLabel),
-      })}
-    </>
-  );
-}
 
 // Stable empty array to prevent infinite re-renders when value is undefined
 const EMPTY_ARRAY: never[] = [];
@@ -889,7 +829,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   // renders, which `useArrayFieldItems`' external-value sync depends on.
   const itemValue = isItemList<T>(value) ? value : (EMPTY_ARRAY as T[]);
 
-  const { confirm } = useDialog();
+  const confirmRemoval = useRemovalConfirmation();
   const { announce } = useAccessibilityAnnouncements();
   const isInteractionDisabled = (disabled ?? false) || (readOnly ?? false);
   // Read by a delete confirmation when it is ANSWERED; see its `onConfirm`.
@@ -1220,48 +1160,12 @@ export default function ArrayField<T extends Record<string, unknown>>({
       };
 
       if (confirmDelete) {
-        // A named list says what is going; an unnamed one keeps `confirm`'s
-        // own "Are you sure? This action cannot be undone.", which is all it
-        // can honestly say. Either way the copy goes to the dialog as nodes,
-        // so it is formatted in whatever language is active while the dialog
-        // is up rather than the one that was active when Delete was clicked.
-        await confirm({
-          title: itemLabel ? (
-            <DeleteConfirmationMessage
-              message={messages.confirmDeleteTitle}
-              itemLabel={itemLabel}
-            />
-          ) : undefined,
-          description: itemLabel ? (
-            <DeleteConfirmationMessage
-              message={messages.confirmDeleteDescription}
-              itemLabel={itemLabel}
-            />
-          ) : (
-            <AppMessage message={messages.cannotBeUndone} />
-          ),
-          confirmLabel: itemLabel ? (
-            <DeleteConfirmationMessage
-              message={messages.confirmDeleteAction}
-              itemLabel={itemLabel}
-            />
-          ) : (
-            <AppMessage message={commonMessages.delete} />
-          ),
-          // A confirmation is a WINDOW, and what the list will accept can
-          // change inside it: a list that has gone read-only or disabled since
-          // the researcher pressed Delete must not lose a row because they
-          // then pressed Delete again. Read live rather than from the value
-          // this callback closed over, which is the state at the moment the
-          // dialog opened. Thrown rather than silently ignored — `confirm`
-          // renders a throw as the dialog's own error and leaves it open — so
-          // a removal that did not happen is never read as one that did.
-          onConfirm: () => {
-            if (interactionDisabledRef.current) {
-              throw new Error(createMessageError(messages.deleteUnavailable));
-            }
-            removeAndAnnounce();
-          },
+        await confirmRemoval({
+          ...(itemLabel !== undefined && { itemLabel }),
+          // Read live rather than from the value this callback closed over,
+          // which is the state at the moment the dialog opened.
+          isUnavailable: () => interactionDisabledRef.current,
+          remove: removeAndAnnounce,
           // On confirm the row — and the Delete control that opened this — is
           // gone, so focus goes to the row that has taken its place, and to
           // the add button when the row removed was the last one, that being
@@ -1289,9 +1193,9 @@ export default function ArrayField<T extends Record<string, unknown>>({
     },
     [
       announce,
-      confirm,
-      confirmedItemCount,
       confirmDelete,
+      confirmedItemCount,
+      confirmRemoval,
       deleteTriggerElements,
       isDraft,
       isInteractionDisabled,

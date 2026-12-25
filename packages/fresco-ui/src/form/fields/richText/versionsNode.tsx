@@ -33,22 +33,26 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 
+import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { distinctReadings } from '@codaco/shared-consts';
 
 import { useFocusWithin } from '../../../hooks/useFocusWithin';
+import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import {
   isPresentationalText,
   type PresentationalText,
   presentationalTextProps,
   presentationalTextValue,
 } from '../../../PresentationalText';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../Tooltip';
+import { afterEffects } from './afterEffects';
 import { insertAtCaret } from './allowedHere';
 import { AtCaret } from './AtCaret';
 import {
@@ -90,11 +94,34 @@ import {
 import { useCaretHandBack } from './useCaretHandBack';
 import { VERSIONS_NODE } from './versionsNodeName';
 import {
-  InlineLogicPillContent,
-  inlineLogicPillClasses,
-  inlineLogicPreviewText,
-  inlineLogicVersionPreview,
+  conditionalTextMessages,
+  ConditionalTextNothing,
+  ConditionalTextPillContent,
+  conditionalTextPillClasses,
+  conditionalTextPreviewText,
+  conditionalTextVersionPreview,
+  type ConditionalTextVersionPreview,
+  drawConditionalTextPart,
+  shownVersions,
 } from './versionsPill';
+import {
+  type RichTextVersionsSettings,
+  VersionsSettingsContext,
+  VersionsSettingsShelf,
+} from './versionsSettings';
+import {
+  openVersionsSettings,
+  versionsSettingsPlace,
+} from './versionsSettingsPlace';
+
+const messages = defineMessages({
+  caseWithWords: {
+    id: 'frescoUi.richTextEditor.versionWithWords',
+    defaultMessage: '{label}: {words}',
+    description:
+      'One line of the tooltip of conditional text. label is the case, such as “If Age is at least 18” or “Otherwise”. words is what the participant sees in that case.',
+  },
+});
 
 /**
  * One version of a piece of text: what it reads in one case, such as when a
@@ -148,35 +175,43 @@ type NestedEditing = Readonly<{
   valueSpec?: (id: string) => DOMOutputSpec | undefined;
   /** What the field gives a version's Show field (`RichTextVersionField`). */
   versionField?: VersionFieldSupport;
+  /** What each version is called in the pill's tooltip. */
+  caseLabel?: RichTextVersionsOptions['caseLabel'];
 }>;
 
 export const NestedEditingContext = createContext<NestedEditing | null>(null);
 
-/**
- * Asks the consumer to open the settings of an element: its `meta`, the pill
- * as drawn (for anchoring), where the element is in its editor's document,
- * and the element itself, to read and change while the settings are open.
- */
+/** Asks the consumer to open the settings of an element. */
 export type RichTextVersionsActivate = (
-  meta: unknown,
-  element: HTMLElement,
-  position: number,
   versions: RichTextVersionsHandle,
 ) => void;
 
 /**
- * How a field holds versions (`versions` of `RichTextEditorField`): inline
- * logic. Each set of versions is a pill that shows its versions; clicking
+ * How a field holds versions (`versions` of `RichTextEditorField`): conditional
+ * text. Each set of versions is a pill that shows its versions; clicking
  * it, or Enter or Space while it is selected, calls `onActivate` for the
  * consumer to open its settings, where each version is written in a Show
  * field (`RichTextVersionField`).
  */
 export type RichTextVersionsOptions = Readonly<{
   /**
-   * Opens the element's settings, in which `useInlineSettingsOpen` keeps the
-   * focus ring on the element.
+   * Asks for the element's settings, which the consumer then gives as
+   * `settings`.
    */
   onActivate: RichTextVersionsActivate;
+  /**
+   * The settings that are open, outermost first: none, those of one element,
+   * or those of an element and of one inside one of its versions. They are
+   * drawn in the page, under the line that contains their element. They are
+   * open for as long as the element is selected, and `onClose` then says
+   * that they have closed.
+   */
+  settings: readonly RichTextVersionsSettings[];
+  /**
+   * What the version `key` of the element with `meta` is called in the
+   * tooltip of its pill, where that says more than the version's `label`.
+   */
+  caseLabel?: (meta: unknown, key: string) => PresentationalText | undefined;
 }>;
 
 /**
@@ -203,6 +238,8 @@ export type RichTextVersionsChange = Readonly<{
  * `position` are undefined and the rest do nothing.
  */
 export type RichTextVersionsHandle = Readonly<{
+  /** The same for as long as the element is drawn, and no other element's. */
+  id: string;
   /**
    * The element's attributes now: the same object until they change. What is
    * drawn from them reads them with `useSyncExternalStore` and `subscribe`,
@@ -216,8 +253,12 @@ export type RichTextVersionsHandle = Readonly<{
   subscribe: (listener: () => void) => () => void;
   /** Where the element is in its editor's document now. */
   position: () => number | undefined;
-  /** The element's pill as drawn now, for anchoring. */
+  /** The element's pill as drawn now. */
   element: () => HTMLElement | null;
+  /** Whether its settings are open, which they are only while it is selected. */
+  settingsOpen: () => boolean;
+  /** Whether it is inside one of the versions of the element `outer`. */
+  isInside: (outer: RichTextVersionsHandle) => boolean;
   /** Changes the element, as one undoable edit. */
   update: (change: RichTextVersionsChange) => void;
   /** Deletes the element, as one undoable edit, with the caret where it was. */
@@ -283,16 +324,8 @@ const handleInternals = new WeakMap<
   VersionsHandleInternals
 >();
 
-/**
- * Elements just put in by `insertVersions`, whose settings open as soon as
- * they are drawn.
- */
-const activateWhenDrawn = new WeakSet<ProseMirrorNode>();
-
-/** Opens the settings of `node` as soon as its pill is drawn. */
-export const activateOnceDrawn = (node: ProseMirrorNode) => {
-  activateWhenDrawn.add(node);
-};
+/** The element that each version's editor is a version of. */
+const elementsOfEditors = new WeakMap<Editor, RichTextVersionsHandle>();
 
 /**
  * One version a piece of text is in: the `meta` of the set of versions it
@@ -478,19 +511,24 @@ function VersionEditor({
   // the host, reaches this version through its attributes, also while the
   // caret is in it. What this editor wrote itself is already here.
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    if (isEqual(contentOf(editor.getJSON()), content)) return;
-    if (editor.isFocused && isEqual(writtenRef.current, version.content)) {
-      return;
-    }
-    writtenRef.current = null;
-    // Only what differs is replaced (`replaceDocument`), so the caret stays
-    // where the change does not reach it.
-    const tr = replaceDocument(
-      editor.state.tr,
-      documentFor(editor, lineOf(content)),
-    );
-    if (tr.docChanged) editor.view.dispatch(tr.setMeta('preventUpdate', true));
+    if (!editor) return undefined;
+    return afterEffects(() => {
+      if (editor.isDestroyed) return;
+      if (isEqual(contentOf(editor.getJSON()), content)) return;
+      if (editor.isFocused && isEqual(writtenRef.current, version.content)) {
+        return;
+      }
+      writtenRef.current = null;
+      // Only what differs is replaced (`replaceDocument`), so the caret stays
+      // where the change does not reach it.
+      const tr = replaceDocument(
+        editor.state.tr,
+        documentFor(editor, lineOf(content)),
+      );
+      if (tr.docChanged) {
+        editor.view.dispatch(tr.setMeta('preventUpdate', true));
+      }
+    });
   }, [editor, content, version.content]);
 
   useEffect(() => {
@@ -584,8 +622,10 @@ const createVersionsHandle = ({
   position: positionNow,
   element,
   nested,
+  id,
 }: Readonly<{
   editor: Editor;
+  id: string;
   position: () => number | undefined;
   element: () => HTMLElement | null;
   nested: () => NestedEditing | null;
@@ -602,6 +642,7 @@ const createVersionsHandle = ({
     attributes: RichTextVersionsAttributes;
   }> | null = null;
   const handle: RichTextVersionsHandle = {
+    id,
     attributes: () => {
       const at = position();
       const node = at === undefined ? null : editor.state.doc.nodeAt(at);
@@ -622,6 +663,16 @@ const createVersionsHandle = ({
     },
     position,
     element: () => (position() === undefined ? null : element()),
+    settingsOpen: () => {
+      const at = position();
+      return at !== undefined && versionsSettingsPlace(editor) === at;
+    },
+    isInside: (outer) => {
+      const around = elementsOfEditors.get(editor);
+      return (
+        around !== undefined && (around === outer || around.isInside(outer))
+      );
+    },
     update: (change) => {
       const at = position();
       if (at === undefined || !editor.isEditable) return;
@@ -668,7 +719,19 @@ const createVersionsHandle = ({
 };
 
 /**
- * A value in an inline logic pill, drawn as the field draws values: as the
+ * The open settings of the elements in `editor`'s own text, which the field
+ * that `editor` writes draws.
+ */
+export const settingsIn = (
+  editor: Editor,
+  settings: readonly RichTextVersionsSettings[],
+): readonly RichTextVersionsSettings[] =>
+  settings.filter(
+    ({ handle }) => handleInternals.get(handle)?.editor === editor,
+  );
+
+/**
+ * A value in a conditional text pill, drawn as the field draws values: as the
  * frame mounts, and again whenever what values are drawn as changes, at the
  * same moment as the values in the text (`redrawWithInlineValues`), once
  * the field gives its newest values. Drawing it again from a render of the
@@ -699,7 +762,11 @@ function DrawnValue({ id, editor }: { id: string; editor: Editor }) {
   );
   // At the size the value is drawn at anywhere else, inside logic or not.
   return (
-    <span ref={draw} data-inline-logic-value={id} className="mx-0.5 inline" />
+    <span
+      ref={draw}
+      data-conditional-text-value={id}
+      className="mx-0.5 inline"
+    />
   );
 }
 
@@ -714,22 +781,95 @@ const nestedVersionsWords = (
       )
     : '';
 
+/** The words of one case in the tooltip, or what stands for none. */
+function CaseWords({
+  editor,
+  preview,
+}: Readonly<{ editor: Editor; preview: ConditionalTextVersionPreview }>) {
+  if (preview.parts.length === 0) return <ConditionalTextNothing />;
+  return (
+    <span>
+      {preview.parts.map((part, at) =>
+        drawConditionalTextPart(part, at, (id) => (
+          <DrawnValue id={id} editor={editor} />
+        )),
+      )}
+      {preview.cut && '…'}
+    </span>
+  );
+}
+
 /**
- * Inline logic: a pill that shows the element's versions
- * and asks the consumer to open its settings when it is clicked, or when
- * Enter or Space is pressed while it is selected. It never opens in place.
+ * What the tooltip of a pill says: each case on a line of its own, with the
+ * words that it shows. A component of its own, so that the cases are named
+ * only while the tooltip is open.
  */
-function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
+function CaseLines({
+  editor,
+  attributes,
+  previews,
+}: Readonly<{
+  editor: Editor;
+  attributes: RichTextVersionsAttributes;
+  previews: readonly ConditionalTextVersionPreview[];
+}>) {
+  const intl = useAppIntl();
+  const caseLabel = useContext(NestedEditingContext)?.caseLabel;
+  return (
+    <ul className="flex flex-col gap-1">
+      {previews.map((preview, index) => {
+        const label =
+          caseLabel?.(attributes.meta, preview.key) ??
+          attributes.versions[index]?.label ??
+          '';
+        return (
+          <li key={preview.key}>
+            {intl.formatMessage(messages.caseWithWords, {
+              label: (
+                <span
+                  key="label"
+                  {...presentationalTextProps(label)}
+                  className="font-bold"
+                >
+                  {presentationalTextValue(label)}
+                </span>
+              ),
+              words: (
+                <CaseWords key="words" editor={editor} preview={preview} />
+              ),
+            })}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Conditional text: a pill that shows the element's versions, and each case with
+ * its words in a tooltip. It asks the consumer to open its settings when it
+ * is clicked, or when Enter or Space is pressed while it is selected.
+ */
+function ConditionalTextView({ node, editor, getPos }: ReactNodeViewProps) {
+  const intl = useAppIntl();
+  const interfaceWords = useInterfaceLanguage();
+  const id = useId();
   const nested = useContext(NestedEditingContext);
-  // Whether the element is the line's selection, read from the editor's
-  // state rather than the view's \`selected\`: selecting an element that is
-  // already selected (as \`select\` does when the settings close) does not
-  // draw the view again.
-  const selected = useEditorState({
+  // Whether the element is the line's selection, and whether its settings are
+  // open, read from the editor's state rather than the view's `selected`:
+  // selecting an element that is already selected (as `select` does when the
+  // settings close) does not draw the view again.
+  const { selected, open } = useEditorState({
     editor,
     selector: ({ editor: current }) => {
       const { selection } = current.state;
-      return selection instanceof NodeSelection && selection.from === getPos();
+      const position = getPos();
+      return {
+        selected:
+          selection instanceof NodeSelection && selection.from === position,
+        open:
+          position !== undefined && versionsSettingsPlace(current) === position,
+      };
     },
   });
   const attributes = useMemo(
@@ -746,9 +886,10 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
   // The element, for the consumer's settings. It finds the element through
   // the view, so it goes dead with it (`getPos` has nothing to give then).
   const handleRef = useRef<RichTextVersionsHandle | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     handleRef.current ??= createVersionsHandle({
       editor,
+      id,
       position: () => latest.current.getPos(),
       element: () => pill.current,
       nested: () => latest.current.nested,
@@ -756,13 +897,13 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
   });
   const tokenLabel = nested?.tokenLabel;
   const valueWords = useCallback(
-    (id: string) => tokenLabel?.(id) ?? id,
+    (valueId: string) => tokenLabel?.(valueId) ?? valueId,
     [tokenLabel],
   );
   const previews = useMemo(
     () =>
       attributes.versions.map((version) =>
-        inlineLogicVersionPreview(version.key, version.content, {
+        conditionalTextVersionPreview(version.key, version.content, {
           value: valueWords,
           nested: nestedVersionsWords,
         }),
@@ -770,12 +911,13 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
     [attributes.versions, valueWords],
   );
   // What a screen reader calls the pill: what the consumer calls the logic,
-  // then every version it shows, in full, each wording once.
+  // then every version it shows, in full, as the pill lists them.
+  const nothing = intl.formatMessage(conditionalTextMessages.nothing);
   const accessibleName = useMemo(() => {
-    const shown = distinctReadings(
+    const shown = shownVersions(
       attributes.versions.map((version) =>
-        inlineLogicPreviewText(
-          inlineLogicVersionPreview(
+        conditionalTextPreviewText(
+          conditionalTextVersionPreview(
             version.key,
             version.content,
             { value: valueWords, nested: nestedVersionsWords },
@@ -788,24 +930,38 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
     );
     const label = attributes.label.trim();
     if (shown.length === 0) return label;
-    return label === '' ? shown.join(' / ') : `${label}: ${shown.join(' / ')}`;
-  }, [attributes.label, attributes.versions, valueWords]);
+    const words = shown.map((text) => text || nothing).join(' / ');
+    return label === '' ? words : `${label}: ${words}`;
+  }, [attributes.label, attributes.versions, nothing, valueWords]);
 
+  // Asks the consumer for the settings, whose place in the page is there.
+  const askForSettings = () => {
+    const handle = handleRef.current;
+    if (handle === null || getPos() === undefined) return;
+    nested?.onActivate?.(handle);
+  };
   const activate = () => {
     const position = getPos();
-    const element = pill.current;
-    const handle = handleRef.current;
-    if (typeof position !== 'number' || element === null || handle === null) {
-      return;
-    }
-    nested?.onActivate?.(node.attrs.meta as unknown, element, position, handle);
+    if (position === undefined) return;
+    openVersionsSettings(editor, position);
+    askForSettings();
   };
   const activateRef = useRef(activate);
   useLayoutEffect(() => {
     activateRef.current = activate;
   });
 
-  useEffect(() => {
+  // Drawn with its settings already open: it was just put in
+  // (`RichTextCommands.insertVersions`), which opens them before there is a
+  // view to give the consumer. The document is not changed from here.
+  const drawnOpen = useRef(() => {
+    if (handleRef.current?.settingsOpen() === true) askForSettings();
+  });
+  useLayoutEffect(() => {
+    drawnOpen.current();
+  }, []);
+
+  useLayoutEffect(() => {
     const element = wrapperRef.current;
     if (element === null) return undefined;
     const expand = () => activateRef.current();
@@ -813,54 +969,53 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
     return () => element.removeEventListener(EXPAND_EVENT, expand);
   }, []);
 
-  // Just put in by `insertVersions`: its settings open at once.
-  useEffect(() => {
-    if (!activateWhenDrawn.has(node)) return;
-    activateWhenDrawn.delete(node);
-    activateRef.current();
-  }, [node]);
-
   return (
     <NodeViewWrapper
       ref={wrapperRef}
       as="span"
       data-versions-element=""
-      data-versions-mode="settings"
       // In place of TipTap's own `normal`: the pill's words wrap where it
-      // sets them to (`InlineLogicPillContent`), and never straight after
+      // sets them to (`ConditionalTextPillContent`), and never straight after
       // its last run of words, so a character that touches the pill's end
       // stays on a line with it (`TouchingText`).
       style={{ whiteSpace: 'nowrap' }}
     >
-      {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus, jsx-a11y/click-events-have-key-events -- an atom in the editor's line: the caret reaches it as a node selection and the editor's Enter and Space shortcuts activate it (openSelected), so it is not a tab stop of its own. */}
-      <span
-        ref={pill}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above: a <button> would be a tab stop inside the editable line.
-        role="button"
-        aria-haspopup="dialog"
-        aria-label={accessibleName}
-        data-versions-pill=""
-        data-selected={selected || undefined}
-        className={inlineLogicPillClasses()}
-        onClick={() => {
-          // Selected without taking focus back from the settings that open.
-          const position = getPos();
-          if (typeof position === 'number' && !editor.isDestroyed) {
-            editor.view.dispatch(
-              editor.state.tr.setSelection(
-                NodeSelection.create(editor.state.doc, position),
-              ),
-            );
+      {/* The settings show what each case shows, while they are open. */}
+      <Tooltip disabled={open}>
+        <TooltipTrigger
+          render={
+            /* oxlint-disable-next-line jsx-a11y/interactive-supports-focus, jsx-a11y/click-events-have-key-events -- an atom in the editor's line: the caret reaches it as a node selection and the editor's Enter and Space shortcuts activate it (openSelected), so it is not a tab stop of its own. */
+            <span
+              ref={pill}
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above: a <button> would be a tab stop inside the editable line.
+              role="button"
+              aria-expanded={open}
+              aria-label={accessibleName}
+              data-versions-pill=""
+              data-selected={selected || undefined}
+              data-settings-open={open || undefined}
+              className={conditionalTextPillClasses()}
+              onClick={activate}
+            />
           }
-          activate();
-        }}
-      >
-        <InlineLogicPillContent
-          versions={previews}
-          fallback={attributes.summary ?? attributes.label}
-          renderValue={(id) => <DrawnValue id={id} editor={editor} />}
-        />
-      </span>
+        >
+          <ConditionalTextPillContent
+            versions={previews}
+            fallback={attributes.summary ?? attributes.label}
+            nothing={nothing}
+            renderValue={(valueId) => (
+              <DrawnValue id={valueId} editor={editor} />
+            )}
+          />
+        </TooltipTrigger>
+        <TooltipContent {...interfaceWords} className="max-w-md">
+          <CaseLines
+            editor={editor}
+            attributes={attributes}
+            previews={previews}
+          />
+        </TooltipContent>
+      </Tooltip>
     </NodeViewWrapper>
   );
 }
@@ -905,19 +1060,9 @@ const readsRightToLeft = (element: HTMLElement): boolean => {
  * ProseMirror, stays on an element at the start of a line.
  */
 const stepOff = (editor: Editor, arrow: 'left' | 'right'): boolean => {
-  const { selection, doc } = editor.state;
-  if (
-    !(selection instanceof NodeSelection) ||
-    selection.node.type.name !== VERSIONS_NODE
-  ) {
-    return false;
-  }
-  const drawn = editor.view.nodeDOM(selection.from);
-  const element =
-    drawn instanceof HTMLElement
-      ? drawn.querySelector<HTMLElement>('[data-versions-mode="settings"]')
-      : null;
+  const element = selectedElement(editor);
   if (element === null) return false;
+  const { selection, doc } = editor.state;
   const forward = (arrow === 'right') !== readsRightToLeft(element);
   editor.view.dispatch(
     editor.state.tr.setSelection(
@@ -928,8 +1073,8 @@ const stepOff = (editor: Editor, arrow: 'left' | 'right'): boolean => {
 };
 
 /**
- * Versions of a piece of text, held in the line as one element: inline
- * logic. The caret steps over it in the line around it, and it is selected,
+ * Versions of a piece of text, held in the line as one element: conditional
+ * text. The caret steps over it in the line around it, and it is selected,
  * moved, copied and deleted whole. It shows as a pill that shows its
  * versions. Clicking it, or Enter or Space while it is selected, asks the
  * consumer to open its settings (`RichTextVersionsOptions.onActivate`), where
@@ -1035,7 +1180,7 @@ export const VersionsNode = TiptapNode.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(InlineLogicView, {
+    return ReactNodeViewRenderer(ConditionalTextView, {
       as: 'span',
       // The pill's clicks and keys are the line's: ProseMirror selects it,
       // and its shortcuts open its settings.
@@ -1073,7 +1218,7 @@ type ShowFieldList = Readonly<{
 
 /**
  * One version of an element, written in the consumer's
- * settings: the Show field of inline logic. A single-line rich text editor
+ * settings: the Show field of conditional text. A single-line rich text editor
  * with its own tools at the end of the line (Bold and Italic as the field
  * offers them, and the Insert menu, which has the consumer's `insertTools`
  * and emoji). Its edits are edits of the field's
@@ -1089,6 +1234,7 @@ export function RichTextVersionField({
 }: RichTextVersionFieldProps) {
   const internals = handleInternals.get(handle);
   const nested = internals?.nested() ?? null;
+  const openSettings = useContext(VersionsSettingsContext);
   const support = nested?.versionField;
   const attributes = useEditorState({
     editor: internals?.editor ?? null,
@@ -1097,6 +1243,13 @@ export function RichTextVersionField({
   });
   const version = attributes?.versions.find(({ key }) => key === versionKey);
   const [own, setOwn] = useState<Editor | null>(null);
+  const onEditor = useCallback(
+    (editor: Editor | null) => {
+      if (editor !== null) elementsOfEditors.set(editor, handle);
+      setOwn(editor);
+    },
+    [handle],
+  );
   // The Show field has the focus ring as the field does (see
   // `editorContainerOwnVariants`).
   const { focusWithin, onFocus, onBlur } = useFocusWithin();
@@ -1242,7 +1395,7 @@ export function RichTextVersionField({
       },
       // A Show field is one line: no blocks, and no logic of its own.
       insertFieldBlock: () => null,
-      insertLogicBlock: () => null,
+      insertConditionalSection: () => null,
       insertVersions: () => null,
       removeInlineValues: (id) => {
         const into = editable();
@@ -1297,7 +1450,7 @@ export function RichTextVersionField({
   const insertAbility: RichTextInsertAbility = {
     commands,
     canInsertFieldBlocks: false,
-    canInsertLogicBlocks: false,
+    canInsertConditionalSections: false,
     canInsertVersions: false,
     canInsertInline: editable && marks?.canText === true,
     versionPlace: own === null ? [] : versionPlaceOf(own),
@@ -1327,6 +1480,7 @@ export function RichTextVersionField({
         : [
             {
               key: 'emoji',
+              group: 'symbol' as const,
               place: 'sentence' as const,
               icon: <Smile />,
               label: support.emoji.label,
@@ -1389,6 +1543,8 @@ export function RichTextVersionField({
       <div
         className={support.containerClassName}
         data-version-field={versionKey}
+        // Which element the version is one of, where one is inside another.
+        data-version-of={handle.id}
         data-working={(editable && focusWithin) || undefined}
         data-focused-part={
           editable && focusWithin && inlineSelected ? 'inline' : undefined
@@ -1419,7 +1575,7 @@ export function RichTextVersionField({
           field={{
             accessibleName: ariaLabel,
             className: support.contentClassName,
-            onEditor: setOwn,
+            onEditor,
           }}
         />
         <EditorToolbar
@@ -1464,6 +1620,15 @@ export function RichTextVersionField({
             />
           </AtCaret>
         )}
+        {own !== null &&
+          settingsIn(own, openSettings).map((settings) => (
+            <VersionsSettingsShelf
+              key={settings.handle.id}
+              editor={own}
+              singleLine
+              settings={settings}
+            />
+          ))}
       </div>
     </NestedEditingContext.Provider>
   );

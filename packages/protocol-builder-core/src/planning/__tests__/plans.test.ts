@@ -19,7 +19,7 @@ import {
 } from '../../sections/protocolSections.ts';
 import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
 import { sectionShapeIssues } from '../../sections/validation.ts';
-import { testId } from '../../testing/testId.ts';
+import { testId, testVariableId } from '../../testing/testId.ts';
 import { assembledCurrentProtocol } from '../assembledCurrentProtocol.ts';
 import {
   planDeleteEntityType,
@@ -83,6 +83,16 @@ const stage = development.stages.find(({ type }) => type === 'Information');
 if (stage === undefined) throw new Error('No Information stage');
 const STAGE = sectionId({ kind: 'stage', stageId: stage.id });
 const stageDocument = documents[STAGE] ?? {};
+const INTERVIEW = sectionId({ kind: 'codebookInterview' });
+const interviewDocument = {
+  dynamicAttributes: {
+    [testVariableId('total')]: {
+      name: 'total',
+      type: 'number',
+      value: { number: 1 },
+    },
+  },
+};
 const contentOwner = ['stages', development.stages.indexOf(stage)] as const;
 const contentPath = [...contentOwner, 'content'] as const;
 
@@ -133,9 +143,59 @@ describe('planSubmit', () => {
       blocked: [{ sectionId: SETTINGS_SECTION }],
     });
   });
+
+  it('removes the interview’s section when it is left empty, on its own or with a stage', () => {
+    const held: PlanContext = {
+      documents: { ...documents, [INTERVIEW]: interviewDocument },
+      access: LEASE,
+    };
+    for (const document of [{}, { dynamicAttributes: {} }]) {
+      expect(
+        planned(planSubmit(held, { sectionId: INTERVIEW, document })).writes,
+      ).toEqual([[INTERVIEW, undefined]]);
+      expect(
+        planned(
+          planSubmit(held, {
+            sectionId: STAGE,
+            document: stageDocument,
+            codebook: [
+              { sectionId: INTERVIEW, document: Redacted.make(document) },
+            ],
+          }),
+        ).writes,
+      ).toContainEqual([INTERVIEW, undefined]);
+    }
+    expect(
+      planned(
+        planSubmit(held, { sectionId: INTERVIEW, document: interviewDocument }),
+      ).writes,
+    ).toEqual([[INTERVIEW, interviewDocument]]);
+  });
 });
 
 describe('planCreate', () => {
+  it('creates the interview’s section without an id, and only once', () => {
+    const nextId = vi.fn(() => testId('created'));
+    const request = {
+      kind: 'codebookInterview',
+      document: interviewDocument,
+      nextId,
+    } as const;
+    const plan = planned(planCreate(context(), request));
+    expect(plan.sectionId).toBe(INTERVIEW);
+    expect(plan.writes).toEqual([[INTERVIEW, interviewDocument]]);
+    expect(nextId).not.toHaveBeenCalled();
+    expect(
+      planCreate(
+        {
+          documents: documentsAfter(documents, plan.writes),
+          access: LEASE,
+        },
+        request,
+      ),
+    ).toEqual({ status: 'exists', sectionId: INTERVIEW });
+  });
+
   const { id: _id, ...document } = stageDocument;
 
   it('writes the stage under the new id and gives it its place', () => {

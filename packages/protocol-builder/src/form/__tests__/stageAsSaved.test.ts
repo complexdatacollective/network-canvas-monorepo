@@ -26,7 +26,7 @@ const AGE = testVariableId('ego_age');
 const PREGNANT = testVariableId('ego_pregnant');
 
 /**
- * An Ego Form whose second field is only in the version, of a logic block on
+ * An Ego Form whose second field is only in the version, of a conditional section on
  * the participant's sex, for one option.
  */
 const submitted = {
@@ -110,6 +110,60 @@ describe('a stage as a save writes it', () => {
       (saved.form as typeof submitted.form).fields.map(({ id }) => id),
     ).toEqual([ASKED]);
   });
+
+  // A dynamic attribute of the interview, or of the participant, is named in
+  // text in ways of their own, and its options are deleted in the same way.
+  it.each([
+    [
+      'the interview',
+      dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id: SEX }),
+    ],
+    [
+      'the participant',
+      dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'ego', id: SEX }),
+    ],
+  ])(
+    'leaves out the version for a removed option of a dynamic attribute of %s',
+    (_, name) => {
+      const label = {
+        en: `{${name}, select, ${optionCaseKey(FEMALE)} {She} ${optionCaseKey(MALE)} {He} missing {They} other {They}} left`,
+      };
+      const saved = stageAsSaved(
+        IDENTITY,
+        {
+          ...submitted,
+          form: {
+            ...submitted.form,
+            fields: [{ id: ASKED, variable: AGE, prompt: label }],
+            content: {
+              en: printContentDocument([{ kind: 'field', fieldId: ASKED }]),
+            },
+          },
+        },
+        {
+          localization: undefined,
+          staged: {
+            owner: {
+              base: null,
+              edited: {
+                dynamicAttributes: {
+                  [SEX]: {
+                    name: 'pronoun',
+                    type: 'categorical',
+                    options: [{ id: MALE, label: { en: 'He' }, value: 'he' }],
+                    value: { cases: [] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      );
+      const text = JSON.stringify(saved);
+      expect(text).not.toContain(optionCaseKey(FEMALE));
+      expect(text).toContain(optionCaseKey(MALE));
+    },
+  );
 
   // What a new field that was dismissed before it was given an attribute
   // leaves in the form: its entry, kept so that Undo can bring the block
