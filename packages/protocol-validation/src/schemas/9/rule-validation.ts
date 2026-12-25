@@ -87,7 +87,7 @@ const checkFunctionRule = (
   const resultName = VALUE_TYPE_NAMES[resultType];
   if (!functionRuleOperators(use.function).includes(operator)) {
     addIssue({
-      message: `This rule compares the result of ${describeFunction(use)}, which is ${resultName}, in a way that this result cannot be compared. Choose another comparison.`,
+      message: `This rule uses a comparison that is not available for the result of ${describeFunction(use)}, which is ${resultName}. Choose another comparison.`,
       path: [...optionsPath, 'operator'],
     });
     return;
@@ -220,7 +220,7 @@ const checkRule = (
   const validOperators = OperatorsByVariableType[attribute.type];
   if (validOperators !== undefined && !validOperators.includes(operator)) {
     addIssue({
-      message: `This rule compares the ${attribute.kind === 'dynamicAttribute' ? 'value' : 'answer'} in a way that ${attributeOfType(attribute.type)} cannot be compared. Choose another comparison.`,
+      message: `This rule uses a comparison that is not available for the ${attribute.kind === 'dynamicAttribute' ? 'value of' : 'answer to'} ${attributeOfType(attribute.type)}. Choose another comparison.`,
       path: [...rulePath, 'options', 'operator'],
     });
   }

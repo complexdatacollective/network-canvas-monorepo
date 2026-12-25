@@ -346,7 +346,7 @@ describe('the comparisons with the other nodes of the type', () => {
         expect(comparing(use, operator)).toEqual([
           {
             path: 'stages.0.filter.rules.0.options.operator',
-            message: `This rule compares the result of the "${FUNCTION_DEFINITIONS[kind].name}" function, which is a number, in a way that this result cannot be compared. Choose another comparison.`,
+            message: `This rule uses a comparison that is not available for the result of the "${FUNCTION_DEFINITIONS[kind].name}" function, which is a number. Choose another comparison.`,
           },
         ]);
       }
