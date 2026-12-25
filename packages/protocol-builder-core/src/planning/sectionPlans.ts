@@ -26,6 +26,7 @@ import {
 } from '../sections/taxonomy.ts';
 import { sectionShapeIssues } from '../sections/validation.ts';
 import { clearEncryptedAttributes } from '../stages/encryptedAttributes.ts';
+import { isLastAnonymisationStage } from '../stages/stageGuards.ts';
 import { documentsAfter } from './documentsAfter.ts';
 import { nodeTypeWrites } from './nodeTypeWrites.ts';
 import type {
@@ -159,8 +160,9 @@ export function planCreate(
 }
 
 /**
- * Removes a stage and its place in the stage order. With an Anonymisation
- * stage goes the encryption of the attributes that its editor chose.
+ * Removes a stage and its place in the stage order. With the last
+ * Anonymisation stage goes the encryption of every attribute; while another
+ * one remains, the codebook is not written.
  *
  * A stage that other stages name is refused, not swept: a skip destination,
  * or the pedigree that a stage describes, is a decision about that other
@@ -171,8 +173,9 @@ export function planDeleteStage(
   stageId: string,
 ): PlannedWrites | NotFound | Referenced | Blocked {
   const target = sectionId({ kind: 'stage', stageId });
-  const stage = documents[target];
-  if (stage === undefined) return { status: 'notFound', sectionId: target };
+  if (documents[target] === undefined) {
+    return { status: 'notFound', sectionId: target };
+  }
   const order = documents[STAGE_ORDER_SECTION];
   if (order === undefined) {
     return { status: 'notFound', sectionId: STAGE_ORDER_SECTION };
@@ -183,7 +186,7 @@ export function planDeleteStage(
   return unlessBlocked(access, [
     [target, undefined],
     [STAGE_ORDER_SECTION, { ...order, stages }],
-    ...(stageTypeOf(stage) === 'Anonymisation'
+    ...(isLastAnonymisationStage(orderedStages(documents, order), stageId)
       ? nodeTypeWrites(documents, produce(clearEncryptedAttributes))
       : []),
   ]);
@@ -334,10 +337,11 @@ function orderWithStage(
 ): SectionDoc {
   const order = documents[STAGE_ORDER_SECTION] ?? {};
   const stages = stageList(order);
-  const types = stages.map((id) => ({
-    type: stageTypeOf(documents[sectionId({ kind: 'stage', stageId: id })]),
-  }));
-  const index = creationIndex(types, { type: stageTypeOf(stage) }, position);
+  const index = creationIndex(
+    orderedStages(documents, order),
+    { type: stageTypeOf(stage) },
+    position,
+  );
   return { ...order, stages: stages.toSpliced(index, 0, stageId) };
 }
 
@@ -352,6 +356,14 @@ function createdSectionId(
     return sectionId({ kind: 'codebookLayout', layoutId: id });
   }
   return sectionId({ kind, typeId: id });
+}
+
+/** The id and the type of each stage, in the stage order. */
+function orderedStages(documents: PlanContext['documents'], order: SectionDoc) {
+  return stageList(order).map((id) => ({
+    id,
+    type: stageTypeOf(documents[sectionId({ kind: 'stage', stageId: id })]),
+  }));
 }
 
 function stageTypeOf(stage: SectionDoc | undefined): string {

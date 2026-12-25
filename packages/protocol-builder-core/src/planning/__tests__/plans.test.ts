@@ -240,23 +240,47 @@ describe('the plans that remove part of the protocol', () => {
       }),
     };
 
-    it.each([anonymisation.id, testId('second')])(
-      'stops encrypting every attribute in the same change, even while another remains (%s)',
-      (stageId) => {
-        const plan = planned(planDeleteStage(encrypted, stageId));
-        expect(idsOf(plan.writes)).toEqual([
-          sectionId({ kind: 'stage', stageId }),
+    it.each([
+      [anonymisation.id, testId('second')],
+      [testId('second'), anonymisation.id],
+    ])(
+      'stops encrypting every attribute only with the last one (%s, then %s)',
+      (first, last) => {
+        const one = planned(planDeleteStage(encrypted, first));
+        expect(idsOf(one.writes)).toEqual([
+          sectionId({ kind: 'stage', stageId: first }),
+          STAGE_ORDER_SECTION,
+        ]);
+
+        const both = planned(
+          planDeleteStage(
+            {
+              ...encrypted,
+              documents: documentsAfter(encrypted.documents, one.writes),
+            },
+            last,
+          ),
+        );
+        expect(idsOf(both.writes)).toEqual([
+          sectionId({ kind: 'stage', stageId: last }),
           STAGE_ORDER_SECTION,
           NODE,
         ]);
-        expect(plan.writes.at(-1)).toEqual([NODE, plain]);
+        expect(both.writes.at(-1)).toEqual([NODE, plain]);
       },
     );
 
-    it('is blocked while somebody edits a node type with an encrypted attribute', () => {
+    it('is blocked by an editor of a node type with an encrypted attribute only for the last one', () => {
+      const access = heldElsewhere(NODE);
+      const one = planned(
+        planDeleteStage({ ...encrypted, access }, testId('second')),
+      );
       expect(
         planDeleteStage(
-          { ...encrypted, access: heldElsewhere(NODE) },
+          {
+            documents: documentsAfter(encrypted.documents, one.writes),
+            access,
+          },
           anonymisation.id,
         ),
       ).toEqual({ status: 'blocked', blocked: [{ sectionId: NODE }] });

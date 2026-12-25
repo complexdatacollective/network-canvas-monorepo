@@ -11,6 +11,15 @@ type StageDependencyCandidate = Pick<Stage, 'id' | 'type'> & {
   };
 };
 
+const isLastStageOfType = (
+  stages: readonly Readonly<{ id: string; type: string }>[],
+  stageId: string,
+  type: Stage['type'],
+) => {
+  const ofType = stages.filter((stage) => stage.type === type);
+  return ofType.length === 1 && ofType[0]?.id === stageId;
+};
+
 /**
  * Whether deleting this stage would leave the interview with no finish stage
  * to end at. A protocol's only finish stage cannot be deleted; one with
@@ -19,12 +28,18 @@ type StageDependencyCandidate = Pick<Stage, 'id' | 'type'> & {
 export const isLastFinishStage = (
   stages: readonly Pick<Stage, 'id' | 'type'>[],
   stageId: string,
-) => {
-  const finishStageIds = stages.flatMap((stage) =>
-    stage.type === 'FinishSession' ? [stage.id] : [],
-  );
-  return finishStageIds.length === 1 && finishStageIds[0] === stageId;
-};
+) => isLastStageOfType(stages, stageId, 'FinishSession');
+
+/**
+ * Whether deleting this stage would leave the interview with no Anonymisation
+ * stage. Attributes stop being encrypted with that deletion, and not before:
+ * any that remains still asks the participant for a passphrase, and its editor
+ * still chooses which attributes are encrypted.
+ */
+export const isLastAnonymisationStage = (
+  stages: readonly Readonly<{ id: string; type: string }>[],
+  stageId: string,
+) => isLastStageOfType(stages, stageId, 'Anonymisation');
 
 export const getFamilyPedigreeDependentStages = <
   T extends StageDependencyCandidate,
