@@ -93,14 +93,29 @@ const ownModel = {
 } as const;
 
 describe('what a host without its own service offers', () => {
+  // A browser can remember a provider from an app that has the service.
+  const hostedWriter = {
+    writer: 'anthropic',
+    ownModel: OWN_MODEL_SETTINGS,
+  } as const;
+
   it('is only the researcher’s own model, and no limit of a service', async () => {
-    const dialog = await openDialog({ settings: ownModel });
+    const dialog = await openDialog({ settings: hostedWriter });
     await toLastStep(dialog);
     expect(
       dialog.getByRole('textbox', { name: 'Endpoint address' }),
     ).toHaveValue(OWN_MODEL_SETTINGS.address);
     expect(dialog.queryAllByRole('option')).toEqual([]);
     expect(dialog.queryByText(/reviews? left/i)).toBeNull();
+  });
+
+  it('is not the limit that is shown when the host has a service', async () => {
+    const dialog = await openDialog({
+      hosted: hostedService().service,
+      settings: hostedWriter,
+    });
+    await toLastStep(dialog);
+    expect(dialog.getByText(/reviews? left/i)).toBeInTheDocument();
   });
 
   it('is every provider beside it when the host has a service', async () => {

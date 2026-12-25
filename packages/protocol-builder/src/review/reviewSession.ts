@@ -198,7 +198,9 @@ type StartReviewResult =
   | { status: 'refused'; reason: StartReviewRefusal }
   | { status: 'completed'; findingCount: number }
   | ({ status: 'failed' } & ReviewFailure)
-  | { status: 'cancelled' };
+  | { status: 'cancelled' }
+  /** Without the right to edit, no review is asked for and none is saved. */
+  | { status: 'notEditing' };
 
 export type DecisionRefusal =
   /** No review is loaded for the protocol. */
@@ -962,6 +964,10 @@ export function createReviewSession(
 
   let initialRead: Promise<void> | null = null;
 
+  const withoutRight = (): StartReviewResult => ({
+    status: isDisposed() ? 'cancelled' : 'notEditing',
+  });
+
   const start = async (): Promise<StartReviewResult> => {
     // The researcher's own model may be on this computer, which needs no
     // connection; whether its endpoint can be reached is found by asking it.
@@ -974,12 +980,12 @@ export function createReviewSession(
     }
     // Nobody else's record is written over: without the right to edit, the
     // result could not be saved, and the sharing choice may be out of date.
-    if (!mayWrite()) return { status: 'cancelled' };
+    if (!mayWrite()) return withoutRight();
     if (inflight) return refuse('running');
     await initialRead;
 
     // Everything sent comes from one protocol at one moment: this one.
-    if (!mayWrite() || record === null) return { status: 'cancelled' };
+    if (!mayWrite() || record === null) return withoutRight();
     const now = getSnapshot();
     const block = reviewStartBlock(now, Date.now());
     if (block !== null) return refuse(block.code);
@@ -1102,9 +1108,7 @@ export function createReviewSession(
       },
     });
     setRun({ status: 'idle' });
-    // The right to edit was lost while the review ran, so none of it could be
-    // kept: the run ends as if it had been stopped.
-    if (!saved) return { status: 'cancelled' };
+    if (!saved) return withoutRight();
     void checkFixes();
     onEvent?.({
       type: 'completed',
@@ -1216,6 +1220,7 @@ export function createReviewSession(
   const decide: ReviewSession['decide'] = async (id, decision, edits = {}) => {
     const found = findStored(id);
     if (!found.ok) return found;
+    const clears = storage.clearCount?.();
     if (decision !== 'fix') {
       if (statusOf(found.stored, current().protocol) === 'fixed') {
         return refused('fixed');
@@ -1272,10 +1277,19 @@ export function createReviewSession(
       written: edit.written,
       edited,
     });
-    // The protocol has the fix, so its record is kept even when the protocol
-    // closed while the host was saving it.
-    if (isDisposed()) await store(next);
-    else await save(next, { schedule: true });
+    if (isDisposed()) {
+      // The protocol has the fix, so the record of its review is kept, unless
+      // another review has replaced it.
+      const stored = await storage.read(protocolId).catch((error: unknown) => {
+        host.reportError(error, 'protocolReviewRead');
+        return null;
+      });
+      if (stored?.review?.reviewId === before.review.reviewId) {
+        await store(next);
+      }
+    } else if (storage.clearCount?.() === clears) {
+      await save(next, { schedule: true });
+    }
     // The open protocol may not be the object that the host answered with: it
     // may be a copy, or have changed since.
     void checkFixes();
