@@ -158,20 +158,25 @@ describe('the values that read a function’s pill', () => {
     expect(reads(TITLE_VALUE)).toBe(false);
   });
 
-  it('are not listed in the menu of a parameter of the pill', () => {
+  it('are listed in the menu of a parameter of the pill, and cannot be chosen, with the reason', () => {
     const from = FUNCTION_DEFINITIONS.initials.parameters[0];
-    const listed = parameterMenuGroups(
-      enIntl,
-      source,
-      from,
-      undefined,
-      'node',
-      readsPill(A, FUNCTIONS, LABEL_OWNER, CODEBOOK),
-    ).flatMap((group) => group.options.map((option) => option.value));
-    expect(listed).toContain(NAME_VALUE);
-    expect(listed).toContain(TITLE_VALUE);
-    expect(listed).not.toContain(LABEL_VALUE);
-    expect(listed).not.toContain(NICKNAME_VALUE);
+    const listed = new Map(
+      parameterMenuGroups(enIntl, source, from, undefined, {
+        role: 'node',
+        refuses: readsPill(A, FUNCTIONS, LABEL_OWNER, CODEBOOK),
+      }).flatMap((group) =>
+        group.options.map((option) => [option.value, option.unavailableReason]),
+      ),
+    );
+    expect(listed.has(NAME_VALUE)).toBe(true);
+    expect(listed.get(NAME_VALUE)).toBeUndefined();
+    expect(listed.has(TITLE_VALUE)).toBe(true);
+    expect(listed.get(TITLE_VALUE)).toBeUndefined();
+    expect(listed.get(NICKNAME_VALUE)).toBe(
+      'This dynamic attribute cannot be used here, because its own value depends on the value that you are editing.',
+    );
+    // A Label is wording, never a value.
+    expect(listed.has(LABEL_VALUE)).toBe(false);
   });
 });
 
@@ -212,10 +217,39 @@ function Parameters({
   );
 }
 
+/** The box in which a date is typed: a date input has no role. */
+const dateBox = (): HTMLInputElement => {
+  const box = screen
+    .getAllByLabelText(/^Date/)
+    .find((each) => each instanceof HTMLInputElement);
+  if (!(box instanceof HTMLInputElement)) throw new Error('No date box');
+  return box;
+};
+
 /** The first use of the last data given to `onChange`. */
 const lastUse = (onChange: ReturnType<typeof vi.fn>) => {
   const data = onChange.mock.lastCall?.[0] as FunctionPillData | undefined;
   return data === undefined ? undefined : Object.values(data.uses)[0];
+};
+
+/** Opens the list of values of the parameter `label`. */
+const openValues = async (
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) => {
+  const name = new RegExp(`^${label}`, 'u');
+  await user.click(screen.getByRole('combobox', { name }));
+  return within(await screen.findByRole('listbox', { name }));
+};
+
+/** Chooses the value `name` for the parameter `label`. */
+const chooseValue = async (
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  name: RegExp,
+) => {
+  const values = await openValues(user, label);
+  await user.click(values.getByRole('option', { name }));
 };
 
 describe('the parameters of a function', () => {
@@ -255,7 +289,7 @@ describe('the parameters of a function', () => {
       screen.getByRole('textbox', { name: /Text to look for/ }),
       '^na[[',
     );
-    await user.click(screen.getByRole('radio', { name: 'Regular expression' }));
+    await chooseValue(user, 'Text to look for', /^Regular expression/);
     expect(lastUse(onChange)?.parameters.search).toEqual({ pattern: '^na[' });
     expect(
       screen.getByText('This regular expression is not valid.'),
@@ -273,7 +307,7 @@ describe('the parameters of a function', () => {
     ).toBeVisible();
   });
 
-  it('choose an attribute from the menu of values of its type, and remove it again', async () => {
+  it('choose an attribute from the list of values of its type, and another in its place', async () => {
     const onChange = vi.fn();
     const onFieldBlur = vi.fn();
     const user = userEvent.setup();
@@ -285,16 +319,15 @@ describe('the parameters of a function', () => {
       />,
     );
     expect(screen.getByText('Choose a value.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Choose a value' }));
-    const menu = await screen.findByRole('listbox', { name: 'Choose a value' });
-    await user.click(within(menu).getByRole('option', { name: /Name/ }));
+    await chooseValue(user, 'Text', /^Name/);
     expect(lastUse(onChange)?.parameters.from).toEqual({ value: NAME_VALUE });
     // A choice is one step of the text's history.
     expect(onFieldBlur).toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
-    expect(lastUse(onChange)?.parameters.from).toBeUndefined();
-    expect(screen.getByText('Choose a value.')).toBeVisible();
+    expect(screen.queryByText('Choose a value.')).toBeNull();
+
+    await chooseValue(user, 'Text', /^Title/);
+    expect(lastUse(onChange)?.parameters.from).toEqual({ value: TITLE_VALUE });
   });
 
   it('have a field for each value of a list, one more with each “Add a value”, and never fewer than the function needs', async () => {
@@ -330,12 +363,7 @@ describe('the parameters of a function', () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     render(<Parameters kind="add" onChange={onChange} />);
-    const [, second] = screen.getAllByRole('button', { name: 'Use a value' });
-    await user.click(second!);
-    const menu = await screen.findByRole('listbox', { name: 'Choose a value' });
-    await user.click(
-      within(menu).getByRole('option', { name: /^Years since/ }),
-    );
+    await chooseValue(user, 'Value 2', /^Years since/);
 
     const data = onChange.mock.lastCall?.[0] as FunctionPillData;
     const uses = Object.entries(data.uses);
@@ -352,7 +380,7 @@ describe('the parameters of a function', () => {
     const user = userEvent.setup();
     render(<Parameters kind="yearsSince" onChange={onChange} />);
     expect(screen.getByText('Enter a date or choose a value.')).toBeVisible();
-    fireEvent.change(screen.getByLabelText(/^Date/), {
+    fireEvent.change(dateBox(), {
       target: { value: '1990-12-31' },
     });
     expect(lastUse(onChange)?.parameters.date).toEqual({ date: '1990-12-31' });
@@ -360,26 +388,19 @@ describe('the parameters of a function', () => {
       expect(screen.queryByText('Enter a date or choose a value.')).toBeNull(),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Use a value' }));
-    const menu = await screen.findByRole('listbox', { name: 'Choose a value' });
+    const values = await openValues(user, 'Date');
     expect(
-      within(menu).getByRole('option', { name: /^Today’s date/ }),
+      values.getByRole('option', { name: /^Today’s date/ }),
     ).toBeInTheDocument();
   });
 
   it('refuse an encrypted attribute for the text to look for, also through a function nested in it', async () => {
     const user = userEvent.setup();
-    const chooseFrom = async (button: string) => {
-      await user.click(screen.getByRole('button', { name: button }));
-      return within(
-        await screen.findByRole('listbox', { name: 'Choose a value' }),
-      );
-    };
     // Initials on its own can show the first letters of an encrypted answer.
     const { unmount } = render(
       <Parameters kind="initials" from={ENCRYPTED_NAME_SOURCE} />,
     );
-    const initials = await chooseFrom('Choose a value');
+    const initials = await openValues(user, 'Text');
     expect(initials.getByRole('option', { name: /^Name/ })).not.toHaveAttribute(
       'aria-disabled',
       'true',
@@ -387,13 +408,13 @@ describe('the parameters of a function', () => {
     unmount();
 
     render(<Parameters kind="findAttribute" from={ENCRYPTED_NAME_SOURCE} />);
-    const search = await chooseFrom('Use a value');
+    const search = await openValues(user, 'Text to look for');
     expect(search.getByRole('option', { name: /^Name/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
     await user.click(search.getByRole('option', { name: /^Initials/ }));
-    const nested = await chooseFrom('Choose a value');
+    const nested = await openValues(user, 'Text(?! to look for)');
     expect(nested.getByRole('option', { name: /^Name/ })).toHaveAttribute(
       'aria-disabled',
       'true',

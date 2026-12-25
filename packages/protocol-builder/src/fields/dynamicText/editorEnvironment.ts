@@ -30,16 +30,17 @@ type EditorConditions = Readonly<{
 /**
  * Who a text belongs to, which decides where the conditions and the uses of
  * functions that it declares are kept: a stage's (`stage.conditions`,
- * `stage.functions`), or a codebook entity type's, for a node type's Label
- * and the dynamic attributes of a node type, an edge type or the
- * participant. A codebook owner's text reads only its own entity.
+ * `stage.functions`), or a codebook owner's, for a node type's Label and the
+ * dynamic attributes of a node type, an edge type, the participant or the
+ * interview. What a codebook owner declares reads only its own entity and the
+ * interview.
  */
 export type TextOwner =
   | Readonly<{ kind: 'stage' }>
   | Readonly<{
       kind: 'codebook';
-      entity: 'node' | 'edge' | 'ego';
-      /** The node or edge type; absent for the participant. */
+      entity: 'node' | 'edge' | 'ego' | 'interview';
+      /** The node or edge type; absent for the participant and the interview. */
       type?: string;
     }>;
 

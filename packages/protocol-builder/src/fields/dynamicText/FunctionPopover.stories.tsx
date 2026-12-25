@@ -237,17 +237,25 @@ export const FindAttribute: Story = {
       ),
     );
 
-    // "Use a value" is drawn as a button, with a fill of its own, and starts
-    // where the fields above it start.
-    const useValue = popover.getByRole('button', { name: 'Use a value' });
-    await expect(getComputedStyle(useValue).backgroundColor).not.toBe(
-      'rgba(0, 0, 0, 0)',
-    );
-    await expect(useValue.getBoundingClientRect().left).toBeCloseTo(
+    // The list of values starts where the label above it starts.
+    const values = popover.getByRole('combobox', { name: /^Text to look for/ });
+    await expect(values.getBoundingClientRect().left).toBeCloseTo(
       popover
         .getByText('Text to look for', { exact: true })
         .getBoundingClientRect().left,
       0,
+    );
+    // Choosing from it leaves the popover open.
+    await userEvent.click(values);
+    await userEvent.click(
+      within(
+        await body.findByRole('listbox', { name: 'Text to look for' }),
+      ).getByRole('option', { name: /^Regular expression/ }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('functions')).toHaveTextContent(
+        '"search":{"pattern":"first"}',
+      ),
     );
 
     await userEvent.click(

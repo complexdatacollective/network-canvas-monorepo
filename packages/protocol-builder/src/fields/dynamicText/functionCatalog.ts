@@ -112,17 +112,18 @@ const functionDescriptionMessages = defineMessages({
       'Explains the function Number of nodes above its parameters, and under its name in lists of attributes and functions.',
   },
   firstLetters: {
-    id: 'protocolBuilder.functions.firstLettersDescription',
-    defaultMessage: 'Shows the first letters of the answer to an attribute.',
+    id: 'protocolBuilder.functions.firstLettersOfText',
+    defaultMessage:
+      'The first letters of some text, such as the answer to an attribute.',
     description:
-      'Explains the function First letters above its parameters, and under its name in lists of attributes and functions.',
+      'Explains the function First letters above its parameters, and under its name in lists of attributes and functions. The text can be the answer to an attribute, or the value of a dynamic attribute or of another function.',
   },
   initials: {
-    id: 'protocolBuilder.functions.initialsDescription',
+    id: 'protocolBuilder.functions.initialsOfText',
     defaultMessage:
-      'Shows the first letter of each word of the answer to an attribute. Words are separated by spaces.',
+      'The first letter of each word of some text, such as the answer to an attribute. Words are separated by spaces.',
     description:
-      'Explains the function Initials above its parameters, and under its name in lists of attributes and functions. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character.',
+      'Explains the function Initials above its parameters, and under its name in lists of attributes and functions. The text can be the answer to an attribute, or the value of a dynamic attribute or of another function. A word is any part of the text between spaces, so a name written without spaces, as Chinese and Japanese names usually are, gives only its first character.',
   },
   add: {
     id: 'protocolBuilder.functions.addDescription',

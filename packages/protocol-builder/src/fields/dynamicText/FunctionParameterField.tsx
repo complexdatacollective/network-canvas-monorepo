@@ -1,59 +1,46 @@
-import { ArrowRight, Plus } from 'lucide-react';
-import { type ReactNode, useContext, useId, useRef, useState } from 'react';
+import { ArrowRight, Plus, X } from 'lucide-react';
+import { type ReactNode, useId, useRef } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
-import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
-import DatePickerField from '@codaco/fresco-ui/form/fields/DatePicker';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
-import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   findAttributeCandidates,
   type FunctionKind,
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
-import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
+import { ValuePicker } from '../../codebook/dynamicAttributes/ValuePicker.tsx';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
-import { useHasProtocolBuilderHost } from '../../state/context.ts';
-import { nodeTypeColor } from '../attributeGroups.ts';
-import EntityTypePickerField from '../EntityTypePickerField.tsx';
 import { VariablePill } from '../VariablePill.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
-import { valueDescription } from './entityGroups.ts';
 import {
   firstLettersOf,
+  functionDescription,
   functionName,
   functionParameterMessages,
   functionParameters,
-  functionDescription,
   initialsOf,
 } from './functionCatalog.ts';
 import {
-  FunctionParameterMenu,
-  literalMessages,
-} from './FunctionParameterMenu.tsx';
-import {
-  chosenInSlot,
-  clearedSlot,
   type FunctionPillData,
   type FunctionUseDraft,
   isWithinControl,
+  nestedIdOf,
   parameterProblemOf,
   parameterProblemText,
   parameterValueOf,
   parameterValuesOf,
-  type SlotChoice,
   slotKeyOf,
-  slotShapeOf,
   subjectRoleOf,
-  typedIntoSlot,
+  type ValueDraft,
+  valueInSlot,
   withAddedValue,
   withoutValueAt,
+  withValueInSlot,
 } from './functionPill.ts';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 
@@ -91,30 +78,6 @@ const messages = defineMessages({
     description:
       'Note under the parameters of a function, in a protocol with more than one language: a change to a parameter in one language changes it in every language.',
   },
-  kindLabel: {
-    id: 'protocolBuilder.functions.searchKind',
-    defaultMessage: 'Look for',
-    description:
-      'Label of the choice between Text and Regular expression for the parameter of the function Find attribute: how the text that it looks for is read.',
-  },
-  anyValue: {
-    id: 'protocolBuilder.functions.useValue',
-    defaultMessage: 'Use a value',
-    description:
-      'Button beside a parameter of a function that the researcher can type, such as the text that Find attribute looks for. It opens a list of values of the right type, such as an attribute that contains text, whose answer is used instead.',
-  },
-  chooseValue: {
-    id: 'protocolBuilder.functions.chooseValue',
-    defaultMessage: 'Choose a value',
-    description:
-      'Button for a parameter of a function that can only be a value, such as the attribute whose first letters First letters takes. It opens a list of values of the right type.',
-  },
-  removeValue: {
-    id: 'protocolBuilder.functions.removeValue',
-    defaultMessage: 'Remove',
-    description:
-      'Button beside the value chosen for a parameter of a function, which takes the value out of the parameter.',
-  },
   listedValue: {
     id: 'protocolBuilder.functions.listedValue',
     defaultMessage: '{label} {number}',
@@ -126,18 +89,6 @@ const messages = defineMessages({
     defaultMessage: 'Add a value',
     description:
       'Button under the values of a function that takes several, such as the numbers that the function Add adds. It adds a field for one more value.',
-  },
-  deleteValue: {
-    id: 'protocolBuilder.functions.deleteValue',
-    defaultMessage: 'Delete value {number}',
-    description:
-      'Button beside one of the values of a function that takes several, such as the numbers that the function Add adds. It deletes the field and its value. number is the place of the value among the others, as in its label “Value 3”.',
-  },
-  nodeTypePlaceholder: {
-    id: 'protocolBuilder.functions.nodeTypePlaceholder',
-    defaultMessage: 'Choose a node type',
-    description:
-      'Shown in the node type control of the function Number of nodes before the researcher has chosen the node type whose nodes it counts.',
   },
   matchesNow: {
     id: 'protocolBuilder.functions.matchesNow',
@@ -247,16 +198,19 @@ export function FunctionParameters({
         </Paragraph>
       )}
       {rootId !== undefined && data !== undefined && use !== undefined && (
-        <UseParameters
-          rootId={rootId}
-          ofUse={rootId}
-          data={data}
-          onChange={onChange}
-          {...(onFieldBlur !== undefined && { onFieldBlur })}
-          {...(refuses !== undefined && { refuses })}
-          source={source}
-          readOnly={readOnly}
-        />
+        <div className="@container/value mb-4">
+          <UseParameters
+            rootId={rootId}
+            ofUse={rootId}
+            data={data}
+            onChange={onChange}
+            {...(onFieldBlur !== undefined && { onFieldBlur })}
+            {...(refuses !== undefined && { refuses })}
+            source={source}
+            showsProblems
+            readOnly={readOnly}
+          />
+        </div>
       )}
       {use !== undefined &&
         (use.function === 'firstLetters' || use.function === 'initials') && (
@@ -340,10 +294,29 @@ type UseParametersProps = Readonly<{
   onFieldBlur?: () => void;
   source: FunctionParameterSource;
   refuses?: (name: string) => boolean;
-  readOnly: boolean;
+  /**
+   * Whether each parameter that is not complete says what it needs: always in
+   * the popover of a pill, and in a form once saving it has been refused.
+   */
+  showsProblems?: boolean;
+  /**
+   * Makes a change that puts `after` in the place of `before`, at once or after
+   * asking: for a form, whose changes cannot be undone.
+   */
+  confirmChange?: (
+    before: ValueDraft,
+    after: ValueDraft,
+    change: () => void,
+  ) => void;
+  disabled?: boolean;
+  readOnly?: boolean;
 }>;
 
-/** A field for each parameter of the use `ofUse` of a pill. */
+/**
+ * A row for each parameter of the use `ofUse`, and beneath each the rows of the
+ * function that gives its value, to any depth. The rows need an ancestor that
+ * is the size container `value`, by which they have one column or two.
+ */
 function UseParameters(props: UseParametersProps) {
   const use = props.data.uses[props.ofUse];
   if (use === undefined) return null;
@@ -367,6 +340,19 @@ function UseParameters(props: UseParametersProps) {
   );
 }
 
+/** The rows of a function that gives a value, set in beneath that value. */
+export function NestedParameters(props: UseParametersProps) {
+  const use = props.data.uses[props.ofUse];
+  if (use === undefined || functionParameters(use.function).length === 0) {
+    return null;
+  }
+  return (
+    <div className="border-outline ms-4 mt-1.5 border-s-2 ps-5">
+      <UseParameters {...props} />
+    </div>
+  );
+}
+
 type ParameterProps = UseParametersProps &
   Readonly<{
     use: FunctionUseDraft;
@@ -374,7 +360,7 @@ type ParameterProps = UseParametersProps &
   }>;
 
 /**
- * The fields of a parameter that is a list of values (`repeated`): one for
+ * The rows of a parameter that is a list of values (`repeated`): one for
  * each value, numbered, and a button that adds one more. A value that the
  * function can do without has a button that deletes it.
  */
@@ -407,47 +393,40 @@ function RepeatedParameterFields(props: ParameterProps) {
           })}
         />
       ))}
-      {!props.readOnly && (
-        <Button
-          ref={addButton}
-          type="button"
-          className="not-last:mb-8"
-          icon={<Plus aria-hidden />}
-          onClick={() => {
-            onChange(withAddedValue(data, ofUse, parameter.key));
-            onFieldBlur?.();
-          }}
-        >
-          {intl.formatMessage(messages.addValue)}
-        </Button>
+      {props.readOnly !== true && (
+        <div className="py-1.5 @min-[30rem]/value:ms-39">
+          <Button
+            ref={addButton}
+            type="button"
+            size="sm"
+            icon={<Plus aria-hidden />}
+            disabled={props.disabled}
+            onClick={() => {
+              onChange(withAddedValue(data, ofUse, parameter.key));
+              onFieldBlur?.();
+            }}
+          >
+            {intl.formatMessage(messages.addValue)}
+          </Button>
+        </div>
       )}
     </>
   );
 }
 
 /**
- * One parameter's field, by the kinds that it accepts: a box for text, a
- * regular expression or a number (with a choice between text and a regular
- * expression where it takes both), or a date; a node type; and, where it can read a
- * value, a button that opens the menu of values of its type
- * (`FunctionParameterMenu`). A chosen value is drawn as its pill with
- * Remove, which goes back to typing. A function chosen as the value has its
- * own fields beneath it. For a parameter that is a list, it is the field of
- * the value at `index`, with its number in its label.
+ * One parameter, as the value of a dynamic attribute is chosen: its label, and
+ * the control that chooses its value (`ValuePicker`) in the column beside it,
+ * or under it where there is no room for two columns. A function chosen as the
+ * value has its own rows beneath it. For a parameter that is a list, it is the
+ * value at `index`, with its number in its label.
  */
 function FunctionParameterField({
-  rootId,
-  ofUse,
-  use,
-  parameter,
-  data,
-  onChange,
-  onFieldBlur,
-  source,
-  refuses,
-  readOnly,
   index,
   onDelete,
+  use,
+  parameter,
+  ...shared
 }: ParameterProps &
   Readonly<{
     /** The place of the value, for a parameter that is a list. */
@@ -457,15 +436,26 @@ function FunctionParameterField({
   }>) {
   const intl = useAppIntl();
   const id = useId();
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const hasHost = useHasProtocolBuilderHost();
-  const stageForm = useContext(StageEditorFormContext);
-  const kind: FunctionKind = use.function;
+  const {
+    rootId,
+    ofUse,
+    data,
+    onChange,
+    onFieldBlur,
+    source,
+    refuses,
+    showsProblems = false,
+    confirmChange,
+    disabled = false,
+    readOnly = false,
+  } = shared;
   const slotKey = slotKeyOf(ofUse, parameter.key, index);
-  const value = parameterValuesOf(use, parameter)[index ?? 0];
-  const shape = slotShapeOf(parameter, value, data);
-  const parameterMessages = functionParameterMessages(kind, parameter.key);
+  const draft = valueInSlot(data, slotKey);
+  const nested = nestedIdOf(draft.value);
+  const parameterMessages = functionParameterMessages(
+    use.function,
+    parameter.key,
+  );
   const parameterLabel =
     parameterMessages === undefined
       ? parameter.label
@@ -477,252 +467,85 @@ function FunctionParameterField({
           label: parameterLabel,
           number: index + 1,
         });
-  const problem = parameterProblemOf(parameter, value);
-  const errors =
-    problem === undefined ? [] : [parameterProblemText(intl, problem)];
-  const nodeTypes = Object.keys(source.codebook?.node ?? {});
-  const choose = (choice: SlotChoice) => {
-    onChange(chosenInSlot(rootId, data, slotKey, choice, nodeTypes).data);
-    onFieldBlur?.();
-  };
-  const menu =
-    menuAnchor === null ? null : (
-      <FunctionParameterMenu
-        anchor={menuAnchor}
-        kind={kind}
-        parameter={parameter}
-        value={value}
-        role={subjectRoleOf(use, data)}
-        source={source}
-        {...(refuses !== undefined && { refuses })}
-        withinControl={isWithinControl(data, ofUse)}
-        onChoose={(choice) => {
-          setMenuAnchor(null);
-          choose(choice);
-          menuButton.current?.focus();
-        }}
-        onDismiss={() => {
-          setMenuAnchor(null);
-          menuButton.current?.focus();
-        }}
-      />
-    );
-  const valueButton = parameter.values !== undefined && !readOnly && (
-    <Button
-      ref={menuButton}
-      type="button"
-      aria-haspopup="listbox"
-      aria-expanded={menuAnchor !== null}
-      onClick={(event) => setMenuAnchor(event.currentTarget)}
-    >
-      {intl.formatMessage(
-        parameter.literals.length > 0
-          ? messages.anyValue
-          : messages.chooseValue,
-      )}
-    </Button>
-  );
-  const deleteButton = onDelete !== undefined && !readOnly && (
-    <Button type="button" onClick={onDelete}>
-      {intl.formatMessage(messages.deleteValue, { number: (index ?? 0) + 1 })}
-    </Button>
-  );
-
-  if (shape.kind === 'nodeType') {
-    const field = {
-      name: `${id}-nodeType`,
-      label,
-      value: shape.type,
-      readOnly,
-      errors,
-      showErrors: problem !== undefined,
-      onChange: (next: unknown) => {
-        if (typeof next === 'string' && next !== '') {
-          choose({ kind: 'nodeType', type: next });
-        }
-      },
-    };
-    // In a stage editor, the node type is chosen as every node type of the
-    // stage editor is; elsewhere, from a list of the codebook's types.
-    return hasHost && stageForm !== null ? (
-      <UnconnectedField
-        {...field}
-        component={EntityTypePickerField}
-        entityType="node"
-        // A function counts the nodes of a type that the protocol already
-        // has: there is nothing here to make a type for.
-        allowCodebookEditing={false}
-      />
-    ) : (
-      <UnconnectedField
-        {...field}
-        component={SelectField}
-        placeholder={intl.formatMessage(messages.nodeTypePlaceholder)}
-        options={Object.entries(source.codebook?.node ?? {}).map(
-          ([type, definition]) => {
-            const color = nodeTypeColor(source.codebook, type);
-            return {
-              value: type,
-              label:
-                typeof definition.name === 'string' ? definition.name : type,
-              ...(color !== undefined && { color }),
-            };
-          },
-        )}
-      />
-    );
-  }
-
-  if (shape.kind === 'literal') {
-    const both =
-      parameter.literals.includes('text') &&
-      parameter.literals.includes('pattern');
-    const typedField = {
-      name: `${id}-value`,
-      label,
-      readOnly,
-      errors,
-      showErrors: problem !== undefined,
-      onChange: (next: string | undefined) =>
-        onChange(typedIntoSlot(rootId, data, slotKey, next ?? '')),
-    };
-    return (
-      <div onBlur={onFieldBlur} className="not-last:mb-8">
-        {both && (
-          <UnconnectedField
-            name={`${id}-kind`}
-            label={intl.formatMessage(messages.kindLabel)}
-            component={RadioGroupField}
-            orientation="horizontal"
-            readOnly={readOnly}
-            value={shape.literal}
-            options={[
-              {
-                value: 'text',
-                label: intl.formatMessage(literalMessages.text),
-              },
-              {
-                value: 'pattern',
-                label: intl.formatMessage(literalMessages.pattern),
-              },
-            ]}
-            onChange={(next: unknown) => {
-              if (next === 'text' || next === 'pattern') {
-                choose({ kind: 'literal', literal: next });
-              }
-            }}
-          />
-        )}
-        {shape.literal === 'date' ? (
-          <UnconnectedField
-            {...typedField}
-            component={DatePickerField}
-            value={shape.text}
-          />
-        ) : (
-          <UnconnectedField
-            {...typedField}
-            component={InputField}
-            value={shape.text}
-            inputMode={
-              shape.literal !== 'number'
-                ? 'text'
-                : parameter.limits?.whole === true
-                  ? 'numeric'
-                  : 'decimal'
-            }
-          />
-        )}
-        {(valueButton !== false || deleteButton !== false) && (
-          // Spaced from what follows as a field is (`fieldSpacingVariants`).
-          <div className="flex flex-wrap items-start gap-2 not-last:mb-8">
-            {valueButton}
-            {deleteButton}
-          </div>
-        )}
-        {menu}
-        {kind === 'findAttribute' && (
-          <FindAttributePreview use={use} source={source} />
-        )}
-      </div>
-    );
-  }
-
-  // A value, a nested function, or nothing chosen yet.
+  const problem = showsProblems
+    ? parameterProblemOf(parameter, draft.value)
+    : undefined;
   const labelId = `${id}-label`;
-  const chosenName = shape.kind === 'nested' ? undefined : shape.name;
-  const nestedKind =
-    shape.kind === 'nested' ? data.uses[shape.id]?.function : undefined;
+  const problemId = `${id}-problem`;
+  const canDelete = onDelete !== undefined && !readOnly;
   return (
-    <div role="group" aria-labelledby={labelId} className="mb-6">
-      <Paragraph id={labelId} intent="smallText" margin="none">
-        {label}
-      </Paragraph>
-      <div className="mt-2 flex flex-wrap items-start gap-2">
-        {shape.kind === 'nested' ? (
-          <VariablePill
-            {...source.naming.pillFor(`function_${shape.id}`)}
-            name={functionName(intl, nestedKind ?? kind)}
-            kind="function"
-            size="sm"
-            description={
-              nestedKind === undefined
-                ? undefined
-                : functionDescription(intl, nestedKind)
-            }
-          />
-        ) : (
-          chosenName !== undefined && (
-            <VariablePill
-              {...source.naming.pillFor(chosenName)}
-              size="sm"
-              description={valueDescription(intl, source, chosenName)}
-            />
-          )
-        )}
-        {(shape.kind === 'nested' || chosenName !== undefined) && !readOnly ? (
-          <Button
-            type="button"
-            onClick={() => {
-              onChange(clearedSlot(rootId, data, slotKey));
-              onFieldBlur?.();
-            }}
-          >
-            {intl.formatMessage(messages.removeValue)}
-          </Button>
-        ) : (
-          valueButton
-        )}
-        {deleteButton}
-      </div>
-      {problem !== undefined && (
-        <Paragraph
-          intent="smallText"
-          margin="none"
-          className="text-destructive mt-1"
+    // Not a <fieldset>: Chromium stops drawing rows that are sized by a
+    // container query when one inside it changes.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/prefer-tag-over-role -- see above; the blur bubbles up from the controls inside
+    <div
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
+      role="group"
+      aria-labelledby={labelId}
+      className="min-w-0"
+      onBlur={onFieldBlur}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-1.5 @min-[30rem]/value:grid-cols-[9rem_minmax(0,1fr)_auto]">
+        <span
+          id={labelId}
+          className="col-span-2 text-sm font-semibold @min-[30rem]/value:col-span-1"
         >
-          {errors[0]}
-        </Paragraph>
-      )}
-      {menu}
-      {kind === 'findAttribute' && (
-        <FindAttributePreview use={use} source={source} />
-      )}
-      {shape.kind === 'nested' && (
-        // The nested function's own fields, set in from the parameter.
-        <div className="border-outline mt-3 border-s-2 ps-3">
-          <UseParameters
-            rootId={rootId}
-            ofUse={shape.id}
-            data={data}
-            onChange={onChange}
-            {...(onFieldBlur !== undefined && { onFieldBlur })}
-            {...(refuses !== undefined && { refuses })}
+          {label}
+        </span>
+        <div className={cx('min-w-0', !canDelete && 'col-span-2')}>
+          <ValuePicker
+            parameter={parameter}
+            draft={draft}
             source={source}
+            limits={{
+              role: subjectRoleOf(use, data),
+              refuses,
+              withinControl: isWithinControl(data, ofUse),
+            }}
+            invalid={problem !== undefined}
+            disabled={disabled}
             readOnly={readOnly}
+            aria-labelledby={labelId}
+            aria-describedby={problem === undefined ? undefined : problemId}
+            onChange={(next, how) => {
+              const change = () =>
+                onChange(withValueInSlot(rootId, data, slotKey, next));
+              if (how === 'typed') {
+                change();
+                return;
+              }
+              const choose = () => {
+                change();
+                onFieldBlur?.();
+              };
+              if (confirmChange === undefined) choose();
+              else confirmChange(draft, next, choose);
+            }}
           />
         </div>
+        {canDelete && (
+          <IconButton
+            icon={<X />}
+            size="sm"
+            variant="text"
+            // Read only by a screen reader, so English.
+            aria-label={`Delete value ${(index ?? 0) + 1}`}
+            disabled={disabled}
+            onClick={onDelete}
+          />
+        )}
+        {problem !== undefined && (
+          <p
+            id={problemId}
+            className="text-destructive-ink col-span-2 text-sm @min-[30rem]/value:col-start-2"
+          >
+            {parameterProblemText(intl, problem)}
+          </p>
+        )}
+      </div>
+      {use.function === 'findAttribute' && (
+        <FindAttributePreview use={use} source={source} />
       )}
+      {nested !== undefined && <NestedParameters {...shared} ofUse={nested} />}
     </div>
   );
 }

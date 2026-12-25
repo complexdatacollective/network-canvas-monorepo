@@ -116,6 +116,13 @@ const messages = defineMessages({
     description:
       'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a dynamic attribute that reads one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads.',
   },
+  readsEdited: {
+    id: 'protocolBuilder.entityGroups.readsEdited',
+    defaultMessage:
+      'This dynamic attribute cannot be used here, because its own value depends on the value that you are editing.',
+    description:
+      'Shown under an entry that cannot be chosen in the list of values for a dynamic attribute or for a parameter of a function. The entry is a dynamic attribute that uses what is being edited, directly or through another one, so choosing it would make a value depend on itself.',
+  },
   placesByDragging: {
     id: 'protocolBuilder.entityGroups.placesByDragging',
     defaultMessage: 'Available when Placing nodes is set to Tap to place',
@@ -210,18 +217,6 @@ const choiceDescription = (
   return choice.description;
 };
 
-/** `choiceDescription`, for the value that `name` names in text. */
-export const valueDescription = (
-  intl: IntlShape,
-  source: FunctionParameterSource,
-  name: string,
-): string | undefined => {
-  const choice = source.choices.find((each) => each.name === name);
-  return choice === undefined
-    ? undefined
-    : choiceDescription(intl, source, choice);
-};
-
 const optionOf = (
   intl: IntlShape,
   source: FunctionParameterSource,
@@ -280,6 +275,23 @@ const entityFunctions = (
   });
 
 /**
+ * The functions that are about no entity, and, where the interview has a Text
+ * dynamic attribute that they can read, First letters and Initials.
+ */
+const interviewFunctions = (source: FunctionParameterSource): FunctionKind[] =>
+  source.choices.some(
+    (choice) =>
+      choice.kind === 'dynamicAttribute' &&
+      choice.role === undefined &&
+      choice.variableType === 'text',
+  )
+    ? [
+        ...ENTITY_FUNCTIONS.filter((kind) => functionReading(kind) === 'value'),
+        ...CONTEXT_FREE_FUNCTIONS,
+      ]
+    : [...CONTEXT_FREE_FUNCTIONS];
+
+/**
  * Whether a rule at `site` could compare the result of the function `kind`,
  * read on the entity `role` or on none: a filter of nodes and edges compares
  * only one that reads the node or the edge (`RULE_SITES`), so never one about the
@@ -316,8 +328,8 @@ export type ParameterAccepts = Readonly<{
    */
   refusesEncrypted: boolean;
   /**
-   * A value that is not listed: one that reads the pill being edited, which
-   * would make the function read itself.
+   * A value that is listed but cannot be chosen: one that reads what is being
+   * edited, which would then read itself.
    */
   refuses?: (name: string) => boolean;
 }>;
@@ -403,15 +415,19 @@ export const entityGroups = (
         kinds.includes(choice.kind) &&
         (accepts === undefined ||
           (choice.kind !== 'label' &&
-            valueTypeFits(choice.variableType, accepts.type) &&
-            accepts.refuses?.(choice.name) !== true)),
+            valueTypeFits(choice.variableType, accepts.type))),
     );
-  // For a control parameter, why a value cannot decide what a function
-  // reads: it is, or reads, an encrypted attribute.
-  const refusedOf = (choice: DynamicValueChoice): string | undefined =>
-    accepts?.refusesEncrypted === true && readsEncrypted(source, choice)
+  // Why a value cannot be chosen for a parameter: it reads what is being
+  // edited, or, for one that decides what a function reads, it is or reads an
+  // encrypted attribute.
+  const refusedOf = (choice: DynamicValueChoice): string | undefined => {
+    if (accepts?.refuses?.(choice.name) === true) {
+      return intl.formatMessage(messages.readsEdited);
+    }
+    return accepts?.refusesEncrypted === true && readsEncrypted(source, choice)
       ? intl.formatMessage(messages.encryptedControl)
       : undefined;
+  };
   const optionFor = (choice: DynamicValueChoice) =>
     optionOf(intl, source, choice, refusedOf(choice));
   const offersFunction = (kind: FunctionKind) =>
@@ -571,13 +587,15 @@ export const entityGroups = (
   const hasNodeTypes = Object.keys(source.codebook?.node ?? {}).length > 0;
   const contextFree = ownEntityOnly
     ? []
-    : CONTEXT_FREE_FUNCTIONS.filter(
-        (kind) =>
-          offersFunction(kind) &&
-          canBeCompared(site, kind, undefined) &&
-          offersFunctions &&
-          (kind !== 'numberOfNodes' || hasNodeTypes),
-      ).map((kind) => functionOption(intl, kind, undefined));
+    : interviewFunctions(source)
+        .filter(
+          (kind) =>
+            offersFunction(kind) &&
+            canBeCompared(site, kind, undefined) &&
+            offersFunctions &&
+            (kind !== 'numberOfNodes' || hasNodeTypes),
+        )
+        .map((kind) => functionOption(intl, kind, undefined));
   return [
     ...(contextual.length > 0
       ? [

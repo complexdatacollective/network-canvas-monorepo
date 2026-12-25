@@ -90,26 +90,59 @@ const MENU_LABEL = 'Choose a value';
 const SEARCH_LABEL = 'Find a value';
 
 // The rows that are not values: a literal kind, or a node type.
-const LITERAL_ROW = 'literal:';
+export const LITERAL_ROW = 'literal:';
 const NODE_TYPE_ROW = 'nodeType:';
+
+/** What narrows the values that a parameter can take. */
+export type ParameterLimits = Readonly<{
+  /** The entity that the function is about, for a subject parameter. */
+  role?: DynamicValueRole | undefined;
+  /**
+   * A value that cannot be chosen: one that reads what is being edited
+   * (`readsPill`).
+   */
+  refuses?: ((name: string) => boolean) | undefined;
+  /** Whether the function is nested in a control parameter (`isWithinControl`). */
+  withinControl?: boolean;
+}>;
+
+/**
+ * The values and functions that `parameter` can read, in the Attribute menu's
+ * groups (`entityGroups` with `accepts`). An encrypted value cannot be chosen
+ * for a parameter that determines which answer a function reads, nor for one
+ * of a function nested in such a parameter (`withinControl`).
+ */
+export const parameterValueGroups = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+  parameter: FunctionParameterDefinition,
+  { role, refuses, withinControl = false }: ParameterLimits,
+): VariablePickerGroup[] =>
+  parameter.values === undefined
+    ? []
+    : entityGroups(intl, source, {
+        values: true,
+        functions: true,
+        accepts: {
+          type: parameter.values,
+          ...(parameter.effect === 'subject' && role !== undefined && { role }),
+          refusesEncrypted: withinControl || parameter.effect === 'control',
+          ...(refuses !== undefined && { refuses }),
+        },
+      });
 
 /**
  * The groups of a parameter's menu: how it is typed (where it can be typed
  * in more than one way, or it has a value now), then the node types (for
- * Number of nodes), then the values and functions of its type, in the
- * Attribute menu's groups (`entityGroups` with `accepts`). An encrypted value
- * cannot be chosen for a parameter that determines which answer a function
- * reads, nor for one of a function nested in such a parameter
- * (`withinControl`).
+ * Number of nodes), then the values and functions of its type
+ * (`parameterValueGroups`).
  */
 export const parameterMenuGroups = (
   intl: IntlShape,
   source: FunctionParameterSource,
   parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
-  role: DynamicValueRole | undefined,
-  refuses?: (name: string) => boolean,
-  withinControl = false,
+  limits: ParameterLimits,
 ): VariablePickerGroup[] => {
   if (parameter.literals.includes('nodeType')) {
     const types = Object.entries(source.codebook?.node ?? {});
@@ -140,25 +173,11 @@ export const parameterMenuGroups = (
           },
         ]
       : [];
-  const values =
-    parameter.values === undefined
-      ? []
-      : entityGroups(intl, source, {
-          values: true,
-          functions: true,
-          accepts: {
-            type: parameter.values,
-            ...(parameter.effect === 'subject' &&
-              role !== undefined && { role }),
-            refusesEncrypted: withinControl || parameter.effect === 'control',
-            ...(refuses !== undefined && { refuses }),
-          },
-        });
-  return [...kinds, ...values];
+  return [...kinds, ...parameterValueGroups(intl, source, parameter, limits)];
 };
 
 /** What a row of a parameter's menu chooses (`parameterMenuGroups`). */
-const choiceOfRow = (row: string): SlotChoice | undefined => {
+export const choiceOfRow = (row: string): SlotChoice | undefined => {
   if (row.startsWith(LITERAL_ROW)) {
     const literal = LITERAL_KINDS.find(
       (kind) => kind === row.slice(LITERAL_ROW.length),
@@ -213,28 +232,19 @@ export function FunctionParameterMenu({
   kind: FunctionKind;
   parameter: FunctionParameterDefinition;
   value: FunctionParameterDraft | undefined;
-  /** The entity that the function is about, for a subject parameter. */
-  role: DynamicValueRole | undefined;
   source: FunctionParameterSource;
   /** What was typed in the slot to open the menu, which it searches for. */
   initialQuery?: string;
-  /** A value that is not listed: one that reads the pill being edited. */
-  refuses?: (name: string) => boolean;
-  /** Whether the function is nested in a control parameter (`isWithinControl`). */
-  withinControl?: boolean;
   onChoose: (choice: SlotChoice) => void;
   onDismiss: () => void;
-}>) {
+}> &
+  ParameterLimits) {
   const intl = useAppIntl();
-  const groups = parameterMenuGroups(
-    intl,
-    source,
-    parameter,
-    value,
+  const groups = parameterMenuGroups(intl, source, parameter, value, {
     role,
     refuses,
     withinControl,
-  );
+  });
   return (
     <Popover
       open
