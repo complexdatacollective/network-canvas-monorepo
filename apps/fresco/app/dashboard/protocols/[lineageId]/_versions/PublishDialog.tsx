@@ -64,12 +64,18 @@ const messages = defineMessages({
     description:
       'Title of the dialog that publishes a protocol when another person has started to edit it, or when the person has stopped editing.',
   },
+  leaseLost: {
+    id: 'fresco.PublishDialog.leaseLost',
+    defaultMessage: 'Only the person who is editing the draft can publish it.',
+    description:
+      'Body of the dialog that publishes a protocol when the person who opened it is no longer the one who edits the draft, and has not tried to publish it.',
+  },
   notEditingDescription: {
     id: 'fresco.PublishDialog.notEditingDescription',
     defaultMessage:
       'Only the person who is editing the draft can publish it. The draft was not published.',
     description:
-      'Body of the dialog that publishes a protocol when the person who opened it is no longer the one who edits the draft.',
+      'Body of the dialog that publishes a protocol when the person who opened it is no longer the one who edits the draft, and tried to publish it.',
   },
   unchanged: {
     id: 'fresco.PublishDialog.unchanged',
@@ -498,10 +504,16 @@ export default function PublishDialog({
   const destination = useRef<Route | null>(null);
   // The answer to an earlier check can arrive after a later check has begun.
   const latestCheck = useRef(0);
+  // A publication was sent, and it is not known whether the version exists. The
+  // dialog keeps the request until it is, because only a repeat can tell.
+  const isUnanswered = useRef(false);
   const isEditing = lease.status === 'editing';
   const isLost =
-    (!isEditing && lease.status !== 'connecting') ||
-    notice?.kind === 'notEditing';
+    notice?.kind === 'notEditing' ||
+    (!isEditing &&
+      lease.status !== 'connecting' &&
+      !isPublishing &&
+      notice?.kind !== 'failed');
 
   const check = useCallback(async () => {
     latestCheck.current += 1;
@@ -518,7 +530,7 @@ export default function PublishDialog({
   }, [client, intl]);
 
   useEffect(() => {
-    if (open && isEditing) void check();
+    if (open && isEditing && !isUnanswered.current) void check();
   }, [open, isEditing, check]);
 
   useLeaveCheck({
@@ -553,13 +565,22 @@ export default function PublishDialog({
   const publish = async ({ review, requestId }: Reviewed) => {
     if (isPublishing) return;
     setIsPublishing(true);
-    const { data, error } = await client.publish
-      .confirm({ reviewedSequence: review.sequence, note, requestId })
-      .finally(() => setIsPublishing(false));
+    isUnanswered.current = true;
+    // A check that is not finished would replace the request.
+    latestCheck.current += 1;
+    const { data, error } = await client.publish.confirm({
+      reviewedSequence: review.sequence,
+      note,
+      requestId,
+    });
+    setIsPublishing(false);
     // Also after a failure, because the version may exist without an answer.
     router.refresh();
     if (error === null) {
+      isUnanswered.current = false;
       setNote('');
+      setState(LOADING);
+      setNotice(null);
       close();
       add({
         title: (
@@ -574,15 +595,17 @@ export default function PublishDialog({
       return;
     }
     if (error === 'draft-changed') {
+      isUnanswered.current = false;
       checkAgain();
       setNotice({ kind: 'changed' });
       return;
     }
-    setNotice(
-      error === 'not-editor'
-        ? { kind: 'notEditing' }
-        : { kind: 'failed', error },
-    );
+    if (error === 'not-editor') {
+      isUnanswered.current = false;
+      setNotice({ kind: 'notEditing' });
+      return;
+    }
+    setNotice({ kind: 'failed', error });
   };
 
   const view = isLost ? 'notEditing' : viewOf(state);
@@ -598,8 +621,10 @@ export default function PublishDialog({
       size={isWide ? 'editor' : 'readable'}
       title={intl.formatMessage(titles[view], { version })}
       onExitComplete={() => {
-        setState(LOADING);
-        setNotice(null);
+        if (!isUnanswered.current) {
+          setState(LOADING);
+          setNotice(null);
+        }
         const to = destination.current;
         destination.current = null;
         if (to !== null) void push(to);
@@ -644,7 +669,11 @@ export default function PublishDialog({
       )}
       {view === 'notEditing' && (
         <Paragraph>
-          {intl.formatMessage(messages.notEditingDescription)}
+          {intl.formatMessage(
+            notice?.kind === 'notEditing'
+              ? messages.notEditingDescription
+              : messages.leaseLost,
+          )}
         </Paragraph>
       )}
       {view === 'unchanged' && (

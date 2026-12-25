@@ -12,12 +12,6 @@ import { noAnswer } from './noAnswer';
 import type { FrescoPlace, Issue, PublishReview } from './viewModels';
 
 const messages = defineMessages({
-  unchanged: {
-    id: 'fresco.publisher.unchanged',
-    defaultMessage: 'The draft has no changes to publish.',
-    description:
-      'Reason why the draft of a protocol was not published: it is the same as the version that it started from.',
-  },
   missingFile: {
     id: 'fresco.publisher.missingFile',
     defaultMessage:
@@ -119,6 +113,10 @@ export function createPublisher({
     return { data: null, error: noAnswer(intl()) } as const;
   };
 
+  // The server recognises a repeated request whoever has the lease, so that a
+  // lost answer can be asked for after the lease is lost too.
+  let sent: Readonly<{ requestId: string; fence: bigint }> | null = null;
+
   return {
     review: async () => {
       try {
@@ -168,8 +166,10 @@ export function createPublisher({
       }
     },
     confirm: async ({ reviewedSequence, note, requestId }) => {
-      const lease = fence();
+      const lease =
+        fence() ?? (sent?.requestId === requestId ? sent.fence : null);
       if (lease === null) return { data: null, error: 'not-editor' };
+      sent = { requestId, fence: lease };
       try {
         const outcome = await publishProtocol({
           lineageId,
@@ -188,16 +188,12 @@ export function createPublisher({
             };
           case 'leaseLost':
             return { data: null, error: 'not-editor' };
-          // A review of the same draft shows both, so the draft is another one.
+          // The review would have shown the last three, so it is out of date.
           case 'invalid':
           case 'missingFiles':
+          case 'unchanged':
           case 'changed':
             return { data: null, error: 'draft-changed' };
-          case 'unchanged':
-            return {
-              data: null,
-              error: intl().formatMessage(messages.unchanged),
-            };
           case 'noDraft':
           case 'requestIdTaken':
           default:

@@ -9,8 +9,13 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
+import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
-import type { Issue, PublishReview } from '~/lib/protocol-editing/viewModels';
+import type {
+  Issue,
+  LeaseView,
+  PublishReview,
+} from '~/lib/protocol-editing/viewModels';
 
 import { ana } from '../../_shell/__tests__/summaries';
 import PublishDialog from '../PublishDialog';
@@ -68,6 +73,21 @@ const ready: Partial<PublishReview> = {
     { versionNumber: 2, inProgress: 2, completed: 18 },
   ],
 };
+
+type PublishOutcome = Awaited<
+  ReturnType<ProtocolEditingClient['publish']['confirm']>
+>;
+
+const following: LeaseView = {
+  status: 'following',
+  editor: ana,
+  tab: 'other-user',
+  openStageId: null,
+  savedAt: null,
+  canStartNow: false,
+  requested: false,
+};
+const editing: LeaseView = { status: 'editing', request: null };
 
 const Host = () => {
   const [open, setOpen] = useState(true);
@@ -199,6 +219,160 @@ describe('the dialog that publishes the draft', () => {
     expect(second).toEqual(first);
   });
 
+  describe('when the answer to a publication is lost', () => {
+    const lose = async () => {
+      const shown = open();
+      const review = vi.spyOn(shown.client.publish, 'review');
+      shown.confirm.mockResolvedValueOnce({ data: null, error: 'No answer.' });
+      fireEvent.click(await publishButton());
+      await screen.findByText(/No answer\./);
+      review.mockClear();
+      return { ...shown, review };
+    };
+    const expectUncertain = async () => {
+      expect(await publishButton()).toBeVisible();
+      expect(
+        screen.getByText('Fresco cannot confirm that the version is published'),
+      ).toBeVisible();
+      expect(screen.queryByText(/was not published/)).not.toBeInTheDocument();
+    };
+    const requests = (confirm: Awaited<ReturnType<typeof lose>>['confirm']) =>
+      confirm.mock.calls.map(([request]) => request);
+
+    it('can be asked for again after the lease is lost', async () => {
+      const { client, confirm } = await lose();
+      act(() => client.setLease(following));
+      await expectUncertain();
+
+      confirm.mockResolvedValueOnce({
+        data: { versionNumber: 4 },
+        error: null,
+      });
+      fireEvent.click(await publishButton());
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      const [first, second] = requests(confirm);
+      expect(second).toEqual(first);
+    });
+
+    it('says that nothing was published when the server says so', async () => {
+      const { client, confirm } = await lose();
+      act(() => client.setLease(following));
+      confirm.mockResolvedValueOnce({ data: null, error: 'not-editor' });
+      fireEvent.click(await publishButton());
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'You are no longer editing',
+        }),
+      ).toBeVisible();
+      expect(screen.getByText(/The draft was not published\./)).toBeVisible();
+    });
+
+    it('keeps the request when the lease comes back', async () => {
+      const { client, confirm, review } = await lose();
+      act(() => client.setLease(following));
+      act(() => client.setLease(editing));
+      await expectUncertain();
+      fireEvent.click(await publishButton());
+      await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+      const [first, second] = requests(confirm);
+      expect(second).toEqual(first);
+      expect(review).not.toHaveBeenCalled();
+    });
+
+    it('keeps the request when a check ends after it was sent', async () => {
+      const { client, confirm } = open();
+      await publishButton();
+      const { data } = await client.publish.review();
+      let finishCheck: () => void = () => undefined;
+      vi.spyOn(client.publish, 'review').mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishCheck = () => {
+              if (data) resolve({ data, error: null });
+            };
+          }),
+      );
+      act(() => client.setLease(following));
+      act(() => client.setLease(editing));
+      await waitFor(() => expect(client.publish.review).toHaveBeenCalled());
+      confirm.mockResolvedValueOnce({ data: null, error: 'No answer.' });
+      fireEvent.click(await publishButton());
+      await screen.findByText(/No answer\./);
+      await act(async () => {
+        finishCheck();
+        await Promise.resolve();
+      });
+      fireEvent.click(await publishButton());
+      await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+      const [first, second] = requests(confirm);
+      expect(second).toEqual(first);
+    });
+
+    it('keeps the request when the dialog is closed and opened again', async () => {
+      const { client, confirm } = await lose();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      act(() => client.setLease(following));
+      fireEvent.click(screen.getByRole('button', { name: 'Open again' }));
+      await expectUncertain();
+      fireEvent.click(await publishButton());
+      await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+      const [first, second] = requests(confirm);
+      expect(second).toEqual(first);
+    });
+  });
+
+  describe('when the lease is lost while the draft is published', () => {
+    const publishAndLose = async () => {
+      const { client, confirm } = open();
+      let answer: (outcome: PublishOutcome) => void = () => undefined;
+      confirm.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      fireEvent.click(await publishButton());
+      await screen.findByRole('button', { name: 'Publishing version 4…' });
+      act(() => client.setLease(following));
+      expect(
+        screen.getByRole('button', { name: 'Publishing version 4…' }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('dialog', { name: 'Publish version 4' }),
+      ).toBeVisible();
+      expect(screen.queryByText(/was not published/)).not.toBeInTheDocument();
+      return async (outcome: PublishOutcome) => {
+        await act(async () => {
+          answer(outcome);
+          await Promise.resolve();
+        });
+      };
+    };
+
+    it('waits for the answer, and closes when the version is published', async () => {
+      const answer = await publishAndLose();
+      await answer({ data: { versionNumber: 4 }, error: null });
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+    });
+
+    it('cannot confirm the version when the answer is lost too', async () => {
+      const answer = await publishAndLose();
+      await answer({ data: null, error: 'No answer.' });
+      expect(
+        screen.getByText('Fresco cannot confirm that the version is published'),
+      ).toBeVisible();
+      expect(await publishButton()).toBeVisible();
+      expect(screen.queryByText(/was not published/)).not.toBeInTheDocument();
+    });
+  });
+
   it('keeps the note and shows the new review when the draft has changed', async () => {
     const { client, confirm } = open();
     const review = vi.spyOn(client.publish, 'review');
@@ -256,23 +430,15 @@ describe('the dialog that publishes the draft', () => {
   it('says that the person is no longer editing when another person takes over', async () => {
     const { client } = open();
     await publishButton();
-    act(() =>
-      client.setLease({
-        status: 'following',
-        editor: ana,
-        tab: 'other-user',
-        openStageId: null,
-        savedAt: null,
-        canStartNow: false,
-        requested: false,
-      }),
-    );
+    act(() => client.setLease(following));
     expect(
       await screen.findByRole('dialog', { name: 'You are no longer editing' }),
     ).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Publish version 4' }),
     ).not.toBeInTheDocument();
+    // The person may have published it before the page was loaded again.
+    expect(screen.queryByText(/was not published/)).not.toBeInTheDocument();
   });
 
   it('says so too when only the server knows it', async () => {
@@ -282,6 +448,7 @@ describe('the dialog that publishes the draft', () => {
     expect(
       await screen.findByRole('dialog', { name: 'You are no longer editing' }),
     ).toBeVisible();
+    expect(screen.getByText(/The draft was not published\./)).toBeVisible();
   });
 
   it('does not review a draft with a change that is not saved', async () => {

@@ -12,10 +12,11 @@ vi.mock('~/actions/protocolVersions', () => ({
 }));
 
 const readVersion = vi.fn();
+const fence = vi.fn<() => bigint | null>();
 const publisher = createPublisher({
   lineageId: 'study',
   tabId: () => Promise.resolve('tab'),
-  fence: () => 1n,
+  fence,
   protocol: () => createEmptyProtocol({ name: 'Study' }),
   readVersion,
   intl: () => createAppIntl({ locale: 'en' }),
@@ -35,7 +36,10 @@ const review = {
   staying: [],
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  fence.mockReturnValue(1n);
+});
 
 describe('the data changes of a publication', () => {
   it('are nothing when the versions collect the same data', async () => {
@@ -104,5 +108,44 @@ describe('an answer to a publication that is lost', () => {
     const [first, second] = vi.mocked(publishProtocol).mock.calls;
     expect(second).toEqual(first);
     expect(first?.[0]).toMatchObject({ requestId: 'one', note: 'A note' });
+  });
+  it('is asked for again after the lease is lost', async () => {
+    vi.mocked(publishProtocol)
+      .mockRejectedValueOnce(new Error('No answer'))
+      .mockResolvedValueOnce({
+        status: 'repeated',
+        versionId: 'row-2',
+        versionNumber: 2,
+      });
+    const input = { reviewedSequence: 3, note: '', requestId: 'one' };
+    await publisher.confirm(input);
+    fence.mockReturnValue(null);
+
+    expect(await publisher.confirm(input)).toEqual({
+      data: { versionNumber: 2 },
+      error: null,
+    });
+    const [first, second] = vi.mocked(publishProtocol).mock.calls;
+    expect(second).toEqual(first);
+
+    // Another request needs a lease.
+    expect(await publisher.confirm({ ...input, requestId: 'two' })).toEqual({
+      data: null,
+      error: 'not-editor',
+    });
+    expect(publishProtocol).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a draft that is the same as a published version', () => {
+  it('is reviewed again', async () => {
+    vi.mocked(publishProtocol).mockResolvedValue({ status: 'unchanged' });
+    expect(
+      await publisher.confirm({
+        reviewedSequence: 3,
+        note: '',
+        requestId: 'three',
+      }),
+    ).toEqual({ data: null, error: 'draft-changed' });
   });
 });

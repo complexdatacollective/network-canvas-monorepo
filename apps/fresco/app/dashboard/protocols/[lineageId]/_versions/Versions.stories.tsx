@@ -164,6 +164,16 @@ const participants = [
   { id: 'p2', identifier: 'P-002', label: 'Second interview' },
 ];
 
+const following: LeaseView = {
+  status: 'following',
+  editor: ana,
+  tab: 'other-user',
+  openStageId: null,
+  savedAt: null,
+  canStartNow: false,
+  requested: false,
+};
+
 const Publish = () => {
   const [dialog, setDialog] = useProtocolDialog();
   return (
@@ -181,6 +191,8 @@ type ExampleProps = Readonly<{
   search: string;
   review: Partial<PublishReview>;
   lease?: LeaseView;
+  /** Loses the answer to a publication, and the lease with it. */
+  isAnswerLost?: boolean;
 }>;
 
 const Example = ({
@@ -190,15 +202,26 @@ const Example = ({
   search,
   review: reviewed,
   lease,
+  isAnswerLost = false,
 }: ExampleProps) => {
-  const [client] = useState(() =>
-    createFakeClient({
+  const [client] = useState(() => {
+    const fake = createFakeClient({
       protocol: draftProtocol,
       review: reviewed,
       published: { 'row-3': earlier, 'row-2': earlier, 'row-1': null },
       lease,
-    }),
-  );
+    });
+    if (!isAnswerLost) return fake;
+    const confirm: typeof fake.publish.confirm = () => {
+      fake.setLease(following);
+      return Promise.resolve({
+        data: null,
+        error:
+          'The server did not answer. Check your internet connection, then try again.',
+      });
+    };
+    return { ...fake, publish: { ...fake.publish, confirm } };
+  });
   return (
     <NuqsTestingAdapter searchParams={search} hasMemory>
       <LeaveGuardProvider>
@@ -429,19 +452,30 @@ export const NothingToPublish: Story = {
 export const NoLongerEditing: Story = {
   args: {
     search: '?dialog=publish',
-    lease: {
-      status: 'following',
-      editor: ana,
-      tab: 'other-user',
-      openStageId: null,
-      savedAt: null,
-      canStartNow: false,
-      requested: false,
-    },
+    lease: following,
   },
   play: async () => {
     await dialogNamed('You are no longer editing');
   },
+};
+
+export const PublicationNotConfirmed: Story = {
+  args: { search: '?dialog=publish', isAnswerLost: true },
+  play: async () => {
+    const dialog = await dialogNamed('Publish version 4');
+    const publish = { name: 'Publish version 4' };
+    await userEvent.click(await dialog.findByRole('button', publish));
+    const notice = await dialog.findByText(
+      'Fresco cannot confirm that the version is published',
+    );
+    await expect(notice).toBeInTheDocument();
+    await expect(dialog.getByRole('button', publish)).toBeEnabled();
+  },
+};
+
+export const PublicationNotConfirmedOnPhone: Story = {
+  ...PublicationNotConfirmed,
+  globals: { viewport: { value: 'phone' } },
 };
 
 export const Compare: Story = {
