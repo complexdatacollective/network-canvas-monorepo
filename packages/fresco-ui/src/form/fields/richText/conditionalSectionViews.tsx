@@ -170,10 +170,17 @@ export function ConditionalSectionView({
               if (!editable) return;
               const position = getPos();
               if (position === undefined) return;
+              // Another block can be there once the section has been moved,
+              // until this view goes.
+              const block = editor.state.doc.nodeAt(position);
+              if (
+                block?.type !== node.type ||
+                block.attrs.meta !== node.attrs.meta
+              ) {
+                return;
+              }
               if (takeBackInsertion(editor, position, { focus })) return;
               // Removed as an ordinary change, where the block was.
-              const block = editor.state.doc.nodeAt(position);
-              if (block === null) return;
               const tr = editor.state.tr.delete(
                 position,
                 position + block.nodeSize,

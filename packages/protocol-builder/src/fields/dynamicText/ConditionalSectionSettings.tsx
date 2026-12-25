@@ -115,7 +115,7 @@ export const useConditionalSectionSettings = (
 ): ConditionalSectionSettings => {
   const confirmDrop = useVersionDropConfirmation('content');
   const environment = useDynamicTextEnvironment();
-  const { locale, formFieldVariable } = environment;
+  const { locale, formFieldVariable, newSections } = environment;
   const state = conditionalSectionStateOf(meta, branches);
   return {
     state,
@@ -129,6 +129,7 @@ export const useConditionalSectionSettings = (
         changed.branches.map(({ key }) => key),
       );
       if (!(await confirmDrop(dropped))) return false;
+      newSections.replace(meta, changed.meta);
       // The text is changed first and the owner after it, as the field hands
       // the editor its own document back only while it writes the message.
       update(

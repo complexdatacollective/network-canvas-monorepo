@@ -1,5 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -39,7 +44,6 @@ import {
   LogicWordingOnly,
   logicWithoutRules,
 } from './LogicSettingsControls.tsx';
-import type { NewSectionPhase } from './newConditionalSections.ts';
 
 const messages = defineMessages({
   addNumberForms: {
@@ -93,27 +97,18 @@ function ConditionalSectionView({
   );
   const removeBlock = useConditionalSectionRemoval(remove, branchesWithContent);
   const root = useRef<HTMLDivElement>(null);
-  const [phase, setPhase] = useState<NewSectionPhase | null>(
+  const phase = useSyncExternalStore(
+    newSections.subscribe,
     () => newSections.of(meta)?.phase ?? null,
   );
   const choosing = phase === 'choosing';
-
-  // Its `meta` changes with what its cases depend on.
-  const knownAs = useRef(meta);
-  useLayoutEffect(() => {
-    const keyboardIn = newSections.of(knownAs.current)?.keyboardIn ?? null;
-    if (knownAs.current !== meta) newSections.end(knownAs.current);
-    knownAs.current = meta;
-    if (phase === null) newSections.end(meta);
-    else newSections.record(meta, { phase, keyboardIn });
-  }, [newSections, meta, phase]);
 
   // Part of putting the block in, for the stage's Undo, not a deletion.
   const join = useJoinStageStep();
   const withoutRules = logicWithoutRules(state, environment.conditions.values);
   useFinishStageStep(choosing || (phase === 'settings' && withoutRules));
-  useLeavingConditionalSection(phase !== null, () => {
-    setPhase(null);
+  useLeavingConditionalSection(meta, phase !== null, () => {
+    newSections.end(meta);
     if (choosing || (withoutRules && branchesWithContent().length === 0)) {
       // The keyboard stays where the researcher moved it.
       join(() => takeBack({ focus: false }));
@@ -135,14 +130,14 @@ function ConditionalSectionView({
   const shown = choosing ? 'choice' : open ? 'settings' : null;
   useEffect(() => {
     if (phase === null || shown === null || root.current === null) return;
-    if (newSections.of(knownAs.current)?.keyboardIn === shown) return;
-    newSections.record(knownAs.current, { phase, keyboardIn: shown });
+    if (newSections.of(meta)?.keyboardIn === shown) return;
+    newSections.record(meta, { keyboardIn: shown });
     const control = firstSettingsControlIn(root.current);
     control?.focus({ preventScroll: true });
     control
       ?.closest('[data-logic-settings]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [newSections, phase, shown]);
+  }, [newSections, meta, phase, shown]);
 
   const choose = async (kind: LogicKind) => {
     if (kind !== state.kind) {
@@ -153,7 +148,7 @@ function ConditionalSectionView({
       );
       if (!(await change(changed.state, changed.written))) return;
     }
-    setPhase('settings');
+    newSections.record(meta, { phase: 'settings' });
   };
   const apply: Parameters<typeof LogicKindRow>[0]['apply'] = (next, written) =>
     void change(next, written);
@@ -172,7 +167,7 @@ function ConditionalSectionView({
           place="start"
           name="Conditional section settings"
           onEscape={() => {
-            setPhase(null);
+            newSections.end(meta);
             join(() => takeBack());
           }}
         >

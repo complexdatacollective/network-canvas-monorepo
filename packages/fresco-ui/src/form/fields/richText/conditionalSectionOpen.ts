@@ -183,21 +183,33 @@ export function useConditionalSectionOpen(chrome: BlockChrome): boolean {
 }
 
 /**
+ * Whether the conditional section being worked in is the one with `meta`,
+ * wherever it is. A section keeps the object as it is moved.
+ */
+const isSectionWorkedIn = (editor: Editor, meta: unknown): boolean =>
+  !editor.isDestroyed &&
+  attentionOf(editor).engaged() &&
+  branchedSectionAt(editor.state)?.node.attrs.meta === meta;
+
+/**
  * Calls `left` once as the researcher leaves the conditional section whose view this
- * is used in, while `watching`: when the selection goes out of it, when the
+ * is used in, and which has `meta`, while `watching`: when the selection goes out of it, when the
  * keyboard goes to something else on the page, or when a press lands outside
  * the field. For such a press it is called as its click begins, before what was
  * pressed acts on it (Undo, or the button that saves). It is never called
- * while the text is being changed or drawn, so it can change the text.
+ * while the text is being changed or drawn, so it can change the text. Moving
+ * the section does not leave it: the view that is drawn where it went watches
+ * it from then on.
  */
 export function useLeavingConditionalSection(
+  meta: unknown,
   watching: boolean,
   left: () => void,
 ) {
   const chrome = useContext(BlockChromeContext);
-  const latest = useRef(left);
+  const latest = useRef({ meta, left });
   useLayoutEffect(() => {
-    latest.current = left;
+    latest.current = { meta, left };
   });
   useEffect(() => {
     if (!watching || chrome === null || chrome.editor.isDestroyed) {
@@ -205,22 +217,25 @@ export function useLeavingConditionalSection(
     }
     const { editor } = chrome;
     const page = editor.view.dom.ownerDocument;
+    // By its place too, as its `meta` changes with what its cases depend on.
+    const isIn = () =>
+      isWorkedIn(chrome) || isSectionWorkedIn(editor, latest.current.meta);
     let isOver = false;
-    let wasIn = isWorkedIn(chrome);
+    let wasIn = isIn();
     const leave = () => {
       if (isOver) return;
       isOver = true;
-      latest.current();
+      latest.current.left();
     };
     const onWork = () => {
-      if (isWorkedIn(chrome)) {
+      if (isIn()) {
         wasIn = true;
         return;
       }
       // A press is heard of again once it has ended.
       if (!wasIn || attentionOf(editor).pressed()) return;
       queueMicrotask(() => {
-        if (!isWorkedIn(chrome)) leave();
+        if (!isIn()) leave();
       });
     };
     const onClick = ({ target }: MouseEvent) => {

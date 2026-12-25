@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createNewConditionalSections } from '../newConditionalSections.ts';
 
@@ -48,5 +48,43 @@ describe('createNewConditionalSections', () => {
 
     sections.end(left);
     expect(sections.of(left)).toBeUndefined();
+  });
+
+  it('knows a section by what its cases depended on before too, for Undo', () => {
+    const sections = createNewConditionalSections();
+    const chosen = { kind: 'number' };
+    const first = { kind: 'conditions' };
+    sections.begin(first);
+    sections.replace(first, chosen);
+    sections.record(first, { phase: 'settings' });
+    expect(sections.of(chosen)?.phase).toBe('settings');
+
+    sections.keepOnlyIn(documentWith(chosen));
+    sections.keepOnlyIn(documentWith(first));
+    expect(sections.of(first)?.phase).toBe('settings');
+
+    sections.end(first);
+    expect(sections.of(chosen)).toBeUndefined();
+  });
+
+  it('does not make a section new that is not', () => {
+    const sections = createNewConditionalSections();
+    const other = { kind: 'conditions' };
+    sections.record(other, { phase: 'settings' });
+    sections.replace(other, { kind: 'number' });
+    expect(sections.of(other)).toBeUndefined();
+  });
+
+  it('says each change', () => {
+    const sections = createNewConditionalSections();
+    const heard = vi.fn();
+    const meta = { kind: 'conditions' };
+    const stop = sections.subscribe(heard);
+    sections.begin(meta);
+    sections.end(meta);
+    expect(heard).toHaveBeenCalledTimes(2);
+    stop();
+    sections.begin(meta);
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 });

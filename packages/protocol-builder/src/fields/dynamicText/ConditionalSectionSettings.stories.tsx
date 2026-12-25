@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import {
   handleOfPointedSection,
   pickUpHandle,
@@ -19,7 +20,10 @@ import {
   pronounCases,
   valueOf,
 } from '../../testing/logicEditorStories.tsx';
-import { expectNotClipped } from '../../testing/logicStories.tsx';
+import {
+  expectNotClipped,
+  pressBesideDialog,
+} from '../../testing/logicStories.tsx';
 
 const ADULT_CONTENT = 'The next questions are about your friend.';
 const BY_RULES = [
@@ -346,6 +350,176 @@ export const ItsFirstRule: Story = {
   },
 };
 
+/** Opens the dialog that writes a rule, from the button called `opener`. */
+const openRuleDialog = async (canvasElement: HTMLElement, opener: string) => {
+  await userEvent.click(
+    await within(canvasElement).findByRole('button', { name: opener }),
+  );
+  return within(canvasElement.ownerDocument.body).findByRole('dialog', {
+    name: 'Construct a Rule',
+  });
+};
+
+/**
+ * Goes round the controls of the dialog twice, forwards and then backwards,
+ * and past the guards at its ends that keep the keyboard in it. The section,
+ * its settings and the dialog stay.
+ */
+const expectKeptRoundDialog = async (
+  canvasElement: HTMLElement,
+  dialog: HTMLElement,
+) => {
+  const { ownerDocument } = canvasElement;
+  const sections = sectionsIn(canvasElement).length;
+  for (const shift of [false, true]) {
+    const [start] = await waitFor(() => {
+      const { activeElement } = ownerDocument;
+      if (activeElement === null || !dialog.contains(activeElement)) {
+        throw new Error('The keyboard is not in the dialog');
+      }
+      return [activeElement];
+    });
+    let rounds = 0;
+    for (let presses = 0; rounds < 2 && presses < 80; presses += 1) {
+      await userEvent.tab({ shift });
+      await waitFor(() =>
+        expect(dialog.contains(ownerDocument.activeElement)).toBe(true),
+      );
+      if (ownerDocument.activeElement === start) rounds += 1;
+    }
+    await expect(rounds).toBe(2);
+  }
+  await expect(dialog).toBeInTheDocument();
+  await expect(sectionsIn(canvasElement)).toHaveLength(sections);
+  await expect(
+    within(canvasElement).getByRole('group', { ...SETTINGS, hidden: true }),
+  ).toBeInTheDocument();
+};
+
+/** The keyboard goes round the rule dialog, and the settings stay behind it. */
+export const TabbingRoundTheRuleDialog: Story = {
+  play: async ({ canvasElement }) => {
+    await select(canvasElement);
+    await expectKeptRoundDialog(
+      canvasElement,
+      await openRuleDialog(canvasElement, 'age is at least 18'),
+    );
+  },
+};
+
+/** The same for a section just put in, which has no rule yet. */
+export const TabbingRoundTheDialogOfItsFirstRule: Story = {
+  ...JustPutIn,
+  play: async (context) => {
+    await JustPutIn.play?.(context);
+    const { canvasElement } = context;
+    await userEvent.click(
+      within(canvasElement).getByRole('option', { name: /^Rules/ }),
+    );
+    await expectKeptRoundDialog(
+      canvasElement,
+      await openRuleDialog(canvasElement, 'Add a rule'),
+    );
+  },
+};
+
+/**
+ * A press on the page beside the rule dialog closes only the dialog: a
+ * section just put in is not taken back.
+ */
+export const PressBesideTheRuleDialog: Story = {
+  ...JustPutIn,
+  play: async (context) => {
+    await JustPutIn.play?.(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('option', { name: /^Rules/ }));
+    await openRuleDialog(canvasElement, 'Add a rule');
+    await pressBesideDialog(canvasElement.ownerDocument);
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await expect(sectionsIn(canvasElement)).toHaveLength(1);
+    await expect(settingsIn(canvasElement)).toBeVisible();
+  },
+};
+
+/** Tab in an open list goes to the next control of the settings. */
+export const TabInAnOpenList: Story = {
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const section = await select(canvasElement);
+    const kind = within(section).getByRole('combobox', {
+      name: /Cases depend on/,
+    });
+    kind.focus();
+    await userEvent.keyboard('{Enter}');
+    const list = await body.findByRole('listbox');
+    await waitFor(() =>
+      expect(list).toContainElement(
+        canvasElement.ownerDocument.activeElement as HTMLElement | null,
+      ),
+    );
+    // What Tab does in a browser, which the simulated key does not: the
+    // keyboard goes to the guard at the end of the list, which sends it on.
+    const guard = Array.from(
+      list
+        .closest('[data-base-ui-portal]')
+        ?.querySelectorAll<HTMLElement>('[data-base-ui-focus-guard]') ?? [],
+    ).at(-1);
+    if (guard === undefined) throw new Error('No guard after the list');
+    // Held on the guard first, as a browser lets the page draw itself between
+    // the two moves, and a script does not.
+    const { ownerDocument } = canvasElement;
+    const option = ownerDocument.activeElement;
+    const hold = (event: FocusEvent) => event.stopPropagation();
+    ownerDocument.addEventListener('focusin', hold, true);
+    guard.focus();
+    ownerDocument.removeEventListener('focusin', hold, true);
+    await expect(guard).toHaveFocus();
+    await awaitPassiveEffects();
+    await expect(settingsIn(canvasElement)).toBeInTheDocument();
+
+    if (!(option instanceof HTMLElement)) throw new Error('No option');
+    option.focus();
+    guard.focus();
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
+    await waitFor(() =>
+      expect(
+        within(section).getByRole('combobox', { name: 'When case 1 is shown' }),
+      ).toHaveFocus(),
+    );
+    await expect(settingsIn(canvasElement)).toBeVisible();
+  },
+};
+
+/**
+ * Each row of settings, and each control in it, says which case it is of to
+ * a screen reader.
+ */
+export const NamesOfItsCases: Story = {
+  play: async ({ canvasElement }) => {
+    const section = await select(canvasElement);
+    const addCase = within(section).getByRole('button', { name: 'Add case' });
+    await userEvent.click(addCase);
+    await userEvent.click(addCase);
+    const names = [
+      ['group', 'Case 1 settings'],
+      ['group', 'Case 2 settings'],
+      ['group', 'Case 3 settings'],
+      ['group', 'Case 4 settings'],
+      ['combobox', 'When case 1 is shown'],
+      ['combobox', 'When case 2 is shown'],
+      ['combobox', 'When case 3 is shown'],
+      ['button', 'Remove case 2'],
+      ['button', 'Remove case 3'],
+    ] as const;
+    for (const [role, name] of names) {
+      // Finds one, and fails where more than one has the name.
+      await within(section).findByRole(role, { name });
+    }
+  },
+};
+
 /**
  * A press on the toolbar, or on the handle of the section, does not leave the
  * section: one just put in, with no rule and nothing written in it yet, is
@@ -463,6 +637,9 @@ const expectMovedToTheEnd = (canvasElement: HTMLElement) =>
     expect(settingsIn(canvasElement)).toBeInTheDocument();
   });
 
+const moveDown = () =>
+  userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
+
 const leave = (canvasElement: HTMLElement) =>
   userEvent.click(within(canvasElement).getByText('Page content'));
 
@@ -479,7 +656,7 @@ export const MovedByTheKeyboardAndLeft: Story = {
     await waitFor(() =>
       expect(sectionsIn(canvasElement)[0]).toHaveAttribute('data-selected'),
     );
-    await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
+    await moveDown();
     await expectMovedToTheEnd(canvasElement);
     await expect(
       canvas.getByRole('textbox', { name: 'Page content' }),
@@ -502,6 +679,82 @@ export const MovedByItsHandleAndLeft: Story = {
     await leave(canvasElement);
     await waitFor(() => expect(sectionsIn(canvasElement)).toHaveLength(0));
     await expect(messageIn(canvasElement)).toBe(BETWEEN_LINES);
+  },
+};
+
+/**
+ * Gives the keyboard back to the text from the choice of a section just put
+ * in, which stays selected.
+ */
+const backToTheText = async (canvasElement: HTMLElement) => {
+  within(canvasElement).getByRole('textbox', { name: 'Page content' }).focus();
+  await waitFor(() =>
+    expect(
+      canvasElement.querySelector(
+        '[data-conditional-section-view][data-selected]',
+      ),
+    ).toBeInTheDocument(),
+  );
+};
+
+const expectChoiceShown = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const settings = settingsIn(canvasElement);
+    if (settings === null) throw new Error('No settings');
+    expect(within(settings).getAllByRole('option')).toHaveLength(3);
+  });
+
+/**
+ * Moved while what its cases depend on is still to be chosen, it still shows
+ * the choice, and is taken back as it is left.
+ */
+export const MovedWhileChoosingAndLeft: Story = {
+  args: { message: BETWEEN_LINES },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByText('Thank you for taking part.'),
+    );
+    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
+    await expectChoiceShown(canvasElement);
+    await backToTheText(canvasElement);
+    await moveDown();
+    await expectMovedToTheEnd(canvasElement);
+    await expectChoiceShown(canvasElement);
+    await leave(canvasElement);
+    await waitFor(() => expect(sectionsIn(canvasElement)).toHaveLength(0));
+    await expect(messageIn(canvasElement)).toBe(BETWEEN_LINES);
+  },
+};
+
+/**
+ * Moved into a case of the section below it while choosing, it is the one
+ * that is taken back as it is left: the other section, and what is in it,
+ * stay.
+ */
+export const MovedIntoASectionAndLeft: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByText(
+        'Thank you for telling us about the people in your life.',
+      ),
+    );
+    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
+    await expectChoiceShown(canvasElement);
+    await expect(sectionsIn(canvasElement)).toHaveLength(2);
+    await backToTheText(canvasElement);
+    await moveDown();
+    await waitFor(() => {
+      const [outer, inner] = sectionsIn(canvasElement);
+      if (inner === undefined) throw new Error('One section');
+      expect(outer).toContainElement(inner);
+      expect(inner).toContainElement(settingsIn(canvasElement));
+    });
+    await expectChoiceShown(canvasElement);
+    await expect(messageIn(canvasElement)).toContain(ADULT_CONTENT);
+    await leave(canvasElement);
+    await waitFor(() => expect(sectionsIn(canvasElement)).toHaveLength(1));
+    await expect(messageIn(canvasElement)).toBe(BY_RULES);
   },
 };
 
@@ -552,7 +805,7 @@ export const MovedWithARule: Story = {
       ),
     );
     await waitFor(() => expect(section).toHaveAttribute('data-selected'));
-    await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
+    await moveDown();
     await expectMovedToTheEnd(canvasElement);
     await leave(canvasElement);
     await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());
