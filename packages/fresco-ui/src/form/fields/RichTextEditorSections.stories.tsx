@@ -14,6 +14,7 @@ import { Popover, PopoverContent } from '../../Popover';
 import {
   blockChromeProblems,
   CHROME_BLOCK_SELECTOR,
+  handleOfPointedSection,
   settledAt,
   tabOfPointedBlock,
 } from '../../storybook-support/blockChrome';
@@ -35,6 +36,7 @@ import RichTextEditorField, {
   BlockShelf,
   BlockShelfRoot,
   BlockTab,
+  LogicBlockSettingsRow,
   type RichTextAssetBlockViewProps,
   type RichTextFieldBlocks,
   type RichTextFieldBlockViewProps,
@@ -43,6 +45,7 @@ import RichTextEditorField, {
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
   type RichTextLogicBranchLabelProps,
+  type RichTextLogicBranchSettingsProps,
 } from './RichTextEditor';
 
 /**
@@ -152,57 +155,61 @@ const textAt = (value: unknown, key: string): string =>
   isRecord(value) && typeof value[key] === 'string' ? value[key] : '';
 
 /**
- * A stand-in for Architect's logic block: its header, its tab, and its
- * settings in its shelf, under the header.
+ * A stand-in for Architect's conditional section, which shows its settings in
+ * place while it is being worked in: what its cases depend on above them, and
+ * under them the button that deletes it.
  */
 function StoryLogicView({
   meta: logicMeta,
   content,
+  open,
   remove,
-  selectKeepingFocus,
 }: RichTextLogicBlockViewProps) {
-  const [open, setOpen] = useState(false);
   return (
-    <BlockShelfRoot
-      open={open}
-      onOpenChange={(next) => {
-        if (next) selectKeepingFocus();
-        setOpen(next);
-      }}
-    >
-      <BlockTab>
-        <BlockSettingsButton name="Logic block settings" />
-        <BlockDeleteButton name="Delete logic block" onClick={() => remove()} />
-      </BlockTab>
-      <div
-        contentEditable={false}
-        className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
-        data-logic-block-heading=""
-      >
-        <Split aria-hidden className="text-info size-4" />
-        <span className="text-info font-bold">Logic block</span>
-        <span>{textAt(logicMeta, 'option')}</span>
-      </div>
-      <BlockShelf
-        name="Logic block settings"
-        className="border-info/40 border-b border-dashed"
-      >
-        <label className="mb-3 flex flex-col gap-1 px-4 text-sm">
-          Logic
-          <select className="rounded-sm border-2 border-current/20 px-2 py-1">
-            <option>If … else</option>
-            <option>Different content for each answer</option>
-          </select>
-        </label>
-      </BlockShelf>
+    <>
+      {open && (
+        <LogicBlockSettingsRow
+          place="start"
+          name="Conditional section settings"
+        >
+          <label className="flex items-center gap-2 text-sm">
+            Cases depend on
+            <select
+              className="min-w-0 flex-1 rounded-sm border-2 border-current/20 px-2 py-1"
+              defaultValue={textAt(logicMeta, 'option')}
+            >
+              <option>If … else</option>
+              <option>Different content for each answer</option>
+            </select>
+          </label>
+        </LogicBlockSettingsRow>
+      )}
       {content}
-    </BlockShelfRoot>
+      {open && (
+        <LogicBlockSettingsRow place="end" name="Conditional section actions">
+          <button type="button" onClick={() => remove()}>
+            Delete conditional section
+          </button>
+        </LogicBlockSettingsRow>
+      )}
+    </>
+  );
+}
+
+/** A stand-in for the settings of a case: a button that opens its rules. */
+function StoryBranchSettings({ branch }: RichTextLogicBranchSettingsProps) {
+  return (
+    <LogicBlockSettingsRow place="branch" name="Case settings">
+      <button type="button" className="min-h-10 text-sm font-bold">
+        {textAt(branch.meta, 'label') || branch.key}
+      </button>
+    </LogicBlockSettingsRow>
   );
 }
 
 function StoryBranchLabel({ branch }: RichTextLogicBranchLabelProps) {
   return (
-    <span className="text-info text-sm font-bold">
+    <span className="bg-info/10 text-info inline-block rounded-sm px-3.5 py-1 text-sm font-bold">
       {textAt(branch.meta, 'label') || branch.key}
     </span>
   );
@@ -343,8 +350,8 @@ const attributeList = (insert: RichTextInsertState) => (
 );
 
 /**
- * What a form editor adds to the Insert menu: Attribute, Form Field and
- * Logic block.
+ * What a form editor adds to the Insert menu: Attribute, Form field and
+ * Conditional section.
  */
 const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
   list: attributeList,
@@ -374,7 +381,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
         group: 'content',
         place: 'ownLine',
         icon: <TextCursorInput aria-hidden />,
-        label: 'Form Field',
+        label: 'Form field',
         description: 'Assign a value to an attribute via a form field.',
         shortcut: 'Mod-Shift-f',
         disabled: !canInsertFieldBlocks,
@@ -392,7 +399,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
       group: 'content',
       place: 'ownLine',
       icon: <Split aria-hidden />,
-      label: 'Logic block',
+      label: 'Conditional section',
       description:
         'Show or hide content, such as a question that only some participants answer.',
       disabled: !canInsertLogicBlocks,
@@ -510,7 +517,8 @@ const storyFieldBlocks = (
 const storyLogicBlocks: RichTextLogicBlocks = {
   View: StoryLogicView,
   BranchLabel: StoryBranchLabel,
-  emptyBranchText: 'Nothing is shown.',
+  BranchSettings: StoryBranchSettings,
+  emptyBranchText: 'Nothing is shown',
 };
 
 /** A form editor as wide as Architect's, showing the document it holds. */
@@ -666,9 +674,9 @@ export const FieldBlocks: Story = {
 };
 
 /**
- * Content shown only in some cases: a logic block's branches hold any blocks,
- * and a branch that holds nothing says so. “Logic block” in the Insert menu
- * puts one in below the caret’s line, selected.
+ * Content shown only in some cases: the cases of a conditional section can
+ * contain any blocks, and a case with no content says so. “Conditional
+ * section” in the Insert menu puts one in below the caret’s line, selected.
  */
 export const LogicBlocks: Story = {
   render: () => (
@@ -692,10 +700,10 @@ export const LogicBlocks: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
     const logicItem = await body.findByRole('menuitem', {
-      name: /^Logic block/,
+      name: /^Conditional section/,
     });
     await expect(
-      body.queryByRole('menuitem', { name: /^Form Field/ }),
+      body.queryByRole('menuitem', { name: /^Form field/ }),
     ).not.toBeInTheDocument();
     await userEvent.click(logicItem);
 
@@ -711,7 +719,7 @@ export const LogicBlocks: Story = {
     const empty = branches[1]?.querySelector('p');
     if (!(empty instanceof HTMLElement)) throw new Error('No empty line');
     await expect(getComputedStyle(empty, '::before').content).toBe(
-      '"Nothing is shown."',
+      '"Nothing is shown"',
     );
     await expect(blockTypes(documentIn(canvasElement, 'Page content'))).toEqual(
       ['paragraph', 'logicBlock', 'paragraph'],
@@ -756,7 +764,7 @@ export const AddedBelowTheField: Story = {
     if (question === null) throw new Error('No question');
     caretIn(question, 'end');
 
-    await chooseInsertItem(canvasElement, /^Form Field/);
+    await chooseInsertItem(canvasElement, /^Form field/);
     await waitFor(() =>
       expect(blockTypes(documentIn(canvasElement, 'Form'))).toEqual([
         'fieldBlock',
@@ -952,7 +960,8 @@ const visibleHandle = (editor: Element): HTMLElement => {
 
 /**
  * The handle of `section`, with the pointer over it (see `pointAt`): beside
- * it, level with it. The block under the pointer has no frame.
+ * it, level with it. Of the blocks under the pointer, only a conditional
+ * section has a frame: its text says nothing of how far it goes.
  */
 const handleOf = async (
   editor: Element,
@@ -966,11 +975,11 @@ const handleOf = async (
     const box = section.getBoundingClientRect();
     expect(grip.top).toBeGreaterThanOrEqual(box.top - grip.height / 2);
     expect(grip.bottom).toBeLessThanOrEqual(box.bottom + grip.height / 2);
-    expect(
-      editor
+    const framed =
+      (editor
         .closest('[data-block-frames-host]')
-        ?.querySelector('[data-block-frame="hovered"]'),
-    ).toBeFalsy();
+        ?.querySelector('[data-block-frame="hovered"]') ?? null) !== null;
+    expect(framed).toBe(section.matches('[data-logic-block-view]'));
     return handle;
   });
 };
@@ -1205,13 +1214,13 @@ const clickAt = (element: Element, inset = 20) => {
 };
 
 /**
- * Each branch of a logic block is written in a box of its own under its
- * label, as wide as the block, with a thin border. The box is not a block:
- * the blocks in it have handles, but the pointer over a branch that shows
- * nothing shows only the logic block's handle, and its empty line has none.
- * While the logic block is selected, a press in a branch's text puts the
- * caret there, so that the browser cannot pick the logic block up from
- * inside one of its branches.
+ * At rest, what each case of a conditional section shows is under its label,
+ * set in from the text around the section, and a case that shows nothing says
+ * so beside its label. A case is not a block: the blocks in it have handles,
+ * but the pointer over a case that shows nothing shows only the section's
+ * handle, and its empty line has none. While the section is selected, a press
+ * in the text of a case puts the caret there, so that the browser cannot pick
+ * the section up from inside one of its cases.
  */
 export const LogicBranchesAreNotBlocks: Story = {
   // Not centred: the editor stays where it is as the selection changes.
@@ -1231,39 +1240,45 @@ export const LogicBranchesAreNotBlocks: Story = {
       throw new Error('No branches');
     }
 
-    // Boxes as wide as the block, inside its 2px border and 16px padding,
-    // each under its label.
-    const blockBox = block.getBoundingClientRect();
+    // Neither box nor frame at rest: a line down the start of what is shown.
+    const labelOf = (branch: Element) => {
+      const label = branch.querySelector(
+        '[data-logic-caption] > span:last-child',
+      );
+      if (label === null) throw new Error('No label');
+      return label.getBoundingClientRect();
+    };
     for (const branch of branches) {
-      const box = branchBoxOf(branch);
-      const style = getComputedStyle(box);
-      await expect(style.borderTopStyle).toBe('solid');
-      await expect(style.borderTopWidth).toBe('1px');
-      const drawn = box.getBoundingClientRect();
-      await expect(Math.round(drawn.left - blockBox.left)).toBe(18);
-      await expect(Math.round(blockBox.right - drawn.right)).toBe(18);
-      const label = branch.querySelector(':scope > [contenteditable="false"]');
-      await expect(label?.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        drawn.top,
+      await expect(getComputedStyle(branchBoxOf(branch)).borderTopWidth).toBe(
+        '0px',
       );
     }
+    const shown = branchBoxOf(written).getBoundingClientRect();
+    await expect(Math.round(shown.left - labelOf(written).left)).toBe(0);
+    await expect(labelOf(written).bottom).toBeLessThanOrEqual(shown.top);
+    const nothing = branchBoxOf(empty).getBoundingClientRect();
+    await expect(nothing.left).toBeGreaterThan(labelOf(empty).right);
+    await expect(nothing.top).toBeLessThan(labelOf(empty).bottom);
 
-    // A block in a branch has its handle, in the box's gutter.
+    // A block in a branch has its own handle, inside the section.
     const nested = sectionIn(editor, '[data-field-id="f3"]');
     const nestedGrip = (await handleOf(editor, nested)).getBoundingClientRect();
     await expect(nestedGrip.left).toBeGreaterThan(
-      branchBoxOf(written).getBoundingClientRect().left,
+      block.getBoundingClientRect().left - 20,
     );
 
-    // Over the branch that shows nothing: the logic block's own handle,
-    // beside the block's top, and none for the branch.
+    // Over the branch that shows nothing: the section's own handle, clear of
+    // its frame and level with its first label, and none for the branch.
     pointAt(branchBoxOf(empty));
     await waitFor(() => {
       const grip = visibleHandle(editor).getBoundingClientRect();
       // Read again: the pointer scrolled the branch into the window.
       const now = block.getBoundingClientRect();
-      expect(Math.round(now.left - grip.left)).toBe(40);
-      expect(Math.round(grip.top)).toBe(Math.round(now.top));
+      expect(Math.round(now.left - grip.left)).toBe(48);
+      const label = labelOf(written);
+      expect(
+        Math.abs((grip.top + grip.bottom - label.top - label.bottom) / 2),
+      ).toBeLessThan(2);
     });
 
     // Its empty line, selected, has no handle either.
@@ -1280,18 +1295,16 @@ export const LogicBranchesAreNotBlocks: Story = {
       expect(host.querySelector('[data-block-handle]')).toBeNull(),
     );
 
-    // The logic block, selected by a click on its heading. Found afresh
-    // each time: the editor can draw it again as the selection changes.
+    // The section, at rest again, selected by a click on its first label.
+    // Found afresh each time: the editor can draw it again as the selection
+    // changes.
     const logicBlock = () => sectionIn(editor, '[data-logic-block-view]');
-    const selectTheLogicBlock = async () => {
-      const heading = logicBlock().querySelector('[contenteditable="false"]');
-      if (heading === null) throw new Error('No heading');
-      clickAt(heading);
-      await waitFor(() =>
-        expect(logicBlock()).toHaveAttribute('data-selected'),
-      );
-    };
-    await selectTheLogicBlock();
+    await userEvent.click(sectionIn(editor, ':scope > p'));
+    await waitFor(() =>
+      expect(logicBlock().querySelector('[data-logic-settings]')).toBeNull(),
+    );
+    clickAt(sectionIn(logicBlock(), '[data-logic-block-heading]'), 60);
+    await waitFor(() => expect(logicBlock()).toHaveAttribute('data-selected'));
 
     // A press in a branch's text puts the caret there. ProseMirror makes
     // what a press would drag draggable; nothing is.
@@ -1671,10 +1684,11 @@ export const BlockFramesAtRest: Story = {
 /**
  * The pointer over any block shows its handle in the gutter before it, 40px
  * before the start of its line (a file's too, which is narrower than its
- * line), and draws no frame round it but a field's own ring, in platinum; a
- * block with settings (a file, a field, a logic block) also shows its tab: a
- * field's on its top edge, above its question, and the others' in the gutter
- * past the end of their line. Nothing in the document moves.
+ * line), and draws no frame round it but a field's own ring, in platinum, and
+ * the frame of a conditional section, whose handle is 48px before its line,
+ * clear of the frame. A field and a file also show their tab: a field's on
+ * its top edge, above its question, and a file's in the gutter past the end of
+ * its line. Nothing in the document moves.
  */
 export const BlockFramesOnHover: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1692,17 +1706,22 @@ export const BlockFramesOnHover: Story = {
         name === 'logic' ? 'top' : 'middle',
       );
       await expect(
-        host?.querySelector('[data-block-frame]'),
-        `${name} has no frame`,
-      ).toBeNull();
+        Array.from(
+          host?.querySelectorAll<HTMLElement>('[data-block-frame]') ?? [],
+          (frame) => frame.dataset.blockFrame,
+        ),
+        `the frame of ${name}`,
+      ).toEqual(name === 'logic' ? ['hovered'] : []);
       const box = block.getBoundingClientRect();
       const grip = handle.getBoundingClientRect();
       // Before the start of the block's line, however narrow a file on it.
       const line = (
         block.closest('[data-node-view-wrapper]') ?? block
       ).getBoundingClientRect();
-      await expect(Math.round(line.left - grip.left), name).toBe(40);
-      if (name === 'field' || name === 'file' || name === 'logic') {
+      await expect(Math.round(line.left - grip.left), name).toBe(
+        name === 'logic' ? 48 : 40,
+      );
+      if (name === 'field' || name === 'file') {
         const tab = await waitFor(() => {
           const found = editor.querySelectorAll('[data-block-tab]');
           if (found.length !== 1) throw new Error(`${name} has no tab`);
@@ -2446,7 +2465,9 @@ export const TextPickedUpOnACard: Story = {
  * Blocks are spaced as the interview spaces the same form: a field 32px
  * above what follows it, a paragraph and a list 1em above what follows them
  * (a field, with its tab, included), a file 16px each side,
- * and nothing after the last block.
+ * and nothing after the last block. A conditional section is the exception:
+ * the 32px above and below it are only in the editor, where they keep its
+ * line and its frame clear of the text around it.
  */
 export const SpacedAsTheInterview: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -2462,7 +2483,7 @@ export const SpacedAsTheInterview: Story = {
     await expect(below(block('.node-fieldBlock'))).toBe('32px');
     await expect(below(block('p'))).toBe('16px');
     await expect(below(block('ul'))).toBe('16px');
-    await expect(below(block('.node-logicBlock'))).toBe('16px');
+    await expect(below(block('.node-logicBlock'))).toBe('32px');
     await expect(below(block('.node-assetBlock'))).toBe('16px');
     await expect(getComputedStyle(block('.node-assetBlock')).marginTop).toBe(
       '16px',
@@ -2712,7 +2733,7 @@ export const PutInAndScrolledToTheMiddle: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
     await userEvent.click(
-      await body.findByRole('menuitem', { name: /^Form Field/ }),
+      await body.findByRole('menuitem', { name: /^Form field/ }),
     );
     const field = await waitFor(() => {
       const found = editor.querySelector('[data-field-id^="story-field-"]');
@@ -2769,9 +2790,9 @@ const CHROME_WORDS = {
 
 /**
  * Every kind of block that shows a tab: a field at the top level and one in
- * a branch of a logic block, the logic block, short audio as the last block
- * of the branch, a picture with its corner, a file that cannot be shown,
- * and short audio as the last block of the text.
+ * a case of a conditional section, short audio as the last block of the case,
+ * a picture with its corner, a file that cannot be shown, and short audio as
+ * the last block of the text; and the section, which shows only its handle.
  */
 const chromeCases = (direction: 'ltr' | 'rtl'): JSONContent => {
   const text = CHROME_WORDS[direction];
@@ -2863,7 +2884,7 @@ const expectChromeOfEveryBlockClear = async (
 /**
  * Each block that shows a tab is pointed at, and then has its settings
  * opened where it has any: both times, its chrome covers nothing that the
- * text shows.
+ * text shows. Nor does the handle of a conditional section.
  */
 const chromeNeverCovers: Story['play'] = async ({ canvasElement }) => {
   const editor = await within(canvasElement).findByRole('textbox', {
@@ -2872,8 +2893,15 @@ const chromeNeverCovers: Story['play'] = async ({ canvasElement }) => {
   const blocks = [
     ...editor.querySelectorAll<HTMLElement>(CHROME_BLOCK_SELECTOR),
   ];
-  await expect(blocks.length).toBe(7);
-  await expectChromeOfEveryBlockClear(editor, blocks, 6);
+  await expect(blocks.length).toBe(6);
+  const section = sectionIn(editor, '[data-logic-block-view]');
+  const handle = await handleOfPointedSection(editor, section);
+  await expect(handle).toBeVisible();
+  const { problems, counts } = blockChromeProblems(editor, section);
+  await expect(problems).toEqual([]);
+  await expect(counts.chrome).toBe(1);
+  await expect(counts.own).toBeGreaterThan(0);
+  await expectChromeOfEveryBlockClear(editor, blocks, 5);
 };
 
 /**

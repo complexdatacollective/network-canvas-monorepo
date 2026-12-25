@@ -1,5 +1,7 @@
-import { act, screen, waitFor } from '@testing-library/react';
-import { NodeSelection } from '@tiptap/pm/state';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { Editor } from '@tiptap/core';
+import { GapCursor } from '@tiptap/pm/gapcursor';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it, vi } from 'vitest';
 
 import { setLogicBlock } from '../richText/logicBlockNode';
@@ -15,6 +17,18 @@ import {
 } from './sectionEditor';
 
 const IF_ELSE = { kind: 'conditions' };
+
+/** Where `words` start in the text of `editor`. */
+const positionOf = (editor: Editor, words: string): number => {
+  const found: number[] = [];
+  editor.state.doc.descendants((node, position) => {
+    const at = node.text?.indexOf(words) ?? -1;
+    if (at !== -1) found.push(position + at);
+  });
+  const [first] = found;
+  if (first === undefined) throw new Error(`No “${words}” in the text`);
+  return first;
+};
 
 describe('a logic block', () => {
   it('is put in by the insert tools with one empty branch for each case, selected', async () => {
@@ -216,6 +230,78 @@ describe('a logic block', () => {
     );
   });
 
+  it('gives a branch the content of the branch that it is changed from, once', async () => {
+    const view = renderSections({
+      value: doc(
+        logic(
+          IF_ELSE,
+          branch('if', field('f1', 'employer'), paragraph(text('Shown if'))),
+          branch('otherwise', paragraph(text('Shown otherwise'))),
+        ),
+      ),
+    });
+    const editor = await view.editor();
+
+    act(() => {
+      setLogicBlock(editor, 0, { kind: 'number' }, [
+        { key: 'one', meta: null, from: 'if' },
+        // Named a second time: it starts empty, so a field stays in the
+        // document once.
+        { key: 'few', meta: null, from: 'if' },
+        { key: 'other', meta: null, from: 'otherwise' },
+        { key: 'missing', meta: null },
+      ]);
+    });
+    expect(json(editor)).toEqual(
+      doc(
+        logic(
+          { kind: 'number' },
+          branch('one', field('f1', 'employer'), paragraph(text('Shown if'))),
+          branch('few'),
+          branch('other', paragraph(text('Shown otherwise'))),
+          branch('missing'),
+        ),
+      ),
+    );
+  });
+
+  it('keeps the caret in the content that it is in as its branches change, and selects the block when that goes', async () => {
+    const view = renderSections({
+      value: doc(
+        logic(
+          IF_ELSE,
+          branch('if', paragraph(text('Shown if'))),
+          branch('otherwise', paragraph(text('Shown otherwise'))),
+        ),
+      ),
+    });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.setTextSelection({
+        from: positionOf(editor, 'otherwise'),
+        to: positionOf(editor, 'otherwise') + 'other'.length,
+      });
+    });
+
+    act(() => {
+      setLogicBlock(editor, 0, { kind: 'number' }, [
+        { key: 'one', meta: null, from: 'otherwise' },
+        { key: 'other', meta: null, from: 'if' },
+      ]);
+    });
+    const { from, to } = editor.state.selection;
+    expect(editor.state.doc.textBetween(from, to)).toBe('other');
+    expect(from).toBe(positionOf(editor, 'otherwise'));
+
+    act(() => {
+      setLogicBlock(editor, 0, { kind: 'number' }, [
+        { key: 'other', meta: null },
+      ]);
+    });
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection.from).toBe(0);
+  });
+
   it('cannot stand inside a list item, a heading or a paragraph', async () => {
     const view = renderSections();
     const editor = await view.editor();
@@ -316,5 +402,146 @@ describe('the fields that a logic block sees', () => {
       otherVersions: ['in1', 'other'],
       outside: ['before', 'after'],
     });
+  });
+});
+
+describe('the settings of a logic block', () => {
+  const NESTED = doc(
+    paragraph(text('Before')),
+    logic(
+      { kind: 'outer' },
+      branch(
+        'if',
+        paragraph(text('In outer')),
+        logic(
+          { kind: 'inner' },
+          branch('a', field('f1', 'employer', 'Employer?')),
+          branch('b', paragraph(text('In inner'))),
+        ),
+      ),
+      branch('otherwise'),
+    ),
+    paragraph(text('After')),
+  );
+
+  /** The logic of the block that shows its settings, which only one may. */
+  const shownBy = () => {
+    const shown = screen
+      .queryAllByRole('group', { name: 'Section settings' })
+      .map(
+        (row) =>
+          row.closest<HTMLElement>('[data-testid="logic"]')?.dataset.meta ??
+          null,
+      );
+    expect(shown.length).toBeLessThanOrEqual(1);
+    return shown[0] === undefined || shown[0] === null
+      ? null
+      : (JSON.parse(shown[0]) as { kind: string }).kind;
+  };
+
+  /** Whether the key reached what the editor stands in. */
+  const pressEscape = (target: Element): boolean => {
+    let reached = false;
+    const heard = () => {
+      reached = true;
+    };
+    document.body.addEventListener('keydown', heard);
+    fireEvent.keyDown(target, { key: 'Escape', keyCode: 27 });
+    document.body.removeEventListener('keydown', heard);
+    return reached;
+  };
+
+  const selectionOf = (editor: Editor) => {
+    const { selection } = editor.state;
+    return selection instanceof NodeSelection
+      ? ((selection.node.attrs.meta as { kind?: string } | null)?.kind ??
+          selection.node.type.name)
+      : null;
+  };
+
+  it('are shown by the innermost block that the selection is in or on, while the editor is worked in', async () => {
+    const view = renderSections({ value: NESTED });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.setTextSelection(positionOf(editor, 'In inner'));
+    });
+    // The caret is in it, but nobody is working in the text.
+    expect(shownBy()).toBe(null);
+
+    act(() => editor.view.focus());
+    await waitFor(() => expect(shownBy()).toBe('inner'));
+    act(() => {
+      editor.commands.setTextSelection(positionOf(editor, 'In outer'));
+    });
+    await waitFor(() => expect(shownBy()).toBe('outer'));
+    act(() => {
+      editor.commands.setTextSelection(positionOf(editor, 'After'));
+    });
+    await waitFor(() => expect(shownBy()).toBe(null));
+  });
+
+  it('go one level outwards with each Escape, which is spent in the block and not outside it', async () => {
+    const view = renderSections({ value: NESTED });
+    const editor = await view.editor();
+    act(() => {
+      editor.view.focus();
+      editor.commands.setTextSelection(positionOf(editor, 'Employer?'));
+    });
+    await waitFor(() => expect(shownBy()).toBe('inner'));
+    const dom = editor.view.dom;
+
+    expect(pressEscape(dom)).toBe(false);
+    expect(selectionOf(editor)).toBe('fieldBlock');
+    expect(pressEscape(dom)).toBe(false);
+    expect(selectionOf(editor)).toBe('inner');
+    // Past the inner block, in the branch of the outer one.
+    expect(pressEscape(dom)).toBe(false);
+    expect(editor.state.selection).toBeInstanceOf(GapCursor);
+    await waitFor(() => expect(shownBy()).toBe('outer'));
+    // From text in a branch: its own block first.
+    act(() => {
+      editor.commands.setTextSelection(positionOf(editor, 'In outer'));
+    });
+    expect(pressEscape(dom)).toBe(false);
+    expect(selectionOf(editor)).toBe('paragraph');
+    expect(pressEscape(dom)).toBe(false);
+    expect(selectionOf(editor)).toBe('outer');
+    expect(shownBy()).toBe('outer');
+    expect(pressEscape(dom)).toBe(false);
+    expect(editor.state.selection).toBeInstanceOf(TextSelection);
+    expect(editor.state.selection.from).toBe(positionOf(editor, 'After'));
+    await waitFor(() => expect(shownBy()).toBe(null));
+
+    // Outside a logic block, the key goes on to what the editor stands in.
+    expect(pressEscape(dom)).toBe(true);
+    expect(selectionOf(editor)).toBe('paragraph');
+  });
+
+  it('take the keyboard with Tab or Enter on the selected block, and Escape gives it back to the text', async () => {
+    const view = renderSections({ value: NESTED });
+    const editor = await view.editor();
+    const before = json(editor);
+    for (const [key, keyCode] of [
+      ['Tab', 9],
+      ['Enter', 13],
+    ] as const) {
+      act(() => {
+        editor.view.focus();
+        editor.commands.setTextSelection(positionOf(editor, 'In outer'));
+      });
+      pressEscape(editor.view.dom);
+      pressEscape(editor.view.dom);
+      expect(selectionOf(editor)).toBe('outer');
+      const first = await screen.findByRole('button', {
+        name: 'Cases depend on',
+      });
+      fireEvent.keyDown(editor.view.dom, { key, keyCode });
+      expect(first).toHaveFocus();
+      expect(pressEscape(first)).toBe(false);
+      expect(editor.view.dom).toHaveFocus();
+      expect(selectionOf(editor)).toBe('outer');
+      expect(shownBy()).toBe('outer');
+    }
+    expect(json(editor)).toEqual(before);
   });
 });

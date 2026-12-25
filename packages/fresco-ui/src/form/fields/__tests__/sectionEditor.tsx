@@ -25,7 +25,9 @@ import type {
   RichTextLogicBlocks,
   RichTextLogicBlockViewProps,
   RichTextLogicBranchLabelProps,
+  RichTextLogicBranchSettingsProps,
 } from '../richText/logicBlockNode';
+import { LogicBlockSettingsRow } from '../richText/logicBlockSettings';
 import RichTextEditorField from '../RichTextEditor';
 
 type FieldProps = ComponentProps<typeof RichTextEditorField>;
@@ -136,6 +138,7 @@ function FieldView({
 function LogicView({
   content,
   meta,
+  open,
   fieldScope,
   branchesWithContent,
   takeBack,
@@ -147,7 +150,11 @@ function LogicView({
       data-field-scope={JSON.stringify(fieldScope())}
       data-branches-with-content={JSON.stringify(branchesWithContent())}
     >
-      <div>Logic block</div>
+      {open && (
+        <LogicBlockSettingsRow place="start" name="Section settings">
+          <button type="button">Cases depend on</button>
+        </LogicBlockSettingsRow>
+      )}
       {content}
       {/* What a consumer's control that takes back a block just put in calls. */}
       <button
@@ -167,6 +174,14 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 
 function BranchLabel({ branch: { key } }: RichTextLogicBranchLabelProps) {
   return <span data-testid="branch-label">{key}</span>;
+}
+
+function BranchSettings({ branch: { key } }: RichTextLogicBranchSettingsProps) {
+  return (
+    <LogicBlockSettingsRow place="branch" name="Case settings">
+      <button type="button">Rules of {key}</button>
+    </LogicBlockSettingsRow>
+  );
 }
 
 const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
@@ -221,6 +236,7 @@ export const renderSections = ({
       : {
           View: LogicView,
           BranchLabel,
+          BranchSettings,
           emptyBranchText: 'Nothing is shown.',
           ...logicBlocksProp,
         };

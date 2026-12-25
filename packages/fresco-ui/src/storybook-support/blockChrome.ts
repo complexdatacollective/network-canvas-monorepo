@@ -8,9 +8,14 @@ import { waitFor } from 'storybook/test';
  * (`[data-asset-block-resize]`). None of it may cover what the text shows.
  */
 
-/** A block of the editor that can show a tab. */
+/**
+ * A block of the editor that can show a tab. A logic block has none: its
+ * settings are drawn in it.
+ */
 export const CHROME_BLOCK_SELECTOR =
-  '[data-field-block-view], [data-logic-block-view], [data-asset-block]';
+  '[data-field-block-view], [data-asset-block]';
+
+const LOGIC_BLOCK_SELECTOR = '[data-logic-block-view]';
 
 const CHROME_SELECTOR =
   '[data-block-tab], [data-block-shelf], [data-block-handle], [data-asset-block-resize]';
@@ -125,6 +130,35 @@ export const tabOfPointedBlock = (
   );
 
 /**
+ * Points at the logic block `block`, at rest, and resolves with its handle,
+ * the only chrome drawn, once it is drawn beside the block's first label.
+ */
+export const handleOfPointedSection = async (
+  editor: HTMLElement,
+  block: HTMLElement,
+): Promise<HTMLElement> => {
+  const host = editor.closest('[data-block-frames-host]') ?? editor;
+  block.scrollIntoView({ block: 'center' });
+  return waitFor(async () => {
+    await settledAt(block);
+    pointAtBlock(block);
+    await settledAt(block);
+    const [handle, ...others] =
+      host.querySelectorAll<HTMLElement>(CHROME_SELECTOR);
+    const label = block.querySelector('[data-logic-block-heading]');
+    if (
+      handle?.hasAttribute('data-block-handle') !== true ||
+      others.length > 0 ||
+      label === null ||
+      handle.getBoundingClientRect().top > label.getBoundingClientRect().bottom
+    ) {
+      throw new Error('The handle of the logic block is not drawn alone');
+    }
+    return handle;
+  });
+};
+
+/**
  * What the chrome drawn for `block` covers that it must not, one line for
  * each: another block's line, the block's own content (`BLOCK_OWN_CONTENT`),
  * anything outside the branch or the text that the block is in, from top
@@ -158,7 +192,8 @@ export const blockChromeProblems = (
     .filter(
       (part) =>
         part.closest('[data-block-shelf]') === null &&
-        part.closest(CHROME_BLOCK_SELECTOR) === block,
+        part.closest(`${CHROME_BLOCK_SELECTOR}, ${LOGIC_BLOCK_SELECTOR}`) ===
+          block,
     )
     .map((part) => part.getBoundingClientRect());
   const others = lines
