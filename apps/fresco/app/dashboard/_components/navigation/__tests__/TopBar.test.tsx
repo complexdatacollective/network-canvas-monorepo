@@ -71,6 +71,7 @@ beforeEach(() => {
 describe('TopBar', () => {
   it.each([
     ['/dashboard', 'Dashboard', 'page'],
+    ['/dashboard/activity', 'Dashboard', 'true'],
     ['/dashboard/protocols', 'Protocols', 'page'],
     ['/dashboard/protocols/x/draft/stages', 'Protocols', 'true'],
     ['/dashboard/participants', 'Participants', 'page'],

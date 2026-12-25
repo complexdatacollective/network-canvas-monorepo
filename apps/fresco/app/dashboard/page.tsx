@@ -1,22 +1,21 @@
 import Image from 'next/image';
-import { type SearchParams } from 'nuqs/server';
 import { Suspense } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { DataTableSkeleton } from '@codaco/fresco-ui/DataTable/DataTableSkeleton';
 import ResponsiveContainer from '@codaco/fresco-ui/layout/ResponsiveContainer';
-import Heading from '@codaco/fresco-ui/typography/Heading';
+import { Skeleton } from '@codaco/fresco-ui/Skeleton';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import DashboardMain from '~/app/dashboard/_components/DashboardMain';
 import { getServerIntl } from '~/i18n/server';
 import { requirePageAuth } from '~/lib/auth/guards';
 import { fetchActivities } from '~/queries/activityFeed';
-import { requireAppNotExpired } from '~/queries/appSettings';
+import { getAppSetting, requireAppNotExpired } from '~/queries/appSettings';
+import { listInterviewsToExport } from '~/queries/interviews';
+import { listProtocols } from '~/queries/protocolSummary';
 import { getSummaryStatistics } from '~/queries/summaryStatistics';
 
-import ActivityFeed from './_components/ActivityFeed/ActivityFeed';
-import { searchParamsCache } from './_components/ActivityFeed/SearchParams';
+import type { SearchParams } from './_components/ActivityFeed/types';
+import DashboardLists from './_components/DashboardLists';
 import {
   InterviewIcon,
   ProtocolIcon,
@@ -33,12 +32,12 @@ const messages = defineMessages({
     description:
       'Heading of the dashboard home page that the researcher sees after signing in.',
   },
-  welcomeToFrescoThisPageProvidesAn: {
-    id: 'fresco.page.welcomeToFrescoThisPageProvidesAn',
+  lead: {
+    id: 'fresco.dashboard.page.lead',
     defaultMessage:
-      'Welcome to Fresco! This page provides an overview of your recent activity and key metrics.',
+      'Interview progress and recent changes across your protocols.',
     description:
-      'Subheading under the heading of the dashboard home page. Fresco is the product name and is not translated.',
+      'Introduction below the heading of the first page of the dashboard.',
   },
   protocols: {
     id: 'fresco.page.protocols',
@@ -64,37 +63,30 @@ const messages = defineMessages({
     description:
       'Title of the dashboard summary card that counts the interviews recorded on this installation, shown while it loads.',
   },
-  recentActivity: {
-    id: 'fresco.page.recentActivity',
-    defaultMessage: 'Recent Activity',
-    description:
-      'Section heading on the dashboard above the activity feed, the table of recent events on this installation.',
-  },
-  thisTableSummarizesTheMostRecentActivity: {
-    id: 'fresco.page.thisTableSummarizesTheMostRecentActivity',
-    defaultMessage:
-      'This table summarizes the most recent activity within Fresco. Use it to keep track of new protocols, interviews, and participants.',
-    description:
-      'Explanatory paragraph under the Recent Activity heading on the dashboard, describing the activity feed table below it. Fresco is the product name.',
-  },
 });
 
-export default async function Home(props: {
-  searchParams: Promise<SearchParams>;
-}) {
+const LATEST_ACTIVITY: SearchParams = {
+  page: 1,
+  perPage: 5,
+  sort: 'none',
+  sortField: 'timestamp',
+  q: null,
+  type: null,
+};
+
+export default async function Home() {
   const intl = await getServerIntl();
 
   return (
     <DashboardMain>
       <PageHeader
+        className="mx-auto w-full max-w-6xl"
         headerText={intl.formatMessage(messages.dashboard)}
-        subHeaderText={intl.formatMessage(
-          messages.welcomeToFrescoThisPageProvidesAn,
-        )}
+        subHeaderText={intl.formatMessage(messages.lead)}
         data-testid="dashboard-page-header"
       />
       <Suspense fallback={<DashboardContentSkeleton />}>
-        <DashboardContent searchParams={props.searchParams} />
+        <DashboardContent />
       </Suspense>
     </DashboardMain>
   );
@@ -131,37 +123,27 @@ async function DashboardContentSkeleton() {
         />
       </ResponsiveContainer>
 
-      <ResponsiveContainer maxWidth="3xl">
-        <Heading level="h2">
-          {intl.formatMessage(messages.recentActivity)}
-        </Heading>
-        <Paragraph>
-          {intl.formatMessage(
-            messages.thisTableSummarizesTheMostRecentActivity,
-          )}
-        </Paragraph>
-      </ResponsiveContainer>
-      <ResponsiveContainer maxWidth="6xl" baseSize="100%" container={false}>
-        <DataTableSkeleton columnCount={3} filterableColumnCount={1} />
+      <ResponsiveContainer maxWidth="6xl">
+        <Skeleton className="h-96 w-full rounded" />
       </ResponsiveContainer>
     </>
   );
 }
 
-async function DashboardContent({
-  searchParams: searchParamsPromise,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
+async function DashboardContent() {
   const intl = await getServerIntl();
 
   await requireAppNotExpired();
-  await requirePageAuth();
-
-  const cache = await searchParamsCache.parse(searchParamsPromise);
+  const { user } = await requirePageAuth();
 
   const summaryPromise = getSummaryStatistics();
-  const activitiesPromise = fetchActivities(cache, intl.locale);
+  const [protocols, interviewsToExport, allowAnonymousRecruitment, { events }] =
+    await Promise.all([
+      listProtocols(),
+      listInterviewsToExport(),
+      getAppSetting('allowAnonymousRecruitment'),
+      fetchActivities(LATEST_ACTIVITY, intl.locale),
+    ]);
 
   return (
     <>
@@ -175,19 +157,13 @@ async function DashboardContent({
 
       <SummaryStatistics dataPromise={summaryPromise} />
 
-      <ResponsiveContainer maxWidth="3xl">
-        <Heading level="h2">
-          {intl.formatMessage(messages.recentActivity)}
-        </Heading>
-        <Paragraph>
-          {intl.formatMessage(
-            messages.thisTableSummarizesTheMostRecentActivity,
-          )}
-        </Paragraph>
-      </ResponsiveContainer>
-      <ResponsiveContainer maxWidth="6xl" baseSize="100%" container={false}>
-        <ActivityFeed activitiesPromise={activitiesPromise} />
-      </ResponsiveContainer>
+      <DashboardLists
+        protocols={protocols}
+        viewerId={user.userId}
+        allowAnonymousRecruitment={allowAnonymousRecruitment}
+        interviewsToExport={interviewsToExport}
+        events={events}
+      />
     </>
   );
 }

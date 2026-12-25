@@ -34,14 +34,14 @@ function StatCard({
       <div className="hidden @3xs:block">{icon}</div>
       <div>
         <Heading
-          level="h4"
+          level="h2"
           variant="all-caps"
           margin="none"
-          className="font-medium"
+          className="text-sm font-medium"
         >
           {title}
         </Heading>
-        <Heading level="h1" margin="none">
+        <Heading level="h1" margin="none" render={<p />}>
           {count === undefined ? undefined : intl.formatNumber(count)}
         </Heading>
       </div>
@@ -60,7 +60,7 @@ export function StatCardSkeleton({
     <Surface className={statCardClasses}>
       <div className="tablet-landscape:block hidden">{icon}</div>
       <div>
-        <Heading level="h4" variant="all-caps">
+        <Heading level="h2" variant="all-caps" className="text-sm font-black">
           {title}
         </Heading>
         <Skeleton className="mt-2 h-10 w-32" />
