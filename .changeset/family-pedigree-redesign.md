@@ -15,9 +15,9 @@ keeps the Family Pedigree stage that has already been released, unchanged.
 **In the interview**, participants build their family on a pan-and-zoom canvas.
 Selecting a person opens a side panel for their details. Hovering a person, or
 focusing them from the keyboard, offers to add a parent, partner, sibling or
-child. The participant is shown as "You" and is never asked their name. People
-the participant leaves unnamed are shown by a kinship word in the stage's
-wording: gendered (mother, brother), gamete-based (egg parent, sperm parent),
+child. Each person is shown with the Label of their node type. The participant
+is never asked their name, and is named "You". People whom the participant
+leaves unnamed are named with a kinship word in the stage's wording: gendered (mother, brother), gamete-based (egg parent, sperm parent),
 or the participant's own choice. When gender identity is asked, those words
 follow each person's gender identity; otherwise they follow sex assigned at
 birth. Gender identity may be left unanswered, because a participant may not
@@ -27,10 +27,10 @@ named from their sex assigned at birth.
 - Names the participant types follow the name attribute's validation in the
   codebook. Encrypted name attributes work, using the usual passphrase prompt.
 - When the participant leaves the stage, each unnamed person is given a
-  distinct label as their name, so later stages can tell people apart, for
-  example "Sister (partner of Tom)". The stage records who holds a generated
-  label in its stage metadata as a fingerprint, not as text. On a return visit
-  the labels follow the family as it changes, and a name typed on a later
+  distinct description as their name, so later stages can tell people apart, for
+  example "Sister (partner of Tom)". The stage records who has a generated
+  name in its stage metadata as a fingerprint, not as text. On a return visit
+  these names follow the family as it changes, and a name typed on a later
   stage is kept. The `@codaco/shared-consts` stage metadata schema accepts this
   `generatedLabels` record and no longer requires a `framing`.
 - The stage draws only the participant's family: the participant and everyone

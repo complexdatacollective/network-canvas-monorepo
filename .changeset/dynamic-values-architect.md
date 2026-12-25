@@ -12,7 +12,7 @@ nothing. Inserting, removing and editing values can be undone and redone like
 any other edit, and a value's pill can be dragged to another place in the
 text. A yes/no value shows as words only once both of its answers have
 labels, so until then the list shows it greyed out with a hint to add them
-(for a Toggle, which has no labels, the hint suggests logic that shows
+(for a Toggle, which has no labels, the hint suggests conditional text that shows
 different wording for each answer instead). Values show as pills in the stage editors, the translation
 table and the protocol summary. The text refers to each attribute, option
 and set of rules by its id, so a pill shows the attribute's current name,
@@ -25,7 +25,7 @@ the attribute's name, and never by its id. A protocol whose text refers to an
 attribute that is no longer in the codebook is refused with "This wording refers
 to an attribute that no longer exists.", and one whose text has a version for
 a deleted option with, for example, "This wording chooses between versions by the
-"Pets" attribute of the participant, but one of its versions is for an option
+"Pets" attribute of the ego, but one of its versions is for an option
 that no longer exists." A protocol whose formatted text has a value
 inside a link address is refused too. When a stage
 is not saved because of its piped text, the first field with a problem takes
