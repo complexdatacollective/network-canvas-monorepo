@@ -192,13 +192,13 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   `{"function": "yearsSince", "date": {…}}` or `{"function": "today"}`. Every parameter except
   `about` and `nodeType` is an object with one key: `{"text": …}`, `{"pattern": …}` (a regular
   expression in JavaScript syntax, always matched with the flags `iu`), `{"number": …}`,
-  `{"date": "YYYY-MM-DD"}` or `{"value": "<value name>"}`. `search` takes text, a pattern or a text
-  value (at most 100 characters); `from` of `firstLetters` and `initials` takes a text value;
+  `{"date": "YYYY-MM-DD"}` or `{"value": "<value name>"}`. `search` takes text or a pattern, of at
+  most 100 characters, and not a value; `from` of `firstLetters` and `initials` takes a text value;
   `count` takes a whole number from 1 to 100 or a number value; the parameters of the arithmetic
   functions take a number or a number value; `date` takes a date or a date value. `divisor` cannot
   be the number 0. `{"function": "existingOrder", "about": "node"}` can be used only by a sort
-  rule (see **Sociogram** in §5). No function can read a node's label. `search` and `count` cannot read an
-  encrypted attribute, and the result of one use can be a parameter of only one other use.
+  rule (see **Sociogram** in §5). No function can read a node's label. The result of one use can be
+  a parameter of only one other use.
 
   The validator refuses a name, an answer or a shape that the stage cannot use.
 
