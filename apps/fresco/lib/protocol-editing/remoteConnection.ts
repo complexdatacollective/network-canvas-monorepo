@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, ManagedRuntime } from 'effect';
+import { Context, Effect, Layer, ManagedRuntime, Predicate } from 'effect';
 import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as HttpClient from 'effect/http/HttpClient';
 import * as HttpClientRequest from 'effect/http/HttpClientRequest';
@@ -38,22 +38,17 @@ export type Answer<A, E> = Effect.Effect<A, Exclude<E, NoAnswer>>;
 
 export type RemoteCall<A, E> = (client: Client) => Effect.Effect<A, E>;
 
-const hasTag = (error: unknown, tag: string) =>
-  typeof error === 'object' &&
-  error !== null &&
-  '_tag' in error &&
-  error._tag === tag;
-
 /** Whether the server answered with an error that the procedure can have. */
 const isAnswer = <E>(error: E): error is Exclude<E, NoAnswer> =>
-  !hasTag(error, 'RpcClientError') && !hasTag(error, 'HostUnauthorized');
+  !Predicate.isTagged(error, 'RpcClientError') &&
+  !Predicate.isTagged(error, 'HostUnauthorized');
 
 /**
  * Whether a call failed though the server could be reached and the person is
  * signed in.
  */
 export const isDefect = (error: unknown) =>
-  !hasTag(error, 'HostUnauthorized') &&
+  !Predicate.isTagged(error, 'HostUnauthorized') &&
   !(
     error instanceof RpcClientError &&
     error.reason._tag === 'HttpError' &&
@@ -113,7 +108,8 @@ export function connectRemote({ url, tabId, fence }: ConnectionOptions) {
             setSignedOut(number, false);
             return Effect.fail(error);
           }
-          if (hasTag(error, 'HostUnauthorized')) setSignedOut(number, true);
+          if (Predicate.isTagged(error, 'HostUnauthorized'))
+            setSignedOut(number, true);
           return Effect.die(error);
         }),
         Effect.provideContext(context),
