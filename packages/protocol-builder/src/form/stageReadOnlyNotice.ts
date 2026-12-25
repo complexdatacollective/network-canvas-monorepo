@@ -15,6 +15,13 @@ const messages = defineMessages({
     description:
       'Shown at the top of a stage editor opened while a collaborator holds it. holder is that person’s display name, which the host supplies. A stage is one step of an interview.',
   },
+  protocolHeldBy: {
+    id: 'protocolBuilder.shell.protocolHeldBy',
+    defaultMessage:
+      '{holder} is editing this protocol, so you can read this stage but not change it.',
+    description:
+      'Shown at the top of a stage editor when another person is editing the protocol, who may have another stage open. holder is that person’s display name. A stage is one step of an interview.',
+  },
   heldByNobodyNamed: {
     id: 'protocolBuilder.shell.heldByNobodyNamed',
     defaultMessage:
@@ -28,6 +35,13 @@ const messages = defineMessages({
       'Another tab is editing this stage, so you can read it but not change it.',
     description:
       'Shown at the top of a stage editor when the same researcher is already editing in another tab of the browser. A stage is one step of an interview.',
+  },
+  protocolOwnOtherTab: {
+    id: 'protocolBuilder.shell.protocolOwnOtherTab',
+    defaultMessage:
+      'You are editing this protocol in another tab, so you can read this stage here but not change it.',
+    description:
+      'Shown at the top of a stage editor when the same researcher is editing the protocol in another tab of the browser, which may show another stage. A stage is one step of an interview.',
   },
   leaseLost: {
     id: 'protocolBuilder.shell.leaseLost',
@@ -66,11 +80,15 @@ const messages = defineMessages({
   },
 });
 
-/** Why a stage is open to be read but not changed, as a sentence. */
+/**
+ * Why a stage is open to be read but not changed, as a sentence.
+ * `isProtocolReadOnly` is that of the stage edit.
+ */
 export function stageReadOnlyNotice(
   intl: ReturnType<typeof useAppIntl>,
   holder: Presence | undefined,
   reason: ReadOnlyReason | undefined,
+  isProtocolReadOnly: boolean,
 ): string {
   if (reason === undefined) {
     return holder === undefined
@@ -81,11 +99,15 @@ export function stageReadOnlyNotice(
   }
   switch (reason.kind) {
     case 'person':
-      return intl.formatMessage(messages.heldBy, {
+      return intl.formatMessage(messages.protocolHeldBy, {
         holder: Redacted.value(reason.displayName),
       });
     case 'ownOtherTab':
-      return intl.formatMessage(messages.ownOtherTab);
+      return intl.formatMessage(
+        isProtocolReadOnly
+          ? messages.protocolOwnOtherTab
+          : messages.ownOtherTab,
+      );
     case 'leaseLost':
       return reason.displayName === undefined
         ? intl.formatMessage(messages.leaseLost)

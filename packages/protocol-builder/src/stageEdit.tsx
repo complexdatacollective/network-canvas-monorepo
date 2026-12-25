@@ -139,6 +139,13 @@ export type StageEdit = Readonly<{
   holder: Presence | undefined;
   /** Why the host opened this stage read-only, when it said. */
   readOnlyReason: ReadOnlyReason | undefined;
+  /**
+   * The host lets nothing in the protocol be changed, so the reason says
+   * nothing about who has this stage open.
+   */
+  isProtocolReadOnly: boolean;
+  /** See `StageEditProps`. */
+  hostSaysReadOnly: boolean;
   /** The stage was open, and the protocol no longer contains it. */
   isRemoved: boolean;
   /**
@@ -168,6 +175,11 @@ export type StageEditProps = Readonly<{
   /** The DOM id of the stage form, when the host wants to name it. */
   formId?: string;
   onSaved?: (sectionId: ProtocolSectionId) => void;
+  /**
+   * The host itself says beside the editor why the stage can only be read, so
+   * the editor does not say it too.
+   */
+  hostSaysReadOnly?: boolean;
   children: ReactNode;
 }>;
 
@@ -185,10 +197,16 @@ export function StageEditSession({
   target,
   formId,
   onSaved,
+  hostSaysReadOnly = false,
   children,
 }: StageEditProps) {
   return 'stageType' in target ? (
-    <CreatingStage target={target} formId={formId} onSaved={onSaved}>
+    <CreatingStage
+      target={target}
+      formId={formId}
+      onSaved={onSaved}
+      hostSaysReadOnly={hostSaysReadOnly}
+    >
       {children}
     </CreatingStage>
   ) : (
@@ -196,6 +214,7 @@ export function StageEditSession({
       sectionId={existingStageSectionId(target)}
       formId={formId}
       onSaved={onSaved}
+      hostSaysReadOnly={hostSaysReadOnly}
     >
       {children}
     </EditingStage>
@@ -218,11 +237,13 @@ function EditingStage({
   sectionId,
   formId: requestedFormId,
   onSaved,
+  hostSaysReadOnly,
   children,
 }: Readonly<{
   sectionId: ProtocolSectionId;
   formId?: string;
   onSaved?: (sectionId: ProtocolSectionId) => void;
+  hostSaysReadOnly: boolean;
   children: ReactNode;
 }>) {
   const formId = useFormId(requestedFormId);
@@ -260,6 +281,7 @@ function EditingStage({
   const readOnlyReason = isLost
     ? undefined
     : (reasonOf(hostAccess) ?? section.reason);
+  const isProtocolReadOnly = hostAccess.state === 'readOnly';
   const opened = useMemo(
     () => (shown === undefined ? undefined : stageDraftFromDocument(shown)),
     [shown],
@@ -347,6 +369,8 @@ function EditingStage({
       access,
       holder,
       readOnlyReason,
+      isProtocolReadOnly,
+      hostSaysReadOnly,
       isRemoved: isLost,
       save,
     }),
@@ -355,8 +379,10 @@ function EditingStage({
       committedFields,
       formId,
       holder,
+      hostSaysReadOnly,
       identity,
       isLost,
+      isProtocolReadOnly,
       readOnlyReason,
       save,
     ],
@@ -375,6 +401,7 @@ function CreatingStage({
   target,
   formId: requestedFormId,
   onSaved,
+  hostSaysReadOnly,
   children,
 }: Readonly<{
   target: Readonly<{
@@ -384,6 +411,7 @@ function CreatingStage({
   }>;
   formId?: string;
   onSaved?: (sectionId: ProtocolSectionId) => void;
+  hostSaysReadOnly: boolean;
   children: ReactNode;
 }>) {
   const formId = useFormId(requestedFormId);
@@ -522,10 +550,20 @@ function CreatingStage({
       access: hostAccess.state,
       holder: undefined,
       readOnlyReason: reasonOf(hostAccess),
+      isProtocolReadOnly: hostAccess.state === 'readOnly',
+      hostSaysReadOnly,
       isRemoved: false,
       save,
     }),
-    [committedFields, creation, formId, hostAccess, identity, save],
+    [
+      committedFields,
+      creation,
+      formId,
+      hostAccess,
+      hostSaysReadOnly,
+      identity,
+      save,
+    ],
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;
@@ -745,15 +783,16 @@ export const writeRefusalOf = ({
   access,
   holder,
   readOnlyReason,
+  isProtocolReadOnly,
   isRemoved,
 }: Pick<
   StageEdit,
-  'access' | 'holder' | 'readOnlyReason' | 'isRemoved'
+  'access' | 'holder' | 'readOnlyReason' | 'isProtocolReadOnly' | 'isRemoved'
 >): string => {
   if (isRemoved) return REMOVED_MESSAGE;
   return access === 'pending' || access === 'unavailable'
     ? NOT_READY_MESSAGE
-    : readOnlyRefusal(readOnlyReason, holder);
+    : readOnlyRefusal(readOnlyReason, holder, isProtocolReadOnly);
 };
 
 const LOCK_LOST_MESSAGE = createMessageError(messages.lockLost);

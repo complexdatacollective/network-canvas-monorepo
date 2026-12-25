@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { Effect, Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
@@ -37,6 +38,7 @@ import {
   useStageEdit,
   writeRefusalOf,
 } from '../../stageEdit.tsx';
+import StageEditor from '../../StageEditor.tsx';
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import {
   createInMemoryHost,
@@ -92,7 +94,7 @@ describe('a stage somebody else is editing', () => {
     // until the host answers its acquire.
     expect(
       await screen.findByText(
-        'Robin is editing this stage, so you can read it but not change it.',
+        'Robin is editing this protocol, so you can read this stage but not change it.',
       ),
     ).toBeInTheDocument();
   });
@@ -114,8 +116,8 @@ describe('a stage that the host opens read-only for a reason', () => {
   const cases: readonly (readonly [ReadOnlyReason, string, string])[] = [
     [
       { kind: 'person', displayName: Redacted.make('Ada') },
-      'Ada is editing this stage, so you can read it but not change it.',
-      'Ada is editing it.',
+      'Ada is editing this protocol, so you can read this stage but not change it.',
+      'Ada is editing this protocol.',
     ],
     [
       { kind: 'ownOtherTab' },
@@ -301,6 +303,60 @@ describe('a stage that is open when the host takes the right to edit away', () =
   );
 });
 
+describe('a protocol that is open in another tab of the same researcher', () => {
+  const ownOtherTab: EditorAccess = {
+    state: 'readOnly',
+    reason: { kind: 'ownOtherTab' },
+  };
+
+  it.each([
+    ['a stage of the protocol', { stageId: STAGE_ID }],
+    ['a new stage', { stageType: 'Information', position: 0 }],
+  ] as const)(
+    'is what the notice is about, because the other tab may show another stage: %s',
+    async (_, target) => {
+      const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+      render(editorOf(host, target)(ownOtherTab));
+      expect(
+        await screen.findByText(
+          'You are editing this protocol in another tab, so you can read this stage here but not change it.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('refusal')).toHaveTextContent(
+        'This stage is read-only, so your change was not made. You are editing this protocol in another tab.',
+      );
+    },
+  );
+});
+
+describe('a stage whose host says itself why it can only be read', () => {
+  it.each([
+    ['a stage of the protocol', { stageId: STAGE_ID }],
+    ['a new stage', { stageType: 'Information', position: 0 }],
+  ] as const)('has no notice in the editor: %s', async (_, target) => {
+    const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+    const editor = (saysReadOnly: boolean) => (
+      <ProtocolBuilder
+        adapter={host.adapter}
+        protocolId={host.protocolId}
+        access={{
+          state: 'readOnly',
+          reason: { kind: 'person', displayName: Redacted.make('Ada') },
+        }}
+      >
+        <DialogProvider>
+          <StageEditor target={target} hostSaysReadOnly={saysReadOnly} />
+        </DialogProvider>
+      </ProtocolBuilder>
+    );
+    const notice = /so you can read this stage but not change it/;
+    const { rerender } = render(editor(false));
+    await screen.findByText(notice);
+    rerender(editor(true));
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+});
+
 describe('a stage that is removed while it is open', () => {
   it('is read-only, and gives that reason before the reason of the host', async () => {
     const host = createInMemoryHost({ sections: fixtureProtocolSections() });
@@ -318,7 +374,7 @@ describe('a stage that is removed while it is open', () => {
       reason: { kind: 'person', displayName: Redacted.make('Ada') },
     };
     rerender(editor(following));
-    await screen.findByText(/Ada is editing this stage/);
+    await screen.findByText(/^Ada is editing this protocol/);
     // The page of a host is drawn again with each change of the protocol.
     await act(async () => {
       host.store.applyAsCollaborator(STAGE_SECTION, undefined);

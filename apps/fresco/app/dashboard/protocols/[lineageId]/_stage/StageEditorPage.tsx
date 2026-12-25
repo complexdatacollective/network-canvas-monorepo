@@ -420,6 +420,7 @@ function StageWorkspace({
         formId={formId}
         header={renderHeader}
         actions={renderActions}
+        hostSaysReadOnly={isKept}
         onSaved={() => {
           const report = onStaySaved.current;
           onStaySaved.current = null;

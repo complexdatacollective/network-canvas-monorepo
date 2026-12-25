@@ -269,7 +269,7 @@ describe('a spectator', () => {
     expect(screen.getByRole('textbox', NAME)).toHaveValue('Information');
     expect(
       await screen.findByText(
-        'This stage is read-only, so your change was not made. Robin is editing it.',
+        'This stage is read-only, so your change was not made. Robin is editing this protocol.',
       ),
     ).toBeInTheDocument();
   });
