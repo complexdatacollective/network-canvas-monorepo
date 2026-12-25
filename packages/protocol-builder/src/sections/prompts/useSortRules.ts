@@ -39,6 +39,7 @@ import {
   isDynamicRuleVariable,
   ruleVariables,
 } from '../../rules/ruleCodebook.ts';
+import { missingReferenceOf } from '../../rules/ruleCodebookSource.ts';
 import { useStageFunctionRules } from '../../rules/stageFunctionRules.ts';
 import { stageFieldsOf } from '../../stageDocument.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -233,6 +234,14 @@ export function useSortRules({
         )
       ) {
         return createMessageError(sortRuleMessages.functionWithoutNode);
+      }
+      const missing = missingReferenceOf(id, current, codebook);
+      if (missing !== undefined) {
+        return createMessageError(
+          missing.kind === 'attribute'
+            ? sortRuleMessages.missingPropertyRefusal
+            : sortRuleMessages.missingFunctionType,
+        );
       }
       // As the protocol is checked: the node can be of any type.
       return encryptedAnswerReadBy(

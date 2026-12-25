@@ -288,6 +288,15 @@ export type RuleDescription = Readonly<{
 export type FunctionLimit = Exclude<RuleSiteDefinition['function'], 'none'>;
 
 /**
+ * A node type, an edge type, or an attribute (dynamic or not), that a function
+ * names by its id and that the codebook no longer has.
+ */
+export type MissingReference = Readonly<{
+  kind: 'nodeType' | 'edgeType' | 'attribute';
+  id: string;
+}>;
+
+/**
  * How a rule set reads the uses of functions that its function rules
  * compare: the owner's, which only the owner knows.
  */
@@ -313,6 +322,12 @@ export type FunctionRuleReading = Readonly<{
    * is. Absent, a rule can compare every use.
    */
   refusedBy?: (id: string) => FunctionLimit | undefined;
+  /**
+   * What the use, or a use that its parameters read, names and the codebook no
+   * longer has, or undefined where it has everything. Absent, nothing is
+   * missing.
+   */
+  missing?: (id: string) => MissingReference | undefined;
 }>;
 
 export type DescribeRuleInput = Readonly<{
@@ -704,6 +719,25 @@ const describeFunctionRule = (
         code: 'functionNotAllowed',
         message: intl.formatMessage(FUNCTION_NOT_ALLOWED_MESSAGES[limit]),
       });
+    }
+    const missing =
+      functionId === undefined ? undefined : functions.missing?.(functionId);
+    if (missing !== undefined) {
+      problems.push(
+        missing.kind === 'attribute'
+          ? {
+              code: 'missingAttribute',
+              message: intl.formatMessage(problemMessages.missingAttribute),
+            }
+          : {
+              code: 'missingEntityType',
+              message: intl.formatMessage(
+                missing.kind === 'nodeType'
+                  ? problemMessages.missingNodeType
+                  : problemMessages.missingEdgeType,
+              ),
+            },
+      );
     }
   }
   const operatorId =

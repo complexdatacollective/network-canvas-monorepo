@@ -1573,6 +1573,31 @@ describe('a rule the codebook has moved out from under', () => {
       expect(DIALOG_FIELDS.has(field)).toBe(true);
       expect(message).toEqual(expect.stringMatching(/\S/));
     });
+
+    it.each(['nodeType', 'edgeType', 'attribute'] as const)(
+      'refuses a function that names a deleted %s at the function, naming what was deleted',
+      (kind) => {
+        const refusal = ruleDraftRefusal(
+          {
+            id: testId('rule-1'),
+            type: 'function',
+            options: { function: 'counts', operator: 'EXISTS' },
+          },
+          testCodebook,
+          FILTER_TARGETS,
+          {
+            functions: {
+              label: () => 'Number of edges',
+              kind: () => 'numberOfEdges',
+              missing: () => ({ kind, id: GHOST }),
+            },
+          },
+        );
+        expect(refusal?.fieldErrors).toEqual({
+          'options.function': expect.stringContaining(GHOST),
+        });
+      },
+    );
   });
 });
 

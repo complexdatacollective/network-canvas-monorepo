@@ -545,7 +545,7 @@ const messages = defineMessages({
     defaultMessage:
       'This rule is pointed at "{typeId}", which is no longer in the codebook. Choose another type.',
     description:
-      'Refusal shown on the type control when the node or edge type the rule names has been deleted. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records.',
+      'Refusal shown on the type control when the node or edge type the rule names has been deleted, or under a function when one of its parameters names the deleted type. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records.',
   },
   refuseMissingEntityTypeUnnamed: {
     id: 'protocolBuilder.ruleEditor.refuseMissingEntityTypeUnnamed',
@@ -559,7 +559,7 @@ const messages = defineMessages({
     defaultMessage:
       'This rule is about "{attributeId}", which is no longer in the codebook. Choose another attribute.',
     description:
-      'Refusal shown on the attribute control when the attribute the rule asks about has been deleted. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule.',
+      'Refusal shown on the attribute control when the attribute the rule asks about has been deleted, or under a function when one of its parameters reads the deleted attribute. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule.',
   },
   refuseMissingAttributeUnnamed: {
     id: 'protocolBuilder.ruleEditor.refuseMissingAttributeUnnamed',
@@ -846,7 +846,7 @@ const ruleDraftFromValues = (values: Record<string, FieldValue>): RuleDraft => {
 /** One of a draft's option ids, or `undefined` when it is not answered. */
 const draftString = (
   rule: RuleDraft,
-  key: 'type' | 'attribute' | 'operator',
+  key: 'type' | 'attribute' | 'operator' | 'function',
 ): string | undefined => {
   const value = rule.options?.[key];
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -1120,9 +1120,8 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
   // The function, or one that its parameters read, reads something that is not
   // in reach of the rules here.
   functionNotAllowed: (rule, _codebook, functions) => {
-    const id = rule.options?.function;
-    const limit =
-      typeof id === 'string' ? functions?.refusedBy?.(id) : undefined;
+    const id = draftString(rule, 'function');
+    const limit = id === undefined ? undefined : functions?.refusedBy?.(id);
     return {
       field: FUNCTION_FIELD,
       message:
@@ -1131,17 +1130,32 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
           : FUNCTION_NOT_ALLOWED_MESSAGES[limit],
     };
   },
-  missingEntityType: (rule) =>
-    rule.type === 'ego'
+  // Of a rule about a function, one of the function's parameters names it, and
+  // the parameters are in the function's control.
+  missingEntityType: (rule, _codebook, functions) => {
+    if (rule.type === FUNCTION_TARGET) {
+      return {
+        field: FUNCTION_FIELD,
+        message: missingEntityTypeMessage(missingIdOf(rule, functions)),
+      };
+    }
+    return rule.type === 'ego'
       ? { field: TARGET_FIELD, message: MISSING_EGO_MESSAGE }
       : {
           field: ENTITY_TYPE_FIELD,
           message: missingEntityTypeMessage(draftString(rule, 'type')),
+        };
+  },
+  missingAttribute: (rule, _codebook, functions) =>
+    rule.type === FUNCTION_TARGET
+      ? {
+          field: FUNCTION_FIELD,
+          message: missingAttributeMessage(missingIdOf(rule, functions)),
+        }
+      : {
+          field: ATTRIBUTE_FIELD,
+          message: missingAttributeMessage(draftString(rule, 'attribute')),
         },
-  missingAttribute: (rule) => ({
-    field: ATTRIBUTE_FIELD,
-    message: missingAttributeMessage(draftString(rule, 'attribute')),
-  }),
   // The attribute is a fine one to ask about; what it cannot be is compared.
   encryptedAttribute: (rule, codebook) => ({
     field: OPERATOR_FIELD,
@@ -2214,6 +2228,15 @@ const missingEntityTypeMessage = (typeId: string | undefined): string =>
   typeId === undefined
     ? createMessageError(messages.refuseMissingEntityTypeUnnamed)
     : createMessageError(messages.refuseMissingEntityType, { typeId });
+
+/** The id of what the function of `rule` names and the codebook has lost. */
+const missingIdOf = (
+  rule: RuleDraft,
+  functions: FunctionRuleReading | undefined,
+): string | undefined => {
+  const id = draftString(rule, 'function');
+  return id === undefined ? undefined : functions?.missing?.(id)?.id;
+};
 
 const missingAttributeMessage = (attributeId: string | undefined): string =>
   attributeId === undefined

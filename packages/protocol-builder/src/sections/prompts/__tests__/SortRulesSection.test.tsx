@@ -31,7 +31,7 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
+import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
@@ -319,6 +319,37 @@ describe('sorting by a function', () => {
       ).toHaveLength(2),
     );
   });
+
+  it.each<[string, Functions[string], string]>([
+    [
+      'counts an edge type',
+      {
+        function: 'numberOfEdges',
+        about: 'node',
+        edgeType: testTypeId('sort rules/deleted type'),
+      },
+      'The function that this rule sorts by uses a node type or an edge type that is no longer in the codebook. Choose another type or delete the rule.',
+    ],
+    [
+      'reads an attribute',
+      {
+        function: 'initials',
+        from: {
+          value: attributeName('node', testVariableId('sort rules/deleted')),
+        },
+      },
+      'This rule points at an attribute no longer in the codebook. Choose another or delete the rule.',
+    ],
+  ])(
+    'refuses a function that %s that has left the codebook',
+    async (_name, use, refusal) => {
+      const harness = openStage([FUNCTION_RULE], { [USED]: use });
+      const prompt = await openPrompt(harness);
+      await waitFor(() => expect(prompt.getAllByText(refusal)).toHaveLength(1));
+      await pressSave(harness);
+      await waitFor(() => expect(prompt.getAllByText(refusal)).toHaveLength(2));
+    },
+  );
 
   it('names a function that has nothing left to read, and lists it only for its own rule', async () => {
     const harness = openStage([NAME_RULE]);

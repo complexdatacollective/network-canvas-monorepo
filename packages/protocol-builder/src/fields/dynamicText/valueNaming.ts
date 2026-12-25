@@ -125,7 +125,7 @@ export const valueNamingMessages = defineMessages({
  * the participant, or on a node or edge type. Variable ids are unique across
  * the codebook.
  */
-const codebookVariable = (
+export const codebookVariable = (
   codebook: Readonly<Codebook> | undefined,
   variableId: string,
 ): Record<string, unknown> | undefined => {
@@ -148,7 +148,7 @@ const codebookVariable = (
  * belongs to: a place about nodes of several types offers those of none, but a
  * rule there can name one.
  */
-const storedDynamicAttribute = (
+export const storedDynamicAttribute = (
   codebook: Readonly<Codebook> | undefined,
   id: string,
 ) =>

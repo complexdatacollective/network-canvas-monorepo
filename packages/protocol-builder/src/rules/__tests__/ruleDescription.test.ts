@@ -8,10 +8,13 @@ import {
 import {
   type Codebook,
   dynamicValueNameFor,
+  type Functions,
+  type FunctionUse,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
+import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
 import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import { functionRuleReadingOf } from '../ruleCodebookSource.ts';
 import { describeRule, type FunctionRuleReading } from '../ruleDescription.ts';
@@ -1306,6 +1309,124 @@ describe('a rule that compares the result of a function', () => {
         functions,
       }).problems.map((problem) => problem.code),
     ).toEqual(['missingFunction']);
+  });
+
+  describe('and the function names something that has left the codebook', () => {
+    const USED = testId('function/used');
+    const NESTED = testId('function/nested');
+    const DYNAMIC = testId('dynamic/gone');
+    const nested = {
+      value: dynamicValueNameFor({ kind: 'function', id: NESTED }),
+    };
+    const deletedAttribute = {
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: testVariableId('gone'),
+      }),
+    };
+    const problemsOf = (used: Functions, from: Codebook = codebook) =>
+      describeRule({
+        rule: rule({ function: USED, operator: 'EXISTS' }),
+        codebook: from,
+        functions: functionRuleReadingOf({
+          functions: used,
+          naming: namingFor(createAppIntl({ locale: 'en' }), {
+            context: {
+              roles: new Set(['node']),
+              variablesFor: () => undefined,
+              functions: used,
+            },
+            codebook: from,
+          }),
+          codebook: from,
+        }),
+      }).problems;
+    const edgeType = /refers to an edge type that is no longer in the codebook/;
+    const nodeType = /refers to a node type that is no longer in the codebook/;
+    const attribute =
+      /refers to an attribute that is no longer in the codebook/;
+
+    it.each<[string, Functions, string, RegExp]>([
+      [
+        'an edge type',
+        {
+          [USED]: { function: 'numberOfEdges', about: 'node', edgeType: GHOST },
+        },
+        'missingEntityType',
+        edgeType,
+      ],
+      [
+        'a node type',
+        { [USED]: { function: 'numberOfNodes', nodeType: GHOST } },
+        'missingEntityType',
+        nodeType,
+      ],
+      [
+        'an edge type that a parameter counts',
+        {
+          [USED]: { function: 'add', values: [{ number: 1 }, nested] },
+          [NESTED]: {
+            function: 'numberOfEdges',
+            about: 'node',
+            edgeType: GHOST,
+          },
+        },
+        'missingEntityType',
+        edgeType,
+      ],
+      [
+        'an attribute',
+        { [USED]: { function: 'initials', from: deletedAttribute } },
+        'missingAttribute',
+        attribute,
+      ],
+      ...(
+        [
+          { kind: 'dynamicAttribute', role: 'node', id: DYNAMIC },
+          { kind: 'interviewDynamicAttribute', id: DYNAMIC },
+        ] as const
+      ).map((path): [string, Functions, string, RegExp] => [
+        `a dynamic attribute (${path.kind})`,
+        {
+          [USED]: {
+            function: 'add',
+            values: [{ number: 1 }, { value: dynamicValueNameFor(path) }],
+          },
+        },
+        'missingAttribute',
+        attribute,
+      ]),
+    ])('reports %s', (_name, used, code, message) => {
+      expect(problemsOf(used)).toEqual([
+        { code, message: expect.stringMatching(message) },
+      ]);
+    });
+
+    it('reports nothing for what the codebook has, or for any edge type', () => {
+      const [knownEdge = ''] = Object.keys(codebook.edge ?? {});
+      expect(knownEdge).not.toBe('');
+      for (const use of [
+        { function: 'numberOfEdges', about: 'node', edgeType: knownEdge },
+        { function: 'numberOfEdges', about: 'node' },
+        { function: 'numberOfNodes', nodeType: PERSON },
+        {
+          function: 'add',
+          values: [
+            { number: 1 },
+            {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: AGE,
+              }),
+            },
+          ],
+        },
+      ] satisfies FunctionUse[]) {
+        expect(problemsOf({ [USED]: use })).toEqual([]);
+      }
+    });
   });
 
   it('still says that it compares a function where the function cannot be named', () => {

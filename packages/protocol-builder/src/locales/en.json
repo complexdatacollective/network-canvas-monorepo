@@ -8993,7 +8993,7 @@
   },
   "protocolBuilder.ruleEditor.refuseMissingAttribute": {
     "defaultMessage": "This rule is about \"{attributeId}\", which is no longer in the codebook. Choose another attribute.",
-    "description": "Refusal shown on the attribute control when the attribute the rule asks about has been deleted. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule."
+    "description": "Refusal shown on the attribute control when the attribute the rule asks about has been deleted, or under a function when one of its parameters reads the deleted attribute. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule."
   },
   "protocolBuilder.ruleEditor.refuseMissingAttributeUnnamed": {
     "defaultMessage": "This rule is about an attribute that is no longer in the codebook. Choose another one.",
@@ -9005,7 +9005,7 @@
   },
   "protocolBuilder.ruleEditor.refuseMissingEntityType": {
     "defaultMessage": "This rule is pointed at \"{typeId}\", which is no longer in the codebook. Choose another type.",
-    "description": "Refusal shown on the type control when the node or edge type the rule names has been deleted. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records."
+    "description": "Refusal shown on the type control when the node or edge type the rule names has been deleted, or under a function when one of its parameters names the deleted type. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records."
   },
   "protocolBuilder.ruleEditor.refuseMissingEntityTypeUnnamed": {
     "defaultMessage": "This rule is pointed at a type that is no longer in the codebook. Choose another one.",
@@ -9743,9 +9743,13 @@
     "defaultMessage": "The function that this rule sorts by is no longer in the protocol. Choose another one or delete the rule.",
     "description": "Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that has been deleted from the stage. A function is a calculation that Network Canvas provides, such as Existing order."
   },
+  "protocolBuilder.sortOrder.missingFunctionType": {
+    "defaultMessage": "The function that this rule sorts by uses a node type or an edge type that is no longer in the codebook. Choose another type or delete the rule.",
+    "description": "Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that counts the nodes or the edges of one type, such as Number of edges, and that type has been deleted from the codebook. The codebook is the protocol’s definition of the node types, edge types and attributes that a study records."
+  },
   "protocolBuilder.sortOrder.missingPropertyRefusal": {
     "defaultMessage": "This rule points at an attribute no longer in the codebook. Choose another or delete the rule.",
-    "description": "Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Names both ways out, because the rule looks complete and is not."
+    "description": "Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Also shown when the rule sorts by a function and one of the function’s parameters reads a deleted attribute. Names both ways out, because the rule looks complete and is not."
   },
   "protocolBuilder.sortOrder.noValues": {
     "defaultMessage": "This attribute has no options to put in order.",

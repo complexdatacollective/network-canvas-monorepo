@@ -685,6 +685,31 @@ describe('a rule that compares the result of a function', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('refuses a function that counts an edge type that has left the codebook, until another is chosen', async () => {
+    const user = userEvent.setup();
+    const gone = testTypeId('gone');
+    const { dialog } = await openStored(
+      user,
+      { function: 'numberOfEdges', about: 'node', edgeType: gone },
+      { operator: 'MOST' },
+    );
+    const refusal = `This rule is pointed at "${gone}", which is no longer in the codebook. Choose another type.`;
+    expect(within(dialog).queryByText(refusal)).toBeNull();
+    await pressFinishAndClose(user);
+    expect(await within(dialog).findByText(refusal)).toBeVisible();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: new RegExp(gone) }),
+    );
+    await user.click(await screen.findByRole('option', { name: /^Friend/ }));
+    await saveRule(user);
+    expect(owned[STORED]).toStrictEqual({
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: testTypeId('friend'),
+    });
+  });
+
   it('adds the chosen function to the owner only when the rule is saved, and nothing when it is cancelled', async () => {
     const user = userEvent.setup();
     const dialog = await chooseNodeNumber(user);
@@ -792,6 +817,13 @@ describe('the rules of a condition asked of a census pair', () => {
       await within(dialog).findByRole('radio', { name: /^Edges - / }),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole('radio', { name: NODE_RULE })).toBeNull();
+  });
+
+  it('offers a node rule for census roles with one type', async () => {
+    const dialog = await openRuleTypes({ entity: 'node', type: PERSON });
+    expect(
+      await within(dialog).findByRole('radio', { name: NODE_RULE }),
+    ).toBeInTheDocument();
   });
 
   it('asks only whether a node has an edge, or about an attribute of one, in a rule about edges', async () => {

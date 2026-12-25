@@ -136,12 +136,19 @@ export const sortRuleMessages = defineMessages({
     description:
       'Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that has been deleted from the stage. A function is a calculation that Network Canvas provides, such as Existing order.',
   },
+  missingFunctionType: {
+    id: 'protocolBuilder.sortOrder.missingFunctionType',
+    defaultMessage:
+      'The function that this rule sorts by uses a node type or an edge type that is no longer in the codebook. Choose another type or delete the rule.',
+    description:
+      'Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that counts the nodes or the edges of one type, such as Number of edges, and that type has been deleted from the codebook. The codebook is the protocol’s definition of the node types, edge types and attributes that a study records.',
+  },
   missingPropertyRefusal: {
     id: 'protocolBuilder.sortOrder.missingPropertyRefusal',
     defaultMessage:
       'This rule points at an attribute no longer in the codebook. Choose another or delete the rule.',
     description:
-      'Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Names both ways out, because the rule looks complete and is not.',
+      'Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Also shown when the rule sorts by a function and one of the function’s parameters reads a deleted attribute. Names both ways out, because the rule looks complete and is not.',
   },
   incompleteSortRule: {
     id: 'protocolBuilder.sortOrder.incompleteSortRule',
