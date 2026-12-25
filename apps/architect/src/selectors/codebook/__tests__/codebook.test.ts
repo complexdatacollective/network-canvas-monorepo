@@ -1,12 +1,56 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { getAllVariablesByUUID } from '@codaco/protocol-builder-core/derived/usage';
-import type { Codebook, Stage } from '@codaco/protocol-validation';
+import type { CurrentProtocol, Stage } from '@codaco/protocol-validation';
+import { testProtocol } from '~/__tests__/helpers';
 import type { RootState } from '~/ducks/modules/root';
 import { closeStageDraft, publishStageDraft } from '~/test/editorDrafts';
 
 import { getVariableOptionsForSubject } from '..';
-import testState from '../../../__tests__/testState.json' with { type: 'json' };
+
+// Ids that a person can read, which the types of the schema do not accept.
+const testState = {
+  activeProtocol: {
+    present: testProtocol({
+      codebook: {
+        node: {
+          bar: {
+            name: 'bar',
+            color: 'blue',
+            variables: {
+              'alpha': { name: 'ALPHA', component: 'Text', type: 'text' },
+              'bravo': { name: 'BRAVO', type: 'text' },
+              'charlie': { name: 'CHARLIE', type: 'location' },
+              '1234-1234-4': { name: '1234-1234-4', type: 'text' },
+              '1234-1234-5': { name: '1234-1234-5', type: 'text' },
+            },
+          },
+        },
+        edge: {},
+        ego: {
+          variables: {
+            sierra: { name: 'SIERRA', type: 'text' },
+            tango: { name: 'TANGO', type: 'text' },
+          },
+        },
+      },
+      stages: [
+        {
+          id: 'form',
+          type: 'AlterForm',
+          subject: { entity: 'node', type: 'bar' },
+          form: {
+            fields: [
+              { variable: 'alpha' },
+              { variable: '1234-1234-4' },
+              { variable: 'bravo' },
+              { variable: '1234-1234-5' },
+            ],
+          },
+        },
+      ],
+    } as unknown as Partial<CurrentProtocol>),
+  },
+} as unknown as RootState;
 
 describe('codebook selectors', () => {
   describe('getVariableOptionsForSubject()', () => {
@@ -16,10 +60,7 @@ describe('codebook selectors', () => {
         entity: 'node' as const,
       };
 
-      const result = getVariableOptionsForSubject(
-        testState as unknown as RootState,
-        subject,
-      );
+      const result = getVariableOptionsForSubject(testState, subject);
 
       expect(result).toMatchSnapshot();
     });
@@ -30,10 +71,7 @@ describe('codebook selectors', () => {
         entity: 'ego' as const,
       };
 
-      const result = getVariableOptionsForSubject(
-        testState as unknown as RootState,
-        subject,
-      );
+      const result = getVariableOptionsForSubject(testState, subject);
 
       expect(result).toMatchSnapshot();
     });
@@ -45,7 +83,6 @@ describe('codebook selectors', () => {
     // prompt editor.
     describe('identity across published stage drafts', () => {
       const subject = { type: 'bar', entity: 'node' as const };
-      const state = testState as unknown as RootState;
       const publish = (fields: Record<string, unknown>) => {
         publishStageDraft({
           stage: {
@@ -64,11 +101,11 @@ describe('codebook selectors', () => {
 
       it('returns the identical array and elements when only the published draft identity changes', () => {
         publish({ draftPromptText: 'still typing' });
-        const resultA = getVariableOptionsForSubject(state, subject);
+        const resultA = getVariableOptionsForSubject(testState, subject);
         // The same document again: a keystroke that changed nothing about
         // which variables are named.
         publish({ draftPromptText: 'still typing' });
-        const resultB = getVariableOptionsForSubject(state, subject);
+        const resultB = getVariableOptionsForSubject(testState, subject);
 
         expect(resultB).toBe(resultA);
         expect(resultB[0]).toBe(resultA[0]);
@@ -79,9 +116,9 @@ describe('codebook selectors', () => {
         // live value naming it must flip its isUsed — the intentional
         // live-stage reactivity the identity fix must not break.
         publish({ draftPromptText: 'still typing' });
-        const resultBefore = getVariableOptionsForSubject(state, subject);
+        const resultBefore = getVariableOptionsForSubject(testState, subject);
         publish({ someField: 'charlie' });
-        const resultAfter = getVariableOptionsForSubject(state, subject);
+        const resultAfter = getVariableOptionsForSubject(testState, subject);
 
         expect(resultAfter).not.toBe(resultBefore);
         expect(
@@ -91,63 +128,6 @@ describe('codebook selectors', () => {
           resultAfter.find((option) => option.value === 'charlie')?.isUsed,
         ).toBe(true);
       });
-    });
-  });
-
-  describe('getAllVariablesByUUID()', () => {
-    it('returns all variables by UUID', () => {
-      const result = getAllVariablesByUUID(
-        testState.activeProtocol.present.codebook as unknown as Codebook,
-      );
-
-      expect(result).toMatchSnapshot();
-    });
-
-    it('handles missing codebook', () => {
-      const result = getAllVariablesByUUID(undefined as unknown as Codebook);
-
-      expect(result).toMatchSnapshot();
-    });
-
-    it('handles missing nodeTypes', () => {
-      const result = getAllVariablesByUUID({
-        edge: {},
-        ego: {},
-      } as unknown as Codebook);
-
-      expect(result).toMatchSnapshot();
-    });
-
-    it('handles missing edgeTypes', () => {
-      const result = getAllVariablesByUUID({
-        node: {},
-        ego: {},
-      } as unknown as Codebook);
-
-      expect(result).toMatchSnapshot();
-    });
-
-    it('handles missing ego', () => {
-      const result = getAllVariablesByUUID({
-        node: {},
-        edge: {},
-      } as unknown as Codebook);
-
-      expect(result).toMatchSnapshot();
-    });
-
-    it('handles missing variables', () => {
-      const result = getAllVariablesByUUID({
-        node: {
-          foo: {},
-        },
-        edge: {
-          bar: {},
-        },
-        ego: {},
-      } as unknown as Codebook);
-
-      expect(result).toMatchSnapshot();
     });
   });
 });

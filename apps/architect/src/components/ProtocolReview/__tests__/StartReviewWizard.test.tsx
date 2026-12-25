@@ -11,13 +11,13 @@ import {
   sessionOf,
   stateOf,
   stopReview,
+  studyContextOf,
 } from '~/ducks/modules/__tests__/protocolReviewStore';
 import { setProtocolLockState } from '~/ducks/modules/app';
 import {
   makeProtocol,
   STUDY_CONTEXT,
 } from '~/protocolReview/__tests__/fixtures';
-import { getProtocolReviewStudyContext } from '~/selectors/protocol';
 
 import {
   gatedOutcome,
@@ -221,7 +221,7 @@ describe('asking for a first review', () => {
       administration: 'self_administered',
       researchQuestions: [],
     };
-    expect(getProtocolReviewStudyContext(store.getState())).toEqual(details);
+    expect(studyContextOf(store)).toEqual(details);
     expect(lastRequest()).toMatchObject({
       request: { studyContext: details },
     });
@@ -256,9 +256,9 @@ describe('asking for a first review', () => {
     await pressNext('Start review');
 
     await waitFor(() =>
-      expect(
-        getProtocolReviewStudyContext(store.getState())?.researchQuestions,
-      ).toEqual([1, 2, 4, 5, 7, 8].map((number) => `Question ${number}`)),
+      expect(studyContextOf(store)?.researchQuestions).toEqual(
+        [1, 2, 4, 5, 7, 8].map((number) => `Question ${number}`),
+      ),
     );
   });
 
@@ -294,9 +294,9 @@ describe('asking for a first review', () => {
     await requestStep('Choose a model');
     await pressNext('Start review');
     await waitFor(() =>
-      expect(
-        getProtocolReviewStudyContext(store.getState())?.researchQuestions,
-      ).toEqual(['Kept question']),
+      expect(studyContextOf(store)?.researchQuestions).toEqual([
+        'Kept question',
+      ]),
     );
   });
 
@@ -317,7 +317,7 @@ describe('asking for a first review', () => {
       ).toBeNull(),
     );
     expect(store.getState().activeProtocol.present).toBe(before);
-    expect(getProtocolReviewStudyContext(store.getState())).toBeUndefined();
+    expect(studyContextOf(store)).toBeUndefined();
     expect(stateOf(store).shareReviews).toBeNull();
     expect(stateOf(store).run).toEqual({ status: 'idle' });
     expect(client.requestReview).not.toHaveBeenCalled();
@@ -343,7 +343,7 @@ describe('asking for a first review', () => {
       administration: 'self_administered',
       researchQuestions: ['Who helps whom?'],
     };
-    expect(getProtocolReviewStudyContext(store.getState())).toEqual(details);
+    expect(studyContextOf(store)).toEqual(details);
     expect(stateOf(store).shareReviews).toBe(true);
     expect(stateOf(store).writer).toBe('openai');
     expect(client.requestReview).toHaveBeenCalledTimes(1);
@@ -394,7 +394,7 @@ describe('asking for a first review', () => {
     await pressNext('Start review');
 
     await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual({
+      expect(studyContextOf(store)).toEqual({
         synopsis: 'An online survey.',
         population: 'Carers of older adults',
         administration: 'self_administered',
@@ -456,9 +456,7 @@ describe('asking again, for a protocol that has study details', () => {
       population: 'Adults over 70',
       researchQuestions: [],
     };
-    await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual(changed),
-    );
+    await waitFor(() => expect(studyContextOf(store)).toEqual(changed));
     // One change to the protocol, which Undo takes back.
     expect(store.getState().activeProtocol.past).toHaveLength(pastSteps + 1);
     expect(lastRequest()).toMatchObject({ request: { studyContext: changed } });
@@ -651,7 +649,7 @@ describe('choosing the model', () => {
     // What was typed is not lost with the dialog: the button saves it.
     await pressNext('Save details');
     await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual({
+      expect(studyContextOf(store)).toEqual({
         ...STUDY_CONTEXT,
         population: 'Adults over 70',
       }),
@@ -687,11 +685,7 @@ describe('choosing the model', () => {
     expect(client.requestProviderStatus).toHaveBeenCalledTimes(1);
 
     await pressNext('Save details');
-    await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual(
-        STUDY_CONTEXT,
-      ),
-    );
+    await waitFor(() => expect(studyContextOf(store)).toEqual(STUDY_CONTEXT));
     await waitFor(() =>
       expect(screen.queryByTestId('wizard-next')).not.toBeInTheDocument(),
     );

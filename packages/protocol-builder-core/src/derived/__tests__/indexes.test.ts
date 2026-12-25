@@ -1,24 +1,29 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
-import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import { getMockState } from '~/__tests__/helpers';
-import type { RootState } from '~/ducks/modules/root';
+import developmentProtocol from '@codaco/protocols/development';
+import allInterfacesProtocol from '@codaco/protocols/e2e/all-interfaces/protocol.json';
+import sampleProtocol from '@codaco/protocols/sample';
 
 import {
-  getAssetIndex,
-  getEdgeIndex,
-  getEntityTypeUsageHitsById,
-  getNodeIndex,
-  getVariableIndex,
-  getVariableUsageHits,
-} from '../indexes';
+  assetIndexOf,
+  buildSearch,
+  edgeIndexOf,
+  entityTypeUsageHitsByIdOf,
+  nodeIndexOf,
+  variableIndexOf,
+  variableUsageHitsOf,
+} from '../indexes.ts';
+import indexesProtocol from './indexesProtocol.json' with { type: 'json' };
 
-const testState = getMockState() as unknown as RootState;
+// The fixtures have only the parts of a protocol that the indexes read.
+const asProtocol = (parts: object) => parts as CurrentProtocol;
+
+const testProtocol = asProtocol(indexesProtocol);
+const DEVELOPMENT = asProtocol(developmentProtocol);
+const ALL_INTERFACES = asProtocol(allInterfacesProtocol);
+const SAMPLE = asProtocol(sampleProtocol);
 
 // Every validation rule that references another variable by id. A variable
 // targeted only by one of these must still count as "in use".
@@ -31,41 +36,6 @@ const CROSS_VARIABLE_VALIDATIONS = [
   'lessThanOrEqualToVariable',
 ] as const;
 
-type ShippedEntityType = {
-  name: string;
-  variables?: Record<string, { name: string }>;
-};
-
-type ShippedProtocol = {
-  codebook: {
-    node?: Record<string, ShippedEntityType>;
-    edge?: Record<string, ShippedEntityType>;
-    ego?: { variables?: Record<string, { name: string }> };
-  };
-  stages: unknown[];
-};
-
-const loadShippedProtocol = (relativePath: string): ShippedProtocol => {
-  const thisDir = dirname(fileURLToPath(import.meta.url));
-  return JSON.parse(
-    readFileSync(
-      join(thisDir, '../../../../../packages/protocols', relativePath),
-      'utf-8',
-    ),
-  ) as ShippedProtocol;
-};
-
-const loadDevelopmentProtocol = (): ShippedProtocol =>
-  loadShippedProtocol('development/protocol.json');
-
-const stateFor = (protocol: ShippedProtocol): RootState =>
-  getMockState({
-    activeProtocol: { present: protocol },
-  }) as unknown as RootState;
-
-const loadDevelopmentProtocolState = (): RootState =>
-  stateFor(loadDevelopmentProtocol());
-
 /**
  * Every dotted path under `stages` whose value is a string equal to some
  * codebook variable id — derived from the protocol JSON alone, with no
@@ -74,7 +44,7 @@ const loadDevelopmentProtocolState = (): RootState =>
  * names something else, such as a GeoJSON feature property, cannot equal one.
  */
 const enumerateVariableIdOccurrences = (
-  protocol: ShippedProtocol,
+  protocol: CurrentProtocol,
 ): string[] => {
   const ids = new Set<string>();
   for (const entity of ['node', 'edge'] as const) {
@@ -134,14 +104,12 @@ const buildStateWithValidationRef = (
   const protocol = { schemaVersion: 9, name: 'test', codebook, stages: [] };
 
   return {
-    state: getMockState({
-      activeProtocol: { present: protocol },
-    }) as unknown as RootState,
+    state: asProtocol(protocol),
     referencedVariableId,
   };
 };
 
-describe('indexes selectors', () => {
+describe('indexes', () => {
   describe('buildSearch()', () => {
     it('correctly builds the Set', () => {
       const index1: Record<string, string> = {
@@ -166,9 +134,9 @@ describe('indexes selectors', () => {
     });
   });
 
-  describe('getVariableIndex()', () => {
+  describe('variableIndexOf()', () => {
     it('extracts variables into index', () => {
-      const subject = getVariableIndex(testState);
+      const subject = variableIndexOf(testProtocol);
 
       expect(subject).toMatchSnapshot();
     });
@@ -184,7 +152,7 @@ describe('indexes selectors', () => {
               validationKey,
             );
 
-            const index = getVariableIndex(state);
+            const index = variableIndexOf(state);
 
             expect(Object.values(index)).toContain(referencedVariableId);
           },
@@ -221,28 +189,13 @@ describe('indexes selectors', () => {
           },
         ],
       };
-      const state = getMockState({
-        activeProtocol: { present: protocol },
-      }) as unknown as RootState;
+      const state = asProtocol(protocol);
 
-      expect(Object.values(getVariableIndex(state))).toContain(sortVariableId);
+      expect(Object.values(variableIndexOf(state))).toContain(sortVariableId);
     });
 
     it('includes stage prompt variable references from the shipped development protocol', () => {
-      const thisDir = dirname(fileURLToPath(import.meta.url));
-      const protocolPath = join(
-        thisDir,
-        '../../../../../packages/protocols/development/protocol.json',
-      );
-      const protocol = JSON.parse(
-        readFileSync(protocolPath, 'utf-8'),
-      ) as unknown;
-
-      const state = getMockState({
-        activeProtocol: { present: protocol },
-      }) as unknown as RootState;
-
-      const index = getVariableIndex(state);
+      const index = variableIndexOf(DEVELOPMENT);
 
       // stages.10.prompts.0.variable in protocols/development/protocol.json
       expect(Object.values(index)).toContain(
@@ -251,12 +204,12 @@ describe('indexes selectors', () => {
     });
 
     // `getIsUsed` reads this index's VALUES to gate deletion. Nothing reads
-    // its keys any more — `getVariableUsageHits` carries the structured paths
+    // its keys any more — `variableUsageHitsOf` carries the structured paths
     // the "Used In" display needs — but one entry per reference SITE is still
     // what makes the values a complete usage set, so the key format is pinned:
     // a key in some other shape is a sign the collector changed under it.
     it('keys every entry in the dotted-array format its collector produces', () => {
-      const index = getVariableIndex(loadDevelopmentProtocolState());
+      const index = variableIndexOf(DEVELOPMENT);
 
       const malformed = Object.keys(index).filter(
         (key) => key.includes('[') || key.includes(']'),
@@ -277,14 +230,13 @@ describe('indexes selectors', () => {
     // path. `NameGeneratorRoster`'s three column fields were exactly that.
     it.each([
       // Every interface type Architect ships an editor for, between them.
-      ['development', 'development/protocol.json', 50],
-      ['all-interfaces e2e fixture', 'e2e/all-interfaces/protocol.json', 20],
-      ['sample', 'sample/protocol.json', 20],
+      ['development', DEVELOPMENT, 50],
+      ['all-interfaces e2e fixture', ALL_INTERFACES, 20],
+      ['sample', SAMPLE, 20],
     ])(
       'covers every codebook variable id appearing under stages of the %s protocol',
-      (_label, relativePath, minimumOccurrences) => {
-        const protocol = loadShippedProtocol(relativePath);
-        const index = getVariableIndex(stateFor(protocol));
+      (_label, protocol, minimumOccurrences) => {
+        const index = variableIndexOf(protocol);
 
         const occurrences = enumerateVariableIdOccurrences(protocol);
         // A protocol whose stages named no variables would make this vacuous.
@@ -296,7 +248,7 @@ describe('indexes selectors', () => {
     );
 
     it('counts a variable referenced only by a roster search column as used', () => {
-      const index = getVariableIndex(loadDevelopmentProtocolState());
+      const index = variableIndexOf(DEVELOPMENT);
 
       // venue.Abbreviated_Name — its ONLY appearance in the development
       // protocol is stages.18.searchOptions.matchProperties.0. Untagged, it
@@ -308,7 +260,7 @@ describe('indexes selectors', () => {
     });
 
     it("counts a variable that a roster's card, sort and search settings name by its id as used", () => {
-      const protocol = loadShippedProtocol('e2e/all-interfaces/protocol.json');
+      const protocol = ALL_INTERFACES;
       const [personId, person] =
         Object.entries(protocol.codebook.node ?? {}).find(
           ([, type]) => type.name === 'person',
@@ -321,7 +273,7 @@ describe('indexes selectors', () => {
 
       // person.age is named only by the roster's card, sort and search
       // settings, which name the attribute that its column mapping stores.
-      const usage = getVariableUsageHits(stateFor(protocol), ageId ?? '');
+      const usage = variableUsageHitsOf(protocol, ageId ?? '');
       expect(usage.map(({ path }) => path.slice(2).join('.'))).toEqual(
         expect.arrayContaining([
           'cardOptions.additionalProperties.0.variable',
@@ -330,13 +282,11 @@ describe('indexes selectors', () => {
           'searchOptions.matchProperties.1',
         ]),
       );
-      expect(Object.values(getVariableIndex(stateFor(protocol)))).not.toContain(
-        'age',
-      );
+      expect(Object.values(variableIndexOf(protocol))).not.toContain('age');
     });
 
     it('counts a variable referenced only by prompt sort keys as used', () => {
-      const index = getVariableIndex(loadDevelopmentProtocolState());
+      const index = variableIndexOf(DEVELOPMENT);
 
       // person.last_name — referenced only by `bucketSortOrder`/`binSortOrder`
       // properties, which is why its "Used In" cell was empty while its delete
@@ -347,47 +297,43 @@ describe('indexes selectors', () => {
     });
 
     it('does not index the nomination-order sort key as a variable', () => {
-      const index = getVariableIndex(loadDevelopmentProtocolState());
+      const index = variableIndexOf(DEVELOPMENT);
 
       expect(Object.values(index)).not.toContain('*');
     });
   });
 
-  describe('getVariableUsageHits()', () => {
+  describe('variableUsageHitsOf()', () => {
     // A schema 9 codebook record key is a UUID (`VariableIdSchema`,
     // `EntityTypeIdSchema`), so a valid protocol has no dotted ids. These
     // dotted ids show that the hits keep a segment boundary whatever the key
     // contains.
-    const dottedIdState = (): RootState =>
-      getMockState({
-        activeProtocol: {
-          present: {
-            schemaVersion: 9,
-            name: 'test',
-            codebook: {
-              node: {
-                person: withDefaultNodeLabel({
-                  name: 'Person',
-                  color: 'node-color-seq-1',
-                  shape: { default: 'circle' },
-                  variables: {
-                    'owner.id': {
-                      name: 'owner',
-                      type: 'number',
-                      validation: { sameAs: 'target.id' },
-                    },
-                    'target.id': { name: 'target', type: 'number' },
-                  },
-                }),
+    const dottedIdProtocol = () =>
+      asProtocol({
+        schemaVersion: 9,
+        name: 'test',
+        codebook: {
+          node: {
+            person: withDefaultNodeLabel({
+              name: 'Person',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+              variables: {
+                'owner.id': {
+                  name: 'owner',
+                  type: 'number',
+                  validation: { sameAs: 'target.id' },
+                },
+                'target.id': { name: 'target', type: 'number' },
               },
-            },
-            stages: [],
+            }),
           },
         },
-      }) as unknown as RootState;
+        stages: [],
+      });
 
     it('returns the collector hits for one variable, path and subject intact', () => {
-      const hits = getVariableUsageHits(dottedIdState(), 'target.id');
+      const hits = variableUsageHitsOf(dottedIdProtocol(), 'target.id');
 
       expect(hits).toHaveLength(1);
       expect(hits[0]?.path).toEqual([
@@ -402,19 +348,19 @@ describe('indexes selectors', () => {
       expect(hits[0]?.subject).toEqual({ entity: 'node', type: 'person' });
     });
 
-    // The reason this selector exists. `getVariableIndex` joins that same path
+    // The reason this function exists. `variableIndexOf` joins that same path
     // into `codebook.node.person.variables.owner.id.validation.sameAs`, in
     // which the boundary after `owner.id` is gone: splitting on '.' recovers
     // `owner`, which names no variable.
     it('preserves a segment boundary the joined index destroys', () => {
-      const state = dottedIdState();
-      const joinedKey = Object.keys(getVariableIndex(state))[0];
+      const state = dottedIdProtocol();
+      const joinedKey = Object.keys(variableIndexOf(state))[0];
 
       expect(joinedKey).toBe(
         'codebook.node.person.variables.owner.id.validation.sameAs',
       );
       expect(joinedKey?.split('.')).not.toEqual(
-        getVariableUsageHits(state, 'target.id')[0]?.path,
+        variableUsageHitsOf(state, 'target.id')[0]?.path,
       );
     });
 
@@ -425,23 +371,25 @@ describe('indexes selectors', () => {
     // Interleaved ids because that is the real access pattern — one row after
     // another, hit and miss mixed.
     it('hands back a stable array per variable, interleaved ids included', () => {
-      const state = dottedIdState();
+      const state = dottedIdProtocol();
 
-      const target = getVariableUsageHits(state, 'target.id');
-      const owner = getVariableUsageHits(state, 'owner.id');
+      const target = variableUsageHitsOf(state, 'target.id');
+      const owner = variableUsageHitsOf(state, 'owner.id');
 
-      expect(getVariableUsageHits(state, 'target.id')).toBe(target);
+      expect(variableUsageHitsOf(state, 'target.id')).toBe(target);
       expect(owner).toEqual([]);
-      expect(getVariableUsageHits(state, 'owner.id')).toBe(owner);
+      expect(variableUsageHitsOf(state, 'owner.id')).toBe(owner);
     });
 
     it('answers nothing for a variable id that collides with an object prototype key', () => {
-      expect(getVariableUsageHits(dottedIdState(), 'constructor')).toEqual([]);
-      expect(getVariableUsageHits(dottedIdState(), 'toString')).toEqual([]);
+      expect(variableUsageHitsOf(dottedIdProtocol(), 'constructor')).toEqual(
+        [],
+      );
+      expect(variableUsageHitsOf(dottedIdProtocol(), 'toString')).toEqual([]);
     });
   });
 
-  describe('getEntityTypeUsageHitsById()', () => {
+  describe('entityTypeUsageHitsByIdOf()', () => {
     it('groups the structured type-reference hits by type id', () => {
       const protocol = {
         schemaVersion: 9,
@@ -470,12 +418,10 @@ describe('indexes selectors', () => {
           },
         ],
       };
-      const state = getMockState({
-        activeProtocol: { present: protocol },
-      }) as unknown as RootState;
+      const state = asProtocol(protocol);
 
       expect(
-        getEntityTypeUsageHitsById(state).get('friendship-type-id'),
+        entityTypeUsageHitsByIdOf(state).get('friendship-type-id'),
       ).toEqual([
         {
           path: ['stages', 0, 'edges', 0, 'subject', 'type'],
@@ -486,9 +432,9 @@ describe('indexes selectors', () => {
     });
   });
 
-  describe('getAssetIndex()', () => {
+  describe('assetIndexOf()', () => {
     it('extracts asset references into index', () => {
-      const subject = getAssetIndex(testState);
+      const subject = assetIndexOf(testProtocol);
 
       expect(subject).toMatchSnapshot();
     });
@@ -571,18 +517,14 @@ describe('indexes selectors', () => {
         },
       ],
     ])('counts %s as used', (_label: string, stage: object) => {
-      const state = getMockState({
-        activeProtocol: {
-          present: {
-            schemaVersion: 9,
-            name: 'test',
-            codebook: { node: {} },
-            stages: [stage],
-          },
-        },
-      }) as unknown as RootState;
+      const state = asProtocol({
+        schemaVersion: 9,
+        name: 'test',
+        codebook: { node: {} },
+        stages: [stage],
+      });
 
-      expect(Object.values(getAssetIndex(state))).toContain('asset-under-test');
+      expect(Object.values(assetIndexOf(state))).toContain('asset-under-test');
     });
 
     /**
@@ -591,28 +533,24 @@ describe('indexes selectors', () => {
      * cannot exist in the "in use" set.
      */
     it("does not index a panel's 'existing' data source as an asset", () => {
-      const state = getMockState({
-        activeProtocol: {
-          present: {
-            schemaVersion: 9,
-            name: 'test',
-            codebook: { node: {} },
-            stages: [
-              {
-                id: 's1',
-                type: 'NameGenerator',
-                label: 'Generator',
-                subject: { entity: 'node', types: ['person'] },
-                panels: [
-                  { id: 'p1', title: 'Already added', dataSource: 'existing' },
-                ],
-              },
+      const state = asProtocol({
+        schemaVersion: 9,
+        name: 'test',
+        codebook: { node: {} },
+        stages: [
+          {
+            id: 's1',
+            type: 'NameGenerator',
+            label: 'Generator',
+            subject: { entity: 'node', types: ['person'] },
+            panels: [
+              { id: 'p1', title: 'Already added', dataSource: 'existing' },
             ],
           },
-        },
-      }) as unknown as RootState;
+        ],
+      });
 
-      expect(Object.values(getAssetIndex(state))).not.toContain('existing');
+      expect(Object.values(assetIndexOf(state))).not.toContain('existing');
     });
 
     // #1393's acceptance criterion "Resource usage remains correct through
@@ -625,39 +563,35 @@ describe('indexes selectors', () => {
     // resource is still in use.
     it('does not count an asset an Information text only names', () => {
       const assetId = 'converted-asset-id';
-      const state = getMockState({
-        activeProtocol: {
-          present: {
-            schemaVersion: 9,
-            name: 'test',
-            codebook: { node: {} },
-            stages: [
-              {
-                id: 's1',
-                type: 'Information',
-                label: 'Info',
-                content: { en: `Not shown: \`![x](asset:${assetId})\`` },
-              },
-            ],
+      const state = asProtocol({
+        schemaVersion: 9,
+        name: 'test',
+        codebook: { node: {} },
+        stages: [
+          {
+            id: 's1',
+            type: 'Information',
+            label: 'Info',
+            content: { en: `Not shown: \`![x](asset:${assetId})\`` },
           },
-        },
-      }) as unknown as RootState;
+        ],
+      });
 
-      expect(Object.values(getAssetIndex(state))).not.toContain(assetId);
+      expect(Object.values(assetIndexOf(state))).not.toContain(assetId);
     });
   });
 
-  describe('getNodeIndex()', () => {
+  describe('nodeIndexOf()', () => {
     it('extracts subject references into type index', () => {
-      const subject = getNodeIndex(testState);
+      const subject = nodeIndexOf(testProtocol);
 
       expect(subject).toMatchSnapshot();
     });
   });
 
-  describe('getEdgeIndex()', () => {
+  describe('edgeIndexOf()', () => {
     it('extracts subject references into type index', () => {
-      const subject = getEdgeIndex(testState);
+      const subject = edgeIndexOf(testProtocol);
 
       expect(subject).toMatchSnapshot();
     });
@@ -690,13 +624,9 @@ describe('indexes selectors', () => {
           },
         ],
       };
-      const state = getMockState({
-        activeProtocol: { present: protocol },
-      }) as unknown as RootState;
+      const state = asProtocol(protocol);
 
-      expect(Object.values(getEdgeIndex(state))).toContain(
-        'friendship-type-id',
-      );
+      expect(Object.values(edgeIndexOf(state))).toContain('friendship-type-id');
     });
   });
 });

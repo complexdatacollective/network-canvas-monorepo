@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveAssetDisplayNames, suffixAssetName } from '../assets.ts';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+
+import {
+  deriveAssetDisplayNames,
+  displayAssetManifestOf,
+  suffixAssetName,
+} from '../assets.ts';
 
 const manifest = (...names: [id: string, name: string][]) =>
   Object.fromEntries(names.map(([id, name]) => [id, { name }]));
@@ -179,5 +185,55 @@ describe('deriveAssetDisplayNames — Unicode canonical equivalence', () => {
     expect(
       new Set(Object.values(names).map((n) => n.normalize('NFC'))).size,
     ).toBe(3);
+  });
+});
+
+describe('displayAssetManifestOf', () => {
+  const protocolWith = (...names: [id: string, name: string][]) =>
+    ({
+      name: 'Study',
+      schemaVersion: 9,
+      localization: { defaultLocale: 'en', locales: ['en'] },
+      stages: [],
+      codebook: { node: {}, edge: {}, ego: {} },
+      assetManifest: Object.fromEntries(
+        names.map(([id, name]) => [
+          id,
+          { id, type: 'network', name, source: name },
+        ]),
+      ),
+    }) satisfies CurrentProtocol;
+
+  it('renames only what is shown: the stored manifest and `source` keep the researcher’s own name', () => {
+    const protocol = protocolWith(['a', 'people.csv'], ['b', 'people.csv']);
+
+    expect(displayAssetManifestOf(protocol).b).toMatchObject({
+      name: 'people (2).csv',
+      source: 'people.csv',
+    });
+    expect(protocol.assetManifest.b?.name).toBe('people.csv');
+  });
+
+  it('passes an uncontested resource through by reference, and answers one protocol with one object', () => {
+    const protocol = protocolWith(['a', 'people.csv'], ['b', 'places.csv']);
+    const displayed = displayAssetManifestOf(protocol);
+
+    expect(displayed.a).toBe(protocol.assetManifest.a);
+    expect(displayed.b).toBe(protocol.assetManifest.b);
+    expect(displayAssetManifestOf(protocol)).toBe(displayed);
+  });
+
+  it('keeps a resource whose id is a prototype property name', () => {
+    const protocol = protocolWith(
+      ['__proto__', 'people.csv'],
+      ['b', 'people.csv'],
+    );
+    const displayed = displayAssetManifestOf(protocol);
+
+    expect(Object.keys(displayed)).toEqual(['__proto__', 'b']);
+    expect(Object.values(displayed).map(({ name }) => name)).toEqual([
+      'people.csv',
+      'people (2).csv',
+    ]);
   });
 });

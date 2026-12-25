@@ -1,9 +1,7 @@
 import {
-  assetIndexOf,
   edgeIndexOf,
   entityTypeUsageHitsByIdOf,
   nodeIndexOf,
-  variableIndexOf,
   variableUsageHitsOf,
 } from '@codaco/protocol-builder-core/derived/indexes';
 import type { RootState } from '~/ducks/modules/root';
@@ -34,11 +32,6 @@ export const getEntityTypeUsageHitsById = (state: RootState): UsageHitsById => {
   return protocol ? entityTypeUsageHitsByIdOf(protocol) : NO_TYPE_HITS;
 };
 
-export const getVariableIndex = (state: RootState) => {
-  const protocol = getProtocol(state);
-  return protocol ? variableIndexOf(protocol) : NO_INDEX;
-};
-
 export const getVariableUsageHits = (
   state: RootState,
   variableId: string,
@@ -47,9 +40,4 @@ export const getVariableUsageHits = (
   return protocol
     ? variableUsageHitsOf(protocol, variableId)
     : NO_VARIABLE_HITS;
-};
-
-export const getAssetIndex = (state: RootState) => {
-  const protocol = getProtocol(state);
-  return protocol ? assetIndexOf(protocol) : NO_INDEX;
 };

@@ -7,16 +7,14 @@ import { describe, expect, it, vi } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { studyContextOf } from '~/ducks/modules/__tests__/protocolReviewStore';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
-import {
-  getIsProtocolReviewEnabled,
-  getProtocolReviewStudyContext,
-} from '~/selectors/protocol';
+import { getIsProtocolReviewEnabled } from '~/selectors/protocol';
 
 import ExperimentsPage from '../ExperimentsPage';
 
@@ -152,7 +150,7 @@ describe('<ExperimentsPage />', () => {
       await waitFor(() =>
         expect(getIsProtocolReviewEnabled(store.getState())).toBe(false),
       );
-      expect(getProtocolReviewStudyContext(store.getState())).toBeUndefined();
+      expect(studyContextOf(store)).toBeUndefined();
     });
 
     it('also asks when the saved details are unfinished', async () => {
@@ -187,9 +185,7 @@ describe('<ExperimentsPage />', () => {
       );
 
       expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual(
-        studyContext,
-      );
+      expect(studyContextOf(store)).toEqual(studyContext);
     });
 
     it('changes nothing when the researcher cancels', async () => {
@@ -203,9 +199,7 @@ describe('<ExperimentsPage />', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       );
       expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual(
-        studyContext,
-      );
+      expect(studyContextOf(store)).toEqual(studyContext);
     });
   });
 
