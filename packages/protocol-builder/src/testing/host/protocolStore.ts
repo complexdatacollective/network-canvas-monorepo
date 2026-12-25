@@ -2,7 +2,7 @@ import { Redacted } from 'effect';
 
 import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   Presence,
   ProtocolEvent,
   Revision,
@@ -515,7 +515,7 @@ export class InMemoryProtocolStore {
    * list entry holding them.
    */
   deleteVariable(
-    subject: CodebookSubject,
+    subject: AttributeSubject,
     variableId: string,
     principal: HostPrincipal,
   ): RefactorOutcome {
@@ -1059,7 +1059,7 @@ function copyOf(entry: StoredEntry): LoggedEvent {
   };
 }
 
-function codebookSectionId(subject: CodebookSubject): ProtocolSectionId {
+function codebookSectionId(subject: AttributeSubject): ProtocolSectionId {
   if (subject.entity === 'ego') return sectionId({ kind: 'codebookEgo' });
   if (subject.entity === 'node') {
     return sectionId({ kind: 'codebookNode', typeId: subject.type });
