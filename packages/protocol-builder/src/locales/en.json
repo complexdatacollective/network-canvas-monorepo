@@ -1211,10 +1211,6 @@
     "defaultMessage": "The codebook already has a layout called \"{name}\"",
     "description": "Refusal shown when a researcher names a node attribute (a codebook variable) what a layout in the codebook is already called. A layout is a named set of positions that a researcher places nodes in on a canvas. name is what they typed."
   },
-  "protocolBuilder.codebookEntity.addEgoAttributes": {
-    "defaultMessage": "Add ego attributes",
-    "description": "Button that adds the ego definition to a codebook that has none. The ego is the interview participant themselves."
-  },
   "protocolBuilder.codebookEntity.appearanceSectionDescription": {
     "defaultMessage": "Choose a default shape and optionally map shapes from an attribute.",
     "description": "Description of the appearance group of the node type editor, saying that the shape a node is drawn as can also follow one of its attributes."
@@ -1222,18 +1218,6 @@
   "protocolBuilder.codebookEntity.appearanceSectionTitle": {
     "defaultMessage": "Node appearance",
     "description": "Heading of the group of the node type editor holding how a node of this type is drawn. A node is a member of the interview network."
-  },
-  "protocolBuilder.codebookEntity.attributesHeading": {
-    "defaultMessage": "Attributes",
-    "description": "Heading over one entity’s attributes — the codebook variables recorded for it — on its card."
-  },
-  "protocolBuilder.codebookEntity.codebookDescription": {
-    "defaultMessage": "Review entity types and the attributes each one owns.",
-    "description": "Sentence under the codebook heading saying what the page is for. Entity types are the node and edge types a protocol defines; attributes are their codebook variables."
-  },
-  "protocolBuilder.codebookEntity.codebookTitle": {
-    "defaultMessage": "Codebook",
-    "description": "Heading of the page listing a protocol’s entity types and their attributes. The codebook is the protocol’s definition of what an interview records."
   },
   "protocolBuilder.codebookEntity.colorHint": {
     "defaultMessage": "{entity, select, node {Choose a color for this node type.} edge {Choose a color for this edge type.} other {Choose a color for this ego definition.}}",
@@ -1299,18 +1283,6 @@
     "defaultMessage": "Direction and connections",
     "description": "Heading of the group of the edge type editor, read by the researcher who designs the protocol, that sets whether edges of the type have a direction and which node types they may connect."
   },
-  "protocolBuilder.codebookEntity.createAttribute": {
-    "defaultMessage": "Create attribute",
-    "description": "Visible label of the button that adds a new attribute (a codebook variable) to the entity this card is about."
-  },
-  "protocolBuilder.codebookEntity.createEdgeType": {
-    "defaultMessage": "Create edge type",
-    "description": "Button that adds a new edge type to the codebook. An edge is a relationship between two network members."
-  },
-  "protocolBuilder.codebookEntity.createNodeType": {
-    "defaultMessage": "Create node type",
-    "description": "Button that adds a new node type to the codebook. A node is a member of the interview network."
-  },
   "protocolBuilder.codebookEntity.directedHint": {
     "defaultMessage": "Switch this on when an edge goes from one node to the other, for example \"gives advice to\". Leave it off when an edge simply joins two nodes, for example \"knows\".",
     "description": "Guidance under the Directed switch of the edge type editor, read by the researcher who designs the protocol. The quoted examples are sample relationships: translate them into natural phrases in your language."
@@ -1326,22 +1298,6 @@
   "protocolBuilder.codebookEntity.directionLockedInStageEdit": {
     "defaultMessage": "While other stages use this edge type, or the prompts of this stage set a focal role for it, its direction can only be changed from the codebook, not while a stage is being edited.",
     "description": "Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when the editor was opened from inside a stage editor and changing the direction would change other stages that use the edge type, or would remove the focal role that the prompts of the stage being edited set for it. The codebook is the part of the protocol that defines node and edge types. A focal role says which end of each edge the node of a prompt is."
-  },
-  "protocolBuilder.codebookEntity.dynamicAttributesHeading": {
-    "defaultMessage": "Dynamic attributes",
-    "description": "Heading over the dynamic attributes of one entity, or of the interview, on its card in the codebook: attributes whose values are calculated from other values during the interview."
-  },
-  "protocolBuilder.codebookEntity.edgeTypesHeading": {
-    "defaultMessage": "Edge types",
-    "description": "Heading over the codebook’s edge types. An edge is a relationship between two network members."
-  },
-  "protocolBuilder.codebookEntity.editType": {
-    "defaultMessage": "Edit type",
-    "description": "Button on a node or edge card that opens the type’s own properties — its name, colour and appearance."
-  },
-  "protocolBuilder.codebookEntity.egoHeading": {
-    "defaultMessage": "Ego",
-    "description": "The word for the interview participant themselves, used both as the heading over their section of the codebook and as the name of their card."
   },
   "protocolBuilder.codebookEntity.failureTitle": {
     "defaultMessage": "Could not save this entity",
@@ -1375,25 +1331,9 @@
     "defaultMessage": "An image added to this node type is no longer available. Delete the shape that uses it, then add the shape again.",
     "description": "Refusal shown under the shape field of the node type editor when saving fails because an SVG image added for a custom shape can no longer be kept with the protocol, and the shape that uses it cannot be identified."
   },
-  "protocolBuilder.codebookEntity.interview": {
-    "defaultMessage": "Interview",
-    "description": "Heading of the part of the codebook that lists the dynamic attributes of the interview as a whole, and the name of the card in it."
-  },
-  "protocolBuilder.codebookEntity.interviewDescription": {
-    "defaultMessage": "Values about the whole interview, such as the number of people that the participant has named.",
-    "description": "Says what the card of the interview in the codebook is for. The card lists the dynamic attributes that belong to the interview, and not to a node, an edge or the participant."
-  },
-  "protocolBuilder.codebookEntity.issuesTitle": {
-    "defaultMessage": "Some codebook data could not be displayed",
-    "description": "Heading of the warning listing parts of the stored codebook this page could not read."
-  },
   "protocolBuilder.codebookEntity.labelName": {
     "defaultMessage": "label",
     "description": "The name of the label that every node type has, which labels each node: on the card of a node type in the codebook, and in the list of what can be inserted into text. Written in lowercase, like the names that researchers give to attributes."
-  },
-  "protocolBuilder.codebookEntity.manageEgoAttributes": {
-    "defaultMessage": "Manage attributes",
-    "description": "Button on the ego card that opens its attribute list. The ego — the interview participant themselves — has attributes but no type properties, so the button offers those rather than editing a type."
   },
   "protocolBuilder.codebookEntity.nameHint": {
     "defaultMessage": "{entity, select, node {This name identifies the node type in the codebook and exported data. Some examples might be \"Person\", \"Place\", or \"Organization\".} edge {This name identifies the edge type in the codebook and exported data. Some examples might be \"Friends\" or \"Colleagues\".} other {This name identifies the ego definition in the codebook and exported data.}}",
@@ -1419,26 +1359,6 @@
     "defaultMessage": "A type named \"{name}\" already exists.",
     "description": "Refusal shown under the name field when another entity type in this protocol already has that name. name is what the researcher typed."
   },
-  "protocolBuilder.codebookEntity.noAttributes": {
-    "defaultMessage": "No attributes are defined.",
-    "description": "Shown on an entity’s card in place of its attribute list when the entity records none yet."
-  },
-  "protocolBuilder.codebookEntity.noDynamicAttributes": {
-    "defaultMessage": "No dynamic attributes are defined.",
-    "description": "Shown on the card of the interview in the codebook in place of the list of its dynamic attributes when it has none."
-  },
-  "protocolBuilder.codebookEntity.noEdgeTypes": {
-    "defaultMessage": "No valid edge types are available.",
-    "description": "Shown in place of the edge type list when the codebook defines none this page can read."
-  },
-  "protocolBuilder.codebookEntity.noEgoDefinition": {
-    "defaultMessage": "No valid ego definition is available.",
-    "description": "Shown in place of the ego card when the codebook holds no ego definition this page can read. The ego is the interview participant themselves."
-  },
-  "protocolBuilder.codebookEntity.noNodeTypes": {
-    "defaultMessage": "No valid node types are available.",
-    "description": "Shown in place of the node type list when the codebook defines none this page can read."
-  },
   "protocolBuilder.codebookEntity.nodeShapeCircle": {
     "defaultMessage": "Circle",
     "description": "Choice offered for the shape a node type is drawn as in the interview. A node is a member of the interview network."
@@ -1450,10 +1370,6 @@
   "protocolBuilder.codebookEntity.nodeShapeSquare": {
     "defaultMessage": "Square",
     "description": "Choice offered for the shape a node type is drawn as in the interview. A node is a member of the interview network."
-  },
-  "protocolBuilder.codebookEntity.nodeTypesHeading": {
-    "defaultMessage": "Node types",
-    "description": "Heading over the codebook’s node types. A node is a member of the interview network."
   },
   "protocolBuilder.codebookEntity.shapeAddThreshold": {
     "defaultMessage": "Add threshold",
@@ -1542,10 +1458,6 @@
   "protocolBuilder.codebookEntity.shapeUsesDefault": {
     "defaultMessage": "uses default shape",
     "description": "Said on the fixed first threshold row, after the shape it shows. Lower case because it completes the row rather than beginning a sentence."
-  },
-  "protocolBuilder.codebookEntity.subjectDescription": {
-    "defaultMessage": "{entity, select, node {Node type: {name}} edge {Edge type: {name}} other {Ego attributes}}",
-    "description": "Names one card of the codebook overview, and is the card’s accessible name. entity is node, edge or ego; name is the researcher’s own name for that node or edge type. The ego is the interview participant themselves, and has attributes but no type name."
   },
   "protocolBuilder.codebookEntity.submit": {
     "defaultMessage": "Save entity",

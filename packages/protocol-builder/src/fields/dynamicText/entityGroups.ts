@@ -18,7 +18,7 @@ import {
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
+import { nodeLabelNameMessages } from '../../codebook/dynamicAttributeEntries.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import type {
   AttributeSubject,

@@ -89,7 +89,6 @@ export function AttributePillDialog({
         attribute={{ ...attribute, id: named.id }}
         owner={named.owner}
         codebook={codebook}
-        actions={null}
       />
     </Dialog>
   );

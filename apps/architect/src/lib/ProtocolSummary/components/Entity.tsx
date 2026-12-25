@@ -3,7 +3,7 @@ import { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { nodeLabelNameMessages } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
+import { nodeLabelNameMessages } from '@codaco/protocol-builder/codebook/dynamicAttributeEntries';
 import type { DynamicMessageSite } from '@codaco/protocol-builder/fields/dynamicText/messageSite';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import {

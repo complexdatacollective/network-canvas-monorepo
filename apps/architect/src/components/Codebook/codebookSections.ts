@@ -3,7 +3,7 @@ import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
 import {
   dynamicAttributeEntries,
   nodeLabelNameMessages,
-} from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
+} from '@codaco/protocol-builder/codebook/dynamicAttributeEntries';
 import { definitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/describeDefinition';
 import {
   getValidationLabel,

@@ -12,7 +12,7 @@ import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import type { DynamicAttributeResult } from '../localization/useCodebookDynamicAttributes.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { codebookWithOwner, recordOf } from './codebookOwners.ts';
-import { dynamicAttributeEntries } from './components/DynamicAttributeList.tsx';
+import { dynamicAttributeEntries } from './dynamicAttributeEntries.ts';
 import { DeletionRefusal } from './dynamicAttributes/DeletionRefusal.tsx';
 import { DynamicAttributeEditor } from './dynamicAttributes/DynamicAttributeEditor.tsx';
 import { DynamicAttributeRow } from './dynamicAttributes/DynamicAttributeRow.tsx';
