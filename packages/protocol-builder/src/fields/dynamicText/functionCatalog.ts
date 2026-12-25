@@ -21,7 +21,7 @@ import {
 } from '@codaco/protocol-validation/messages';
 import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
-import type { FunctionParameterDraft } from './functionPill.ts';
+import type { FunctionParameterDraft } from './functionDraft.ts';
 
 /**
  * What a function is read on, which decides where the Insert attribute menu

@@ -25,10 +25,10 @@ import {
   functionPillDataOf,
   functionValueName,
   pillDataFor,
-  pillLeaving,
   pillUses,
-} from './functionPill.ts';
+} from './functionDraft.ts';
 import { FunctionPopover } from './FunctionPopover.tsx';
+import { pillLeaving } from './functionProblems.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const PERSON = testTypeId('person');

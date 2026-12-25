@@ -18,7 +18,8 @@ import {
 } from './editorEnvironment.ts';
 import { entityGroups, parseFunctionRow } from './entityGroups.ts';
 import { functionParameters } from './functionCatalog.ts';
-import { functionValueName, newPill } from './functionPill.ts';
+import { functionValueName } from './functionDraft.ts';
+import { newPill } from './functionPill.ts';
 
 const messages = defineMessages({
   required: {

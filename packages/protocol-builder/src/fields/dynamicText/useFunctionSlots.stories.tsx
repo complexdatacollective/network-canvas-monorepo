@@ -20,7 +20,7 @@ import {
   type TextDefinitions,
 } from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
-import { functionValueName, pillDataFor } from './functionPill.ts';
+import { functionValueName, pillDataFor } from './functionDraft.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 import { functionPillOf, useFunctionSlots } from './useFunctionSlots.tsx';
 

@@ -30,18 +30,22 @@ import {
   type FunctionUseDraft,
   isWithinControl,
   nestedIdOf,
-  parameterProblemOf,
-  parameterProblemText,
   parameterValueOf,
   parameterValuesOf,
+  type ValueDraft,
+} from './functionDraft.ts';
+import {
   slotKeyOf,
   subjectRoleOf,
-  type ValueDraft,
   valueInSlot,
   withAddedValue,
   withoutValueAt,
   withValueInSlot,
 } from './functionPill.ts';
+import {
+  parameterProblemOf,
+  parameterProblemText,
+} from './functionProblems.ts';
 import { ParameterValueField } from './ParameterValueField.tsx';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 

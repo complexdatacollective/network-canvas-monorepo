@@ -4,7 +4,7 @@ import {
   ValuePicker,
   type ValuePickerProps,
 } from '../../codebook/dynamicAttributes/ValuePicker.tsx';
-import type { ValueDraft } from './functionPill.ts';
+import type { ValueDraft } from './functionDraft.ts';
 
 type ParameterValueFieldProps = Omit<
   CreateFormFieldProps<

@@ -10,8 +10,9 @@ import {
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
 import { functionName, functionsOf } from './functionCatalog.ts';
+import { functionIdOf, functionPillDataOf } from './functionDraft.ts';
 import { FunctionParameters } from './FunctionParameterField.tsx';
-import { functionIdOf, functionPillDataOf, readsPill } from './functionPill.ts';
+import { readsPill } from './functionPill.ts';
 import { PillPopoverContent } from './PillPopoverContent.tsx';
 import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
 

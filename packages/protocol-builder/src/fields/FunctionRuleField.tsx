@@ -14,7 +14,8 @@ import {
   functionDescription,
   functionParameters,
 } from './dynamicText/functionCatalog.ts';
-import { functionPillDataOf, newPill } from './dynamicText/functionPill.ts';
+import { functionPillDataOf } from './dynamicText/functionDraft.ts';
+import { newPill } from './dynamicText/functionPill.ts';
 import {
   functionPillOf,
   useFunctionSlots,

@@ -8,7 +8,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import type { TextDefinitions } from '../../../fields/dynamicText/editorEnvironment.ts';
-import { functionIdOf } from '../../../fields/dynamicText/functionPill.ts';
+import { functionIdOf } from '../../../fields/dynamicText/functionDraft.ts';
 import {
   conditionVersionKey,
   OTHERWISE_VERSION,

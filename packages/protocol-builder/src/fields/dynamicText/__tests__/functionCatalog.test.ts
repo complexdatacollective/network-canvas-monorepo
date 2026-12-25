@@ -22,7 +22,7 @@ import {
   functionUseText,
   initialsOf,
 } from '../functionCatalog.ts';
-import { draftOfUse } from '../functionPill.ts';
+import { draftOfUse } from '../functionDraft.ts';
 
 describe('the examples of First letters and Initials', () => {
   it('keeps the first letters, counting a letter with an accent as one', () => {

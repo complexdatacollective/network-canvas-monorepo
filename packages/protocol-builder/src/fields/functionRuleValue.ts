@@ -10,9 +10,9 @@ import {
   type FunctionPillData,
   functionPillDataOf,
   pillDataFor,
-  pillProblemError,
   pillUses,
-} from './dynamicText/functionPill.ts';
+} from './dynamicText/functionDraft.ts';
+import { pillProblemError } from './dynamicText/functionProblems.ts';
 
 /**
  * The function that a rule compares, as the rule editor's form contains it:

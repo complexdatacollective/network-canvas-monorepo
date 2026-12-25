@@ -34,7 +34,7 @@ import {
   contextualValueName,
 } from './contextualValueNames.ts';
 import { functionUseText } from './functionCatalog.ts';
-import { draftOfUse } from './functionPill.ts';
+import { draftOfUse } from './functionDraft.ts';
 
 export const valueNamingMessages = defineMessages({
   protocolName: {

@@ -21,17 +21,18 @@ import {
   type FunctionValueNames,
   functionParameters,
 } from './functionCatalog.ts';
-import { FunctionParameterMenu } from './FunctionParameterMenu.tsx';
 import {
-  chosenInSlot,
-  clearedSlot,
   type FunctionPillData,
   functionIdOf,
   functionPillDataOf,
   isWithinControl,
+} from './functionDraft.ts';
+import { FunctionParameterMenu } from './FunctionParameterMenu.tsx';
+import {
+  chosenInSlot,
+  clearedSlot,
   pastedPill,
   type PillDrawing,
-  pillLeaving,
   pillParts,
   pillSlots,
   pillText,
@@ -40,6 +41,7 @@ import {
   subjectRoleOf,
   typedIntoSlot,
 } from './functionPill.ts';
+import { pillLeaving } from './functionProblems.ts';
 
 /**
  * What a screen reader says of a selected function pill that has

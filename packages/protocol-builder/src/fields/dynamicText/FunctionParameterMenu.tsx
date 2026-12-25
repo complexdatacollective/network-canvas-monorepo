@@ -18,9 +18,9 @@ import {
   type FunctionParameterDraft,
   type LiteralKind,
   literalOf,
-  type SlotChoice,
   typedLiterals,
-} from './functionPill.ts';
+} from './functionDraft.ts';
+import type { SlotChoice } from './functionPill.ts';
 
 const messages = defineMessages({
   nodeTypes: {

@@ -33,9 +33,10 @@ import type {
   FunctionParameterSource,
   TextOwner,
 } from '../editorEnvironment.ts';
+import type { FunctionPillData } from '../functionDraft.ts';
 import { FunctionParameters } from '../FunctionParameterField.tsx';
 import { parameterMenuGroups } from '../FunctionParameterMenu.tsx';
-import { type FunctionPillData, newPill, readsPill } from '../functionPill.ts';
+import { newPill, readsPill } from '../functionPill.ts';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
 import { namingFor } from '../valueNaming.ts';
 

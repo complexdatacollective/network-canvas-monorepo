@@ -23,13 +23,13 @@ import {
   functionPillDataOf,
   functionValueName,
   nestedIdOf,
-  parameterProblemOf,
-  pastedPill,
   pillDataFor,
   pillUses,
   storedParameterValue,
   type ValueDraft,
-} from '../../fields/dynamicText/functionPill.ts';
+} from '../../fields/dynamicText/functionDraft.ts';
+import { pastedPill } from '../../fields/dynamicText/functionPill.ts';
+import { parameterProblemOf } from '../../fields/dynamicText/functionProblems.ts';
 import { newConditionVersion } from '../../fields/dynamicText/logicModel.ts';
 import {
   isOptionList,

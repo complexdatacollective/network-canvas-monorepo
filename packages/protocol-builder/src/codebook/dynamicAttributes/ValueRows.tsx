@@ -12,14 +12,16 @@ import {
   parameterSourceOf,
   useDynamicTextEnvironment,
 } from '../../fields/dynamicText/editorEnvironment.ts';
-import { NestedParameters } from '../../fields/dynamicText/FunctionParameterField.tsx';
 import {
-  losesValues,
   nestedIdOf,
+  type ValueDraft,
+} from '../../fields/dynamicText/functionDraft.ts';
+import { NestedParameters } from '../../fields/dynamicText/FunctionParameterField.tsx';
+import { losesValues } from '../../fields/dynamicText/functionPill.ts';
+import {
   parameterProblemOf,
   parameterProblemText,
-  type ValueDraft,
-} from '../../fields/dynamicText/functionPill.ts';
+} from '../../fields/dynamicText/functionProblems.ts';
 import {
   isNoValue,
   UNCHOSEN,

@@ -9,29 +9,31 @@ import {
 import { enIntl, esIntl } from '../../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import {
-  chosenInSlot,
-  chosenValue,
-  clearedSlot,
   type FunctionPillData,
   functionIdOf,
   functionPillDataOf,
   functionValueName,
+  pillDataFor,
+  pillUses,
+  type ValueDraft,
+} from '../functionDraft.ts';
+import {
+  chosenInSlot,
+  chosenValue,
+  clearedSlot,
   losesValues,
   newPill,
   pastedPill,
   type PillDrawing,
-  pillDataFor,
-  pillLeaving,
   pillParts,
   pillSlots,
   pillText,
-  pillUses,
   slotKeyOf,
   typedIntoSlot,
-  type ValueDraft,
   withAddedValue,
   withoutValueAt,
 } from '../functionPill.ts';
+import { pillLeaving } from '../functionProblems.ts';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');

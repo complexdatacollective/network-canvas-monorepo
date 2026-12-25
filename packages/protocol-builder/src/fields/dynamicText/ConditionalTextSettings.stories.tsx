@@ -25,7 +25,7 @@ import {
   pressBesideDialog,
 } from '../../testing/logicStories.tsx';
 import { hostBarsStyle } from '../hostBars.ts';
-import { functionValueName } from './functionPill.ts';
+import { functionValueName } from './functionDraft.ts';
 
 /** How much of a page the bars of a host cover, such as Architect's. */
 const COVERED = { top: 60, bottom: 100 } as const;

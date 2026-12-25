@@ -15,6 +15,11 @@ import {
 } from '../../fields/dynamicText/entityGroups.ts';
 import { functionReading } from '../../fields/dynamicText/functionCatalog.ts';
 import {
+  type LiteralKind,
+  typedLiterals,
+  type ValueDraft,
+} from '../../fields/dynamicText/functionDraft.ts';
+import {
   choiceOfRow,
   LITERAL_ROW,
   literalMessages,
@@ -24,13 +29,10 @@ import {
 } from '../../fields/dynamicText/FunctionParameterMenu.tsx';
 import {
   chosenValue,
-  type LiteralKind,
   type SlotShape,
   slotShapeOf,
   subjectRoleOf,
-  typedLiterals,
   typedValue,
-  type ValueDraft,
 } from '../../fields/dynamicText/functionPill.ts';
 import EntityTypePickerField from '../../fields/EntityTypePickerField.tsx';
 import VariablePickerField from '../../fields/VariablePickerField.tsx';

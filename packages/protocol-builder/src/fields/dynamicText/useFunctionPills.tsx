@@ -16,14 +16,14 @@ import {
   parameterSourceOf,
 } from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
-import { languagesNoteMessage } from './FunctionParameterField.tsx';
 import {
   functionIdOf,
   functionValueName,
   pillDataFor,
   pillUses,
-  readsPill,
-} from './functionPill.ts';
+} from './functionDraft.ts';
+import { languagesNoteMessage } from './FunctionParameterField.tsx';
+import { readsPill } from './functionPill.ts';
 import {
   type FunctionPill,
   functionPillOf,

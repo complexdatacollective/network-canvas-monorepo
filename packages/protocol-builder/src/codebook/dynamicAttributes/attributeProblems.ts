@@ -18,11 +18,13 @@ import { encryptionBlockersOf } from '../../editors/anonymisation/encryptionBloc
 import type { TextDefinitions } from '../../fields/dynamicText/editorEnvironment.ts';
 import {
   nestedIdOf,
-  parameterProblemError,
-  parameterProblemOf,
   pillUses,
   type ValueDraft,
-} from '../../fields/dynamicText/functionPill.ts';
+} from '../../fields/dynamicText/functionDraft.ts';
+import {
+  parameterProblemError,
+  parameterProblemOf,
+} from '../../fields/dynamicText/functionProblems.ts';
 import {
   nameTakenBy,
   variableNameRefusal,
