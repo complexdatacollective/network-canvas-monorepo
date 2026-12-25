@@ -1,25 +1,16 @@
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useRemovalConfirmation } from '@codaco/fresco-ui/form/fields/ArrayField/useRemovalConfirmation';
 
 import { focusAfterCaseRemoval } from '../../fields/dynamicText/caseFocus.ts';
 import type { ConditionalSectionState } from '../../fields/dynamicText/conditionalSectionModel.ts';
-import {
-  type TextDefinitions,
-  useDynamicTextEnvironment,
-} from '../../fields/dynamicText/editorEnvironment.ts';
+import { useDynamicTextEnvironment } from '../../fields/dynamicText/editorEnvironment.ts';
 import {
   LogicCaseRows,
   LogicFooter,
   writeConditionsTo,
 } from '../../fields/dynamicText/LogicSettingsControls.tsx';
+import { useDefinitionsDraft } from '../../fields/dynamicText/useDefinitionsDraft.ts';
 import {
   asConditionDraft,
   type ConditionDraft,
@@ -31,37 +22,6 @@ import {
 import { type CasesDraft, caseKeysIn, hasRules } from './attributeForm.ts';
 import { OwnerEnvironment } from './OwnerEnvironment.tsx';
 import type { EditedAttribute } from './ownerValues.ts';
-
-/**
- * The draft of a field that has the conditions and functions of its rules, and
- * what changes it. One action can write twice before it is drawn: a rule, and
- * the function that the rule compares.
- */
-export const useDefinitionsDraft = <Draft extends TextDefinitions>(
-  draft: Draft,
-  onChange: (draft: Draft) => void,
-) => {
-  const latest = useRef(draft);
-  useLayoutEffect(() => {
-    latest.current = draft;
-  }, [draft]);
-  const write = useCallback(
-    (change: (current: Draft) => Draft) => {
-      latest.current = change(latest.current);
-      onChange(latest.current);
-    },
-    [onChange],
-  );
-  const writeDefinitions = useCallback(
-    (update: (current: TextDefinitions) => TextDefinitions) =>
-      write((current) => {
-        const { conditions, functions } = update(current);
-        return { ...current, conditions, functions };
-      }),
-    [write],
-  );
-  return { write, writeDefinitions };
-};
 
 type ValueCasesProps<Outcome> = Readonly<{
   /** Unique among the controls on screen. */

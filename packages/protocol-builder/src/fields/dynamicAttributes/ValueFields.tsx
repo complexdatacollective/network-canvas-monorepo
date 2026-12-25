@@ -29,10 +29,7 @@ import {
 } from '../../codebook/dynamicAttributes/attributeForm.ts';
 import { OwnerEnvironment } from '../../codebook/dynamicAttributes/OwnerEnvironment.tsx';
 import type { EditedAttribute } from '../../codebook/dynamicAttributes/ownerValues.ts';
-import {
-  useDefinitionsDraft,
-  ValueCases,
-} from '../../codebook/dynamicAttributes/ValueCases.tsx';
+import { ValueCases } from '../../codebook/dynamicAttributes/ValueCases.tsx';
 import { noValueMessage } from '../../codebook/dynamicAttributes/ValuePicker.tsx';
 import { ValueRows } from '../../codebook/dynamicAttributes/ValueRows.tsx';
 import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
@@ -46,6 +43,7 @@ import {
   useDynamicTextEnvironment,
 } from '../dynamicText/editorEnvironment.ts';
 import { writeConditionsTo } from '../dynamicText/LogicSettingsControls.tsx';
+import { useDefinitionsDraft } from '../dynamicText/useDefinitionsDraft.ts';
 
 const messages = defineMessages({
   chooseOption: {

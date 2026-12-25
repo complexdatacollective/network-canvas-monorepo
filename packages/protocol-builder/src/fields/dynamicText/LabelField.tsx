@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import { heldTranslations } from '@codaco/protocol-validation';
@@ -7,6 +7,11 @@ import { recordOf } from '../../codebook/codebookOwners.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { CodebookTextField } from './CodebookTextField.tsx';
 import type { TextDefinitions } from './editorEnvironment.ts';
+import { useDefinitionsDraft } from './useDefinitionsDraft.ts';
+
+/** The value of `LabelField`. */
+type LabelDraft = TextDefinitions &
+  Readonly<{ label: Readonly<Record<string, unknown>> }>;
 
 /**
  * The value of `LabelField`, taken from a node type's definition: its Label,
@@ -14,7 +19,7 @@ import type { TextDefinitions } from './editorEnvironment.ts';
  */
 export const labelDraftOf = (
   definition: Readonly<Record<string, unknown>>,
-): Record<string, unknown> => ({
+): LabelDraft => ({
   label: recordOf(definition.label),
   conditions: recordOf(definition.conditions),
   functions: recordOf(definition.functions),
@@ -46,40 +51,27 @@ export function LabelField({
   ...props
 }: LabelFieldProps) {
   const { codebook } = useProtocolContext();
-  const draft = value ?? labelDraftOf(stored);
-  // The draft as this field last wrote it: a change of the text and of its
-  // conditions can be made before the first of them is drawn.
-  const written = useRef(draft);
-  useLayoutEffect(() => {
-    written.current = draft;
-  }, [draft]);
-  const change = useCallback(
-    (part: Readonly<Record<string, unknown>>) => {
-      const next = { ...written.current, ...part };
-      written.current = next;
-      onChange?.(next);
-    },
+  const draft = useMemo(() => labelDraftOf(value ?? stored), [value, stored]);
+  const ownerDefinition = useMemo(
+    () => ({ ...stored, ...draft }),
+    [stored, draft],
+  );
+  const changeDraft = useCallback(
+    (next: LabelDraft) => onChange?.(next),
     [onChange],
   );
-  const changeDefinitions = useCallback(
-    (update: (current: TextDefinitions) => TextDefinitions) =>
-      change(
-        update({
-          conditions: recordOf(written.current.conditions),
-          functions: recordOf(written.current.functions),
-        }),
-      ),
-    [change],
-  );
+  const { write, writeDefinitions } = useDefinitionsDraft(draft, changeDraft);
   return (
     <CodebookTextField
       {...props}
       nodeType={nodeType}
-      ownerDefinition={{ ...stored, ...draft }}
+      ownerDefinition={ownerDefinition}
       codebook={codebook}
       value={heldTranslations(draft.label)}
-      onChange={(label) => change({ label: label ?? {} })}
-      onDefinitionsChange={changeDefinitions}
+      onChange={(label) =>
+        write((current) => ({ ...current, label: label ?? {} }))
+      }
+      onDefinitionsChange={writeDefinitions}
     />
   );
 }
