@@ -134,8 +134,9 @@ export async function openInterview(page, url) {
  *
  * The researcher's own route through the interviews page: a menu, then the
  * format dialog with its defaults (every format), then a build that streams
- * for as long as the archive takes. The page must already be signed in, in
- * English.
+ * for as long as the archive takes. The default of leaving out test interviews
+ * is turned off, where the build has it: synthetic interviews are test
+ * interviews. The page must already be signed in, in English.
  */
 export async function exportAllInterviews(page, baseUrl, archivePath) {
   await page.goto(`${baseUrl}/dashboard/interviews`, {
@@ -146,6 +147,14 @@ export async function exportAllInterviews(page, baseUrl, archivePath) {
   await page.getByRole('menuitem', { name: /Export all interviews/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor({ state: 'visible', timeout: 30_000 });
+  const leaveOut = dialog.getByRole('switch', {
+    name: 'Leave out test interviews',
+  });
+  if (
+    (await leaveOut.count()) > 0 &&
+    (await leaveOut.getAttribute('aria-checked')) === 'true'
+  )
+    await leaveOut.click();
   await dialog
     .getByRole('button', { name: /Start export|Export/ })
     .first()
@@ -173,14 +182,34 @@ export async function startInterview(page, baseUrl, protocolId, identifier) {
 }
 
 /**
+ * Answers the question that Fresco asks about a file that resembles a stored
+ * protocol, if it is asking: the file becomes a protocol of its own. The
+ * fixtures share resources and content with one another, so which import is
+ * asked about depends on what the lane imported before it. Returns whether the
+ * question was asked.
+ */
+export async function answerImportQuestion(page) {
+  const dialog = page.getByRole('dialog', { name: /^This file resembles / });
+  const separate = dialog.getByRole('option', {
+    name: /^As a separate protocol/,
+  });
+  if (!(await separate.isVisible().catch(() => false))) return false;
+  await separate.click();
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  return true;
+}
+
+/**
  * Imports a protocol file from the dashboard and returns the id it was stored
  * under, waited for in the database rather than by the toast — the toast is
  * also how a FAILED import reports itself. The protocol has the same name as its
- * file (make-fixtures.mjs), and `fileStem` matches both.
+ * file (make-fixtures.mjs), and `fileStem` matches both. `onQuestion` is called
+ * when Fresco asked how to import the file.
  */
 export async function importProtocol(
   page,
-  { baseUrl, psql, path, fileStem, upload },
+  { baseUrl, psql, path, fileStem, upload, onQuestion },
 ) {
   await page.goto(`${baseUrl}/dashboard/protocols`, {
     waitUntil: 'networkidle',
@@ -190,6 +219,7 @@ export async function importProtocol(
   let id = '';
   while (Date.now() < deadline && !id) {
     await page.waitForTimeout(2000);
+    if (await answerImportQuestion(page)) onQuestion?.();
     id = psql(
       `select id from "Protocol" where name like ${sqlText(`${fileStem}%`)} order by "importedAt" desc limit 1;`,
     );

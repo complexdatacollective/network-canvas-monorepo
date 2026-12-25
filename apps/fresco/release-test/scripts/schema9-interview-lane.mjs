@@ -456,7 +456,11 @@ try {
       .getByText(/^¿Cuántas horas a la semana pasas con/)
       .first();
     dynamic.perPerson.push(await insertedValues(question).catch(() => []));
-    const field = page.locator('[data-field-name="hours"] input');
+    // A person's questions are inert until their slide has arrived, and
+    // Playwright's fill() writes nothing to an inert field without failing.
+    const field = page
+      .getByLabel(/^¿Cuántas horas a la semana pasas con/)
+      .and(page.locator(':not([inert] *)'));
     await field.fill(TRANSCRIPT.hours[name]);
     await field.blur();
     await page.waitForTimeout(400);
@@ -595,6 +599,10 @@ try {
       await panel
         .getByRole('radiogroup', { name: /^Sexo asignado al nacer/ })
         .getByRole('radio', { name: 'Femenino', exact: true })
+        .click();
+      await panel
+        .getByRole('radiogroup', { name: /^¿Qué tipo de progenitor/ })
+        .getByRole('radio', { name: 'Progenitor biológico', exact: true })
         .click();
       await panel
         .getByRole('radiogroup', { name: /^¿Fue este progenitor/ })

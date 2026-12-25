@@ -49,6 +49,10 @@ const DEVELOPMENT_ONLY = [
   /story(Fixtures|Host)\.[cm]?[jt]sx?$/i,
 ];
 
+/** Whether a path, relative to its package, is of no use outside development. */
+export const isDevelopmentOnly = (path) =>
+  DEVELOPMENT_ONLY.some((pattern) => pattern.test(path));
+
 // The files an `exports` entry names, through any nesting of conditions.
 const exportTargets = (entry) =>
   typeof entry === 'string'
@@ -77,10 +81,8 @@ export function vendorSourceMembers({ staging, members, wsPackages }) {
       if (!existsSync(from)) throw new Error(`${name} has no ${entry}`);
       cpSync(from, join(target, entry), {
         recursive: true,
-        filter: (file) => {
-          const rel = relative(source, file).split(sep).join('/');
-          return !DEVELOPMENT_ONLY.some((pattern) => pattern.test(rel));
-        },
+        filter: (file) =>
+          !isDevelopmentOnly(relative(source, file).split(sep).join('/')),
       });
     }
 

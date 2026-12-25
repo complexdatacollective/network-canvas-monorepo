@@ -206,6 +206,13 @@ npm. `scripts/release/mirror-app.mjs` therefore copies its source to
   `scripts/release/vendor-workspace-packages.mjs` checks the mirror's lockfile
   before anything is pushed.
 
+The mirror also leaves out Fresco's own tests, stories and `testing/`
+directories (`leaveOut` in `scripts/release/mirror-app.mjs`), because they import
+the test kits that are not copied. `next build` type-checks every source file in
+the mirrored tree, in the image and in the forks that researchers deploy on
+Netlify or Vercel, so leave development files out there and not in
+`.dockerignore`. `scripts/release/fresco-image-sources.test.mjs` checks both.
+
 The Dockerfile copies `vendor/` before the install, and the `tsconfig.json`
 excludes it, so that only the files that Fresco imports are type-checked.
 
