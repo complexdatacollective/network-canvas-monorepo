@@ -522,6 +522,23 @@ export const RemovedStage: Story = {
   },
 };
 
+/** The other person has removed the open stage, and then chosen Undo. */
+export const RemovedStageAddedAgain: Story = {
+  args: { stageId: information },
+  parameters: atInformation,
+  play: async (context) => {
+    await RemovedStage.play?.(context);
+    server().setProtocol(protocol);
+    await expect(
+      await screen.findByText(/^This stage was removed and added again/),
+    ).toBeVisible();
+    await expect(
+      within(await changesTable()).getByText('Welcome to our study'),
+    ).toBeVisible();
+    await expectNoOverflow(context.canvasElement);
+  },
+};
+
 /** With the open stage, the last save, and the request that was sent. */
 export const FollowerWhoAsked: Story = {
   args: {

@@ -1,6 +1,5 @@
 'use client';
 
-import { get } from 'es-toolkit/compat';
 import { useEffect, useMemo, useReducer } from 'react';
 
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
@@ -13,7 +12,7 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { useProtocol } from '../_shell/ProtocolContext';
 import TakenOverPage from '../_together/TakenOverPage';
 import { useDownloadCopy } from '../_together/useDownloadCopy';
-import { isSame, isSameStage } from './changedSettings';
+import { besideDraft, isSameStage } from './changedSettings';
 import { storedStageFields, useStageWork } from './useStageWork';
 
 /**
@@ -70,17 +69,7 @@ export default function KeptChanges({
 
   return (
     <TakenOverPage
-      changes={work.changes.map((change) => {
-        if (stored === null || change.name === null) {
-          return { ...change, inDraft: change.saved, isChangedTwice: false };
-        }
-        const inDraft = get(stored, change.name);
-        return {
-          ...change,
-          inDraft,
-          isChangedTwice: !isSame(inDraft, get(opened, change.name)),
-        };
-      })}
+      changes={besideDraft(work.changes, stored)}
       localization={protocol.localization}
       isStageChanged={isStageChanged}
       onRestore={restore}

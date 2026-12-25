@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -18,7 +19,10 @@ import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
-import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import {
+  useEditorAccess,
+  useEditorHost,
+} from '@codaco/protocol-builder/host/EditorHostProvider';
 import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
@@ -29,6 +33,7 @@ import { useNestedDraftRegistry } from '@codaco/protocol-builder/stagePage/neste
 import {
   creationIndex,
   CURRENT_SCHEMA_VERSION,
+  type CurrentProtocol,
   type StageType,
 } from '@codaco/protocol-validation';
 import {
@@ -38,13 +43,14 @@ import {
 import { useDiscardStageDialog } from '~/components/navigation/useDiscardStageDialog';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
+import { type StageWork, useStageWorkSlot } from '../_shell/PageSlots';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolLoading from '../_shell/ProtocolLoading';
 import ProtocolMain from '../_shell/ProtocolMain';
 import { guardedAdapter } from './guardedAdapter';
 import KeptChanges from './KeptChanges';
 import KeyedEditor from './KeyedEditor';
-import MissingStage from './MissingStage';
+import RescuedChanges from './RescuedChanges';
 import StageActions from './StageActions';
 import StageHeader from './StageHeader';
 import StageNotice from './StageNotice';
@@ -138,30 +144,10 @@ export default function StageEditorPage({
   }
 
   if ('stageId' in address) {
-    const stage = protocol.stages.find(({ id }) => id === address.stageId);
-    if (stage === undefined) {
-      return (
-        <ProtocolMain>
-          <MissingStage
-            key={visit}
-            stageId={address.stageId}
-            protocol={protocol}
-          >
-            {notFound}
-          </MissingStage>
-        </ProtocolMain>
-      );
-    }
     return (
-      <StageWorkspace
-        key={visit}
-        stage={{
-          kind: 'existing',
-          stageId: stage.id,
-          type: stage.type,
-          name: stage.label,
-        }}
-      />
+      <ExistingStage key={visit} stageId={address.stageId} protocol={protocol}>
+        <ProtocolMain>{notFound}</ProtocolMain>
+      </ExistingStage>
     );
   }
 
@@ -183,6 +169,59 @@ export default function StageEditorPage({
     <StageWorkspace
       key={visit}
       stage={{ kind: 'new', type: address.type, at: address.at }}
+    />
+  );
+}
+
+/**
+ * A stage that is in the protocol. If another person removes it while it has
+ * unsaved changes, those stay on the page until this person discards them, also
+ * when the stage comes back.
+ */
+function ExistingStage({
+  stageId,
+  protocol,
+  children,
+}: Readonly<{
+  stageId: string;
+  protocol: CurrentProtocol;
+  /** Shown when there is no such stage, and nothing to rescue. */
+  children: ReactNode;
+}>) {
+  const slot = useStageWorkSlot();
+  const [isMissing, setIsMissing] = useState(false);
+  const [rescued, setRescued] = useState<StageWork | null>(null);
+  const stage = protocol.stages.find(({ id }) => id === stageId);
+  if (isMissing !== (stage === undefined)) {
+    setIsMissing(stage === undefined);
+    // Read at once, because the open stage leaves the page with this render.
+    if (stage === undefined && rescued === null && slot?.stageId === stageId) {
+      const work = slot.read(protocol);
+      if (work.hasChanges) setRescued(work);
+    }
+  }
+
+  if (rescued !== null) {
+    return (
+      <ProtocolMain>
+        <RescuedChanges
+          work={rescued}
+          stageId={stageId}
+          protocol={protocol}
+          onDiscard={() => setRescued(null)}
+        />
+      </ProtocolMain>
+    );
+  }
+  if (stage === undefined) return children;
+  return (
+    <StageWorkspace
+      stage={{
+        kind: 'existing',
+        stageId: stage.id,
+        type: stage.type,
+        name: stage.label,
+      }}
     />
   );
 }
@@ -242,6 +281,7 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
   const formId = useId();
   const { push } = useGuardedRouter();
   const { adapter, protocol: stored } = useEditorHost();
+  const hostAccess = useEditorAccess();
   const [protocolId] = useState(() => stored.getSnapshot().protocolId);
   const { register, discardAll } = useNestedDraftRegistry();
   const { summary, source, client, protocol, readOnly } = useProtocol();
@@ -334,7 +374,9 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
 
   const editor = (
     <StageEditor
-      target={target}
+      target={
+        'stageType' in target ? { ...target, access: hostAccess } : target
+      }
       formId={formId}
       header={renderHeader}
       actions={renderActions}

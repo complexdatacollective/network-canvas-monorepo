@@ -26,7 +26,11 @@ import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark'
 import PrimaryAction from '../_shell/PrimaryAction';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ReasonButton from '../_shell/ReasonButton';
-import { type ChangedSetting, STAGE_NAME } from '../_stage/changedSettings';
+import {
+  type ChangedSetting,
+  type SettingBesideDraft,
+  STAGE_NAME,
+} from '../_stage/changedSettings';
 
 const messages = defineMessages({
   takenOver: {
@@ -62,6 +66,13 @@ const messages = defineMessages({
     description:
       'Title of the message shown in place of an open stage with unsaved changes when another person has removed the stage from the protocol.',
   },
+  addedAgain: {
+    id: 'fresco.TakenOverPage.addedAgain',
+    defaultMessage:
+      'This stage was removed and added again, and your unsaved changes are kept',
+    description:
+      'Title of the message shown in place of an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back, for example with Undo.',
+  },
   readOnly: {
     id: 'fresco.TakenOverPage.readOnly',
     defaultMessage:
@@ -82,6 +93,13 @@ const messages = defineMessages({
       'The stage is not in the draft now, so your changes cannot be restored here. Download a copy of the protocol to keep them.',
     description:
       'Body of the message shown in place of an open stage with unsaved changes when another person has removed the stage from the protocol.',
+  },
+  addedAgainDescription: {
+    id: 'fresco.TakenOverPage.addedAgainDescription',
+    defaultMessage:
+      'Your changes cannot be restored automatically. Copy the text that you need from the table, or download a copy of the protocol. Then discard your changes to open the stage.',
+    description:
+      'Body of the message shown in place of an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back. “Discard your changes” refers to the “Discard my changes” button on the same page.',
   },
   changes: {
     id: 'fresco.TakenOverPage.changes',
@@ -229,18 +247,17 @@ export default function TakenOverPage({
   changes,
   localization,
   isStageChanged,
-  isRemoved = false,
+  rescuedFrom = null,
   onRestore,
   onDownload,
   onDiscard,
 }: Readonly<{
-  changes: readonly (ChangedSetting &
-    Readonly<{ inDraft: unknown; isChangedTwice: boolean }>)[];
+  changes: readonly SettingBesideDraft[];
   localization: ProtocolLocalization;
   /** Whether another person has saved something in the same stage. */
   isStageChanged: boolean;
-  /** Whether the stage is no longer in the protocol. */
-  isRemoved?: boolean;
+  /** Set when the stage was removed, with whether it is in the draft again. */
+  rescuedFrom?: 'removed' | 'addedAgain' | null;
   onRestore?: () => void;
   onDownload: () => void;
   onDiscard: () => void;
@@ -256,7 +273,9 @@ export default function TakenOverPage({
       : null;
 
   const title = () => {
-    if (isRemoved) return intl.formatMessage(messages.removed);
+    if (rescuedFrom !== null) {
+      return intl.formatMessage(messages[rescuedFrom]);
+    }
     if (isEditing) return intl.formatMessage(messages.returned);
     if (editor !== null) {
       return intl.formatMessage(messages.takenOver, {
@@ -268,7 +287,8 @@ export default function TakenOverPage({
     );
   };
   const description = () => {
-    if (isRemoved) return messages.removedDescription;
+    if (rescuedFrom === 'removed') return messages.removedDescription;
+    if (rescuedFrom === 'addedAgain') return messages.addedAgainDescription;
     return isEditing ? messages.decide : messages.readOnly;
   };
 
@@ -291,7 +311,7 @@ export default function TakenOverPage({
     return label ?? intl.formatMessage(messages.other);
   };
   const valuesOf = (
-    change: (typeof changes)[number],
+    change: SettingBesideDraft,
   ): readonly [ReactNode, ReactNode] => {
     const saved = textOf(change, change.inDraft, localization);
     const mine = textOf(change, change.changed, localization);
@@ -318,7 +338,7 @@ export default function TakenOverPage({
           </AlertTitle>
           <AlertDescription>
             <p>{intl.formatMessage(description())}</p>
-            {!isEditing && !isRemoved && (
+            {!isEditing && rescuedFrom === null && (
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {editor !== null && <PersonMark person={editor} />}
                 <div className="flex">
@@ -342,7 +362,7 @@ export default function TakenOverPage({
           <Heading level="h2" variant="subheading" id={headingId} margin="none">
             {intl.formatMessage(messages.changes)}
           </Heading>
-          {!isRemoved && (
+          {rescuedFrom === null && (
             <p className="mt-1 text-sm leading-5">
               {intl.formatMessage(
                 isStageChanged

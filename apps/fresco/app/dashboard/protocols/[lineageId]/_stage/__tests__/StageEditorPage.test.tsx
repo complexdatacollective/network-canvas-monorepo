@@ -512,16 +512,44 @@ describe('a new stage', () => {
     ).toBeVisible();
   });
 
-  it('stays open when another person takes over', async () => {
-    const client = open({ type: 'Information', at: 0 });
-    fireEvent.change(await nameField(), { target: { value: 'Welcome' } });
+  it('can only be read while another person is editing, and is kept', async () => {
+    const client = open({ type: 'LanguageChooser', at: 0 });
+    await typeName('Welcome');
     act(() => client.setLease(following));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Finished Editing' }),
-      ).not.toBeInTheDocument(),
+    await waitFor(() => expect(finishButton()).not.toBeInTheDocument());
+    const name = await nameField();
+    expect(name).toHaveValue('Welcome');
+    expect(name).toBeDisabled();
+    expect(
+      screen.getByText(/Ana Ruiz Ortega is editing this stage/),
+    ).toBeVisible();
+
+    act(() => client.setLease(editing));
+    await waitFor(() => expect(name).toBeEnabled());
+    expect(name).toHaveValue('Welcome');
+    await typeName('Welcome back');
+    fireEvent.click(screen.getByRole('button', { name: 'Finished Editing' }));
+    await waitFor(
+      () =>
+        expect(
+          client.host('draft').protocol.getSnapshot().protocol.stages[0]?.label,
+        ).toBe('Welcome back'),
+      { timeout: 5000 },
     );
-    expect(await nameField()).toHaveValue('Welcome');
+  });
+
+  it('is previewed with its changes while another person is editing', async () => {
+    const client = open({ type: 'LanguageChooser', at: 0 });
+    await typeName('Welcome');
+    act(() => client.setLease(following));
+    await waitFor(async () => expect(await nameField()).toBeDisabled());
+    const openPreview = vi.spyOn(client.host('draft').preview, 'open');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Preview this stage' }),
+    );
+    await waitFor(() => expect(openPreview).toHaveBeenCalledOnce());
+    const shown = openPreview.mock.calls[0]?.[0];
+    expect(shown?.protocol.stages[shown.startStage]?.label).toBe('Welcome');
   });
 
   it('is refused while another person is editing', async () => {
@@ -545,11 +573,13 @@ describe('a new stage', () => {
   });
 });
 
-const storedName = (client: ReturnType<typeof createFakeClient>) =>
+const storedStage = (client: ReturnType<typeof createFakeClient>) =>
   client
     .host('draft')
     .protocol.getSnapshot()
-    .protocol.stages.find(({ id }) => id === stageId)?.label;
+    .protocol.stages.find(({ id }) => id === stageId);
+const storedName = (client: ReturnType<typeof createFakeClient>) =>
+  storedStage(client)?.label;
 /** What another person saves while this tab follows. */
 const changeStages = (
   client: ReturnType<typeof createFakeClient>,
@@ -665,6 +695,86 @@ describe('the right to edit is lost with an unsaved stage', () => {
     });
   });
 
+  const withScript = () => {
+    const protocol = fixtureProtocol();
+    return createFakeClient({
+      protocol: {
+        ...protocol,
+        stages: protocol.stages.map((stage) =>
+          stage.id === stageId
+            ? { ...stage, interviewScript: 'Read this aloud' }
+            : stage,
+        ),
+      },
+    });
+  };
+  const restore = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Restore my changes' }),
+    );
+    await waitFor(() => expect(keptChanges()).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(finishButton()).not.toHaveAttribute('aria-disabled'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Finished Editing' }));
+  };
+
+  it('restores a setting that the other person emptied', async () => {
+    const client = open({ stageId }, { client: withScript() });
+    await nameField();
+    const field = await screen.findByRole('textbox', {
+      name: 'Interviewer script text',
+    });
+    fireEvent.paste(field, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? 'Mine.' : ''),
+      },
+    });
+    await waitFor(() =>
+      expect(finishButton()).not.toHaveAttribute('aria-disabled'),
+    );
+    const typed = field.textContent;
+    expect(typed).toContain('Mine.');
+
+    act(() => client.setLease(following));
+    act(() =>
+      changeStages(client, (stages) =>
+        stages.map((stage) => {
+          if (stage.id !== stageId) return stage;
+          const { interviewScript: _script, ...rest } = stage;
+          return rest;
+        }),
+      ),
+    );
+    act(() => client.setLease(editing));
+    await restore();
+    await waitFor(
+      () => expect(storedStage(client)?.interviewScript).toBe(typed),
+      { timeout: 5000 },
+    );
+  });
+
+  it('keeps what the other person changed in other settings', async () => {
+    const client = open({ stageId }, { client: withScript() });
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    act(() =>
+      changeStages(client, (stages) =>
+        stages.map((stage) =>
+          stage.id === stageId
+            ? { ...stage, interviewScript: 'Their script' }
+            : stage,
+        ),
+      ),
+    );
+    act(() => client.setLease(editing));
+    await restore();
+    await waitFor(() => expect(storedName(client)).toBe('Welcome back'), {
+      timeout: 5000,
+    });
+    expect(storedStage(client)?.interviewScript).toEqual('Their script');
+  });
+
   it('shows the saved stage after the changes are discarded', async () => {
     const client = await wakeAfterTheirChange();
     const typed = await nameField();
@@ -767,6 +877,44 @@ describe('the right to edit is lost with an unsaved stage', () => {
     });
   });
 
+  it('keeps the changes when the removed stage comes back', async () => {
+    const client = open({ stageId });
+    const before = client.host('draft').protocol.getSnapshot().protocol;
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    act(() =>
+      changeStages(client, (stages) =>
+        stages.filter(({ id }) => id !== stageId),
+      ),
+    );
+    await screen.findByText(/^This stage was removed, and/);
+    act(() => client.setProtocol(before));
+    act(() =>
+      changeStages(client, (stages) =>
+        stages.map((stage) =>
+          stage.id === stageId ? { ...stage, label: 'Theirs' } : stage,
+        ),
+      ),
+    );
+    expect(
+      await screen.findByText(
+        'This stage was removed and added again, and your unsaved changes are kept',
+      ),
+    ).toBeVisible();
+    expect(changedRows()).toEqual([
+      ['Stage name', 'TheirsAlso changed by another person', 'Welcome back'],
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard my changes' }));
+    fireEvent.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Discard your changes?' }),
+      ).getByRole('button', { name: 'Discard my changes' }),
+    );
+    expect(await nameField()).toHaveValue('Theirs');
+    expect(keptChanges()).not.toBeInTheDocument();
+  });
+
   it('puts the changes in the copy of a deleted protocol', async () => {
     const client = open({ stageId });
     await typeName('Welcome back');
@@ -775,6 +923,29 @@ describe('the right to edit is lost with an unsaved stage', () => {
       await screen.findByRole('heading', { name: 'This protocol was deleted' }),
     ).toBeVisible();
     expect(screen.getByText(/The copy includes the changes/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Download a copy' }));
+    await waitFor(() => expect(zipProtocol).toHaveBeenCalledOnce());
+    expect(zipProtocol.mock.calls[0]?.[0]).toMatchObject({
+      stages: expect.arrayContaining([
+        expect.objectContaining({ id: stageId, label: 'Welcome back' }),
+      ]),
+    });
+  });
+
+  it('puts them in that copy also when the stage was removed first', async () => {
+    const client = open({ stageId });
+    await typeName('Welcome back');
+    act(() => client.setLease(following));
+    act(() =>
+      changeStages(client, (stages) =>
+        stages.filter(({ id }) => id !== stageId),
+      ),
+    );
+    await screen.findByText(/^This stage was removed, and/);
+    act(() => client.setLease({ status: 'deleted' }));
+    expect(
+      await screen.findByText(/The copy includes the changes/),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Download a copy' }));
     await waitFor(() => expect(zipProtocol).toHaveBeenCalledOnce());
     expect(zipProtocol.mock.calls[0]?.[0]).toMatchObject({

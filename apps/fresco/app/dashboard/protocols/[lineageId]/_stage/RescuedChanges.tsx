@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -10,66 +10,61 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { useLeaveCheck } from '~/components/navigation/LeaveGuard';
 import { useDiscardStageDialog } from '~/components/navigation/useDiscardStageDialog';
 
-import { useStageWorkSlot } from '../_shell/PageSlots';
+import { type StageWork, usePublishedStageWork } from '../_shell/PageSlots';
 import { useProtocol } from '../_shell/ProtocolContext';
 import TakenOverPage from '../_together/TakenOverPage';
 import { useDownloadCopy } from '../_together/useDownloadCopy';
+import { besideDraft } from './changedSettings';
+import { storedStageFields } from './useStageWork';
 
 const messages = defineMessages({
   title: {
-    id: 'fresco.MissingStage.title',
-    defaultMessage: 'Stage removed',
+    id: 'fresco.RescuedChanges.title',
+    defaultMessage: 'Unsaved changes to a removed stage',
     description:
       'Title of the page shown in place of an open stage with unsaved changes when another person has removed the stage from the protocol.',
   },
 });
 
-/**
- * For a stage that is not in the protocol. If it was open with changes and
- * another person removed it, the changes can still be downloaded.
- */
-export default function MissingStage({
+/** The unsaved changes to a stage that another person removed while it was open. */
+export default function RescuedChanges({
+  work,
   stageId,
   protocol,
-  children,
+  onDiscard,
 }: Readonly<{
+  work: StageWork;
   stageId: string;
   protocol: CurrentProtocol;
-  /** Shown when there is nothing to rescue. */
-  children: ReactNode;
+  onDiscard: () => void;
 }>) {
   const intl = useAppIntl();
   const { summary } = useProtocol();
   const download = useDownloadCopy();
-  const slot = useStageWorkSlot();
-  // Read at once, because the open stage leaves the page with this render.
-  const [work, setWork] = useState(() =>
-    slot?.stageId === stageId ? slot.read(protocol) : null,
+  useLeaveCheck({ hasUnsaved: () => true, ask: useDiscardStageDialog() });
+  // For the copy that is offered if the protocol is deleted now.
+  usePublishedStageWork(
+    useMemo(() => ({ stageId, read: () => work }), [stageId, work]),
   );
-  const hasChanges = work?.hasChanges === true;
-  useLeaveCheck({ hasUnsaved: () => hasChanges, ask: useDiscardStageDialog() });
+  const stored = useMemo(
+    () => storedStageFields(protocol, stageId),
+    [protocol, stageId],
+  );
 
-  if (work === null || !hasChanges) {
-    return children;
-  }
   return (
     <div className="max-w-5xl">
       <Heading level="h1" className="sr-only" {...routeFocusTargetProps}>
         {intl.formatMessage(messages.title)}
       </Heading>
       <TakenOverPage
-        changes={work.changes.map((change) => ({
-          ...change,
-          inDraft: change.saved,
-          isChangedTwice: false,
-        }))}
+        changes={besideDraft(work.changes, stored)}
         localization={protocol.localization}
         isStageChanged={false}
-        isRemoved
+        rescuedFrom={stored === null ? 'removed' : 'addedAgain'}
         onDownload={() =>
           void download(work.protocol, protocol.assetManifest, summary.name)
         }
-        onDiscard={() => setWork(null)}
+        onDiscard={onDiscard}
       />
     </div>
   );

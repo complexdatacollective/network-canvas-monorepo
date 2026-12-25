@@ -11,6 +11,13 @@ export type ChangedSetting = Readonly<{
   changed: unknown;
 }>;
 
+export type SettingBesideDraft = ChangedSetting &
+  Readonly<{
+    inDraft: unknown;
+    /** Whether another person has changed the same setting. */
+    isChangedTwice: boolean;
+  }>;
+
 type Field = Readonly<{ name: string; label: string }>;
 
 /** An empty control holds nothing, whichever way it says so. */
@@ -20,7 +27,7 @@ const isBlank = (value: unknown) =>
   value === '' ||
   (Array.isArray(value) && value.length === 0);
 
-export const isSame = (one: unknown, other: unknown) =>
+const isSame = (one: unknown, other: unknown) =>
   (isBlank(one) && isBlank(other)) || isEqual(one, other);
 
 export const isSameStage = (one: StageFormDraft, other: StageFormDraft) =>
@@ -73,3 +80,23 @@ export function changedSettings({
       ]
     : settings;
 }
+
+/**
+ * The changes, each with what the draft of the protocol has for the setting
+ * now. `stored` is the stage in the draft, or null if it is not in there.
+ */
+export const besideDraft = (
+  changes: readonly ChangedSetting[],
+  stored: StageFormDraft | null,
+): readonly SettingBesideDraft[] =>
+  changes.map((change) => {
+    if (stored === null || change.name === null) {
+      return { ...change, inDraft: change.saved, isChangedTwice: false };
+    }
+    const inDraft = get(stored, change.name);
+    return {
+      ...change,
+      inDraft,
+      isChangedTwice: !isSame(inDraft, change.saved),
+    };
+  });

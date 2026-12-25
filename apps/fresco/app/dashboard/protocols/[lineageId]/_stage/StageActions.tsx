@@ -153,15 +153,14 @@ export default function StageActions({
   onStaySaved: RefObject<(() => void) | null>;
 }) {
   const intl = useAppIntl();
-  const { protocol, readOnly } = useProtocol();
+  const { protocol } = useProtocol();
   const { identity, creation, storeApi } = useStageEditorForm();
   usePublishedStage(parts);
   const isSubmitting = useFormStore((state) => state.isSubmitting);
   const { dirty } = usePublishedDraft();
 
   const isNew = creation !== undefined;
-  // The editor cannot lose a stage that is not in the protocol yet.
-  const isReadOnly = isKept || access === 'readOnly' || (isNew && readOnly);
+  const isReadOnly = isKept || access === 'readOnly';
   const canFinish = access === 'editing' && (dirty || isNew);
   const save = useCallback(
     () =>
@@ -211,7 +210,7 @@ export default function StageActions({
   );
 
   const read = useCallback<PreviewSource['read']>(async () => {
-    if (access === 'readOnly' && protocol !== null) return protocol;
+    if (access === 'readOnly' && !isNew && protocol !== null) return protocol;
     const result = await check.settle({ reveal: true });
     if (result.previewable && result.preview) return result.preview.protocol;
     const { uncheckedReason, accepted } = result;
@@ -225,7 +224,7 @@ export default function StageActions({
         accepted ? messages.standing : messages.refused,
       ),
     };
-  }, [access, check, intl, protocol]);
+  }, [access, check, intl, isNew, protocol]);
   usePreviewSource(
     useMemo(
       () => ({
