@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, Redo2, Undo2, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
 
@@ -9,6 +9,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import { floatingBarPresence } from '@codaco/fresco-ui/motion';
+import { focusRouteTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
 import {
   SegmentedToolbar,
   ToolbarButton,
@@ -254,6 +255,14 @@ const CloseToolbar = ({ slot }: { slot: StageToolbarSlot }) => {
   const intl = useAppIntl();
   const { finish, onCancel } = slot;
   const name = intl.formatMessage(messages.close);
+  const isPresent = useIsPresent();
+
+  // The button that closed the stage has the focus, and the page can change
+  // before the button goes away. The focus would then be lost with it.
+  useEffect(() => {
+    if (!isPresent) focusRouteTarget();
+  }, [isPresent]);
+
   const reason = () => {
     if (finish?.pending) return intl.formatMessage(messages.saving);
     return finish?.disabled
@@ -261,37 +270,46 @@ const CloseToolbar = ({ slot }: { slot: StageToolbarSlot }) => {
       : undefined;
   };
   return (
-    <SegmentedToolbar
-      aria-label={name}
-      size="sm"
-      restAt="end"
-      className="pointer-events-auto"
+    <motion.div
+      variants={floatingBarPresence}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      inert={!isPresent}
+      className="ms-auto flex min-w-0"
     >
-      <ToolbarButton
-        key="cancel"
-        collapsible={finish !== null}
-        icon={<X />}
-        onClick={onCancel}
+      <SegmentedToolbar
+        aria-label={name}
+        size="sm"
+        restAt="end"
+        className="pointer-events-auto"
       >
-        {finish === null ? name : intl.formatMessage(messages.cancel)}
-      </ToolbarButton>
-      {finish !== null && (
         <ToolbarButton
-          key="finish"
-          form={finish.formId}
-          type="submit"
-          variant="default"
-          color="primary"
-          collapsible="last"
-          icon={<Check />}
-          disabled={finish.disabled || finish.pending}
-          aria-busy={finish.pending}
-          tooltip={reason()}
+          key="cancel"
+          collapsible={finish !== null}
+          icon={<X />}
+          onClick={onCancel}
         >
-          {intl.formatMessage(messages.finish)}
+          {finish === null ? name : intl.formatMessage(messages.cancel)}
         </ToolbarButton>
-      )}
-    </SegmentedToolbar>
+        {finish !== null && (
+          <ToolbarButton
+            key="finish"
+            form={finish.formId}
+            type="submit"
+            variant="default"
+            color="primary"
+            collapsible="last"
+            icon={<Check />}
+            disabled={finish.disabled || finish.pending}
+            aria-busy={finish.pending}
+            tooltip={reason()}
+          >
+            {intl.formatMessage(messages.finish)}
+          </ToolbarButton>
+        )}
+      </SegmentedToolbar>
+    </motion.div>
   );
 };
 
@@ -304,18 +322,7 @@ export default function FloatingToolbars() {
       <ToolbarRow className="gap-2">
         {!readOnly && slot?.finish !== null && <HistoryToolbar slot={slot} />}
         <AnimatePresence>
-          {slot !== null && (
-            <motion.div
-              key="close"
-              variants={floatingBarPresence}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="ms-auto flex min-w-0"
-            >
-              <CloseToolbar slot={slot} />
-            </motion.div>
-          )}
+          {slot !== null && <CloseToolbar key="close" slot={slot} />}
         </AnimatePresence>
       </ToolbarRow>
     </div>

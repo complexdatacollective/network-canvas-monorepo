@@ -799,6 +799,8 @@ test('each E2E suite gates on its own policy flag', () => {
     ['interviewer-e2e-native', 'interviewer'],
     ['architect-e2e', 'architect'],
     ['architect-e2e-native', 'architect'],
+    ['fresco-e2e', 'fresco'],
+    ['fresco-e2e-native', 'fresco'],
     ['pick-e2e-runner', 'interview'],
     ['e2e-queue-watchdog', 'interview'],
   ]) {
@@ -1003,7 +1005,7 @@ test('the quality gate verifies each required E2E suite individually', () => {
     name: 'Verify all quality checks passed',
   });
   const code = verify.run;
-  for (const suite of ['interview', 'interviewer', 'architect']) {
+  for (const suite of ['interview', 'interviewer', 'architect', 'fresco']) {
     const variable = `E2E_${suite.toUpperCase()}_REQUIRED`;
     assert.equal(
       verify.env[variable],
@@ -1015,6 +1017,51 @@ test('the quality gate verifies each required E2E suite individually', () => {
       new RegExp(`verify_required_e2e ${suite}-e2e "\\$${variable}"`),
       `quality checks the ${suite} suite against its own flag`,
     );
+  }
+});
+
+const readFromRoot = (path) =>
+  readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+
+// turbo-ci-setup installs without install scripts, so Fresco's postinstall does
+// not make the Prisma client that the build imports.
+test('the visual suite of Fresco makes the Prisma client before it builds', () => {
+  const commands = readFromRoot('apps/fresco/e2e/scripts/run.sh')
+    .split('\n')
+    .filter((line) => !line.startsWith('#') && /\bbuild\b/.test(line));
+  assert.equal(commands.length, 1);
+  assert.match(commands[0], /turbo run build --filter=fresco$/);
+  assert.match(
+    readFromRoot('turbo.json'),
+    /"fresco#build": \{\s+"dependsOn": \[[^\]]*"fresco#codegen"/,
+  );
+});
+
+// Turbo replays an earlier result when no input changed. A folder that is
+// missing here lets the end-to-end suite test the previous application.
+// `schema-8` is installed as the package `fresco-schema-8` from that folder.
+test('the build and typecheck of Fresco have its source folders as inputs', () => {
+  const { tasks } = JSON.parse(
+    readFromRoot('turbo.json').replace(/^\s*\/\/.*$/gm, ''),
+  );
+  for (const task of ['fresco#build', 'fresco#typecheck']) {
+    const missing = [
+      'actions/**',
+      'app/**',
+      'components/**',
+      'hooks/**',
+      'i18n/**',
+      'lib/**',
+      'queries/**',
+      'schema-8/**',
+      'schemas/**',
+      'scripts/**',
+      'src/**',
+      'styles/**',
+      'types/**',
+      'utils/**',
+    ].filter((input) => !tasks[task].inputs.includes(input));
+    assert.deepEqual(missing, [], `${task} does not have these inputs`);
   }
 });
 

@@ -55,10 +55,13 @@ export const findRouteFocusTarget = (ownerDocument: Document = document) =>
  *
  * A control that was hidden together with the page that was left counts as
  * lost too. The browser takes focus off it only when it next draws, so it is
- * still the active element when the route change is handled.
+ * still the active element when the route change is handled. The same is true
+ * of a control that is `inert` while it is animated out of the page.
  */
 const focusWasLost = ({ activeElement }: Document) =>
-  !holdsFocus(activeElement) || !isShown(activeElement);
+  !holdsFocus(activeElement) ||
+  !isShown(activeElement) ||
+  activeElement.closest('[inert]') !== null;
 
 /**
  * Whether the current route has a landing point at all.

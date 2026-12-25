@@ -234,6 +234,8 @@ const APP_MIRROR_OVERRIDES = {
       // The local release-testing harness references monorepo paths and must
       // not ship in the standalone tree.
       'release-test',
+      // The end-to-end suite uses Playwright from the monorepo's root.
+      'e2e',
       // Arbitrary app-local workflows must not reach the standalone repo. The
       // release-critical publisher is restored explicitly below, then checked
       // against the target before any mirror commit is created.

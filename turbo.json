@@ -578,6 +578,7 @@
         "apps/fresco/release-test/**",
         "apps/fresco/CLAUDE.md",
         "apps/fresco/Dockerfile",
+        "apps/fresco/e2e/scripts/**",
         "apps/*/public/_headers",
         "apps/*/public/_redirects",
         "apps/*/legacy-*.json",
@@ -890,6 +891,9 @@
       // never uploaded (see apps/fresco/next.config.ts).
       "env": ["NODE_ENV", "POSTHOG_PERSONAL_API_KEY", "POSTHOG_PROJECT_ID"],
       "inputs": [
+        "i18n/**",
+        "src/**",
+        "schema-8/**",
         "app/**",
         "actions/**",
         "components/**",
@@ -919,6 +923,10 @@
     "fresco#typecheck": {
       "dependsOn": ["^topo", "fresco#codegen"],
       "inputs": [
+        "__tests__/**",
+        "i18n/**",
+        "src/**",
+        "schema-8/**",
         "app/**",
         "actions/**",
         "components/**",
@@ -931,6 +939,7 @@
         "types/**",
         "utils/**",
         "public/**",
+        "e2e/**/*.ts",
         "env.js",
         "fresco.config.ts",
         "instrumentation.ts",
@@ -940,6 +949,7 @@
         "*.config.mjs",
         "tsconfig*.json",
         "package.json",
+        "vitest.setup.*",
         ".storybook/**"
       ],
       "env": ["NODE_ENV"],
