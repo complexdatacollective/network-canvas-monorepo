@@ -76,7 +76,7 @@ const MARGIN: Insets = { top: 24, right: 24, bottom: 24, left: 24 };
 
 /**
  * Keeps something of the content on screen, whatever offset is asked for: the
- * offset nearest to it at which at least `keep` pixels (or all, if they are
+ * offset nearest to it at which at least KEEP_VISIBLE pixels (or all, if they are
  * smaller) of one of `boxes` (in the content, unscaled) lie inside the part of
  * the viewport the insets leave clear. Empty space between the boxes, and the
  * padding around them, do not count.
@@ -86,7 +86,6 @@ export function clampPanToKeep(
   boxes: readonly Box[],
   viewport: { width: number; height: number },
   insets: Insets = NO_INSETS,
-  keep = KEEP_VISIBLE,
 ): { x: number; y: number } {
   const axis = (
     offset: number,
@@ -96,9 +95,9 @@ export function clampPanToKeep(
     before: number,
     after: number,
   ) => {
-    const keepHere = Math.min(keep, (end - start) * next.scale);
-    // The far edge at least `keep` past the clear area's start, and the near
-    // edge at least `keep` short of its end.
+    const keepHere = Math.min(KEEP_VISIBLE, (end - start) * next.scale);
+    // The far edge at least `keepHere` past the clear area's start, and the near
+    // edge at least `keepHere` short of its end.
     const min = before + keepHere - end * next.scale;
     const max = size - after - keepHere - start * next.scale;
     return min > max ? (min + max) / 2 : clamp(offset, min, max);
@@ -299,9 +298,8 @@ export type PanZoom = {
   setView: (view: View, options: { animated: boolean }) => View;
 };
 
-/** How far the canvas zooms: out to `min`, in to `max`, and in to `fitMax`
- * when content is fitted to the viewport. */
-export type ZoomLimits = { min?: number; max?: number; fitMax?: number };
+/** How far out the canvas zooms. */
+export type ZoomLimits = { min?: number };
 
 /** What a zoom from the keyboard keeps in view: the focused element (zoomed
  * about) and anything shown with it, clear of the given insets. */
@@ -329,10 +327,8 @@ export type PanZoomOptions = {
   contentRef: RefObject<HTMLElement | null>;
   /** How far in from each edge of the viewport overlays cover it. */
   clearInsets?: () => Insets;
-  /** 0.3, 2.5 and 1, for those left out. */
+  /** `min` is 0.3 when it is left out. */
   limits?: ZoomLimits;
-  /** How many pixels of the content stay on screen, at least. */
-  keepVisible?: number;
   /** Boxes, in the content and unscaled, one of which must stay in view. By
    * default, the children of the content's first child. */
   keepBoxes?: () => readonly Box[];
@@ -364,24 +360,14 @@ export function usePanZoom({
   contentRef,
   clearInsets,
   limits,
-  keepVisible = KEEP_VISIBLE,
   keepBoxes,
   startsPan,
   onUserMove,
 }: PanZoomOptions): PanZoom {
   const minScale = limits?.min ?? MIN_SCALE;
-  const maxScale = limits?.max ?? MAX_SCALE;
-  const fitMaxScale = limits?.fitMax ?? FIT_MAX_SCALE;
   // Read when the view moves, so that limits or callbacks that change from
   // one render to the next do not give the returned functions a new identity.
-  const options = {
-    minScale,
-    maxScale,
-    fitMaxScale,
-    keepVisible,
-    keepBoxes,
-    onUserMove,
-  };
+  const options = { minScale, keepBoxes, onUserMove };
   const latest = useRef(options);
   useLayoutEffect(() => {
     latest.current = options;
@@ -414,8 +400,8 @@ export function usePanZoom({
       const viewport = viewportRef.current;
       const content = contentRef.current;
       if (!viewport || !content) return { x: nextX, y: nextY };
-      const { keepBoxes: boxesToKeep, keepVisible: keep } = latest.current;
-      const boxes = boxesToKeep?.() ?? childBoxesOf(content.firstElementChild);
+      const boxes =
+        latest.current.keepBoxes?.() ?? childBoxesOf(content.firstElementChild);
       return clampPanToKeep(
         { x: nextX, y: nextY, scale: nextScale },
         // With nothing in it, the content as a whole is kept in view.
@@ -431,7 +417,6 @@ export function usePanZoom({
             ],
         { width: viewport.clientWidth, height: viewport.clientHeight },
         clearInsets?.(),
-        keep,
       );
     },
     [viewportRef, contentRef, clearInsets],
@@ -468,11 +453,7 @@ export function usePanZoom({
     (nextScale: number, clientX: number, clientY: number, animated = false) => {
       const viewport = viewportRef.current;
       if (!viewport) return;
-      const bounded = clamp(
-        nextScale,
-        latest.current.minScale,
-        latest.current.maxScale,
-      );
+      const bounded = clamp(nextScale, latest.current.minScale, MAX_SCALE);
       const box = viewport.getBoundingClientRect();
       const pointX = clientX - box.left;
       const pointY = clientY - box.top;
@@ -577,7 +558,7 @@ export function usePanZoom({
         // Wheel pinches are handled with the wheel, so trackpads and mice
         // share one sensitivity.
         pinchOnWheel: false,
-        scaleBounds: { min: minScale, max: maxScale },
+        scaleBounds: { min: minScale, max: MAX_SCALE },
         from: () => [scale.get(), 0],
       },
     },
@@ -716,7 +697,7 @@ export function usePanZoom({
       const nextScale = clamp(
         Math.min(availableWidth / width, availableHeight / height),
         latest.current.minScale,
-        latest.current.fitMaxScale,
+        FIT_MAX_SCALE,
       );
       return moveTo(
         insets.left + availableWidth / 2 - centre.x * nextScale,
@@ -755,7 +736,7 @@ export function usePanZoom({
       moveTo(
         view.x,
         view.y,
-        clamp(view.scale, latest.current.minScale, latest.current.maxScale),
+        clamp(view.scale, latest.current.minScale, MAX_SCALE),
         animated,
       ),
     [moveTo],
@@ -802,14 +783,14 @@ export function usePanZoom({
 /** Whether the zoom is at either end of its range, for the zoom buttons. */
 export function useZoomLimits(
   scale: MotionValue<number>,
-  { min = MIN_SCALE, max = MAX_SCALE }: ZoomLimits = {},
+  { min = MIN_SCALE }: ZoomLimits = {},
 ) {
   const subscribe = useCallback(
     (onChange: () => void) => scale.on('change', onChange),
     [scale],
   );
   const atMin = () => scale.get() <= min + 0.001;
-  const atMax = () => scale.get() >= max - 0.001;
+  const atMax = () => scale.get() >= MAX_SCALE - 0.001;
   return {
     atMin: useSyncExternalStore(subscribe, atMin, atMin),
     atMax: useSyncExternalStore(subscribe, atMax, atMax),
