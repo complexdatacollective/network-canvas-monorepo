@@ -121,6 +121,8 @@ test('Fresco mirror keeps only its matching GHCR publisher workflow', () => {
     join(fresco, '.github', 'workflows', 'future-action.yaml'),
     'name: Future action\n',
   );
+  mkdirSync(join(fresco, 'e2e', 'specs'), { recursive: true });
+  writeFileSync(join(fresco, 'e2e', 'specs', 'undo.spec.ts'), 'export {};\n');
 
   mkdirSync(join(seed, '.github', 'workflows'), { recursive: true });
   git(directory, 'init', '--bare', '--initial-branch=main', remote);
@@ -173,6 +175,7 @@ test('Fresco mirror keeps only its matching GHCR publisher workflow', () => {
   ).split('\n');
 
   assert.ok(mirroredPaths.includes('.github/FUNDING.yml'));
+  assert.ok(!mirroredPaths.some((path) => path.startsWith('e2e/')));
   assert.deepEqual(
     mirroredPaths.filter((path) => path.startsWith('.github/workflows/')),
     ['.github/workflows/docker-publish.yml'],

@@ -931,6 +931,7 @@
         "types/**",
         "utils/**",
         "public/**",
+        "e2e/**/*.ts",
         "env.js",
         "fresco.config.ts",
         "instrumentation.ts",
