@@ -9,11 +9,13 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
+import GuardedLink from '~/components/navigation/GuardedLink';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import {
   comparePath,
   protocolPath,
   publishPath,
+  reviewPath,
 } from '~/lib/protocol-editing/paths';
 
 import { useProtocol } from '../_shell/ProtocolContext';
@@ -64,6 +66,12 @@ const messages = defineMessages({
     defaultMessage: 'Compare versions',
     description:
       'Button that opens the page that shows what is different between two versions of a protocol.',
+  },
+  review: {
+    id: 'fresco.OverviewPage.review',
+    defaultMessage: 'Review protocol',
+    description:
+      'Link that opens the page on which a language model reviews a protocol. Verb.',
   },
   files: {
     id: 'fresco.OverviewPage.files',
@@ -230,6 +238,7 @@ export default function OverviewPage(
   const {
     client,
     source,
+    protocol,
     summary: { lineageId, live, draft, versions, interviews },
   } = useProtocol();
 
@@ -275,13 +284,25 @@ export default function OverviewPage(
           count: interviews.total,
           inProgress: interviews.inProgress,
         })}
-        // The link to the review page belongs beside this button.
         action={
-          comparison && (
-            <Button icon={<GitCompare />} onClick={() => void push(comparison)}>
-              {intl.formatMessage(messages.compare)}
-            </Button>
-          )
+          <div className="flex flex-wrap items-center gap-4">
+            {protocol?.experiments?.protocolReview !== undefined && (
+              <GuardedLink
+                href={reviewPath(lineageId, source)}
+                className="focusable text-link rounded-xs font-bold underline underline-offset-2"
+              >
+                {intl.formatMessage(messages.review)}
+              </GuardedLink>
+            )}
+            {comparison && (
+              <Button
+                icon={<GitCompare />}
+                onClick={() => void push(comparison)}
+              >
+                {intl.formatMessage(messages.compare)}
+              </Button>
+            )}
+          </div>
         }
       >
         <ol className="divide-outline divide-y">

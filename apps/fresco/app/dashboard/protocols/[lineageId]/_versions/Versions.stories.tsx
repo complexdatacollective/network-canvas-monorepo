@@ -19,6 +19,7 @@ import type {
 } from '~/lib/protocol-editing/viewModels';
 
 import TopBar from '../../../_components/navigation/TopBar';
+import { reviewedProtocol } from '../_pages/__tests__/fixtures';
 import { ana, studySummary } from '../_shell/__tests__/summaries';
 import ProtocolWorkspace from '../_shell/ProtocolWorkspace';
 import { useProtocolDialog } from '../_shell/useProtocolDialog';
@@ -43,6 +44,7 @@ if (!personType || !person || !attributeId) {
  */
 const draftProtocol: CurrentProtocol = {
   ...earlier,
+  experiments: reviewedProtocol.experiments,
   description: 'A study of the people whom participants know in two countries.',
   codebook: {
     ...earlier.codebook,
@@ -293,6 +295,9 @@ const dialogNamed = async (name: string) => {
 export const Overview: Story = {
   play: async () => {
     await heading('Overview');
+    await expect(
+      screen.getByRole('link', { name: 'Review protocol' }),
+    ).toBeVisible();
     const menu = await screen.findByRole('button', {
       name: 'Actions: Version 2',
     });
