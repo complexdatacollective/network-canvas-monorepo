@@ -588,8 +588,9 @@ export const ruleVariableChoices = (
  * What a rule's operator list is chosen for, once its attribute is known.
  *
  * An encrypted attribute is its own subject: rules are checked without the
- * participant's passphrase, so only whether it was answered can be asked. A rule with no attribute, or one the codebook no longer types, is
- * offered the presence operators, as before an attribute is chosen.
+ * participant's passphrase, so only whether it was answered can be asked. A
+ * rule with no attribute, or one the codebook no longer types, is offered the
+ * presence operators, as before an attribute is chosen.
  */
 export const ruleOperatorSubject = (
   variables: RuleVariables,

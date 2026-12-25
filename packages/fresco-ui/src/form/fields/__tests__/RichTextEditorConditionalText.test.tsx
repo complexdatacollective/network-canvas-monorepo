@@ -59,7 +59,7 @@ describe('shownVersions', () => {
   });
 });
 
-describe('conditional text in a line of text (versions in settings mode)', () => {
+describe('conditional text in a line of text', () => {
   it('is a pill that shows its versions, separated by slashes, and names them to a screen reader', async () => {
     const view = renderHost();
     const pill = await view.pill();

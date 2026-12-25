@@ -828,11 +828,9 @@ const offeredOperators = (
  * What a rule's operator list is chosen for: an attribute of a given type, or
  * — before any attribute has been chosen — the entity itself.
  *
- * `encrypted` is an encrypted attribute in a rule set that reads interview
- * answers. Rules there are checked without the participant's passphrase, so
- * an answer is only ciphertext to them; whether the attribute was answered at
- * all is the one thing they can still read, and the presence operators are the
- * whole list.
+ * `encrypted` is an encrypted attribute. Rules are checked without the
+ * participant's passphrase, so whether the attribute was answered is all that
+ * they can read, and the presence operators are the whole list.
  */
 export type RuleOperatorSubject = RuleAttributeType | 'exists' | 'encrypted';
 

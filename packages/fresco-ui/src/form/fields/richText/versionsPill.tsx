@@ -72,7 +72,7 @@ export const conditionalTextPillClasses = (className?: string) =>
     ),
   );
 
-/** The icon of a conditional section: in the Insert menu, and in its heading. */
+/** The icon of a conditional section in the Insert menu. */
 export const ConditionalSectionIcon = ({
   className,
 }: {

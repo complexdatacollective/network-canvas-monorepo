@@ -86,17 +86,18 @@ const stageNodeTypeCount = (stage: Stage): number =>
  * network's nodes in order and how they are connected, the interview
  * attributes, today's date, the participant's attributes), and everything else
  * follows from the stage: its conditions and functions, and the type of its
- * subject. A host that leaves the network out reads Node
- * number and Number of nodes as missing, so it may do that only for a stage
- * that reads neither, and one that leaves out how the network is connected may
- * do that only for a stage that asks about no edges (`stageNetworkReads`).
- * `values` keeps the values of dynamic attributes between readings, for as long
- * as the network, the codebook and the date stay the same (see `ValueCache`).
+ * subject. A host that leaves the network out reads Node number and Number of
+ * nodes as missing, so it may do that only for a stage that reads neither, and
+ * one that leaves out how the network is connected may do that only for a stage
+ * that asks about no edges (`stageNetworkReads`). `values` keeps the values of
+ * dynamic attributes between readings, for as long as the network, the codebook
+ * and the date stay the same (see `ValueCache`).
  *
  * The node or edge that a form describes is of the stage's subject type
  * (`stageSubjectOf`). The type of any other entity (the nodes a census asks
- * about, an edge's ends) comes with it (`withLogicEntities`). Where the nodes a census asks about can be of several types, text
- * names them only by their labels (`labelOnlyRoles`).
+ * about, an edge's ends) comes with it (`withLogicEntities`). Where the nodes a
+ * census asks about can be of several types, text names them only by their
+ * labels (`labelOnlyRoles`).
  */
 export const stageLogicSources = (
   stage: Stage,

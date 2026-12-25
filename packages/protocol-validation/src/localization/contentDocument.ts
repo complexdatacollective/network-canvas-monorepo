@@ -835,8 +835,8 @@ export const headingLevelsIn = (nodes: ContentNodes): readonly number[] =>
   });
 
 /**
- * Every conditional section of the document, at any depth, outer blocks before the
- * blocks inside them, each with the fields inside it (at any depth).
+ * Every conditional section of the document, at any depth, outer sections before
+ * the sections inside them, each with the fields inside it (at any depth).
  */
 export const conditionalSectionsIn = (
   nodes: ContentNodes,

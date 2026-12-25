@@ -84,10 +84,11 @@ const logicVariables = (
 };
 
 /**
- * Every conditional section of `nodes`, at any depth, with the fields in the other
- * versions of the conditional sections that contain it: for each block around it, the
- * fields of its versions other than the one that the block is in. Only one
- * version of a block is shown, so none of those fields is shown with it.
+ * Every conditional section of `nodes`, at any depth, with the fields in the
+ * other versions of the conditional sections that contain it: for each section
+ * around it, the fields of its versions other than the one that this section is
+ * in. Only one version of a section is shown, so none of those fields is shown
+ * with it.
  */
 const conditionalSectionsWithOtherVersions = (
   nodes: ContentNodes,

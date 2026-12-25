@@ -218,7 +218,7 @@ const SEEN_DAILY = testId('story/condition/seen-daily');
 
 /**
  * A protocol in Arabic, as above, whose page contains a conditional section with
- * one version for when the participant's contact includes the option above,
+ * one case for when the participant's contact includes the option above,
  * and one for otherwise.
  */
 const seedArabicPageWithRules = (host: InMemoryHost) => {
@@ -279,7 +279,7 @@ const seedArabicPageWithRules = (host: InMemoryHost) => {
 };
 
 /**
- * The label of a version with rules is in the interface's language,
+ * The label of a case with rules is in the interface's language,
  * English, and the option label in it is in the protocol's language,
  * Arabic. The option label is isolated from the English words, so its full
  * stop is drawn at the end of the Arabic words, on their left, and not
@@ -300,7 +300,7 @@ export const RulesInTheInterfaceLanguage: Story = {
       ).find((candidate) => candidate?.textContent?.startsWith('If '));
       // Until the protocol is read, the rule names the attribute by its id.
       if (found?.textContent?.includes('contact') !== true) {
-        throw new Error('No version with its rules yet');
+        throw new Error('No case with its rules yet');
       }
       return found;
     });
