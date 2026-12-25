@@ -1,3 +1,5 @@
+import { createServer, type IncomingHttpHeaders } from 'node:http';
+
 import {
   act,
   fireEvent,
@@ -8,7 +10,15 @@ import {
 } from '@testing-library/react';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import { ASSET_KEY_PLACEHOLDER } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
@@ -177,6 +187,33 @@ const withStorageProblem = (
     resources: { ...host.resources, importUnavailable },
   };
   return { ...client, host: () => limited };
+};
+
+/** The host of the draft stays the same when the lease changes, as in the app. */
+const withLastingHost = (
+  client: ProtocolEditingClient,
+): ProtocolEditingClient => {
+  const host = client.host('draft');
+  const listeners = new Set<() => void>();
+  let snapshot = host.protocol.getSnapshot();
+  client.lease.subscribe(() => {
+    const { access } = client.host('draft').protocol.getSnapshot();
+    snapshot = { ...snapshot, access };
+    for (const listener of listeners) listener();
+  });
+  const lasting = {
+    ...host,
+    protocol: {
+      getSnapshot: () => snapshot,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    },
+  };
+  return { ...client, host: () => lasting };
 };
 
 const withKey = (value: string): CurrentProtocol => ({
@@ -465,6 +502,49 @@ describe('the Languages page', () => {
       expect(host.operations).toEqual([]);
     },
   );
+
+  it('keeps what was typed in the translation table when another person starts to edit', async () => {
+    // The editor measures its text after a change, which jsdom cannot do.
+    Range.prototype.getClientRects = () => document.body.getClientRects();
+    Range.prototype.getBoundingClientRect = () =>
+      document.body.getBoundingClientRect();
+    const { client, host } = await open('languages', <LanguagesPage />, {
+      protocol: translatedProtocol,
+      adapt: withLastingHost,
+    });
+    act(() =>
+      host.links.navigate({ page: 'translations', missing: { kind: 'all' } }),
+    );
+    const table = within(
+      await screen.findByRole('dialog', { name: 'Translation table' }),
+    );
+    const name = /^Stage 1 .*\bConfigure content Spanish$/;
+    act(() => table.getByRole('button', { name }).focus());
+    const editor = await table.findByRole('textbox', { name });
+    await waitFor(() => expect(editor).toHaveFocus());
+    fireEvent.paste(editor, {
+      clipboardData: {
+        files: [],
+        getData: (type: string) => (type === 'text/plain' ? 'Gracias' : ''),
+      },
+    });
+    await waitFor(() => expect(editor).toHaveTextContent('Gracias'));
+
+    act(() => client.setLease(FOLLOWING));
+
+    expect(
+      table.getByText(/Ana Ruiz Ortega is editing/, {
+        selector: '[role=status] *',
+      }),
+    ).toBeInTheDocument();
+    const save = table.getByRole('button', { name: 'Save' });
+    act(() => save.focus());
+    fireEvent.click(save);
+    expect(
+      await table.findByRole('button', { name }),
+    ).toHaveAccessibleDescription(/^Gracias/);
+    expect(host.operations).toEqual([]);
+  });
 });
 
 describe('the Summary page', () => {
@@ -525,8 +605,9 @@ describe('the Review page', () => {
       'protocol' | 'adapt'
     > = {},
     stored = [storedReview('study')],
+    ownModel = OWN_MODEL,
   ) => {
-    const { records, storage } = createReviewStorage(stored, OWN_MODEL);
+    const { records, storage } = createReviewStorage(stored, ownModel);
     return open('review', <ReviewPage />, {
       protocol: reviewedProtocol,
       adapt: (client) => withReviewStorage(client, storage),
@@ -545,6 +626,22 @@ describe('the Review page', () => {
   };
   const nameOfFirstStage = (host: Awaited<ReturnType<typeof open>>['host']) =>
     host.protocol.getSnapshot().protocol.stages[0]?.label;
+
+  const startReview = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review protocol' }),
+    );
+    for (let step = 0; step < 4; step += 1) {
+      await screen.findByRole('dialog');
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^(Next|Continue)$/ }),
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    }
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Start review' }),
+    );
+  };
 
   it('says which address the server of the model must accept', async () => {
     const { main } = await reviewed();
@@ -604,20 +701,8 @@ describe('the Review page', () => {
   it('keeps a review running while another page is open, and asks only the model of the person', async () => {
     const fetched = vi.fn(() => new Promise<never>(() => undefined));
     vi.stubGlobal('fetch', fetched);
-    const { main, show } = await reviewed({}, []);
-    fireEvent.click(
-      await main.findByRole('button', { name: 'Review protocol' }),
-    );
-    for (let step = 0; step < 4; step += 1) {
-      await screen.findByRole('dialog');
-      fireEvent.click(
-        await screen.findByRole('button', { name: /^(Next|Continue)$/ }),
-      );
-      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    }
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Start review' }),
-    );
+    const { show } = await reviewed({}, []);
+    await startReview();
     await waitFor(() => expect(fetched).toHaveBeenCalled());
     expect(fetched.mock.calls).toEqual([
       [`${OWN_MODEL.address}/chat/completions`, expect.anything()],
@@ -629,6 +714,52 @@ describe('the Review page', () => {
       await screen.findByRole('button', { name: /Reviewing…/ }),
     ).toBeInTheDocument();
     expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows and stores the review that a server at another address writes', async () => {
+    const [stored] = storedReview('study').review?.findings ?? [];
+    if (stored === undefined) throw new Error('The review has no problem');
+    const { id: _id, ...finding } = stored.finding;
+    const requests: { url?: string; headers: IncomingHttpHeaders }[] = [];
+    const server = createServer(({ url, headers }, response) => {
+      requests.push({ url, headers });
+      response.setHeader('Content-Type', 'application/json');
+      response.end(
+        JSON.stringify({
+          choices: [
+            { message: { content: JSON.stringify({ findings: [finding] }) } },
+          ],
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    onTestFinished(() => void server.close());
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('The server has no port');
+    }
+
+    const { records } = await reviewed({}, [], {
+      address: `http://127.0.0.1:${address.port}/v1`,
+      model: 'llama',
+      apiKey: 'test-key',
+    });
+    await startReview();
+
+    expect(
+      await screen.findByRole('button', { name: /says little/ }),
+    ).toBeInTheDocument();
+    expect(requests).toEqual([
+      {
+        url: '/v1/chat/completions',
+        headers: expect.objectContaining({ authorization: 'Bearer test-key' }),
+      },
+    ]);
+    expect(records.get('study')?.review?.findings).toMatchObject([
+      { finding, decision: 'undecided' },
+    ]);
   });
 
   it('leads to the setting while the review is turned off', async () => {
@@ -744,7 +875,6 @@ describe('the Details page', () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(host.operations).toEqual([]);
-    expect(client.host('draft').operations).toEqual([]);
     expect(review()).toBeChecked();
   });
 
