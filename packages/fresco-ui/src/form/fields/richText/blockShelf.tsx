@@ -37,6 +37,8 @@ import {
   scrollerOf,
   useBlockSettingsOpen,
 } from './blockFrames';
+import { isInPopup } from './popups';
+import { firstSettingsControlIn } from './settingsControls';
 
 /**
  * A block's shelf: the block's settings, in the page's flow, immediately
@@ -130,8 +132,11 @@ type BlockShelfState = Readonly<{
 
 const BlockShelfContext = createContext<BlockShelfState | null>(null);
 
-/** Whether the selection is in, or on, the block that `chrome` draws. */
-const useSelectionInBlock = (chrome: BlockChrome | null): boolean => {
+/**
+ * Whether the selection is in, or on, the block (or the branch of a logic
+ * block) that `chrome` draws.
+ */
+export const useSelectionInBlock = (chrome: BlockChrome | null): boolean => {
   const editor = chrome?.editor;
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -155,7 +160,7 @@ const useSelectionInBlock = (chrome: BlockChrome | null): boolean => {
 };
 
 /** Where the top of the selection is drawn, in the window. */
-const selectionTopOf = (editor: Editor): number | null => {
+export const selectionTopOf = (editor: Editor): number | null => {
   if (editor.isDestroyed) return null;
   try {
     return editor.view.coordsAtPos(editor.state.selection.from).top;
@@ -251,13 +256,7 @@ export function BlockShelfRoot({
       if (!(target instanceof Element) || block === null) return;
       if (block.contains(target)) return;
       // What the shelf opened over the page (a list, a dialog) is part of it.
-      if (
-        target.closest(
-          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
-        ) !== null
-      ) {
-        return;
-      }
+      if (isInPopup(target, chrome.editor.view.dom)) return;
       latest.current.onOpenChange(false, {
         takeOut: takeOutAfterPress(ownerDocument.defaultView),
         reason: 'outside-press',
@@ -332,30 +331,15 @@ export const useBlockShelfOpener = (): Readonly<{
   return shelf === null ? null : { opened: shelf.setOpener };
 };
 
-// What a researcher can operate in a block's settings, text that is written
-// in a rich text field included. Elements that take
-// focus only to scroll, or a hidden input that stands behind a switch or a
-// checkbox, are not controls.
-const CONTROL =
-  ':is(input:not([type="hidden"]), select, textarea, button, a[href], [contenteditable="true"]):not([disabled], [aria-hidden="true"])';
-
-/**
- * The first control that a researcher can operate in `container`: where
- * focus goes as a block's shelf opens.
- */
-export const firstSettingsControlIn = (
-  container: ParentNode,
-): HTMLElement | null =>
-  Array.from(container.querySelectorAll<HTMLElement>(CONTROL)).find(
-    (control) => control.closest('[aria-hidden="true"], [inert]') === null,
-  ) ?? null;
-
 /**
  * Whether `control` has a list open that is not part of `shelf`: a select's
  * list, drawn over the page. A list in the shelf itself, such as the list of
  * attributes under its search box, is part of the shelf.
  */
-function opensListOutside(control: Element, shelf: HTMLElement): boolean {
+export function opensListOutside(
+  control: Element,
+  shelf: HTMLElement,
+): boolean {
   if (control.getAttribute('aria-expanded') !== 'true') return false;
   const listId = control.getAttribute('aria-controls');
   const list =

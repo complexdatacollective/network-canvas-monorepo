@@ -1,4 +1,5 @@
 import { Extension } from '@tiptap/core';
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { closeHistory } from '@tiptap/pm/history';
 import type { Node as ProseMirrorNode, NodeType } from '@tiptap/pm/model';
 import {
@@ -14,6 +15,7 @@ import type { EditorView } from '@tiptap/pm/view';
 
 import { blockFitsAt, isOneEmptyLine } from './allowedHere';
 import { blockDragPlugin, endBlockDrag } from './blockDrag';
+import { firstSettingsControlIn } from './settingsControls';
 
 /**
  * The schema group of the blocks that stand as whole sections of a document
@@ -34,6 +36,12 @@ const sectionTypesOf = (type: NodeType): NodeType[] =>
 /** Whether a node of `type` can hold sections among its children. */
 export const holdsSections = (type: NodeType): boolean =>
   sectionTypesOf(type).some((section) => type.contentMatch.matchType(section));
+
+/** Whether `node` is a block whose own children contain blocks: a logic block. */
+export const holdsBranches = (node: ProseMirrorNode): boolean => {
+  const first = node.firstChild;
+  return first !== null && !node.isTextblock && holdsSections(first.type);
+};
 
 /** Whether the children of `node`, at `depth`, are blocks: the document, or a branch. */
 const isBlockContainer = (node: ProseMirrorNode, depth: number): boolean =>
@@ -76,6 +84,71 @@ export const blockAtSelection = (state: EditorState): FoundBlock | null => {
 };
 
 /**
+ * The innermost logic block whose branches contain the whole selection: the
+ * one round the caret, or round the block that is selected.
+ */
+export const branchedSectionAround = (
+  state: Pick<EditorState, 'selection'>,
+): FoundBlock | null => {
+  const { $from, to } = state.selection;
+  for (let depth = $from.sharedDepth(to); depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (holdsBranches(node)) return { pos: $from.before(depth), node };
+  }
+  return null;
+};
+
+/**
+ * The logic block that is being worked in: the one selected, or else the
+ * innermost whose branches contain the selection. It is the one that shows
+ * its settings.
+ */
+export const branchedSectionAt = (
+  state: Pick<EditorState, 'selection'>,
+): FoundBlock | null => {
+  const selected = selectedBlockOf(state);
+  return selected !== null && holdsBranches(selected.node)
+    ? selected
+    : branchedSectionAround(state);
+};
+
+/**
+ * The caret directly after the block at `position`, as Arrow Down leaves it:
+ * at the start of the text that comes next, or, where a block with no text of
+ * its own (or nothing) comes next, in the gap between them (`GapCaret`).
+ */
+const caretAfter = (doc: ProseMirrorNode, position: number): Selection => {
+  const after = position + (doc.nodeAt(position)?.nodeSize ?? 0);
+  let at = after;
+  for (
+    let node = doc.resolve(after).nodeAfter;
+    node !== null && !isSection(node);
+    node = node.firstChild
+  ) {
+    at += 1;
+    if (node.isTextblock) return TextSelection.create(doc, at);
+  }
+  return new GapCursor(doc.resolve(after));
+};
+
+/**
+ * The first control in the settings of `block`, a logic block, which shows
+ * them in place while it is selected (`LogicBlockSettingsRow`).
+ */
+const settingsControlOf = (
+  view: EditorView,
+  block: FoundBlock,
+): HTMLElement | null => {
+  if (!holdsBranches(block.node)) return null;
+  const dom = view.nodeDOM(block.pos);
+  const settings =
+    dom instanceof HTMLElement
+      ? dom.querySelector('[data-logic-settings]')
+      : null;
+  return settings === null ? null : firstSettingsControlIn(settings);
+};
+
+/**
  * The tab of `block` (`BlockTab`), where it has one now: its own, and not
  * the tab of a block inside it (a logic block's branches hold blocks of
  * their own). A tab belongs to the block whose line (the element that its
@@ -93,17 +166,19 @@ const tabOf = (view: EditorView, block: FoundBlock): HTMLElement | null => {
 };
 
 /**
- * The first control of a block's tab that is a Tab stop: what Tab on the
- * selected block moves to. A button kept out of the Tab order (a field's
+ * What Tab on the selected block moves to: the first control of its tab that
+ * is a Tab stop, or, for a logic block, the first control of its settings. A button kept out of the Tab order (a field's
  * button that its settings button reaches) is passed over.
  */
 export const tabControlOf = (
   view: EditorView,
   block: FoundBlock,
 ): HTMLElement | null =>
+  settingsControlOf(view, block) ??
   tabOf(view, block)?.querySelector<HTMLElement>(
     'button:not([disabled]):not([tabindex="-1"])',
-  ) ?? null;
+  ) ??
+  null;
 
 /** The button of a block's tab that Enter on the selected block presses. */
 export const tabActionOf = (
@@ -412,6 +487,35 @@ export const blockKeyDescription = (fields: boolean): string => {
 };
 
 /**
+ * The selection one level outwards from the selection of `state`, where
+ * Escape goes, and whether the key is spent on it; null where there is no
+ * level outside it (see `DocumentBlocks`).
+ */
+const oneLevelOutwards = (
+  state: EditorState,
+): Readonly<{ selection: Selection; spent: boolean }> | null => {
+  const { doc, selection } = state;
+  const around = branchedSectionAround(state);
+  const selected = selectedBlockOf(state);
+  if (selected !== null) {
+    if (holdsBranches(selected.node)) {
+      return { selection: caretAfter(doc, selected.pos), spent: true };
+    }
+    return around === null
+      ? null
+      : { selection: NodeSelection.create(doc, around.pos), spent: true };
+  }
+  if (selection instanceof NodeSelection && around === null) return null;
+  const block = blockAtSelection(state);
+  return block === null
+    ? null
+    : {
+        selection: NodeSelection.create(doc, block.pos),
+        spent: around !== null,
+      };
+};
+
+/**
  * What every block of a document shares where blocks have frames (see
  * `BlockFrameLayer`):
  *
@@ -420,11 +524,14 @@ export const blockKeyDescription = (fields: boolean): string => {
  *   names them, with Escape and a field's Mod-Shift-F, in its
  *   `aria-keyshortcuts` (`blockKeyShortcuts`), and the frames announce each
  *   move (`BlockFrameLayer`).
- * - Escape in a block's text selects the block (a field's question and hint
- *   have their own Escape). It is not spent: what the editor stands in may
- *   act on it too.
+ * - Escape goes one level outwards. In a block's text it selects the block (a
+ *   field's question and hint have their own Escape). On a block selected in
+ *   a logic block it selects the logic block, and on a selected logic block it
+ *   puts the caret directly after it. In or on a logic block it is spent;
+ *   elsewhere it is not, and what the editor stands in may act on it too.
  * - Tab on a selected block moves to the first control of its tab, where it
- *   has one (`BlockTab`); Enter presses the tab's action, which opens the
+ *   has one (`BlockTab`), and both Tab and Enter on a selected logic block to
+ *   the first control of its settings; Enter presses the tab's action, which opens the
  *   block's settings, or, in a tab with no action (a file that cannot be
  *   shown has no settings), moves to its first control as Tab does. Either
  *   way Enter on a block with a tab never changes the text.
@@ -518,21 +625,18 @@ export const DocumentBlocks = Extension.create({
             },
           },
           handleKeyDown: (view, event) => {
-            if (
-              event.key !== 'Escape' ||
-              view.state.selection instanceof NodeSelection
-            ) {
-              return false;
-            }
-            const block = blockAtSelection(view.state);
-            if (block === null) return false;
-            view.dispatch(
-              view.state.tr.setSelection(
-                NodeSelection.create(view.state.doc, block.pos),
-              ),
-            );
-            // Not spent: a host that undoes its changes on Escape still does.
-            return false;
+            if (event.key !== 'Escape' || event.isComposing) return false;
+            const outwards = oneLevelOutwards(view.state);
+            if (outwards === null) return false;
+            const tr = view.state.tr.setSelection(outwards.selection);
+            const isCaret = !(outwards.selection instanceof NodeSelection);
+            // The end of a long logic block can be out of sight.
+            view.dispatch(isCaret ? tr.scrollIntoView() : tr);
+            // Outside a logic block it is not spent: a host that undoes its
+            // changes on Escape still does.
+            if (!outwards.spent) return false;
+            event.stopPropagation();
+            return true;
           },
           // A click on a section's frame, or on what its view draws that is
           // not text (a field's control, a logic block's heading, a branch's

@@ -410,14 +410,19 @@ export {
   FIELD_LABEL_NODE,
 } from './richText/fieldBlockNode';
 export type {
+  RichTextLogicBlockActions,
   RichTextLogicBlockContent,
   RichTextLogicBlockFieldScope,
   RichTextLogicBlockViewProps,
   RichTextLogicBranch,
+  RichTextLogicBranchChange,
   RichTextLogicBranchContent,
   RichTextLogicBranchLabelProps,
+  RichTextLogicBranchSettingsProps,
 } from './richText/logicBlockNode';
 export { LOGIC_BLOCK_NODE, LOGIC_BRANCH_NODE } from './richText/logicBlockNode';
+export { useLeavingLogicBlock } from './richText/logicBlockOpen';
+export { LogicBlockSettingsRow } from './richText/logicBlockSettings';
 export type {
   RichTextCommands,
   RichTextInsertAbility,
@@ -453,11 +458,8 @@ export {
   RICH_TEXT_COVERED_TOP,
   useBlockShowsChrome,
 } from './richText/blockFrames';
-export {
-  BlockShelf,
-  BlockShelfRoot,
-  firstSettingsControlIn,
-} from './richText/blockShelf';
+export { BlockShelf, BlockShelfRoot } from './richText/blockShelf';
+export { firstSettingsControlIn } from './richText/settingsControls';
 export type {
   BlockShelfChange,
   BlockShelfTakeOut,

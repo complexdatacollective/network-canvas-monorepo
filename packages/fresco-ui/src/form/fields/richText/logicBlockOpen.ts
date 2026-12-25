@@ -1,0 +1,236 @@
+import type { Editor } from '@tiptap/core';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+
+import {
+  type BlockChrome,
+  BlockChromeContext,
+  blockElementOf,
+} from './blockFrames';
+import { isInPopup } from './popups';
+import { branchedSectionAt } from './sectionBlocks';
+
+/*
+ * When a logic block shows its settings: exactly while it is selected, or the
+ * selection is in one of its branches, and the researcher is working in the
+ * editor. Of logic blocks in each other, only the innermost does. It needs no
+ * button: selecting something else is what puts the settings away.
+ */
+
+/** What the researcher is doing in the page round one editor. */
+type Attention = Readonly<{
+  /**
+   * Whether the researcher works in the editor's field, or in something that
+   * was opened over the page from it (a list, a dialog).
+   */
+  engaged: () => boolean;
+  /** Whether a pointer is down. */
+  pressed: () => boolean;
+  /** What the press that is ending, or has just ended, was on. */
+  pressedOn: () => Element | null;
+  subscribe: (listener: () => void) => () => void;
+}>;
+
+const attentions = new WeakMap<Editor, Attention>();
+
+/**
+ * Follows the keyboard and the pointer over the whole page. The field's own
+ * account of whether it has focus (`useFocusWithin`) does not do here: it
+ * does not know of a dialog that is opened imperatively, such as the question
+ * before a case is deleted, behind which the settings must stay.
+ */
+const attentionOf = (editor: Editor): Attention => {
+  const known = attentions.get(editor);
+  if (known !== undefined) return known;
+  const listeners = new Set<() => void>();
+  let engaged = false;
+  let pressed = false;
+  let pressedOn: Element | null = null;
+  let detach: (() => void) | null = null;
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+  // Whether `target` is in the field; undefined for something that opened
+  // over the page, or for no element of the page, which changes nothing.
+  const isInField = (target: EventTarget | null): boolean | undefined => {
+    if (!(target instanceof Element) || editor.isDestroyed) return undefined;
+    const { dom } = editor.view;
+    if ((dom.closest('[data-rich-text-field]') ?? dom).contains(target)) {
+      return true;
+    }
+    return isInPopup(target, dom) ||
+      target === dom.ownerDocument.documentElement
+      ? undefined
+      : false;
+  };
+  const onUp = () => {
+    if (!pressed) return;
+    // In the next task, once the press has made its click.
+    setTimeout(() => {
+      pressed = false;
+      notify();
+      // Read as the settings show and go (`HoldStill`), which is before the
+      // next task.
+      setTimeout(() => {
+        if (!pressed) pressedOn = null;
+      }, 0);
+    }, 0);
+  };
+  const attach = () => {
+    const page = editor.view.dom.ownerDocument;
+    const { activeElement } = page;
+    // First seen with the keyboard in something over the page: the menu that
+    // the block is being put in from.
+    engaged = isInField(activeElement) ?? activeElement !== null;
+    const onFocus = ({ target }: FocusEvent) => {
+      const inField = isInField(target);
+      if (inField === undefined || inField === engaged) return;
+      engaged = inField;
+      notify();
+    };
+    const onDown = ({ target }: PointerEvent) => {
+      pressed = true;
+      pressedOn = target instanceof Element ? target : null;
+      // A press in the field engages it once it takes the keyboard.
+      if (isInField(target) === false) engaged = false;
+      notify();
+    };
+    page.addEventListener('focusin', onFocus, true);
+    page.addEventListener('pointerdown', onDown, true);
+    page.addEventListener('pointerup', onUp, true);
+    page.addEventListener('pointercancel', onUp, true);
+    return () => {
+      page.removeEventListener('focusin', onFocus, true);
+      page.removeEventListener('pointerdown', onDown, true);
+      page.removeEventListener('pointerup', onUp, true);
+      page.removeEventListener('pointercancel', onUp, true);
+      pressed = false;
+      pressedOn = null;
+    };
+  };
+  const attention: Attention = {
+    engaged: () => engaged,
+    pressed: () => pressed,
+    pressedOn: () => pressedOn,
+    subscribe: (listener) => {
+      if (listeners.size === 0 && !editor.isDestroyed) detach = attach();
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size > 0) return;
+        detach?.();
+        detach = null;
+      };
+    },
+  };
+  attentions.set(editor, attention);
+  return attention;
+};
+
+/** What the press that is ending, or has just ended, was on. */
+export const pressedOnIn = (editor: Editor): Element | null =>
+  attentionOf(editor).pressedOn();
+
+/** Whether the logic block that `chrome` draws is the one being worked in. */
+const isWorkedIn = ({ editor, getPos }: BlockChrome): boolean =>
+  !editor.isDestroyed &&
+  attentionOf(editor).engaged() &&
+  branchedSectionAt(editor.state)?.pos === getPos();
+
+/** Hears of everything that can change `isWorkedIn`. */
+const subscribeToWork = (editor: Editor, listener: () => void) => {
+  const unsubscribe = attentionOf(editor).subscribe(listener);
+  editor.on('transaction', listener);
+  return () => {
+    unsubscribe();
+    editor.off('transaction', listener);
+  };
+};
+
+/**
+ * Whether the logic block that `chrome` draws shows its settings. What a
+ * press changes is held until the press has ended, so that nothing moves
+ * under the pointer between the press and its click, or as a block is
+ * dragged.
+ */
+export function useLogicBlockOpen(chrome: BlockChrome): boolean {
+  const { editor } = chrome;
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeToWork(editor, listener),
+    [editor],
+  );
+  const workedIn = useSyncExternalStore(subscribe, () => isWorkedIn(chrome));
+  const pressed = useSyncExternalStore(
+    subscribe,
+    () => !editor.isDestroyed && attentionOf(editor).pressed(),
+  );
+  const [held, setHeld] = useState(workedIn);
+  if (!pressed && held !== workedIn) setHeld(workedIn);
+  return pressed ? held : workedIn;
+}
+
+/**
+ * Calls `left` once as the researcher leaves the logic block whose view this
+ * is used in, while `watching`: when the selection goes out of it, when the
+ * keyboard goes to something else on the page, or when a press lands anywhere
+ * outside it. For a press it is called as its click begins, before what was
+ * pressed acts on it (Undo, or the button that saves). It is never called
+ * while the text is being changed or drawn, so it can change the text.
+ */
+export function useLeavingLogicBlock(watching: boolean, left: () => void) {
+  const chrome = useContext(BlockChromeContext);
+  const latest = useRef(left);
+  useLayoutEffect(() => {
+    latest.current = left;
+  });
+  useEffect(() => {
+    if (!watching || chrome === null || chrome.editor.isDestroyed) {
+      return undefined;
+    }
+    const { editor, getPos } = chrome;
+    const page = editor.view.dom.ownerDocument;
+    let isOver = false;
+    let wasIn = isWorkedIn(chrome);
+    const leave = () => {
+      if (isOver) return;
+      isOver = true;
+      latest.current();
+    };
+    const onWork = () => {
+      if (isWorkedIn(chrome)) {
+        wasIn = true;
+        return;
+      }
+      // A press is heard of again once it has ended.
+      if (!wasIn || attentionOf(editor).pressed()) return;
+      queueMicrotask(() => {
+        if (!isWorkedIn(chrome)) leave();
+      });
+    };
+    const onClick = ({ target }: MouseEvent) => {
+      if (
+        !(target instanceof Element) ||
+        editor.isDestroyed ||
+        blockElementOf(editor, getPos)?.contains(target) === true ||
+        isInPopup(target, editor.view.dom)
+      ) {
+        return;
+      }
+      leave();
+    };
+    const unsubscribe = subscribeToWork(editor, onWork);
+    page.addEventListener('click', onClick, true);
+    return () => {
+      isOver = true;
+      unsubscribe();
+      page.removeEventListener('click', onClick, true);
+    };
+  }, [chrome, watching]);
+}

@@ -19,6 +19,7 @@ import {
   BlockShelfRoot,
   type BlockShelfTakeOut,
 } from './blockShelf';
+import { isInPopup } from './popups';
 import type { RichTextVersionsHandle } from './versionsNode';
 import {
   closeVersionsSettings,
@@ -65,17 +66,6 @@ export const VERSIONS_SETTINGS = 'data-versions-settings';
 /** Takes out once the keyboard is where the researcher moved it. */
 const takeOutWhereMoved: BlockShelfTakeOut = (remove) =>
   remove({ focus: false });
-
-/**
- * Whether `target` is in something that opened over the page, such as the
- * settings' own menu. A dialog that contains the text is the page here.
- */
-const isInPopup = (target: Element, text: Element): boolean => {
-  const popup = target.closest(
-    '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
-  );
-  return popup !== null && !popup.contains(text);
-};
 
 /**
  * Draws the open settings of the set of versions in `editor`'s text that

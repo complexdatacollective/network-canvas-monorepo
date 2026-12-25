@@ -1,5 +1,7 @@
 import type { Command, Editor, JSONContent } from '@tiptap/core';
 import { type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { type EditorState, NodeSelection } from '@tiptap/pm/state';
+import { StepMap } from '@tiptap/pm/transform';
 import type { ComponentType, ReactNode } from 'react';
 
 import { insertBlockCommand, isOneEmptyLine } from './allowedHere';
@@ -28,11 +30,19 @@ export const LOGIC_BRANCH_NODE = 'logicBranch';
  * node's word for what Network Canvas calls a version of a logic block
  * elsewhere: "versions" already names the inline node of `versionsNode`.
  *
- * `key` is what the `key` is what the
- * consumer records the branch as ("If", an answer, "Otherwise"…), and `meta`
- * whatever else it needs (a condition id, say). Both are opaque here.
+ * `key` is what the consumer records the branch as ("If", an answer,
+ * "Otherwise"…), and `meta` whatever else it needs (a condition id, say).
+ * Both are opaque here.
  */
 export type RichTextLogicBranch = Readonly<{ key: string; meta: unknown }>;
+
+/**
+ * A branch as a change of its block makes it. It takes the content of the
+ * branch that `from` names, among those that the block has before the
+ * change; without `from`, that of the branch with its own key.
+ */
+export type RichTextLogicBranchChange = RichTextLogicBranch &
+  Readonly<{ from?: string }>;
 
 /** A branch as the document holds it: its name and the blocks it shows. */
 export type RichTextLogicBranchContent = Readonly<{
@@ -65,6 +75,22 @@ export type RichTextLogicBlockFieldScope = Readonly<{
   outside: readonly string[];
 }>;
 
+/** What settings can do with their logic block, and ask of it. */
+export type RichTextLogicBlockActions = Readonly<{
+  /**
+   * Changes the block's logic and its branches, as one undoable edit: each
+   * branch keeps its content, or takes that of another (see `setLogicBlock`).
+   */
+  update: (
+    meta: unknown,
+    branches: readonly RichTextLogicBranchChange[],
+  ) => void;
+  /** Where the document's field blocks are, seen from this block, now. */
+  fieldScope: () => RichTextLogicBlockFieldScope;
+  /** The keys of the block's branches that show something, now. */
+  branchesWithContent: () => readonly string[];
+}>;
+
 /** What a logic block's view is given to draw the block. */
 export type RichTextLogicBlockViewProps = Readonly<{
   meta: unknown;
@@ -75,10 +101,11 @@ export type RichTextLogicBlockViewProps = Readonly<{
   editable: boolean;
   active: boolean;
   /**
-   * Changes the block's logic and its branches, as one undoable edit:
-   * branches whose key is kept keep their content (see `setLogicBlock`).
+   * Whether the block shows its settings: while it is selected, or the caret
+   * is in one of its branches (see `useLogicBlockOpen`). The view draws them
+   * above and below `content` (`LogicBlockSettingsRow`).
    */
-  update: (meta: unknown, branches: readonly RichTextLogicBranch[]) => void;
+  open: boolean;
   remove: () => void;
   /**
    * Takes back a block just put in, as if it had never been: when nothing
@@ -98,13 +125,10 @@ export type RichTextLogicBlockViewProps = Readonly<{
    * take focus themselves.
    */
   selectKeepingFocus: () => void;
-  /** The block as drawn, for anchoring a popover to. */
+  /** The block as drawn. */
   element: () => HTMLElement | null;
-  /** Where the document's field blocks are, seen from this block, now. */
-  fieldScope: () => RichTextLogicBlockFieldScope;
-  /** The keys of the block's branches that show something, now. */
-  branchesWithContent: () => readonly string[];
-}>;
+}> &
+  RichTextLogicBlockActions;
 
 /** What the label at the top of a branch is given. */
 export type RichTextLogicBranchLabelProps = Readonly<{
@@ -115,8 +139,19 @@ export type RichTextLogicBranchLabelProps = Readonly<{
   index: number;
   /** Whether the branch shows nothing (one empty paragraph). */
   empty: boolean;
-  editable: boolean;
 }>;
+
+/** What the settings of one branch are given. */
+export type RichTextLogicBranchSettingsProps = Readonly<{
+  /** The `meta` of the logic block the branch belongs to. */
+  blockMeta: unknown;
+  /** All of the block's branches, this one included. */
+  branches: readonly RichTextLogicBranch[];
+  branch: RichTextLogicBranch;
+  /** The branch's place among the block's branches, from 0. */
+  index: number;
+}> &
+  RichTextLogicBlockActions;
 
 /**
  * What a field that holds logic blocks is given by its consumer, which knows
@@ -132,7 +167,15 @@ export type RichTextLogicBlocks = Readonly<{
    * an answer's label (`interfaceLanguage`).
    */
   BranchLabel: ComponentType<RichTextLogicBranchLabelProps>;
-  /** Shown in a branch that shows nothing, such as “Nothing is shown.” */
+  /**
+   * The settings of each branch, in the place of its label while the block
+   * shows its settings (a `LogicBlockSettingsRow`).
+   */
+  BranchSettings: ComponentType<RichTextLogicBranchSettingsProps>;
+  /**
+   * The placeholder of the empty line of a branch that shows nothing, such as
+   * “Nothing is shown”. It is beside the branch's label, or under its settings.
+   */
   emptyBranchText: string;
 }>;
 
@@ -219,16 +262,56 @@ export const insertLogicBlock = (
 };
 
 /**
+ * The place, among the branches of the block at `position`, of the one that
+ * contains the whole selection of `state`, or null.
+ */
+const branchOfSelection = (
+  state: EditorState,
+  position: number,
+): number | null => {
+  const { $from, $to } = state.selection;
+  const depth = state.doc.resolve(position).depth + 1;
+  if (
+    $from.depth <= depth ||
+    $to.depth <= depth ||
+    $from.before(depth) !== position ||
+    $to.before(depth) !== position ||
+    $from.index(depth) !== $to.index(depth)
+  ) {
+    return null;
+  }
+  return $from.index(depth);
+};
+
+/** Where the branch at `index` of `block`, which is at `position`, starts. */
+const branchStart = (
+  block: ProseMirrorNode,
+  position: number,
+  index: number,
+): number => {
+  let start = position + 1;
+  for (let each = 0; each < index; each += 1) {
+    start += block.child(each).nodeSize;
+  }
+  return start;
+};
+
+/**
  * Rewrites the logic block at `position` with new logic and branches, as one
- * edit: a branch whose key the block already has keeps its content (and
- * takes the new `meta`), and a new key starts empty. Branches whose key goes
- * are removed with what they held.
+ * edit. A branch takes the content of the branch that the block has under
+ * `from`, or else under its own key, and its new `meta`; one that finds none
+ * starts empty. Content is never taken twice (the first branch to name it has
+ * it), so the ids of its fields stay unique. Branches that no new branch takes
+ * from are removed with what they contain.
+ *
+ * What was selected in a branch stays selected where its content goes. When
+ * its content goes from the block, the block is selected.
  */
 export const setLogicBlock = (
   editor: Editor,
   position: number,
   meta: unknown,
-  branches: readonly RichTextLogicBranch[],
+  branches: readonly RichTextLogicBranchChange[],
 ): boolean => {
   const { state } = editor;
   const node = state.doc.nodeAt(position);
@@ -245,25 +328,44 @@ export const setLogicBlock = (
   ) {
     return false;
   }
-  const kept = new Map<string, ProseMirrorNode>();
-  node.forEach((branch) => {
-    const { key } = branchOf(branch);
-    if (!kept.has(key)) kept.set(key, branch);
+  const before = branchesOf(node).map(({ key }) => key);
+  // Which branch each new one takes its content from, by its place before.
+  const taken = new Set<number>();
+  const sources = branches.map(({ key, from }) => {
+    const source = before.indexOf(from ?? key);
+    if (source === -1 || taken.has(source)) return null;
+    taken.add(source);
+    return source;
   });
   const rebuilt = blockType.create(
     { ...node.attrs, meta },
-    branches.map(({ key, meta: branchMeta }) =>
-      branchType.create(
+    branches.map(({ key, meta: branchMeta }, index) => {
+      const source = sources[index] ?? null;
+      return branchType.create(
         { key, meta: branchMeta },
-        kept.get(key)?.content ?? paragraph.create(),
-      ),
-    ),
+        source === null ? paragraph.create() : node.child(source).content,
+      );
+    }),
   );
-  editor.view.dispatch(
-    keepingNodeSelected(state.tr, position, (tr) =>
-      tr.replaceWith(position, position + node.nodeSize, rebuilt),
-    ),
+  const tr = keepingNodeSelected(state.tr, position, (change) =>
+    change.replaceWith(position, position + node.nodeSize, rebuilt),
   );
+  const selectedIn = branchOfSelection(state, position);
+  if (selectedIn !== null) {
+    const goesTo = sources.indexOf(selectedIn);
+    tr.setSelection(
+      goesTo === -1
+        ? NodeSelection.create(tr.doc, position)
+        : state.selection.map(
+            tr.doc,
+            StepMap.offset(
+              branchStart(rebuilt, position, goesTo) -
+                branchStart(node, position, selectedIn),
+            ),
+          ),
+    );
+  }
+  editor.view.dispatch(tr);
   return true;
 };
 

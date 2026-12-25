@@ -86,7 +86,7 @@ export const createLogicBlockNodes = (
     },
 
     addNodeView() {
-      return ReactNodeViewRenderer(LogicBranchView);
+      return withBlockChrome(ReactNodeViewRenderer(LogicBranchView));
     },
   });
 
@@ -146,13 +146,17 @@ export const createLogicBlockNodes = (
     },
 
     addNodeView() {
-      // Space below it unless it is the last block, as a paragraph has. On
-      // the element that stands among the document's other blocks (as a
-      // field block's is). The interview draws no block: what it shows is
-      // spaced by its own blocks.
+      // Space above and below it unless it is the first or the last block:
+      // its frame is drawn outside it, and stands as far from the block above
+      // as from the block below. On the element that stands among the
+      // document's other blocks (as a field block's is). The interview draws
+      // no block: what it shows is spaced by its own blocks.
       return withBlockChrome(
         ReactNodeViewRenderer(LogicBlockView, {
-          className: 'not-last:mb-[1em]',
+          // One inside another is indented at both ends, so that its frame
+          // stands clear of the border of the branch that it is in.
+          className:
+            'not-first:mt-8 not-last:mb-8 in-data-logic-branch-content:ms-6 in-data-logic-branch-content:me-5',
         }),
       );
     },
