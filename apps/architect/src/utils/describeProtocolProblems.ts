@@ -13,6 +13,7 @@ import {
 } from '@codaco/protocol-builder/form/stageCheck/classifyProblem';
 import { problemInLanguage } from '@codaco/protocol-builder/localization/problemLanguage';
 import {
+  codebookOptionOwners,
   DUPLICATE_OBJECT_ID,
   type LocaleTag,
   type ProtocolValidationIssue,
@@ -60,10 +61,7 @@ const namesById = (protocol: Entry): ReadonlyMap<string, string> => {
     }
   };
   const codebook = isEntry(protocol.codebook) ? protocol.codebook : {};
-  const types = [codebook.node, codebook.edge].flatMap((record) =>
-    isEntry(record) ? Object.values(record) : [],
-  );
-  for (const definition of [...types, codebook.ego, codebook.interview]) {
+  for (const definition of codebookOptionOwners(codebook)) {
     if (!isEntry(definition)) continue;
     add(definition.variables);
     add(definition.dynamicAttributes);

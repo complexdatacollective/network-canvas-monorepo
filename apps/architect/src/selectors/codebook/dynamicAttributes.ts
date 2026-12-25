@@ -4,7 +4,11 @@ import {
   type DynamicAttributeUse,
   dynamicAttributeUses,
 } from '@codaco/protocol-builder/codebook/dynamicAttributeUses';
-import type { Codebook } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  definitionOwnersOf,
+  ownerDefinitionOf,
+} from '@codaco/protocol-validation';
 
 import { getProtocol } from '../protocol';
 
@@ -21,20 +25,11 @@ export const getDynamicAttributeUses = createSelector(
 );
 
 /** The id and the name of every dynamic attribute of the codebook. */
-export const dynamicAttributeNames = ({
-  node,
-  edge,
-  ego,
-  interview,
-}: Codebook): readonly Readonly<{ id: string; name: string }>[] =>
-  [
-    ego,
-    ...Object.values(node ?? {}),
-    ...Object.values(edge ?? {}),
-    interview,
-  ].flatMap((owner) =>
-    Object.entries(owner?.dynamicAttributes ?? {}).map(([id, { name }]) => ({
-      id,
-      name,
-    })),
+export const dynamicAttributeNames = (
+  codebook: Codebook,
+): readonly Readonly<{ id: string; name: string }>[] =>
+  definitionOwnersOf(codebook).flatMap((owner) =>
+    Object.entries(
+      ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
+    ).map(([id, { name }]) => ({ id, name })),
   );
