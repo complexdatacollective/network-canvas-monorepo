@@ -80,7 +80,12 @@ on the person's screen. Capture the blob and cancel the download instead:
    or reload). It pushes every blob into `window.__captures`, records each
    download in `window.__downloads`, and cancels it.
 3. Drive the export UI (menu + "Confirm File Export Options" dialog →
-   "Start export process"; the export streams for ~10-30s).
+   "Start export process"; the export streams for ~10-30s). For an archive
+   that is compared with another build's, turn the switch "Leave out test
+   interviews" OFF first: it starts on, the synthetic interviews are test
+   interviews, and a build without the switch exports them all. Leave
+   "Include protocol files" off. The browser keeps these choices for the next
+   export.
 4. Page JS: check `window.__downloads` ends with the expected file (a
    `fresco-export-<date>.zip` whose `blob` is not null), then
    `await fetch('<putUrl>', { method: 'PUT', body: window.__downloads.at(-1).blob })`.

@@ -4259,6 +4259,31 @@ test('the setup checklists import the schema 7 sample without a question', async
   assert.match(integrity, /exactly 2 more than before the upgrade/);
 });
 
+// The seeded interviews are test interviews, and the build under test leaves
+// them out of an export by default. The released build may not have that option,
+// so an export with the default would lack files that the baseline has.
+test('both exports that are compared contain the test interviews', async () => {
+  for (const [responses, args] of [
+    [happyPath(), undefined],
+    [hotfixHappyPath(), HOTFIX_4],
+  ]) {
+    const { prompts } = await run(responses, args);
+    for (const label of ['seed-baseline', 'export-capture']) {
+      const prompt = promptFor(prompts, label);
+      assert.match(
+        prompt,
+        /if the dialog has the switch "Leave out test interviews", turn it OFF/,
+        label,
+      );
+      assert.match(prompt, /"Include protocol files", leave it off/, label);
+    }
+    assert.match(
+      promptFor(prompts, 'export-capture'),
+      /^4\. .*FAILS if the toast says that test interviews were left out/m,
+    );
+  }
+});
+
 // Every id this workflow expects has to be one its driver actually emits, and
 // every id a driver emits has to be one this workflow expects. Without this
 // the two drift silently: a renamed check would read as "the lane did not
