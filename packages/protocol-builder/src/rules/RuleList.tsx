@@ -64,7 +64,6 @@ const asRule = (item: Record<string, unknown> | undefined): RuleDraft => {
 type RuleListBinding = Readonly<{
   codebook: Readonly<Codebook>;
   allowedTargets: readonly RuleTargetType[];
-  allowEncryptedAttributes: boolean;
   duplicateIds: ReadonlySet<string>;
   shapeSvgs: Readonly<Record<string, string>>;
 }>;
@@ -94,13 +93,8 @@ function RuleListItem({
   disabled,
   readOnly,
 }: ArrayFieldItemProps<RuleDraft>) {
-  const {
-    codebook,
-    allowedTargets,
-    allowEncryptedAttributes,
-    duplicateIds,
-    shapeSvgs,
-  } = useRuleListBinding();
+  const { codebook, allowedTargets, duplicateIds, shapeSvgs } =
+    useRuleListBinding();
   const rule = asRule(item);
   const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
@@ -125,14 +119,12 @@ function RuleListItem({
         targets: allowedTargets,
         duplicateIds,
         shapeSvgs,
-        allowEncryptedAttributes,
         intl,
         localization,
         locale,
         ...(functions !== undefined && { functions }),
       }),
     [
-      allowEncryptedAttributes,
       allowedTargets,
       codebook,
       duplicateIds,
@@ -321,8 +313,7 @@ function RuleListEditor({
   onCancel,
   getEditorTrigger,
 }: ArrayFieldEditorProps<RuleDraft>) {
-  const { allowedTargets, allowEncryptedAttributes, duplicateIds } =
-    useRuleListBinding();
+  const { allowedTargets, duplicateIds } = useRuleListBinding();
   const ruleTypes = useContext(RuleTypesContext);
   const [session, setSession] = useState<RuleEditorSession | null>(null);
 
@@ -350,7 +341,6 @@ function RuleListEditor({
       seed={session.seed}
       ruleTypes={ruleTypes}
       allowedTargets={allowedTargets}
-      allowEncryptedAttributes={allowEncryptedAttributes}
       idIsShared={session.idIsShared}
       onSave={onSave}
       onCancel={onCancel}
@@ -370,11 +360,6 @@ export type RuleListProps = Readonly<{
    * left for the protocol schema to refuse.
    */
   allowedTargets: readonly RuleTargetType[];
-  /**
-   * Whether a rule in this set may compare an encrypted attribute's answers.
-   * Off unless the set says so; see `ruleSetAllowsEncryptedAttributes`.
-   */
-  allowEncryptedAttributes?: boolean;
   addButtonLabel: string;
   onChange: (rules: RuleDraft[]) => void;
   hasError?: boolean;
@@ -459,7 +444,6 @@ function RuleListBody({
   codebook,
   ruleTypes,
   allowedTargets,
-  allowEncryptedAttributes = false,
   addButtonLabel,
   onChange,
   hasError = false,
@@ -477,17 +461,10 @@ function RuleListBody({
     () => ({
       codebook,
       allowedTargets,
-      allowEncryptedAttributes,
       duplicateIds,
       shapeSvgs,
     }),
-    [
-      allowEncryptedAttributes,
-      allowedTargets,
-      codebook,
-      duplicateIds,
-      shapeSvgs,
-    ],
+    [allowedTargets, codebook, duplicateIds, shapeSvgs],
   );
 
   const getId = useMemo(() => ruleRowId(duplicateIds), [duplicateIds]);

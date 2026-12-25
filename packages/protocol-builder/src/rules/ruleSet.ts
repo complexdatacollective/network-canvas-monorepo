@@ -54,34 +54,8 @@ export const ruleSetTargets = (site: RuleSite): readonly RuleTargetType[] => {
   ];
 };
 
-/**
- * Whether a rule set of this kind may compare an encrypted attribute's
- * answers. Every set may check whether one is answered.
- *
- * None may. A set that reads interview answers is checked without the
- * participant's passphrase. An external-data panel reads the rows of a data
- * file, and no column of a file can be mapped to an encrypted attribute
- * (protocol-validation's `findColumnMappingProblems`), so its rows never carry
- * one. The protocol schema refuses the comparison in every rule set
- * (`validateRules`).
- */
-const RULE_SET_ALLOWS_ENCRYPTED_ATTRIBUTES: Readonly<
-  Record<RuleSite, boolean>
-> = Object.freeze({
-  skipLogic: false,
-  stageFilter: false,
-  presetFilter: false,
-  panelNetwork: false,
-  panelDataFile: false,
-});
-
-export const ruleSetAllowsEncryptedAttributes = (site: RuleSite): boolean =>
-  RULE_SET_ALLOWS_ENCRYPTED_ATTRIBUTES[site];
-
 type RuleSetReading = Readonly<{
   intl?: IntlShape;
-  /** See `ruleSetAllowsEncryptedAttributes`. Off unless the set says so. */
-  allowEncryptedAttributes?: boolean;
   /** See `DescribeRuleInput`'s `functions`. */
   functions?: FunctionRuleReading;
   /**
@@ -347,12 +321,7 @@ export const ruleSetIssues = (
   value: unknown,
   codebook: Readonly<Codebook>,
   targets: readonly RuleTargetType[],
-  {
-    intl = englishIntl,
-    allowEncryptedAttributes = false,
-    functions,
-    dataFileRows,
-  }: RuleSetReading = {},
+  { intl = englishIntl, functions, dataFileRows }: RuleSetReading = {},
 ): RuleSetIssue[] => {
   const rules = ruleSetRules(value);
   // Worked out once for the set rather than per rule: whether an id is a
@@ -365,7 +334,6 @@ export const ruleSetIssues = (
       codebook,
       targets,
       duplicateIds,
-      allowEncryptedAttributes,
       intl,
       ...(functions !== undefined && { functions }),
     });
@@ -401,19 +369,13 @@ export const ruleSetValidationMessage = (
   value: unknown,
   codebook: Readonly<Codebook>,
   targets: readonly RuleTargetType[],
-  {
-    intl = englishIntl,
-    allowEncryptedAttributes = false,
-    functions,
-    dataFileRows,
-  }: RuleSetReading = {},
+  { intl = englishIntl, functions, dataFileRows }: RuleSetReading = {},
 ): string | undefined => {
   const shape = ruleSetProblem(value, intl);
   if (shape !== undefined) return shape;
 
   const issues = ruleSetIssues(value, codebook, targets, {
     intl,
-    allowEncryptedAttributes,
     ...(functions !== undefined && { functions }),
     ...(dataFileRows !== undefined && { dataFileRows }),
   });

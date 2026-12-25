@@ -355,18 +355,6 @@ export type DescribeRuleInput = Readonly<{
    */
   functions?: FunctionRuleReading;
   /**
-   * Whether the rule set holding this rule may compare an encrypted
-   * attribute's answers, rather than only check whether it is answered.
-   *
-   * Only an external-data panel may: its rules read the researcher's own rows,
-   * which are never encrypted. Every other rule set reads interview answers
-   * without the participant's passphrase, and the protocol schema refuses a
-   * comparison on an encrypted attribute there. Off unless the set says
-   * otherwise, so a caller that says nothing is told about a rule the schema
-   * would refuse.
-   */
-  allowEncryptedAttributes?: boolean;
-  /**
    * The reader's own formatter, for every word in the sentence and every
    * problem reported beside it.
    *
@@ -1029,7 +1017,6 @@ export function describeRule({
   targets,
   duplicateIds,
   shapeSvgs = {},
-  allowEncryptedAttributes = false,
   intl = englishIntl,
   localization,
   locale,
@@ -1193,12 +1180,11 @@ export function describeRule({
       ? options.operator
       : undefined;
 
-  // Rules here are checked without the participant's passphrase, so they see
-  // an encrypted answer only as ciphertext: comparing it means nothing, while
-  // whether it was answered at all still reads true.
+  // Rules are checked without the participant's passphrase, wherever they are,
+  // so only whether an encrypted attribute was answered can be asked. The
+  // protocol schema refuses any other comparison of one (`validateRules`).
   if (
     definition?.encrypted === true &&
-    !allowEncryptedAttributes &&
     operatorId !== undefined &&
     !isPresenceOperator(operatorId)
   ) {

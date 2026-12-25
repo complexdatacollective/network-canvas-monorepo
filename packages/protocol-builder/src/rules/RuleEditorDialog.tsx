@@ -1336,10 +1336,8 @@ export const ruleDraftRefusal = (
   codebook: Readonly<Codebook>,
   allowedTargets: readonly RuleTargetType[],
   {
-    allowEncryptedAttributes = false,
     functions,
   }: Readonly<{
-    allowEncryptedAttributes?: boolean;
     /** The owner's uses of functions, where function rules are offered. */
     functions?: FunctionRuleReading;
   }> = {},
@@ -1350,7 +1348,6 @@ export const ruleDraftRefusal = (
     rule,
     codebook,
     targets: allowedTargets,
-    allowEncryptedAttributes,
     ...(functions !== undefined && { functions }),
   }).problems;
   if (problem === undefined) return undefined;
@@ -1816,12 +1813,10 @@ function FunctionRuleFields({
 function RuleEditorFields({
   seed,
   ruleTypes,
-  allowEncryptedAttributes,
   description,
 }: Readonly<{
   seed: RuleDraft;
   ruleTypes: readonly RuleTypeOption[];
-  allowEncryptedAttributes: boolean;
   description: ReactNode;
 }>) {
   const codebook = useRuleCodebook();
@@ -1887,9 +1882,7 @@ function RuleEditorFields({
       operatorSubject:
         variableType === 'layout'
           ? variableType
-          : ruleOperatorSubject(variables, attributeId, {
-              allowEncryptedAttributes,
-            }),
+          : ruleOperatorSubject(variables, attributeId),
       variableType,
       variableChoices: ruleVariableChoices(
         variables,
@@ -1899,7 +1892,6 @@ function RuleEditorFields({
       dateParameters: ruleVariableDateParameters(variables, attributeId),
     };
   }, [
-    allowEncryptedAttributes,
     attributeId,
     codebook,
     dataFileRows,
@@ -2121,11 +2113,6 @@ export type RuleEditorDialogProps = Readonly<{
    */
   allowedTargets: readonly RuleTargetType[];
   /**
-   * Whether this rule may compare an encrypted attribute's answers. Off unless
-   * the set it was opened from says so; see `ruleSetAllowsEncryptedAttributes`.
-   */
-  allowEncryptedAttributes?: boolean;
-  /**
    * Takes the finished rule, or REFUSES it.
    *
    * A caller that cannot accept the rule right now — a list that has stopped
@@ -2174,7 +2161,6 @@ export default function RuleEditorDialog({
   seed,
   ruleTypes,
   allowedTargets,
-  allowEncryptedAttributes = false,
   idIsShared = false,
   onSave,
   onCancel,
@@ -2217,7 +2203,6 @@ export default function RuleEditorDialog({
   const judgeAgainst = useLatest({
     codebook: currentCodebook,
     targets: allowedTargets,
-    allowEncryptedAttributes,
     functionRules,
   });
 
@@ -2244,7 +2229,6 @@ export default function RuleEditorDialog({
         current.codebook,
         current.targets,
         {
-          allowEncryptedAttributes: current.allowEncryptedAttributes,
           ...(current.functionRules !== undefined && {
             functions: functionRuleReadingOf({
               ...current.functionRules,
@@ -2312,7 +2296,6 @@ export default function RuleEditorDialog({
       <RuleEditorFields
         seed={seed}
         ruleTypes={ruleTypes}
-        allowEncryptedAttributes={allowEncryptedAttributes}
         description={intl.formatMessage(messages.description, descriptionTags)}
       />
     </DialogForm>

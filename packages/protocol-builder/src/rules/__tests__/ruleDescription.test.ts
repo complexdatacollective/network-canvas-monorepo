@@ -615,16 +615,6 @@ describe('describeRule', () => {
         ).toEqual([]);
       },
     );
-
-    it('reports nothing in a rule set that may read encrypted attributes', () => {
-      expect(
-        describeRule({
-          rule: encryptedRule,
-          codebook,
-          allowEncryptedAttributes: true,
-        }).problems,
-      ).toEqual([]);
-    });
   });
 
   /**

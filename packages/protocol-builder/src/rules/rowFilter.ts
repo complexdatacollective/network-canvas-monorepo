@@ -12,7 +12,6 @@ import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
 import {
-  ruleSetAllowsEncryptedAttributes,
   ruleSetRules,
   ruleSetTargets,
   ruleSetValidationMessage,
@@ -60,7 +59,6 @@ export function useRowFilterValidation(
           ruleSetTargets(site),
           {
             intl,
-            allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(site),
             ...(functions !== undefined && { functions }),
             ...(dataFileRows !== undefined && { dataFileRows }),
           },

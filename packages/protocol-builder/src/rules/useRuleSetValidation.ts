@@ -9,11 +9,7 @@ import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
-import {
-  ruleSetAllowsEncryptedAttributes,
-  ruleSetTargets,
-  ruleSetValidationMessage,
-} from './ruleSet.ts';
+import { ruleSetTargets, ruleSetValidationMessage } from './ruleSet.ts';
 import { useStageFunctionRuleReading } from './stageFunctionRules.ts';
 
 /**
@@ -49,7 +45,6 @@ export function useRuleSetValidation(
   const codebook = protocolContext.codebook;
   const value = useStageValue(name);
   const targets = ruleSetTargets(site);
-  const allowEncryptedAttributes = ruleSetAllowsEncryptedAttributes(site);
   const functions = useStageFunctionRuleReading(site);
 
   // `useField` memoises its validation function on `JSON.stringify` of the
@@ -65,7 +60,6 @@ export function useRuleSetValidation(
   const judgeAgainst = useLatest({
     codebook,
     targets,
-    allowEncryptedAttributes,
     functions,
     intl,
   });
@@ -84,7 +78,6 @@ export function useRuleSetValidation(
               current.targets,
               {
                 intl: current.intl,
-                allowEncryptedAttributes: current.allowEncryptedAttributes,
                 ...(current.functions !== undefined && {
                   functions: current.functions,
                 }),
@@ -105,7 +98,6 @@ export function useRuleSetValidation(
 
   const message = ruleSetValidationMessage(value, codebook, targets, {
     intl,
-    allowEncryptedAttributes,
     ...(functions !== undefined && { functions }),
   });
 

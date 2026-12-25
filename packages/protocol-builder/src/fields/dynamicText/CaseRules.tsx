@@ -39,10 +39,7 @@ import {
 } from '../../rules/ruleCodebookSource.ts';
 import RuleEditorDialog from '../../rules/RuleEditorDialog.tsx';
 import { ownerTargetMessages } from '../../rules/ruleMessages.ts';
-import {
-  joinOptions,
-  ruleSetAllowsEncryptedAttributes,
-} from '../../rules/ruleSet.ts';
+import { joinOptions } from '../../rules/ruleSet.ts';
 import { shortRuleSentence } from '../../rules/shortRuleSentence.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
@@ -358,9 +355,6 @@ export function CaseRules({
                 seed={session.seed}
                 ruleTypes={ruleTypes}
                 allowedTargets={targets}
-                allowEncryptedAttributes={ruleSetAllowsEncryptedAttributes(
-                  'skipLogic',
-                )}
                 onSave={(rule) => {
                   writeRules(
                     session.index === null

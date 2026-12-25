@@ -587,26 +587,17 @@ export const ruleVariableChoices = (
 /**
  * What a rule's operator list is chosen for, once its attribute is known.
  *
- * An encrypted attribute in a rule set that reads interview answers is its
- * own subject: rules there are checked without the participant's passphrase,
- * so its answers are ciphertext to them and only whether it was answered can
- * be asked. A rule with no attribute, or one the codebook no longer types, is
+ * An encrypted attribute is its own subject: rules are checked without the
+ * participant's passphrase, so only whether it was answered can be asked. A rule with no attribute, or one the codebook no longer types, is
  * offered the presence operators, as before an attribute is chosen.
  */
 export const ruleOperatorSubject = (
   variables: RuleVariables,
   variableId: string | undefined,
-  {
-    allowEncryptedAttributes = false,
-  }: Readonly<{
-    /** Whether the rule set may compare an encrypted attribute; see `describeRule`. */
-    allowEncryptedAttributes?: boolean;
-  }> = {},
 ): RuleOperatorSubject => {
   const variableType = ruleVariableType(variables, variableId);
   if (variableType === undefined) return 'exists';
-  return ruleVariable(variables, variableId)?.encrypted === true &&
-    !allowEncryptedAttributes
+  return ruleVariable(variables, variableId)?.encrypted === true
     ? 'encrypted'
     : variableType;
 };

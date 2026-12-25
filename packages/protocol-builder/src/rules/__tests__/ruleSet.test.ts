@@ -14,7 +14,6 @@ import {
 import {
   asRuleSetValue,
   ruleSetIssues,
-  ruleSetAllowsEncryptedAttributes,
   ruleSetProblem,
   ruleSetTargets,
   ruleSetValidationMessage,
@@ -441,12 +440,10 @@ describe('every problem a rule can have', () => {
 });
 
 /**
- * The protocol schema refuses a rule comparing an encrypted attribute wherever
- * the rule reads interview answers, which are checked without the
- * participant's passphrase — and accepts one in a panel over an imported file,
- * whose rows the researcher wrote and nothing encrypts. Whether one was
- * answered survives encryption, so a rule asking only that is accepted
- * everywhere.
+ * Rules are checked without the participant's passphrase, and the protocol
+ * schema refuses one that compares an encrypted attribute, wherever it is.
+ * Whether one was answered survives encryption, so a rule asking only that is
+ * accepted everywhere.
  */
 describe('a rule on an encrypted attribute', () => {
   const encryptedRule = {
@@ -461,9 +458,7 @@ describe('a rule on an encrypted attribute', () => {
   };
 
   const readAs = (site: RuleSite) =>
-    ruleSetIssues({ rules: [encryptedRule] }, codebook, ruleSetTargets(site), {
-      allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(site),
-    });
+    ruleSetIssues({ rules: [encryptedRule] }, codebook, ruleSetTargets(site));
 
   // A panel over an imported file is no exception: no column of the file can
   // be mapped to an encrypted attribute, so its rows never carry one.
@@ -510,9 +505,6 @@ describe('a rule on an encrypted attribute', () => {
           },
           codebook,
           ruleSetTargets(site),
-          {
-            allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(site),
-          },
         ),
       ).toEqual([]);
     },

@@ -20,7 +20,6 @@ import { ownerTargetMessages } from '../rules/ruleMessages.ts';
 import {
   asRuleSetValue,
   joinOptions,
-  ruleSetAllowsEncryptedAttributes,
   type RuleSetValue,
   ruleSetTargets,
 } from '../rules/ruleSet.ts';
@@ -211,7 +210,6 @@ function RuleSetControl({
           codebook={codebook}
           ruleTypes={ruleTypes}
           allowedTargets={allowedTargets}
-          allowEncryptedAttributes={ruleSetAllowsEncryptedAttributes(site)}
           addButtonLabel={addRuleLabel}
           onChange={updateRules}
           hasError={ariaInvalid === true}

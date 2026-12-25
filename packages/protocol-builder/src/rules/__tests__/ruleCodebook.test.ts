@@ -175,14 +175,6 @@ describe('the operators an encrypted attribute is offered', () => {
     ]);
   });
 
-  it('compares it like any text attribute where the rule set allows that', () => {
-    expect(
-      ruleOperatorSubject(variables, SECRET, {
-        allowEncryptedAttributes: true,
-      }),
-    ).toBe('text');
-  });
-
   it('leaves an attribute that is not encrypted to its type', () => {
     expect(ruleOperatorSubject(variables, NOTE)).toBe('text');
     expect(ruleOperatorSubject(variables, AGE)).toBe('number');
