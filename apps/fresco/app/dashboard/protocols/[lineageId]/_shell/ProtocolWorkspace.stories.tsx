@@ -304,8 +304,9 @@ export const SixtyStages: Story = {
       .getAllByRole('link')
       .find((link) => link.getAttribute('aria-current') === 'page');
     if (current === undefined) throw new Error('No stage is marked as open');
-    const list = current.closest('ol');
-    if (list === null) throw new Error('The stage is not in a list');
+    const list = await menu.findByRole('region', {
+      name: 'Stages in this protocol',
+    });
     await waitFor(() => {
       const box = current.getBoundingClientRect();
       const listBox = list.getBoundingClientRect();
