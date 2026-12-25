@@ -347,4 +347,30 @@ describe('Surface destructive ink', () => {
     }
     expect(getSurface('default-1').className).not.toContain('--destructive');
   });
+
+  it('draws destructive text with the stronger ink from the second level, and resets it on a surface that starts again', () => {
+    const STRONG_INK = '[--destructive-ink:var(--destructive-strong)]';
+    render(
+      <Surface>
+        <Surface data-testid="1">
+          <Surface data-testid="2">
+            <Surface data-testid="3" />
+            <Surface series="default" data-testid="default" />
+            <Surface floating data-testid="float" />
+            <Surface series="accent" data-testid="accent" />
+          </Surface>
+        </Surface>
+      </Surface>,
+    );
+
+    expect(getSurface('1').className).not.toContain('--destructive');
+    for (const id of ['2', '3']) {
+      expect(getSurface(id).classList).toContain(STRONG_INK);
+    }
+    for (const id of ['default', 'float']) {
+      expect(getSurface(id).classList).toContain(INK_RESET);
+    }
+    expect(getSurface('accent').classList).toContain(ACCENT_INK);
+    expect(getSurface('accent').classList).not.toContain(STRONG_INK);
+  });
 });

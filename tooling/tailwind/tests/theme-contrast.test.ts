@@ -417,6 +417,24 @@ function isKnownFailure(scope: ScopeName, pair: Pair) {
   );
 }
 
+// Fresco UI's Surface draws error text with this ink from the second level of
+// the default ladder.
+describe('the destructive ink of nested surfaces', () => {
+  test.each(
+    ASSERTED_SCOPES.flatMap((name) =>
+      [2, 3, 4].map((depth) => ({ name, depth })),
+    ),
+  )('$name reaches AA on --surface-$depth', ({ name, depth }) => {
+    const scope = scopes[name];
+    expect(
+      contrastRatio(
+        scope.token('--destructive-strong'),
+        scope.token(`--surface-${depth}`),
+      ),
+    ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
+
 describe('claims the theme files make beyond the pairs', () => {
   test('each interview node fill reaches 3:1 against the interview background', () => {
     // default.css: "each node reaches 3:1 against the interview background".

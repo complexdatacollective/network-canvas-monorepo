@@ -72,6 +72,12 @@ const surfaceOwnVariants = cva({
     accentReset: {
       true: '[--destructive-ink:var(--surface-destructive)] [--link-underline-active:initial] [--link-underline-rest:initial] [--link:var(--surface-link)]',
     },
+    // From the second level, the default ladder is too dark for the plain
+    // destructive ink to reach AA in any theme.
+    destructiveInk: {
+      strong: '[--destructive-ink:var(--destructive-strong)]',
+      plain: '[--destructive-ink:var(--surface-destructive)]',
+    },
     floating: {
       true: cx(
         'text-surface-popover-contrast bg-surface-popover [--surface-depth:0]',
@@ -159,6 +165,9 @@ const clampDepth = (depth: number): 0 | 1 | 2 | 3 | 4 => {
   return 4;
 };
 
+const usesStrongInk = (series: 'default' | 'accent', depth: number) =>
+  series === 'default' && depth >= 2;
+
 export type SurfaceSeries = NonNullable<
   VariantProps<typeof surfaceVariants>['series']
 >;
@@ -211,7 +220,7 @@ export const SurfaceDepthReset = ({
 
 export type SurfaceVariants = Omit<
   VariantProps<typeof surfaceVariants>,
-  'depth'
+  'depth' | 'accentReset' | 'destructiveInk'
 >;
 
 type SurfaceProps<T extends ElementType = 'div'> = {
@@ -275,6 +284,16 @@ const SurfaceComponent = forwardRef<HTMLDivElement, SurfaceProps>(
     const renderedDepth = floating ? 0 : clampDepth(depth);
     const accentReset =
       resolvedSeries === 'default' && parentSurface.series === 'accent';
+    // The parent's own depth is one less than the depth that it gives.
+    const insideStrongInk = usesStrongInk(
+      parentSurface.series,
+      parentSurface.depth - 1,
+    );
+    const destructiveInk = usesStrongInk(resolvedSeries, depth)
+      ? 'strong'
+      : resolvedSeries === 'default' && insideStrongInk
+        ? 'plain'
+        : undefined;
     // Children receive the true (unclamped) depth so over-nesting warnings
     // report accurate numbers; clamping applies only at render.
     const childSurface: SurfaceContextValue = floating
@@ -304,6 +323,7 @@ const SurfaceComponent = forwardRef<HTMLDivElement, SurfaceProps>(
             floating,
             series: resolvedSeries,
             accentReset,
+            destructiveInk,
             spacing,
             shadow,
             section,
