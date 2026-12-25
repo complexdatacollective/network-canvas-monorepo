@@ -229,6 +229,44 @@ describe('the tooltip of a set of versions', () => {
       'other: nothing',
     ]);
   });
+
+  it('tells apart versions that differ only in bold or italic, as the pill does', async () => {
+    const view = renderHost(
+      doc(
+        paragraph(
+          logic([
+            { key: 'plain', content: [text('friend')] },
+            {
+              key: 'bold',
+              content: [{ ...text('friend'), marks: [{ type: 'bold' }] }],
+            },
+            {
+              key: 'italic',
+              content: [{ ...text('friend'), marks: [{ type: 'italic' }] }],
+            },
+          ]),
+        ),
+      ),
+    );
+    await view.user.hover(
+      await screen.findByRole('button', {
+        name: /^Conditional text: /,
+      }),
+    );
+    const lines = within(await screen.findByRole('tooltip')).getAllByRole(
+      'listitem',
+    );
+    expect(
+      lines.map((line) => [
+        within(line).queryByRole('strong')?.textContent,
+        within(line).queryByRole('emphasis')?.textContent,
+      ]),
+    ).toEqual([
+      [undefined, undefined],
+      ['friend', undefined],
+      [undefined, 'friend'],
+    ]);
+  });
 });
 
 describe('a document that the host replaces', () => {

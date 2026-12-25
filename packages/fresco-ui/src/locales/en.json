@@ -757,7 +757,7 @@
   },
   "frescoUi.richTextEditor.versionShowsNothing": {
     "defaultMessage": "nothing",
-    "description": "Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”) and in its tooltip (“Otherwise: nothing”)."
+    "description": "Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”), in an editor or in a read-only summary of the text, and in its tooltip (“Otherwise: nothing”). Lowercase, as it is read among the words of the text."
   },
   "frescoUi.richTextEditor.versionWithWords": {
     "defaultMessage": "{label}: {words}",

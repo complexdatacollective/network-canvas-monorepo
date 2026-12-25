@@ -516,6 +516,7 @@ export type { RichTextVersionsSettings } from './richText/versionsSettings';
 export { VERSIONS_NODE, VERSIONS_SETTINGS };
 export { useInlineSettingsOpen } from './richText/inlineFocus';
 export {
+  ConditionalTextNothing,
   ConditionalTextPillMark,
   conditionalTextPillLookClasses,
   ConditionalTextPillSeparator,

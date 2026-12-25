@@ -3,6 +3,8 @@
 import { SquareSplitVertical } from 'lucide-react';
 import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
 
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   distinctReadings,
   keepWithWords,
@@ -10,12 +12,22 @@ import {
   type WordRun,
 } from '@codaco/shared-consts';
 
+import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import {
   type PresentationalText,
   presentationalTextValue,
 } from '../../../PresentationalText';
 import { cx } from '../../../utils/cva';
 import { SplitIcon } from './SplitIcon';
+
+export const conditionalTextMessages = defineMessages({
+  nothing: {
+    id: 'frescoUi.richTextEditor.versionShowsNothing',
+    defaultMessage: 'nothing',
+    description:
+      'Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”), in an editor or in a read-only summary of the text, and in its tooltip (“Otherwise: nothing”). Lowercase, as it is read among the words of the text.',
+  },
+});
 
 /**
  * The look of the pill that conditional text is drawn as, wherever it is drawn
@@ -97,6 +109,19 @@ export const ConditionalTextPillSeparator = () => (
     /
   </span>
 );
+
+/**
+ * What stands for a case of conditional text that shows nothing, faded, in a
+ * list of what its cases show.
+ */
+export const ConditionalTextNothing = () => {
+  const intl = useAppIntl();
+  return (
+    <span {...useInterfaceLanguage()} className="italic opacity-75">
+      {intl.formatMessage(conditionalTextMessages.nothing)}
+    </span>
+  );
+};
 
 /**
  * Whether a run kept together, drawn as a box of its own, has wrapped inside
@@ -550,12 +575,39 @@ export const shownVersions = <Version,>(
     ? distinctReadings(versions, (version) => look(version) || SHOWS_NOTHING)
     : [];
 
+/**
+ * Draws a part of a version: its words with their bold and italic, a value by
+ * `renderValue`, and the name of a set of versions inside it in italics.
+ */
+export const drawConditionalTextPart = (
+  part: ConditionalTextPart,
+  key: number,
+  renderValue: (id: string) => ReactNode,
+): ReactNode => {
+  if (part.kind === 'value') {
+    return <Fragment key={key}>{renderValue(part.id)}</Fragment>;
+  }
+  if (part.kind === 'nested') {
+    return (
+      <span key={key} className="italic">
+        {part.text}
+      </span>
+    );
+  }
+  const text = part.italic ? <em>{part.text}</em> : part.text;
+  return part.bold ? (
+    <strong key={key}>{text}</strong>
+  ) : (
+    <Fragment key={key}>{text}</Fragment>
+  );
+};
+
 type PillPiece =
   | ConditionalTextPart
   | Readonly<{ kind: 'mark' }>
   | Readonly<{ kind: 'separator' }>
-  | Readonly<{ kind: 'nothing'; text: string }>
-  | Readonly<{ kind: 'fallback'; text: string }>;
+  /** Words that stand for a version with none, or for every version. */
+  | Readonly<{ kind: 'placeholder'; text: string }>;
 
 const PILL_PIECES: WordPieces<PillPiece> = {
   text: (piece) => ('text' in piece ? piece.text : undefined),
@@ -596,33 +648,14 @@ export const ConditionalTextPillContent = ({
     if (piece.kind === 'separator') {
       return <ConditionalTextPillSeparator key={at} />;
     }
-    if (piece.kind === 'value') {
-      return <Fragment key={at}>{renderValue(piece.id)}</Fragment>;
-    }
-    if (
-      piece.kind === 'fallback' ||
-      piece.kind === 'nothing' ||
-      piece.kind === 'nested'
-    ) {
+    if (piece.kind === 'placeholder') {
       return (
-        <span
-          key={at}
-          className={cx(
-            'italic',
-            piece.kind === 'fallback' && 'opacity-70',
-            piece.kind === 'nothing' && 'opacity-75',
-          )}
-        >
+        <span key={at} className="italic opacity-75">
           {piece.text}
         </span>
       );
     }
-    const text = piece.italic ? <em>{piece.text}</em> : piece.text;
-    return piece.bold ? (
-      <strong key={at}>{text}</strong>
-    ) : (
-      <Fragment key={at}>{text}</Fragment>
-    );
+    return drawConditionalTextPart(piece, at, renderValue);
   };
   const drawRun = (run: WordRun<PillPiece>, at: number) =>
     run.together ? (
@@ -661,7 +694,7 @@ export const ConditionalTextPillContent = ({
         {draw(
           [
             { kind: 'mark' },
-            { kind: 'fallback', text: presentationalTextValue(fallback) },
+            { kind: 'placeholder', text: presentationalTextValue(fallback) },
           ],
           true,
         )}
@@ -676,7 +709,7 @@ export const ConditionalTextPillContent = ({
             [
               ...(index === 0 ? [{ kind: 'mark' } as const] : []),
               ...(version.parts.length === 0
-                ? [{ kind: 'nothing', text: nothing } as const]
+                ? [{ kind: 'placeholder', text: nothing } as const]
                 : version.parts),
               ...(version.cut
                 ? [

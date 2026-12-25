@@ -6,9 +6,9 @@ import {
   useContext,
 } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
+  ConditionalTextNothing,
   ConditionalTextPillMark,
   conditionalTextPillLookClasses,
   ConditionalTextPillSeparator,
@@ -54,15 +54,6 @@ import {
   conditionalSectionTitle,
   logicCaseCaption,
 } from './versionLabels.ts';
-
-const messages = defineMessages({
-  nothing: {
-    id: 'protocolBuilder.dynamicText.caseShowsNothing',
-    defaultMessage: 'nothing',
-    description:
-      'Stands for the cases of conditional text that show no words, in a list of what its cases show, such as “nothing / friend / friends”. Lowercase, as it is read among the words of the text.',
-  },
-});
 
 /** The first of the private-use characters that hold a value's place. */
 const VALUE_MARK = 0xf0000;
@@ -305,18 +296,7 @@ function ConditionalTextSummaryPill({
     trail?: ReactNode,
   ) => ReactNode;
 }>) {
-  const intl = useAppIntl();
-  const interfaceLanguage = useInterfaceLanguage();
   const shown = shownVersions(versions, versionReading);
-  const nothing = (
-    <span
-      {...interfaceLanguage}
-      data-shows-nothing=""
-      className="italic opacity-75"
-    >
-      {intl.formatMessage(messages.nothing)}
-    </span>
-  );
   return (
     <span
       data-conditional-text-summary=""
@@ -328,7 +308,7 @@ function ConditionalTextSummaryPill({
           {versionReading(nodes) === '' ? (
             <ConditionalTextTogetherRun>
               {index === 0 && <ConditionalTextPillMark />}
-              {nothing}
+              <ConditionalTextNothing />
               {index < shown.length - 1 && <ConditionalTextPillSeparator />}
             </ConditionalTextTogetherRun>
           ) : (

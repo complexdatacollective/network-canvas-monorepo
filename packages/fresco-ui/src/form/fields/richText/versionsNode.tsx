@@ -94,11 +94,14 @@ import {
 import { useCaretHandBack } from './useCaretHandBack';
 import { VERSIONS_NODE } from './versionsNodeName';
 import {
+  conditionalTextMessages,
+  ConditionalTextNothing,
   ConditionalTextPillContent,
   conditionalTextPillClasses,
   conditionalTextPreviewText,
   conditionalTextVersionPreview,
   type ConditionalTextVersionPreview,
+  drawConditionalTextPart,
   shownVersions,
 } from './versionsPill';
 import {
@@ -112,12 +115,6 @@ import {
 } from './versionsSettingsPlace';
 
 const messages = defineMessages({
-  nothing: {
-    id: 'frescoUi.richTextEditor.versionShowsNothing',
-    defaultMessage: 'nothing',
-    description:
-      'Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”) and in its tooltip (“Otherwise: nothing”).',
-  },
   caseWithWords: {
     id: 'frescoUi.richTextEditor.versionWithWords',
     defaultMessage: '{label}: {words}',
@@ -796,24 +793,13 @@ function CaseWords({
   editor,
   preview,
 }: Readonly<{ editor: Editor; preview: ConditionalTextVersionPreview }>) {
-  const intl = useAppIntl();
-  if (preview.parts.length === 0) {
-    return (
-      <span className="italic opacity-75">
-        {intl.formatMessage(messages.nothing)}
-      </span>
-    );
-  }
+  if (preview.parts.length === 0) return <ConditionalTextNothing />;
   return (
     <span>
       {preview.parts.map((part, at) =>
-        part.kind === 'value' ? (
-          // oxlint-disable-next-line react/no-array-index-key -- the parts of one line, drawn afresh as it changes
-          <DrawnValue key={at} id={part.id} editor={editor} />
-        ) : (
-          // oxlint-disable-next-line react/no-array-index-key -- the parts of one line, drawn afresh as it changes
-          <span key={at}>{part.text}</span>
-        ),
+        drawConditionalTextPart(part, at, (id) => (
+          <DrawnValue id={id} editor={editor} />
+        )),
       )}
       {preview.cut && '…'}
     </span>
@@ -933,7 +919,7 @@ function ConditionalTextView({ node, editor, getPos }: ReactNodeViewProps) {
   );
   // What a screen reader calls the pill: what the consumer calls the logic,
   // then every version it shows, in full, as the pill lists them.
-  const nothing = intl.formatMessage(messages.nothing);
+  const nothing = intl.formatMessage(conditionalTextMessages.nothing);
   const accessibleName = useMemo(() => {
     const shown = shownVersions(
       attributes.versions.map((version) =>

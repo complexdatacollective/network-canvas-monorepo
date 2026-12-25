@@ -2571,10 +2571,6 @@
     "defaultMessage": "Dynamic attributes",
     "description": "Heading of the section of the editor of a node type, an edge type, the participant or the interview that lists its dynamic attributes: attributes whose values are calculated from other values during the interview."
   },
-  "protocolBuilder.dynamicText.caseShowsNothing": {
-    "defaultMessage": "nothing",
-    "description": "Stands for the cases of conditional text that show no words, in a list of what its cases show, such as “nothing / friend / friends”. Lowercase, as it is read among the words of the text."
-  },
   "protocolBuilder.dynamicText.deletedAttribute": {
     "defaultMessage": "Deleted attribute",
     "description": "Shown in place of a value in a piece of text that a participant reads, when the attribute that the value comes from has been deleted from the codebook. The researcher should remove the value or insert another one."
