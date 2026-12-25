@@ -30,6 +30,7 @@ import { labelWordingMessages } from '../fields/dynamicText/WordingPopover.tsx';
 import DialogForm, { type DialogFormErrors } from '../form/DialogForm.tsx';
 import { codebookDefinitionProblems } from '../localization/dynamicAttributeProblems.ts';
 import { useCodebookDynamicAttributes } from '../localization/useCodebookDynamicAttributes.ts';
+import { codebookLabel } from '../rules/ruleCodebook.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { changedDefinitions } from './changedDefinitions.ts';
 import { ownerWithDefinitions, recordOf } from './codebookOwners.ts';
@@ -134,7 +135,7 @@ function NodeTypeLabelDialog({
   // written: `stored` is read again on every render, and a change made
   // elsewhere meanwhile is not one of them.
   const [opened] = useState(() => ({ label: labelDraftOf(stored) }));
-  const type = typeof stored.name === 'string' ? stored.name : nodeType;
+  const type = codebookLabel(codebook.node?.[nodeType]?.name, nodeType);
   const title = intl.formatMessage(labelWordingMessages.labelTitle, { type });
   const note = (
     <Alert variant="info">

@@ -589,7 +589,7 @@ function FindAttributePreview({
   ) {
     return null;
   }
-  const nodeType = typeof definition.name === 'string' ? definition.name : type;
+  const nodeType = source.naming.nodeTypeName(type);
   if ('value' in search) {
     return (
       <Paragraph

@@ -335,11 +335,11 @@ export function ValuePicker({
         {...field}
         {...invalidTarget}
         placeholder={intl.formatMessage(messages.nodeTypePlaceholder)}
-        options={Object.entries(nodeTypes).map(([type, definition]) => {
+        options={Object.keys(nodeTypes).map((type) => {
           const color = nodeTypeColor(source.codebook, type);
           return {
             value: type,
-            label: typeof definition.name === 'string' ? definition.name : type,
+            label: source.naming.nodeTypeName(type),
             ...(color !== undefined && { color }),
           };
         })}

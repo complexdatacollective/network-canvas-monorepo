@@ -7,7 +7,8 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { Codebook } from '@codaco/protocol-validation';
 
 import { quotedNameList } from '../../naming/quotedNameList.ts';
-import { protocolColor } from '../../protocolColor.ts';
+import { codebookLabel } from '../../rules/ruleCodebook.ts';
+import { nodeTypeColor } from '../attributeGroups.ts';
 import { edgeEndNodeTypes } from './edgeEndNodeTypes.ts';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
@@ -34,24 +35,6 @@ export const nodeTypeChoiceMessages = defineMessages({
       'Second line of a node type in the choice of which node type’s label to edit, saying where the protocol connects nodes of that type with the edge type. edge is the name of the edge type, such as “Knows”; stages is the names of the stages, each in quotation marks, such as “Who knows whom” and “Family and friends”; count is how many stages there are.',
   },
 });
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** The definition of the node type `type`, if the codebook has it. */
-const nodeTypeOf = (
-  codebook: Readonly<Codebook> | undefined,
-  type: string,
-): Readonly<Record<string, unknown>> | undefined => {
-  const definition: unknown = codebook?.node?.[type];
-  return isRecord(definition) ? definition : undefined;
-};
-
-/** A node type's colour as a CSS colour, for the dot beside its name. */
-const colorOf = (codebook: Readonly<Codebook> | undefined, type: string) => {
-  const color = codebook?.node?.[type]?.color;
-  return color === undefined ? undefined : protocolColor(color);
-};
 
 function TypeDot({ color }: Readonly<{ color: string | undefined }>) {
   return (
@@ -123,12 +106,9 @@ export function NodeTypeChoices({
 }: NodeTypeChoicesProps) {
   const intl = useAppIntl();
   const { codebook, stages: orderedStages, stageName } = source;
-  const edgeDefinition: unknown =
-    edgeType === undefined ? undefined : codebook?.edge?.[edgeType];
   const edgeName =
-    isRecord(edgeDefinition) && typeof edgeDefinition.name === 'string'
-      ? edgeDefinition.name
-      : '';
+    (edgeType === undefined ? undefined : codebook?.edge?.[edgeType]?.name) ??
+    '';
   const connected =
     edgeType === undefined || codebook === undefined
       ? []
@@ -150,41 +130,38 @@ export function NodeTypeChoices({
         })}
       </Paragraph>
       <ul>
-        {choices.map(({ nodeType, stages }) => {
-          const definition = nodeTypeOf(codebook, nodeType);
-          const name =
-            typeof definition?.name === 'string' ? definition.name : nodeType;
-          return (
-            <li key={nodeType} className="mb-2 last:mb-0">
-              <button
-                type="button"
-                className="focusable hover:bg-surface-2 border-outline flex w-full cursor-pointer items-center gap-4 rounded border px-4 py-3 text-start"
-                onClick={() => onChoose(nodeType)}
-              >
-                <TypeDot color={colorOf(codebook, nodeType)} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{name}</span>
-                  {stages.length > 0 && (
-                    <span className="block text-sm text-current/70">
-                      {intl.formatMessage(nodeTypeChoiceMessages.connectedOn, {
-                        count: stages.length,
-                        edge: edgeName,
-                        stages: quotedNameList(
-                          intl,
-                          stages.map((stageId) => stageName(stageId)),
-                        ),
-                      })}
-                    </span>
-                  )}
+        {choices.map(({ nodeType, stages }) => (
+          <li key={nodeType} className="mb-2 last:mb-0">
+            <button
+              type="button"
+              className="focusable hover:bg-surface-2 border-outline flex w-full cursor-pointer items-center gap-4 rounded border px-4 py-3 text-start"
+              onClick={() => onChoose(nodeType)}
+            >
+              <TypeDot color={nodeTypeColor(codebook, nodeType)} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">
+                  {codebookLabel(codebook?.node?.[nodeType]?.name, nodeType)}
                 </span>
-                <ArrowRight
-                  aria-hidden
-                  className="size-5 shrink-0 rtl:-scale-x-100"
-                />
-              </button>
-            </li>
-          );
-        })}
+                {stages.length > 0 && (
+                  <span className="block text-sm text-current/70">
+                    {intl.formatMessage(nodeTypeChoiceMessages.connectedOn, {
+                      count: stages.length,
+                      edge: edgeName,
+                      stages: quotedNameList(
+                        intl,
+                        stages.map((stageId) => stageName(stageId)),
+                      ),
+                    })}
+                  </span>
+                )}
+              </span>
+              <ArrowRight
+                aria-hidden
+                className="size-5 shrink-0 rtl:-scale-x-100"
+              />
+            </button>
+          </li>
+        ))}
       </ul>
     </>
   );

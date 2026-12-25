@@ -149,14 +149,14 @@ export const parameterMenuGroups = (
   limits: ParameterLimits,
 ): VariablePickerGroup[] => {
   if (parameter.literals.includes('nodeType')) {
-    const types = Object.entries(source.codebook?.node ?? {});
+    const types = Object.keys(source.codebook?.node ?? {});
     return [
       {
         id: 'node-types',
         label: intl.formatMessage(messages.nodeTypes),
-        options: types.map(([type, definition]) => ({
+        options: types.map((type) => ({
           value: `${NODE_TYPE_ROW}${type}`,
-          label: typeof definition.name === 'string' ? definition.name : type,
+          label: source.naming.nodeTypeName(type),
         })),
       },
     ];

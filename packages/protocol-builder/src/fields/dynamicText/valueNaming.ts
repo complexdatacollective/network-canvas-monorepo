@@ -25,6 +25,7 @@ import {
 import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
+import { codebookLabel } from '../../rules/ruleCodebook.ts';
 import {
   variablePillKindOf,
   type VariablePillProps,
@@ -303,10 +304,8 @@ export const namingFor = (
     const binding = sources.context.contextual;
     return readOwnProperty(binding, name);
   };
-  const nodeTypeName = (type: string): string => {
-    const definition = sources.codebook?.node?.[type];
-    return typeof definition?.name === 'string' ? definition.name : type;
-  };
+  const nodeTypeName = (type: string): string =>
+    codebookLabel(sources.codebook?.node?.[type]?.name, type);
   // A use of a function, with its parameters, said of the node that it is
   // read on where that is one of two nodes. The values that it reads are
   // named as they are anywhere else, so each says whose it is.
