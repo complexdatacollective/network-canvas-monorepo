@@ -19,7 +19,6 @@ export { nodeLabelDefinition } from './schemas/9/default-node-label.ts';
 export { isValueCases } from './schemas/9/dynamic-attributes.ts';
 export {
   dynamicValueNameFor,
-  INTRINSIC_DYNAMIC_VALUES,
   parseDynamicValueName,
 } from './schemas/9/dynamic-value-names.ts';
 export {

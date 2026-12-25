@@ -12,7 +12,6 @@ import {
   dynamicValueCaseOf,
   dynamicValueNameFor,
   inlineMarkdownText,
-  INTRINSIC_DYNAMIC_VALUES,
   isSameOptionValue,
   nodeLabelDefinition,
 } from '@codaco/protocol-validation/label-reading';
@@ -116,33 +115,27 @@ const dateFormat = (
  * A date as the participant's language writes it. A date picker stores a day
  * (`2024-03-05`), a month (`2024-03`) or a year (`2024`), which are calendar
  * dates rather than instants, so they are formatted in UTC and never shift a
- * day with the participant's time zone. Anything else is read as an instant.
+ * day with the participant's time zone. A date and time is an instant. Anything
+ * else, such as a number, is shown as it is stored.
  */
 const formatDate = (value: unknown, locale: string): string => {
-  if (typeof value === 'string') {
-    const stored = storedCalendarDate(value);
-    if (stored !== undefined) {
-      const { date, precision } = stored;
-      // Shown as stored rather than as a different date.
-      if (date === undefined) return value;
-      return dateFormat(locale, {
-        timeZone: 'UTC',
-        year: 'numeric',
-        ...(precision !== 'year' && { month: 'long' }),
-        ...(precision === 'day' && { day: 'numeric' }),
-      }).format(date);
-    }
+  if (typeof value !== 'string') return String(value);
+  const stored = storedCalendarDate(value);
+  if (stored !== undefined) {
+    const { date, precision } = stored;
+    // Shown as stored rather than as a different date.
+    if (date === undefined) return value;
+    return dateFormat(locale, {
+      timeZone: 'UTC',
+      year: 'numeric',
+      ...(precision !== 'year' && { month: 'long' }),
+      ...(precision === 'day' && { day: 'numeric' }),
+    }).format(date);
   }
-  const date =
-    value instanceof Date
-      ? value
-      : typeof value === 'number'
-        ? new Date(value)
-        : typeof value === 'string'
-          ? storedInstant(value)
-          : undefined;
-  if (date === undefined || Number.isNaN(date.getTime())) return String(value);
-  return dateFormat(locale, { dateStyle: 'long' }).format(date);
+  const instant = storedInstant(value);
+  return instant === undefined
+    ? value
+    : dateFormat(locale, { dateStyle: 'long' }).format(instant);
 };
 
 const languageNames = new Map<string, Intl.DisplayNames>();
@@ -210,11 +203,7 @@ const formatDynamicValue = (
   if (intrinsic === 'interviewLanguage' && typeof value === 'string') {
     return formatLanguage(value, formatters.format.locale);
   }
-  const type =
-    intrinsic === undefined
-      ? variable?.type
-      : INTRINSIC_DYNAMIC_VALUES[intrinsic].type;
-  if (type === 'datetime') {
+  if (variable?.type === 'datetime') {
     return formatDate(value, formatters.format.locale);
   }
   if (Array.isArray(value)) {

@@ -312,6 +312,8 @@ describe('resolveTextParts', () => {
     ]) {
       expect(resolve(message, { [BORN]: stored }).text).toBe(stored);
     }
+    // A number, which a data file can contain, is not a date.
+    expect(resolve(message, { [BORN]: 2024 }).text).toBe('2024');
     expect(resolve(message, { [BORN]: '2024-03-05T12:00:00Z' }).text).toBe(
       'March 5, 2024',
     );
