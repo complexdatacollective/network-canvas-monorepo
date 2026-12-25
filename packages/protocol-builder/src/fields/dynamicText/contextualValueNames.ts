@@ -9,6 +9,7 @@ import {
   type MessageNode,
   messageStructure,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 /**
  * What a researcher calls each contextual attribute (see
@@ -849,7 +850,6 @@ export const contextualCaseLabel = (
       : intl.formatMessage(caseMessages.caseRelativeCase, { term });
   }
   const cases = CASES[id];
-  const message =
-    cases !== undefined && Object.hasOwn(cases, key) ? cases[key] : undefined;
+  const message = readOwnProperty(cases, key);
   return message === undefined ? undefined : intl.formatMessage(message);
 };

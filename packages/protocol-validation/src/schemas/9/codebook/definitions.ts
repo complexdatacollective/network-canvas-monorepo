@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CodebookNameSchema } from '@codaco/shared-consts';
+import { CodebookNameSchema, readOwnProperty } from '@codaco/shared-consts';
 
 import { assetReference } from '../asset-reference.ts';
 import {
@@ -65,14 +65,8 @@ export function resolveNodeShapeReference(
   const id = getCustomShapeId(reference);
   // Own entries only: an id such as `constructor` must not reach the
   // prototype.
-  const custom =
-    customShapes && Object.hasOwn(customShapes, id)
-      ? customShapes[id]
-      : undefined;
-  const svg =
-    custom && Object.hasOwn(shapeSvgs, custom.asset)
-      ? shapeSvgs[custom.asset]
-      : undefined;
+  const custom = readOwnProperty(customShapes, id);
+  const svg = readOwnProperty(shapeSvgs, custom?.asset);
   return typeof svg === 'string' ? { svg } : 'circle';
 }
 

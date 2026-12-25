@@ -202,11 +202,7 @@ export const readAttributeOf = (
   if (attributes === undefined) return MISSING;
   const value = readOwnProperty(attributes, variableId);
   if (isUnanswered(value)) return MISSING;
-  const variables = sources.variablesFor?.(role);
-  const variable =
-    variables === undefined
-      ? undefined
-      : readOwnProperty(variables, variableId);
+  const variable = readOwnProperty(sources.variablesFor?.(role), variableId);
   const stored: AttributeReading =
     sources.readAttribute?.(role, variableId) ??
     (isStoredEncrypted(value, variable)

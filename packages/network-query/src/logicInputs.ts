@@ -68,10 +68,7 @@ const evaluate = (
 ): DynamicValueReading => {
   const key = readingKey('function', sources.owner, functionId);
   if (reading.has(key)) return MISSING;
-  const use =
-    sources.functions === undefined
-      ? undefined
-      : readOwnProperty(sources.functions, functionId);
+  const use = readOwnProperty(sources.functions, functionId);
   if (use === undefined) return MISSING;
   const inner = readingAlso(reading, key);
   return functionResult(use, sources, (name) =>
@@ -93,10 +90,7 @@ const met = (
   sources: LogicSources,
   reading: Reading,
 ): boolean | undefined => {
-  const condition =
-    sources.conditions === undefined
-      ? undefined
-      : readOwnProperty(sources.conditions, conditionId);
+  const condition = readOwnProperty(sources.conditions, conditionId);
   if (condition === undefined) return undefined;
   const key = readingKey('condition', sources.owner, conditionId);
   if (reading.has(key)) return false;
@@ -170,10 +164,7 @@ const readValue = (
     }
     case 'contextual': {
       // A list is read whole; an empty one, as an empty name, is missing.
-      const value =
-        sources.contextual === undefined
-          ? undefined
-          : readOwnProperty(sources.contextual, parsed.name);
+      const value = readOwnProperty(sources.contextual, parsed.name);
       return isUnanswered(value) ? MISSING : { missing: false, value };
     }
     case 'label': {

@@ -22,7 +22,7 @@ import {
   parseDynamicValueName,
   TRUE_CASE,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import {
@@ -258,9 +258,7 @@ export const namingFor = (
       parsed.kind === 'dynamicAttribute'
         ? sources.context.dynamicAttributesFor?.(parsed.role)
         : sources.context.interviewDynamicAttributes;
-    return definitions !== undefined && Object.hasOwn(definitions, parsed.id)
-      ? definitions[parsed.id]
-      : undefined;
+    return readOwnProperty(definitions, parsed.id);
   };
   const variableOfParsed = (
     parsed: ParsedDynamicValuePath | undefined,
@@ -295,9 +293,7 @@ export const namingFor = (
   };
   const functionUseOf = (id: string): FunctionUse | undefined => {
     const functions = sources.context.functions;
-    return functions !== undefined && Object.hasOwn(functions, id)
-      ? functions[id]
-      : undefined;
+    return readOwnProperty(functions, id);
   };
   // How the built-in wording that the text is binds a contextual value's
   // name, where it binds it.
@@ -305,9 +301,7 @@ export const namingFor = (
     name: string,
   ): ContextualBindingEntry | undefined => {
     const binding = sources.context.contextual;
-    return binding !== undefined && Object.hasOwn(binding, name)
-      ? binding[name]
-      : undefined;
+    return readOwnProperty(binding, name);
   };
   const nodeTypeName = (type: string): string => {
     const definition = sources.codebook?.node?.[type];

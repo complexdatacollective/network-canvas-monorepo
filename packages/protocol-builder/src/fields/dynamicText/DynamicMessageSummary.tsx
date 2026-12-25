@@ -34,6 +34,7 @@ import {
   isRecord,
   keepWithWords,
   type WordPieces,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import {
@@ -700,9 +701,7 @@ export function DynamicMessageSummary({
   });
   const sentence = (conditionId: string) => {
     const condition = asConditionDraft(
-      Object.hasOwn(conditionValues, conditionId)
-        ? conditionValues[conditionId]
-        : undefined,
+      readOwnProperty(conditionValues, conditionId),
     );
     return shortConditionSentence(intl, condition, {
       codebook: site.conditions?.codebook ?? {},

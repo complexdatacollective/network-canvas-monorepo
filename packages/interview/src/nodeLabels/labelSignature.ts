@@ -61,10 +61,7 @@ export const networkSignature = ({
     // The conditions are the type's own. Looked up only here, where they are
     // read, because this runs for every node on screen at each change to the
     // interview.
-    const definition =
-      codebook?.node === undefined
-        ? undefined
-        : readOwnProperty(codebook.node, node.type);
+    const definition = readOwnProperty(codebook?.node, node.type);
     const sources = {
       owner: `node ${node.type}`,
       attributes: { node: node[entityAttributesProperty] },

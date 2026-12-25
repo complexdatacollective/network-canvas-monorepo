@@ -32,7 +32,7 @@ import {
   parseDynamicValueName,
   valueReadsFunction,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import type { TextOwner } from './editorEnvironment.ts';
 import {
@@ -188,9 +188,7 @@ export const parameterValuesOf = (
   if (parameter.repeated === undefined) {
     return [parameterValueOf(use, parameter.key)];
   }
-  const given = Object.hasOwn(use.parameters, parameter.key)
-    ? use.parameters[parameter.key]
-    : undefined;
+  const given = readOwnProperty(use.parameters, parameter.key);
   const values = isDraftList(given)
     ? given
     : given === undefined
@@ -207,9 +205,7 @@ export const parameterValueOf = (
   use: Pick<FunctionUseDraft, 'parameters'>,
   key: string,
 ): FunctionParameterDraft | undefined => {
-  const given = Object.hasOwn(use.parameters, key)
-    ? use.parameters[key]
-    : undefined;
+  const given = readOwnProperty(use.parameters, key);
   return isDraftList(given) ? undefined : given;
 };
 
@@ -387,7 +383,7 @@ const reachedUses = (
   while (pending.length > 0) {
     const id = pending.shift();
     if (id === undefined || reached.includes(id)) continue;
-    const use = Object.hasOwn(data.uses, id) ? data.uses[id] : undefined;
+    const use = readOwnProperty(data.uses, id);
     if (use === undefined) continue;
     reached.push(id);
     pending.push(...nestedIdsOf(use));
@@ -447,7 +443,7 @@ export const pillDataFor = (
   while (pending.length > 0) {
     const id = pending.shift();
     if (id === undefined || Object.hasOwn(uses, id)) continue;
-    const use = Object.hasOwn(functions, id) ? functions[id] : undefined;
+    const use = readOwnProperty(functions, id);
     if (use === undefined) continue;
     uses[id] = draftOfUse(use);
     for (const { name } of functionInputs(use)) {
@@ -1152,7 +1148,7 @@ export const slotAt = (
   slotKey: string,
 ): FoundSlot | undefined => {
   const { useId, key, index } = parseSlotKey(slotKey);
-  const use = Object.hasOwn(data.uses, useId) ? data.uses[useId] : undefined;
+  const use = readOwnProperty(data.uses, useId);
   if (use === undefined) return undefined;
   const parameter = definitionOf(use.function).parameters.find(
     (each) => each.key === key,

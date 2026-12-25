@@ -47,13 +47,10 @@ export const ownerInRole = (
   const type = sources.types?.[role];
   if (type === undefined) return undefined;
   const self = role === 'edge' ? 'edge' : 'node';
-  const types = codebook[self];
   return {
     key: `${self} ${type}`,
     self,
-    definition:
-      (types === undefined ? undefined : readOwnProperty(types, type)) ??
-      NO_DEFINITION,
+    definition: readOwnProperty(codebook[self], type) ?? NO_DEFINITION,
   };
 };
 

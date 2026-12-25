@@ -6,6 +6,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import InlineValueControl from '@codaco/fresco-ui/form/fields/InlineValueControl';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
 import { entityGroups, parseFunctionRow } from './dynamicText/entityGroups.ts';
@@ -97,10 +98,7 @@ export default function FunctionRuleField({
   });
   const editable =
     readOnly !== true && disabled !== true && source.add !== undefined;
-  const use =
-    value !== undefined && Object.hasOwn(value.uses, value.id)
-      ? value.uses[value.id]
-      : undefined;
+  const use = readOwnProperty(value?.uses, value?.id);
 
   if (value !== undefined && use !== undefined && !choosing) {
     const name = functionRulePillName(value);

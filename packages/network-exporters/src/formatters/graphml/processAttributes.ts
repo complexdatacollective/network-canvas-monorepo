@@ -5,6 +5,7 @@ import {
   type NcEgo,
   type VariableValue,
   variableExportColumnEntries,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type {
@@ -20,7 +21,6 @@ import {
 } from '../../utils/encryptedAttribute';
 import {
   getEntityAttributes,
-  getOwn,
   isCategoricalOptionSelected,
 } from '../../utils/general';
 import { positionOf } from '../../utils/layouts';
@@ -78,7 +78,7 @@ function processAttributes(
   const entityAttributes = getEntityAttributes(entity);
 
   for (const [key, value] of Object.entries(entityAttributes)) {
-    const codebookEntry = getOwn(variables, key);
+    const codebookEntry = readOwnProperty(variables, key);
     const encrypted = isEncryptedAttribute(entity, key, codebookEntry);
 
     const layoutKeys = codebookEntry ? undefined : keyIds.layout.get(key);

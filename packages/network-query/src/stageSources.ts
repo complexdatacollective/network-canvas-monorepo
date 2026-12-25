@@ -252,10 +252,7 @@ export const withLogicEntities = <S extends LogicSources>(
       if (known !== undefined || (role !== 'edgeFrom' && role !== 'edgeTo')) {
         return known;
       }
-      const type = typesOnScreen[role];
-      return type === undefined || codebook?.node === undefined
-        ? undefined
-        : readOwnProperty(codebook.node, type)?.variables;
+      return readOwnProperty(codebook?.node, typesOnScreen[role])?.variables;
     },
   };
 };

@@ -9,6 +9,7 @@ import {
   reservedExportColumns,
   toCanonicalText,
   variableExportColumnEntries,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type { ExportOptions } from '../../options';
@@ -20,7 +21,6 @@ import {
 } from '../../utils/encryptedAttribute';
 import {
   getEntityAttributes,
-  getOwn,
   isCategoricalOptionSelected,
 } from '../../utils/general';
 
@@ -209,7 +209,10 @@ const planCsvColumns = (
   const undeclared = new Set<string>();
   for (const row of type.entities) {
     for (const attribute of Object.keys(getEntityAttributes(row))) {
-      if (!getOwn(type.variables, attribute) && !layoutIds.has(attribute)) {
+      if (
+        !readOwnProperty(type.variables, attribute) &&
+        !layoutIds.has(attribute)
+      ) {
         undeclared.add(attribute);
       }
     }
@@ -221,7 +224,7 @@ const planCsvColumns = (
       cell: (row) =>
         isEncryptedAttribute(row, attribute, undefined)
           ? ENCRYPTED_VALUE
-          : getOwn(getEntityAttributes(row), attribute),
+          : readOwnProperty(getEntityAttributes(row), attribute),
     });
   }
 
@@ -323,7 +326,7 @@ export const planTypedColumns = (
     { header: string; cells: Map<string, ReadCell> }
   >();
   for (const [type, typeEntities] of entitiesByType) {
-    const definition = getOwn(definitions, type);
+    const definition = readOwnProperty(definitions, type);
     for (const { header, cell } of planCsvColumns(
       entity,
       {

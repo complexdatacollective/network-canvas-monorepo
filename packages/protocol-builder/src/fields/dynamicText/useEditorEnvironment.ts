@@ -10,6 +10,7 @@ import {
   type Functions,
   type LocaleTag,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import {
   asConditionDraft,
@@ -282,11 +283,7 @@ export function useEditorEnvironment({
     labelText,
     conditionSentence: (conditionId) =>
       sentenceOf(
-        asConditionDraft(
-          Object.hasOwn(conditionValues, conditionId)
-            ? conditionValues[conditionId]
-            : undefined,
-        ),
+        asConditionDraft(readOwnProperty(conditionValues, conditionId)),
       ),
     newSections,
     casesAtOpening,

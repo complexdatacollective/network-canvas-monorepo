@@ -5,7 +5,7 @@ import {
   TYPE,
 } from '@formatjs/icu-messageformat-parser';
 
-import { boundedCache } from '@codaco/shared-consts';
+import { boundedCache, readOwnProperty } from '@codaco/shared-consts';
 
 import { isBlankText } from './blankText.ts';
 import type { LocaleTag } from './localeTag.ts';
@@ -145,10 +145,7 @@ const UNKNOWN_RULE: ChoiceRule = {
 const optionFor = (
   options: Readonly<Record<string, { value: MessageFormatElement[] }>>,
   key: string | undefined,
-) =>
-  (key !== undefined && Object.hasOwn(options, key)
-    ? options[key]
-    : undefined) ?? options.other;
+) => readOwnProperty(options, key) ?? options.other;
 
 /**
  * The versions a select on a value in `state` may read, each with the state
@@ -758,9 +755,7 @@ const flatten = (
       );
       const key = state.missing ? MISSING_CASE : state.case;
       const option =
-        (key !== undefined && Object.hasOwn(element.options, key)
-          ? element.options[key]
-          : undefined) ?? element.options.other;
+        readOwnProperty(element.options, key) ?? element.options.other;
       if (option !== undefined) {
         flatten(option.value, locale, stateOf, plural, parts);
       }
@@ -773,13 +768,10 @@ const flatten = (
       const exact = count === undefined ? undefined : `=${count}`;
       const category =
         count === undefined ? 'other' : pluralCategoryOf(locale, count);
-      const own =
-        exact !== undefined && Object.hasOwn(element.options, exact)
-          ? element.options[exact]
-          : Object.hasOwn(element.options, category)
-            ? element.options[category]
-            : undefined;
-      const option = own ?? element.options.other;
+      const option =
+        readOwnProperty(element.options, exact) ??
+        readOwnProperty(element.options, category) ??
+        element.options.other;
       if (option !== undefined) {
         flatten(option.value, locale, stateOf, element.value, parts);
       }

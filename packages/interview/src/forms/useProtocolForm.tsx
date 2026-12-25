@@ -564,10 +564,7 @@ export default function useProtocolForm({
     for (const fieldId of undecided) {
       const variable = settledDocument?.reading.fieldVariables.get(fieldId);
       if (variable === undefined || Object.hasOwn(all, variable)) continue;
-      const stored =
-        storedAttributes === undefined
-          ? undefined
-          : readOwnProperty(storedAttributes, variable);
+      const stored = readOwnProperty(storedAttributes, variable);
       writeOwnProperty(
         all,
         variable,

@@ -22,6 +22,7 @@ import {
   TRUE_CASE,
   type VariableType,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 /**
  * Something a piece of text can show at one place: a value the interview
@@ -452,9 +453,7 @@ const functionRoleOf = (
     if (parsed.kind !== 'function') {
       return 'role' in parsed ? parsed.role : undefined;
     }
-    current = Object.hasOwn(functions, parsed.id)
-      ? functions[parsed.id]
-      : undefined;
+    current = readOwnProperty(functions, parsed.id);
   }
   return undefined;
 };

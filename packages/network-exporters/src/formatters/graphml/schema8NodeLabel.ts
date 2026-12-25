@@ -1,8 +1,12 @@
 import type { NodeDefinition, Variable } from '@codaco/protocol-validation';
-import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
+import {
+  entityPrimaryKeyProperty,
+  type NcNode,
+  readOwnProperty,
+} from '@codaco/shared-consts';
 
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
-import { getEntityAttributes, getOwn } from '../../utils/general';
+import { getEntityAttributes } from '../../utils/general';
 
 /** What the label of a node whose label attribute is encrypted says. */
 export const ENCRYPTED_LABEL = 'Encrypted';
@@ -22,7 +26,7 @@ const isLabelCandidate = (
   attribute: string,
   variable: Variable | undefined,
 ) => {
-  const value = getOwn(getEntityAttributes(node), attribute);
+  const value = readOwnProperty(getEntityAttributes(node), attribute);
   if (value === undefined || value === '') return false;
   if (variable !== undefined && !LABEL_TYPES.has(variable.type)) return false;
   if (isEncryptedAttribute(node, attribute, variable)) return true;
@@ -89,10 +93,12 @@ export const schema8NodeLabel = (
   if (attribute === undefined) {
     return definition?.name ?? node[entityPrimaryKeyProperty];
   }
-  if (isEncryptedAttribute(node, attribute, getOwn(variables, attribute))) {
+  if (
+    isEncryptedAttribute(node, attribute, readOwnProperty(variables, attribute))
+  ) {
     return ENCRYPTED_LABEL;
   }
-  const value = getOwn(getEntityAttributes(node), attribute);
+  const value = readOwnProperty(getEntityAttributes(node), attribute);
   return typeof value === 'string' || typeof value === 'number'
     ? String(value)
     : undefined;

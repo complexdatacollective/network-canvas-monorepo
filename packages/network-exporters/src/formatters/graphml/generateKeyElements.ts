@@ -9,6 +9,7 @@ import {
   layoutColumn,
   toGraphMLAttrName,
   variableExportColumnEntries,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type {
@@ -23,7 +24,7 @@ import {
   columnCodebook,
 } from '../../utils/columnCodebook';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
-import { getEntityAttributes, getOwn } from '../../utils/general';
+import { getEntityAttributes } from '../../utils/general';
 import { layoutsOfNodeType } from '../../utils/layouts';
 import { resolveAttrNames } from './attrNames';
 import { createDocumentFragment, getGraphMLTypeForKey, sha1 } from './helpers';
@@ -139,7 +140,7 @@ const getCodebookVariables = (
     return {};
   }
 
-  return getOwn(columns[entityKind], entity.type)?.variables ?? {};
+  return readOwnProperty(columns[entityKind], entity.type)?.variables ?? {};
 };
 
 const mergeTargets = (
@@ -153,7 +154,8 @@ const getGraphMLTypeForDeclaredVariable = (
   fallbackType: 'double' | 'int' | 'string',
 ) =>
   entities.some(
-    (entity) => getOwn(getEntityAttributes(entity), variableId) !== undefined,
+    (entity) =>
+      readOwnProperty(getEntityAttributes(entity), variableId) !== undefined,
   )
     ? getGraphMLTypeForKey(entities, variableId)
     : fallbackType;
@@ -414,16 +416,17 @@ export default function getKeyElementGenerator(
             : {
                 entity: entityKind,
                 typeId,
-                typeName: getOwn(columns[entityKind], typeId)?.name ?? typeId,
+                typeName:
+                  readOwnProperty(columns[entityKind], typeId)?.name ?? typeId,
               };
 
         for (const attribute of Object.keys(getEntityAttributes(entity))) {
-          if (getOwn(codebookVariables, attribute)) continue;
+          if (readOwnProperty(codebookVariables, attribute)) continue;
           if (
             entityKind === 'node' &&
             typeId !== undefined &&
-            getOwn(columns.node, typeId) !== undefined &&
-            getOwn(codebook.layouts, attribute) !== undefined
+            readOwnProperty(columns.node, typeId) !== undefined &&
+            readOwnProperty(codebook.layouts, attribute) !== undefined
           ) {
             continue;
           }

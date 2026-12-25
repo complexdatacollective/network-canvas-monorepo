@@ -21,6 +21,7 @@ import {
   presentationalTextValue,
 } from '@codaco/fresco-ui/PresentationalText';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import {
   asConditionDraft,
@@ -174,8 +175,7 @@ export const writeConditionsTo = (
 const conditionIn = (
   conditions: Readonly<Record<string, unknown>>,
   id: string,
-): ConditionDraft =>
-  asConditionDraft(Object.hasOwn(conditions, id) ? conditions[id] : undefined);
+): ConditionDraft => asConditionDraft(readOwnProperty(conditions, id));
 
 /**
  * Whether the cases depend on rules and none of them has a rule in

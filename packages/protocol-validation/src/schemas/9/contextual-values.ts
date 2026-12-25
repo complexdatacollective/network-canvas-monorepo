@@ -4,6 +4,8 @@ import {
   TYPE,
 } from '@formatjs/icu-messageformat-parser';
 
+import { readOwnProperty } from '@codaco/shared-consts';
+
 import {
   type DynamicValueArgument,
   MISSING_CASE,
@@ -396,9 +398,7 @@ const caseDescription = (
 ): string | undefined => {
   if (entry === undefined) return undefined;
   const { cases } = definitionOf(entry.value);
-  return cases !== undefined && Object.hasOwn(cases, key)
-    ? cases[key]
-    : undefined;
+  return readOwnProperty(cases, key);
 };
 
 /** A value that a version of a wording must show and does not. */
@@ -489,9 +489,7 @@ const pathsThrough = (
           ? paths
           : paths.map((path) => showing(path, plural));
       case TYPE.select: {
-        const entry = Object.hasOwn(binding, element.value)
-          ? binding[element.value]
-          : undefined;
+        const entry = readOwnProperty(binding, element.value);
         const allowed = entry === undefined ? [] : casesOf(entry);
         const optional =
           entry === undefined || definitionOf(entry.value).type === 'text';
@@ -524,9 +522,7 @@ const pathsThrough = (
         });
       }
       case TYPE.plural: {
-        const entry = Object.hasOwn(binding, element.value)
-          ? binding[element.value]
-          : undefined;
+        const entry = readOwnProperty(binding, element.value);
         const bound =
           entry !== undefined && definitionOf(entry.value).type === 'number';
         const keys = Object.keys(element.options);

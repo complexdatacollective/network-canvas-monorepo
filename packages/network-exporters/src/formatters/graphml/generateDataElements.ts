@@ -12,6 +12,7 @@ import {
   ncTypeProperty,
   ncUUIDProperty,
   nodeExportIDProperty,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type {
@@ -20,7 +21,6 @@ import type {
   ExportCodebook,
 } from '../../input';
 import type { ExportOptions } from '../../options';
-import { getOwn } from '../../utils/general';
 import { createDataElement, createDocumentFragment } from './helpers';
 import type { GraphMLKeyIds } from './keyIds';
 import processAttributes from './processAttributes';
@@ -109,7 +109,8 @@ function generateDataElementsForEntity(
         edge[entityPrimaryKeyProperty],
       ),
     );
-    const entityTypeName = getOwn(codebook.edge, edge.type)?.name ?? edge.type;
+    const entityTypeName =
+      readOwnProperty(codebook.edge, edge.type)?.name ?? edge.type;
     domElement.appendChild(
       createDataElement({ key: ncTypeProperty }, entityTypeName),
     );
@@ -142,7 +143,8 @@ function generateDataElementsForEntity(
   domElement.appendChild(
     createDataElement({ key: ncUUIDProperty }, node[entityPrimaryKeyProperty]),
   );
-  const entityTypeName = getOwn(codebook.node, node.type)?.name ?? node.type;
+  const entityTypeName =
+    readOwnProperty(codebook.node, node.type)?.name ?? node.type;
   domElement.appendChild(
     createDataElement({ key: ncTypeProperty }, entityTypeName),
   );

@@ -19,12 +19,12 @@ import {
   entityAttributesProperty,
   type NcEgo,
   type NcNode,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type { EdgeWithResequencedID, ExportCodebook } from '../../input';
 import { interviewEdge } from '../../session/resequenceIds';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
-import { getOwn } from '../../utils/general';
 import { ENCRYPTED_LABEL, schema8NodeLabel } from './schema8NodeLabel';
 
 /**
@@ -177,7 +177,7 @@ export const nodeLabeller = (
   });
 
   return (node) => {
-    const definition = getOwn(codebook.node, node.type);
+    const definition = readOwnProperty(codebook.node, node.type);
     if (definition?.label === undefined) {
       return schema8NodeLabel(definition, node);
     }
@@ -192,11 +192,18 @@ export const nodeLabeller = (
       today,
       values,
       readAttribute: (_role, variableId) =>
-        isEncryptedAttribute(node, variableId, getOwn(variables, variableId))
+        isEncryptedAttribute(
+          node,
+          variableId,
+          readOwnProperty(variables, variableId),
+        )
           ? { kind: 'encrypted' }
           : {
               kind: 'value',
-              value: getOwn(node[entityAttributesProperty], variableId),
+              value: readOwnProperty(
+                node[entityAttributesProperty],
+                variableId,
+              ),
             },
     });
     if (reading.showsEncrypted) return ENCRYPTED_LABEL;

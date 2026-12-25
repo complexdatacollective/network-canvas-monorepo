@@ -93,10 +93,7 @@ export function readNodeLabel(
   { nodeNumber }: NodeLabelOptions = {},
 ): NodeLabelOutcome {
   const codebook = context.codebook ?? NO_CODEBOOK;
-  const definition =
-    codebook.node === undefined
-      ? undefined
-      : readOwnProperty(codebook.node, node.type);
+  const definition = readOwnProperty(codebook.node, node.type);
   const variables = definition?.variables ?? {};
   const attributes = node[entityAttributesProperty];
   // Read as `readEncryptedAttribute` reads them: a value stored encrypted

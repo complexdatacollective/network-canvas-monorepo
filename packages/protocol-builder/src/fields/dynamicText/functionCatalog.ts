@@ -20,7 +20,7 @@ import {
   functionMessages,
   functionWithParametersMessage,
 } from '@codaco/protocol-validation/messages';
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionParameterDraft } from './functionPill.ts';
 
@@ -188,7 +188,7 @@ export const functionParameterMessages = (kind: FunctionKind, key: string) => {
       (typeof functionMessages)['firstLetters']['parameters']['from']
     >
   > = functionMessages[kind].parameters;
-  return Object.hasOwn(parameters, key) ? parameters[key] : undefined;
+  return readOwnProperty(parameters, key);
 };
 
 // Marks the place of each parameter in a formatted name, so that the words
@@ -361,9 +361,7 @@ export const functionUseWords = (
   names: FunctionValueNames,
 ): string[] =>
   functionParameters(use.function).flatMap(({ key, repeated }) => {
-    const stored = Object.hasOwn(use.parameters, key)
-      ? use.parameters[key]
-      : undefined;
+    const stored = readOwnProperty(use.parameters, key);
     const placeholder = functionParameterMessages(
       use.function,
       key,

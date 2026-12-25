@@ -14,6 +14,7 @@ import {
   sessionProperty,
   sessionStartTimeProperty,
   type VariableValue,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type { EdgeWithResequencedID, NodeWithResequencedID } from '../../input';
@@ -22,7 +23,7 @@ import type {
   ColumnAttributes,
   ColumnCodebook,
 } from '../../utils/columnCodebook';
-import { getEntityAttributes, getOwn } from '../../utils/general';
+import { getEntityAttributes } from '../../utils/general';
 
 export function getCodebookVariablesForEntity(
   entity: NodeWithResequencedID | EdgeWithResequencedID | NcEgo,
@@ -33,10 +34,10 @@ export function getCodebookVariablesForEntity(
   }
 
   if (edgeSourceProperty in entity) {
-    return getOwn(columns.edge, entity.type)?.variables ?? {};
+    return readOwnProperty(columns.edge, entity.type)?.variables ?? {};
   }
 
-  return getOwn(columns.node, entity.type)?.variables ?? {};
+  return readOwnProperty(columns.node, entity.type)?.variables ?? {};
 }
 
 export function createDocumentFragment() {
@@ -153,7 +154,7 @@ export const getGraphMLTypeForKey = (
   key: string,
 ): GraphMLKeyType =>
   data.reduce<GraphMLKeyType | null>((result, value) => {
-    const attribute = getOwn(getEntityAttributes(value), key);
+    const attribute = readOwnProperty(getEntityAttributes(value), key);
 
     // If the attribute is not present, return the current result
     if (attribute === undefined) return result;

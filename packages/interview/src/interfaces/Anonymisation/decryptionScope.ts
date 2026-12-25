@@ -6,6 +6,7 @@ import {
   entityPrimaryKeyProperty,
   entitySecureAttributesMeta,
   type NcNode,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import { decryptValue, type EncryptedBytes } from './encryptionFormat';
@@ -189,10 +190,7 @@ export function readEncryptedAttribute(
 
   const records = node[entitySecureAttributesMeta];
   // Own records only: an attribute named like an Object method has none.
-  const secure =
-    records && Object.hasOwn(records, variableId)
-      ? records[variableId]
-      : undefined;
+  const secure = readOwnProperty(records, variableId);
   if (!secure) {
     return variables[variableId]?.encrypted
       ? { status: 'unreadable', reason: 'missing-metadata' }

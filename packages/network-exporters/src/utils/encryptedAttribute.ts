@@ -2,9 +2,10 @@ import { isStoredEncrypted } from '@codaco/network-query/label-reading';
 import {
   type NcEntity,
   entitySecureAttributesMeta,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { getEntityAttributes, getOwn } from './general';
+import { getEntityAttributes } from './general';
 
 /** What is exported in place of an answer that is stored encrypted. */
 export const ENCRYPTED_VALUE = 'ENCRYPTED';
@@ -20,7 +21,7 @@ export const isEncryptedAttribute = (
   variable: Readonly<{ encrypted?: boolean }> | undefined,
 ): boolean =>
   isStoredEncrypted(
-    getOwn(getEntityAttributes(entity), attribute),
+    readOwnProperty(getEntityAttributes(entity), attribute),
     variable,
-    getOwn(entity[entitySecureAttributesMeta], attribute),
+    readOwnProperty(entity[entitySecureAttributesMeta], attribute),
   );
