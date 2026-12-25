@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 
+import { createValue } from '../../host/createValue.ts';
+import type { EditorAccess } from '../../host/editorHost.ts';
 import {
   createMemoryEditorHost,
   type MemoryEditorHostOptions,
@@ -42,12 +44,18 @@ const open = async (
   ui: (session: ReviewSession) => ReactNode,
   options: Pick<MemoryEditorHostOptions, 'access' | 'numbersStages'> = {},
 ) => {
-  const host = createMemoryEditorHost({ protocol, review, ...options });
+  const memoryHost = createMemoryEditorHost({ protocol, review, ...options });
+  const snapshot = createValue(memoryHost.protocol.getSnapshot());
+  const host = { ...memoryHost, protocol: snapshot.readable };
   const opened = createReviewSession(host, { locale: () => 'en' });
   session = opened;
   await waitFor(() => expect(opened.getSnapshot().recordRead).toBe(true));
   renderWithEditorHost(ui(opened), { host });
   await act(async () => {});
+  return {
+    setAccess: (access: EditorAccess) =>
+      act(() => snapshot.set({ ...snapshot.readable.getSnapshot(), access })),
+  };
 };
 
 const openPanel = (
@@ -212,5 +220,28 @@ describe('a problem that a person who only reads opens', () => {
     expect(session?.getSnapshot().findings.map(({ status }) => status)).toEqual(
       ['undecided', 'undecided'],
     );
+  });
+
+  it('keeps what was typed when only reading begins during an edit', async () => {
+    const { setAccess } = await openPanel({
+      settings: ownModel,
+      record: recordOf(protocol, FINDINGS),
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: /does not say whom to name/ }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const field = screen.getByRole('textbox');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'People I trust');
+
+    setAccess({ state: 'readOnly', reason: { kind: 'ownOtherTab' } });
+
+    expect(screen.getByRole('textbox')).toHaveValue('People I trust');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Use suggestion' }),
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 });

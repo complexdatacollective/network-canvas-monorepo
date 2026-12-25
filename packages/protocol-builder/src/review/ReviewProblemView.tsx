@@ -588,7 +588,7 @@ const ReviewProblemView = ({
   const fixPrimary =
     status !== 'mine' && (current.canFix || availability === 'checking');
   const canChooseFix = undecidedOrMine || status === 'dismissed';
-  const canEditFix = canChooseFix && availability === 'available' && !readOnly;
+  const canEditFix = canChooseFix && availability === 'available';
 
   const fixButton = canChooseFix ? (
     <GuardedButton
