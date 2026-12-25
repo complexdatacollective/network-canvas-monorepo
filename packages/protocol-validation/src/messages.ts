@@ -399,6 +399,30 @@ export const functionMessages = {
       },
     },
   },
+  numberOfEdges: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.numberOfEdges.name',
+      defaultMessage: 'Number of edges',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, sort by, or use as the value of a dynamic attribute. It gives the number of edges that join a node to other nodes.',
+    }),
+    parameters: {
+      edgeType: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.numberOfEdges.edgeType.label',
+          defaultMessage: 'Edge type',
+          description:
+            'Label of the parameter of the Number of edges function: the type of the edges that it counts.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.numberOfEdges.edgeType.placeholder',
+          defaultMessage: 'any type',
+          description:
+            'Shown in lower case in the parameter of the Number of edges function when no edge type is chosen, and between the brackets of its name in the list of functions. The function then counts the edges of every type.',
+        }),
+      },
+    },
+  },
   firstLetters: {
     name: defineMessage({
       id: 'protocolValidation.functions.firstLetters.name',

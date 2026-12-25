@@ -261,8 +261,8 @@ const withEveryReference = () => {
       rules: [
         {
           id: testId('condition-edges'),
-          type: 'edge',
-          options: { type: 'knows', count: 'MOST' },
+          type: 'function',
+          options: { function: testId('number-of-edges'), operator: 'MOST' },
         },
         {
           id: testId('condition-node'),
@@ -270,6 +270,13 @@ const withEveryReference = () => {
           options: { type: 'person', attribute: 'flag', operator: 'EXISTS' },
         },
       ],
+    },
+  };
+  nameGenerator.functions = {
+    [testId('number-of-edges')]: {
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: 'knows',
     },
   };
   const [panel] = arrayAt(nameGenerator, ['panels']);
@@ -344,7 +351,7 @@ const kindOf = (protocol: unknown, path: Path, flag: string): Kind => {
               String(path[index - 1]),
             )
           ? '*'
-          : path[index - 1] === 'conditions'
+          : ['conditions', 'functions'].includes(String(path[index - 1]))
             ? '*'
             : segment,
     )
@@ -411,6 +418,7 @@ const EVERY_REFERENCE_KIND = [
   'T FamilyPedigree stages.#.subject.types.#',
   'T Geospatial stages.#.subject.types.#',
   'T NameGenerator stages.#.conditions.*.rules.#.options.type',
+  'T NameGenerator stages.#.functions.*.edgeType',
   'T NameGenerator stages.#.panels.#.filter.rules.#.options.type',
   'T NameGenerator stages.#.skipLogic.filter.rules.#.options.type',
   'T NameGenerator stages.#.subject.types.#',

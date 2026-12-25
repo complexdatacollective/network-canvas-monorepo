@@ -14,7 +14,6 @@ import {
 } from '../../../testing/fixtures.ts';
 import type { StructuralCodebook } from '../codebook/codebook.ts';
 import type { DefinitionOwner } from '../codebook/owners.ts';
-import { type ConditionRule, ConditionRuleSchema } from '../conditions.ts';
 import {
   definitionMayRead,
   type DefinitionRead,
@@ -33,7 +32,7 @@ import type {
   CodebookDynamicAttributes,
 } from '../dynamic-attributes.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
-import { filterRuleSchema } from '../filters/filter.ts';
+import { type FilterRule, filterRuleSchema } from '../filters/filter.ts';
 import type { Functions } from '../functions.ts';
 
 const PERSON = testTypeId('person');
@@ -92,10 +91,10 @@ const attributes = (
 
 /** The rule `type` of a condition, with an id of its own. */
 const rule = (
-  type: ConditionRule['type'],
+  type: FilterRule['type'],
   options: Readonly<Record<string, unknown>>,
-): ConditionRule =>
-  ConditionRuleSchema.parse({
+): FilterRule =>
+  filterRuleSchema.parse({
     type,
     id: testId(`rule-${type}-${JSON.stringify(options)}`),
     options,
@@ -288,7 +287,10 @@ describe('definitionReads', () => {
         conditions: {
           [testId('rules')]: {
             rules: [
-              rule('edge', { count: 'MOST' }),
+              rule('function', {
+                function: testId('edges'),
+                operator: 'MOST',
+              }),
               rule('edge', { type: KNOWS, operator: 'EXISTS' }),
               above('edge', KNOWS, CLOSENESS),
               egoAbove(testId('years')),
@@ -322,7 +324,7 @@ describe('definitionReads', () => {
     };
     expect(what(definitionReads(codebook, attributeOf(node, 'close')))).toEqual(
       [
-        { kind: 'edges' },
+        { kind: 'definition', ref: functionOf(node, 'edges') },
         { kind: 'edges', type: KNOWS },
         { kind: 'edges', type: KNOWS },
         closeness,
@@ -353,6 +355,12 @@ describe('definitionReads', () => {
       [testId('today')]: { function: 'today' },
       [testId('number')]: { function: 'nodeNumber', about: 'node' },
       [testId('count')]: { function: 'numberOfNodes', nodeType: PLACE },
+      [testId('edges')]: { function: 'numberOfEdges', about: 'node' },
+      [testId('knows')]: {
+        function: 'numberOfEdges',
+        about: 'node',
+        edgeType: KNOWS,
+      },
       [testId('find')]: {
         function: 'findAttribute',
         about: 'node',
@@ -390,6 +398,8 @@ describe('definitionReads', () => {
     expect(readsOf('today')).toEqual([{ kind: 'today' }]);
     expect(readsOf('number')).toEqual([{ kind: 'nodeNumber', type: PERSON }]);
     expect(readsOf('count')).toEqual([{ kind: 'nodeCount', type: PLACE }]);
+    expect(readsOf('edges')).toEqual([{ kind: 'edges' }]);
+    expect(readsOf('knows')).toEqual([{ kind: 'edges', type: KNOWS }]);
     expect(readsOf('find')).toEqual([attribute(NAME)]);
     expect(readsOf('sum')).toEqual([
       { kind: 'definition', ref: functionOf(node, 'years') },

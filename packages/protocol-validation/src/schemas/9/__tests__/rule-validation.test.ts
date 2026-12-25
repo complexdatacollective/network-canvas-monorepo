@@ -39,6 +39,7 @@ const NODE_SUM = testId('node sum');
 const EDGE_SUM = testId('edge sum');
 const NODE_WITH_EGO = testId('node with ego');
 const NODE_WITH_EDGE = testId('node with edge');
+const NUMBER_OF_EDGES = testId('number of edges');
 
 /** The stage's functions, by the roles whose values they read. */
 const FUNCTIONS: Readonly<Record<string, Rule>> = {
@@ -52,6 +53,7 @@ const FUNCTIONS: Readonly<Record<string, Rule>> = {
     attribute('node', 'age'),
     attribute('edge', 'duration'),
   ),
+  [NUMBER_OF_EDGES]: { function: 'numberOfEdges', about: 'node' },
 };
 
 const rule = (type: string, options: Rule): Rule => ({
@@ -82,6 +84,11 @@ const RULES = {
   'function of an edge': functionRule(EDGE_SUM),
   'function of a node and the participant': functionRule(NODE_WITH_EGO),
   'function of a node and an edge': functionRule(NODE_WITH_EDGE),
+  'number of edges of a node': functionRule(NUMBER_OF_EDGES),
+  'highest number of edges': rule('function', {
+    function: NUMBER_OF_EDGES,
+    operator: 'MOST',
+  }),
 } as const satisfies Record<string, Rule>;
 
 type RuleKind = keyof typeof RULES;
@@ -94,6 +101,8 @@ const ENTITY_FILTER: readonly RuleKind[] = [
   'function of a node',
   'function of an edge',
   'function of a node and the participant',
+  'number of edges of a node',
+  'highest number of edges',
 ];
 
 /** The rules that each site accepts, written out rather than read. */
@@ -125,6 +134,8 @@ const ACCEPTED: Readonly<Record<RuleSite, readonly RuleKind[]>> = {
     'function of the participant',
     'function of a node',
     'function of a node and the participant',
+    'number of edges of a node',
+    'highest number of edges',
   ],
   panelDataFile: ['node'],
 };
@@ -725,17 +736,6 @@ describe('the conditions of the owners in the codebook', () => {
         [owner]: { conditions: { [CONDITION]: { about, rules: [each] } } },
       }),
     ).map(({ path }) => path.split('.rules.0.')[1]);
-  const countRule: Rule = {
-    type: 'edge',
-    id: testId('count rule'),
-    options: { type: 'knows', count: 'GREATER_THAN', value: 1 },
-  };
-
-  it('can count the edges of a node, but not of an edge', () => {
-    expect(ruleProblems('person', 'node', countRule)).toEqual([]);
-    expect(ruleProblems('knows', 'edge', countRule)).toEqual(['options.count']);
-  });
-
   it('can test only the type that they belong to', () => {
     const ofType = (type: string, attributeId: string) =>
       rule('node', { type, attribute: attributeId });

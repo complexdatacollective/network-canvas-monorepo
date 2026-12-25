@@ -11,7 +11,7 @@ import type {
   ValuesOwner,
   ValuesVariable,
 } from './codebook/values-codebook.ts';
-import type { Condition, ConditionRule, Conditions } from './conditions.ts';
+import type { Condition, Conditions } from './conditions.ts';
 import { valueNamesIn } from './definition-names.ts';
 import {
   type AttributeDynamicValueRole,
@@ -21,6 +21,7 @@ import {
   type ParsedDynamicValuePath,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
+import type { FilterRule } from './filters/filter.ts';
 import {
   findAttributeCandidates,
   functionInputs,
@@ -202,7 +203,7 @@ type Pending = Readonly<{
  * about the edges of that node, which are in no role.
  */
 const ruleReads = (
-  rule: ConditionRule,
+  rule: FilterRule,
   condition: Condition,
   place: Place,
   codebook: ValuesCodebook | undefined,
@@ -210,9 +211,7 @@ const ruleReads = (
   Readonly<{ presenceOnly: boolean }> => {
   const target = ruleTargetOf(codebook, rule);
   const { presenceOnly } = target;
-  if (target.kind === 'edgeCount' || target.kind === 'entity') {
-    return { presenceOnly };
-  }
+  if (target.kind === 'entity') return { presenceOnly };
   const { id } = target;
   if (target.kind === 'function') {
     const name = dynamicValueNameFor({ kind: 'function', id });
@@ -465,18 +464,26 @@ export const textReads = (
 
 /** What values read of the network besides their entities' own answers. */
 type NetworkReads = Readonly<{
-  /** Whether a condition that is read asks about the edges of a node. */
+  /**
+   * Whether the edges of a node are read: a condition asks about them, or
+   * Number of edges counts them.
+   */
   edges: boolean;
   /** Whether a node's position among the nodes of its type is read. */
   nodeOrder: boolean;
   /** The node types whose number of nodes is read, each once. */
   countedTypes: readonly string[];
+  /**
+   * The edge types whose number of edges is read, each once; `undefined` is a
+   * count of the edges of every type.
+   */
+  countedEdgeTypes: readonly (string | undefined)[];
 }>;
 
 /**
  * What the values `reads` (`textReads`) read of the network: the edges that
- * the conditions among them ask about, and the node order and counts that the
- * functions among them read. `textReads` lists every condition, function and
+ * the conditions among them ask about, and the edges, node order and counts
+ * that the functions among them read. `textReads` lists every condition, function and
  * dynamic attribute that is reached, so each is looked at here on its own.
  */
 export const networkReadThrough = (
@@ -485,6 +492,7 @@ export const networkReadThrough = (
   let edges = false;
   let nodeOrder = false;
   const countedTypes = new Set<string>();
+  const countedEdgeTypes = new Set<string | undefined>();
   for (const { parsed, conditions, functions } of reads) {
     if (parsed.kind === 'condition') {
       const condition = readOwnProperty(conditions, parsed.conditionId);
@@ -498,9 +506,18 @@ export const networkReadThrough = (
       const use = readOwnProperty(functions, parsed.id);
       nodeOrder ||= use?.function === 'nodeNumber';
       if (use?.function === 'numberOfNodes') countedTypes.add(use.nodeType);
+      if (use?.function === 'numberOfEdges') {
+        edges = true;
+        countedEdgeTypes.add(use.edgeType);
+      }
     }
   }
-  return { edges, nodeOrder, countedTypes: [...countedTypes] };
+  return {
+    edges,
+    nodeOrder,
+    countedTypes: [...countedTypes],
+    countedEdgeTypes: [...countedEdgeTypes],
+  };
 };
 
 /**
@@ -512,7 +529,7 @@ export const networkReadThrough = (
  *   node may be of, not `certain` (`findAttributeCandidates`).
  *
  * A layout that a rule names is listed as an attribute without a `variable`.
- * Number of nodes, Node number and today's date read none. Every check of
+ * Number of nodes, Number of edges, Node number and today's date read none. Every check of
  * which answers text and rules depend on starts here: whether a form's
  * conditional sections read the form's own fields, and whether a rule reads an
  * encrypted answer.

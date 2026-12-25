@@ -414,7 +414,10 @@ export {
 } from './schemas/9/dynamic-attribute-checks.ts';
 // Whether a rule names a dynamic attribute, and which rules each place that
 // contains them can have.
-export { namesDynamicAttribute } from './schemas/9/rule-attributes.ts';
+export {
+  functionRuleOperators,
+  namesDynamicAttribute,
+} from './schemas/9/rule-attributes.ts';
 export {
   RULE_SITES,
   type RuleSite,
@@ -524,17 +527,11 @@ export {
   type Condition,
   CONDITION_ROLES,
   type ConditionRole,
-  type ConditionRule,
   type Conditions,
   ConditionSchema,
   ConditionsSchema,
   createConditionId,
-  type EdgeCountComparison,
-  EdgeCountComparisons,
   isConditionRole,
-  edgeCountNeedsValue,
-  type EdgeCountRule,
-  isEdgeCountRule,
 } from './schemas/9/conditions.ts';
 export {
   dynamicValueContextFor,

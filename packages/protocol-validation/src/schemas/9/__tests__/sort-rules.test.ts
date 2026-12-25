@@ -19,6 +19,7 @@ import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { FUNCTION_KINDS } from '../functions.ts';
 import { sortSiteAllowsFunction, stageSortRulesOf } from '../sort-sites.ts';
 import {
+  KNOWS,
   problemsOf,
   protocolWithDefinitions,
   sumOf,
@@ -335,6 +336,11 @@ describe('a sort rule by Existing order', () => {
 describe('a sort rule by a function', () => {
   it.each([
     ['Node number', { function: 'nodeNumber', about: 'node' }],
+    ['Number of edges', { function: 'numberOfEdges', about: 'node' }],
+    [
+      'Number of edges, of one type',
+      { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
+    ],
     [
       'Find attribute',
       { function: 'findAttribute', about: 'node', search: { text: 'age n' } },
@@ -522,16 +528,16 @@ describe('a sort rule about the rows of a data file', () => {
     ).toEqual([]);
   });
 
-  it('refuses every other function', () => {
+  it.each([
+    ['Node number', { function: 'nodeNumber', about: 'node' }],
+    ['Number of edges', { function: 'numberOfEdges', about: 'node' }],
+  ])('refuses every other function, such as %s', (name, use) => {
     expect(
-      problemsWith('NameGeneratorRoster', [byOther], {
-        [OTHER]: { function: 'nodeNumber', about: 'node' },
-      }),
+      problemsWith('NameGeneratorRoster', [byOther], { [OTHER]: use }),
     ).toEqual([
       {
         path: `${STAGES.NameGeneratorRoster.path}.0.function`,
-        message:
-          'The rows of a data file can be sorted by an attribute that a column is mapped to, or by the function "Existing order", and not by the "Node number" function.',
+        message: `The rows of a data file can be sorted by an attribute that a column is mapped to, or by the function "Existing order", and not by the "${name}" function.`,
       },
     ]);
   });

@@ -1638,20 +1638,33 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
   it('counts a node’s number as missing where that node may have nothing on screen', () => {
     const NUMBER = testId('number');
     const COUNT = testId('count');
+    const EDGES = testId('edges');
+    const OWN_EDGES = testId('own edges');
     const placing: DynamicValueSiteContext = {
-      roles: new Set<DynamicValueRole>(['ego', 'node']),
+      roles: new Set<DynamicValueRole>(['ego', 'node', 'dyadSource']),
       absentRoles: new Set<DynamicValueRole>(['node']),
       variablesFor: () => ({}),
       functions: {
         [NUMBER]: { function: 'nodeNumber', about: 'node' },
         [COUNT]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
+        [EDGES]: { function: 'numberOfEdges', about: 'node' },
+        [OWN_EDGES]: { function: 'numberOfEdges', about: 'dyadSource' },
       },
     };
+    for (const id of [NUMBER, EDGES]) {
+      expect(
+        dynamicValueStatus({ kind: 'function', id }, placing),
+      ).toMatchObject({
+        status: 'available',
+        argument: { numeric: true, optional: true },
+      });
+    }
+    // A node that is on screen always has a number of edges.
     expect(
-      dynamicValueStatus({ kind: 'function', id: NUMBER }, placing),
+      dynamicValueStatus({ kind: 'function', id: OWN_EDGES }, placing),
     ).toMatchObject({
       status: 'available',
-      argument: { numeric: true, optional: true },
+      argument: { numeric: true, optional: false },
     });
     // A count is always there.
     expect(

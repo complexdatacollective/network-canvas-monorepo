@@ -537,6 +537,31 @@ describe('withoutUnusedTextDefinitions: every place that uses a function', () =>
     },
   );
 
+  it('keeps a function that only a comparison with the other nodes uses, without adding an edge type to it', () => {
+    const EDGES = testId('function-edges');
+    const mostEdges = {
+      rules: [
+        {
+          type: 'function',
+          id: testId('most edges'),
+          options: { function: EDGES, operator: 'MOST' },
+        },
+      ],
+    };
+    const uses = {
+      [EDGES]: { function: 'numberOfEdges', about: 'node' },
+      ...functions,
+    };
+    const stage = egoForm(
+      { en: 'Hello' },
+      { filter: mostEdges, functions: uses },
+    );
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual({
+      ...stage,
+      functions: { [EDGES]: { function: 'numberOfEdges', about: 'node' } },
+    });
+  });
+
   it('keeps a function that only the second value of another reads', () => {
     const SUM = testId('function-sum');
     const stage = egoForm(

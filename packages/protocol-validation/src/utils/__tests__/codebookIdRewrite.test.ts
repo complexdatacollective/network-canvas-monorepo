@@ -16,6 +16,9 @@ const AGE = testVariableId('age');
 const INITIALS = testId('initials');
 const LETTERS = testId('letters');
 const PEOPLE = testId('people');
+const FRIEND = testTypeId('friend');
+const FRIENDS = testId('friends');
+const EVERY_EDGE = testId('every edge');
 const TITLE = testId('title');
 const GROUP = testId('group');
 const ADULT = testId('adult');
@@ -27,10 +30,11 @@ const renamedId = (id: string) => testId(`renamed ${id}`);
 /**
  * A protocol whose person type has a Label of its own with conditional text,
  * a dynamic attribute with a value and one with cases, and a function that reads the person's name, and whose
- * one stage counts the people.
+ * one stage counts the people, and the edges of one type and of every type.
  */
 const protocol = () => ({
   codebook: {
+    edge: { [FRIEND]: { name: 'Friend', color: 'edge-color-seq-1' } },
     node: {
       [PERSON]: {
         name: 'Person',
@@ -113,6 +117,12 @@ const protocol = () => ({
       label: 'Welcome',
       functions: {
         [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
+        [FRIENDS]: {
+          function: 'numberOfEdges',
+          about: 'node',
+          edgeType: FRIEND,
+        },
+        [EVERY_EDGE]: { function: 'numberOfEdges', about: 'node' },
       },
     },
   ],
@@ -150,7 +160,7 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
     );
   });
 
-  it('renames the attributes that the label shows and a dynamic attribute reads, the attribute that a function reads, and the node type that a function counts', () => {
+  it('renames the attributes that the label shows and a dynamic attribute reads, the attribute that a function reads, and the node type or edge type that a function counts', () => {
     const copy = protocol();
     rewriteCodebookIds(ProtocolStructureSchema, copy, {
       typeId: renamedId,
@@ -214,6 +224,12 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
     });
     expect(renamed.stages[0]?.functions).toEqual({
       [PEOPLE]: { function: 'numberOfNodes', nodeType: renamedId(PERSON) },
+      [FRIENDS]: {
+        function: 'numberOfEdges',
+        about: 'node',
+        edgeType: renamedId(FRIEND),
+      },
+      [EVERY_EDGE]: { function: 'numberOfEdges', about: 'node' },
     });
   });
 });

@@ -102,11 +102,26 @@ type OwnerChecks = Readonly<{
   ) => string | undefined;
 }>;
 
+/** The type whose nodes or edges `use` counts, if it names one, and where. */
+const countedTypeOf = (
+  use: FunctionUse,
+):
+  | Readonly<{ key: string; entity: 'node' | 'edge'; type: string }>
+  | undefined => {
+  if (use.function === 'numberOfNodes') {
+    return { key: 'nodeType', entity: 'node', type: use.nodeType };
+  }
+  return use.function === 'numberOfEdges' && use.edgeType !== undefined
+    ? { key: 'edgeType', entity: 'edge', type: use.edgeType }
+    : undefined;
+};
+
 /**
  * Every problem with the uses of functions of one owner, with paths from the
  * owner (`['functions', id, …]`):
  * - the owner can use the function (`useProblem`);
- * - Number of nodes counts a node type of the codebook;
+ * - Number of nodes counts a node type of the codebook, and Number of edges an
+ *   edge type of it, or every type (`countedTypeOf`);
  * - each parameter that reads a value reads one that the owner can read, of
  *   the type that the parameter takes (`inputProblem`), and not the result of a
  *   function that only a sort rule can use;
@@ -136,14 +151,16 @@ const functionProblemsOf = ({
       });
       continue;
     }
+    const counted = countedTypeOf(use);
     if (
-      use.function === 'numberOfNodes' &&
-      !Object.hasOwn(codebook.node ?? {}, use.nodeType)
+      counted !== undefined &&
+      !Object.hasOwn(codebook[counted.entity] ?? {}, counted.type)
     ) {
+      const { key, entity } = counted;
       problems.push({
-        path: [...path, 'nodeType'],
+        path: [...path, key],
         code: 'functionInvalid',
-        message: `${functionNamed(use)} counts the nodes of a node type that no longer exists.`,
+        message: `${functionNamed(use)} counts the ${entity}s of ${entity === 'edge' ? 'an' : 'a'} ${entity} type that no longer exists.`,
       });
       continue;
     }

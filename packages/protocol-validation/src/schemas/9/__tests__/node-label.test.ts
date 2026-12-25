@@ -81,36 +81,6 @@ describe('ConditionSchema', () => {
     options: { type: 'place', attribute: 'nameVar', operator: 'EXISTS' },
   });
 
-  it('accepts an edge count against a number, and the most without one', () => {
-    expect(
-      ConditionSchema.safeParse({
-        about: 'node',
-        join: 'OR',
-        rules: [
-          {
-            type: 'edge',
-            id: testId('a'),
-            options: { type: 'near', count: 'GREATER_THAN', value: 2 },
-          },
-          { type: 'edge', id: testId('b'), options: { count: 'MOST' } },
-        ],
-      }).success,
-    ).toBe(true);
-  });
-
-  it.each([
-    ['a number with the most', { count: 'MOST', value: 1 }],
-    ['no number with a comparison', { count: 'EXACTLY' }],
-    ['a fraction of an edge', { count: 'EXACTLY', value: 1.5 }],
-  ])('refuses %s', (_, options) => {
-    expect(
-      ConditionSchema.safeParse({
-        about: 'node',
-        rules: [{ type: 'edge', id: testId('a'), options }],
-      }).success,
-    ).toBe(false);
-  });
-
   it('requires a join for several rules, and what a node rule is about', () => {
     expect(
       ConditionSchema.safeParse({
@@ -223,9 +193,14 @@ describe('a protocol whose text chooses between cases by rules', () => {
     ) {
       throw new Error('The fixture lacks an attribute or an edge type');
     }
-    const setLabel = ({ label, conditions }: ReturnType<typeof labelWith>) => {
+    const setLabel = ({
+      label,
+      conditions,
+      functions,
+    }: ReturnType<typeof labelWith>) => {
       Reflect.set(nodeTypes[nodeType] ?? {}, 'label', label);
       Reflect.set(nodeTypes[nodeType] ?? {}, 'conditions', conditions);
+      Reflect.set(nodeTypes[nodeType] ?? {}, 'functions', functions);
     };
     return {
       protocol,
@@ -249,15 +224,32 @@ describe('a protocol whose text chooses between cases by rules', () => {
     kind: 'condition',
     conditionId: NAMED_ID,
   });
-  /** A Label that shows a star when a condition with `rules` is met. */
-  const labelWith = (rules: unknown[], join?: string) => ({
+  /** Rules by the number of edges of one type, and of every type. */
+  const EDGES_OF_TYPE = testId('edges of a type');
+  const EVERY_EDGE = testId('every edge');
+  const functionRule = (id: string, options: Record<string, unknown>) => ({
+    type: 'function',
+    id: testId(id),
+    options,
+  });
+
+  /**
+   * A Label that shows a star when a condition with `rules`, which may compare
+   * `functions`, is met.
+   */
+  const labelWith = (
+    rules: unknown[],
+    join?: string,
+    functions: Record<string, unknown> = {},
+  ) => ({
+    functions,
     label: { en: `{${NAMED}, select, true {⭐} other {·}}` },
     conditions: {
       [NAMED_ID]: { about: 'node', ...(join && { join }), rules },
     },
   });
 
-  it('is valid with an attribute rule, an edge rule and an edge count', () => {
+  it('is valid with an attribute rule, an edge rule and rules by the number of edges', () => {
     const { protocol, nodeType, textVariable, edgeType, setLabel } = fixture();
     setLabel(
       labelWith(
@@ -276,18 +268,22 @@ describe('a protocol whose text chooses between cases by rules', () => {
             id: testId('r2'),
             options: { type: edgeType, operator: 'EXISTS' },
           },
-          {
-            type: 'edge',
-            id: testId('r3'),
-            options: { type: edgeType, count: 'MOST' },
-          },
-          {
-            type: 'edge',
-            id: testId('r4'),
-            options: { count: 'GREATER_THAN_OR_EQUAL', value: 2 },
-          },
+          functionRule('r3', { function: EDGES_OF_TYPE, operator: 'MOST' }),
+          functionRule('r4', {
+            function: EVERY_EDGE,
+            operator: 'GREATER_THAN_OR_EQUAL',
+            value: 2,
+          }),
         ],
         'AND',
+        {
+          [EDGES_OF_TYPE]: {
+            function: 'numberOfEdges',
+            about: 'node',
+            edgeType,
+          },
+          [EVERY_EDGE]: { function: 'numberOfEdges', about: 'node' },
+        },
       ),
     );
     expect(issuePathsOf(protocol)).toEqual([]);
@@ -311,7 +307,7 @@ describe('a protocol whose text chooses between cases by rules', () => {
           {
             type: 'edge',
             id: testId('r3'),
-            options: { type: 'gone', count: 'MOST' },
+            options: { type: 'gone', operator: 'EXISTS' },
           },
         ],
         'OR',
@@ -364,7 +360,16 @@ describe('a protocol whose text chooses between cases by rules', () => {
     stage.conditions = {
       [testId('linked')]: {
         about: 'node',
-        rules: [{ type: 'edge', id: testId('r1'), options: { count: 'MOST' } }],
+        rules: [
+          {
+            type: 'edge',
+            id: testId('r1'),
+            options: {
+              type: Object.keys(protocol.codebook.edge)[0],
+              operator: 'EXISTS',
+            },
+          },
+        ],
       },
     };
     expect(issuePathsOf(protocol)).toContain(

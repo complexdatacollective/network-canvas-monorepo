@@ -34,7 +34,7 @@ const PROMPT_FIELDS: Record<CensusType, Fields> = {
 
 // The base protocol's name generator followed by a census of `stageType`,
 // asking `prompts` about the `knows` edge type with the given settings, and
-// with the given stage `conditions`. Each prompt asks about `types` unless
+// with the given stage `conditions` and `functions`. Each prompt asks about `types` unless
 // its settings say otherwise: a Dyad Census or Tie Strength Census prompt as
 // its node types, and a One-to-Many prompt as its focal and listed types.
 const NICKNAME = testVariableId('nickname');
@@ -45,12 +45,14 @@ const censusProtocol = ({
   prompts = [{}],
   knows = {},
   conditions,
+  functions,
 }: {
   stageType: CensusType;
   types?: string[];
   prompts?: Fields[];
   knows?: Fields;
   conditions?: Fields;
+  functions?: Fields;
 }) => {
   const base = createBaseProtocol();
   const [nameGenerator] = base.stages;
@@ -81,6 +83,7 @@ const censusProtocol = ({
         label: 'Census',
         ...CENSUS_FIELDS[stageType],
         ...(conditions !== undefined && { conditions }),
+        ...(functions !== undefined && { functions }),
         prompts: prompts.map((fields, index) => ({
           id: testId(`census prompt ${index}`),
           text: localized(`Prompt ${index}`),
@@ -481,15 +484,26 @@ describe('a census prompt about several node types', () => {
     ).toEqual([]);
   });
 
-  it('accepts an edge-count condition about focal on a two-type census', () => {
+  it('accepts a condition by the number of edges of the focal node on a two-type census', () => {
+    const NUMBER_OF_EDGES = testId('number of edges');
+    const functions = {
+      [NUMBER_OF_EDGES]: {
+        function: 'numberOfEdges',
+        about: 'focal',
+        edgeType: testTypeId('knows'),
+      },
+    };
     const conditions = {
       [conditionId]: {
-        about: 'focal',
         rules: [
           {
             id: testId('census rule'),
-            type: 'edge',
-            options: { type: 'knows', count: 'GREATER_THAN', value: 1 },
+            type: 'function',
+            options: {
+              function: NUMBER_OF_EDGES,
+              operator: 'GREATER_THAN',
+              value: 1,
+            },
           },
         ],
       },
@@ -499,6 +513,7 @@ describe('a census prompt about several node types', () => {
         stageType: 'OneToManyDyadCensus',
         prompts: [{ text: textWithCondition }],
         conditions,
+        functions,
       }),
     ).toEqual([]);
   });

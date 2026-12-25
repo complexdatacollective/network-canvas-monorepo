@@ -3,82 +3,11 @@ import { z } from 'zod';
 import { isRecord } from '@codaco/shared-consts';
 
 import type { DynamicValueRole } from './dynamic-values.ts';
-import { entityTypeReference } from './entity-type-reference.ts';
 import { filterRuleSchema } from './filters/index.ts';
 import {
   createProtocolObjectId,
   type ProtocolObjectId,
-  protocolObjectId,
 } from './protocol-object-id.ts';
-
-/**
- * How a count of edges is compared: against a number, or against the counts
- * of the other nodes of the same type (`MOST`, `FEWEST`), which take no
- * number. Nodes that tie for the most or the fewest all match, and none does
- * while every node of the type has the same count.
- */
-export const EdgeCountComparisons = [
-  'EXACTLY',
-  'NOT',
-  'GREATER_THAN',
-  'GREATER_THAN_OR_EQUAL',
-  'LESS_THAN',
-  'LESS_THAN_OR_EQUAL',
-  'MOST',
-  'FEWEST',
-] as const;
-export type EdgeCountComparison = (typeof EdgeCountComparisons)[number];
-
-/** Whether a comparison is made against a number the rule gives. */
-export const edgeCountNeedsValue = (comparison: EdgeCountComparison): boolean =>
-  comparison !== 'MOST' && comparison !== 'FEWEST';
-
-/**
- * A rule about how many edges join a node to others: every edge, or those of
- * one type. Only a condition holds one; a filter keeps or drops entities and
- * has no single node to count for.
- */
-export const EdgeCountRuleSchema = z
-  .strictObject({
-    type: z.literal('edge'),
-    id: protocolObjectId('rule'),
-    options: z.strictObject({
-      /** The one edge type counted; absent, every edge counts. */
-      type: entityTypeReference({ entity: 'edge' }).optional(),
-      count: z.enum(EdgeCountComparisons),
-      value: z.number().int().min(0).optional(),
-    }),
-  })
-  .superRefine((rule, ctx) => {
-    const needsValue = edgeCountNeedsValue(rule.options.count);
-    if (needsValue && rule.options.value === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'This comparison needs a number of edges to compare with.',
-        path: ['options', 'value'],
-      });
-    }
-    if (!needsValue && rule.options.value !== undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'The most and the fewest are judged against the other nodes, so they take no number.',
-        path: ['options', 'value'],
-      });
-    }
-  });
-
-export type EdgeCountRule = z.infer<typeof EdgeCountRuleSchema>;
-
-export const ConditionRuleSchema = z.union([
-  EdgeCountRuleSchema,
-  filterRuleSchema,
-]);
-export type ConditionRule = z.infer<typeof ConditionRuleSchema>;
-
-/** Whether a condition's rule counts edges rather than comparing an answer. */
-export const isEdgeCountRule = (rule: ConditionRule): rule is EdgeCountRule =>
-  'count' in rule.options;
 
 /**
  * Whether `rule`, as it is stored, compares the result of a function and names
@@ -125,9 +54,9 @@ export const isConditionRole = (value: unknown): value is ConditionRole =>
  * - An ego rule compares one of the participant's attributes.
  * - A node rule compares an attribute of the node named by `about`.
  * - An edge rule asks about the edges that join that node to others: whether
- *   there is one of a type, whether one has an attribute that matches, or
- *   how many there are. Where `about` is the edge a form describes, an edge
- *   rule compares that edge's own attributes instead.
+ *   there is one of a type, or whether one has an attribute that matches. Where
+ *   `about` is the edge a form describes, an edge rule compares that edge's own
+ *   attributes instead.
  * - An interview rule compares one of the interview's dynamic attributes.
  * - A function rule compares the result of one of the owner's uses of a
  *   function, which says itself which node it is read on.
@@ -142,7 +71,7 @@ export const ConditionSchema = z
   .strictObject({
     about: z.enum(CONDITION_ROLES).optional(),
     join: z.enum(['OR', 'AND']).optional(),
-    rules: z.array(ConditionRuleSchema).min(1),
+    rules: z.array(filterRuleSchema).min(1),
   })
   .superRefine((condition, ctx) => {
     if (condition.rules.length > 1 && condition.join === undefined) {

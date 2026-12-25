@@ -222,6 +222,41 @@ describe('freshenProtocolFragmentIds and every place that names a function', () 
     },
   );
 
+  it('keeps the edge type that a copied function counts', () => {
+    const edges = {
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: testTypeId('knows'),
+    };
+    const stage = {
+      id: testId('stage/any'),
+      type: 'Information',
+      label: 'Welcome',
+      functions: { [USED]: edges },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('comparing rule'),
+            options: { function: USED, operator: 'MOST' },
+          },
+        ],
+      },
+    };
+    const { fragment } = freshenProtocolFragmentIds(stage as unknown, [
+      USED,
+      edges.edgeType,
+    ]);
+    const { functions } = fragment as Stage;
+    const [key] = Object.keys(functions);
+    expect(key).not.toBe(USED);
+    expect(Object.values(functions)).toEqual([edges]);
+    expect(valueAt(fragment, ['filter', 'rules', 0, 'options'])).toEqual({
+      function: key,
+      operator: 'MOST',
+    });
+  });
+
   it('gives the function that the second value of another reads its new key', () => {
     const stage = {
       id: testId('stage/any'),
