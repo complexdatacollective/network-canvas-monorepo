@@ -22,6 +22,9 @@ import {
 import type { Editor } from '../types';
 import { ada, clearDrafts, createDraft, wait } from './draftFixture';
 
+const { storageConfig } = vi.hoisted(() => ({
+  storageConfig: vi.fn<() => Promise<{ provider: string }>>(),
+}));
 const files = new Map<string, Uint8Array>();
 
 vi.mock('server-only', () => ({}));
@@ -29,11 +32,22 @@ vi.mock('~/lib/storage/fileUrl', () => ({
   createFileUrlBuilder: () =>
     Promise.resolve((key: string) => `/api/assets/${key}`),
 }));
+vi.mock('~/lib/storage/config', () => ({ getStorageConfig: storageConfig }));
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
+        copyAsset: (from, to) => {
+          const contents = files.get(from);
+          if (!contents) {
+            return Effect.fail(
+              new AssetStorageError({ cause: 'gone', userMessage: 'gone' }),
+            );
+          }
+          files.set(to, contents);
+          return Effect.void;
+        },
         confirmAsset: () => Effect.die('not used'),
         deleteAssets: () => Effect.void,
         readAsset: (key) => {
@@ -101,6 +115,7 @@ const makeStagedOld = () =>
 
 beforeEach(async () => {
   files.clear();
+  storageConfig.mockResolvedValue({ provider: 'uploadthing' });
   await prisma.unreferencedFile.deleteMany();
   await clearDrafts();
   await createDraft(LINEAGE);
@@ -143,10 +158,31 @@ describe('stageUpload', () => {
     });
   });
 
-  it('says that storage does not answer', async () => {
-    await recordUpload(['lost']);
-    expect(await stagePicture('lost')).toEqual({ status: 'unavailable' });
+  it('is not changed by a browser that sends another file to S3 later', async () => {
+    storageConfig.mockResolvedValue({ provider: 's3' });
+    await upload('file-1');
+
+    const first = await stagePicture('file-1');
+    files.set('file-1', new Uint8Array([1]));
+    // The same request is a new copy, but not a new resource.
+    expect(await stagePicture('file-1')).toEqual(first);
+    if (first.status !== 'staged') throw new Error(first.status);
+    await commit([first.resource.id]);
+
+    const [asset] = await prisma.asset.findMany();
+    expect(asset).toMatchObject({ sha256: PICTURE_SHA });
+    expect(asset?.key).not.toBe('file-1');
+    expect(files.get(asset?.key ?? '')).toEqual(PICTURE);
   });
+
+  it.each(['s3', 'uploadthing'])(
+    'says that storage does not answer: %s',
+    async (provider) => {
+      storageConfig.mockResolvedValue({ provider });
+      await recordUpload(['lost']);
+      expect(await stagePicture('lost')).toEqual({ status: 'unavailable' });
+    },
+  );
 });
 
 describe('listStaged and discardStaged', () => {

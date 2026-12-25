@@ -1,7 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { extname } from 'node:path';
-
 import {
+  CopyObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -15,17 +13,8 @@ import {
   getS3PublicClient,
   getS3ServerClient,
 } from '~/lib/storage/layers/S3Client';
-import { deleteFromS3 } from '~/lib/storage/s3';
+import { deleteFromS3, generateS3Key } from '~/lib/storage/s3';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
-
-function generateS3Key(fileName: string): string {
-  // The key is embedded in /api/assets/{key} URLs, so strip any
-  // URL-significant characters (#, ?, etc.) the user's filename may carry.
-  const ext = extname(fileName)
-    .toLowerCase()
-    .replace(/[^.a-z0-9]/g, '');
-  return `${randomUUID()}${ext}`;
-}
 
 export const S3AssetStorage = Layer.succeed(AssetStorage, {
   generatePresignedUploadUrls: (files) =>
@@ -104,6 +93,29 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
         new AssetStorageError({
           cause: error,
           userMessage: 'Failed to find a file in storage.',
+        }),
+    }),
+
+  copyAsset: (from, to) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const [client, bucket] = await Promise.all([
+          getS3ServerClient(),
+          getS3Bucket(),
+        ]);
+        await client.send(
+          new CopyObjectCommand({
+            Bucket: bucket,
+            CopySource: `${bucket}/${encodeURIComponent(from)}`,
+            Key: to,
+          }),
+          { abortSignal },
+        );
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to copy a file in storage.',
         }),
     }),
 

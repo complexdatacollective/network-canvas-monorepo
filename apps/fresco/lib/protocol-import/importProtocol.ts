@@ -44,7 +44,7 @@ import { lockProtocolHash, withLineageLock } from '~/lib/protocol/lineageLock';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
 import { HAS_FILE } from '~/lib/storage/storedFile';
-import { claimUploads } from '~/lib/storage/unreferencedFiles';
+import { claimUploads, secureUploads } from '~/lib/storage/unreferencedFiles';
 import {
   type ImportFile,
   type ImportProtocolRequest,
@@ -101,68 +101,87 @@ type SeparateTarget = Extract<
 
 type FileUrl = (key: string) => string;
 
+type Uploads = Readonly<{
+  /** The key under which each upload that is not used yet can be used. */
+  unused: ReadonlyMap<string, string>;
+  /** The hash of each upload that a resource uses already. */
+  used: ReadonlyMap<string, string | null>;
+}>;
+
 /**
- * Whether each upload is a different file that this server issued a key for, and
- * that nobody has chosen in the resource browser. Without this check, a browser
- * could have any object in the storage read. An upload that is in use already
- * belongs to an import that is repeated.
+ * The uploads of a request, or `null` unless each is a different file that this
+ * server issued a key for, that is still there, and that nobody has chosen in
+ * the resource browser. Without this check, a browser could have any object in
+ * the storage read. An upload that is in use already belongs to an import that
+ * is repeated, and is not read again.
  */
-async function areUploads(
+async function findUploads(
   files: readonly ImportFile[],
   originalFileKey: string | undefined,
-): Promise<boolean> {
+): Promise<Uploads | null> {
   const keys = files.flatMap((file) =>
     file.source === 'uploaded' ? [file.key] : [],
   );
   const staged = await prisma.stagedResource.count({
     where: { key: { in: [...keys, originalFileKey ?? ''] } },
   });
-  if (staged > 0) return false;
+  if (staged > 0) return null;
 
-  const where = { key: { in: keys } };
-  const select = { key: true };
-  const [unused, used] = await Promise.all([
-    prisma.unreferencedFile.findMany({
-      where: { ...where, claimedAt: null },
-      select,
-    }),
-    prisma.asset.findMany({ where: { ...where, ...HAS_FILE }, select }),
-  ]);
-  return (
-    new Set([...unused, ...used].map(({ key }) => key)).size === keys.length
-  );
+  // In this order: a file that is taken into use between the two is in both.
+  const unused = await prisma.unreferencedFile.findMany({
+    where: { key: { in: [...keys, originalFileKey ?? ''] }, claimedAt: null },
+    select: { key: true },
+  });
+  const assets = await prisma.asset.findMany({
+    where: { key: { in: keys }, ...HAS_FILE },
+    select: { key: true, sha256: true },
+  });
+  const used = new Map(assets.map(({ key, sha256 }) => [key, sha256]));
+  const issued = new Set([...unused.map(({ key }) => key), ...used.keys()]);
+  if (
+    new Set(keys).size < keys.length ||
+    keys.some((key) => !issued.has(key))
+  ) {
+    return null;
+  }
+  const toSecure = unused.map(({ key }) => key).filter((key) => !used.has(key));
+  const secured = await secureUploads(toSecure);
+  return secured.size < toSecure.length ? null : { unused: secured, used };
 }
 
 /** The files that are there, with a hash of what was really uploaded. */
 async function readFiles(
   files: readonly ImportFile[],
+  { unused, used }: Uploads,
   fileUrl: FileUrl,
 ): Promise<Map<string, FileContents>> {
   const uploaded = await ensureAssetHashes(
-    files.flatMap((file) =>
-      file.source === 'uploaded'
+    files.flatMap((file) => {
+      const key = file.source === 'uploaded' && unused.get(file.key);
+      return key
         ? {
-            key: file.key,
+            key,
             assetId: file.assetId,
             size: file.size,
-            url: fileUrl(file.key),
+            url: fileUrl(key),
             name: '',
             type: '',
             value: null,
             sha256: null,
           }
-        : [],
-    ),
+        : [];
+    }),
   );
   return new Map<string, FileContents>([
+    ...files.flatMap((file) => {
+      if (file.source === 'missing') return [];
+      const sha256 =
+        file.source === 'stored' ? file.sha256 : (used.get(file.key) ?? null);
+      return [[file.assetId, { sha256 }] as const];
+    }),
     ...uploaded.map(
       ({ assetId, sha256, key, url, size }) =>
         [assetId, { sha256, upload: { key, url, size } }] as const,
-    ),
-    ...files.flatMap((file) =>
-      file.source === 'stored'
-        ? [[file.assetId, { sha256: file.sha256 }] as const]
-        : [],
     ),
   ]);
 }
@@ -373,15 +392,17 @@ export async function importProtocol(
 
   const originalFileKey =
     target.kind === 'separate' ? target.originalFileKey : undefined;
-  if (!(await areUploads(files, originalFileKey))) {
-    return { status: 'filesGone' };
-  }
+  const uploads = await findUploads(files, originalFileKey);
+  if (!uploads) return { status: 'filesGone' };
   const fileUrl = await createFileUrlBuilder();
-  const contents = await readFiles(files, fileUrl);
+  const contents = await readFiles(files, uploads, fileUrl);
+  // One that is in use already has no other key. It cannot be claimed again.
+  const originalKey =
+    originalFileKey && (uploads.unused.get(originalFileKey) ?? originalFileKey);
   const originalFile =
-    originalFileKey === undefined
+    originalKey === undefined
       ? undefined
-      : { key: originalFileKey, url: fileUrl(originalFileKey) };
+      : { key: originalKey, url: fileUrl(originalKey) };
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const resources = await resolveResources(read.document, contents);

@@ -55,11 +55,15 @@ vi.mock('~/lib/storage/fileUrl', () => ({
   createFileUrlBuilder: () =>
     Promise.resolve((key: string) => `/api/assets/${key}`),
 }));
+vi.mock('~/lib/storage/config', () => ({
+  getStorageConfig: () => Promise.resolve({ provider: 'uploadthing' }),
+}));
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
+        copyAsset: () => Effect.die('not used'),
         confirmAsset: (key) =>
           Effect.succeed({
             key,

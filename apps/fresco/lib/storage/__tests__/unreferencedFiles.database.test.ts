@@ -17,11 +17,13 @@ const { deleteFromStorage } = vi.hoisted(() => ({
   deleteFromStorage: vi.fn<(keys: string[]) => Promise<void>>(),
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
       Layer.succeed(AssetStorage, {
         generatePresignedUploadUrls: () => Effect.die('not used'),
+        copyAsset: () => Effect.die('not used'),
         confirmAsset: () => Effect.die('not used'),
         readAsset: () => Effect.die('not used'),
         deleteAssets: (keys) =>

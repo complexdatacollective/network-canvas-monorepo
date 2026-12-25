@@ -3,7 +3,9 @@ import { after } from 'next/server';
 
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
+import { getStorageConfig } from '~/lib/storage/config';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
+import { generateS3Key } from '~/lib/storage/s3';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { isStorageShared } from '~/lib/storage/sharedStorage';
 import { isFileInUse } from '~/lib/storage/storedFile';
@@ -29,6 +31,45 @@ export async function recordUpload(keys: string[]): Promise<void> {
     SELECT key, ${DATABASE_NOW} + interval '24 hours'
     FROM unnest(${uniqueKeys(keys)}::text[]) AS key
     ON CONFLICT (key) DO NOTHING`;
+}
+
+/**
+ * Gives the key under which each of these uploads is to be read and used. Until
+ * the address that a browser got for an upload expires, S3 lets the browser
+ * replace the file, so there each file is copied to a key that no browser has
+ * an address for. The upload itself stays until a sweep deletes it, so that the
+ * request can be repeated. An upload that cannot be copied is left out.
+ *
+ * Check first that this server issued the keys.
+ */
+export async function secureUploads(
+  keys: string[],
+): Promise<ReadonlyMap<string, string>> {
+  const { provider } = await getStorageConfig();
+  if (provider !== 's3') return new Map(keys.map((key) => [key, key]));
+
+  const copies = keys.map((key) => [key, generateS3Key(key)] as const);
+  await recordUpload(copies.map(([, copy]) => copy));
+  const storageLayer = await getStorageLayer();
+  const copied = await Effect.gen(function* () {
+    const assetStorage = yield* AssetStorage;
+    return yield* Effect.forEach(
+      copies,
+      ([key, copy]) =>
+        assetStorage.copyAsset(key, copy).pipe(
+          Effect.as([[key, copy] as const]),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              // eslint-disable-next-line no-console
+              console.error('Could not copy an uploaded file:', error);
+              return [];
+            }),
+          ),
+        ),
+      { concurrency: 5 },
+    );
+  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+  return new Map(copied.flat());
 }
 
 /**

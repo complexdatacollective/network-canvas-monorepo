@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   DeleteObjectsCommand,
   type DeleteObjectsCommandOutput,
   GetObjectCommand,
@@ -122,6 +123,21 @@ describe('confirming that a file is there', () => {
     await expect(confirm(UploadThingAssetStorage)).rejects.toMatchObject({
       _tag: 'AssetStorageError',
     });
+  });
+});
+
+it('copies a file of S3 to another key', async () => {
+  send.mockResolvedValue({});
+  await Effect.gen(function* () {
+    yield* (yield* AssetStorage).copyAsset('a b.png', 'c.png');
+  }).pipe(Effect.provide(S3AssetStorage), Effect.runPromise);
+
+  const command: unknown = send.mock.calls[0]?.[0];
+  expect(command).toBeInstanceOf(CopyObjectCommand);
+  expect(command).toHaveProperty('input', {
+    Bucket: 'assets',
+    CopySource: 'assets/a%20b.png',
+    Key: 'c.png',
   });
 });
 

@@ -11,7 +11,11 @@ import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
-import { claimUploads, expireUploads } from '~/lib/storage/unreferencedFiles';
+import {
+  claimUploads,
+  expireUploads,
+  secureUploads,
+} from '~/lib/storage/unreferencedFiles';
 
 /**
  * One dialog in which resources are chosen, in one tab. A resource can be seen,
@@ -83,7 +87,7 @@ const extensionOf = (fileName: string) => {
  * made from its contents, because two files can have the same name.
  */
 export async function stageUpload({
-  key,
+  key: uploadedKey,
   source,
   ...request
 }: Edit &
@@ -99,12 +103,13 @@ export async function stageUpload({
   | { status: 'notUploaded' | 'empty' | 'unavailable' }
 > {
   const upload = await prisma.unreferencedFile.findUnique({
-    where: { key, claimedAt: null },
+    where: { key: uploadedKey, claimedAt: null },
     select: { key: true },
   });
   if (!upload) return { status: 'notUploaded' };
-  const contents = await readStoredFile(key);
-  if (!contents) return { status: 'unavailable' };
+  const key = (await secureUploads([uploadedKey])).get(uploadedKey);
+  const contents = key === undefined ? null : await readStoredFile(key);
+  if (key === undefined || !contents) return { status: 'unavailable' };
   if (contents.byteLength === 0) return { status: 'empty' };
 
   const sha256 = createHash('sha256').update(contents).digest('hex');
