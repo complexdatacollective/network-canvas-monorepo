@@ -20,7 +20,6 @@ import {
 import { isRecord } from '@codaco/shared-consts';
 import type { RootState } from '~/ducks/store';
 import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
-import { getEdgeIndex, getNodeIndex } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 
 import type { OwnerRef } from './codebookLinks';
@@ -299,8 +298,7 @@ const buildCodebookSections = (
   protocol: CurrentProtocol,
   intl: IntlShape,
 ): CodebookSection[] => {
-  const nodeUse = makeGetEntityWithUsage(getNodeIndex(state), {}, intl)(state);
-  const edgeUse = makeGetEntityWithUsage(getEdgeIndex(state), {}, intl)(state);
+  const useOfType = makeGetEntityWithUsage(intl)(state);
   const layouts = makeGetLayoutsWithUsage(intl)(state).toSorted((a, b) =>
     a.name.localeCompare(b.name, intl.locale),
   );
@@ -311,7 +309,7 @@ const buildCodebookSections = (
         state,
         protocol,
         { entity: 'node', type },
-        nodeUse(undefined, type),
+        useOfType(type),
         intl,
       ),
     ),
@@ -320,7 +318,7 @@ const buildCodebookSections = (
         state,
         protocol,
         { entity: 'edge', type },
-        edgeUse(undefined, type),
+        useOfType(type),
         intl,
       ),
     ),

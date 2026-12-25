@@ -20,7 +20,6 @@ import {
 import { makeGetEntityWithUsage } from '~/components/Codebook/helpers';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
-import { getEdgeIndex, getNodeIndex } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import { developmentProtocol } from '~/templates/development-protocol';
 
@@ -261,14 +260,8 @@ describe('a type that only a function in a filter reads', () => {
     return store;
   };
 
-  const usageOf = (
-    store: ReturnType<typeof storeWith>,
-    { entity, type }: Pick<Read, 'entity' | 'type'>,
-  ) => {
-    const state = store.getState();
-    const index = entity === 'node' ? getNodeIndex(state) : getEdgeIndex(state);
-    return makeGetEntityWithUsage(index, {})(state)(undefined, type);
-  };
+  const usageOf = (store: ReturnType<typeof storeWith>, type: string) =>
+    makeGetEntityWithUsage()(store.getState())(type);
 
   it.each(
     Object.keys(SITES).flatMap((site) =>
@@ -289,7 +282,7 @@ describe('a type that only a function in a filter reads', () => {
       const { entity, type } = read;
       const store = storeWith([stage]);
 
-      expect(usageOf(store, read)).toMatchObject({
+      expect(usageOf(store, type)).toMatchObject({
         inUse: true,
         usage: [{ id: testId('reader'), label: 'Reader' }],
       });
@@ -310,7 +303,7 @@ describe('a type that only a function in a filter reads', () => {
     async (_, entity, type) => {
       const store = storeWith([]);
 
-      expect(usageOf(store, { entity, type })).toMatchObject({
+      expect(usageOf(store, type)).toMatchObject({
         inUse: false,
         usage: [],
       });

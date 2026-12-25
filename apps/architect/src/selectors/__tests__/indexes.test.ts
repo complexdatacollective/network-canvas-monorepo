@@ -10,9 +10,7 @@ import type { RootState } from '~/ducks/modules/root';
 
 import {
   getAssetIndex,
-  getEdgeIndex,
   getEntityTypeUsageHitsById,
-  getNodeIndex,
   getVariableIndex,
   getVariableUsageHits,
   utils,
@@ -442,7 +440,7 @@ describe('indexes selectors', () => {
   });
 
   describe('getEntityTypeUsageHitsById()', () => {
-    it('groups the structured type-reference hits by type id', () => {
+    it('groups the uses of each type by its id, in a NetworkComposer stage too', () => {
       const protocol = {
         schemaVersion: 9,
         name: 'test',
@@ -483,6 +481,21 @@ describe('indexes selectors', () => {
           entity: 'edge',
         },
       ]);
+      expect(getEntityTypeUsageHitsById(state).get('person-type-id')).toEqual([
+        {
+          path: ['stages', 0, 'nodes', 0, 'subject', 'type'],
+          typeId: 'person-type-id',
+          entity: 'node',
+        },
+        {
+          path: ['stages', 0, 'nodes', 0, 'quickAdd'],
+          typeId: 'person-type-id',
+          entity: 'node',
+        },
+      ]);
+      expect(getEntityTypeUsageHitsById(state).has('absent-type-id')).toBe(
+        false,
+      );
     });
   });
 
@@ -644,59 +657,6 @@ describe('indexes selectors', () => {
       }) as unknown as RootState;
 
       expect(Object.values(getAssetIndex(state))).not.toContain(assetId);
-    });
-  });
-
-  describe('getNodeIndex()', () => {
-    it('extracts subject references into type index', () => {
-      const subject = getNodeIndex(testState);
-
-      expect(subject).toMatchSnapshot();
-    });
-  });
-
-  describe('getEdgeIndex()', () => {
-    it('extracts subject references into type index', () => {
-      const subject = getEdgeIndex(testState);
-
-      expect(subject).toMatchSnapshot();
-    });
-
-    it('detects edge types used by a NetworkComposer stage (edges[].subject)', () => {
-      const protocol = {
-        schemaVersion: 9,
-        name: 'test',
-        codebook: { edge: { 'friendship-type-id': { name: 'Friendship' } } },
-        stages: [
-          {
-            id: 's1',
-            type: 'NetworkComposer',
-            label: 'Composer',
-            nodes: [
-              {
-                id: 'composer-node-1',
-                subject: { entity: 'node', type: 'person-type-id' },
-                label: { en: 'Add a person' },
-                quickAdd: 'name-variable-id',
-              },
-            ],
-            edges: [
-              {
-                id: 'composer-edge-1',
-                subject: { entity: 'edge', type: 'friendship-type-id' },
-                label: { en: 'Connection' },
-              },
-            ],
-          },
-        ],
-      };
-      const state = getMockState({
-        activeProtocol: { present: protocol },
-      }) as unknown as RootState;
-
-      expect(Object.values(getEdgeIndex(state))).toContain(
-        'friendship-type-id',
-      );
     });
   });
 });

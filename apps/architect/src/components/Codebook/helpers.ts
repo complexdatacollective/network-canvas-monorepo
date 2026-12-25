@@ -38,7 +38,6 @@ import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import {
   getEntityTypeUsageHitsById,
   getVariableUsageHits,
-  utils,
 } from '~/selectors/indexes';
 import { getCodebook, getProtocol } from '~/selectors/protocol';
 
@@ -453,23 +452,11 @@ export const sortByLabel = (
 ): number => a.label.localeCompare(b.label, intl.locale);
 
 /**
- * Creates a selector that returns a function for getting entity usage data.
- *
- * `index` answers only "is this type referenced at all" — the gate on the
- * Delete control. Where it is referenced comes from the structured hits, so
- * the two cannot be derived from the same string by different rules.
- *
- * @param {unknown} index A joined type index (`getNodeIndex`/`getEdgeIndex`)
- * @param {Record<string, unknown>} mergeProps Props to merge with the result
- * @returns {function} Function that can be used in map operations
+ * Creates a selector that returns a function which says whether a node type or
+ * an edge type is used, which is the gate on its Delete control, and where.
+ * Both are read from the same hits.
  */
-export const makeGetEntityWithUsage = <
-  MergeProps extends Record<string, unknown>,
->(
-  index: Record<string, unknown>,
-  mergeProps: MergeProps,
-  intl: IntlShape = defaultIntl,
-) =>
+export const makeGetEntityWithUsage = (intl: IntlShape = defaultIntl) =>
   createSelector(
     [
       getStageMetaByIndex,
@@ -477,29 +464,17 @@ export const makeGetEntityWithUsage = <
       getCodebook,
       getEntityTypeUsageHitsById,
     ],
-    (stageMetaByIndex, variableMetaByIndex, codebook, hitsByTypeId) => {
-      const search = utils.buildSearch([index]);
-
-      return (_: unknown, id: string) => {
-        const inUse = search.has(id);
-        const usage = inUse
-          ? getUsageAsStageMeta(
-              stageMetaByIndex,
-              variableMetaByIndex,
-              hitsByTypeId.get(id) ?? [],
-              codebook ?? undefined,
-              intl,
-            )
-          : [];
-
-        return {
-          ...mergeProps,
-          type: id,
-          inUse,
-          usage,
-        };
-      };
-    },
+    (stageMetaByIndex, variableMetaByIndex, codebook, hitsByTypeId) =>
+      (id: string) => ({
+        inUse: hitsByTypeId.has(id),
+        usage: getUsageAsStageMeta(
+          stageMetaByIndex,
+          variableMetaByIndex,
+          hitsByTypeId.get(id) ?? [],
+          codebook ?? undefined,
+          intl,
+        ),
+      }),
   );
 
 export type LayoutWithUsage = {

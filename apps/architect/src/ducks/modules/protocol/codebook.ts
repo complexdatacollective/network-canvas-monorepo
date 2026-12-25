@@ -96,7 +96,7 @@ import { getVariablesForSubject } from '~/selectors/codebook';
 import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getLayoutEntries } from '~/selectors/codebook/layouts';
-import { getEdgeIndex, getNodeIndex, utils } from '~/selectors/indexes';
+import { getEntityTypeUsageHitsById } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
 
@@ -341,7 +341,7 @@ export const deleteDynamicAttributeAsync = createAppAsyncThunk(
 );
 
 /**
- * Whether the protocol references this entity type anywhere — the same indexes
+ * Whether the protocol references this entity type anywhere — the same hits
  * the Codebook's "used in" tags are built from (`makeGetEntityWithUsage`), read
  * again here at the moment of the write.
  *
@@ -353,12 +353,7 @@ const getEntityTypeIsUsed = (
   state: RootState,
   entity: Entity,
   type: string,
-): boolean => {
-  if (entity === 'ego') return false;
-  const typeIndex =
-    entity === 'node' ? getNodeIndex(state) : getEdgeIndex(state);
-  return utils.buildSearch([typeIndex]).has(type);
-};
+): boolean => entity !== 'ego' && getEntityTypeUsageHitsById(state).has(type);
 
 /**
  * The name of the first edge type whose allowed connections name this node
