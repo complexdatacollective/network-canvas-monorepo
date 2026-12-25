@@ -18,7 +18,7 @@ import {
 import {
   createPreferences,
   createPreviewOptions,
-  reviewStorage,
+  createReviewStorage,
 } from '~/lib/protocol-editing/browserChoices';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { createValue } from '~/lib/protocol-editing/createValue';
@@ -77,6 +77,7 @@ const reportError = (error: unknown, context: string) => {
 };
 
 type ConnectionOptions = Readonly<{
+  userId: string;
   summary: Pick<ProtocolSummary, 'lineageId' | 'name' | 'versions'>;
   source: SourceId;
   router: ProtocolRouter;
@@ -101,11 +102,12 @@ type ProtocolConnection = Readonly<{
 
 type SourceConnection = Omit<ProtocolConnection, 'moved' | 'setIntl'>;
 
-type SourceOptions = Omit<ConnectionOptions, 'router' | 'intl'> &
+type SourceOptions = Omit<ConnectionOptions, 'userId' | 'router' | 'intl'> &
   Readonly<{ basics: HostBasics; intl: () => IntlShape }>;
 
 /** What a page of a draft or of a version needs from the server. */
 export function connectProtocolClient({
+  userId,
   summary,
   source,
   router,
@@ -127,7 +129,7 @@ export function connectProtocolClient({
       open: createPreviewOpener({ summary, source }),
     },
     preferences: createPreferences(lineageId),
-    review: { storage: reviewStorage },
+    review: { storage: createReviewStorage(userId) },
     reportError,
     recordEvent: ({ name, ...properties }) =>
       captureClientEvent(name, properties),

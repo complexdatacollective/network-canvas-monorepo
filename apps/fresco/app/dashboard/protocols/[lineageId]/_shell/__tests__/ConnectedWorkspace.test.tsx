@@ -59,7 +59,11 @@ describe('the page that is connected to the server', () => {
         >
           <Providers disableAnimations nuqsAdapter={NuqsTestingAdapter}>
             <LeaveGuardProvider>
-              <ConnectedWorkspace summary={studySummary} source="v3">
+              <ConnectedWorkspace
+                userId="ada"
+                summary={studySummary}
+                source="v3"
+              >
                 {null}
               </ConnectedWorkspace>
             </LeaveGuardProvider>

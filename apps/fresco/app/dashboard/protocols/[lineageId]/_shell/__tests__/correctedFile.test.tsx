@@ -109,7 +109,11 @@ const page = (draft: typeof studySummary.draft) => (
   <NuqsTestingAdapter searchParams="?dialog=upgrade" hasMemory>
     <ShowInFresco>
       <LeaveGuardProvider>
-        <ConnectedWorkspace summary={{ ...studySummary, draft }} source="v1">
+        <ConnectedWorkspace
+          userId="ada"
+          summary={{ ...studySummary, draft }}
+          source="v1"
+        >
           <p>Page</p>
         </ConnectedWorkspace>
       </LeaveGuardProvider>

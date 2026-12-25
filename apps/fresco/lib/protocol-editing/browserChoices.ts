@@ -85,19 +85,13 @@ export function createPreferences(protocolId: string): EditorPreferences {
   };
 }
 
-const REVIEW_WRITER = 'fresco:review-writer';
-const OWN_REVIEW_MODEL = 'fresco:review-own-model';
-
-const reviewName = (protocolId: string) => `fresco:review:${protocolId}`;
-
 const isReviewOf = (
   value: unknown,
   protocolId: string,
 ): value is StoredReviewRecord =>
   isRecord(value) && value.protocolId === protocolId;
 
-const readWriter = () => {
-  const stored = readStored(REVIEW_WRITER);
+const writerOf = (stored: unknown) => {
   if (stored === OWN_MODEL) return OWN_MODEL;
   return (
     REVIEW_PROVIDERS.find((provider) => provider === stored) ??
@@ -105,24 +99,33 @@ const readWriter = () => {
   );
 };
 
-/** The reviews that this browser keeps. The server never gets them. */
-export const reviewStorage: EditorReviewStorage = {
-  read: (protocolId) => {
-    const stored = readStored(reviewName(protocolId));
-    return Promise.resolve(
-      isReviewOf(stored, protocolId) ? stored : emptyReviewRecord(protocolId),
-    );
-  },
-  write: (record) => {
-    writeStored(reviewName(record.protocolId), record);
-    return Promise.resolve();
-  },
-  readSettings: () => ({
-    writer: readWriter(),
-    ownModel: completeOwnModelSettings(readStored(OWN_REVIEW_MODEL)),
-  }),
-  writeSettings: ({ writer, ownModel }) => {
-    writeStored(REVIEW_WRITER, writer);
-    if (ownModel !== null) writeStored(OWN_REVIEW_MODEL, ownModel);
-  },
-};
+/**
+ * The reviews and the settings of one person. The server never gets them, and
+ * another person who signs in to the same browser does not get them either.
+ */
+export function createReviewStorage(userId: string): EditorReviewStorage {
+  const reviewName = (protocolId: string) =>
+    `fresco:review:${userId}:${protocolId}`;
+  const writerName = `fresco:review-writer:${userId}`;
+  const ownModelName = `fresco:review-own-model:${userId}`;
+  return {
+    read: (protocolId) => {
+      const stored = readStored(reviewName(protocolId));
+      return Promise.resolve(
+        isReviewOf(stored, protocolId) ? stored : emptyReviewRecord(protocolId),
+      );
+    },
+    write: (record) => {
+      writeStored(reviewName(record.protocolId), record);
+      return Promise.resolve();
+    },
+    readSettings: () => ({
+      writer: writerOf(readStored(writerName)),
+      ownModel: completeOwnModelSettings(readStored(ownModelName)),
+    }),
+    writeSettings: ({ writer, ownModel }) => {
+      writeStored(writerName, writer);
+      if (ownModel !== null) writeStored(ownModelName, ownModel);
+    },
+  };
+}

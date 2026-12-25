@@ -120,6 +120,7 @@ const open = async (person: string) => {
   people.set(await tabId(), person);
   const { connectProtocolClient } = await import('../connectProtocolClient');
   const connection = connectProtocolClient({
+    userId: person,
     summary: { lineageId: LINEAGE, name: 'Study', versions: [] },
     source: 'draft',
     router: { push: vi.fn(), replace: vi.fn() },

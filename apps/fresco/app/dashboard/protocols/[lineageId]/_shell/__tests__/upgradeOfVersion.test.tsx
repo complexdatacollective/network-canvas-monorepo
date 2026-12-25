@@ -71,6 +71,7 @@ const show = async (
         <ShowInFresco>
           <LeaveGuardProvider>
             <ConnectedWorkspace
+              userId="ada"
               summary={{ ...studySummary, draft }}
               source={source}
             >

@@ -30,11 +30,17 @@ import { placeOf } from './sections';
 import { useProtocolDialog } from './useProtocolDialog';
 import WorkspaceNotices from './WorkspaceNotices';
 
-type ConnectedWorkspaceProps = Readonly<{
+type WorkspaceProps = Readonly<{
   summary: ProtocolSummary;
   source: SourceId;
   children: ReactNode;
 }>;
+
+type ConnectedWorkspaceProps = WorkspaceProps &
+  Readonly<{
+    /** The person who is signed in. */
+    userId: string;
+  }>;
 
 /** The open version, when it must be upgraded before it can be edited. */
 const olderVersion = ({ versions }: ProtocolSummary, source: SourceId) =>
@@ -45,6 +51,7 @@ const olderVersion = ({ versions }: ProtocolSummary, source: SourceId) =>
 
 /** The workspace with one client, which lasts as long as the page. */
 export default function ConnectedWorkspace({
+  userId,
   summary,
   source,
   children,
@@ -53,7 +60,7 @@ export default function ConnectedWorkspace({
   const intl = useAppIntl();
   const address = `${usePathname()}?${useSearchParams().toString()}`;
   const [connection] = useState(() =>
-    connectProtocolClient({ summary, source, router, intl }),
+    connectProtocolClient({ userId, summary, source, router, intl }),
   );
 
   useEffect(() => connection.connect(), [connection]);
@@ -85,7 +92,7 @@ function LoadedWorkspace({
   loaded,
   children,
   ...workspace
-}: ConnectedWorkspaceProps &
+}: WorkspaceProps &
   Readonly<{ loaded: Promise<void>; client: ProtocolEditingClient }>) {
   use(loaded);
   const { summary, source, client } = workspace;
@@ -125,7 +132,7 @@ function LoadedWorkspace({
 function UpgradeOfVersion({
   summary,
   source,
-}: Pick<ConnectedWorkspaceProps, 'summary' | 'source'>) {
+}: Pick<WorkspaceProps, 'summary' | 'source'>) {
   const router = useRouter();
   const [dialog, setDialog] = useProtocolDialog();
   const { lineageId, name, draft } = summary;
