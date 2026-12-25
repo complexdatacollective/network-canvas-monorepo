@@ -90,6 +90,20 @@ describe('the protocol reference', () => {
     expect(PROTOCOL_REFERENCE).toContain('Never change a columnMapping');
   });
 
+  // packages/protocol-validation/src/schemas/9/filters/sort.ts: the order in
+  // which the nodes were added is the function "Existing order", which a sort
+  // rule names by its id in the stage's functions, and `"*"` is refused.
+  it('describes a sort rule by a function, and no longer the property "*"', () => {
+    expect(PROTOCOL_REFERENCE).not.toContain('"property": "*"');
+    expect(PROTOCOL_REFERENCE).not.toContain('nomination order');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '{ "id", "function": <id in the stage\'s "functions">, "direction" }',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      '{ "function": "existingOrder", "about": "node" }',
+    );
+  });
+
   // Stage dynamic attributes and `node_isParticipant` were removed from
   // schema 9: the model must not be told to write them.
   it('describes no stage dynamic attribute or participant placeholder', () => {
@@ -284,9 +298,9 @@ describe('the protocol reference', () => {
     );
   });
 
-  it('is version 12', () => {
+  it('is version 13', () => {
     expect(PROTOCOL_REFERENCE).toMatch(
-      /^# Protocol reference \(schema 9\), v12\n/u,
+      /^# Protocol reference \(schema 9\), v13\n/u,
     );
   });
 });
