@@ -10,7 +10,7 @@ import {
 import { confirmMigration, openDraft } from '~/lib/protocol-draft/openDraft';
 import { lineageWhere } from '~/lib/protocol/lineage';
 import { readVersionDocument } from '~/lib/protocol/versionDocument';
-import { readStoredFile } from '~/lib/protocol/versionFile';
+import { readStoredFile } from '~/lib/storage/readStoredFile';
 import { HAS_FILE, hasFile } from '~/lib/storage/storedFile';
 import { isStorageReady } from '~/queries/storageProvider';
 

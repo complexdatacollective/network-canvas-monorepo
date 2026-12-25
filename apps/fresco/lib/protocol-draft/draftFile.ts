@@ -8,10 +8,10 @@ import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { prisma } from '~/lib/db';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
+import { findStoredFile } from '~/lib/storage/readStoredFile';
 import { hasFile } from '~/lib/storage/storedFile';
 
 import { planContextOf, readDraft } from './draftStore';
-import { readStoredFile } from './stagedResources';
 
 type DraftFile =
   | { status: 'ok'; file: Blob }
@@ -54,8 +54,8 @@ export async function readDraftFile(lineageId: string): Promise<DraftFile> {
       async (assetId) => {
         const asset = stored.get(assetId);
         if (!asset || !hasFile(asset)) return null;
-        const contents = await readStoredFile(asset.key);
-        return contents && new Blob([new Uint8Array(contents)]);
+        const contents = await findStoredFile(asset.key);
+        return contents && new Blob([contents]);
       },
     );
     return { status: 'ok', file };

@@ -13,7 +13,7 @@ import {
 } from '@codaco/protocol-validation';
 import { ensureError } from '@codaco/shared-consts';
 import type { Asset } from '~/lib/db/generated/client';
-import { readStoredFile } from '~/lib/protocol/versionFile';
+import { readStoredFile } from '~/lib/storage/readStoredFile';
 import { hasFile } from '~/lib/storage/storedFile';
 
 import {

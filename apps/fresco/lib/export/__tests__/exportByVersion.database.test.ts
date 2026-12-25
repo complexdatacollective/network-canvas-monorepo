@@ -4,18 +4,20 @@ import { exportPipeline as legacyExportPipeline } from 'fresco-schema-8/network-
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
-  createDefaultFinishSessionStage,
   createNetcanvasReader,
-  createProtocolObjectId,
   CurrentProtocolSchema,
   loadNetcanvasArchive,
 } from '@codaco/protocol-validation';
 import { POST } from '~/app/api/export-interviews/batch/route';
 import { GET } from '~/app/api/protocol-versions/[versionId]/file/route';
 import { prisma } from '~/lib/db';
-import { Prisma } from '~/lib/db/generated/client';
+import {
+  createDesign,
+  createVersion as storeVersion,
+  day,
+  designColumns,
+} from '~/lib/db/__tests__/database/versionFixture';
 import { makeLegacyFileStreamOutputLayer } from '~/lib/export/FileStreamOutput';
 import { runBatchedExport } from '~/lib/export/runBatchedExport';
 import { consumeBatchStream } from '~/lib/export/streamProtocol';
@@ -50,12 +52,7 @@ vi.mock('~/lib/posthog-server', () => ({
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
-      Layer.succeed(AssetStorage, {
-        generatePresignedUploadUrls: () => Effect.die('not used'),
-        writeAsset: () => Effect.die('not used'),
-        deleteAssets: () => Effect.die('not used'),
-        copyAsset: () => Effect.die('not used'),
-        confirmAsset: () => Effect.die('not used'),
+      Layer.mock(AssetStorage, {
         readAsset: (key) => {
           const file = storedFiles.get(key);
           return file
@@ -74,44 +71,17 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
 const KEY_VALUE = 'not-a-real-key-value';
 const utf8 = new TextEncoder();
 const text = new TextDecoder();
-const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
-
-const localization = { defaultLocale: 'en', locales: ['en'] };
-const design = CurrentProtocolSchema.parse(
-  withInterfaceText({
-    schemaVersion: 9,
-    name: 'Fixture',
-    stages: [
-      createDefaultFinishSessionStage({
-        id: createProtocolObjectId(),
-        localization,
-      }),
-    ],
-    codebook: { node: {}, edge: {}, ego: {} },
-    localization,
-    assetManifest: {},
-  }),
-);
+const design = createDesign();
 
 const createVersion = (
   id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
+  columns: Parameters<typeof storeVersion>[1] = {},
 ) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: 'shared-hash',
-      name: id,
-      schemaVersion: 9,
-      importedAt: day(1),
-      lastModified: day(1),
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
-      stages: design.stages as Prisma.InputJsonValue,
-      codebook: design.codebook,
-      localization: design.localization,
-      interfaceText: design.interfaceText ?? Prisma.DbNull,
-      ...columns,
-    },
+  storeVersion(id, {
+    hash: 'shared-hash',
+    name: id,
+    ...designColumns(design),
+    ...columns,
   });
 
 /** Two versions whose content differs only in what the hash leaves out. */
@@ -382,6 +352,7 @@ describe('the file of a version', () => {
     await createVersionWithResources();
     storedFiles.set('key-one', utf8.encode('first picture'));
     storedFiles.set('key-two', utf8.encode('second picture'));
+    storedFiles.set('key-token', utf8.encode(KEY_VALUE));
 
     const response = await readFile('published');
 
@@ -404,6 +375,11 @@ describe('the file of a version', () => {
     };
     expect(await contentOf('one')).toBe('first picture');
     expect(await contentOf('two')).toBe('second picture');
+    // The value of the API key is in the manifest only.
+    expect(zip.file(/^assets\//).map(({ name }) => name)).toEqual([
+      'assets/one.png',
+      'assets/two.png',
+    ]);
   });
 
   it('is refused when a resource cannot be read, without giving the key', async () => {

@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoLocales } from '~/i18n/locales';
-import type { ProtocolWithInterviews } from '~/queries/protocols';
+import type { ProtocolOption } from '~/queries/protocols';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 import ExportCSVInterviewURLs from '../ExportCSVInterviewURLs';
@@ -14,19 +14,7 @@ vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: vi.fn() }),
 }));
 
-const protocol: ProtocolWithInterviews = {
-  id: 'protocol-1',
-  liveVersionId: 'protocol-1',
-  versionNumber: 1,
-  name: 'Wave 1.5',
-  schemaVersion: 9,
-  description: null,
-  importedAt: new Date(0),
-  lastModified: new Date(0),
-  originalFileUrl: null,
-  interviews: [],
-  versions: [],
-};
+const protocol: ProtocolOption = { id: 'protocol-1', name: 'Wave 1.5' };
 
 it('stops a spreadsheet from running an identifier as a formula', async () => {
   const createObjectURL = vi.fn((_blob: Blob) => 'blob:url');

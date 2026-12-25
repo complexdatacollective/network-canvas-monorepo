@@ -30,7 +30,7 @@ export const versionFileUrl = (
     withoutMissingFiles?: boolean;
   } = {},
 ) =>
-  `/api/protocol-versions/${versionId}/file${withoutMissingFiles ? '?withoutMissingFiles=true' : ''}`;
+  `/api/protocol-versions/${encodeURIComponent(versionId)}/file${withoutMissingFiles ? '?withoutMissingFiles=true' : ''}`;
 
 /** Saves the protocol file at `url` on the computer of the person. */
 export async function downloadProtocol(

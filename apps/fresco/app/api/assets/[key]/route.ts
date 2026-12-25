@@ -3,7 +3,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import { getAdmittedSession } from '~/lib/auth/guards';
 import { prisma } from '~/lib/db';
-import { getS3Bucket, getS3PublicClient } from '~/lib/storage/layers/S3Client';
+import { getS3Public } from '~/lib/storage/layers/S3Client';
 import { HAS_FILE } from '~/lib/storage/storedFile';
 
 // Must exceed the longest plausible interview session so cached redirect
@@ -106,10 +106,7 @@ export async function GET(
   }
 
   try {
-    const [client, bucket] = await Promise.all([
-      getS3PublicClient(),
-      getS3Bucket(),
-    ]);
+    const { client, bucket } = await getS3Public();
 
     const ext = getExtension(key);
     const disposition = INLINE_SAFE_EXTENSIONS.has(ext)

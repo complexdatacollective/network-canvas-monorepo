@@ -5,31 +5,34 @@ import { prisma, type TransactionClient } from '~/lib/db';
  * taken in one order, so two transactions with several lineages cannot each
  * wait for the other.
  */
-export async function lockLineages(
+async function lockLineages(
   tx: TransactionClient,
-  lineageIds: string[],
+  lineageIds: readonly string[],
 ): Promise<void> {
   for (const lineageId of [...new Set(lineageIds)].toSorted()) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fresco:lineage:${lineageId}`}, 0))`;
   }
 }
 
+/** How long a transaction may wait for a connection, and may take. */
+export const TRANSACTION_LIMITS = { maxWait: 10_000, timeout: 20_000 };
+
 /**
- * Runs `run` in a transaction that no other transaction of the same lineage
- * overlaps. The lock ends with the transaction, so it also works through a
+ * Runs `run` in a transaction that no other transaction of the same lineages
+ * overlaps. The locks end with the transaction, so they also work through a
  * connection pooler, which may give each transaction another connection.
  */
 export function withLineageLock<T>(
-  lineageId: string,
+  lineageIds: string | readonly string[],
   run: (tx: TransactionClient) => Promise<T>,
 ): Promise<T> {
-  return prisma.$transaction(
-    async (tx) => {
-      await lockLineages(tx, [lineageId]);
-      return run(tx);
-    },
-    { maxWait: 10_000, timeout: 20_000 },
-  );
+  return prisma.$transaction(async (tx) => {
+    await lockLineages(
+      tx,
+      typeof lineageIds === 'string' ? [lineageIds] : lineageIds,
+    );
+    return run(tx);
+  }, TRANSACTION_LIMITS);
 }
 
 /**

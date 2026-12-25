@@ -4,16 +4,14 @@ vi.mock('server-only', () => ({}));
 
 const {
   mockGetSignedUrl,
-  mockGetS3PublicClient,
-  mockGetS3Bucket,
+  mockGetS3Public,
   mockAssetFindUnique,
   mockProtocolFindFirst,
   mockUploadFindFirst,
   mockGetAdmittedSession,
 } = vi.hoisted(() => ({
   mockGetSignedUrl: vi.fn(),
-  mockGetS3PublicClient: vi.fn(),
-  mockGetS3Bucket: vi.fn(),
+  mockGetS3Public: vi.fn(),
   mockAssetFindUnique: vi.fn(),
   mockProtocolFindFirst: vi.fn(),
   mockUploadFindFirst: vi.fn(),
@@ -24,8 +22,7 @@ vi.mock('@aws-sdk/s3-request-presigner', () => ({
   getSignedUrl: mockGetSignedUrl,
 }));
 vi.mock('~/lib/storage/layers/S3Client', () => ({
-  getS3PublicClient: mockGetS3PublicClient,
-  getS3Bucket: mockGetS3Bucket,
+  getS3Public: mockGetS3Public,
 }));
 vi.mock('~/lib/auth/guards', () => ({
   getAdmittedSession: mockGetAdmittedSession,
@@ -47,8 +44,7 @@ const call = (key: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockGetS3PublicClient.mockResolvedValue({});
-  mockGetS3Bucket.mockResolvedValue('assets');
+  mockGetS3Public.mockResolvedValue({ client: {}, bucket: 'assets' });
   mockGetSignedUrl.mockResolvedValue(
     'https://app.example.com/assets/abc.png?X-Amz-Signature=sig',
   );

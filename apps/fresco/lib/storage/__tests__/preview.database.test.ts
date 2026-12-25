@@ -4,12 +4,6 @@ import { DeleteObjectsCommand, S3Client } from '@aws-sdk/client-s3';
 import { UTApi } from 'uploadthing/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import {
-  createDefaultFinishSessionStage,
-  createProtocolObjectId,
-  CurrentProtocolSchema,
-} from '@codaco/protocol-validation';
 import { importProtocol } from '~/actions/importProtocol';
 import {
   cleanupUploadedFiles,
@@ -19,6 +13,7 @@ import {
 import { resetAppSettings } from '~/actions/reset';
 import { prisma } from '~/lib/db';
 import { connectTo } from '~/lib/db/__tests__/database/testDatabase';
+import { createDesign } from '~/lib/db/__tests__/database/versionFixture';
 import { deleteFromUploadThing } from '~/lib/storage/deleteStoredFiles';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 import { sweepAtSetup } from '~/scripts/sweep-at-setup';
@@ -68,22 +63,7 @@ vi.mock('~/lib/activityFeed', () => ({
   addEvents: vi.fn(),
 }));
 
-const localization = { defaultLocale: 'en', locales: ['en'] };
-const protocol = CurrentProtocolSchema.parse(
-  withInterfaceText({
-    schemaVersion: 9,
-    name: 'Fixture',
-    stages: [
-      createDefaultFinishSessionStage({
-        id: createProtocolObjectId(),
-        localization,
-      }),
-    ],
-    codebook: { node: {}, edge: {}, ego: {} },
-    localization,
-    assetManifest: {},
-  }),
-);
+const protocol = createDesign();
 
 const deletedKeys: string[] = [];
 

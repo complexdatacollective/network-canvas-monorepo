@@ -6,7 +6,7 @@ import { GET as getInterview } from '~/app/api/[version]/interview/[interviewId]
 import { GET as listInterviews } from '~/app/api/[version]/interview/route';
 import { GET as listProtocols } from '~/app/api/[version]/protocols-meta/route';
 import { prisma } from '~/lib/db';
-import { type Prisma } from '~/lib/db/generated/client';
+import { createVersion, day } from '~/lib/db/__tests__/database/versionFixture';
 
 vi.mock('server-only', () => ({}));
 vi.mock('~/queries/appSettings', () => ({
@@ -16,26 +16,6 @@ vi.mock('~/app/api/_helpers/auth', () => ({
   createCorsHeaders: () => ({}),
   requireApiTokenAuth: () => Promise.resolve({ valid: true }),
 }));
-
-const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
-
-const createVersion = (
-  id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: `hash-${id}`,
-      name: `${id}.netcanvas`,
-      schemaVersion: 9,
-      importedAt: day(1),
-      lastModified: day(1),
-      stages: [],
-      codebook: { node: {}, edge: {} },
-      ...columns,
-    },
-  });
 
 const createInterview = (id: string, protocolId: string) =>
   prisma.interview.create({
@@ -74,7 +54,7 @@ beforeEach(async () => {
   await prisma.participant.deleteMany();
   await prisma.protocol.deleteMany();
 
-  await createVersion('first');
+  await createVersion('first', { codebook: { node: {}, edge: {} } });
   await createInterview('one', 'first');
 });
 

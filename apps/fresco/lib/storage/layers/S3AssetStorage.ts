@@ -8,19 +8,15 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Effect, Layer } from 'effect';
 
 import { AssetStorageError } from '~/lib/storage/errors';
-import {
-  getS3Bucket,
-  getS3PublicClient,
-  getS3ServerClient,
-} from '~/lib/storage/layers/S3Client';
+import { getS3Public, getS3Server } from '~/lib/storage/layers/S3Client';
 import { deleteFromS3, generateS3Key } from '~/lib/storage/s3';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 export const S3AssetStorage = Layer.succeed(AssetStorage, {
   generatePresignedUploadUrls: (files) =>
     Effect.gen(function* () {
-      const [client, bucket] = yield* Effect.tryPromise({
-        try: () => Promise.all([getS3PublicClient(), getS3Bucket()]),
+      const { client, bucket } = yield* Effect.tryPromise({
+        try: () => getS3Public(),
         catch: (error) =>
           new AssetStorageError({
             cause: error,
@@ -60,10 +56,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
   writeAsset: ({ name, contents }) =>
     Effect.tryPromise({
       try: async (abortSignal) => {
-        const [client, bucket] = await Promise.all([
-          getS3ServerClient(),
-          getS3Bucket(),
-        ]);
+        const { client, bucket } = await getS3Server();
         const key = generateS3Key(name);
         await client.send(
           new PutObjectCommand({ Bucket: bucket, Key: key, Body: contents }),
@@ -81,10 +74,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
   readAsset: (key) =>
     Effect.tryPromise({
       try: async (abortSignal) => {
-        const [client, bucket] = await Promise.all([
-          getS3ServerClient(),
-          getS3Bucket(),
-        ]);
+        const { client, bucket } = await getS3Server();
         const { Body } = await client.send(
           new GetObjectCommand({ Bucket: bucket, Key: key }),
           { abortSignal },
@@ -102,10 +92,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
   confirmAsset: (key) =>
     Effect.tryPromise({
       try: async (abortSignal) => {
-        const [client, bucket] = await Promise.all([
-          getS3ServerClient(),
-          getS3Bucket(),
-        ]);
+        const { client, bucket } = await getS3Server();
         await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), {
           abortSignal,
         });
@@ -120,10 +107,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
   copyAsset: (from, to) =>
     Effect.tryPromise({
       try: async (abortSignal) => {
-        const [client, bucket] = await Promise.all([
-          getS3ServerClient(),
-          getS3Bucket(),
-        ]);
+        const { client, bucket } = await getS3Server();
         await client.send(
           new CopyObjectCommand({
             Bucket: bucket,
@@ -144,8 +128,8 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
     Effect.gen(function* () {
       if (keys.length === 0) return;
 
-      const [client, bucket] = yield* Effect.tryPromise({
-        try: () => Promise.all([getS3ServerClient(), getS3Bucket()]),
+      const { client, bucket } = yield* Effect.tryPromise({
+        try: () => getS3Server(),
         catch: (error) =>
           new AssetStorageError({
             cause: error,

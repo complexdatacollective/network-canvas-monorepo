@@ -40,16 +40,11 @@ vi.mock(import('~/lib/storage/unreferencedFiles'), async (original) => {
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
-      Layer.succeed(AssetStorage, {
-        generatePresignedUploadUrls: () => Effect.die('not used'),
+      Layer.mock(AssetStorage, {
         writeAsset: ({ name, contents }) => {
           written(name, contents.byteLength);
           return Effect.succeed(`key-${written.mock.calls.length}`);
         },
-        confirmAsset: () => Effect.die('not used'),
-        readAsset: () => Effect.die('not used'),
-        deleteAssets: () => Effect.die('not used'),
-        copyAsset: () => Effect.die('not used'),
       }),
     ),
 }));

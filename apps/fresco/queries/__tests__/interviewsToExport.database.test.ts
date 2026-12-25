@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { prisma } from '~/lib/db';
+import { createVersion, day } from '~/lib/db/__tests__/database/versionFixture';
 import { type Prisma } from '~/lib/db/generated/client';
 
 import { listInterviewsToExport } from '../interviews';
@@ -9,24 +10,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn() }));
 vi.mock('~/lib/cache', () => ({ safeCacheTag: vi.fn() }));
 
-const time = new Date(Date.UTC(2026, 0, 1));
-
-const createVersion = (
-  id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: `hash-${id}`,
-      name: id,
-      schemaVersion: 9,
-      lastModified: time,
-      stages: [],
-      codebook: {},
-      ...columns,
-    },
-  });
+const time = day(1);
 
 const createInterview = async (
   protocolId: string,

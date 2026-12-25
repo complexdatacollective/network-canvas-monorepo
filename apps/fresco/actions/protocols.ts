@@ -4,7 +4,6 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { addEvents } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
-import { prisma } from '~/lib/db';
 import { deleteLineages } from '~/lib/protocol/deleteLineages';
 import {
   type DeletionSummary,
@@ -12,7 +11,7 @@ import {
   isAsExpected,
   readDeletionSummary,
 } from '~/lib/protocol/deletionSummary';
-import { lockLineages } from '~/lib/protocol/lineageLock';
+import { withLineageLock } from '~/lib/protocol/lineageLock';
 import {
   expireUploads,
   sweepAfterResponse,
@@ -65,14 +64,10 @@ export async function deleteProtocols({
   const { user } = await requireApiAuth();
 
   try {
-    const names = await prisma.$transaction(
-      async (tx) => {
-        await lockLineages(tx, lineageIds);
-        return (await isAsExpected(tx, lineageIds, user.userId, expected))
-          ? deleteLineages(tx, lineageIds)
-          : null;
-      },
-      { maxWait: 10_000, timeout: 20_000 },
+    const names = await withLineageLock(lineageIds, async (tx) =>
+      (await isAsExpected(tx, lineageIds, user.userId, expected))
+        ? deleteLineages(tx, lineageIds)
+        : null,
     );
     if (names === null) return { status: 'changed' };
 

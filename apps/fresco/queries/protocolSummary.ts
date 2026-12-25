@@ -59,7 +59,7 @@ const latest = (dates: readonly Date[]) =>
 const readDrafts = async (lineageId?: string) => {
   const drafts = await prisma.protocolDraft.findMany({
     // The row of a discarded draft stays, without its sections.
-    where: { lineageId, NOT: { sections: { equals: Prisma.DbNull } } },
+    where: { lineageId, sections: { not: Prisma.DbNull } },
     select: {
       lineageId: true,
       name: true,

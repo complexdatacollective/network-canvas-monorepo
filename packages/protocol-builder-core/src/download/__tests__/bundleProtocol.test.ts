@@ -12,6 +12,7 @@ import {
   bundleProtocol,
   DownloadRefusedError,
   UnresolvedAssetsError,
+  zipProtocol,
 } from '../bundleProtocol.ts';
 
 const END_STAGE_ID = ProtocolObjectIdSchema.parse(
@@ -196,6 +197,40 @@ describe('bundleProtocol', () => {
       type: 'apikey',
       value: 'secret',
       name: 'Mapbox',
+    });
+  });
+});
+
+describe('zipProtocol', () => {
+  it('can leave out missing files, whose entries then name no other file', async () => {
+    const missing = asset('image', 'map.png', 'Missing map');
+    const key = { type: 'apikey' as const, value: 'secret', name: 'Mapbox' };
+    const read = vi.fn((id: string) =>
+      Promise.resolve(id === 'map' ? new Blob(['map bytes']) : null),
+    );
+
+    const file = await zipProtocol(
+      { name: 'test' },
+      { gone: missing, map: asset('image', 'a.png', 'Map'), key },
+      read,
+      { skipMissing: true },
+    );
+
+    expect(read.mock.calls).toEqual([['gone'], ['map']]);
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    expect(
+      Object.keys(zip.files).filter((path) => !zip.files[path]?.dir),
+    ).toEqual(['protocol.json', 'assets/map.png']);
+    const exported: unknown = JSON.parse(
+      (await zip.file('protocol.json')?.async('string')) ?? '{}',
+    );
+    expect(exported).toEqual({
+      name: 'test',
+      assetManifest: {
+        gone: { ...missing, source: 'gone.png' },
+        map: asset('image', 'map.png', 'Map'),
+        key,
+      },
     });
   });
 });

@@ -1,6 +1,7 @@
 import { requireApiAuth } from '~/lib/auth/guards';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
 import { readDraftFile } from '~/lib/protocol-draft/draftFile';
+import { protocolFileResponse } from '~/lib/protocol/protocolFileResponse';
 
 export async function GET(
   _request: Request,
@@ -23,15 +24,7 @@ export async function GET(
       return Response.json(outcome, { status: 409 });
     }
 
-    // Streamed, because a serverless host limits the size of a response that
-    // is not.
-    return new Response(outcome.file.stream(), {
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'Content-Disposition': 'attachment',
-        'Cache-Control': 'no-store',
-      },
-    });
+    return protocolFileResponse(outcome.file);
   } catch (error) {
     await captureException(error);
     await flushPostHog();

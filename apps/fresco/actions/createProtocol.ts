@@ -5,9 +5,7 @@ import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protoco
 import { CurrentProtocolSchema } from '@codaco/protocol-validation';
 import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import { getServerIntl } from '~/i18n/server';
-import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
-import { safeUpdateTag } from '~/lib/cache';
 import { copyLiveVersion } from '~/lib/protocol-draft/copyLiveVersion';
 import {
   copyDraft,
@@ -16,6 +14,7 @@ import {
 } from '~/lib/protocol-draft/openDraft';
 import { createFromTemplate } from '~/lib/protocol-templates/createFromTemplate';
 import { readTemplate } from '~/lib/protocol-templates/templates';
+import { recordCreation } from '~/lib/protocol/recordCreation';
 import { getProtocolSummary } from '~/queries/protocolSummary';
 import { isStorageReady } from '~/queries/storageProvider';
 import {
@@ -36,15 +35,6 @@ const messages = defineMessages({
 
 type Created = { status: 'created'; lineageId: string; name: string };
 
-const record = (username: string, protocol: string) => {
-  void addEvent(
-    'Protocol Created',
-    `User ${username} created protocol "${protocol}"`,
-    { kind: 'protocolCreated', values: { username, protocol } },
-  );
-  safeUpdateTag('activityFeed');
-};
-
 /** Creates a protocol without stages, except the one that ends an interview. */
 export async function createBlankProtocol(
   request: BlankProtocolRequest,
@@ -60,7 +50,7 @@ export async function createBlankProtocol(
     }),
   );
   const { lineageId } = await createProtocol({ document });
-  record(user.username, document.name);
+  recordCreation(user.username, document.name);
   return { status: 'created', lineageId, name: document.name };
 }
 
@@ -80,7 +70,7 @@ export async function createProtocolFromTemplate(
     name: stripXmlIllegalCharacters(name),
   };
   const lineageId = await createFromTemplate(document, template.files);
-  record(user.username, document.name);
+  recordCreation(user.username, document.name);
   return { status: 'created', lineageId, name: document.name };
 }
 
@@ -103,7 +93,7 @@ export async function duplicateProtocol(
       ? fromDraft
       : await copyLiveVersion({ lineageId, name });
   if (copy.status !== 'copied') return { status: copy.status };
-  record(user.username, name);
+  recordCreation(user.username, name);
   return { status: 'created', lineageId: copy.lineageId, name };
 }
 

@@ -1,27 +1,32 @@
-import { Effect } from 'effect';
-import JSZip from 'jszip';
+import { z } from 'zod/mini';
 
+import {
+  UnresolvedAssetsError,
+  zipProtocol,
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { prisma } from '~/lib/db';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { readStoredFile } from '~/lib/storage/readStoredFile';
 import { hasFile } from '~/lib/storage/storedFile';
 
 import { readVersionDocument } from './versionDocument';
 
 type VersionFile =
-  | { status: 'ok'; bytes: Uint8Array<ArrayBuffer> }
+  | { status: 'ok'; file: Blob }
   | { status: 'missing' }
   | { status: 'missingFiles'; names: string[] }
   | { status: 'unreadable'; reason: string };
 
-export const readStoredFile = async (key: string) => {
-  const storageLayer = await getStorageLayer();
-  const bytes = await Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    return yield* assetStorage.readAsset(key);
-  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
-  return new Uint8Array(bytes);
-};
+// The type of a schema 7 document says nothing about its manifest.
+const ManifestSchema = z.optional(
+  z.record(
+    z.string(),
+    z.looseObject({
+      type: z.string(),
+      name: z.string(),
+      source: z.optional(z.string()),
+    }),
+  ),
+);
 
 /**
  * The `.netcanvas` file of a version: the file that was imported, or for a
@@ -45,56 +50,31 @@ export async function readVersionFile(
   if (version.originalFileKey) {
     return {
       status: 'ok',
-      bytes: await readStoredFile(version.originalFileKey),
+      file: new Blob([await readStoredFile(version.originalFileKey)]),
     };
   }
 
   const stored = await readVersionDocument(versionId);
   if (stored.status !== 'ok') return stored;
 
-  const zip = new JSZip();
   const assets = new Map(stored.assets.map((asset) => [asset.assetId, asset]));
-  const fileOf = (assetId: string) => {
-    const asset = assets.get(assetId);
-    return asset && hasFile(asset) ? asset : undefined;
-  };
-  const entries = Object.entries(stored.document.assetManifest ?? {});
-  const names = entries
-    .filter(([assetId, { type }]) => type !== 'apikey' && !fileOf(assetId))
-    .map(([, { name }]) => name);
-  if (names.length > 0 && !withoutMissingFiles) {
-    return { status: 'missingFiles', names };
-  }
-
-  const manifest: [string, unknown][] = [];
-  let fileCount = 0;
-
-  for (const [assetId, entry] of entries) {
-    if (entry.type === 'apikey') {
-      manifest.push([assetId, entry]);
-      continue;
+  try {
+    const file = await zipProtocol(
+      stored.document,
+      ManifestSchema.parse(stored.document.assetManifest),
+      async (assetId) => {
+        const asset = assets.get(assetId);
+        return asset && hasFile(asset)
+          ? new Blob([await readStoredFile(asset.key)])
+          : null;
+      },
+      { skipMissing: withoutMissingFiles },
+    );
+    return { status: 'ok', file };
+  } catch (error) {
+    if (error instanceof UnresolvedAssetsError) {
+      return { status: 'missingFiles', names: error.assetNames };
     }
-    const file = fileOf(assetId);
-    // Numbered, because two resources can have files with the same name.
-    fileCount += 1;
-    const extension = /\.[A-Za-z0-9]+$/.exec(entry.source)?.[0] ?? '';
-    const source = `${String(fileCount)}${extension}`;
-    if (file) zip.file(`assets/${source}`, await readStoredFile(file.key));
-    manifest.push([assetId, { ...entry, source }]);
+    throw error;
   }
-
-  zip.file(
-    'protocol.json',
-    JSON.stringify(
-      { ...stored.document, assetManifest: Object.fromEntries(manifest) },
-      null,
-      2,
-    ),
-  );
-  return {
-    status: 'ok',
-    bytes: new Uint8Array(
-      await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }),
-    ),
-  };
 }

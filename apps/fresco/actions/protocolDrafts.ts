@@ -1,32 +1,17 @@
 'use server';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
 import { getServerIntl } from '~/i18n/server';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
 import { editFromVersion } from '~/lib/protocol-draft/editFromVersion';
 import { discardDraft } from '~/lib/protocol-draft/openDraft';
+import {
+  recordCreation,
+  savedCopyMessages,
+} from '~/lib/protocol/recordCreation';
 import { sweepAfterResponse } from '~/lib/storage/unreferencedFiles';
 import { getProtocolSummary } from '~/queries/protocolSummary';
-
-const messages = defineMessages({
-  savedCopyName: {
-    id: 'fresco.actions.protocolDrafts.savedCopyName',
-    defaultMessage: '{name} (saved copy)',
-    description:
-      'Name that is given to a copy of a protocol. The copy keeps the unpublished changes that somebody made to the protocol before the draft was replaced by an earlier version. name is the name of the protocol.',
-  },
-});
-
-const recordCreation = (username: string, protocol: string) => {
-  void addEvent(
-    'Protocol Created',
-    `User ${username} created protocol "${protocol}"`,
-    { kind: 'protocolCreated', values: { username, protocol } },
-  );
-  safeUpdateTag('activityFeed');
-};
 
 /**
  * Removes the unpublished changes of a draft, for the person who has the
@@ -122,7 +107,7 @@ export async function editProtocolFromVersion({
     person: { userId, username, tabId },
     requestId,
     savedCopyName: replaceChanges
-      ? (name) => intl.formatMessage(messages.savedCopyName, { name })
+      ? (name) => intl.formatMessage(savedCopyMessages.name, { name })
       : null,
   });
   if (outcome.status === 'open' && outcome.savedCopy !== null) {

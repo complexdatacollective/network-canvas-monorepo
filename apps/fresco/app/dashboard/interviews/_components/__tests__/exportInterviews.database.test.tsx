@@ -6,12 +6,8 @@ import { Layer } from 'effect';
 import { strFromU8, unzipSync } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
-  createDefaultFinishSessionStage,
   createNetcanvasReader,
-  createProtocolObjectId,
-  CurrentProtocolSchema,
   loadNetcanvasArchive,
 } from '@codaco/protocol-validation';
 import { POST } from '~/app/api/export-interviews/batch/route';
@@ -19,7 +15,11 @@ import { GET } from '~/app/api/protocol-versions/[versionId]/file/route';
 import ShowInFresco from '~/app/dashboard/protocols/_components/testing/ShowInFresco';
 import { ExportProgressProvider } from '~/components/ExportProgressProvider';
 import { prisma } from '~/lib/db';
-import { Prisma } from '~/lib/db/generated/client';
+import {
+  createDesign,
+  createVersion as storeVersion,
+  designColumns,
+} from '~/lib/db/__tests__/database/versionFixture';
 
 import '../../../../../vitest.setup';
 import { ExportInterviewsDialog } from '../ExportInterviewsDialog';
@@ -49,51 +49,26 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
 }));
 
 const KEY_VALUE = 'not-a-real-key-value';
-const localization = { defaultLocale: 'en', locales: ['en'] };
-const design = CurrentProtocolSchema.parse(
-  withInterfaceText({
-    schemaVersion: 9,
-    name: 'Study',
-    stages: [
-      createDefaultFinishSessionStage({
-        id: createProtocolObjectId(),
-        localization,
-      }),
-    ],
-    codebook: { node: {}, edge: {}, ego: {} },
-    localization,
-    assetManifest: {},
-  }),
-);
+const design = designColumns(createDesign('Study'));
 
 const createVersion = (id: string, versionNumber: number) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      lineageId: 'first',
-      versionNumber,
-      hash: `hash-${id}`,
-      name: 'Study',
-      schemaVersion: 9,
-      lastModified: new Date(),
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
-      stages: design.stages as Prisma.InputJsonValue,
-      codebook: design.codebook,
-      localization: design.localization,
-      interfaceText: design.interfaceText ?? Prisma.DbNull,
-      assetManifest: { token: { type: 'apikey', name: 'Map token' } },
-      assets: {
-        connectOrCreate: {
-          where: { assetId: 'token' },
-          create: {
-            key: 'key-token',
-            assetId: 'token',
-            name: 'Map token',
-            type: 'apikey',
-            url: '',
-            size: 0,
-            value: KEY_VALUE,
-          },
+  storeVersion(id, {
+    lineageId: 'first',
+    versionNumber,
+    name: 'Study',
+    ...design,
+    assetManifest: { token: { type: 'apikey', name: 'Map token' } },
+    assets: {
+      connectOrCreate: {
+        where: { assetId: 'token' },
+        create: {
+          key: 'key-token',
+          assetId: 'token',
+          name: 'Map token',
+          type: 'apikey',
+          url: '',
+          size: 0,
+          value: KEY_VALUE,
         },
       },
     },

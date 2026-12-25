@@ -2,12 +2,6 @@ import { NextRequest } from 'next/server';
 import { SuperJSON } from 'superjson';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import {
-  createDefaultFinishSessionStage,
-  createProtocolObjectId,
-  CurrentProtocolSchema,
-} from '@codaco/protocol-validation';
 import {
   createInterview,
   getIncompleteInterviewUrlData,
@@ -16,7 +10,12 @@ import { mapInterviewPayload } from '~/app/(interview)/interview/[interviewId]/m
 import { GET } from '~/app/(interview)/onboard/[protocolId]/route';
 import { searchParamsCache } from '~/app/dashboard/_components/InterviewsTable/searchParams';
 import { prisma } from '~/lib/db';
-import { Prisma } from '~/lib/db/generated/client';
+import {
+  createDesign,
+  createVersion,
+  day,
+  designColumns,
+} from '~/lib/db/__tests__/database/versionFixture';
 import { setLimitInterviewsCookie } from '~/lib/limitInterviewsCookie';
 import {
   getInterviewById,
@@ -59,46 +58,6 @@ vi.mock('~/lib/cache', () => ({
 vi.mock('~/queries/appSettings', () => ({
   getAppSetting: (key: keyof typeof settings) => Promise.resolve(settings[key]),
 }));
-
-const localization = { defaultLocale: 'en', locales: ['en'] };
-const design = CurrentProtocolSchema.parse(
-  withInterfaceText({
-    schemaVersion: 9,
-    name: 'Fixture',
-    stages: [
-      createDefaultFinishSessionStage({
-        id: createProtocolObjectId(),
-        localization,
-      }),
-    ],
-    codebook: { node: {}, edge: {}, ego: {} },
-    localization,
-    assetManifest: {},
-  }),
-);
-
-const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
-
-const createVersion = (
-  id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: `hash-${id}`,
-      name: `${id}.netcanvas`,
-      schemaVersion: 9,
-      importedAt: day(1),
-      lastModified: day(1),
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
-      stages: design.stages as Prisma.InputJsonValue,
-      codebook: design.codebook,
-      localization: design.localization,
-      interfaceText: design.interfaceText ?? Prisma.DbNull,
-      ...columns,
-    },
-  });
 
 /** A protocol stored before versions existed, with a second version. */
 const createTwoVersions = async () => {
@@ -212,8 +171,10 @@ describe('the limit of one interview for each browser', () => {
 
 describe('the interview that a participant opens', () => {
   it('has the design of its own version, and nothing about its publication', async () => {
+    const design = createDesign();
     await prisma.user.create({ data: { id: 'publisher', username: 'ada' } });
     await createVersion('first', {
+      ...designColumns(design),
       versionNote: 'private note',
       publishedById: 'publisher',
       publishedAt: day(1),
@@ -245,46 +206,25 @@ describe('the interview that a participant opens', () => {
 });
 
 describe('the lists of the dashboard', () => {
-  it('have each protocol once, with its versions', async () => {
+  it('have each protocol once, with the name of its live version', async () => {
     await createTwoVersions();
-    await createVersion('other');
-    await createStoredInterview('first', 'p');
-    await createStoredInterview('second', 'q', day(3));
+    await createVersion('other', { importedAt: day(2) });
+    const listed = async () =>
+      SuperJSON.parse<GetProtocolsQuery>(await getProtocols());
 
-    const protocols = SuperJSON.parse<GetProtocolsQuery>(await getProtocols());
-
-    expect(protocols.map(({ id }) => id).toSorted()).toEqual([
-      'first',
-      'other',
+    expect(await listed()).toEqual([
+      { id: 'first', name: 'Second name' },
+      { id: 'other', name: 'other' },
     ]);
-    const protocol = protocols.find(({ id }) => id === 'first');
-    expect(protocol).toMatchObject({
-      name: 'Second name',
-      liveVersionId: 'second',
-      versionNumber: 2,
-    });
-    expect(protocol?.interviews).toHaveLength(2);
-    expect(
-      protocol?.versions.map(({ id, versionNumber, name, interviews }) => [
-        id,
-        versionNumber,
-        name,
-        interviews.length,
-      ]),
-    ).toEqual([
-      ['second', 2, 'Second name', 1],
-      ['first', 1, 'first', 1],
-    ]);
-  });
 
-  it('follow the version that was made live again', async () => {
-    await createTwoVersions();
     await prisma.protocol.update({
       where: { id: 'first' },
       data: { liveSince: day(3) },
     });
-    const [protocol] = SuperJSON.parse<GetProtocolsQuery>(await getProtocols());
-    expect(protocol).toMatchObject({ liveVersionId: 'first' });
+    expect(await listed()).toEqual([
+      { id: 'first', name: 'first' },
+      { id: 'other', name: 'other' },
+    ]);
   });
 
   it('count the interviews and the participants of every version', async () => {

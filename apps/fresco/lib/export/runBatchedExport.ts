@@ -18,6 +18,7 @@ import {
   type ExportBatch,
   type InterviewProtocol,
 } from '~/lib/export/streamProtocol';
+import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
 import type { FrescoExportOptions } from '~/schemas/export';
 import stringifyCSV from '~/utils/stringifyCSV';
 
@@ -111,10 +112,7 @@ const fetchProtocolFile = (
   signal: AbortSignal,
 ): Promise<Uint8Array> =>
   withRetry(async () => {
-    const res = await fetch(
-      `/api/protocol-versions/${encodeURIComponent(versionId)}/file`,
-      { signal },
-    );
+    const res = await fetch(versionFileUrl(versionId), { signal });
     if (!res.ok) {
       throw new Error(
         `A protocol file could not be read: status ${String(res.status)}`,

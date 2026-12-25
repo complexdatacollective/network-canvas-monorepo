@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2';
-import { Effect, Redacted, Schema, Semaphore } from 'effect';
+import { Effect, Predicate, Redacted, Schema, Semaphore } from 'effect';
 
 import {
   type ApplyInputSchema,
@@ -36,10 +36,7 @@ const NO_HISTORY = { canUndo: false, canRedo: false };
 const LEASE_REFUSALS = ['NotEditing', 'NotLockHolder', 'SectionsLocked'];
 
 const isLeaseRefusal = (error: unknown) =>
-  typeof error === 'object' &&
-  error !== null &&
-  '_tag' in error &&
-  LEASE_REFUSALS.some((tag) => tag === error._tag);
+  LEASE_REFUSALS.some((tag) => Predicate.isTagged(error, tag));
 
 type DraftWriterOptions = Readonly<{
   protocolId: string;

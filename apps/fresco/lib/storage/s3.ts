@@ -11,7 +11,7 @@ import { assertStorageIsNotShared } from '~/lib/storage/sharedStorage';
 
 export function createS3Client(
   endpoint: string,
-  config: S3StorageConfig,
+  config: Pick<S3StorageConfig, 'region' | 'accessKeyId' | 'secretAccessKey'>,
 ): S3Client {
   return new S3Client({
     endpoint,

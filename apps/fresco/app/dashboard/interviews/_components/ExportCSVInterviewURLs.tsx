@@ -9,7 +9,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { IncompleteInterviewUrlData } from '~/actions/interviews';
 import { useDownload } from '~/hooks/useDownload';
-import type { ProtocolWithInterviews } from '~/queries/protocols';
+import type { ProtocolOption } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
 
 const messages = defineMessages({
@@ -64,7 +64,7 @@ function ExportCSVInterviewURLs({
   interviews,
   disabled = false,
 }: {
-  protocol?: ProtocolWithInterviews;
+  protocol?: ProtocolOption;
   interviews: IncompleteInterviewUrlData[];
   disabled?: boolean;
 }) {
