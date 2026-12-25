@@ -72,6 +72,25 @@ describe('nodesAsSaved', () => {
     expect(attributesOf(nodes, 'friend')).toEqual({ [NAME]: 'Kim' });
   });
 
+  it('keeps the stored relationship of someone who gains only a name', () => {
+    const nodes = nodesAsSaved(
+      [person('mum', { [RELATIONSHIP]: ['parent'] }), person('friend')],
+      {
+        nameAttribute: NAME,
+        unnamed: new Map([['mum', 'Mother']]),
+        relationship: {
+          attribute: RELATIONSHIP,
+          // Leaving writes only the relationships that are not already right.
+          writes: [{ personId: 'friend', relationship: undefined }],
+        },
+      },
+    );
+    expect(attributesOf(nodes, 'mum')).toEqual({
+      [NAME]: 'Mother',
+      [RELATIONSHIP]: ['parent'],
+    });
+  });
+
   it('reads a person and an attribute called "__proto__" like any other', () => {
     const [read] = nodesAsSaved([person('__proto__')], {
       nameAttribute: '__proto__',

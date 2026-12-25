@@ -108,6 +108,7 @@ import {
   type UndoCommand,
   useUndoStore,
 } from '../NetworkComposer/useUndoStore';
+import { attributesAsSaved } from '../pedigree-common/asSaved';
 import { pedigreeFraming } from '../pedigree-common/framing';
 import {
   participantsFamily,
@@ -1125,24 +1126,15 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     const fillIn = (
       attributes: Readonly<Record<string, unknown>>,
       { words: nameWords, relationship }: LabelCompletion,
-    ) => {
-      const filled = { ...attributes };
-      if (nameWords !== undefined) {
-        writeOwnProperty(
-          filled,
-          config.nameAttribute,
-          withoutSoftHyphens(nameWords),
-        );
-      }
-      if (relationshipAttribute !== undefined) {
-        writeOwnProperty(
-          filled,
-          relationshipAttribute,
-          relationship === undefined ? undefined : [relationship],
-        );
-      }
-      return filled;
-    };
+    ) =>
+      attributesAsSaved(attributes, {
+        nameAttribute: config.nameAttribute,
+        words: nameWords,
+        relationship:
+          relationshipAttribute === undefined
+            ? undefined
+            : { attribute: relationshipAttribute, value: relationship },
+      });
     if (panelMode.kind === 'add') {
       return (attributes) => {
         const typedName = readOwnProperty(attributes, config.nameAttribute);

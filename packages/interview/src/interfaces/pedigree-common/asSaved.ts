@@ -1,13 +1,51 @@
+import type { PedigreeRelationshipToParticipant } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
   readOwnProperty,
+  type VariableValue,
   writeOwnProperty,
 } from '@codaco/shared-consts';
 
 import { withoutSoftHyphens } from '../FamilyPedigree/generatedLabels';
 import type { relationshipWrites } from '../FamilyPedigree/relationshipToParticipant';
+
+type SavedRelationship = Readonly<{
+  attribute: string;
+  value: PedigreeRelationshipToParticipant | undefined;
+}>;
+
+/**
+ * One person's `attributes` with the answers that leaving the Family Pedigree
+ * would save: `words`, without soft hyphens, as their name, and `relationship`
+ * as their relationship to the participant, which is cleared where its `value`
+ * is undefined. Without `words` the name is kept, and without `relationship`
+ * the stored relationship is.
+ */
+export function attributesAsSaved<Value>(
+  attributes: Readonly<Record<string, Value>>,
+  {
+    nameAttribute,
+    words,
+    relationship,
+  }: Readonly<{
+    nameAttribute: string;
+    words: string | undefined;
+    relationship: SavedRelationship | undefined;
+  }>,
+): Record<string, Value | VariableValue> {
+  const saved: Record<string, Value | VariableValue> = { ...attributes };
+  if (words !== undefined) {
+    writeOwnProperty(saved, nameAttribute, withoutSoftHyphens(words));
+  }
+  if (relationship?.value !== undefined) {
+    writeOwnProperty(saved, relationship.attribute, [relationship.value]);
+  } else if (relationship !== undefined) {
+    delete saved[relationship.attribute];
+  }
+  return saved;
+}
 
 /**
  * `nodes` with the answers that leaving the Family Pedigree would save: as the
@@ -42,24 +80,24 @@ export function nodesAsSaved(
     const id = node[entityPrimaryKeyProperty];
     const stored = node[entityAttributesProperty];
     const words = unnamed.get(id);
-    const name = words === undefined ? undefined : withoutSoftHyphens(words);
     const writesName =
-      name !== undefined && readOwnProperty(stored, nameAttribute) !== name;
+      words !== undefined &&
+      readOwnProperty(stored, nameAttribute) !== withoutSoftHyphens(words);
     const write = writes.get(id);
     if (!writesName && write === undefined) return node;
 
-    const attributes = { ...stored };
-    if (writesName) writeOwnProperty(attributes, nameAttribute, name);
-    if (relationship !== undefined && write !== undefined) {
-      if (write.relationship === undefined) {
-        delete attributes[relationship.attribute];
-      } else {
-        writeOwnProperty(attributes, relationship.attribute, [
-          write.relationship,
-        ]);
-      }
-    }
-    return { ...node, [entityAttributesProperty]: attributes };
+    return {
+      ...node,
+      [entityAttributesProperty]: attributesAsSaved(stored, {
+        nameAttribute,
+        words,
+        // Someone without a write already has the right relationship.
+        relationship:
+          relationship === undefined || write === undefined
+            ? undefined
+            : { attribute: relationship.attribute, value: write.relationship },
+      }),
+    };
   });
 }
 
