@@ -22,7 +22,7 @@ export const versionFileUrl = (
     withoutMissingFiles?: boolean;
   } = {},
 ) =>
-  `/api/protocol-versions/${versionId}/file${withoutMissingFiles ? '?withoutMissingFiles=true' : ''}`;
+  `/api/protocol-versions/${encodeURIComponent(versionId)}/file${withoutMissingFiles ? '?withoutMissingFiles=true' : ''}`;
 
 const twoDigits = (value: number) => String(value).padStart(2, '0');
 
