@@ -54,10 +54,16 @@ describe('createDraftFeed', () => {
   const watch =
     vi.fn<(since: string | undefined) => Promise<readonly ProtocolEvent[]>>();
   const listSections = vi.fn(() => Promise.resolve([id('settings')]));
+  const onMissing = vi.fn(() => Promise.resolve());
   let received: ProtocolEvent[];
 
   const start = () => {
-    const feed = createDraftFeed({ watch, listSections, intervalMs: 3000 });
+    const feed = createDraftFeed({
+      watch,
+      listSections,
+      onMissing,
+      intervalMs: 3000,
+    });
     feed.subscribe((events) => received.push(...events));
     return feed;
   };
@@ -69,6 +75,7 @@ describe('createDraftFeed', () => {
     received = [];
     watch.mockReset().mockResolvedValue([presence('ada:1', 'ada')]);
     listSections.mockClear();
+    onMissing.mockClear();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -178,8 +185,21 @@ describe('createDraftFeed', () => {
     watch.mockRejectedValue(new ProtocolNotFound({ protocolId: 'study' }));
     await vi.advanceTimersByTimeAsync(30_000);
     expect(watch).toHaveBeenCalledTimes(2);
+    expect(onMissing).toHaveBeenCalledOnce();
     await feed.refresh();
     expect(watch).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again while nobody could be told that the draft is gone', async () => {
+    const feed = start();
+    watch.mockResolvedValueOnce(START);
+    feed.connect();
+    await feed.ready;
+    watch.mockRejectedValue(new ProtocolNotFound({ protocolId: 'study' }));
+    onMissing.mockRejectedValueOnce(new Error('offline'));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(onMissing).toHaveBeenCalledTimes(2);
+    expect(watch).toHaveBeenCalledTimes(3);
   });
 
   it('says that a protocol without a draft cannot be opened', async () => {
@@ -188,5 +208,6 @@ describe('createDraftFeed', () => {
     const opened = expect(feed.ready).rejects.toThrow('no such protocol');
     feed.connect();
     await opened;
+    expect(onMissing).not.toHaveBeenCalled();
   });
 });

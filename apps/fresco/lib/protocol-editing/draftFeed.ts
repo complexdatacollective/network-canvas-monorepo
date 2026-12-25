@@ -16,6 +16,11 @@ type DraftFeedOptions = Readonly<{
   /** Everything after `since`, or the whole draft without it. */
   watch: (since: string | undefined) => Promise<readonly ProtocolEvent[]>;
   listSections: () => Promise<readonly ProtocolSectionId[]>;
+  /**
+   * Called when a draft that was loaded is no longer stored. The feed asks for
+   * the draft again if this fails.
+   */
+  onMissing: () => Promise<void>;
   intervalMs: number;
 }>;
 
@@ -38,6 +43,7 @@ const presenceKey = (present: readonly Presence[]) =>
 export function createDraftFeed({
   watch,
   listSections,
+  onMissing,
   intervalMs,
 }: DraftFeedOptions) {
   const listeners = new Set<(events: readonly ProtocolEvent[]) => void>();
@@ -110,10 +116,16 @@ export function createDraftFeed({
       loaded.resolve();
       return true;
     } catch (error) {
-      if (error instanceof ProtocolNotFound) {
-        ended = true;
-        loaded.reject(error);
+      if (!(error instanceof ProtocolNotFound)) return false;
+      if (cursor !== undefined) {
+        try {
+          await onMissing();
+        } catch {
+          return false;
+        }
       }
+      ended = true;
+      loaded.reject(error);
       return false;
     }
   };

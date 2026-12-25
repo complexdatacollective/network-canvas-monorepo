@@ -33,6 +33,13 @@ export async function readApiKeyOrigins(
   );
 }
 
+/** Whether nothing of a protocol that had a draft is stored any more. */
+export async function isProtocolDeleted(lineageId: string): Promise<boolean> {
+  await requireApiAuth();
+  // The row of a discarded draft stays, without its sections.
+  return (await prisma.protocolDraft.count({ where: { lineageId } })) === 0;
+}
+
 /**
  * A published version as the editor reads it, without the values of its API
  * keys, or null when it does not exist. `sections` is null for a version of an

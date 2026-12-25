@@ -61,6 +61,7 @@ export function createLeaseClient({
   const view = createValue<LeaseView>({ status: 'connecting' });
   let fence: bigint | null = null;
   let wanted = false;
+  let isDeleted = false;
   let active = false;
   let openStageId: string | null = null;
   let last: Promise<unknown> = Promise.resolve();
@@ -70,6 +71,7 @@ export function createLeaseClient({
       fence = null;
       await catchUp();
     }
+    if (isDeleted) return;
     fence = answer.fence;
     const next = viewOf(answer);
     if (!isEqual(next, view.readable.getSnapshot())) view.set(next);
@@ -80,6 +82,7 @@ export function createLeaseClient({
     ask: () => Promise<LeaseAnswer>,
   ): Promise<LeaseView['status']> => {
     const answered = last.then(async () => {
+      if (isDeleted) return view.readable.getSnapshot().status;
       const before = fence;
       await accept(await ask());
       if (fence !== null && fence !== before && openStageId !== null) {
@@ -156,6 +159,12 @@ export function createLeaseClient({
         ),
       ),
     startNow: () => call(() => ask(true)),
+    /** Called when the protocol was deleted. Nobody can edit it any more. */
+    end: () => {
+      isDeleted = true;
+      fence = null;
+      view.set({ status: 'deleted' });
+    },
     reportActivity: () => {
       active = true;
     },

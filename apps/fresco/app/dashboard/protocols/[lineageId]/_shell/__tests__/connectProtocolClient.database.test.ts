@@ -42,6 +42,8 @@ vi.mock('~/lib/auth/twoFactorPolicy', () => ({
 vi.mock('~/actions/protocolVersions', () => ({}));
 vi.mock('~/actions/protocolEditing', () => ({
   readApiKeyOrigins: () => Promise.resolve([['key', 'testing']]),
+  isProtocolDeleted: async (lineageId: string) =>
+    (await prisma.protocolDraft.count({ where: { lineageId } })) === 0,
 }));
 vi.mock('~/lib/posthog-client', () => ({
   captureClientEvent: () => undefined,
@@ -423,6 +425,23 @@ describe('two people', () => {
     expect(
       await ben.host.edit({ type: 'setDetails', name: 'Family' }),
     ).toMatchObject({ status: 'saved' });
+  });
+
+  it('says that the protocol was deleted, and keeps the draft for a copy', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await host.edit({ type: 'setDetails', name: 'Friends' });
+    await prisma.protocolDraft.delete({ where: { lineageId: LINEAGE } });
+    wake();
+    await until(client.lease, isStatus('deleted'));
+    expect(nameNow()).toBe('Friends');
+    expect(await host.edit({ type: 'setDetails', name: 'Mine' })).toMatchObject(
+      { status: 'readOnly' },
+    );
+    wake();
+    client.lease.acquire();
+    await client.lease.request();
+    expect(client.lease.getSnapshot().status).toBe('deleted');
   });
 
   it('never overwrites what somebody saved while a computer was asleep', async () => {

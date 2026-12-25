@@ -6,6 +6,7 @@ import type {
   Readable,
 } from '@codaco/protocol-builder/host/editorHost';
 import {
+  isProtocolDeleted,
   readApiKeyOrigins,
   readVersionForEditor,
 } from '~/actions/protocolEditing';
@@ -168,6 +169,7 @@ function connectDraft({
   basics,
   intl,
 }: SourceOptions): SourceConnection {
+  let isDiscarding = false;
   const remote = connectRemote({
     url: RPC_URL,
     tabId,
@@ -189,6 +191,11 @@ function connectDraft({
         client('ListSections', { protocolId: lineageId }),
       );
       return sectionIds;
+    },
+    onMissing: async () => {
+      // This tab leaves the protocol by itself when it deleted it.
+      if (isDiscarding) throw new Error('The draft is being discarded');
+      if (await isProtocolDeleted(lineageId)) lease.end();
     },
   });
   const lease = createLeaseClient({
@@ -300,7 +307,15 @@ function connectDraft({
         intl,
         reportError,
       }),
-      versions,
+      versions: {
+        ...versions,
+        discard: async () => {
+          isDiscarding = true;
+          const outcome = await versions.discard();
+          isDiscarding = outcome.data === 'deleted';
+          return outcome;
+        },
+      },
     },
     loaded,
     signedOut: remote.signedOut,

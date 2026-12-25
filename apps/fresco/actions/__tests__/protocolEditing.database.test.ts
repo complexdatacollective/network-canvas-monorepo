@@ -8,10 +8,12 @@ import {
 } from '@codaco/protocol-validation';
 import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 import {
+  isProtocolDeleted,
   readApiKeyOrigins,
   readVersionForEditor,
 } from '~/actions/protocolEditing';
 import { prisma } from '~/lib/db';
+import { Prisma } from '~/lib/db/generated/client';
 import { createProtocol } from '~/lib/protocol-draft/openDraft';
 
 const { requireApiAuth } = vi.hoisted(() => ({ requireApiAuth: vi.fn() }));
@@ -114,9 +116,24 @@ it('says where each API key of a draft came from', async () => {
   expect(await readApiKeyOrigins('unknown')).toEqual([]);
 });
 
+it('tells a deleted protocol from one whose draft was discarded', async () => {
+  const { lineageId } = await createProtocol({
+    document: createEmptyProtocol({ name }),
+  });
+  expect(await isProtocolDeleted(lineageId)).toBe(false);
+  await prisma.protocolDraft.update({
+    where: { lineageId },
+    data: { sections: Prisma.DbNull },
+  });
+  expect(await isProtocolDeleted(lineageId)).toBe(false);
+  await prisma.protocolDraft.delete({ where: { lineageId } });
+  expect(await isProtocolDeleted(lineageId)).toBe(true);
+});
+
 it('reads nothing for somebody who is not signed in', async () => {
   await storeVersion(9);
   requireApiAuth.mockRejectedValue(new Error('Unauthorized'));
   await expect(readVersionForEditor('one')).rejects.toThrow('Unauthorized');
   await expect(readApiKeyOrigins('one')).rejects.toThrow('Unauthorized');
+  await expect(isProtocolDeleted('one')).rejects.toThrow('Unauthorized');
 });
