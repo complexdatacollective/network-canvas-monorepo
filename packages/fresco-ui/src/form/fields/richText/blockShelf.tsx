@@ -1,7 +1,7 @@
 'use client';
 
 import { Collapsible } from '@base-ui/react/collapsible';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import {
   createContext,
   type HTMLAttributes,
@@ -22,6 +22,7 @@ import { ContainerButtonSize } from '../../../ContainerButtonSize';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import useSmoothHeight from '../../../hooks/useSmoothHeight';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
+import { MotionSurface, SurfaceDepthReset } from '../../../layout/Surface';
 import { exitTween, reduced, springs } from '../../../motion';
 import {
   prefersReducedMotion,
@@ -494,60 +495,68 @@ function ShelfBody({
 
   const { hidden: _hidden, ...props } = renderProps;
   return (
-    <motion.div
-      {...motionSafeProps(props)}
-      ref={ref}
-      role="group"
-      aria-labelledby={nameId}
-      contentEditable={false}
-      data-block-shelf=""
-      onKeyDown={onKeyDown}
-      initial={
-        animationsDisabled
-          ? false
-          : { height: 0, opacity: 0, marginTop: '0px', marginBottom: '0px' }
-      }
-      animate={{
-        height: 'auto',
-        opacity: 1,
-        marginTop: margins.top ?? '0px',
-        marginBottom: margins.bottom ?? '0px',
-      }}
-      exit={{
-        height: 0,
-        opacity: 0,
-        marginTop: '0px',
-        marginBottom: '0px',
-        transition: reduced(exitTween, reduceMotion),
-      }}
-      transition={reduced(springs.snap, reduceMotion)}
-      onAnimationComplete={() => {
-        if (opened.current) return;
-        opened.current = true;
-        // A frame later, once the shelf is drawn at its full height and
-        // margins: an animation that is skipped (reduced motion) completes
-        // before they are applied, and the row would then be shown short.
-        requestAnimationFrame(reveal);
-      }}
-      // Clipped below, so that its rows are never drawn over what is under it
-      // while it grows or shrinks. The space round the rows leaves room for
-      // their focus rings.
-      style={{ ...props.style, overflowY: 'clip' }}
-      {...interfaceLanguage}
-      className={cx(
-        '@container flow-root',
-        'bg-surface-1 text-surface-1-contrast publish-colors',
-        // The editor's own text styles do not reach the settings.
-        'font-body cursor-auto whitespace-normal select-text',
-        className,
-      )}
-    >
-      <span id={nameId} className="sr-only" lang="en">
-        {name}
-      </span>
-      <div ref={rowsRef} data-block-shelf-rows="" className="px-4 pt-3 pb-1">
-        {children}
-      </div>
-    </motion.div>
+    // The text it stands in is drawn as a field, whatever surface the field is
+    // on, so the shelf is the first surface above that.
+    <SurfaceDepthReset>
+      <MotionSurface
+        noContainer
+        spacing="none"
+        shadow="none"
+        {...motionSafeProps(props)}
+        ref={ref}
+        role="group"
+        aria-labelledby={nameId}
+        contentEditable={false}
+        data-block-shelf=""
+        onKeyDown={onKeyDown}
+        initial={
+          animationsDisabled
+            ? false
+            : { height: 0, opacity: 0, marginTop: '0px', marginBottom: '0px' }
+        }
+        animate={{
+          height: 'auto',
+          opacity: 1,
+          marginTop: margins.top ?? '0px',
+          marginBottom: margins.bottom ?? '0px',
+        }}
+        exit={{
+          height: 0,
+          opacity: 0,
+          marginTop: '0px',
+          marginBottom: '0px',
+          transition: reduced(exitTween, reduceMotion),
+        }}
+        transition={reduced(springs.snap, reduceMotion)}
+        onAnimationComplete={() => {
+          if (opened.current) return;
+          opened.current = true;
+          // A frame later, once the shelf is drawn at its full height and
+          // margins: an animation that is skipped (reduced motion) completes
+          // before they are applied, and the row would then be shown short.
+          requestAnimationFrame(reveal);
+        }}
+        // Clipped below, so that its rows are never drawn over what is under it
+        // while it grows or shrinks. The space round the rows leaves room for
+        // their focus rings.
+        style={{ ...props.style, overflowY: 'clip' }}
+        {...interfaceLanguage}
+        className={cx(
+          // Its corners are square unless the block says otherwise, and focus
+          // rings are drawn past its sides.
+          '@container flow-root overflow-visible rounded-none',
+          // The editor's own text styles do not reach the settings.
+          'font-body cursor-auto whitespace-normal select-text',
+          className,
+        )}
+      >
+        <span id={nameId} className="sr-only" lang="en">
+          {name}
+        </span>
+        <div ref={rowsRef} data-block-shelf-rows="" className="px-4 pt-3 pb-1">
+          {children}
+        </div>
+      </MotionSurface>
+    </SurfaceDepthReset>
   );
 }

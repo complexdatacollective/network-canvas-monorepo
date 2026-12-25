@@ -11,6 +11,7 @@ import {
 
 import { ContainerButtonSize } from '../../../ContainerButtonSize';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
+import Surface, { SurfaceDepthReset } from '../../../layout/Surface';
 import { cx } from '../../../utils/cva';
 import {
   type BlockChrome,
@@ -74,38 +75,62 @@ export function ConditionalSectionSettingsRow({
     else if (chrome !== null) selectBlock(chrome.editor, chrome.getPos);
   };
 
-  return (
-    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div
-      role="group"
-      aria-labelledby={nameId}
-      contentEditable={false}
-      data-logic-settings={place}
-      onKeyDown={onKeyDown}
-      onMouseDown={keepFocus}
-      // As wide as the frame in the direction of the text, whatever the
-      // direction of the interface's language, which its contents have.
-      className={cx(
-        'relative flow-root ps-4.5 pe-3.5',
-        // The editor's own text styles do not reach the settings.
-        'font-body cursor-auto text-base whitespace-normal select-none',
-        place === 'case'
-          ? 'bg-info/10 group-data-active-case/case:bg-info/25 py-1.5'
-          : 'bg-surface-1 text-surface-1-contrast publish-colors border-outline -ms-4.5 -me-3.5 py-3',
-        // To the inside of the frame, above and below the block too. With the
-        // cases hidden, it is the whole of what the frame is round.
-        place === 'start' &&
-          '-mt-2 mb-2 border-b has-[+[hidden]]:-mb-2 has-[+[hidden]]:border-b-0',
-        place === 'end' && 'mt-2 -mb-2 border-t',
-      )}
-    >
-      <div {...interfaceLanguage} className="@container">
-        <span id={nameId} className="sr-only" lang="en">
-          {name}
-        </span>
-        <ContainerButtonSize size="sm">{children}</ContainerButtonSize>
-      </div>
+  const row = {
+    'role': 'group',
+    'aria-labelledby': nameId,
+    'contentEditable': false,
+    'data-logic-settings': place,
+    onKeyDown,
+    'onMouseDown': keepFocus,
+  } as const;
+  // As wide as the frame in the direction of the text, whatever the direction
+  // of the interface's language, which its contents have. The editor's own
+  // text styles do not reach the settings.
+  const rowClasses =
+    'relative flow-root ps-4.5 pe-3.5 font-body cursor-auto text-base whitespace-normal select-none';
+  const contents = (
+    <div {...interfaceLanguage} className="@container">
+      <span id={nameId} className="sr-only" lang="en">
+        {name}
+      </span>
+      <ContainerButtonSize size="sm">{children}</ContainerButtonSize>
     </div>
+  );
+
+  if (place === 'case') {
+    return (
+      <div
+        {...row}
+        className={cx(
+          rowClasses,
+          'bg-info/10 group-data-active-case/case:bg-info/25 py-1.5',
+        )}
+      >
+        {contents}
+      </div>
+    );
+  }
+  return (
+    // The first surface above the text, as a block's shelf is.
+    <SurfaceDepthReset>
+      <Surface
+        {...row}
+        noContainer
+        spacing="none"
+        shadow="none"
+        className={cx(
+          rowClasses,
+          'border-outline -ms-4.5 -me-3.5 overflow-visible rounded-none py-3',
+          // To the inside of the frame, above and below the block too. With the
+          // cases hidden, it is the whole of what the frame is round.
+          place === 'start'
+            ? '-mt-2 mb-2 border-b has-[+[hidden]]:-mb-2 has-[+[hidden]]:border-b-0'
+            : 'mt-2 -mb-2 border-t',
+        )}
+      >
+        {contents}
+      </Surface>
+    </SurfaceDepthReset>
   );
 }
 

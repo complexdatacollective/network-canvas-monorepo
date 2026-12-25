@@ -5,12 +5,14 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
+import Surface from '../../../layout/Surface';
 import { BlockShelf, BlockShelfRoot } from '../richText/blockShelf';
+import { ConditionalSectionSettingsRow } from '../richText/conditionalSectionSettings';
 
 /** A shelf that a button outside it opens and closes. */
 const Shelf = ({
@@ -126,5 +128,51 @@ describe('BlockShelf', () => {
       key: 'Escape',
     });
     expect(changes).toEqual([false]);
+  });
+});
+
+// A section in the settings of a block is told apart from the settings by its
+// surface, which is the next one after theirs.
+describe("the surface of a block's settings", () => {
+  const section = (
+    <Surface noContainer data-testid="section">
+      Validation
+    </Surface>
+  );
+
+  it.each([
+    ['on the page', (settings: ReactNode) => settings],
+    [
+      'in a form that is on other surfaces',
+      (settings: ReactNode) => (
+        <Surface>
+          <Surface>{settings}</Surface>
+        </Surface>
+      ),
+    ],
+  ])('gives a section in a shelf the next surface, %s', (_, within) => {
+    render(
+      within(
+        <BlockShelfRoot open onOpenChange={() => undefined}>
+          <BlockShelf name="Field settings">{section}</BlockShelf>
+        </BlockShelfRoot>,
+      ),
+    );
+    expect(screen.getByRole('group', { name: 'Field settings' })).toHaveClass(
+      'bg-surface-1',
+    );
+    expect(screen.getByTestId('section')).toHaveClass('bg-surface-2');
+  });
+
+  it('gives a section in the settings of a conditional section the next surface', () => {
+    render(
+      <ConditionalSectionSettingsRow place="start" name="Section settings">
+        {section}
+      </ConditionalSectionSettingsRow>,
+    );
+    expect(screen.getByRole('group', { name: 'Section settings' })).toHaveClass(
+      'bg-surface-1',
+    );
+    expect(screen.getByTestId('section')).toHaveClass('bg-surface-2');
   });
 });
