@@ -19,17 +19,13 @@ import type { NcEdge, NcNetwork, NcNode } from '@codaco/shared-consts';
 
 import filter from '../filter.ts';
 import type { RuleReads } from '../interviewReads.ts';
-import {
-  conditionHolds,
-  logicInputsFor,
-  readDynamicValue,
-} from '../logicInputs.ts';
+import { logicInputsFor, readDynamicValue } from '../logicInputs.ts';
 import { networkPanelNodes } from '../panelNodes.ts';
 import getQuery from '../query.ts';
 import { dynamicAttributeReading, type RuleSubject } from '../ruleValues.ts';
 import { isStageSkipped } from '../skipLogic.ts';
 import type { DynamicValueReading } from '../sources.ts';
-import { readsOf } from './helpers.ts';
+import { holds, readsOf } from './helpers.ts';
 import { testId, testTypeId, testVariableId } from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
@@ -576,12 +572,8 @@ describe('a rule about text that has no value', () => {
       functions,
       today,
     };
-    expect(conditionHolds({ about: 'node', rules: contains }, sources)).toBe(
-      false,
-    );
-    expect(
-      conditionHolds({ about: 'node', rules: doesNotContain }, sources),
-    ).toBe(true);
+    expect(holds({ about: 'node', rules: contains }, sources)).toBe(false);
+    expect(holds({ about: 'node', rules: doesNotContain }, sources)).toBe(true);
   });
 });
 
@@ -763,7 +755,7 @@ describe('the value of a dynamic attribute', () => {
           subject.entity === 'node' || subject.entity === 'edge'
             ? { about: subject.entity }
             : {};
-        expect(conditionHolds({ ...about, rules }, sources)).toBe(matches);
+        expect(holds({ ...about, rules }, sources)).toBe(matches);
         expect(
           isStageSkipped({ action: 'SKIP', filter: { rules } }, from),
         ).toBe(

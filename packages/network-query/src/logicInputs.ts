@@ -1,7 +1,5 @@
 import type {
-  Condition,
   DynamicValueRole,
-  FunctionUse,
   LocaleTag,
   LogicInputs,
   LogicValue,
@@ -76,15 +74,6 @@ const evaluate = (
   );
 };
 
-const holds = (
-  condition: Condition,
-  sources: LogicSources,
-  reading: Reading,
-): boolean =>
-  conditionHoldsWith(condition, sources, (path, where) =>
-    readValue(path, where, reading),
-  );
-
 const met = (
   conditionId: string,
   sources: LogicSources,
@@ -94,7 +83,10 @@ const met = (
   if (condition === undefined) return undefined;
   const key = readingKey('condition', sources.owner, conditionId);
   if (reading.has(key)) return false;
-  return holds(condition, sources, readingAlso(reading, key));
+  const inner = readingAlso(reading, key);
+  return conditionHoldsWith(condition, sources, (path, where) =>
+    readValue(path, where, inner),
+  );
 };
 
 /**
@@ -207,39 +199,15 @@ const readValue = (
 
 /**
  * Whether a condition is met, as its rules find what `sources` describes.
- * Undefined for a condition that is not declared.
+ * Undefined for a condition that is not declared. Each comparison is the one
+ * that skip logic and filters make (`predicate`); a rule about a function or a
+ * dynamic attribute compares its value as `readDynamicValue` gives it.
  */
 export const conditionMet = (
   conditionId: string,
   sources: LogicSources,
 ): boolean | undefined =>
   met(conditionId, withValueCache(sources), NOTHING_READING);
-
-/**
- * Whether `condition` is met by what its text is shown with. Each comparison
- * is the one skip logic and filters make (`predicate`); a rule about a
- * function or a dynamic attribute compares its value as `readDynamicValue`
- * gives it.
- */
-export const conditionHolds = (
-  condition: Condition,
-  sources: LogicSources,
-): boolean => holds(condition, withValueCache(sources), NOTHING_READING);
-
-/**
- * What a use of a function gives where `sources` describes what is on
- * screen, reading each value that it takes as `readDynamicValue` does (see
- * `functionResult`).
- */
-export const evaluateFunction = (
-  use: FunctionUse,
-  sources: LogicSources,
-): DynamicValueReading => {
-  const cached = withValueCache(sources);
-  return functionResult(use, cached, (name) =>
-    readNamed(name, cached, NOTHING_READING),
-  );
-};
 
 /**
  * The value that a name stands for, in `sources`. A value is missing when it

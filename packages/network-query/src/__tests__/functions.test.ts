@@ -12,9 +12,9 @@ import {
 
 import { resolveTextParts } from '../entityText.ts';
 import { functionSubject } from '../functions.ts';
-import { evaluateFunction } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
+import { functionReading } from './helpers.ts';
 import {
   describedBy,
   formattersIn,
@@ -53,7 +53,7 @@ const find = (search: string): FunctionUse => ({
 });
 
 const valueOf = (use: FunctionUse, sources: LogicSources) => {
-  const reading = evaluateFunction(use, sources);
+  const reading = functionReading(use, sources);
   return reading.missing ? undefined : reading.value;
 };
 
@@ -81,7 +81,7 @@ describe('Find attribute', () => {
 
   it('reads only text attributes', () => {
     expect(
-      evaluateFunction(find('name_count'), node({ [NAME_COUNT]: 3 })).missing,
+      functionReading(find('name_count'), node({ [NAME_COUNT]: 3 })).missing,
     ).toBe(true);
   });
 
@@ -89,16 +89,16 @@ describe('Find attribute', () => {
     expect(
       valueOf(find('name'), node({ [NAME]: '   ', [SURNAME]: 'Lovelace' })),
     ).toBe('Lovelace');
-    expect(evaluateFunction(find('name'), node({ [NAME]: '' })).missing).toBe(
+    expect(functionReading(find('name'), node({ [NAME]: '' })).missing).toBe(
       true,
     );
     expect(
-      evaluateFunction(find('label'), node({ [NAME]: 'Ada' })).missing,
+      functionReading(find('label'), node({ [NAME]: 'Ada' })).missing,
     ).toBe(true);
   });
 
   it('counts an encrypted answer as an answer, even before it is decrypted', () => {
-    const reading = evaluateFunction(
+    const reading = functionReading(
       find('name'),
       node(
         { [NAME]: [1, 2, 3], [SURNAME]: 'Lovelace' },
@@ -131,7 +131,7 @@ describe('Node number and Number of nodes', () => {
       valueOf(nodeNumber, node({}, { entityIds: { node: 'b' }, networkIndex })),
     ).toBe(2);
     expect(
-      evaluateFunction(nodeNumber, node({}, { networkIndex })).missing,
+      functionReading(nodeNumber, node({}, { networkIndex })).missing,
     ).toBe(true);
   });
 
@@ -188,11 +188,11 @@ describe('First letters and Initials', () => {
       function: 'initials',
       from: { value: functionName(FIND) },
     };
-    expect(evaluateFunction(initials, node({}, { functions })).missing).toBe(
+    expect(functionReading(initials, node({}, { functions })).missing).toBe(
       true,
     );
     expect(
-      evaluateFunction(
+      functionReading(
         initials,
         node(
           { [NAME]: [1] },
@@ -204,7 +204,7 @@ describe('First letters and Initials', () => {
       encrypted: { waitingFor: [{ variableId: NAME }] },
     });
     expect(
-      evaluateFunction(
+      functionReading(
         initials,
         node(
           { [NAME]: [1] },
@@ -224,7 +224,7 @@ describe('First letters and Initials', () => {
       from: { value: functionName(LOOP) },
     };
     expect(
-      evaluateFunction(loop, node({}, { functions: { [LOOP]: loop } })).missing,
+      functionReading(loop, node({}, { functions: { [LOOP]: loop } })).missing,
     ).toBe(true);
   });
 });
@@ -412,7 +412,7 @@ describe('calculations with numbers', () => {
     ['divide', 3],
     ['average', 4],
   ] as const)('works out %s', (name, result) => {
-    expect(evaluateFunction(uses[name], given({ a: 6, b: 2 }))).toEqual({
+    expect(functionReading(uses[name], given({ a: 6, b: 2 }))).toEqual({
       missing: false,
       value: result,
       variable: { type: 'number' },
@@ -423,7 +423,7 @@ describe('calculations with numbers', () => {
     'has no result for %s where either number is missing or is not a number',
     (name) => {
       for (const answers of [{ a: 6 }, { b: 2 }, { a: 6, b: '2' }]) {
-        expect(evaluateFunction(uses[name], given(answers)).missing).toBe(true);
+        expect(functionReading(uses[name], given(answers)).missing).toBe(true);
       }
     },
   );
@@ -443,18 +443,18 @@ describe('calculations with numbers', () => {
   });
 
   it('has no result for a division by 0, nor for one that is too large', () => {
-    expect(evaluateFunction(uses.divide, given({ a: 1, b: 0 })).missing).toBe(
+    expect(functionReading(uses.divide, given({ a: 1, b: 0 })).missing).toBe(
       true,
     );
-    expect(evaluateFunction(uses.divide, given({ a: 0, b: 0 })).missing).toBe(
+    expect(functionReading(uses.divide, given({ a: 0, b: 0 })).missing).toBe(
       true,
     );
     expect(
-      evaluateFunction(uses.multiply, given({ a: 1e200, b: 1e200 })).missing,
+      functionReading(uses.multiply, given({ a: 1e200, b: 1e200 })).missing,
     ).toBe(true);
     // A finite result that rounding to 15 digits makes too large.
     expect(
-      evaluateFunction(uses.add, given({ a: Number.MAX_VALUE, b: 0 })).missing,
+      functionReading(uses.add, given({ a: Number.MAX_VALUE, b: 0 })).missing,
     ).toBe(true);
   });
 
@@ -495,12 +495,12 @@ describe('Today’s date and Years since', () => {
   };
 
   it('gives the date that the place supplies, which text writes in its language', () => {
-    expect(evaluateFunction(today, sources())).toEqual({
+    expect(functionReading(today, sources())).toEqual({
       missing: false,
       value: '2026-12-24',
       variable: { type: 'datetime' },
     });
-    expect(evaluateFunction(today, node({})).missing).toBe(true);
+    expect(functionReading(today, node({})).missing).toBe(true);
     expect(
       resolveTextParts(
         `{${functionName(TODAY)}}`,
@@ -531,11 +531,11 @@ describe('Today’s date and Years since', () => {
   });
 
   it('has no result for a date after today, no date, or no date for today', () => {
-    expect(evaluateFunction(age, sources('2026-12-25')).missing).toBe(true);
-    expect(evaluateFunction(age, sources()).missing).toBe(true);
-    expect(evaluateFunction(age, sources('1990-02-30')).missing).toBe(true);
+    expect(functionReading(age, sources('2026-12-25')).missing).toBe(true);
+    expect(functionReading(age, sources()).missing).toBe(true);
+    expect(functionReading(age, sources('1990-02-30')).missing).toBe(true);
     expect(
-      evaluateFunction(age, { ...sources('1990'), today: undefined }).missing,
+      functionReading(age, { ...sources('1990'), today: undefined }).missing,
     ).toBe(true);
   });
 });

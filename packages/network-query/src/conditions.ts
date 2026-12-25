@@ -218,7 +218,7 @@ const ruleHolds = (
  * Whether `condition` is met by what its text is shown with, reading each
  * function and dynamic attribute that a rule compares with `read`. Each
  * comparison is the one skip logic and filters make (`predicate`). Read
- * through `conditionHolds`, which reads values as logic does.
+ * through `conditionMet`, which reads values as logic does.
  */
 export const conditionHoldsWith = (
   condition: Condition,

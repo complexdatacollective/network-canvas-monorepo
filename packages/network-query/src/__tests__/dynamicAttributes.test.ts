@@ -20,15 +20,11 @@ import {
 
 import { buildConnectivityIndex } from '../connectivity.ts';
 import { resolveTextParts } from '../entityText.ts';
-import {
-  conditionHolds,
-  evaluateFunction,
-  logicInputsFor,
-  readDynamicValue,
-} from '../logicInputs.ts';
+import { logicInputsFor, readDynamicValue } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { DynamicValueReading, LogicSources } from '../sources.ts';
 import { createValueCache } from '../valueCache.ts';
+import { functionReading, holds } from './helpers.ts';
 import {
   formattersIn,
   testId,
@@ -625,19 +621,15 @@ describe('rules about dynamic attributes', () => {
 
   it('compares that of a node and of the participant', () => {
     const isAdult = is('node', ADULT, true, 'node');
-    expect(conditionHolds(isAdult, onScreen(codebook, { [AGE]: 18 }))).toBe(
-      true,
-    );
-    expect(conditionHolds(isAdult, onScreen(codebook, { [AGE]: 17 }))).toBe(
-      false,
-    );
+    expect(holds(isAdult, onScreen(codebook, { [AGE]: 18 }))).toBe(true);
+    expect(holds(isAdult, onScreen(codebook, { [AGE]: 17 }))).toBe(false);
     const withEgo = (name: string): LogicSources => ({
       attributes: { ego: { [EGO_NAME]: name } },
       codebook,
     });
     const isNamed = is('ego', EGO_ADULT, true);
-    expect(conditionHolds(isNamed, withEgo('Ada'))).toBe(true);
-    expect(conditionHolds(isNamed, withEgo(''))).toBe(false);
+    expect(holds(isNamed, withEgo('Ada'))).toBe(true);
+    expect(holds(isNamed, withEgo(''))).toBe(false);
   });
 
   it('compares that of the edge that a form is about, and that of each edge that joins the node', () => {
@@ -647,8 +639,8 @@ describe('rules about dynamic attributes', () => {
       types: { edge: KNOWS },
       codebook,
     });
-    expect(conditionHolds(isLong('edge'), onEdge(11))).toBe(true);
-    expect(conditionHolds(isLong('edge'), onEdge(10))).toBe(false);
+    expect(holds(isLong('edge'), onEdge(11))).toBe(true);
+    expect(holds(isLong('edge'), onEdge(10))).toBe(false);
 
     const joinedByType = (type: string, ...since: number[]) =>
       onScreen(
@@ -671,9 +663,9 @@ describe('rules about dynamic attributes', () => {
         },
       );
     const joinedBy = (...since: number[]) => joinedByType(KNOWS, ...since);
-    expect(conditionHolds(isLong('node'), joinedBy(3, 20))).toBe(true);
-    expect(conditionHolds(isLong('node'), joinedBy(3, 4))).toBe(false);
-    expect(conditionHolds(isLong('node'), joinedBy())).toBe(false);
+    expect(holds(isLong('node'), joinedBy(3, 20))).toBe(true);
+    expect(holds(isLong('node'), joinedBy(3, 4))).toBe(false);
+    expect(holds(isLong('node'), joinedBy())).toBe(false);
 
     const years = (operator: FilterOperator, value?: number): Condition => ({
       about: 'node',
@@ -690,12 +682,10 @@ describe('rules about dynamic attributes', () => {
         },
       ],
     });
-    expect(conditionHolds(years('EXACTLY', 20), joinedBy(3, 20))).toBe(true);
-    expect(conditionHolds(years('EXACTLY', 1), joinedBy(3, 20))).toBe(false);
+    expect(holds(years('EXACTLY', 20), joinedBy(3, 20))).toBe(true);
+    expect(holds(years('EXACTLY', 1), joinedBy(3, 20))).toBe(false);
     // An edge of another type has no such attribute, and is not asked.
-    expect(
-      conditionHolds(years('NOT_EXISTS'), joinedByType(OTHER_TIE, 3)),
-    ).toBe(false);
+    expect(holds(years('NOT_EXISTS'), joinedByType(OTHER_TIE, 3))).toBe(false);
   });
 
   it('compares that of the interview', () => {
@@ -712,14 +702,12 @@ describe('rules about dynamic attributes', () => {
         },
       ],
     });
-    expect(conditionHolds(size(7), { attributes: {}, codebook })).toBe(true);
-    expect(conditionHolds(size(8), { attributes: {}, codebook })).toBe(false);
+    expect(holds(size(7), { attributes: {}, codebook })).toBe(true);
+    expect(holds(size(8), { attributes: {}, codebook })).toBe(false);
   });
 
   it('finds a Boolean to have an answer even when it is false', () => {
-    expect(
-      conditionHolds(nodeRule(ADULT, 'EXISTS'), onScreen(codebook, {})),
-    ).toBe(true);
+    expect(holds(nodeRule(ADULT, 'EXISTS'), onScreen(codebook, {}))).toBe(true);
   });
 });
 
@@ -860,7 +848,7 @@ describe('working out a value once', () => {
   it('reads a value that several parameters name once in one reading', () => {
     const index = createNetworkIndex(NODES);
     const countOf = vi.fn(index.countOf);
-    const reading = evaluateFunction(
+    const reading = functionReading(
       {
         function: 'multiply',
         values: [
@@ -950,7 +938,7 @@ describe('a dynamic attribute over an encrypted answer', () => {
       value: undefined,
       encrypted: { waitingFor: [{ variableId: SECRET }] },
     });
-    expect(conditionHolds(nodeRule(RESULT, 'EXISTS'), sources)).toBe(true);
+    expect(holds(nodeRule(RESULT, 'EXISTS'), sources)).toBe(true);
     expect(
       resolveTextParts(
         `{${dynamicAttributeName('node', RESULT)}}`,
@@ -978,9 +966,9 @@ describe('a dynamic attribute over an encrypted answer', () => {
     expect(
       valueOf(readDynamicValue(path, onScreen(codebook, { [SECRET]: 'Ada' }))),
     ).toBe('Ada');
-    expect(
-      conditionHolds(nodeRule(RESULT, 'EXISTS'), onScreen(codebook, {})),
-    ).toBe(false);
+    expect(holds(nodeRule(RESULT, 'EXISTS'), onScreen(codebook, {}))).toBe(
+      false,
+    );
   });
 });
 

@@ -34,13 +34,7 @@ export {
   type InterviewReads,
   type RuleReads,
 } from './interviewReads.ts';
-export {
-  conditionHolds,
-  conditionMet,
-  evaluateFunction,
-  logicInputsFor,
-  readDynamicValue,
-} from './logicInputs.ts';
+export { conditionMet, logicInputsFor } from './logicInputs.ts';
 export { createNetworkIndex, type NetworkIndex } from './networkIndex.ts';
 export { variablesIn } from './owners.ts';
 export { networkPanelNodes } from './panelNodes.ts';
@@ -50,7 +44,6 @@ export {
   operators,
 } from './predicate.ts';
 export { default as getQuery } from './query.ts';
-export { dynamicAttributeReading, type RuleSubject } from './ruleValues.ts';
 export {
   isStageSkipped,
   resolveSkipLogicDestinationIndex,
@@ -65,12 +58,5 @@ export {
   stageNetworkReads,
   withLogicEntities,
 } from './stageSources.ts';
-export {
-  type AttributeReading,
-  type ConditionSubjects,
-  type DynamicValueReading,
-  type EncryptedReading,
-  type LogicSources,
-  type ValueDescription,
-} from './sources.ts';
+export { type AttributeReading, type LogicSources } from './sources.ts';
 export { createValueCache, type ValueCache } from './valueCache.ts';

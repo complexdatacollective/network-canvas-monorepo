@@ -1,6 +1,8 @@
 import type {
+  Condition,
   FilterRule,
   Functions,
+  FunctionUse,
   ValuesCodebook,
 } from '@codaco/protocol-validation';
 import {
@@ -10,6 +12,9 @@ import {
 } from '@codaco/shared-consts';
 
 import { createInterviewReads, type RuleReads } from '../interviewReads.ts';
+import { conditionMet, readDynamicValue } from '../logicInputs.ts';
+import type { DynamicValueReading, LogicSources } from '../sources.ts';
+import { testId } from './textFixtures.ts';
 
 export const getEntityGenerator = () => {
   const counts = {
@@ -48,6 +53,26 @@ export const readsOf = (
   interview: createInterviewReads({ network, codebook, today }),
   functions,
 });
+
+const TESTED_CONDITION = testId('condition under test');
+const TESTED_FUNCTION = testId('function under test');
+
+/** Whether `condition` is met where `sources` declares it beside its own. */
+export const holds = (condition: Condition, sources: LogicSources): boolean =>
+  conditionMet(TESTED_CONDITION, {
+    ...sources,
+    conditions: { ...sources.conditions, [TESTED_CONDITION]: condition },
+  }) === true;
+
+/** What `use` gives where `sources` declares it beside its own functions. */
+export const functionReading = (
+  use: FunctionUse,
+  sources: LogicSources,
+): DynamicValueReading =>
+  readDynamicValue(
+    { kind: 'function', id: TESTED_FUNCTION },
+    { ...sources, functions: { ...sources.functions, [TESTED_FUNCTION]: use } },
+  );
 
 export const generateRuleConfig = (
   type: FilterRule['type'],
