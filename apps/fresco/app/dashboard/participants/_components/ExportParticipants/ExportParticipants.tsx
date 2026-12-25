@@ -7,6 +7,7 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { ParticipantExportRow } from '~/actions/participants';
 import { useDownload } from '~/hooks/useDownload';
+import { participantPath } from '~/lib/protocol-editing/paths';
 import type { ProtocolWithInterviews } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
 
@@ -62,12 +63,9 @@ export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
           };
 
           for (const { protocolId, title } of columns) {
-            // The onboard route only reads `participantIdentifier`; this must
-            // match the URL built by GenerateParticipantURLButton.
             row[title] =
-              `${window.location.origin}/onboard/${protocolId}/?participantIdentifier=${encodeURIComponent(
-                participant.identifier,
-              )}`;
+              window.location.origin +
+              participantPath(protocolId, participant.identifier);
           }
 
           return row;

@@ -3,15 +3,17 @@
 import { Copy, Globe, Link2, Users } from 'lucide-react';
 import { useState } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import Combobox from '@codaco/fresco-ui/form/fields/Combobox/Combobox';
 import useHasHydrated from '@codaco/fresco-ui/hooks/useHasHydrated';
-import { useToast } from '@codaco/fresco-ui/Toast';
+import { useCopyLink } from '~/hooks/useCopyLink';
 import { useDownload } from '~/hooks/useDownload';
+import { participantPath } from '~/lib/protocol-editing/paths';
 import stringifyCSV from '~/utils/stringifyCSV';
 
 import { useProtocol } from '../_shell/ProtocolContext';
@@ -43,25 +45,6 @@ const messages = defineMessages({
     defaultMessage: 'Copy link',
     description:
       'Button that copies the link for anonymous participation to the clipboard.',
-  },
-  copying: {
-    id: 'fresco.ParticipantLinks.copying',
-    defaultMessage: 'Copying the link…',
-    description:
-      'Message shown while the link for anonymous participation is copied.',
-  },
-  copied: {
-    id: 'fresco.ParticipantLinks.copied',
-    defaultMessage: 'The link was copied',
-    description:
-      'Message shown after the link for anonymous participation was copied to the clipboard.',
-  },
-  notCopied: {
-    id: 'fresco.ParticipantLinks.notCopied',
-    defaultMessage:
-      'The link could not be copied. Select it and copy it yourself.',
-    description:
-      'Message shown when the browser did not allow the link for anonymous participation to be copied.',
   },
   individual: {
     id: 'fresco.ParticipantLinks.individual',
@@ -129,12 +112,6 @@ const messages = defineMessages({
     description:
       'Used after a number in the field in which participants are chosen, when several are chosen.',
   },
-  cancel: {
-    id: 'fresco.ParticipantLinks.cancel',
-    defaultMessage: 'Cancel',
-    description:
-      'Button that closes the dialog in which links for participants are created.',
-  },
   download: {
     id: 'fresco.ParticipantLinks.download',
     defaultMessage:
@@ -172,7 +149,8 @@ const IndividualLinks = ({
           id,
           identifier,
           label: label ?? '',
-          interview_url: `${window.location.origin}/onboard/${lineageId}/?participantIdentifier=${encodeURIComponent(identifier)}`,
+          interview_url:
+            window.location.origin + participantPath(lineageId, identifier),
         })),
     );
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -192,7 +170,7 @@ const IndividualLinks = ({
       footer={
         <>
           <Button onClick={onClose}>
-            {intl.formatMessage(messages.cancel)}
+            {intl.formatMessage(commonMessages.cancel)}
           </Button>
           <ReasonButton
             color="primary"
@@ -236,22 +214,15 @@ export default function ParticipantLinks({
   allowsAnonymous: boolean;
 }>) {
   const intl = useAppIntl();
-  const { promise } = useToast();
+  const copyLink = useCopyLink();
   const { lineageId, live } = useProtocol().summary;
   const [isCreating, setIsCreating] = useState(false);
   // The server does not know the origin.
   const url = useHasHydrated()
-    ? `${window.location.origin}/onboard/${lineageId}`
+    ? window.location.origin + participantPath(lineageId)
     : '';
   const notPublished =
     live === null ? intl.formatMessage(messages.notPublished) : null;
-
-  const copy = () =>
-    void promise(navigator.clipboard.writeText(url), {
-      loading: { description: <AppMessage message={messages.copying} /> },
-      success: { description: <AppMessage message={messages.copied} /> },
-      error: { description: <AppMessage message={messages.notCopied} /> },
-    });
 
   return (
     <Group
@@ -274,7 +245,7 @@ export default function ParticipantLinks({
               notPublished ??
               (allowsAnonymous ? null : intl.formatMessage(messages.notAllowed))
             }
-            onClick={copy}
+            onClick={() => copyLink(url)}
           >
             {intl.formatMessage(messages.copy)}
           </ReasonButton>

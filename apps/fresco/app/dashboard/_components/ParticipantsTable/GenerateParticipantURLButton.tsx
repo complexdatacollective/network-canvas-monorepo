@@ -4,7 +4,7 @@ import { Copy } from 'lucide-react';
 import { memo, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import {
@@ -12,29 +12,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@codaco/fresco-ui/Popover';
-import { useToast } from '@codaco/fresco-ui/Toast';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { useCopyLink } from '~/hooks/useCopyLink';
+import { participantPath } from '~/lib/protocol-editing/paths';
 import type { ProtocolWithInterviews } from '~/queries/protocols';
 
 const messages = defineMessages({
-  copyCopyingURLToClipboard: {
-    id: 'fresco.ParticipantsTable.GenerateParticipantURLButton.copyCopyingURLToClipboard',
-    defaultMessage: 'Copying URL to clipboard...',
-    description:
-      "Toast shown while the participant's unique interview link is being copied to the clipboard, after the researcher chose a protocol in the Participants table.",
-  },
-  copyURLCopiedToClipboard: {
-    id: 'fresco.ParticipantsTable.GenerateParticipantURLButton.copyURLCopiedToClipboard',
-    defaultMessage: 'URL copied to clipboard!',
-    description:
-      "Success toast shown after a participant's unique interview link has been copied to the clipboard from the Participants table.",
-  },
-  failedToCopyURLToClipboard: {
-    id: 'fresco.ParticipantsTable.GenerateParticipantURLButton.failedToCopyURLToClipboard',
-    defaultMessage: 'Failed to copy URL to clipboard.',
-    description:
-      "Error toast shown when copying a participant's unique interview link to the clipboard failed.",
-  },
   copyUniqueURL: {
     id: 'fresco.ParticipantsTable.GenerateParticipantURLButton.copyUniqueURL',
     defaultMessage: 'Copy Unique URL',
@@ -77,29 +60,7 @@ export const GenerateParticipationURLButton = memo(
     const [selectedProtocol, setSelectedProtocol] =
       useState<ProtocolWithInterviews | null>();
 
-    const { promise } = useToast();
-
-    const handleCopy = (url: string) => {
-      if (url) {
-        void promise(navigator.clipboard.writeText(url), {
-          loading: {
-            description: (
-              <AppMessage message={messages.copyCopyingURLToClipboard} />
-            ),
-          },
-          success: {
-            description: (
-              <AppMessage message={messages.copyURLCopiedToClipboard} />
-            ),
-          },
-          error: {
-            description: (
-              <AppMessage message={messages.failedToCopyURLToClipboard} />
-            ),
-          },
-        });
-      }
-    };
+    const copyLink = useCopyLink();
 
     return (
       <Popover open={open} onOpenChange={(nextOpen) => setOpen(nextOpen)}>
@@ -126,11 +87,12 @@ export const GenerateParticipationURLButton = memo(
               );
 
               setSelectedProtocol(protocol);
-              handleCopy(
-                `${window.location.origin}/onboard/${protocol?.id}/?participantIdentifier=${encodeURIComponent(
-                  participant.identifier,
-                )}`,
-              );
+              if (protocol) {
+                copyLink(
+                  window.location.origin +
+                    participantPath(protocol.id, participant.identifier),
+                );
+              }
 
               setSelectedProtocol(null);
             }}

@@ -72,66 +72,54 @@ const pagePath = (place: FrescoPlace): string => {
 // `Route` lists only the addresses without parameters.
 const isRoute = (path: string): path is Route => path.startsWith('/');
 
-/** The address that leads to the draft of a protocol, or to its live version. */
-export const protocolHomePath = (lineageId: string): Route => {
-  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}`;
+const toRoute = (path: string): Route => {
   if (!isRoute(path)) throw new Error(`${path} is not an address`);
   return path;
 };
+
+/** The address that leads to the draft of a protocol, or to its live version. */
+export const protocolHomePath = (lineageId: string): Route =>
+  toRoute(`/dashboard/protocols/${encodeURIComponent(lineageId)}`);
 
 /** The address of a place in a protocol. */
 export const protocolPath = (
   lineageId: string,
   source: SourceId,
   place: FrescoPlace,
-): Route => {
-  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/${pagePath(place)}`;
-  if (!isRoute(path)) throw new Error(`${path} is not an address`);
-  return path;
-};
+): Route =>
+  toRoute(`${protocolHomePath(lineageId)}/${source}/${pagePath(place)}`);
 
 /** The address of the skip logic of a stage, in the editor of the stage. */
 export const skipLogicPath = (
   lineageId: string,
   source: SourceId,
   stageId: string,
-): Route => {
-  const path = `${protocolPath(lineageId, source, { page: 'stage', stageId })}#${SKIP_LOGIC_PART}`;
-  if (!isRoute(path)) throw new Error(`${path} is not an address`);
-  return path;
-};
+): Route =>
+  toRoute(
+    `${protocolPath(lineageId, source, { page: 'stage', stageId })}#${SKIP_LOGIC_PART}`,
+  );
 
 /** The address of the draft with the dialog that publishes it. */
-export const publishPath = (lineageId: string): Route => {
-  const path = `${protocolPath(lineageId, 'draft', { page: 'overview' })}?dialog=publish`;
-  if (!isRoute(path)) throw new Error(`${path} is not an address`);
-  return path;
-};
+export const publishPath = (lineageId: string): Route =>
+  toRoute(
+    `${protocolPath(lineageId, 'draft', { page: 'overview' })}?dialog=publish`,
+  );
 
 /** The address that shows what is different between a source and another one. */
 export const comparePath = (
   lineageId: string,
   source: SourceId,
   other: SourceId,
-): Route => {
-  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/compare?with=${other}`;
-  if (!isRoute(path)) throw new Error(`${path} is not an address`);
-  return path;
-};
+): Route =>
+  toRoute(`${protocolHomePath(lineageId)}/${source}/compare?with=${other}`);
 
 /** The address of the review by a model of the person. */
-export const reviewPath = (lineageId: string, source: SourceId): Route => {
-  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/review`;
-  if (!isRoute(path)) throw new Error(`${path} is not an address`);
-  return path;
-};
+export const reviewPath = (lineageId: string, source: SourceId): Route =>
+  toRoute(`${protocolHomePath(lineageId)}/${source}/review`);
 
 /** The address where a person chooses the interface of a stage to add. */
-export const chooseInterfacePath = (lineageId: string, at: number): Route => {
-  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/draft/stages/new?at=${at}`;
-  if (!isRoute(path)) throw new Error(`${path} is not an address`);
-  return path;
-};
+export const chooseInterfacePath = (lineageId: string, at: number): Route =>
+  toRoute(`${protocolHomePath(lineageId)}/draft/stages/new?at=${at}`);
 
 /** The address that adds a stage to the draft at a position. */
 export const newStagePath = (
@@ -139,6 +127,12 @@ export const newStagePath = (
   { type, at }: Readonly<{ type: StageType; at: number }>,
 ): Route =>
   protocolPath(lineageId, 'draft', { page: 'newStage', type, position: at });
+
+/** The address that offers to upgrade a schema 8 version, to edit it. */
+export const upgradePath = (lineageId: string, versionNumber: number): Route =>
+  toRoute(
+    `${protocolPath(lineageId, `v${versionNumber}`, { page: 'stages' })}?dialog=upgrade`,
+  );
 
 const readStages = (params: URLSearchParams): FrescoPlace => {
   const stageId = params.get('stage');
@@ -223,15 +217,14 @@ export const placeAt = (
   }
 };
 
-/** The address that offers to upgrade a schema 8 version, to edit it. */
-export const upgradePath = (
-  lineageId: string,
-  versionNumber: number,
-): Route => {
-  const path = `${protocolPath(lineageId, `v${versionNumber}`, { page: 'stages' })}?dialog=upgrade`;
-  if (!isRoute(path)) throw new Error(`${path} is not an address`);
-  return path;
-};
-
 /** The page with the templates for a new protocol. */
 export const TEMPLATES_PATH = '/dashboard/protocols/templates' satisfies Route;
+
+/** The address where an interview starts, of one participant if it is named. */
+export const participantPath = (
+  lineageId: string,
+  identifier?: string,
+): Route =>
+  toRoute(
+    `/onboard/${lineageId}${identifier === undefined ? '' : `/?participantIdentifier=${encodeURIComponent(identifier)}`}`,
+  );
