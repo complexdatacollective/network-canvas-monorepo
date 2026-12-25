@@ -17,8 +17,10 @@ import {
   dynamicValue,
   EGO_BORN,
   EGO_OWNER,
+  egoRule,
   FRIEND,
   FRIEND_OWNER,
+  friendRule,
   functionValue,
   HOURS,
   INTERVIEW_OWNER,
@@ -48,29 +50,6 @@ const FRIENDS = testId('story/friends');
 const RELATIVES = testId('story/relatives');
 const TOTAL = testId('story/total');
 const TODAY = testId('story/today');
-
-const egoRule = (operator: string, value: number, id = 'ego rule') =>
-  ({
-    id: testId(`story/${id}`),
-    type: 'ego',
-    options: { attribute: HOURS, operator, value },
-  }) as Condition['rules'][number];
-
-const friendRule = (
-  attribute: string,
-  operator: string,
-  value?: number,
-): Condition['rules'][number] =>
-  ({
-    id: testId(`story/${attribute}/${operator}`),
-    type: 'node',
-    options: {
-      type: FRIEND,
-      attribute,
-      operator,
-      ...(value !== undefined && { value }),
-    },
-  }) as Condition['rules'][number];
 
 const COUNTS: Readonly<Record<string, FunctionUse>> = {
   [FRIENDS]: { function: 'numberOfNodes', nodeType: FRIEND },
@@ -672,7 +651,7 @@ const ageGroups = (cases: number): OwnersDefinitions => {
       conditions: Object.fromEntries(
         conditionIds.map((conditionId, index) => [
           conditionId,
-          { rules: [egoRule('LESS_THAN', (index + 1) * 10, `less/${index}`)] },
+          { rules: [egoRule('LESS_THAN', (index + 1) * 10)] },
         ]),
       ),
     },

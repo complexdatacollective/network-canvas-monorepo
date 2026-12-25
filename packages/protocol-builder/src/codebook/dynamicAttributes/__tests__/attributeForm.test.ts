@@ -20,7 +20,7 @@ import {
   CLOSENESS,
   dynamicAttributeCodebook,
   dynamicAttributeProtocol,
-  FRIEND,
+  friendRule,
   functionValue,
   NICKNAME,
 } from '../../../testing/dynamicAttributeProtocol.ts';
@@ -43,22 +43,15 @@ const TOTAL = testId('total');
 const ADULT = testId('adult');
 const CHILD = testId('child');
 
-const ageRule = (id: string, operator: string, value: number) =>
-  ({
-    id: testId(id),
-    type: 'node',
-    options: { type: FRIEND, attribute: AGE, operator, value },
-  }) as Condition['rules'][number];
-
 const DEFINITIONS = {
   conditions: {
     [CONDITION]: {
       about: 'node',
-      rules: [ageRule('young', 'LESS_THAN', 18)],
+      rules: [friendRule(AGE, 'LESS_THAN', 18)],
     },
     [OTHER]: {
       about: 'node',
-      rules: [ageRule('old', 'GREATER_THAN', 64)],
+      rules: [friendRule(AGE, 'GREATER_THAN', 64)],
     },
   } satisfies Record<string, Condition>,
   functions: {

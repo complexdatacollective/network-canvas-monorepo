@@ -4,7 +4,6 @@ import { formatMessageError } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
   type CodebookDynamicAttribute,
-  type Condition,
   CurrentProtocolSchema,
   dynamicValueNameFor,
   type FunctionUse,
@@ -24,10 +23,12 @@ import {
   dynamicValue,
   FRIEND,
   FRIEND_OWNER,
+  friendRule,
   functionValue,
   HOUSEHOLD,
   informationStage,
   INTERVIEW_OWNER,
+  interviewRule,
   interviewValue,
   KNOWS_OWNER,
   NAME,
@@ -35,6 +36,7 @@ import {
   type OwnerDefinitions,
   type OwnersDefinitions,
   SECRET,
+  skipLogic,
 } from '../../../testing/dynamicAttributeProtocol.ts';
 import { enIntl } from '../../../testing/i18n.ts';
 import { testId } from '../../../testing/testId.ts';
@@ -88,25 +90,6 @@ const editorProblem = (codebook: Codebook, owner: CodebookSubject) => {
     )?.message,
   );
 };
-
-const nodeRule = (attribute: string, operator: string, value?: unknown) =>
-  ({
-    id: testId('rule'),
-    type: 'node',
-    options: {
-      type: FRIEND,
-      attribute,
-      operator,
-      ...(value !== undefined && { value }),
-    },
-  }) as Condition['rules'][number];
-
-const interviewRule = (attribute: string, id = 'interview rule') =>
-  ({
-    id: testId(id),
-    type: 'interview',
-    options: { attribute, operator: 'GREATER_THAN', value: 1 },
-  }) as Condition['rules'][number];
 
 const number = (
   value: Extract<CodebookDynamicAttribute, { type: 'number' }>['value'],
@@ -266,7 +249,7 @@ const VALUES: Readonly<
           conditions: {
             [CONDITION]: {
               about: 'node',
-              rules: [nodeRule(AGE, 'LESS_THAN', 18)],
+              rules: [friendRule(AGE, 'LESS_THAN', 18)],
             },
           },
         },
@@ -283,7 +266,7 @@ const VALUES: Readonly<
           conditions: {
             [CONDITION]: {
               about: 'node',
-              rules: [nodeRule(SECRET, 'EXACTLY', 'A')],
+              rules: [friendRule(SECRET, 'EXACTLY', 'A')],
             },
           },
         },
@@ -298,7 +281,10 @@ const VALUES: Readonly<
         { name: 'Edited', type: 'boolean', conditionId: CONDITION },
         {
           conditions: {
-            [CONDITION]: { about: 'node', rules: [nodeRule(SECRET, 'EXISTS')] },
+            [CONDITION]: {
+              about: 'node',
+              rules: [friendRule(SECRET, 'EXISTS')],
+            },
           },
         },
       ),
@@ -395,10 +381,6 @@ describe('the name of a dynamic attribute', () => {
 });
 
 describe('a dynamic attribute that is in use', () => {
-  const skipLogic = (rule: unknown) => ({
-    skipLogic: { action: 'SKIP', filter: { rules: [rule] } },
-  });
-
   /** What Save says, and the codebook that it would write. */
   const saved = (
     codebook: Codebook,
@@ -452,19 +434,13 @@ describe('a dynamic attribute that is in use', () => {
         conditions: {
           [CONDITION]: {
             about: 'node',
-            rules: [nodeRule(EDITED, 'EXACTLY', 'A')],
+            rules: [friendRule(EDITED, 'EXACTLY', 'A')],
           },
         },
       },
     });
     const stages = [
-      informationStage(
-        'Known',
-        skipLogic({
-          ...nodeRule(EDITED, 'EXACTLY', 'B'),
-          id: testId('skip rule'),
-        }),
-      ),
+      informationStage('Known', skipLogic(friendRule(EDITED, 'EXACTLY', 'B'))),
     ];
     expect(schemaProblems(before, stages)).toEqual([]);
 
@@ -512,7 +488,7 @@ describe('a dynamic attribute that is in use', () => {
           conditions: {
             [CONDITION]: {
               about: 'node',
-              rules: [nodeRule(EDITED, 'EXACTLY', 'A')],
+              rules: [friendRule(EDITED, 'EXACTLY', 'A')],
             },
           },
           functions: {

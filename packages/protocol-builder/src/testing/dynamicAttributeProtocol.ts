@@ -1,6 +1,7 @@
 import { interfaceTextAsShown } from '@codaco/interview/supplied-wording';
 import {
   type Codebook,
+  type Condition,
   type CurrentProtocol,
   type Stage,
 } from '@codaco/protocol-validation';
@@ -55,6 +56,46 @@ export const interviewValue = (id: string) => ({
 });
 export const functionValue = (id: string) => ({
   value: functionName(id),
+});
+
+type Rule = Condition['rules'][number];
+
+const rule = (id: string, type: string, options: object): Rule =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the tests also write rules that the schema refuses
+  ({ id: testId(`dynamic/rule/${id}`), type, options }) as Rule;
+
+/** A rule about a Friend node. Its id is that of what it asks. */
+export const friendRule = (
+  attribute: string,
+  operator: string,
+  value?: unknown,
+): Rule =>
+  rule(`friend/${attribute}/${operator}/${String(value)}`, 'node', {
+    type: FRIEND,
+    attribute,
+    operator,
+    ...(value !== undefined && { value }),
+  });
+
+/** A rule about the hours that the ego works. Its id is that of what it asks. */
+export const egoRule = (operator: string, value: number): Rule =>
+  rule(`ego/${operator}/${value}`, 'ego', {
+    attribute: HOURS,
+    operator,
+    value,
+  });
+
+/** A rule that asks whether a dynamic attribute of the interview is more than `value`. */
+export const interviewRule = (attribute: string, value = 1): Rule =>
+  rule(`interview/${attribute}/${value}`, 'interview', {
+    attribute,
+    operator: 'GREATER_THAN',
+    value,
+  });
+
+/** What skips a stage while `skipRule` matches. */
+export const skipLogic = (skipRule: Rule) => ({
+  skipLogic: { action: 'SKIP', filter: { rules: [skipRule] } },
 });
 
 type NodeType = NonNullable<Codebook['node']>[string];

@@ -11,17 +11,19 @@ import {
   attributeValue,
   dynamicAttributeCodebook,
   EGO_OWNER,
-  FRIEND,
   FRIEND_OWNER,
+  friendRule,
   functionValue,
   HOUSEHOLD,
   INTERVIEW_OWNER,
+  interviewRule,
   interviewValue,
   informationStage,
   KNOWS_OWNER,
   NAME,
   NICKNAME,
   type OwnersDefinitions,
+  skipLogic,
 } from '../../../testing/dynamicAttributeProtocol.ts';
 import { DynamicAttributeStoryHost } from '../../../testing/DynamicAttributeStoryHost.tsx';
 import { testId } from '../../../testing/testId.ts';
@@ -29,17 +31,6 @@ import { DynamicAttributeEditor } from '../DynamicAttributeEditor.tsx';
 
 const EDITED = testId('edited');
 const SECOND = testId('second');
-
-const skipLogic = (rule: unknown) => ({
-  skipLogic: { action: 'SKIP', filter: { rules: [rule] } },
-});
-
-const nodeRule = (attribute: string) =>
-  ({
-    id: testId('rule'),
-    type: 'node',
-    options: { type: FRIEND, attribute, operator: 'EXACTLY', value: 'A' },
-  }) as Condition['rules'][number];
 
 function Opened({
   onSave,
@@ -138,7 +129,12 @@ describe('the editor of a dynamic attribute', () => {
         },
       },
       FRIEND_OWNER,
-      [informationStage('Known', skipLogic(nodeRule(EDITED)))],
+      [
+        informationStage(
+          'Known',
+          skipLogic(friendRule(EDITED, 'EXACTLY', 'A')),
+        ),
+      ],
     );
     expect(
       dialog.getByText(
@@ -271,19 +267,6 @@ const CROWD = testId('crowd');
 const FUNCTION = testId('function');
 const NESTED = testId('nested');
 
-const interviewRule = (attribute: string, id = 'interview rule') =>
-  ({
-    id: testId(id),
-    type: 'interview',
-    options: { attribute, operator: 'GREATER_THAN', value: 1 },
-  }) as Condition['rules'][number];
-
-const friendRule = (id: string, options: Readonly<Record<string, unknown>>) =>
-  ({
-    id: testId(id),
-    type: 'node',
-    options: { type: FRIEND, ...options },
-  }) as Condition['rules'][number];
 const functionRule = {
   id: testId('rule'),
   type: 'function',
@@ -316,7 +299,7 @@ describe('deleting what a dynamic attribute depends on', () => {
           },
           conditions: {
             [ADULT]: { rules: [interviewRule(HOUSEHOLD)] },
-            [CROWD]: { rules: [interviewRule(HOUSEHOLD, 'second rule')] },
+            [CROWD]: { rules: [interviewRule(HOUSEHOLD, 2)] },
           },
         },
       },
@@ -484,22 +467,11 @@ describe('the rules of a dynamic attribute', () => {
           conditions: {
             [ADULT]: {
               about: 'node',
-              rules: [
-                friendRule('rule', {
-                  attribute: AGE,
-                  operator: 'GREATER_THAN',
-                  value: 17,
-                }),
-              ],
+              rules: [friendRule(AGE, 'GREATER_THAN', 17)],
             },
             [CROWD]: {
               about: 'node',
-              rules: [
-                friendRule('reader rule', {
-                  attribute: EDITED,
-                  operator: 'EXISTS',
-                }),
-              ],
+              rules: [friendRule(EDITED, 'EXISTS')],
             },
           },
         },
@@ -591,12 +563,7 @@ describe('the rules of a dynamic attribute', () => {
             },
             [CROWD]: {
               about: 'node',
-              rules: [
-                friendRule('reader rule', {
-                  attribute: EDITED,
-                  operator: 'EXISTS',
-                }),
-              ],
+              rules: [friendRule(EDITED, 'EXISTS')],
             },
           },
         },
