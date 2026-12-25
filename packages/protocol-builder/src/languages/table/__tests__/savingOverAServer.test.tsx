@@ -52,6 +52,9 @@ const contentOf = (host: MemoryEditorHost, index: number) => {
 const NOT_SAVED =
   'The translations could not be saved, so nothing was changed. Your translations are still in the table. Try again.';
 
+const SAVED_EARLIER =
+  /^The translations that were in the table when you selected Save are now saved\./;
+
 type Edit = MemoryEditorHost['edit'];
 
 /** A table whose first save goes through `firstSave`, and the rest through. */
@@ -127,7 +130,7 @@ describe('saving the translation table over a server', () => {
     });
   });
 
-  it('waits for a slow save, and stays open with what was typed meanwhile', async () => {
+  it('waits for a slow save, stays open with what was typed meanwhile, and says what was saved', async () => {
     let finish: () => void = () => undefined;
     const { host, onSaved, user } = renderOverServer(
       (save) => (operation) =>
@@ -147,12 +150,14 @@ describe('saving the translation table over a server', () => {
     });
     await waitFor(() => expect(saveButton()).toBeEnabled());
 
+    expect(screen.getByText(SAVED_EARLIER)).toBeVisible();
     expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Bonjour' });
     expect(contentOf(host, 1)).toEqual({ en: 'Goodbye' });
     expect(onSaved).not.toHaveBeenCalled();
     await user.click(saveButton());
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(contentOf(host, 1)).toEqual({ en: 'Goodbye', fr: 'Au revoir' });
+    expect(screen.queryByText(SAVED_EARLIER)).not.toBeInTheDocument();
   });
 
   it.each<[string, EditorAccess, string]>([

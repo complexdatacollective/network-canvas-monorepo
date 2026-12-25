@@ -22,6 +22,7 @@ import {
   withoutIsolates,
 } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { Alert } from '@codaco/fresco-ui/Alert';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import {
@@ -51,6 +52,7 @@ import {
 } from '@codaco/fresco-ui/Popover';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { Table } from '@codaco/fresco-ui/Table';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   localizationCoverageOf,
@@ -170,6 +172,13 @@ const messages = defineMessages({
     defaultMessage: 'One language is always shown.',
     description:
       'Note in the menu of language columns when only one language is shown, which therefore cannot be hidden.',
+  },
+  savedEarlier: {
+    id: 'protocolBuilder.languages.translationTable.savedEarlier',
+    defaultMessage:
+      'The translations that were in the table when you selected Save are now saved. The changes that you have made since then are not saved yet. Select Save again to save them.',
+    description:
+      'Shown above the translation table after a save, when the researcher changed more translations while the save was still running. The table stays open because it still contains those newer changes. Save is the name of the button above the table.',
   },
   shownCount: {
     id: 'protocolBuilder.languages.translationTable.shownCount',
@@ -612,6 +621,8 @@ const TranslationTable = ({
   const formStore = useContext(FormStoreContext);
   const formScope = useFormFieldScope();
   const { isSubmitting } = useFormMeta();
+  // Whether the last save left changes behind that were made while it ran.
+  const [savedEarlier, setSavedEarlier] = useState(false);
   // The refused save waiting for its first invalid cell to be on screen.
   // Each refusal is its own object, so a repeated refusal with the same errors
   // still asks for focus; the layout effect below handles each request once.
@@ -655,11 +666,14 @@ const TranslationTable = ({
         edit,
         getWords: () => ({ intl, languageName }),
       });
-      if (
-        result.success &&
-        settleSavedCells(formStore, values, liveProtocol.getSnapshot().protocol)
-      ) {
-        onSaved();
+      if (result.success) {
+        const allSaved = settleSavedCells(
+          formStore,
+          values,
+          liveProtocol.getSnapshot().protocol,
+        );
+        if (allSaved) onSaved();
+        else setSavedEarlier(true);
       }
       return result;
     },
@@ -1192,6 +1206,7 @@ const TranslationTable = ({
               // Each save is checked afresh: what the last refused one found
               // stops holding its cells back.
               if (formStore) clearSaveFindings(formStore);
+              setSavedEarlier(false);
               void formProps.onSubmit(event);
             }}
             disabled={isSubmitting}
@@ -1203,6 +1218,15 @@ const TranslationTable = ({
       {formErrors && formErrors.length > 0 && (
         <div className="px-6 pb-4">
           <FormErrorsList errors={formErrors} />
+        </div>
+      )}
+      {savedEarlier && (
+        <div className="px-6 pb-4">
+          <Alert variant="info">
+            <Paragraph margin="none">
+              {intl.formatMessage(messages.savedEarlier)}
+            </Paragraph>
+          </Alert>
         </div>
       )}
       <Table
