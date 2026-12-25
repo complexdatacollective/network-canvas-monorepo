@@ -45,6 +45,8 @@ export type MemoryEditorHostOptions = Readonly<{
   protocol: CurrentProtocol;
   /** The researcher may edit unless this says otherwise. */
   access?: EditorAccess;
+  /** The app numbers its stages unless this says otherwise. */
+  numbersStages?: boolean;
   /** The files of the protocol's resources, by resource id. */
   resources?: Readonly<Record<string, Blob>>;
   /**
@@ -130,6 +132,7 @@ const importFailure = (
 export function createMemoryEditorHost({
   protocol: initial,
   access = EDITING,
+  numbersStages,
   resources: files = {},
   review = {},
 }: MemoryEditorHostOptions): MemoryEditorHost {
@@ -145,7 +148,12 @@ export function createMemoryEditorHost({
       }),
     ),
   });
-  return createEditorHostOver(host, { protocol: initial, access, review });
+  return createEditorHostOver(host, {
+    protocol: initial,
+    access,
+    numbersStages,
+    review,
+  });
 }
 
 /**
@@ -157,22 +165,28 @@ export function createEditorHostOver(
   {
     protocol: madeFrom,
     access = EDITING,
+    numbersStages = true,
     review = {},
-  }: Pick<MemoryEditorHostOptions, 'access' | 'review'> &
+    tolerateStageOrder,
+  }: Pick<MemoryEditorHostOptions, 'access' | 'numbersStages' | 'review'> &
     Readonly<{
       /** The protocol that the sections were made from, when there is one. */
       protocol?: CurrentProtocol;
+      /**
+       * Leaves out a stage that the stage order does not name, for a test that
+       * writes a stage as a collaborator before the order names it.
+       */
+      tolerateStageOrder?: boolean;
     }> = {},
 ): MemoryEditorHost {
   const { store, protocolId } = host;
 
-  // A test can write a stage as a collaborator before the stage order names it.
   const assembled = (): CurrentProtocol =>
     assembledCurrentProtocol(
       Object.fromEntries(
         store.sectionIds().map((id) => [id, store.read(id).document]),
       ),
-      { tolerateStageOrder: true },
+      { tolerateStageOrder },
     );
   const initial = madeFrom ?? assembled();
 
@@ -378,6 +392,7 @@ export function createEditorHostOver(
 
   return {
     appName: 'Example app',
+    numbersStages,
     adapter:
       reasonForReadOnly === null
         ? host.adapter

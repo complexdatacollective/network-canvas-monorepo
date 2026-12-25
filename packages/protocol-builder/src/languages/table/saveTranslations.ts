@@ -45,6 +45,8 @@ import {
   type Words,
 } from './translationDrafts.ts';
 
+type SaveWords = Words & Pick<ProtocolEditorHost, 'numbersStages'>;
+
 const messages = defineMessages({
   notSaved: {
     id: 'protocolBuilder.languages.translationTable.notSaved',
@@ -166,7 +168,7 @@ const placeIssue = (
   issue: ProtocolValidationIssue,
   after: CurrentProtocol,
   groups: readonly TranslationGroup[],
-  words: Words,
+  words: SaveWords,
 ): PlacedIssue => {
   const { intl } = words;
   const { locales } = after.localization;
@@ -189,6 +191,7 @@ const placeIssue = (
     intl,
     after,
     locateTranslation(after, issue.path).place,
+    words,
   );
   return {
     kind: 'elsewhere',
@@ -224,7 +227,7 @@ const findSaveProblems = async (
   before: CurrentProtocol,
   after: CurrentProtocol,
   groups: readonly TranslationGroup[],
-  words: Words,
+  words: SaveWords,
 ): Promise<SaveFindings> => {
   const findings: SaveFindings = { cells: new Map(), elsewhere: new Set() };
   const flag = (cell: CellAt, message: string) => {
@@ -295,7 +298,7 @@ export const saveTranslations = async ({
   formStore: FormStoreApi;
   getProtocol: () => CurrentProtocol;
   edit: ProtocolEditorHost['edit'];
-  getWords: () => Words;
+  getWords: () => SaveWords;
   attempt?: number;
 }): Promise<FormSubmissionResult> => {
   const words = getWords();

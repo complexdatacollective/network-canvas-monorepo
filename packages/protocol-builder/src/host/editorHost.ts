@@ -226,6 +226,11 @@ export type EditorEvent =
 export type ProtocolEditorHost = Readonly<{
   /** Inserted where a sentence must name the app: 'Architect', 'Fresco'. */
   appName: string;
+  /**
+   * Whether the app shows the number of a stage. Without numbers, a sentence
+   * names a stage by its label alone.
+   */
+  numbersStages: boolean;
   adapter: ProtocolBuilderAdapter;
   protocol: Readable<ProtocolSnapshot>;
   /** Resolves after `protocol` has the change. */

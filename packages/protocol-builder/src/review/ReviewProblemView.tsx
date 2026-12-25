@@ -22,6 +22,7 @@ import type { FindingDecision } from '@codaco/protocol-builder-core/review/recor
 import { useLanguageName } from '../display/useLanguageName.ts';
 import RichTextField from '../fields/RichTextField.tsx';
 import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import { useReadOnlySentence } from '../host/ReadOnlyReason.tsx';
 import type { FixTextEdit } from './describeFix.ts';
 import {
   ChangeLabel,
@@ -419,7 +420,7 @@ const ReviewProblemView = ({
   announce,
 }: ReviewProblemViewProps) => {
   const intl = useAppIntl();
-  const { links, review } = useEditorHost();
+  const { links, review, numbersStages } = useEditorHost();
   const { findings } = useReviewSessionState(session);
   const languageName = useLanguageName();
   const editContexts = useFixEditContexts(current.textEdits);
@@ -439,6 +440,10 @@ const ReviewProblemView = ({
       : undefined;
   const anotherUndecided = nextUndecided(findings, index, current.id) !== null;
   const checkingId = useId();
+  const readOnlyId = useId();
+  const readOnlySentence = useReadOnlySentence();
+  const readOnly = readOnlySentence !== undefined;
+  const readOnlyReasonId = readOnly ? readOnlyId : undefined;
   const summaryId = useId();
 
   const [busy, setBusy] = useState(false);
@@ -508,7 +513,9 @@ const ReviewProblemView = ({
       return;
     }
     if (after === 'stay') return;
-    const link = formatLocationLink(intl, current.fixPlace);
+    const link = formatLocationLink(intl, current.fixPlace, {
+      numbersStages,
+    });
     if (after === 'place' && link) {
       onClose();
       links.navigate(link.place);
@@ -551,7 +558,10 @@ const ReviewProblemView = ({
         ? messages.cannotFix
         : null;
   const notices = [
-    ...(refusalNotice ? [refusalNotice] : []),
+    // The reason why the protocol can only be read is already shown.
+    ...(refusalNotice && !(readOnly && refusalNotice === messages.notOwned)
+      ? [refusalNotice]
+      : []),
     ...(availabilityNotice ? [availabilityNotice] : []),
   ].filter((notice, position, all) => all.indexOf(notice) === position);
   const stateNotice =
@@ -570,10 +580,12 @@ const ReviewProblemView = ({
             : null;
   const stateNoticeLinks =
     status === 'fixed' || status === 'mine' || status === 'done';
-  const location = formatLocation(intl, current.location);
-  const link = formatLocationLink(intl, current.location);
+  const location = formatLocation(intl, current.location, { numbersStages });
+  const link = formatLocationLink(intl, current.location, { numbersStages });
   // Where the researcher would make the fix, which the notices link to.
-  const fixLink = formatLocationLink(intl, current.fixPlace);
+  const fixLink = formatLocationLink(intl, current.fixPlace, {
+    numbersStages,
+  });
   // Once the researcher chose to fix it themselves, saying they did is the
   // thing to do next, not having it fixed for them.
   const fixPrimary =
@@ -584,8 +596,13 @@ const ReviewProblemView = ({
   const fixButton = canChooseFix ? (
     <GuardedButton
       color={fixPrimary ? 'primary' : 'default'}
-      unavailable={busy || availability !== 'available' || !editsValid}
-      aria-describedby={availability === 'checking' ? checkingId : undefined}
+      unavailable={
+        busy || readOnly || availability !== 'available' || !editsValid
+      }
+      aria-describedby={
+        readOnlyReasonId ??
+        (availability === 'checking' ? checkingId : undefined)
+      }
       icon={
         availability === 'checking' ? (
           <Loader2 className="motion-safe:animate-spin" aria-hidden />
@@ -653,6 +670,13 @@ const ReviewProblemView = ({
                       </ProtocolPlaceLink>
                     </>
                   )}
+                </AlertDescription>
+              </Alert>
+            )}
+            {readOnly && (
+              <Alert variant="info" className="my-0">
+                <AlertDescription id={readOnlyId}>
+                  {readOnlySentence}
                 </AlertDescription>
               </Alert>
             )}
@@ -726,7 +750,11 @@ const ReviewProblemView = ({
                       editLabel={intl.formatMessage(messages.editValue)}
                       resetLabel={intl.formatMessage(messages.useSuggestion)}
                       notANumber={intl.formatMessage(messages.notANumber)}
-                      editable={canEditFix && edit.editable}
+                      editable={
+                        canEditFix &&
+                        edit.editable &&
+                        (!readOnly || edits[edit.path] !== undefined)
+                      }
                       value={edits[edit.path]}
                       onChange={(value) =>
                         setEdits((previous) => {
@@ -794,7 +822,8 @@ const ReviewProblemView = ({
             {status === 'done' ? (
               <GuardedButton
                 variant="text"
-                unavailable={busy}
+                unavailable={busy || readOnly}
+                aria-describedby={readOnlyReasonId}
                 onClick={() => void decide('mine', 'stay')}
               >
                 {intl.formatMessage(messages.notDone)}
@@ -804,7 +833,8 @@ const ReviewProblemView = ({
                 {status === 'dismissed' && (
                   <GuardedButton
                     variant="text"
-                    unavailable={busy}
+                    unavailable={busy || readOnly}
+                    aria-describedby={readOnlyReasonId}
                     onClick={() => void decide('undecided', 'stay')}
                   >
                     {intl.formatMessage(messages.undoDismiss)}
@@ -813,7 +843,8 @@ const ReviewProblemView = ({
                 {status !== 'dismissed' && (
                   <GuardedButton
                     variant="text"
-                    unavailable={busy}
+                    unavailable={busy || readOnly}
+                    aria-describedby={readOnlyReasonId}
                     onClick={() => void decide('dismissed')}
                   >
                     {intl.formatMessage(messages.dismiss)}
@@ -826,7 +857,11 @@ const ReviewProblemView = ({
             {status === 'fixed' ? (
               <>
                 {current.canUndo && (
-                  <GuardedButton unavailable={busy} onClick={() => void undo()}>
+                  <GuardedButton
+                    unavailable={busy || readOnly}
+                    aria-describedby={readOnlyReasonId}
+                    onClick={() => void undo()}
+                  >
                     {intl.formatMessage(messages.undo)}
                   </GuardedButton>
                 )}
@@ -847,7 +882,8 @@ const ReviewProblemView = ({
                 {status === 'mine' ? (
                   <GuardedButton
                     color="primary"
-                    unavailable={busy}
+                    unavailable={busy || readOnly}
+                    aria-describedby={readOnlyReasonId}
                     onClick={() => void decide('done')}
                   >
                     {intl.formatMessage(messages.done)}
@@ -855,7 +891,8 @@ const ReviewProblemView = ({
                 ) : (
                   <GuardedButton
                     color={fixPrimary ? 'default' : 'primary'}
-                    unavailable={busy}
+                    unavailable={busy || readOnly}
+                    aria-describedby={readOnlyReasonId}
                     onClick={() => void decide('mine', 'place')}
                   >
                     {intl.formatMessage(messages.mine)}

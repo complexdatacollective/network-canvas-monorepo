@@ -414,6 +414,7 @@ export function createArchitectEditorHost({
 
   return {
     appName: 'Architect',
+    numbersStages: true,
     adapter,
     protocol,
     edit,

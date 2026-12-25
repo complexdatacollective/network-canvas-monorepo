@@ -744,20 +744,18 @@ export function renderStageEditor<T extends StageType = StageType>(
     });
   }
 
-  const editorHost = createEditorHostOver(
-    host,
-    options.readOnly === true
-      ? {
-          access: {
-            state: 'readOnly',
-            reason: {
-              kind: 'person',
-              displayName: Redacted.make(COLLABORATOR.displayName),
-            },
-          },
-        }
-      : {},
-  );
+  const editorHost = createEditorHostOver(host, {
+    tolerateStageOrder: true,
+    ...(options.readOnly === true && {
+      access: {
+        state: 'readOnly',
+        reason: {
+          kind: 'person',
+          displayName: Redacted.make(COLLABORATOR.displayName),
+        },
+      },
+    }),
+  });
 
   const saved: SavedStage[] = [];
   const sectionsProbe = createSectionsProbe();

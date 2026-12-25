@@ -5,7 +5,7 @@ import type {
 } from '@codaco/protocol-builder-core/derived/translationRows';
 import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
 
-import type { EditorPlace } from '../../host/editorHost.ts';
+import type { EditorPlace, ProtocolEditorHost } from '../../host/editorHost.ts';
 import { interfaceDisplayName } from '../../interfaces/interfaceNames.ts';
 import { nameLocalizedText } from '../../localization/localizedTextNames.ts';
 
@@ -15,6 +15,12 @@ const messages = defineMessages({
     defaultMessage: 'Stage {position, number}',
     description:
       'Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage 4 · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused. position is the stage’s place in the protocol, counting from 1.',
+  },
+  stage: {
+    id: 'protocolBuilder.languages.textPlaces.stage',
+    defaultMessage: 'Stage',
+    description:
+      'As stagePosition, in an app that does not number the stages: begins the heading of a group of rows in the translation table, before the stage’s name, as in “Stage · Welcome · Information”, and names the stage in the message shown when saving the translations is refused.',
   },
   codebook: {
     id: 'protocolBuilder.languages.textPlaces.codebook',
@@ -112,6 +118,7 @@ export const describePlace = (
   intl: IntlShape,
   protocol: CurrentProtocol,
   place: TranslationPlace,
+  { numbersStages }: Pick<ProtocolEditorHost, 'numbersStages'>,
 ): PlaceDetails => {
   const { codebook } = protocol;
   const unnamed = intl.formatMessage(messages.unnamed);
@@ -124,9 +131,9 @@ export const describePlace = (
         stage === undefined || stage.label === ''
           ? { text: unnamed, lang: null }
           : { text: stage.label, lang: null };
-      const kind = intl.formatMessage(messages.stagePosition, {
-        position: index + 1,
-      });
+      const kind = numbersStages
+        ? intl.formatMessage(messages.stagePosition, { position: index + 1 })
+        : intl.formatMessage(messages.stage);
       return {
         kind,
         name,

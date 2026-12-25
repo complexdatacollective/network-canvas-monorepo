@@ -73,7 +73,11 @@ import {
 } from '@codaco/protocol-validation';
 
 import { useLanguageName } from '../../display/useLanguageName.ts';
-import type { EditorPlace, MissingFilter } from '../../host/editorHost.ts';
+import type {
+  EditorPlace,
+  MissingFilter,
+  ProtocolEditorHost,
+} from '../../host/editorHost.ts';
 import {
   useEditorHost,
   useEditorProtocol,
@@ -356,9 +360,10 @@ const describeGroups = (
   intl: ReturnType<typeof useAppIntl>,
   protocol: CurrentProtocol,
   groups: readonly TranslationGroup[],
+  numbering: Pick<ProtocolEditorHost, 'numbersStages'>,
 ): readonly ShownGroup[] =>
   groups.map((group) => {
-    const details = describePlace(intl, protocol, group.place);
+    const details = describePlace(intl, protocol, group.place, numbering);
     const { heading } = details;
     const rows =
       group.place.kind === 'codebook' || group.place.kind === 'ego'
@@ -603,7 +608,12 @@ const TranslationTableForm = ({
 }: TranslationTableProps) => {
   const intl = useAppIntl();
   const languageName = useLanguageName();
-  const { edit, links, protocol: liveProtocol } = useEditorHost();
+  const {
+    edit,
+    links,
+    numbersStages,
+    protocol: liveProtocol,
+  } = useEditorHost();
   const readOnly = useReadOnlyReason();
   const protocol = useEditorProtocol(wholeProtocol);
   const groups = useEditorProtocol(translationGroupsOf);
@@ -687,7 +697,7 @@ const TranslationTableForm = ({
         formStore,
         getProtocol: () => liveProtocol.getSnapshot().protocol,
         edit,
-        getWords: () => ({ intl, languageName }),
+        getWords: () => ({ intl, languageName, numbersStages }),
       });
       if (result.success) {
         const allSaved = settleSavedCells(
@@ -718,8 +728,8 @@ const TranslationTableForm = ({
     [place.missing, locales],
   );
   const described = useMemo(
-    () => describeGroups(intl, protocol, groups),
-    [intl, protocol, groups],
+    () => describeGroups(intl, protocol, groups, { numbersStages }),
+    [intl, protocol, groups, numbersStages],
   );
   const total = described.reduce((sum, group) => sum + group.rows.length, 0);
 

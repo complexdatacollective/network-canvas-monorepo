@@ -340,7 +340,7 @@ const typeTranslation = async (
   await userEvent.type(editor, translation);
 };
 
-const SPANISH_WELCOME = /^Stage 1 .*\bConfigure content Spanish$/;
+const SPANISH_WELCOME = /^Stage · .*Welcome.*Configure content Spanish$/;
 
 const missingTranslations = (canvasElement: HTMLElement) =>
   within(canvasElement).queryAllByText('Missing translations');
