@@ -19,6 +19,7 @@ import {
   clickPill,
   isMarkedUnsaved,
   openCell,
+  openConditionalText,
   pressRedo,
   pressUndo,
   type RenderedTable,
@@ -132,14 +133,7 @@ const deleteSamuelRuleIn = async (
   { user, form }: RenderedTable,
   editor: HTMLElement,
 ) => {
-  const logic = editor.querySelector<HTMLElement>(
-    '[data-versions-element] [data-versions-pill]',
-  );
-  if (logic === null) throw new Error('The editor shows no conditional text.');
-  await user.click(logic);
-  const settings = await screen.findByRole('group', {
-    name: 'Conditional text settings',
-  });
+  const settings = await openConditionalText(user, editor);
   const [, samuel] = within(settings).getAllByRole('button', {
     name: /^Remove rule:/,
   });

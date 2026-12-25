@@ -35,6 +35,7 @@ import {
   pressUndo,
   isMarkedUnsaved,
   openCell,
+  openConditionalText,
   type RenderedTable,
   renderTranslationTable,
 } from './renderTranslationTable';
@@ -868,6 +869,16 @@ const questionCell = (field: number, language: string): HTMLElement => {
   return cell;
 };
 
+/** Opens the cell of the question at `field`, and gives back its editor. */
+const openQuestion = async (
+  user: RenderedTable['user'],
+  field: number,
+  language: string,
+) => {
+  await user.click(questionCell(field, language));
+  return editorWithFocus(new RegExp(`› Question ${language}$`));
+};
+
 /** The text that the cell at `opener` shows, written out by version. */
 const versionsIn = (opener: HTMLElement) =>
   Array.from(
@@ -974,20 +985,10 @@ describe('TranslationTable: conditional text', () => {
   it('translates a version of the English text’s logic in a translation that had none', async () => {
     const { store, user } = renderTable(conditionalTextProtocol);
 
-    await user.click(questionCell(0, 'French'));
-    const editor = await editorWithFocus(/› Question French$/);
-    const logic = editor.querySelector<HTMLElement>(
-      '[data-versions-element] [data-versions-pill]',
-    );
-    if (logic === null)
-      throw new Error('The editor shows no conditional text.');
-
+    const editor = await openQuestion(user, 0, 'French');
     // Its settings show the English text's versions, each empty and waiting
     // for its translation.
-    await user.click(logic);
-    const settings = await screen.findByRole('group', {
-      name: 'Conditional text settings',
-    });
+    const settings = await openConditionalText(user, editor);
     const shows = within(settings).getAllByRole('textbox', { name: /^Show: / });
     expect(shows.map((show) => show.getAttribute('aria-label'))).toEqual([
       'Show: If',
@@ -1026,15 +1027,8 @@ describe('TranslationTable: conditional text', () => {
   it('keeps the keys of the cell’s own text from the words of a case, until its settings are closed', async () => {
     const { user } = renderTable(conditionalTextProtocol);
 
-    await user.click(questionCell(0, 'French'));
-    const editor = await editorWithFocus(/› Question French$/);
-    const logic = editor.querySelector<HTMLElement>('[data-versions-pill]');
-    if (logic === null)
-      throw new Error('The editor shows no conditional text.');
-    await user.click(logic);
-    const settings = await screen.findByRole('group', {
-      name: 'Conditional text settings',
-    });
+    const editor = await openQuestion(user, 0, 'French');
+    const settings = await openConditionalText(user, editor);
     // They are in the cell, under its line.
     expect(editor.closest('td')).toContainElement(settings);
     const [first] = within(settings).getAllByRole('textbox', {
@@ -1059,17 +1053,8 @@ describe('TranslationTable: conditional text', () => {
   it('saves nothing for a translation whose versions are all left empty', async () => {
     const { store, user, form, onSaved } = renderTable(conditionalTextProtocol);
 
-    await user.click(questionCell(0, 'French'));
-    const editor = await editorWithFocus(/› Question French$/);
-    const logic = editor.querySelector<HTMLElement>(
-      '[data-versions-element] [data-versions-pill]',
-    );
-    if (logic === null)
-      throw new Error('The editor shows no conditional text.');
-    await user.click(logic);
-    const settings = await screen.findByRole('group', {
-      name: 'Conditional text settings',
-    });
+    const editor = await openQuestion(user, 0, 'French');
+    const settings = await openConditionalText(user, editor);
     const [first] = within(settings).getAllByRole('textbox', {
       name: /^Show: /,
     });
@@ -1130,17 +1115,8 @@ describe('TranslationTable: conditional text', () => {
       version: number,
       words: string,
     ) => {
-      await user.click(questionCell(field, 'French'));
-      const editor = await editorWithFocus(/› Question French$/);
-      const logic = editor.querySelector<HTMLElement>(
-        '[data-versions-element] [data-versions-pill]',
-      );
-      if (logic === null)
-        throw new Error('The editor shows no conditional text.');
-      await user.click(logic);
-      const settings = await screen.findByRole('group', {
-        name: 'Conditional text settings',
-      });
+      const editor = await openQuestion(user, field, 'French');
+      const settings = await openConditionalText(user, editor);
       const show = within(settings).getAllByRole('textbox', {
         name: /^Show: /,
       })[version];
@@ -1156,8 +1132,7 @@ describe('TranslationTable: conditional text', () => {
       user: RenderedTable['user'],
       field: number,
     ) => {
-      await user.click(questionCell(field, 'French'));
-      const editor = await editorWithFocus(/› Question French$/);
+      const editor = await openQuestion(user, field, 'French');
       await pressUndo(user, editor);
       return editor;
     };
@@ -1236,8 +1211,7 @@ describe('TranslationTable: conditional text', () => {
   it('keeps the condition that a cell’s new conditional text creates with the cell, for the stage', async () => {
     const { user, form } = renderTable(conditionalTextProtocol);
 
-    await user.click(questionCell(2, 'English'));
-    const editor = await editorWithFocus(/› Question English$/);
+    const editor = await openQuestion(user, 2, 'English');
     await chooseFromInsertMenu(user, editor, /^Conditional text/);
 
     const field = translationFieldName(

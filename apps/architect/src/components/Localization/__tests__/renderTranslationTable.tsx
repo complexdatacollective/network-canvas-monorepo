@@ -184,6 +184,22 @@ export const clickPill = async (
   }
 };
 
+/**
+ * Opens the settings of the conditional text in the open cell whose editor is
+ * `editor`, and gives them back.
+ */
+export const openConditionalText = async (
+  user: RenderedTable['user'],
+  editor: HTMLElement,
+) => {
+  const pill = editor.querySelector<HTMLElement>(
+    '[data-versions-element] [data-versions-pill]',
+  );
+  if (pill === null) throw new Error('The editor shows no conditional text.');
+  await user.click(pill);
+  return screen.findByRole('group', { name: 'Conditional text settings' });
+};
+
 /** Whether the cell that `inCell` is in is marked as not saved yet. */
 export const isMarkedUnsaved = (inCell: HTMLElement) =>
   tableCellOf(inCell).querySelector('[data-unsaved-mark]') !== null;
