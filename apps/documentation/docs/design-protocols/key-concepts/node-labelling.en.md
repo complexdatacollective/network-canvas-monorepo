@@ -50,7 +50,7 @@ These work as they do in the text of a stage (see [Piped Text](/en/design-protoc
 
 - **Label nodes by their nickname.** Delete the Label's wording and insert the node's `nickname` attribute.
 - **Add an emoji for each answer.** Insert **First letters** of the `name` attribute, with **How many letters** set to 1. Then add conditional text whose cases depend on **An answer**, choose a categorical attribute, and write one emoji in each case.
-- **Mark the best-connected person on a sociogram.** After the Label's wording, add conditional text whose cases depend on **Rules**, with the rule that the number of "knows" edges is the highest among nodes of its type. Write a star emoji in the **If** case, and leave **Otherwise** empty. As the participant draws edges, the star moves to whichever node has the most "knows" edges.
+- **Mark the best-connected person on a sociogram.** After the Label's wording, add conditional text whose cases depend on **Rules**, with a rule about the function **Number of edges**. Choose "knows" as its edge type, and the comparison **is the highest among nodes of its type**. Write a star emoji in the **If** case, and leave **Otherwise** empty. As the participant draws edges, the star moves to whichever node has the most "knows" edges.
 
 ### Rules in a Label
 
@@ -58,9 +58,8 @@ The rules of conditional text in a Label are about the node that the label is on
 
 - an attribute or a dynamic attribute of the node, such as whether its age is at least 18;
 - whether the node has an edge of a given type, or an attribute of one of its edges;
-- the number of edges that the node has, of one type or of any type, compared with a number or with the other nodes of the same type (see [Rules](/en/design-protocols/key-concepts/piped-text#rules) for how ties are handled);
 - a dynamic attribute of the interview;
-- the result of a function, such as whether **Find attribute** has an answer.
+- the result of a function, such as whether **Find attribute** has an answer, or whether **Number of edges** is more than 3. **Number of edges** can also be compared with the other nodes of the same type (see [Number of edges](/en/design-protocols/key-concepts/dynamic-attributes#number-of-edges)).
 
 A rule cannot test the Label itself, because the Label is wording in the participant's language. Test the attributes, dynamic attributes and functions that it shows instead.
 

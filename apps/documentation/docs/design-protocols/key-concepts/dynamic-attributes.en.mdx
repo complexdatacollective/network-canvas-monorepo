@@ -123,6 +123,7 @@ A function gives a value of one type. Most functions have parameters, which are 
 | **Initials**        | Text   | **Text**                                 | The first letter of each word of the text. For example, Alice Smith becomes AS.                                                                                                                                                                                       |
 | **Node number**     | Number | None                                     | The node's position among the nodes of its type, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again. A roster card that has not been added yet is numbered by its position in the roster's list. |
 | **Number of nodes** | Number | **Node type**                            | How many nodes of the type the network contains.                                                                                                                                                                                                                      |
+| **Number of edges** | Number | **Edge type**, or any type               | How many edges the node has, of the chosen edge type or of any type. See [Number of edges](#number-of-edges).                                                                                                                                                         |
 | **Add**             | Number | Two or more values                       | The sum of the values.                                                                                                                                                                                                                                                |
 | **Subtract**        | Number | **Subtract from**, **Value to subtract** | The first value minus the second.                                                                                                                                                                                                                                     |
 | **Multiply**        | Number | Two or more values                       | The product of the values.                                                                                                                                                                                                                                            |
@@ -167,6 +168,19 @@ The parameters are the same in every language: a change in one language changes 
 
 Nothing needs to change when you create, rename or delete attributes, but renaming an attribute can change what the function finds.
 
+### Number of edges
+
+**Number of edges** counts the edges that connect a node to other nodes. Choose an **Edge type** to count only the edges of that type, or leave it as **any type** to count the edges of every type. For a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type, the function counts both the edges that start at the node and the edges that end at it. A node with no edges has the number 0. Architect offers the function only when the codebook has an edge type.
+
+A rule can compare the result with a number that you give. It can also compare the node with the other nodes of the same type:
+
+- **is the highest among nodes of its type** matches when no node of the type has a higher number;
+- **is the lowest among nodes of its type** matches when no node of the type has a lower number.
+
+These two comparisons include every node of that type in the interview, and not only the nodes that the stage shows. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number.
+
+For example, a node type can have a Boolean dynamic attribute called `most_friends`, which is true when **Number of edges** for the Friend edge type is the highest among nodes of its type.
+
 ### Today's date
 
 **Today’s date** is the date on which the interview takes place, on the participant's device. If an interview is resumed on a later day, it is that later date. The date is read again each time the participant moves to another stage, and it does not change while they are on a stage.
@@ -198,7 +212,7 @@ Attributes that the participant answers, or that a stage records, are always ord
 In Architect, each sort rule has a **Sort by** picker, which lists the functions, and the attributes and dynamic attributes of each node type that the rules can sort.
 
 - A dynamic attribute can be used in the same way as an ordinary attribute of its type. For a Categorical dynamic attribute, put the options in the order in which you want the nodes to be sorted.
-- A function is shown with its parameters below the picker. At least one parameter must be a value of the node that is sorted, unless the function reads the node itself, as **Find attribute**, **Node number** and **Existing order** do. **Number of nodes** and **Today’s date** have the same value for every node, so nodes cannot be sorted by them.
+- A function is shown with its parameters below the picker. At least one parameter must be a value of the node that is sorted, unless the function reads the node itself, as **Find attribute**, **Node number**, **Number of edges** and **Existing order** do. **Number of nodes** and **Today’s date** have the same value for every node, so nodes cannot be sorted by them.
 
 A node for which the dynamic attribute or function has no value is placed after the nodes that have one, in both directions. If several nodes have no value, the next sort rule decides their order.
 
