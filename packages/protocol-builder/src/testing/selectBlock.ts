@@ -21,6 +21,9 @@ type EditorInTest = Readonly<{
   commands: Readonly<{
     focus: () => boolean;
     setNodeSelection: (position: number) => boolean;
+    setTextSelection: (
+      range: Readonly<{ from: number; to: number }>,
+    ) => boolean;
     insertContentAt: (position: number, content: string) => boolean;
   }>;
 }>;
@@ -31,7 +34,8 @@ const isEditorInTest = (value: unknown): value is EditorInTest =>
   'state' in value &&
   'commands' in value;
 
-const editorOf = (textbox: HTMLElement): EditorInTest => {
+/** The Tiptap editor that draws the text box `textbox`. */
+export const editorOf = (textbox: HTMLElement): EditorInTest => {
   const editor: unknown = Reflect.get(textbox, 'editor');
   if (!isEditorInTest(editor)) {
     throw new Error('The text box is not a rich-text editor.');

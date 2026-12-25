@@ -23,7 +23,11 @@ import {
   insertConditionalText,
 } from '../../../testing/conditionalText.ts';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
-import { selectBlock, writeInCase } from '../../../testing/selectBlock.ts';
+import {
+  editorOf,
+  selectBlock,
+  writeInCase,
+} from '../../../testing/selectBlock.ts';
 import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   type CodebookDefinitionSlot,
@@ -294,22 +298,6 @@ const clickPill = async (
   } finally {
     document.elementFromPoint = original;
   }
-};
-
-/** The part of the editor that the text's own commands are reached by. */
-type TextCommands = Readonly<{
-  commands: Readonly<{
-    setTextSelection: (range: Readonly<{ from: number; to: number }>) => void;
-  }>;
-}>;
-
-/** The Tiptap editor that draws the text `element`. */
-const editorOf = (element: HTMLElement): TextCommands => {
-  const drawn: unknown = Reflect.get(element, 'editor');
-  if (typeof drawn !== 'object' || drawn === null || !('commands' in drawn)) {
-    throw new Error('The text has no editor.');
-  }
-  return drawn as TextCommands;
 };
 
 /** The pill drawn for the value `name` in the text. */
