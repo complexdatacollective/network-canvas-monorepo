@@ -44,7 +44,7 @@ type Path = readonly (string | number)[];
  * decides what the function reads or how much it keeps, and that reads an
  * encrypted answer; `functionInvalid` is any other.
  */
-export type FunctionProblem = Readonly<{
+type FunctionProblem = Readonly<{
   path: Path;
   code: 'functionInvalid' | 'encryptedControl';
   message: string;

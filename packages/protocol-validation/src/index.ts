@@ -389,9 +389,9 @@ export {
 // compare.
 export { valueNamesIn } from './schemas/9/definition-names.ts';
 export { functionNamesInRules } from './schemas/9/used-definitions.ts';
-// What the codebook's definitions read, with the path of each read, and the
-// checks of cycles and dependants that are made from it. The walk of what text
-// and rules read, by role, is `text-reads.ts`.
+// What the codebook's definitions read, with the path of each read, and what
+// depends on a definition. The walk of what text and rules read, by role, is
+// `text-reads.ts`.
 export {
   type DefinitionRead,
   definitionMayRead,
@@ -399,10 +399,8 @@ export {
   type DefinitionRef,
   dynamicAttributeReadsEncrypted,
   dynamicAttributesReading,
-  findDefinitionCycles,
   labelRef,
   readsReachedFrom,
-  ruleAttributeEncrypted,
   storedDefinition,
 } from './schemas/9/definition-graph.ts';
 // Every problem with one dynamic attribute, as the schema and its editor both
@@ -426,11 +424,6 @@ export {
   type StageRules,
   stageRulesOf,
 } from './schemas/9/rule-sites.ts';
-export {
-  type ConditionsOwner,
-  validateConditions,
-  validateRules,
-} from './schemas/9/rule-validation.ts';
 // The attributes that are written to one export file. Also its own subpath,
 // `./exported-attributes`.
 export {
@@ -488,10 +481,6 @@ export {
   valueReadsFunction,
   valueTypeFits,
 } from './schemas/9/functions.ts';
-export {
-  findOwnerFunctionProblems,
-  type FunctionProblem,
-} from './schemas/9/function-validation.ts';
 // The starting Label: Network Canvas's wording for a node's Label, which
 // every node type is created with; and the one lookup of a node type's Label.
 export {

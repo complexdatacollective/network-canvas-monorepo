@@ -379,7 +379,7 @@ type ConditionsSubject =
  * - `codebook`, an owner of definitions, whose rules are asked of its own
  *   entity and of the interview.
  */
-export type ConditionsOwner =
+type ConditionsOwner =
   | Readonly<{
       kind: 'stage';
       stage: Stage;
