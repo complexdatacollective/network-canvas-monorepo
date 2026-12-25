@@ -104,6 +104,18 @@ describe('the protocol reference', () => {
     );
   });
 
+  // packages/protocol-validation/src/schemas/9/filters/filter.ts: `MOST` and
+  // `FEWEST` take no value, and only a rule about the function "Number of edges"
+  // can have them. The model must not report such a rule as unfinished.
+  it('describes the operators MOST and FEWEST of a rule about Number of edges', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'The function numberOfEdges counts the edges of a node',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'the operator MOST or FEWEST, which takes no value',
+    );
+  });
+
   // Stage dynamic attributes and `node_isParticipant` were removed from
   // schema 9: the model must not be told to write them.
   it('describes no stage dynamic attribute or participant placeholder', () => {
@@ -298,9 +310,9 @@ describe('the protocol reference', () => {
     );
   });
 
-  it('is version 13', () => {
+  it('is version 14', () => {
     expect(PROTOCOL_REFERENCE).toMatch(
-      /^# Protocol reference \(schema 9\), v13\n/u,
+      /^# Protocol reference \(schema 9\), v14\n/u,
     );
   });
 });
