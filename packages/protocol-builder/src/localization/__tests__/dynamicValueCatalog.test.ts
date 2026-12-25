@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  type AttributeDynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueContextFor,
   dynamicValueNameFor,
@@ -11,6 +10,13 @@ import {
   optionCaseKey,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { dynamicValueChoices, isFlagChoice } from '../dynamicValueCatalog';
@@ -33,8 +39,6 @@ const VERY_CLOSE = testId('option/very-close');
 const NOT_CLOSE = testId('option/not-close');
 const IS_OLD = testId('condition/is-old');
 
-const attribute = (role: AttributeDynamicValueRole, variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role, variableId });
 /** Whose value `name` is: the role it names, if it names one. */
 const roleOf = (name: string) => {
   const parsed = parseDynamicValueName(name);
@@ -97,11 +101,11 @@ const namesAt = (context: DynamicValueSiteContext) =>
 describe('dynamicValueChoices', () => {
   it('offers the attributes text can show and the interview’s own values, and nothing else', () => {
     expect(namesAt(contextFor('Information', 'stageText'))).toEqual([
-      attribute('ego', NAME),
-      attribute('ego', CHILDREN),
-      attribute('ego', SMOKES),
-      attribute('ego', VAPES),
-      attribute('ego', DRINKS),
+      attributeName('ego', NAME),
+      attributeName('ego', CHILDREN),
+      attributeName('ego', SMOKES),
+      attributeName('ego', VAPES),
+      attributeName('ego', DRINKS),
       'protocolName',
       'interviewLanguage',
       'interviewId',
@@ -109,13 +113,13 @@ describe('dynamicValueChoices', () => {
   });
 
   it('names each value as the text writes it, by its id', () => {
-    expect(parseDynamicValueName(attribute('ego', NAME))).toEqual({
+    expect(parseDynamicValueName(attributeName('ego', NAME))).toEqual({
       kind: 'attribute',
       role: 'ego',
       variableId: NAME,
     });
     expect(namesAt(contextFor('Information', 'stageText'))).toContain(
-      attribute('ego', NAME),
+      attributeName('ego', NAME),
     );
   });
 
@@ -158,18 +162,10 @@ describe('dynamicValueChoices', () => {
     );
     expect(choices.map((choice) => choice.name)).toEqual([
       labelOf('dyadSource'),
-      attribute('dyadSource', NODE_NAME),
-      attribute('dyadSource', CLOSENESS),
-      dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'dyadSource',
-        id: ALIAS,
-      }),
-      dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'dyadSource',
-        id: SHORT,
-      }),
+      attributeName('dyadSource', NODE_NAME),
+      attributeName('dyadSource', CLOSENESS),
+      dynamicAttributeName('dyadSource', ALIAS),
+      dynamicAttributeName('dyadSource', SHORT),
     ]);
     expect(choices.at(-1)).toMatchObject({
       kind: 'dynamicAttribute',
@@ -190,23 +186,26 @@ describe('dynamicValueChoices', () => {
     };
     const choices = dynamicValueChoices(context);
     const names = choices.map((choice) => choice.name);
-    const nameOf = (id: string) =>
-      dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
-    expect(names.slice(names.indexOf(attribute('ego', DRINKS)) + 1)).toEqual([
-      nameOf(ADULTS),
-      nameOf(TOTAL),
+    expect(
+      names.slice(names.indexOf(attributeName('ego', DRINKS)) + 1),
+    ).toEqual([
+      interviewDynamicAttributeName(ADULTS),
+      interviewDynamicAttributeName(TOTAL),
       'protocolName',
       'interviewLanguage',
       'interviewId',
     ]);
-    expect(choices.find(({ name }) => name === nameOf(TOTAL))).toMatchObject({
+    expect(
+      choices.find(({ name }) => name === interviewDynamicAttributeName(TOTAL)),
+    ).toMatchObject({
       kind: 'dynamicAttribute',
       role: undefined,
       variableType: 'number',
       unshowable: undefined,
     });
     expect(
-      choices.find(({ name }) => name === nameOf(ADULTS))?.unshowable,
+      choices.find(({ name }) => name === interviewDynamicAttributeName(ADULTS))
+        ?.unshowable,
     ).toBe('chooses');
   });
 
@@ -221,7 +220,7 @@ describe('dynamicValueChoices', () => {
         [LETTERS]: {
           function: 'firstLetters',
           from: {
-            value: dynamicValueNameFor({ kind: 'function', id: NUMBER }),
+            value: functionName(NUMBER),
           },
           count: { number: 2 },
         },
@@ -239,19 +238,19 @@ describe('dynamicValueChoices', () => {
       })),
     ).toEqual([
       {
-        name: dynamicValueNameFor({ kind: 'function', id: NUMBER }),
+        name: functionName(NUMBER),
         role: 'dyadTarget',
         variableType: 'number',
       },
       // Read on the node that the function whose result it takes is about.
       {
-        name: dynamicValueNameFor({ kind: 'function', id: LETTERS }),
+        name: functionName(LETTERS),
         role: 'dyadTarget',
         variableType: 'text',
       },
       // About no entity.
       {
-        name: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+        name: functionName(COUNT),
         role: undefined,
         variableType: 'number',
       },
@@ -264,11 +263,11 @@ describe('dynamicValueChoices', () => {
       names.filter((name) => roleOf(name)?.startsWith('dyad') === true),
     ).toEqual([
       labelOf('dyadSource'),
-      attribute('dyadSource', NODE_NAME),
-      attribute('dyadSource', CLOSENESS),
+      attributeName('dyadSource', NODE_NAME),
+      attributeName('dyadSource', CLOSENESS),
       labelOf('dyadTarget'),
-      attribute('dyadTarget', NODE_NAME),
-      attribute('dyadTarget', CLOSENESS),
+      attributeName('dyadTarget', NODE_NAME),
+      attributeName('dyadTarget', CLOSENESS),
     ]);
     const label = dynamicValueChoices(contextFor('DyadCensus', 'prompt')).find(
       (choice) => choice.name === labelOf('dyadSource'),
@@ -301,7 +300,9 @@ describe('dynamicValueChoices', () => {
       labelOf('dyadSource'),
       labelOf('dyadTarget'),
     ]);
-    expect(censusNames([PERSON])).toContain(attribute('dyadSource', NODE_NAME));
+    expect(censusNames([PERSON])).toContain(
+      attributeName('dyadSource', NODE_NAME),
+    );
   });
 
   it('offers an edge form both ends of its edge by label alone', () => {
@@ -349,7 +350,7 @@ describe('dynamicValueChoices', () => {
   it('chooses an option of a categorical or ordinal attribute by its id', () => {
     const closeness = dynamicValueChoices(
       contextFor('DyadCensus', 'prompt'),
-    ).find((choice) => choice.name === attribute('dyadSource', CLOSENESS));
+    ).find((choice) => choice.name === attributeName('dyadSource', CLOSENESS));
     expect(closeness?.options).toEqual([
       {
         caseKey: optionCaseKey(VERY_CLOSE),
@@ -367,14 +368,14 @@ describe('dynamicValueChoices', () => {
   it('gives a yes-or-no attribute its two answers, labelled where its options label them', () => {
     const choices = dynamicValueChoices(contextFor('Information', 'stageText'));
     const smokes = choices.find(
-      (choice) => choice.name === attribute('ego', SMOKES),
+      (choice) => choice.name === attributeName('ego', SMOKES),
     );
     expect(smokes?.options).toEqual([
       { caseKey: 'true', value: true, label: undefined },
       { caseKey: 'false', value: false, label: undefined },
     ]);
     const drinks = choices.find(
-      (choice) => choice.name === attribute('ego', DRINKS),
+      (choice) => choice.name === attributeName('ego', DRINKS),
     );
     expect(drinks?.options).toEqual([
       { caseKey: 'true', value: true, label: { en: 'Drinks' } },
@@ -389,11 +390,11 @@ describe('dynamicValueChoices', () => {
       ),
     );
     expect(unshowable).toEqual({
-      [attribute('ego', NAME)]: undefined,
-      [attribute('ego', CHILDREN)]: undefined,
-      [attribute('ego', SMOKES)]: 'needsLabels',
-      [attribute('ego', VAPES)]: 'switch',
-      [attribute('ego', DRINKS)]: undefined,
+      [attributeName('ego', NAME)]: undefined,
+      [attributeName('ego', CHILDREN)]: undefined,
+      [attributeName('ego', SMOKES)]: 'needsLabels',
+      [attributeName('ego', VAPES)]: 'switch',
+      [attributeName('ego', DRINKS)]: undefined,
     });
   });
 });
@@ -441,8 +442,8 @@ describe('what the text of a node type’s label can show', () => {
         .map((choice) => choice.name),
     ).toEqual([
       'node_label',
-      attribute('node', NAME_VAR),
-      attribute('node', NODE_SECRET),
+      attributeName('node', NAME_VAR),
+      attributeName('node', NODE_SECRET),
     ]);
     expect(choices.some((choice) => choice.role === 'ego')).toBe(false);
   });
@@ -450,7 +451,7 @@ describe('what the text of a node type’s label can show', () => {
   it('offers each condition the label declares, to be tested and never shown', () => {
     const conditions = choices.filter((choice) => choice.kind === 'condition');
     expect(conditions.map((choice) => choice.name)).toEqual([
-      dynamicValueNameFor({ kind: 'condition', conditionId: IS_OLD }),
+      conditionName(IS_OLD),
     ]);
     expect(conditions.every(isFlagChoice)).toBe(true);
     expect(conditions[0]?.unshowable).toBe('switch');

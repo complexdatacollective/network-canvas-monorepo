@@ -10,6 +10,11 @@ import {
   type Functions,
   type ValuesCodebook,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 import type { NcEdge, NcNetwork, NcNode } from '@codaco/shared-consts';
 
 import filter from '../filter.ts';
@@ -25,13 +30,7 @@ import { dynamicAttributeReading, type RuleSubject } from '../ruleValues.ts';
 import { isStageSkipped } from '../skipLogic.ts';
 import type { DynamicValueReading } from '../sources.ts';
 import { readsOf } from './helpers.ts';
-import {
-  attributeName,
-  functionName,
-  testId,
-  testTypeId,
-  testVariableId,
-} from './textFixtures.ts';
+import { testId, testTypeId, testVariableId } from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -59,8 +58,6 @@ const SMALL = testId('option small');
 const LARGE = testId('option large');
 
 const named = (value: string) => ({ value });
-const interviewValue = (id: string) =>
-  dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
 
 const FIRST_THREE = testId('function first three');
 const AGE_AND_SIZE = testId('function age and size');
@@ -81,14 +78,14 @@ const codebook: ValuesCodebook = {
       functions: {
         [FIRST_THREE]: {
           function: 'firstLetters',
-          from: named(attributeName(NAME, 'node')),
+          from: named(attributeName('node', NAME)),
           count: { number: 3 },
         },
         [AGE_AND_SIZE]: {
           function: 'add',
           values: [
-            named(attributeName(AGE, 'node')),
-            named(interviewValue(SIZE)),
+            named(attributeName('node', AGE)),
+            named(interviewDynamicAttributeName(SIZE)),
           ],
         },
       },
@@ -139,7 +136,7 @@ const codebook: ValuesCodebook = {
         [SECRET_COPY]: {
           name: 'secret copy',
           type: 'text',
-          value: named(attributeName(SECRET, 'node')),
+          value: named(attributeName('node', SECRET)),
         },
       },
     },
@@ -152,7 +149,7 @@ const codebook: ValuesCodebook = {
         [YEARS]: {
           name: 'years',
           type: 'number',
-          value: named(attributeName(SINCE, 'edge')),
+          value: named(attributeName('edge', SINCE)),
         },
       },
     },
@@ -165,7 +162,7 @@ const codebook: ValuesCodebook = {
     functions: {
       [NEXT_YEAR]: {
         function: 'add',
-        values: [named(attributeName(EGO_AGE, 'ego')), { number: 1 }],
+        values: [named(attributeName('ego', EGO_AGE)), { number: 1 }],
       },
     },
     dynamicAttributes: {
@@ -402,17 +399,17 @@ describe('rules about functions', () => {
     },
     [OLDER_THAN_EGO]: {
       function: 'subtract',
-      from: named(attributeName(AGE, 'node')),
-      subtract: named(attributeName(EGO_AGE, 'ego')),
+      from: named(attributeName('node', AGE)),
+      subtract: named(attributeName('ego', EGO_AGE)),
     },
     [SINCE_NEXT]: {
       function: 'add',
-      values: [named(attributeName(SINCE, 'edge')), { number: 1 }],
+      values: [named(attributeName('edge', SINCE)), { number: 1 }],
     },
     [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
     [EGO_YEARS]: {
       function: 'yearsSince',
-      date: named(attributeName(EGO_BORN, 'ego')),
+      date: named(attributeName('ego', EGO_BORN)),
     },
   };
   const withFunctions = readsOf(network, codebook, functions);
@@ -534,7 +531,7 @@ describe('a rule about text that has no value', () => {
   const functions: Functions = {
     [INITIALS]: {
       function: 'initials',
-      from: named(attributeName(NAME, 'node')),
+      from: named(attributeName('node', NAME)),
     },
   };
   const dee = node('dee', PERSON);

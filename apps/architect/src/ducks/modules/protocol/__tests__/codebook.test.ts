@@ -11,9 +11,12 @@ import {
   type Codebook,
   type CurrentProtocol,
   defaultNodeLabel,
-  dynamicValueNameFor,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  dynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 import { makeGetEntityWithUsage } from '~/components/Codebook/helpers';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -90,8 +93,6 @@ describe('a type that only a function in a filter reads', () => {
   const UNIT = testId('unit');
   const FUNCTION = testId('function');
 
-  const attribute = (role: 'node' | 'edge', variableId: string) =>
-    dynamicValueNameFor({ kind: 'attribute', role, variableId });
   const sumOf = (value: string) => ({
     function: 'add' as const,
     values: [{ value }, { number: 1 }],
@@ -110,19 +111,13 @@ describe('a type that only a function in a filter reads', () => {
     'an attribute of an edge type': {
       entity: 'edge',
       type: KNOWS,
-      use: sumOf(attribute('edge', DURATION)),
+      use: sumOf(attributeName('edge', DURATION)),
       compared: { operator: 'GREATER_THAN', value: 3 },
     },
     'a dynamic attribute of an edge type': {
       entity: 'edge',
       type: KNOWS,
-      use: sumOf(
-        dynamicValueNameFor({
-          kind: 'dynamicAttribute',
-          role: 'edge',
-          id: YEARS,
-        }),
-      ),
+      use: sumOf(dynamicAttributeName('edge', YEARS)),
       compared: { operator: 'GREATER_THAN', value: 3 },
     },
     'an attribute of another node type': {
@@ -130,7 +125,7 @@ describe('a type that only a function in a filter reads', () => {
       type: COLLEAGUE,
       use: {
         function: 'firstLetters',
-        from: { value: attribute('node', DEPARTMENT) },
+        from: { value: attributeName('node', DEPARTMENT) },
         count: { number: 1 },
       },
       compared: { operator: 'EXACTLY', value: 'A' },
@@ -141,11 +136,7 @@ describe('a type that only a function in a filter reads', () => {
       use: {
         function: 'firstLetters',
         from: {
-          value: dynamicValueNameFor({
-            kind: 'dynamicAttribute',
-            role: 'node',
-            id: UNIT,
-          }),
+          value: dynamicAttributeName('node', UNIT),
         },
         count: { number: 1 },
       },
@@ -239,12 +230,12 @@ describe('a type that only a function in a filter reads', () => {
             [PERSON]: nodeType('Person', { [NAME]: 'name' }),
             [COLLEAGUE]: {
               ...nodeType('Colleague', { [DEPARTMENT]: 'department' }),
-              label: { 'en-US': `{${attribute('node', DEPARTMENT)}}` },
+              label: { 'en-US': `{${attributeName('node', DEPARTMENT)}}` },
               dynamicAttributes: {
                 [UNIT]: {
                   name: 'unit',
                   type: 'text',
-                  value: { value: attribute('node', DEPARTMENT) },
+                  value: { value: attributeName('node', DEPARTMENT) },
                 },
               },
             },
@@ -258,7 +249,7 @@ describe('a type that only a function in a filter reads', () => {
                 [YEARS]: {
                   name: 'years',
                   type: 'number',
-                  value: { value: attribute('edge', DURATION) },
+                  value: { value: attributeName('edge', DURATION) },
                 },
               },
             },

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  type AttributeDynamicValueRole,
   type Codebook,
   type CodebookDynamicAttribute,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  dynamicAttributeName,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId } from '../../testing/testId.ts';
 import {
@@ -26,14 +29,10 @@ const CONDITION = testId('condition');
 const FUNCTION = testId('function');
 const INNER = testId('inner function');
 
-const valueOf = (role: AttributeDynamicValueRole, id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
 const interviewValue = dynamicValueNameFor({
   kind: 'interviewDynamicAttribute',
   id: INTERVIEW,
 });
-const functionValue = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
 const conditionValue = dynamicValueNameFor({
   kind: 'condition',
   conditionId: CONDITION,
@@ -141,7 +140,10 @@ describe('where a dynamic attribute is used', () => {
       NODE,
       {
         prompts: [
-          { id: testId('p'), text: { en: `{${valueOf('node', NODE)}}` } },
+          {
+            id: testId('p'),
+            text: { en: `{${dynamicAttributeName('node', NODE)}}` },
+          },
         ],
       },
     ],
@@ -153,7 +155,7 @@ describe('where a dynamic attribute is used', () => {
         prompts: [
           {
             id: testId('p'),
-            text: { en: `{${valueOf('dyadTarget', NODE)}}` },
+            text: { en: `{${dynamicAttributeName('dyadTarget', NODE)}}` },
           },
         ],
       },
@@ -175,7 +177,10 @@ describe('where a dynamic attribute is used', () => {
         functions: {
           [FUNCTION]: {
             function: 'add',
-            values: [{ value: valueOf('ego', EGO) }, { number: 1 }],
+            values: [
+              { value: dynamicAttributeName('ego', EGO) },
+              { number: 1 },
+            ],
           },
         },
       },
@@ -233,7 +238,7 @@ describe('where a dynamic attribute is used', () => {
     expect(
       usesOf(NODE, {
         codebook: codebookWith({
-          node: { label: { en: `{${valueOf('node', NODE)}}` } },
+          node: { label: { en: `{${dynamicAttributeName('node', NODE)}}` } },
         }),
       }),
     ).toEqual([label]);
@@ -253,18 +258,18 @@ describe('where a dynamic attribute is used', () => {
       usesOf(NODE, {
         codebook: codebookWith({
           node: {
-            label: { en: `{${functionValue(FUNCTION)}}` },
+            label: { en: `{${functionName(FUNCTION)}}` },
             functions: {
               [FUNCTION]: {
                 function: 'add',
                 values: [
-                  { value: functionValue(INNER) },
-                  { value: functionValue(INNER) },
+                  { value: functionName(INNER) },
+                  { value: functionName(INNER) },
                 ],
               },
               [INNER]: {
                 function: 'subtract',
-                from: { value: valueOf('node', NODE) },
+                from: { value: dynamicAttributeName('node', NODE) },
                 subtract: { number: 1 },
               },
             },
@@ -295,7 +300,7 @@ describe('where a dynamic attribute is used', () => {
       expect(
         usesOf(id, {
           codebook: codebookWith({
-            [entity]: { reader: reader(valueOf(entity, id)) },
+            [entity]: { reader: reader(dynamicAttributeName(entity, id)) },
           }),
         }),
       ).toEqual([use]);
@@ -340,7 +345,7 @@ describe('where a dynamic attribute is used', () => {
         reader: {
           name: 'Reader',
           type: 'number',
-          value: { value: valueOf('ego', EGO) },
+          value: { value: dynamicAttributeName('ego', EGO) },
         },
       },
     });
@@ -351,7 +356,7 @@ describe('where a dynamic attribute is used', () => {
         [LAST]: {
           name: 'Last',
           type: 'number' as const,
-          value: { value: valueOf('ego', READER) },
+          value: { value: dynamicAttributeName('ego', READER) },
         },
       },
     };
@@ -360,8 +365,14 @@ describe('where a dynamic attribute is used', () => {
         codebook: { ...codebook, ego },
         stage: {
           prompts: [
-            { id: testId('a'), text: { en: `{${valueOf('ego', EGO)}}` } },
-            { id: testId('b'), text: { en: `{${valueOf('ego', EGO)}}` } },
+            {
+              id: testId('a'),
+              text: { en: `{${dynamicAttributeName('ego', EGO)}}` },
+            },
+            {
+              id: testId('b'),
+              text: { en: `{${dynamicAttributeName('ego', EGO)}}` },
+            },
           ],
         },
       }),
@@ -391,7 +402,7 @@ describe('the definitions that something in the codebook belongs to', () => {
   };
   const outerUse = {
     function: 'initials',
-    from: { value: functionValue(INNER) },
+    from: { value: functionName(INNER) },
   };
   const innerUse = { function: 'initials', from: { value: interviewValue } };
   const codebook = codebookWith({
@@ -402,7 +413,7 @@ describe('the definitions that something in the codebook belongs to', () => {
       reader: {
         name: 'Reader',
         type: 'text',
-        value: { value: functionValue(FUNCTION) },
+        value: { value: functionName(FUNCTION) },
       },
     },
   });

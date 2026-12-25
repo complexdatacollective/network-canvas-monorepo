@@ -63,6 +63,18 @@ export const PERSON = testTypeId('person');
 /** The id that the "knows" edge type has in `protocolWithDefinitions`. */
 export const KNOWS = testTypeId('knows');
 
+/**
+ * A use of the "Add" function that adds the values that `values` name, or 1 to
+ * the only one.
+ */
+export const sumOf = (...values: readonly string[]) => ({
+  function: 'add',
+  values:
+    values.length === 1
+      ? [{ value: values[0] }, { number: 1 }]
+      : values.map((value) => ({ value })),
+});
+
 /** The problems that the protocol's check finds, each path joined by dots. */
 export const problemsOf = (protocol: unknown) => {
   const result = ProtocolSchemaV9.safeParse(protocol);

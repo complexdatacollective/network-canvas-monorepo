@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds.ts';
-import { dynamicValueNameFor } from '../../schemas/9/dynamic-values.ts';
 import { ProtocolStructureSchema } from '../../schemas/9/protocol-structure.ts';
+import { attributeName } from '../../testing/fixtures.ts';
 import { rewriteCodebookIds } from '../codebookIdRewrite.ts';
 import {
   isAttributeHit,
@@ -20,9 +20,6 @@ const TITLE = testId('title');
 const GROUP = testId('group');
 const ADULT = testId('adult');
 const SUM = testId('sum');
-
-const nodeValue = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
 
 /** The id that the rewrite gives each type and variable. */
 const renamedId = (id: string) => testId(`renamed ${id}`);
@@ -45,14 +42,14 @@ const protocol = () => ({
           [AGE]: { name: 'Age', type: 'number', component: 'Number' },
         },
         label: {
-          en: `{${nodeValue(CATEGORY)}, select, missing {{${nodeValue(NAME)}} ⭐} other {{${nodeValue(NAME)}}}}`,
-          fr: `{${nodeValue(NAME)}}`,
+          en: `{${attributeName('node', CATEGORY)}, select, missing {{${attributeName('node', NAME)}} ⭐} other {{${attributeName('node', NAME)}}}}`,
+          fr: `{${attributeName('node', NAME)}}`,
         },
         dynamicAttributes: {
           [TITLE]: {
             name: 'Title',
             type: 'text',
-            value: { value: nodeValue(NAME) },
+            value: { value: attributeName('node', NAME) },
           },
           [GROUP]: {
             name: 'Group',
@@ -62,10 +59,10 @@ const protocol = () => ({
                 {
                   conditionId: ADULT,
                   when: 'met',
-                  value: { value: nodeValue(CATEGORY) },
+                  value: { value: attributeName('node', CATEGORY) },
                 },
               ],
-              otherwise: { value: nodeValue(NAME) },
+              otherwise: { value: attributeName('node', NAME) },
             },
           },
         },
@@ -94,16 +91,16 @@ const protocol = () => ({
         functions: {
           [INITIALS]: {
             function: 'initials',
-            from: { value: nodeValue(NAME) },
+            from: { value: attributeName('node', NAME) },
           },
           [LETTERS]: {
             function: 'firstLetters',
-            from: { value: nodeValue(NAME) },
-            count: { value: nodeValue(AGE) },
+            from: { value: attributeName('node', NAME) },
+            count: { value: attributeName('node', AGE) },
           },
           [SUM]: {
             function: 'add',
-            values: [{ number: 1 }, { value: nodeValue(AGE) }],
+            values: [{ number: 1 }, { value: attributeName('node', AGE) }],
           },
         },
       },
@@ -163,10 +160,10 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
       codebook: { node: Record<string, Record<string, unknown>> };
       stages: { functions: Record<string, unknown> }[];
     };
-    const name = nodeValue(renamedId(NAME));
+    const name = attributeName('node', renamedId(NAME));
     const person = renamed.codebook.node[renamedId(PERSON)];
     expect(person?.label).toEqual({
-      en: `{${nodeValue(renamedId(CATEGORY))}, select, missing {{${name}} ⭐} other {{${name}}}}`,
+      en: `{${attributeName('node', renamedId(CATEGORY))}, select, missing {{${name}} ⭐} other {{${name}}}}`,
       fr: `{${name}}`,
     });
     expect(person?.dynamicAttributes).toEqual({
@@ -179,7 +176,7 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
             {
               conditionId: ADULT,
               when: 'met',
-              value: { value: nodeValue(renamedId(CATEGORY)) },
+              value: { value: attributeName('node', renamedId(CATEGORY)) },
             },
           ],
           otherwise: { value: name },
@@ -205,11 +202,14 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
       [LETTERS]: {
         function: 'firstLetters',
         from: { value: name },
-        count: { value: nodeValue(renamedId(AGE)) },
+        count: { value: attributeName('node', renamedId(AGE)) },
       },
       [SUM]: {
         function: 'add',
-        values: [{ number: 1 }, { value: nodeValue(renamedId(AGE)) }],
+        values: [
+          { number: 1 },
+          { value: attributeName('node', renamedId(AGE)) },
+        ],
       },
     });
     expect(renamed.stages[0]?.functions).toEqual({

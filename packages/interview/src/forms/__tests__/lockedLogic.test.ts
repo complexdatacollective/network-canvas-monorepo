@@ -11,6 +11,10 @@ import {
   type ValuesCodebook,
   type Variable,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+} from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { type FormLogicPlace, settleLockedLogic } from '../lockedLogic';
@@ -87,11 +91,7 @@ const functions = {
   [FIRST_LETTER]: {
     function: 'firstLetters',
     from: {
-      value: dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'node',
-        variableId: NAME,
-      }),
+      value: attributeName('node', NAME),
     },
     count: { number: 1 },
   },
@@ -125,7 +125,7 @@ const place: FormLogicPlace = {
 };
 
 const showIf = (conditionId: string, content: string) =>
-  `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {${content}} other {}}`;
+  `{${conditionName(conditionId)}, select, true {${content}} other {}}`;
 
 const readingOf = (...blocks: string[]) =>
   formDocumentReading(
@@ -247,7 +247,7 @@ describe('settleLockedLogic', () => {
     const settled = settleLockedLogic(
       readingOf(
         field(NAME),
-        `{${dynamicValueNameFor({ kind: 'condition', conditionId: NAMED })}, select, true {${field(NOTE)}} other {${field(MORE)}}}`,
+        `{${conditionName(NAMED)}, select, true {${field(NOTE)}} other {${field(MORE)}}}`,
       ),
       place,
       [NAME],

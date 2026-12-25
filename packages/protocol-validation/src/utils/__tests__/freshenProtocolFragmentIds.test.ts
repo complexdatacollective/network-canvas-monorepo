@@ -7,6 +7,7 @@ import {
   optionCaseKey,
 } from '../../schemas/9/dynamic-values.ts';
 import { ProtocolStructureSchema } from '../../schemas/9/protocol-structure.ts';
+import { conditionName, functionName } from '../../testing/fixtures.ts';
 import { freshenProtocolFragmentIds } from '../freshenProtocolFragmentIds.ts';
 import { valueAt } from '../protocolObjectIdRewrite.ts';
 
@@ -16,8 +17,6 @@ const COUNT = testId('count');
 const SEARCH = testId('search');
 const MANY = testId('many');
 
-const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
 const EGO_NAME = dynamicValueNameFor({
   kind: 'attribute',
   role: 'ego',
@@ -67,7 +66,7 @@ const information = {
     },
   },
   content: {
-    en: `Hello {${functionName(LETTERS)}}{${dynamicValueNameFor({ kind: 'condition', conditionId: MANY })}, select, true {, and everyone} other {}}.`,
+    en: `Hello {${functionName(LETTERS)}}{${conditionName(MANY)}, select, true {, and everyone} other {}}.`,
   },
 };
 

@@ -1,9 +1,7 @@
 import {
-  type AttributeDynamicValueRole,
   deterministicEntityTypeId,
   deterministicProtocolObjectId,
   deterministicVariableId,
-  dynamicValueNameFor,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
@@ -23,16 +21,6 @@ export const testTypeId = deterministicEntityTypeId(
 export const testVariableId = deterministicVariableId(
   'a2c4e6f8-1b3d-4f5a-9c7e-8d6b4a2c0e1f',
 );
-
-/** The name text gives an attribute of `role`. */
-export const attributeName = (
-  variableId: string,
-  role: AttributeDynamicValueRole = 'ego',
-) => dynamicValueNameFor({ kind: 'attribute', role, variableId });
-
-/** The name text gives a use of a function. */
-export const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
 
 /** Numbers and lists written in `locale`, as the interview writes them. */
 const formatIn = (locale: string): ValueFormat => {

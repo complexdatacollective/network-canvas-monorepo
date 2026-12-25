@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
-import { formOf } from '../../../testing/fixtures.ts';
+import {
+  attributeName,
+  conditionName,
+  formOf,
+  functionName,
+  interviewDynamicAttributeName,
+} from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import type { RuleSite } from '../rule-sites.ts';
-import { problemsOf, protocolWithDefinitions } from './codebookFixtures.ts';
+import {
+  problemsOf,
+  protocolWithDefinitions,
+  sumOf,
+} from './codebookFixtures.ts';
 
 type Rule = Readonly<Record<string, unknown>>;
 
@@ -20,11 +30,7 @@ const EGO_DYNAMIC = testId('ego dynamic');
 const WAVE = testId('wave');
 
 const attribute = (role: 'node' | 'edge' | 'ego', variable: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role,
-    variableId: testVariableId(variable),
-  });
+  attributeName(role, testVariableId(variable));
 
 const TODAY = testId('today');
 const WAVE_SUM = testId('wave sum');
@@ -34,20 +40,10 @@ const EDGE_SUM = testId('edge sum');
 const NODE_WITH_EGO = testId('node with ego');
 const NODE_WITH_EDGE = testId('node with edge');
 
-const sumOf = (...values: readonly string[]) => ({
-  function: 'add',
-  values:
-    values.length === 1
-      ? [{ value: values[0] }, { number: 1 }]
-      : values.map((value) => ({ value })),
-});
-
 /** The stage's functions, by the roles whose values they read. */
 const FUNCTIONS: Readonly<Record<string, Rule>> = {
   [TODAY]: { function: 'today' },
-  [WAVE_SUM]: sumOf(
-    dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id: WAVE }),
-  ),
+  [WAVE_SUM]: sumOf(interviewDynamicAttributeName(WAVE)),
   [EGO_SUM]: sumOf(attribute('ego', 'egoAge')),
   [NODE_SUM]: sumOf(attribute('node', 'age')),
   [EDGE_SUM]: sumOf(attribute('edge', 'duration')),
@@ -498,7 +494,7 @@ describe('rules on what an encrypted answer decides', () => {
               types[0] === 'person' ? 'name' : 'colleagueName',
             ),
             prompt: localized(
-              `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Jo?} other {Name?}}`,
+              `{${conditionName(CONDITION)}, select, true {Jo?} other {Name?}}`,
             ),
           },
         ],
@@ -676,7 +672,7 @@ describe('a function that both text and rules can use', () => {
     const INNER = testId('inner letters');
     expect(
       inSkipLogic({
-        ...lettersOf(dynamicValueNameFor({ kind: 'function', id: INNER })),
+        ...lettersOf(functionName(INNER)),
         [INNER]: lettersOf(value)[LETTERS],
       }),
     ).toEqual([{ ...problem, path: `stages.0.functions.${INNER}.from.value` }]);
@@ -712,7 +708,7 @@ describe('a function that both text and rules can use', () => {
             function: 'findAttribute',
             about: 'node',
             search: {
-              value: dynamicValueNameFor({ kind: 'function', id: FOUND }),
+              value: functionName(FOUND),
             },
           },
         },

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   asEntityAttributeReference,
-  type AttributeDynamicValueRole,
   type Codebook,
   DEFAULT_NODE_LABEL,
   dynamicValueNameFor,
@@ -12,6 +11,11 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 
 import {
   type DynamicTextPart,
@@ -21,9 +25,7 @@ import {
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
 import {
-  attributeName,
   formattersIn,
-  functionName,
   testId,
   testTypeId,
   testVariableId,
@@ -73,13 +75,13 @@ const labelName = (role: LabelledDynamicValueRole) =>
   dynamicValueNameFor({ kind: 'label', role });
 
 const N = {
-  name: attributeName(NAME),
-  age: attributeName(AGE),
-  born: attributeName(BORN),
-  closeness: attributeName(CLOSENESS),
-  languages: attributeName(LANGUAGES),
-  smokes: attributeName(SMOKES),
-  partner: attributeName(NAME, 'dyadTarget'),
+  name: attributeName('ego', NAME),
+  age: attributeName('ego', AGE),
+  born: attributeName('ego', BORN),
+  closeness: attributeName('ego', CLOSENESS),
+  languages: attributeName('ego', LANGUAGES),
+  smokes: attributeName('ego', SMOKES),
+  partner: attributeName('dyadTarget', NAME),
   first: labelName('dyadSource'),
   second: labelName('dyadTarget'),
   language: dynamicValueNameFor({
@@ -134,7 +136,7 @@ describe('resolveTextParts', () => {
     ).toBe('Nobody');
     expect(
       resolve(
-        `{${attributeName(testVariableId('gone'))}, select, missing {Nobody} other {Somebody}}`,
+        `{${attributeName('ego', testVariableId('gone'))}, select, missing {Nobody} other {Somebody}}`,
         {},
       ).text,
     ).toBe('Nobody');
@@ -476,8 +478,6 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     kind: 'intrinsic',
     name: 'protocolName',
   });
-  const ownDynamic = (role: AttributeDynamicValueRole, id: string) =>
-    dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
 
   const codebook = {
     ego: {
@@ -486,7 +486,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         [GREETING_ID]: {
           name: 'greeting',
           type: 'text',
-          value: { value: attributeName(NAME, 'ego') },
+          value: { value: attributeName('ego', NAME) },
         },
       },
     },
@@ -502,7 +502,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         functions: {
           [INITIALS_ID]: {
             function: 'initials',
-            from: { value: attributeName(NICKNAME, 'node') },
+            from: { value: attributeName('node', NICKNAME) },
           },
           [NUMBER_ID]: { function: 'nodeNumber', about: 'node' },
         },
@@ -526,7 +526,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           [NICKNAME_ID]: {
             name: 'known as',
             type: 'text',
-            value: { value: attributeName(NICKNAME, 'node') },
+            value: { value: attributeName('node', NICKNAME) },
           },
           [WHO_ID]: {
             name: 'who',
@@ -536,7 +536,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           [LOOP_ID]: {
             name: 'loop',
             type: 'text',
-            value: { value: ownDynamic('node', LOOP_ID) },
+            value: { value: dynamicAttributeName('node', LOOP_ID) },
           },
         },
       },
@@ -549,7 +549,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           [TIE_ID]: {
             name: 'tie',
             type: 'number',
-            value: { value: attributeName(SINCE, 'edge') },
+            value: { value: attributeName('edge', SINCE) },
           },
         },
       },
@@ -601,7 +601,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   });
 
   it('shows a dynamic attribute as a value, and a Label as wording that contains values', () => {
-    const name = ownDynamic('dyadSource', NICKNAME_ID);
+    const name = dynamicAttributeName('dyadSource', NICKNAME_ID);
     const label = labelName('dyadTarget');
     expect(
       resolveTextParts(
@@ -618,7 +618,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   });
 
   it('chooses a version by a Boolean dynamic attribute', () => {
-    const message = `{${ownDynamic('dyadSource', WHO_ID)}, select, true {known} false {unknown} other {?}}`;
+    const message = `{${dynamicAttributeName('dyadSource', WHO_ID)}, select, true {known} false {unknown} other {?}}`;
     expect(shown(message)).toBe('known');
     expect(shown(message, { attributes: { dyadSource: {} } })).toBe('unknown');
   });
@@ -626,7 +626,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   it('reads only its own node in a Label', () => {
     const intrinsics = { protocolName: 'Study' };
     expect(
-      shown(`{${attributeName(NAME, 'ego')}} {${PROTOCOL_NAME}}`, {
+      shown(`{${attributeName('ego', NAME)}} {${PROTOCOL_NAME}}`, {
         intrinsics,
       }),
     ).toBe('Ada Study');
@@ -636,7 +636,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         [PERSON]: {
           ...codebook.node?.[PERSON],
           label: {
-            en: `[{${attributeName(NAME, 'ego')}}|{${PROTOCOL_NAME}}|{${attributeName(NICKNAME, 'node')}}]`,
+            en: `[{${attributeName('ego', NAME)}}|{${PROTOCOL_NAME}}|{${attributeName('node', NICKNAME)}}]`,
           },
         },
       },
@@ -658,7 +658,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
 
   it('reads the Label and dynamic attributes of an entity that is not on screen as missing', () => {
     const message = (role: 'dyadSource' | 'dyadTarget') =>
-      `{${labelName(role)}, select, missing {gone} other {here}} {${ownDynamic(role, WHO_ID)}, select, missing {gone} other {here}}`;
+      `{${labelName(role)}, select, missing {gone} other {here}} {${dynamicAttributeName(role, WHO_ID)}, select, missing {gone} other {here}}`;
     expect(shown(message('dyadTarget'))).toBe('here here');
     expect(
       shown(message('dyadTarget'), {
@@ -695,7 +695,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         functions: {
           [findName]: {
             function: 'firstLetters',
-            from: { value: attributeName(NAMED, 'node') },
+            from: { value: attributeName('node', NAMED) },
             count: { number: 1 },
           },
         },
@@ -738,7 +738,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     // Both nodes show their nickname, which has the same id in each.
     expect(
       asked(
-        `{${ownDynamic('dyadSource', NICKNAME_ID)}} {${ownDynamic('dyadTarget', NICKNAME_ID)}}`,
+        `{${dynamicAttributeName('dyadSource', NICKNAME_ID)}} {${dynamicAttributeName('dyadTarget', NICKNAME_ID)}}`,
       ),
     ).toEqual([decrypt.dyadSource, decrypt.dyadTarget]);
     // The Label shows the initials of the nickname.
@@ -747,13 +747,13 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     // anything, needs no plaintext.
     expect(
       asked(
-        `{${attributeName(NICKNAME, 'dyadSource')}, select, missing {none} other {one}} {${labelName('dyadTarget')}, select, missing {gone} other {here}}`,
+        `{${attributeName('dyadSource', NICKNAME)}, select, missing {none} other {one}} {${labelName('dyadTarget')}, select, missing {gone} other {here}}`,
       ),
     ).toEqual([]);
     // Nor does an answer in a version that is not shown.
     expect(
       asked(
-        `{${attributeName(NICKNAME, 'dyadSource')}, select, missing {{${labelName('dyadTarget')}}} other {one}}`,
+        `{${attributeName('dyadSource', NICKNAME)}, select, missing {{${labelName('dyadTarget')}}} other {one}}`,
       ),
     ).toEqual([]);
   });

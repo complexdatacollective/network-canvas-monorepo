@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { conditionName } from '@codaco/protocol-validation/testing';
 
 import { useStageDynamicValues } from '../../localization/useDynamicValueSite.ts';
 import {
@@ -16,17 +16,14 @@ import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import { DynamicMessageSummary } from './DynamicMessageSummary.tsx';
 
 /** A line whose greeting changes with whether the participant gave a name. */
-const greeting = `Hello {${dynamicValueNameFor({ kind: 'condition', conditionId: '7d6b0d58-4c0d-4b38-9a4f-3c1f3b0f9a01' })}, select, true {**{${EGO_NAME_VALUE}}**} other {there}}, and welcome.`;
-
-const condition = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
+const greeting = `Hello {${conditionName('7d6b0d58-4c0d-4b38-9a4f-3c1f3b0f9a01')}, select, true {**{${EGO_NAME_VALUE}}**} other {there}}, and welcome.`;
 
 /**
  * A line whose logic chooses between two long versions: the first starts
  * with a piece of conditional text of its own, and the second keeps two values
  * one word apart, a run kept together that is wider than the line.
  */
-const wrappingLine = `Note: {${condition('5b0f3c1e-8a4d-4c2b-9e1f-0a1b2c3d4e51')}, select, true {{${condition('5b0f3c1e-8a4d-4c2b-9e1f-0a1b2c3d4e52')}, select, true {{unavailableAnswers} is unavailable because you are recorded as having carried {childsName}. To choose it, first change how you are connected to {childsName}.} other {{unavailableAnswers} are unavailable because this person is recorded as having carried {childsName}.}} Ask {childsName} first.} other {Choosing {unavailableAnswer} means {nameOfThePersonWhoCarriedThePregnancy} will no longer be recorded as having carried you, as only one person carries a pregnancy.}}`;
+const wrappingLine = `Note: {${conditionName('5b0f3c1e-8a4d-4c2b-9e1f-0a1b2c3d4e51')}, select, true {{${conditionName('5b0f3c1e-8a4d-4c2b-9e1f-0a1b2c3d4e52')}, select, true {{unavailableAnswers} is unavailable because you are recorded as having carried {childsName}. To choose it, first change how you are connected to {childsName}.} other {{unavailableAnswers} are unavailable because this person is recorded as having carried {childsName}.}} Ask {childsName} first.} other {Choosing {unavailableAnswer} means {nameOfThePersonWhoCarriedThePregnancy} will no longer be recorded as having carried you, as only one person carries a pregnancy.}}`;
 
 /** The page of the stage, summarised as a protocol summary shows it. */
 function PageSummary({ message = pageText }: { message?: string }) {

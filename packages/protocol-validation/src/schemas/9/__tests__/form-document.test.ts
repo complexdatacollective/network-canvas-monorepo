@@ -12,6 +12,11 @@ import {
 } from '../../../localization/analyzeProtocolLocalization.ts';
 import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
+import {
+  attributeName,
+  conditionName,
+  functionName,
+} from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { FORM_DOCUMENT_PROBLEMS } from '../form-document-validation.ts';
@@ -243,7 +248,7 @@ describe('conditional sections in the document of a form', () => {
     },
   };
   const ifAnswered = (met: string) =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId: ANSWERED })}, select, true {${met}} other {}}`;
+    `{${conditionName(ANSWERED)}, select, true {${met}} other {}}`;
 
   it('accepts a field that is shown only when the rules of a conditional section are met', () => {
     expect(
@@ -318,7 +323,7 @@ describe('conditional sections in the document of a form', () => {
     },
   };
   const ifNamed = (met: string, otherwise: string) =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId: NAMED })}, select, true {${met}} other {${otherwise}}}`;
+    `{${conditionName(NAMED)}, select, true {${met}} other {${otherwise}}}`;
 
   it('refuses a conditional section that depends on a field in another case of a conditional section around it', () => {
     expect(
@@ -373,14 +378,8 @@ describe('conditional sections that read a field through a function', () => {
   const FUNCTION = testId('function');
   const INNER = testId('inner-function');
   const HAS_RESULT = testId('has-result');
-  const functionName = (id: string) =>
-    dynamicValueNameFor({ kind: 'function', id });
   const egoValue = (variable: string) =>
-    dynamicValueNameFor({
-      kind: 'attribute',
-      role: 'ego',
-      variableId: testVariableId(variable),
-    });
+    attributeName('ego', testVariableId(variable));
   const hasResult = {
     [HAS_RESULT]: {
       rules: [
@@ -393,7 +392,7 @@ describe('conditional sections that read a field through a function', () => {
     },
   };
   const ifResult = (met: string, otherwise = '') =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId: HAS_RESULT })}, select, true {${met}} other {${otherwise}}}`;
+    `{${conditionName(HAS_RESULT)}, select, true {${met}} other {${otherwise}}}`;
   const initialsOfName = {
     [FUNCTION]: { function: 'initials', from: { value: egoValue('egoName') } },
   };
@@ -504,7 +503,7 @@ describe('conditional sections that read a field through a function', () => {
         protocolWith(
           egoForm(
             localized(
-              `{${dynamicValueNameFor({ kind: 'condition', conditionId: ANSWERED })}, select, true {${field(NAME_FIELD)}} other {${field(AGE_FIELD)}\n\n${ifResult('Thanks.')}}}`,
+              `{${conditionName(ANSWERED)}, select, true {${field(NAME_FIELD)}} other {${field(AGE_FIELD)}\n\n${ifResult('Thanks.')}}}`,
             ),
             {
               conditions: {

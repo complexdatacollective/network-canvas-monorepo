@@ -5,6 +5,7 @@ import {
   dynamicValueNameFor,
   optionCaseKey,
 } from '@codaco/protocol-validation';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { expect, test } from '../fixtures/architect-test.js';
 import {
@@ -38,10 +39,7 @@ import { TextAttributes } from '../pageobjects/text-attributes.js';
  */
 const PAGE_TEXT = 'Create or edit content';
 
-/** The name stored text uses for one of the participant's attributes. */
-const egoName = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
-const FIRST_NAME = egoName(EGO_FIRST_NAME_ID);
+const FIRST_NAME = attributeName('ego', EGO_FIRST_NAME_ID);
 
 /** What the stage editor and the translation table say about `{ghost}`. */
 const GHOST_PROBLEM =
@@ -358,7 +356,7 @@ test.describe('deleting an attribute that stage text shows', () => {
 const EACH_ANSWER = 'An answer';
 
 /** The participant's mood, as stored text names it. */
-const MOOD = egoName(EGO_MOOD_ID);
+const MOOD = attributeName('ego', EGO_MOOD_ID);
 
 test.describe('conditional text', () => {
   test('is inserted from the Insert menu, words each answer of an attribute, and is edited from its pill', async ({

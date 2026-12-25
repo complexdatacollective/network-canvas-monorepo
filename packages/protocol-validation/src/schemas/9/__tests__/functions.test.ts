@@ -6,6 +6,12 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../__tests__/testIds.ts';
+import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '../../../testing/fixtures.ts';
 import { ConditionSchema } from '../conditions.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { getEntityTypeReferenceDescriptor } from '../entity-type-reference.ts';
@@ -727,11 +733,7 @@ describe('the attributes that Find attribute looks at', () => {
 
   it('may read every text attribute, and no other, for a search taken from an answer', () => {
     const search = {
-      value: dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'ego',
-        variableId: AGE,
-      }),
+      value: attributeName('ego', AGE),
     };
     const other = testVariableId('other');
     const more = { ...variables, [other]: { name: 'Zzz', type: 'text' } };
@@ -766,28 +768,20 @@ describe('functionRolesRead', () => {
   const NUMBER = testId('roles-number');
   const OTHER = testId('roles-other');
   const result = (id: string) => ({
-    value: dynamicValueNameFor({ kind: 'function', id }),
+    value: functionName(id),
   });
   const functions: Functions = {
     [ADD]: { function: 'add', values: [{ number: 1 }, result(YEARS)] },
     [YEARS]: {
       function: 'yearsSince',
       date: {
-        value: dynamicValueNameFor({
-          kind: 'attribute',
-          role: 'ego',
-          variableId: testVariableId('born'),
-        }),
+        value: attributeName('ego', testVariableId('born')),
       },
     },
     [LETTERS_OF]: {
       function: 'firstLetters',
       from: {
-        value: dynamicValueNameFor({
-          kind: 'dynamicAttribute',
-          role: 'edge',
-          id: testId('kind'),
-        }),
+        value: dynamicAttributeName('edge', testId('kind')),
       },
       count: result(NUMBER),
     },
@@ -798,10 +792,7 @@ describe('functionRolesRead', () => {
       values: [
         result(COUNTED),
         {
-          value: dynamicValueNameFor({
-            kind: 'interviewDynamicAttribute',
-            id: testId('size'),
-          }),
+          value: interviewDynamicAttributeName(testId('size')),
         },
       ],
     },
@@ -826,7 +817,7 @@ describe('what a use of a function reads', () => {
     const INNER = testId('read-inner');
     const OUTER = testId('read-outer');
     const readOf = (id: string) => ({
-      value: dynamicValueNameFor({ kind: 'function', id }),
+      value: functionName(id),
     });
     const functions: Functions = {
       [LETTERS]: {

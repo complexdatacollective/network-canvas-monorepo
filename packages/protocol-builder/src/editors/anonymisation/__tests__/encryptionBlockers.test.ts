@@ -3,11 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   type Codebook,
   CurrentProtocolSchema,
-  dynamicValueNameFor,
   type Stage,
 } from '@codaco/protocol-validation';
-import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  dynamicAttributeName,
+  formOf,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
+import { functionValue } from '../../../testing/dynamicAttributeProtocol.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { encryptionBlockersOf } from '../encryptionBlockers.ts';
 
@@ -23,18 +28,9 @@ const CONDITION = testId('condition');
 const FUNCTION = testId('function');
 const INNER = testId('function/inner');
 
-const ofNode = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
-const secret = { value: ofNode(SECRET) };
-const ofFunction = (id: string) => ({
-  value: dynamicValueNameFor({ kind: 'function', id }),
-});
+const secret = { value: attributeName('node', SECRET) };
 const written = {
-  value: dynamicValueNameFor({
-    kind: 'dynamicAttribute',
-    role: 'node',
-    id: WRITTEN,
-  }),
+  value: dynamicAttributeName('node', WRITTEN),
 };
 
 type Part = Readonly<Record<string, unknown>>;
@@ -185,7 +181,7 @@ describe('what keeps an attribute from being encrypted', () => {
       {
         conditions: conditionOf(functionRule()),
         functions: {
-          [FUNCTION]: { function: 'initials', from: ofFunction(INNER) },
+          [FUNCTION]: { function: 'initials', from: functionValue(INNER) },
           [INNER]: {
             function: 'firstLetters',
             from: secret,
@@ -272,8 +268,8 @@ describe('what keeps an attribute from being encrypted', () => {
     const functions = {
       [FUNCTION]: {
         function: 'firstLetters',
-        from: { value: ofNode(SECRET) },
-        count: { value: ofNode(AMOUNT) },
+        from: { value: attributeName('node', SECRET) },
+        count: { value: attributeName('node', AMOUNT) },
       },
     };
     const stage = stageWith({ functions });
@@ -302,17 +298,13 @@ describe('what keeps an attribute from being encrypted', () => {
           [COUNTED]: {
             name: 'Counted',
             type: 'number',
-            value: { value: ofNode(AMOUNT) },
+            value: { value: attributeName('node', AMOUNT) },
           },
           [DOUBLED]: {
             name: 'Doubled',
             type: 'number',
             value: {
-              value: dynamicValueNameFor({
-                kind: 'dynamicAttribute',
-                role: 'node',
-                id: COUNTED,
-              }),
+              value: dynamicAttributeName('node', COUNTED),
             },
           },
           [WRITTEN]: WRITTEN_ATTRIBUTE,
@@ -336,7 +328,7 @@ describe('what keeps an attribute from being encrypted', () => {
           {
             conditionId: CONDITION,
             when: 'met',
-            value: { value: ofNode(OTHER) },
+            value: { value: attributeName('node', OTHER) },
           },
         ],
       },
@@ -403,7 +395,7 @@ describe('what keeps an attribute from being encrypted', () => {
       [FUNCTION]: {
         function: 'findAttribute',
         about: 'node',
-        search: ofFunction(INNER),
+        search: functionValue(INNER),
       },
       [INNER]: findSecret,
     };
@@ -501,7 +493,7 @@ describe('what keeps an attribute from being encrypted', () => {
               [COUNTED]: {
                 name: 'Counted',
                 type: 'number',
-                value: { value: ofNode(AMOUNT) },
+                value: { value: attributeName('node', AMOUNT) },
               },
             },
           },

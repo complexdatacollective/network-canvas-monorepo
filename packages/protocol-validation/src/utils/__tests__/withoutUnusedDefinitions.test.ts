@@ -7,8 +7,12 @@ import {
   englishNodeLabelWording,
   withDefaultNodeLabel,
 } from '../../schemas/9/default-node-label.ts';
-import { dynamicValueNameFor } from '../../schemas/9/dynamic-value-names.ts';
-import { nodeTypeFixture } from '../../testing/fixtures.ts';
+import {
+  attributeName,
+  conditionName,
+  functionName,
+  nodeTypeFixture,
+} from '../../testing/fixtures.ts';
 import { ownerOfTextPath, textOwnersOf } from '../textOwners.ts';
 import { withoutUnusedTextDefinitions } from '../withoutUnusedDefinitions.ts';
 
@@ -22,7 +26,7 @@ const NAME_FIELD = 'field-name';
 const AGE_FIELD = 'field-age';
 
 const testing = (conditionId: string) =>
-  `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {Hi} other {Hello}}`;
+  `{${conditionName(conditionId)}, select, true {Hi} other {Hello}}`;
 
 const RULES = { rules: [] };
 
@@ -365,13 +369,12 @@ describe('withoutUnusedTextDefinitions: functions', () => {
   const RULE_FUNCTION = testId('function-rule');
   const UNUSED_FUNCTION = testId('function-unused');
   const RULE_CONDITION = testId('condition-rule');
-  const showing = (id: string) =>
-    `{${dynamicValueNameFor({ kind: 'function', id })}}`;
+  const showing = (id: string) => `{${functionName(id)}}`;
   const functions = {
     [USED_FUNCTION]: {
       function: 'initials',
       from: {
-        value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+        value: functionName(INPUT_FUNCTION),
       },
     },
     [INPUT_FUNCTION]: {
@@ -398,10 +401,7 @@ describe('withoutUnusedTextDefinitions: functions', () => {
   it('keeps the functions that a stage’s text shows, that they read, and that its rules compare, and drops the rest', () => {
     const stage = egoForm(
       {
-        en: `${showing(USED_FUNCTION)} {${dynamicValueNameFor({
-          kind: 'condition',
-          conditionId: RULE_CONDITION,
-        })}, select, true {a} other {b}}`,
+        en: `${showing(USED_FUNCTION)} {${conditionName(RULE_CONDITION)}, select, true {a} other {b}}`,
       },
       { functions, conditions },
     );
@@ -420,10 +420,10 @@ describe('withoutUnusedTextDefinitions: functions', () => {
       [LETTERS]: {
         function: 'firstLetters',
         from: {
-          value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+          value: functionName(INPUT_FUNCTION),
         },
         count: {
-          value: dynamicValueNameFor({ kind: 'function', id: COUNTED }),
+          value: functionName(COUNTED),
         },
       },
       [INPUT_FUNCTION]: functions[INPUT_FUNCTION],
@@ -494,15 +494,12 @@ describe('withoutUnusedTextDefinitions: every place that uses a function', () =>
   it('keeps a function that only the second value of another reads', () => {
     const SUM = testId('function-sum');
     const stage = egoForm(
-      { en: `{${dynamicValueNameFor({ kind: 'function', id: SUM })}}` },
+      { en: `{${functionName(SUM)}}` },
       {
         functions: {
           [SUM]: {
             function: 'add',
-            values: [
-              { number: 1 },
-              { value: dynamicValueNameFor({ kind: 'function', id: USED }) },
-            ],
+            values: [{ number: 1 }, { value: functionName(USED) }],
           },
           ...functions,
         },
@@ -526,7 +523,7 @@ describe('withoutUnusedTextDefinitions: every place that uses a function', () =>
                 conditionId: CASE,
                 when: 'met',
                 value: {
-                  value: dynamicValueNameFor({ kind: 'function', id: USED }),
+                  value: functionName(USED),
                 },
               },
             ],
@@ -566,11 +563,7 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
           name: 'Nickname',
           type: 'text',
           value: {
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'node',
-              variableId: testId('nickname'),
-            }),
+            value: attributeName('node', testId('nickname')),
           },
         },
       },
@@ -592,7 +585,7 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     const own = {
       ...nodeTypeFixture(),
       label: {
-        en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {No. {${dynamicValueNameFor({ kind: 'function', id: FUNCTION })}}} other {Someone}}`,
+        en: `{${conditionName(CONDITION)}, select, true {No. {${functionName(FUNCTION)}}} other {Someone}}`,
       },
       conditions: { [CONDITION]: RULES },
       functions: { [FUNCTION]: { function: 'nodeNumber', about: 'node' } },
@@ -618,10 +611,7 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
                 conditionId: CONDITION,
                 when: 'met',
                 value: {
-                  value: dynamicValueNameFor({
-                    kind: 'function',
-                    id: FUNCTION,
-                  }),
+                  value: functionName(FUNCTION),
                 },
               },
             ],

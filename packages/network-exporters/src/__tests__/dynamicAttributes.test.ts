@@ -1,12 +1,14 @@
 import { DOMParser, type Element, MIME_TYPE } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { type Codebook, validateProtocol } from '@codaco/protocol-validation';
 import {
-  type Codebook,
-  dynamicValueNameFor,
-  validateProtocol,
-} from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -53,11 +55,9 @@ const EGO_AGE = testVariableId('ego age');
 
 const named = (value: string) => ({ value });
 const nodeAttribute = (variableId: string) =>
-  named(dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }));
-const functionResult = (id: string) =>
-  named(dynamicValueNameFor({ kind: 'function', id }));
-const interviewValue = (id: string) =>
-  named(dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }));
+  named(attributeName('node', variableId));
+const functionResult = (id: string) => named(functionName(id));
+const interviewValue = (id: string) => named(interviewDynamicAttributeName(id));
 
 const attribute = (label: string) => testObjectId(`dynamic ${label}`);
 const use = (label: string) => testObjectId(`function ${label}`);
@@ -111,11 +111,7 @@ const storedCodebook = {
         },
       }),
       label: {
-        en: `{${nodeAttribute(NAME).value}} {${dynamicValueNameFor({
-          kind: 'dynamicAttribute',
-          role: 'node',
-          id: attribute('age'),
-        })}}`,
+        en: `{${nodeAttribute(NAME).value}} {${dynamicAttributeName('node', attribute('age'))}}`,
       },
       dynamicAttributes: {
         [attribute('shown name')]: {
@@ -276,16 +272,7 @@ const storedCodebook = {
       functions: {
         [use('months')]: {
           function: 'multiply',
-          values: [
-            named(
-              dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'edge',
-                variableId: YEARS,
-              }),
-            ),
-            { number: 12 },
-          ],
+          values: [named(attributeName('edge', YEARS)), { number: 12 }],
         },
       },
     },
@@ -310,13 +297,7 @@ const storedCodebook = {
       [attribute('home')]: {
         name: 'home',
         type: 'text',
-        value: named(
-          dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'ego',
-            variableId: EGO_TOWN,
-          }),
-        ),
+        value: named(attributeName('ego', EGO_TOWN)),
       },
       [attribute('adult')]: {
         name: 'adult',

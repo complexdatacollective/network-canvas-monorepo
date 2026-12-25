@@ -16,6 +16,12 @@ import {
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
+import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   entitySecureAttributesMeta,
@@ -134,7 +140,7 @@ async function family({
   });
   const relationship = stage.relationshipToParticipant ?? '';
   const valueOf = (variableId: string) =>
-    `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId })}}`;
+    `{${attributeName('node', variableId)}}`;
   if (label !== undefined) {
     people.setLabel({
       text: {
@@ -366,13 +372,12 @@ const countAndPartner = ({
     name: 'people',
     type: 'number',
     value: {
-      value: dynamicValueNameFor({
-        kind: 'function',
-        id: si.addFunction(interview, {
+      value: functionName(
+        si.addFunction(interview, {
           function: 'numberOfNodes',
           nodeType: personType,
         }).id,
-      }),
+      ),
     },
   });
   const isPartnered = si.addDynamicAttribute(owner, {
@@ -599,7 +604,7 @@ describe('the Label on the Family Pedigree', () => {
           { entity: 'node', type: personType },
           { function: 'nodeNumber', about: 'node' },
         );
-        return `${nameValue} {${dynamicValueNameFor({ kind: 'function', id: number.id })}}`;
+        return `${nameValue} {${functionName(number.id)}}`;
       },
       question: true,
     });
@@ -631,11 +636,11 @@ describe('the Label on the Family Pedigree', () => {
             name: 'family_size',
             type: 'number',
             value: {
-              value: dynamicValueNameFor({ kind: 'function', id: count.id }),
+              value: functionName(count.id),
             },
           },
         );
-        everyone = `{${dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id })}}`;
+        everyone = `{${interviewDynamicAttributeName(id)}}`;
         const joined = si.addCondition(
           { entity: 'node', type: personType },
           {
@@ -662,7 +667,7 @@ describe('the Label on the Family Pedigree', () => {
             },
           },
         );
-        connected = `{${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: connectedId })}}`;
+        connected = `{${dynamicAttributeName('node', connectedId)}}`;
         const name = dynamicValueNameFor({
           kind: 'condition',
           conditionId: joined.id,
@@ -765,7 +770,7 @@ describe('the Label on the Family Pedigree', () => {
         function: 'initials',
         from: { value: nameValue.slice(1, -1) },
       } as Parameters<typeof si.addFunction>[1]);
-      return `{${dynamicValueNameFor({ kind: 'function', id: use.id })}}`;
+      return `{${functionName(use.id)}}`;
     };
     await renderFamily({
       label: initials,
@@ -806,7 +811,7 @@ describe('the Label on the Family Pedigree', () => {
       encrypted: true,
     };
     definition.label = {
-      en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: secret })}}`,
+      en: `{${attributeName('node', secret)}}`,
     };
     const key = await deriveInterviewKey(PASSPHRASE, drawn.payload.id);
     const stored = await encryptValue(key, 'Rosebud', {

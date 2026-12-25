@@ -7,6 +7,10 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import {
+  dynamicAttributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
@@ -42,9 +46,6 @@ const MONOGRAM = testId('dynamic attribute/monogram');
 const SURNAME_LETTERS = testId('function/surname letters');
 const SURNAME_INITIALS = testId('function/surname initials');
 
-const nodeValue = (id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
-
 /** An attribute of the fixture's person. */
 const label = dynamicValueNameFor({
   kind: 'attribute',
@@ -72,33 +73,24 @@ const sections = (): Record<string, SectionDoc> => {
         [TITLE]: textAttribute('Title', label),
         [SPARE]: textAttribute('Spare', label),
         [SURNAME]: textAttribute('Surname', label),
-        [MONOGRAM]: textAttribute(
-          'Monogram',
-          dynamicValueNameFor({ kind: 'function', id: SURNAME_INITIALS }),
-        ),
-        [GREETING]: textAttribute(
-          'Greeting',
-          dynamicValueNameFor({ kind: 'function', id: FIRST_LETTERS }),
-        ),
+        [MONOGRAM]: textAttribute('Monogram', functionName(SURNAME_INITIALS)),
+        [GREETING]: textAttribute('Greeting', functionName(FIRST_LETTERS)),
       },
       functions: {
         [FIRST_LETTERS]: {
           function: 'firstLetters',
-          from: { value: nodeValue(TITLE) },
+          from: { value: dynamicAttributeName('node', TITLE) },
           count: { number: 1 },
         },
         [SURNAME_LETTERS]: {
           function: 'firstLetters',
-          from: { value: nodeValue(SURNAME) },
+          from: { value: dynamicAttributeName('node', SURNAME) },
           count: { number: 3 },
         },
         [SURNAME_INITIALS]: {
           function: 'initials',
           from: {
-            value: dynamicValueNameFor({
-              kind: 'function',
-              id: SURNAME_LETTERS,
-            }),
+            value: functionName(SURNAME_LETTERS),
           },
         },
       },
@@ -106,7 +98,10 @@ const sections = (): Record<string, SectionDoc> => {
     [STAGE_SECTION]: {
       ...stage,
       prompts: [
-        { ...first, text: { 'en-US': `How is {${nodeValue(MOOD)}}?` } },
+        {
+          ...first,
+          text: { 'en-US': `How is {${dynamicAttributeName('node', MOOD)}}?` },
+        },
         ...rest,
       ],
     },

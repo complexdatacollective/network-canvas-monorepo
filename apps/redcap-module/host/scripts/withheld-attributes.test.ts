@@ -18,6 +18,12 @@ import {
   dynamicValueNameFor,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 
 import { supplementFromFile } from '../src/exportPage/supplementFromFile.ts';
 import {
@@ -73,10 +79,10 @@ const has = (attribute: string) => ({
   ],
 });
 const nodeAttribute = (variableId: string) => ({
-  value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
+  value: attributeName('node', variableId),
 });
 const result = (functionId: string) => ({
-  value: dynamicValueNameFor({ kind: 'function', id: functionId }),
+  value: functionName(functionId),
 });
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stored codebook, whose attribute references have no brand
@@ -111,11 +117,7 @@ const codebook = {
           name: 'found_again',
           type: 'text',
           value: {
-            value: dynamicValueNameFor({
-              kind: 'dynamicAttribute',
-              role: 'node',
-              id: FOUND,
-            }),
+            value: dynamicAttributeName('node', FOUND),
           },
         },
         // Reads it through a rule about another dynamic attribute.
@@ -354,7 +356,7 @@ const labelIn = (from: Codebook) => from.node?.[PERSON]?.label?.en;
 const shown = (parsed: Parameters<typeof dynamicValueNameFor>[0]) =>
   `{${dynamicValueNameFor(parsed)}}`;
 const cases = (conditionId: string, met: string, otherwise: string) =>
-  `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {${met}} other {${otherwise}}}`;
+  `{${conditionName(conditionId)}, select, true {${met}} other {${otherwise}}}`;
 
 const showsName = shown({ kind: 'attribute', role: 'node', variableId: NAME });
 const showsPhone = shown({

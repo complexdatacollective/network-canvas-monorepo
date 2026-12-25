@@ -8,6 +8,7 @@ import {
   settledAt,
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { selectConditionalSection } from '../../testing/dynamicTextStories.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
@@ -18,7 +19,6 @@ import {
   LogicEditorHarness,
   NAME,
   pronounCases,
-  valueOf,
 } from '../../testing/logicEditorStories.tsx';
 import {
   expectNotClipped,
@@ -29,7 +29,7 @@ const ADULT_CONTENT = 'The next questions are about your friend.';
 const BY_RULES = [
   'Thank you for telling us about the people in your life.',
   byAge(ADULT_CONTENT, ''),
-  `We will now ask about {${valueOf(NAME)}}.`,
+  `We will now ask about {${attributeName('node', NAME)}}.`,
 ].join('\n\n');
 const BY_ANSWER = [
   'Thank you for telling us about the people in your life.',

@@ -4,11 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import {
-  type Codebook,
-  dynamicValueNameFor,
-  type Variable,
-} from '@codaco/protocol-validation';
+import { type Codebook, type Variable } from '@codaco/protocol-validation';
 
 import {
   conditionCodebook,
@@ -20,6 +16,7 @@ import {
   offeredAttributes,
   openAttributePicker,
 } from '../../testing/attributePicker.ts';
+import { attributeValue } from '../../testing/dynamicAttributeProtocol.ts';
 import { enIntl } from '../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
@@ -54,14 +51,18 @@ const ADULT = testId('condition/adult');
 const EGO_TOTAL = testId('dynamic/ego total');
 const HOUSEHOLD = testId('dynamic/household');
 
-const fromAttribute = (variableId: string) => ({
-  value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
-});
-
 const PERSON_DYNAMIC = {
-  [DOUBLE]: { name: 'Double', type: 'number', value: fromAttribute(AGE) },
+  [DOUBLE]: {
+    name: 'Double',
+    type: 'number',
+    value: attributeValue('node', AGE),
+  },
   // Its value comes from an encrypted attribute.
-  [ALIAS]: { name: 'Alias', type: 'text', value: fromAttribute(SECRET) },
+  [ALIAS]: {
+    name: 'Alias',
+    type: 'text',
+    value: attributeValue('node', SECRET),
+  },
   [GROUP]: {
     name: 'Age group',
     type: 'categorical',

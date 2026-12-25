@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import { analyzeProtocolLocalization } from '../../../localization/analyzeProtocolLocalization.ts';
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
+import { attributeName } from '../../../testing/fixtures.ts';
 import { collectLocalizedStringsFromSchema } from '../../../utils/collectLocalizedStrings.ts';
 import { createBaseProtocol } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor, optionCaseKey } from '../dynamic-value-names.ts';
@@ -17,11 +18,7 @@ import {
 const NAME_FIELD = testId('field-name');
 
 const nodeValue = (variable: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'node',
-    variableId: testVariableId(variable),
-  });
+  attributeName('node', testVariableId(variable));
 const CATEGORY = nodeValue('category');
 
 describe('the dynamic attributes of a codebook entity type', () => {
@@ -209,11 +206,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
         protocolWithDefinitions({
           person: {
             label: {
-              en: `{${dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'ego',
-                variableId: testVariableId('egoName'),
-              })}}`,
+              en: `{${attributeName('ego', testVariableId('egoName'))}}`,
             },
           },
         }),

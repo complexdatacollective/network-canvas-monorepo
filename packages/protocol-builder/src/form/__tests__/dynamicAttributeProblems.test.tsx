@@ -5,6 +5,11 @@ import {
   dynamicValueNameFor,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import {
   codebookDefinitionProblems,
@@ -21,8 +26,6 @@ const FUNCTION = testId('function');
 const GONE = testId('gone');
 const PERSON = { entity: 'node', type: testTypeId('person') } as const;
 
-const own = (id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
 const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
 
 const problemsOf = (
@@ -97,8 +100,8 @@ describe('codebookDefinitionProblems', () => {
     expect(
       problemsOf({
         dynamicAttributes: {
-          [NICKNAME]: text(own(GREETING)),
-          [GREETING]: text(own(NICKNAME)),
+          [NICKNAME]: text(dynamicAttributeName('node', GREETING)),
+          [GREETING]: text(dynamicAttributeName('node', NICKNAME)),
         },
       }),
     ).toEqual([
@@ -110,7 +113,11 @@ describe('codebookDefinitionProblems', () => {
   it.each<[string, Readonly<Record<string, unknown>>, string]>([
     [
       'a value that no longer exists',
-      { dynamicAttributes: { [NICKNAME]: text(own(GONE)) } },
+      {
+        dynamicAttributes: {
+          [NICKNAME]: text(dynamicAttributeName('node', GONE)),
+        },
+      },
       'It uses an attribute or a function that no longer exists.',
     ],
     [
@@ -121,7 +128,7 @@ describe('codebookDefinitionProblems', () => {
             name: 'Nickname',
             type: 'text',
             value: {
-              value: dynamicValueNameFor({ kind: 'function', id: FUNCTION }),
+              value: functionName(FUNCTION),
             },
           },
         },
@@ -156,12 +163,7 @@ describe('codebookDefinitionProblems', () => {
       problemsOf(
         {
           dynamicAttributes: {
-            [NICKNAME]: text(
-              dynamicValueNameFor({
-                kind: 'interviewDynamicAttribute',
-                id: GONE,
-              }),
-            ),
+            [NICKNAME]: text(interviewDynamicAttributeName(GONE)),
           },
         },
         { entity: 'interview' },
@@ -175,7 +177,7 @@ describe('codebookDefinitionProblems', () => {
 describe('namedCodebookDefinitionProblem', () => {
   const ownerDefinition = {
     label: {},
-    dynamicAttributes: { [NICKNAME]: text(own(GONE)) },
+    dynamicAttributes: { [NICKNAME]: text(dynamicAttributeName('node', GONE)) },
   };
   const [labelProblem, attributeProblem] = codebookDefinitionProblems(
     PERSON,

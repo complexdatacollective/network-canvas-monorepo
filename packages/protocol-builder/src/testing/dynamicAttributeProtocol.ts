@@ -2,10 +2,15 @@ import { interfaceTextAsShown } from '@codaco/interview/supplied-wording';
 import {
   type Codebook,
   type CurrentProtocol,
-  dynamicValueNameFor,
   type Stage,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import type { CodebookSubject } from '../protocol-context.ts';
 import { testId, testTypeId, testVariableId } from './testId.ts';
@@ -40,16 +45,16 @@ export const attributeValue = (
   role: 'node' | 'edge' | 'ego',
   variableId: string,
 ) => ({
-  value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
+  value: attributeName(role, variableId),
 });
 export const dynamicValue = (role: 'node' | 'edge' | 'ego', id: string) => ({
-  value: dynamicValueNameFor({ kind: 'dynamicAttribute', role, id }),
+  value: dynamicAttributeName(role, id),
 });
 export const interviewValue = (id: string) => ({
-  value: dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
+  value: interviewDynamicAttributeName(id),
 });
 export const functionValue = (id: string) => ({
-  value: dynamicValueNameFor({ kind: 'function', id }),
+  value: functionName(id),
 });
 
 type NodeType = NonNullable<Codebook['node']>[string];

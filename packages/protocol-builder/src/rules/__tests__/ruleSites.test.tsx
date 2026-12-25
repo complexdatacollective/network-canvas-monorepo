@@ -7,9 +7,9 @@ import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   CurrentProtocolSchema,
-  dynamicValueNameFor,
   type RuleSite,
 } from '@codaco/protocol-validation';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
 import {
   FilterRuleSetField,
@@ -44,9 +44,6 @@ const EDGE_DYNAMIC = testId('edge dynamic attribute');
 const EGO_DYNAMIC = testId('ego dynamic attribute');
 const WAVE = testId('interview dynamic attribute');
 
-const attribute = (role: 'node' | 'edge' | 'ego', variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role, variableId });
-
 const readsText = (name: string, from: string) => ({
   name,
   type: 'text',
@@ -56,13 +53,13 @@ const readsText = (name: string, from: string) => ({
 /** What is declared for each owner of the codebook, laid over the fixture. */
 const DYNAMIC: Readonly<Record<string, SectionDoc>> = {
   [sectionId({ kind: 'codebookNode', typeId: PERSON })]: {
-    [NODE_DYNAMIC]: readsText('Nickname', attribute('node', NAME)),
+    [NODE_DYNAMIC]: readsText('Nickname', attributeName('node', NAME)),
   },
   [sectionId({ kind: 'codebookEdge', typeId: KNOWS })]: {
-    [EDGE_DYNAMIC]: readsText('Summary', attribute('edge', NOTES)),
+    [EDGE_DYNAMIC]: readsText('Summary', attributeName('edge', NOTES)),
   },
   [sectionId({ kind: 'codebookEgo' })]: {
-    [EGO_DYNAMIC]: readsText('Greeting', attribute('ego', EGO_NAME)),
+    [EGO_DYNAMIC]: readsText('Greeting', attributeName('ego', EGO_NAME)),
   },
   [sectionId({ kind: 'codebookInterview' })]: {
     [WAVE]: { name: 'Wave', type: 'number', value: { number: 2 } },
@@ -90,9 +87,9 @@ const OF_EDGE = testId('function of an edge');
 
 const FUNCTIONS: SectionDoc = {
   [OF_TODAY]: { function: 'today' },
-  [OF_EGO]: firstLetters(attribute('ego', EGO_NAME)),
-  [OF_NODE]: firstLetters(attribute('node', NAME)),
-  [OF_EDGE]: firstLetters(attribute('edge', NOTES)),
+  [OF_EGO]: firstLetters(attributeName('ego', EGO_NAME)),
+  [OF_NODE]: firstLetters(attributeName('node', NAME)),
+  [OF_EDGE]: firstLetters(attributeName('edge', NOTES)),
 };
 
 const rule = (type: string, options: Record<string, unknown>): RuleDraft => ({

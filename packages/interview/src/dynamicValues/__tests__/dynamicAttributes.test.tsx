@@ -18,7 +18,13 @@ import {
   optionCaseKey,
   type Variable,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
@@ -60,20 +66,6 @@ const ID = {
 
 type Entity = 'ego' | 'node';
 
-/** The name text gives an attribute of the entity in `role`. */
-const attributeOf = (
-  variableId: string,
-  role: AttributeDynamicValueRole = 'ego',
-) => dynamicValueNameFor({ kind: 'attribute', role, variableId });
-
-/** The name text gives a dynamic attribute of the entity in `role`. */
-const dynamicOf = (id: string, role: AttributeDynamicValueRole = 'ego') =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', id, role });
-
-/** The name text gives a condition. */
-const conditionOf = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
-
 /** The conditions of the participant, or of the person type. */
 const conditionsOf = (entity: Entity): Conditions => {
   const rule = (attribute: string, comparison: object) => ({
@@ -107,16 +99,16 @@ const definitionsOf = (entity: Entity): CodebookDynamicAttributes =>
           {
             conditionId: NICKNAMED,
             when: 'met',
-            value: { value: attributeOf(NICKNAME, entity) },
+            value: { value: attributeName(entity, NICKNAME) },
           },
         ],
-        otherwise: { value: attributeOf(NAME, entity) },
+        otherwise: { value: attributeName(entity, NAME) },
       },
     },
     [ID.years]: {
       name: 'years',
       type: 'number',
-      value: { value: dynamicValueNameFor({ kind: 'function', id: YEARS }) },
+      value: { value: functionName(YEARS) },
     },
     [ID.lifeStage]: {
       name: 'life stage',
@@ -134,7 +126,7 @@ const definitionsOf = (entity: Entity): CodebookDynamicAttributes =>
     [ID.since]: {
       name: 'since',
       type: 'datetime',
-      value: { value: attributeOf(BORN, entity) },
+      value: { value: attributeName(entity, BORN) },
     },
     [ID.adult]: { name: 'is adult', type: 'boolean', conditionId: ADULT },
   });
@@ -142,7 +134,7 @@ const definitionsOf = (entity: Entity): CodebookDynamicAttributes =>
 const functionsOf = (entity: Entity): Functions => ({
   [YEARS]: {
     function: 'yearsSince',
-    date: { value: attributeOf(BORN, entity) },
+    date: { value: attributeName(entity, BORN) },
   },
 });
 
@@ -281,7 +273,9 @@ describe('dynamic attributes in the interview', () => {
     'shows a dynamic attribute as a value filled in, as it shows an attribute (markdown: %s)',
     (markdown) => {
       const element = drawn(
-        { en: `Hello {${dynamicOf(ID.called)}}, or {${attributeOf(NAME)}}.` },
+        {
+          en: `Hello {${dynamicAttributeName('ego', ID.called)}}, or {${attributeName('ego', NAME)}}.`,
+        },
         markdown,
         { attributes: { [NAME]: 'Ann', [NICKNAME]: 'Nan' } },
       );
@@ -294,7 +288,9 @@ describe('dynamic attributes in the interview', () => {
   );
 
   it('shows the value that its rules choose', () => {
-    const message = { en: `Hello {${dynamicOf(ID.called)}}.` };
+    const message = {
+      en: `Hello {${dynamicAttributeName('ego', ID.called)}}.`,
+    };
     expect(shown(message, { attributes: { [NAME]: 'Ann' } })).toBe(
       'Hello Ann.',
     );
@@ -307,20 +303,29 @@ describe('dynamic attributes in the interview', () => {
   it('shows a number, a date and an option as it shows those of an attribute', () => {
     const attributes = { [BORN]: '1990-12-25', [AGE]: 36 };
     expect(
-      shown({ en: `{${dynamicOf(ID.years)}} years` }, { attributes }),
+      shown(
+        { en: `{${dynamicAttributeName('ego', ID.years)}} years` },
+        { attributes },
+      ),
     ).toBe('35 years');
     expect(
-      shown({ en: `Since {${dynamicOf(ID.since)}}` }, { attributes }),
+      shown(
+        { en: `Since {${dynamicAttributeName('ego', ID.since)}}` },
+        { attributes },
+      ),
     ).toBe('Since December 25, 1990');
     expect(
-      shown({ en: `You are {${dynamicOf(ID.lifeStage)}}.` }, { attributes }),
+      shown(
+        { en: `You are {${dynamicAttributeName('ego', ID.lifeStage)}}.` },
+        { attributes },
+      ),
     ).toBe('You are an adult.');
   });
 
   it('shows the label of an option in the language of the text, else in the default language', () => {
     const message = {
-      en: `You are {${dynamicOf(ID.lifeStage)}}.`,
-      es: `Usted es {${dynamicOf(ID.lifeStage)}}.`,
+      en: `You are {${dynamicAttributeName('ego', ID.lifeStage)}}.`,
+      es: `Usted es {${dynamicAttributeName('ego', ID.lifeStage)}}.`,
     };
     expect(shown(message, { attributes: { [AGE]: 9 }, locale: 'es' })).toBe(
       'Usted es menor.',
@@ -332,19 +337,19 @@ describe('dynamic attributes in the interview', () => {
 
   it('chooses wording by a Boolean, an option and a number', () => {
     const work = {
-      en: `{${dynamicOf(ID.adult)}, select, true {your work} other {your school}}`,
+      en: `{${dynamicAttributeName('ego', ID.adult)}, select, true {your work} other {your school}}`,
     };
     expect(shown(work, { attributes: { [AGE]: 40 } })).toBe('your work');
     expect(shown(work, { attributes: { [AGE]: 9 } })).toBe('your school');
 
     const option = {
-      en: `{${dynamicOf(ID.lifeStage)}, select, missing {?} ${optionCaseKey(GROWN)} {grown up} other {young}}`,
+      en: `{${dynamicAttributeName('ego', ID.lifeStage)}, select, missing {?} ${optionCaseKey(GROWN)} {grown up} other {young}}`,
     };
     expect(shown(option, { attributes: { [AGE]: 40 } })).toBe('grown up');
     expect(shown(option, { attributes: { [AGE]: 9 } })).toBe('young');
 
     const years = {
-      en: `{${dynamicOf(ID.years)}, select, missing {no date} other {{${dynamicOf(ID.years)}, plural, one {# year} other {# years}}}}`,
+      en: `{${dynamicAttributeName('ego', ID.years)}, select, missing {no date} other {{${dynamicAttributeName('ego', ID.years)}, plural, one {# year} other {# years}}}}`,
     };
     expect(shown(years, { attributes: { [BORN]: '2025-12-24' } })).toBe(
       '1 year',
@@ -354,7 +359,7 @@ describe('dynamic attributes in the interview', () => {
 
   it('reads a dynamic attribute on the entity in each role, by that entity’s own answers', () => {
     const message = {
-      en: `Do {${dynamicOf(ID.called, 'dyadSource')}} and {${dynamicOf(ID.called, 'dyadTarget')}} know each other?`,
+      en: `Do {${dynamicAttributeName('dyadSource', ID.called)}} and {${dynamicAttributeName('dyadTarget', ID.called)}} know each other?`,
     };
     const sources: DynamicValueSources = {
       ...sourcesWith({}),
@@ -376,13 +381,17 @@ describe('dynamic attributes in the interview', () => {
   });
 
   it('shows a dynamic attribute of an entity only where the entity is on screen', () => {
-    const message = { en: `Hello {${dynamicOf(ID.called, 'node')}}!` };
+    const message = {
+      en: `Hello {${dynamicAttributeName('node', ID.called)}}!`,
+    };
     expect(shown(message, { person: { [NAME]: 'Ann' } })).toBe('Hello Ann!');
     expect(shown(message)).toBe('Hello !');
   });
 
   it('shows nothing for a dynamic attribute that the text’s owner does not have', () => {
-    expect(shown({ en: `Hello{${dynamicOf(ID.gone)}}!` })).toBe('Hello!');
+    expect(
+      shown({ en: `Hello{${dynamicAttributeName('ego', ID.gone)}}!` }),
+    ).toBe('Hello!');
   });
 });
 
@@ -391,7 +400,7 @@ describe('the wording of a node’s Label in the interview', () => {
   const message = { en: `Hello, {${NODE_LABEL}}.` };
   // Bold or italic words, and the person's name.
   const label: Label = {
-    en: `{${conditionOf(ADULT)}, select, true {**dear** {${attributeOf(NAME, 'node')}}} other {*young* {${attributeOf(NAME, 'node')}}}}`,
+    en: `{${conditionName(ADULT)}, select, true {**dear** {${attributeName('node', NAME)}}} other {*young* {${attributeName('node', NAME)}}}}`,
   };
 
   it.each([false, true])(
@@ -408,7 +417,7 @@ describe('the wording of a node’s Label in the interview', () => {
 
   it('shows a dynamic attribute in the wording as a value', () => {
     const element = drawn(message, true, {
-      label: { en: `my friend {${dynamicOf(ID.called, 'node')}}` },
+      label: { en: `my friend {${dynamicAttributeName('node', ID.called)}}` },
       person: { [NAME]: 'Ann', [NICKNAME]: 'Nan' },
     });
     expect(element).toHaveTextContent('Hello, my friend Nan.');
@@ -435,7 +444,7 @@ describe('the wording of a node’s Label in the interview', () => {
       { en: `Ask {${NODE_LABEL}} and your* family.` },
       true,
       {
-        label: { en: `*dear {${attributeOf(NAME, 'node')}}` },
+        label: { en: `*dear {${attributeName('node', NAME)}}` },
         person: { [NAME]: 'Ann' },
       },
     );

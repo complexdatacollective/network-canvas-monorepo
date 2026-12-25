@@ -9,11 +9,38 @@ import { fieldBlockMarkdown } from '../localization/fieldBlock.ts';
 import type { NodeDefinition } from '../schemas/9/codebook/definitions.ts';
 import type { SkipLogic } from '../schemas/9/common/skipLogic.ts';
 import { withDefaultNodeLabel } from '../schemas/9/default-node-label.ts';
-import { dynamicValueNameFor } from '../schemas/9/dynamic-value-names.ts';
+import {
+  type AttributeDynamicValueRole,
+  dynamicValueNameFor,
+} from '../schemas/9/dynamic-value-names.ts';
 import type { Functions } from '../schemas/9/functions.ts';
 import { createProtocolObjectId } from '../schemas/9/protocol-object-id.ts';
 
 export { withDefaultNodeLabel } from '../schemas/9/default-node-label.ts';
+
+/** The name by which text and functions read an attribute of `role`. */
+export const attributeName = (
+  role: AttributeDynamicValueRole,
+  variableId: string,
+) => dynamicValueNameFor({ kind: 'attribute', role, variableId });
+
+/** The name of a dynamic attribute of `role`. */
+export const dynamicAttributeName = (
+  role: AttributeDynamicValueRole,
+  id: string,
+) => dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
+
+/** The name of a dynamic attribute of the interview. */
+export const interviewDynamicAttributeName = (id: string) =>
+  dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
+
+/** The name of a use of a function. */
+export const functionName = (id: string) =>
+  dynamicValueNameFor({ kind: 'function', id });
+
+/** The name of a condition. */
+export const conditionName = (conditionId: string) =>
+  dynamicValueNameFor({ kind: 'condition', conditionId });
 
 /** The id of a field, read leniently: a field without one is not placed. */
 const fieldIdOf = (field: object): string | undefined => {
@@ -76,11 +103,7 @@ export const adultsOnly = (
       [years]: {
         function: 'yearsSince',
         date: {
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'ego',
-            variableId: born,
-          }),
+          value: attributeName('ego', born),
         },
       },
     },

@@ -6,8 +6,9 @@ import {
   PERSON,
   problemsOf,
   protocolWithDefinitions,
+  sumOf,
 } from '../../schemas/9/__tests__/codebookFixtures.ts';
-import { dynamicValueNameFor } from '../../schemas/9/dynamic-value-names.ts';
+import { attributeName, dynamicAttributeName } from '../../testing/fixtures.ts';
 import {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
@@ -23,32 +24,18 @@ const YEARS = testId('years');
 const UNIT = testId('unit');
 const FUNCTION = testId('function');
 
-const attribute = (role: 'node' | 'edge', variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role, variableId });
-
-const sumOf = (value: string) => ({
-  function: 'add',
-  values: [{ value }, { number: 1 }],
-});
-
 /** What a function reads that belongs to a type the stage does not name. */
 const READS = [
   {
     what: 'an attribute of an edge type',
     owner: { entity: 'edge', typeId: KNOWS },
-    use: sumOf(attribute('edge', DURATION)),
+    use: sumOf(attributeName('edge', DURATION)),
     compared: { operator: 'GREATER_THAN', value: 3 },
   },
   {
     what: 'a dynamic attribute of an edge type',
     owner: { entity: 'edge', typeId: KNOWS },
-    use: sumOf(
-      dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'edge',
-        id: YEARS,
-      }),
-    ),
+    use: sumOf(dynamicAttributeName('edge', YEARS)),
     compared: { operator: 'GREATER_THAN', value: 3 },
   },
   {
@@ -56,7 +43,7 @@ const READS = [
     owner: { entity: 'node', typeId: COLLEAGUE },
     use: {
       function: 'firstLetters',
-      from: { value: attribute('node', DEPARTMENT) },
+      from: { value: attributeName('node', DEPARTMENT) },
       count: { number: 1 },
     },
     compared: { operator: 'EXACTLY', value: 'A' },
@@ -67,11 +54,7 @@ const READS = [
     use: {
       function: 'firstLetters',
       from: {
-        value: dynamicValueNameFor({
-          kind: 'dynamicAttribute',
-          role: 'node',
-          id: UNIT,
-        }),
+        value: dynamicAttributeName('node', UNIT),
       },
       count: { number: 1 },
     },
@@ -141,7 +124,7 @@ const protocolReading = (site: string, read: Read) => {
         [YEARS]: {
           name: 'Years',
           type: 'number',
-          value: { value: attribute('edge', DURATION) },
+          value: { value: attributeName('edge', DURATION) },
         },
       },
     },
@@ -154,7 +137,7 @@ const protocolReading = (site: string, read: Read) => {
       [UNIT]: {
         name: 'Unit',
         type: 'text',
-        value: { value: attribute('node', DEPARTMENT) },
+        value: { value: attributeName('node', DEPARTMENT) },
       },
     },
   };
@@ -218,13 +201,13 @@ describe('collectEntityTypeUses', () => {
   it('leaves out what a type’s own Label and definitions read', () => {
     const NAME = testVariableId('name');
     const protocol = protocolWithDefinitions({
-      person: { label: localized(`{${attribute('node', NAME)}}`) },
+      person: { label: localized(`{${attributeName('node', NAME)}}`) },
       knows: {
         dynamicAttributes: {
           [YEARS]: {
             name: 'Years',
             type: 'number',
-            value: { value: attribute('edge', DURATION) },
+            value: { value: attributeName('edge', DURATION) },
           },
         },
       },
@@ -241,7 +224,7 @@ describe('collectEntityTypeUses', () => {
 
   it('lists text that reads two attributes of one type once', () => {
     const names = [DURATION, testVariableId('closeness')].map(
-      (id) => `{${attribute('edge', id)}}`,
+      (id) => `{${attributeName('edge', id)}}`,
     );
     const protocol = protocolWithDefinitions({
       stages: [

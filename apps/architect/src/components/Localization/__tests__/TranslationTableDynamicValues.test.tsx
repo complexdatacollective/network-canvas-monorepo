@@ -14,6 +14,10 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+} from '@codaco/protocol-validation/testing';
 import { codebookHref } from '~/components/Codebook/codebookLinks';
 import { getProtocol } from '~/selectors/protocol';
 import {
@@ -298,11 +302,7 @@ describe.each([
   ['a name that refers to no kind of value', 'ghost', 'ghost'],
   [
     'an attribute the codebook does not have',
-    dynamicValueNameFor({
-      kind: 'attribute',
-      role: 'ego',
-      variableId: testVariableId('deleted'),
-    }),
+    attributeName('ego', testVariableId('deleted')),
     'Deleted attribute',
   ],
 ])('TranslationTable: text naming %s', (_, ghost, shown) => {
@@ -792,8 +792,6 @@ describe('TranslationTable: the rows of the codebook', () => {
 const SAM = testId('condition/sam');
 const ALEX = testId('condition/alex');
 const KIM = testId('condition/kim');
-const isNamed = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
 
 /** If… else if… otherwise: one version for each of `cases`, then `otherwise`. */
 const ifChain = (
@@ -802,7 +800,7 @@ const ifChain = (
 ): string =>
   cases.reduceRight(
     (rest, [conditionId, text]) =>
-      `{${isNamed(conditionId)}, select, true {${text}} other {${rest}}}`,
+      `{${conditionName(conditionId)}, select, true {${text}} other {${rest}}}`,
     otherwise,
   );
 

@@ -20,7 +20,10 @@ import {
   type FunctionKind,
   type FunctionUse,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import { dynamicValueChoices } from '../../../localization/dynamicValueCatalog.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
@@ -44,7 +47,6 @@ const A = testId('function/a');
 const B = testId('function/b');
 const C = testId('function/c');
 
-const fn = (id: string) => dynamicValueNameFor({ kind: 'function', id });
 const NAME_VALUE = dynamicValueNameFor({
   kind: 'attribute',
   role: 'node',
@@ -71,7 +73,7 @@ const FUNCTIONS: Readonly<Record<string, FunctionUse>> = {
   [A]: { function: 'initials', from: { value: NAME_VALUE } },
   [B]: {
     function: 'firstLetters',
-    from: { value: fn(A) },
+    from: { value: functionName(A) },
     count: { number: 1 },
   },
   [C]: { function: 'initials', from: { value: NAME_VALUE } },
@@ -91,7 +93,7 @@ const CODEBOOK: Codebook = {
         [NICKNAME]: {
           name: 'Nickname',
           type: 'text',
-          value: { value: fn(B) },
+          value: { value: functionName(B) },
         },
         [TITLE]: {
           name: 'Title',
@@ -145,9 +147,9 @@ const LABEL_OWNER: TextOwner = {
 describe('the values that read a function’s pill', () => {
   it('are the functions that read its use, directly or through another', () => {
     const reads = readsPill(A, FUNCTIONS, { kind: 'stage' }, CODEBOOK);
-    expect(reads(fn(A))).toBe(true);
-    expect(reads(fn(B))).toBe(true);
-    expect(reads(fn(C))).toBe(false);
+    expect(reads(functionName(A))).toBe(true);
+    expect(reads(functionName(B))).toBe(true);
+    expect(reads(functionName(C))).toBe(false);
     expect(reads(NAME_VALUE)).toBe(false);
   });
 
@@ -392,7 +394,7 @@ describe('the parameters of a function', () => {
     const nested = uses.find(([, use]) => use.function === 'yearsSince');
     expect(lastUse(onChange)?.parameters.values).toEqual([
       expect.anything(),
-      { value: fn(nested![0]) },
+      { value: functionName(nested![0]) },
     ]);
     expect(screen.getByText('Enter a date or choose a value.')).toBeVisible();
   });

@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import { findLabelCollisions } from '../../../localization/labelCollisions.ts';
+import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import type { DefinitionOwner } from '../codebook/owners.ts';
 import { findDynamicAttributeProblems } from '../dynamic-attribute-checks.ts';
@@ -55,17 +61,7 @@ const optionsFor = (owner: OwnerKind, definition: Definition) => ({
 });
 
 const attribute = (role: 'node' | 'edge' | 'ego' | 'focal', variable: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role,
-    variableId: testVariableId(variable),
-  });
-const dynamic = (role: 'node' | 'edge' | 'ego', id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
-const interviewValue = (id: string) =>
-  dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
-const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
+  attributeName(role, testVariableId(variable));
 
 const reading = (value: string, type = 'text', name = 'Derived') => ({
   name,
@@ -78,12 +74,23 @@ const SOURCE = 'reading';
 /** The name of every kind of value, of every owner. */
 const NAMES: Readonly<Record<string, string>> = {
   'node attribute': attribute('node', 'name'),
-  'node dynamic attribute': dynamic('node', testId(`${SOURCE} node`)),
+  'node dynamic attribute': dynamicAttributeName(
+    'node',
+    testId(`${SOURCE} node`),
+  ),
   'edge attribute': attribute('edge', 'note'),
-  'edge dynamic attribute': dynamic('edge', testId(`${SOURCE} edge`)),
+  'edge dynamic attribute': dynamicAttributeName(
+    'edge',
+    testId(`${SOURCE} edge`),
+  ),
   'participant attribute': attribute('ego', 'egoName'),
-  'participant dynamic attribute': dynamic('ego', testId(`${SOURCE} ego`)),
-  'interview dynamic attribute': interviewValue(testId(`${SOURCE} interview`)),
+  'participant dynamic attribute': dynamicAttributeName(
+    'ego',
+    testId(`${SOURCE} ego`),
+  ),
+  'interview dynamic attribute': interviewDynamicAttributeName(
+    testId(`${SOURCE} interview`),
+  ),
   'function of its own': functionName(FUNCTION),
   'label': dynamicValueNameFor({ kind: 'label', role: 'node' }),
   'attribute of the focal node': attribute('focal', 'name'),
@@ -347,8 +354,12 @@ describe('a dynamic attribute that reads itself', () => {
         protocolWithDefinitions({
           interview: {
             dynamicAttributes: {
-              [DYNAMIC]: reading(interviewValue(SECOND)),
-              [SECOND]: reading(interviewValue(DYNAMIC), 'text', 'Second'),
+              [DYNAMIC]: reading(interviewDynamicAttributeName(SECOND)),
+              [SECOND]: reading(
+                interviewDynamicAttributeName(DYNAMIC),
+                'text',
+                'Second',
+              ),
             },
           },
         }),
@@ -372,7 +383,10 @@ describe('findDynamicAttributeProblems', () => {
     functions: {
       [functionId]: {
         function: 'add',
-        values: [{ number: 1 }, { value: interviewValue(testId('gone')) }],
+        values: [
+          { number: 1 },
+          { value: interviewDynamicAttributeName(testId('gone')) },
+        ],
       },
     },
     conditions: {
@@ -403,7 +417,7 @@ describe('findDynamicAttributeProblems', () => {
       [OTHER_OWNER]: {
         name: 'Other',
         type: 'number',
-        value: { value: interviewValue(testId('gone')) },
+        value: { value: interviewDynamicAttributeName(testId('gone')) },
       },
     },
   });
@@ -464,7 +478,9 @@ describe('findDynamicAttributeProblems', () => {
     expect(
       codeOf(reading(dynamicValueNameFor({ kind: 'label', role: 'node' }))),
     ).toEqual(['valueIsLabel']);
-    expect(codeOf(reading(dynamic('node', DYNAMIC)))).toEqual(['cycle']);
+    expect(codeOf(reading(dynamicAttributeName('node', DYNAMIC)))).toEqual([
+      'cycle',
+    ]);
     expect(
       codeOf(reading(functionName(FUNCTION)), {
         functions: {
@@ -576,7 +592,7 @@ describe('the options of a dynamic attribute', () => {
                 {
                   id: testId('prompt'),
                   text: localized(
-                    `{${interviewValue(DYNAMIC)}, select, missing {Who?} ${optionCaseKey(optionId)} {Which friend?} other {Who else?}}`,
+                    `{${interviewDynamicAttributeName(DYNAMIC)}, select, missing {Who?} ${optionCaseKey(optionId)} {Which friend?} other {Who else?}}`,
                   ),
                 },
               ],

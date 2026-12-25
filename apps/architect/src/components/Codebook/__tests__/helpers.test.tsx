@@ -9,8 +9,12 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
-import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  conditionName,
+  functionName,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { getMockState } from '~/__tests__/helpers';
 import type { RootState } from '~/ducks/modules/root';
 
@@ -408,11 +412,6 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
   const IS_SHY = testId('condition/is shy');
   const STAGE = testId('stage/name generator');
 
-  const nodeAttribute = (variableId: string) =>
-    dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
-  const egoAttribute = (variableId: string) =>
-    dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
-
   const testState = getMockState({
     activeProtocol: {
       present: {
@@ -429,14 +428,14 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
             functions: {
               [testId('function/unused')]: {
                 function: 'initials',
-                from: { value: egoAttribute(EGO_LEFT) },
+                from: { value: attributeName('ego', EGO_LEFT) },
               },
             },
             dynamicAttributes: {
               [GREETING]: {
                 name: 'greeting',
                 type: 'text',
-                value: { value: egoAttribute(EGO_NICKNAME) },
+                value: { value: attributeName('ego', EGO_NICKNAME) },
               },
             },
           },
@@ -451,7 +450,7 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
                 [SHY]: { name: 'shy', type: 'boolean' },
               },
               label: {
-                en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_SHY })}, select, true {Quiet} other {{${nodeAttribute(MOOD)}}}}`,
+                en: `{${conditionName(IS_SHY)}, select, true {Quiet} other {{${attributeName('node', MOOD)}}}}`,
               },
               conditions: {
                 [IS_SHY]: {
@@ -473,7 +472,7 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
               functions: {
                 [FIRST_LETTER]: {
                   function: 'firstLetters',
-                  from: { value: nodeAttribute(NICKNAME) },
+                  from: { value: attributeName('node', NICKNAME) },
                   count: { number: 1 },
                 },
               },
@@ -482,10 +481,7 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
                   name: 'Initial',
                   type: 'text',
                   value: {
-                    value: dynamicValueNameFor({
-                      kind: 'function',
-                      id: FIRST_LETTER,
-                    }),
+                    value: functionName(FIRST_LETTER),
                   },
                 },
               },
@@ -522,7 +518,7 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
             prompts: [
               {
                 id: testId('prompt/1'),
-                text: { en: `Who is {${nodeAttribute(MOOD)}}?` },
+                text: { en: `Who is {${attributeName('node', MOOD)}}?` },
               },
             ],
           },

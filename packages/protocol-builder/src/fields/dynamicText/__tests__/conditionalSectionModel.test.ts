@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { conditionVersionKey } from '../../../localization/messageDocument.ts';
 import {
@@ -14,10 +14,8 @@ import {
 const RULES_A = conditionVersionKey('11111111-1111-4111-8111-111111111111');
 const RULES_B = conditionVersionKey('22222222-2222-4222-8222-222222222222');
 
-const attribute = (id: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: id });
-const GENDER = attribute('33333333-3333-4333-8333-333333333333');
-const AGE = attribute('44444444-4444-4444-8444-444444444444');
+const GENDER = attributeName('node', '33333333-3333-4333-8333-333333333333');
+const AGE = attributeName('node', '44444444-4444-4444-8444-444444444444');
 
 /** Cases with content, except those written with a `-` before the key. */
 const cases = (...keys: string[]) =>

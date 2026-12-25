@@ -4,6 +4,7 @@ import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
+import { conditionName } from '../../../testing/fixtures.ts';
 import { collectProtocolObjectIds } from '../../../utils/collectProtocolObjectIds.ts';
 import { freshenProtocolFragmentIds } from '../../../utils/freshenProtocolFragmentIds.ts';
 import {
@@ -19,9 +20,6 @@ import { completeProtocol } from './complete-localized-protocol.ts';
 import { asSchema8Protocol } from './schema-8-protocol.ts';
 
 type Stage = Record<string, unknown>;
-
-const conditionName = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
 
 const CATEGORY = dynamicValueNameFor({
   kind: 'attribute',

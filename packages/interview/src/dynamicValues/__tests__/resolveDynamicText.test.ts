@@ -12,6 +12,7 @@ import {
   type LocalizedString,
   type Variable,
 } from '@codaco/protocol-validation';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { contentFormatFor } from '../../localization/contentFormat';
@@ -41,12 +42,9 @@ const VARIABLES: Record<string, Variable> = {
   [AGE]: { name: 'age', type: 'number' },
 };
 
-const attribute = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
-
 const N = {
-  name: attribute(NAME),
-  age: attribute(AGE),
+  name: attributeName('ego', NAME),
+  age: attributeName('ego', AGE),
 };
 
 const sources = (ego: Record<string, unknown>): DynamicValueSources => ({

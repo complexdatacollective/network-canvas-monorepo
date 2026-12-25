@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import {
@@ -18,7 +19,6 @@ import {
   LogicEditorHarness,
   NAME,
   pronounCases,
-  valueOf,
 } from '../../testing/logicEditorStories.tsx';
 import {
   expectNotClipped,
@@ -30,15 +30,15 @@ import { functionValueName } from './functionPill.ts';
 /** How much of a page the bars of a host cover, such as Architect's. */
 const COVERED = { top: 60, bottom: 100 } as const;
 
-const FRIEND = `Is {${valueOf(NAME)}} ${byAge('your friend', 'someone you know')}?`;
-const WITH_AGE = `Tell us about {${valueOf(NAME)}}${byAge(`, who is {${valueOf(AGE)}} years old`, '')}.`;
-const NESTED = `Is {${valueOf(NAME)}} ${byAge(`your ${pronounCases('husband', 'wife', 'spouse')}`, 'someone you know')}?`;
+const FRIEND = `Is {${attributeName('node', NAME)}} ${byAge('your friend', 'someone you know')}?`;
+const WITH_AGE = `Tell us about {${attributeName('node', NAME)}}${byAge(`, who is {${attributeName('node', AGE)}} years old`, '')}.`;
+const NESTED = `Is {${attributeName('node', NAME)}} ${byAge(`your ${pronounCases('husband', 'wife', 'spouse')}`, 'someone you know')}?`;
 const PRONOUN = `What is ${pronounCases('his', 'her', 'their')} name?`;
 const PEOPLE = `You named {${functionValueName(COUNT)}} {${functionValueName(COUNT)}, select, missing {people} other {{${functionValueName(COUNT)}, plural, one {person} other {people}}}}.`;
 const NEXT_YEAR = `They will be {${AGE_NEXT_YEAR_VALUE}, select, missing {an unknown age} other {{${AGE_NEXT_YEAR_VALUE}, plural, one {one year old} other {older than one}}}}.`;
 const PARAGRAPHS = [
   'Thank you for telling us about the people in your life.',
-  `The next questions are about ${byAge('your friend', 'someone you know')} {${valueOf(NAME)}}. You can skip any question that you do not want to answer.`,
+  `The next questions are about ${byAge('your friend', 'someone you know')} {${attributeName('node', NAME)}}. You can skip any question that you do not want to answer.`,
   'Your answers are private, and nobody whom you name will see them.',
 ].join('\n\n');
 const meta = {
@@ -502,7 +502,7 @@ export const Nested: Story = {
 export const RightToLeft: Story = {
   args: {
     dir: 'rtl',
-    message: `هل {${valueOf(NAME)}} ${byAge('صديقك', 'شخص تعرفه')}؟`,
+    message: `هل {${attributeName('node', NAME)}} ${byAge('صديقك', 'شخص تعرفه')}؟`,
   },
   play: async ({ canvasElement }) => {
     await openSettings(canvasElement);

@@ -5,7 +5,13 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../__tests__/testIds.ts';
-import { formOf } from '../../../testing/fixtures.ts';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  formOf,
+  functionName,
+} from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import {
@@ -20,20 +26,10 @@ const OTHER_FUNCTION = testId('other-function');
 const DYNAMIC = testId('dynamic');
 const CONDITION = testId('condition');
 
-const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
 const nodeValue = (variable: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'node',
-    variableId: testVariableId(variable),
-  });
+  attributeName('node', testVariableId(variable));
 const egoValue = (variable: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'ego',
-    variableId: testVariableId(variable),
-  });
+  attributeName('ego', testVariableId(variable));
 
 /** A dynamic attribute of the person type whose value is `value`. */
 const reading = (value: string, type = 'text') => ({
@@ -81,7 +77,7 @@ const labelChoosingBy = (
   functions: Readonly<Record<string, unknown>>,
 ) => ({
   label: {
-    en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`,
+    en: `{${conditionName(CONDITION)}, select, true {Big} other {Small}}`,
   },
   conditions: { [CONDITION]: condition },
   functions,
@@ -113,14 +109,7 @@ describe('the functions of a node type', () => {
 
   it.each([
     ['a text attribute', nodeValue('name')],
-    [
-      'a dynamic attribute',
-      dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'node',
-        id: DYNAMIC,
-      }),
-    ],
+    ['a dynamic attribute', dynamicAttributeName('node', DYNAMIC)],
     ['a function whose result is text', functionName(OTHER_FUNCTION)],
   ])('lets First letters read %s', (_, value) => {
     expect(
@@ -174,11 +163,7 @@ describe('the functions of a node type', () => {
     ],
     [
       'a dynamic attribute that does not exist',
-      dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'node',
-        id: testId('gone'),
-      }),
+      dynamicAttributeName('node', testId('gone')),
       'The "Initials" function reads a dynamic attribute that no longer exists.',
     ],
     [
@@ -255,11 +240,7 @@ describe('the functions of a node type', () => {
               [FUNCTION]: {
                 function: 'initials',
                 from: {
-                  value: dynamicValueNameFor({
-                    kind: 'dynamicAttribute',
-                    role: 'node',
-                    id: DYNAMIC,
-                  }),
+                  value: dynamicAttributeName('node', DYNAMIC),
                 },
               },
             },
@@ -582,11 +563,7 @@ describe('rules that compare a function', () => {
               [FUNCTION]: {
                 function: 'initials',
                 from: {
-                  value: dynamicValueNameFor({
-                    kind: 'dynamicAttribute',
-                    role: 'node',
-                    id: DYNAMIC,
-                  }),
+                  value: dynamicAttributeName('node', DYNAMIC),
                 },
               },
             }),
@@ -898,11 +875,7 @@ describe('text that chooses its version by a function', () => {
                   function: 'firstLetters',
                   count: { number: 3 },
                   from: {
-                    value: dynamicValueNameFor({
-                      kind: 'dynamicAttribute',
-                      role: 'node',
-                      id: DYNAMIC,
-                    }),
+                    value: dynamicAttributeName('node', DYNAMIC),
                   },
                 },
               },

@@ -10,6 +10,11 @@ import {
 } from '../../../__tests__/testIds.ts';
 import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
+import {
+  attributeName,
+  conditionName,
+  functionName,
+} from '../../../testing/fixtures.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import { contextualBinding, EVERY_VERSION } from '../contextual-values.ts';
@@ -71,11 +76,7 @@ const stageIndex = (protocol: Protocol, id: string) =>
 // Text names an attribute by the id `withTestIds` gives the fixture's
 // readable key, so it names it the same before and after.
 const attribute = (role: AttributeDynamicValueRole, key: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role,
-    variableId: testVariableId(key),
-  });
+  attributeName(role, testVariableId(key));
 
 const labelOf = (role: LabelledDynamicValueRole) =>
   dynamicValueNameFor({ kind: 'label', role });
@@ -1008,7 +1009,7 @@ describe('dynamic values in stage text', () => {
 
     it('counts a label, a condition or an interview attribute as a use of no attribute', () => {
       const protocol = askingInAlterForm(
-        `{${labelOf('node')}} {interviewId} {${dynamicValueNameFor({ kind: 'condition', conditionId: testId('c') })}, select, true {Yes} other {No}}`,
+        `{${labelOf('node')}} {interviewId} {${conditionName(testId('c'))}, select, true {Yes} other {No}}`,
       );
       expect(
         collectEntityAttributeReferences(protocol).filter(
@@ -1184,30 +1185,19 @@ describe('what a node type’s label can show', () => {
           [INITIALS]: {
             function: 'initials',
             from: {
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'node',
-                variableId: NICKNAME_ID,
-              }),
+              value: attributeName('node', NICKNAME_ID),
             },
           },
           [EGO_INITIALS]: {
             function: 'initials',
             from: {
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'ego',
-                variableId: AGE,
-              }),
+              value: attributeName('ego', AGE),
             },
           },
           [CHAINED]: {
             function: 'firstLetters',
             from: {
-              value: dynamicValueNameFor({
-                kind: 'function',
-                id: EGO_INITIALS,
-              }),
+              value: functionName(EGO_INITIALS),
             },
             count: { number: 1 },
           },
@@ -1571,11 +1561,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
           function: 'firstLetters',
           from: { value: 'protocolName' },
           count: {
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'dyadTarget',
-              variableId: AGE_ID,
-            }),
+            value: attributeName('dyadTarget', AGE_ID),
           },
         },
       },
@@ -1724,7 +1710,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
         [CHAINED]: {
           function: 'firstLetters',
           from: {
-            value: dynamicValueNameFor({ kind: 'function', id: ABOUT_SOURCE }),
+            value: functionName(ABOUT_SOURCE),
           },
           count: { number: 1 },
         },

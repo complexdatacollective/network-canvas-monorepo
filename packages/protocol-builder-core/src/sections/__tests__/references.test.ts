@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { entityTypeWithAttributes } from '@codaco/protocol-validation';
 import {
-  dynamicValueNameFor,
-  entityTypeWithAttributes,
-} from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+  attributeName,
+  dynamicAttributeName,
+  formOf,
+} from '@codaco/protocol-validation/testing';
 
 import type { SectionDoc } from '../apply.ts';
 import {
@@ -732,11 +733,6 @@ describe('deleting what a function in a filter reads', () => {
   const YEARS = crypto.randomUUID();
   const SUM = crypto.randomUUID();
 
-  const attribute = (role: 'node' | 'edge', variableId: string) =>
-    dynamicValueNameFor({ kind: 'attribute', role, variableId });
-  const dynamicAttribute = (role: 'node' | 'edge', id: string) =>
-    dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
-
   const documentsReading = (value: string): Record<string, SectionDoc> => ({
     [sectionId({ kind: 'settings' })]: {},
     [sectionId({ kind: 'stageOrder' })]: { stages: [STAGE] },
@@ -748,7 +744,7 @@ describe('deleting what a function in a filter reads', () => {
         [DOUBLE]: {
           name: 'double',
           type: 'number',
-          value: { value: attribute('node', SIZE) },
+          value: { value: attributeName('node', SIZE) },
         },
       },
     },
@@ -760,7 +756,7 @@ describe('deleting what a function in a filter reads', () => {
         [YEARS]: {
           name: 'years',
           type: 'number',
-          value: { value: attribute('edge', DURATION) },
+          value: { value: attributeName('edge', DURATION) },
         },
       },
     },
@@ -793,24 +789,24 @@ describe('deleting what a function in a filter reads', () => {
   };
 
   it.each([
-    ['an attribute of a node type', 'node', PLACE, attribute('node', SIZE)],
+    ['an attribute of a node type', 'node', PLACE, attributeName('node', SIZE)],
     [
       'a dynamic attribute of a node type',
       'node',
       PLACE,
-      dynamicAttribute('node', DOUBLE),
+      dynamicAttributeName('node', DOUBLE),
     ],
     [
       'an attribute of an edge type',
       'edge',
       KNOWS,
-      attribute('edge', DURATION),
+      attributeName('edge', DURATION),
     ],
     [
       'a dynamic attribute of an edge type',
       'edge',
       KNOWS,
-      dynamicAttribute('edge', YEARS),
+      dynamicAttributeName('edge', YEARS),
     ],
   ] as const)(
     'reports %s when the type is deleted',
@@ -832,14 +828,14 @@ describe('deleting what a function in a filter reads', () => {
       { entity: 'node', type: PLACE },
       PLACE_SECTION,
       SIZE,
-      attribute('node', SIZE),
+      attributeName('node', SIZE),
     ],
     [
       'of an edge type',
       { entity: 'edge', type: KNOWS },
       KNOWS_SECTION,
       DURATION,
-      attribute('edge', DURATION),
+      attributeName('edge', DURATION),
     ],
   ] as const)(
     'reports an attribute %s when the attribute is deleted',

@@ -2,11 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type ContentNodes,
-  dynamicValueNameFor,
   printContentDocument,
   type Stage,
   TRUE_CASE,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
 import { testId } from '../../__tests__/testId.ts';
@@ -40,7 +44,7 @@ const SIZE = testId('dynamic/size');
 const COUNT = testId('function/count');
 
 const attributeOf = (role: 'node' | 'ego', variableId: string) => ({
-  value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
+  value: attributeName(role, variableId),
 });
 
 const codebook = {
@@ -104,7 +108,7 @@ const codebook = {
       [SIZE]: {
         name: 'size',
         type: 'number',
-        value: { value: dynamicValueNameFor({ kind: 'function', id: COUNT }) },
+        value: { value: functionName(COUNT) },
       },
     },
   },
@@ -276,11 +280,7 @@ describe('generateNetwork with rules about dynamic attributes', () => {
         kind: 'logic',
         logic: {
           kind: 'answers',
-          value: dynamicValueNameFor({
-            kind: 'dynamicAttribute',
-            role: 'node',
-            id: IS_CLOSE,
-          }),
+          value: dynamicAttributeName('node', IS_CLOSE),
           missing: [],
           versions: [{ caseKey: TRUE_CASE, content: [field(HOW_OFTEN)] }],
           other: [],

@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder/testing/testId';
-import {
-  dynamicValueNameFor,
-  messageStructure,
-} from '@codaco/protocol-validation';
+import { messageStructure } from '@codaco/protocol-validation';
+import { conditionName } from '@codaco/protocol-validation/testing';
 
 import {
   hasUntranslatedVersion,
@@ -14,8 +12,7 @@ import {
   withMissingVersions,
 } from '../sourceLogic';
 
-const condition = (name: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId: testId(name) });
+const condition = (name: string) => conditionName(testId(name));
 
 const IS_YOU = condition('condition/you');
 const HAS_NAME = condition('condition/named');

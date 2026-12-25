@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { createProtocolObjectId } from '@codaco/protocol-validation';
 import {
-  createProtocolObjectId,
-  dynamicValueNameFor,
-} from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import {
   attributeField,
@@ -165,25 +167,20 @@ describe('formAnswerGroups', () => {
   });
 
   it('gives the dynamic attributes and the functions that cases can depend on groups of their own', () => {
-    const nameOf = (variableId: string) =>
-      dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
-    const age = { value: nameOf(AGE), label: 'Age', type: 'number' } as const;
-    const note = { value: nameOf(NOTE), label: 'Note' };
+    const age = {
+      value: attributeName('node', AGE),
+      label: 'Age',
+      type: 'number',
+    } as const;
+    const note = { value: attributeName('node', NOTE), label: 'Note' };
     const doubled = {
-      value: dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'node',
-        id: createProtocolObjectId(),
-      }),
+      value: dynamicAttributeName('node', createProtocolObjectId()),
       label: 'Doubled age',
       type: 'number',
       dynamic: true,
     } as const;
     const count = {
-      value: dynamicValueNameFor({
-        kind: 'function',
-        id: createProtocolObjectId(),
-      }),
+      value: functionName(createProtocolObjectId()),
       label: 'Number of nodes (Person)',
     };
 
@@ -193,7 +190,9 @@ describe('formAnswerGroups', () => {
         SCOPE,
         intl,
         ({ value }) =>
-          [AGE, NOTE].find((variable) => nameOf(variable) === value) ?? '',
+          [AGE, NOTE].find(
+            (variable) => attributeName('node', variable) === value,
+          ) ?? '',
       ),
     ).toEqual([
       { id: 'form-answers', label: 'Answers on this form', options: [age] },

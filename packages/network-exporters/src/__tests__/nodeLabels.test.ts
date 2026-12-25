@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   type Codebook,
   DEFAULT_NODE_LABEL_WORDING,
-  dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 import {
+  attributeName,
+  conditionName,
+  functionName,
   nodeTypeFixture,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
@@ -174,7 +176,7 @@ describe('the GraphML label an export writes for each node', () => {
               variables: { [NAME]: { name: 'name', type: 'text' } },
             }),
             label: {
-              en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}}`,
+              en: `{${attributeName('node', NAME)}}`,
             },
           },
           [PLACE]: nodeTypeFixture({ name: 'Place' }),
@@ -199,7 +201,7 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
   const TWO_EDGES = testObjectId('condition two edges');
   const MOST_EDGES = testObjectId('condition most edges');
   const select = (conditionId: string, yes: string, no: string) =>
-    `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {${yes}} other {${no}}}`;
+    `{${conditionName(conditionId)}, select, true {${yes}} other {${no}}}`;
   const condition = (
     id: string,
     ruleOptions: Record<string, string | number | boolean>,
@@ -303,7 +305,7 @@ describe("a GraphML label that shows Today's date", () => {
           variables: { [NAME]: { name: 'name', type: 'text' } },
         }),
         label: {
-          en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}} (seen {${dynamicValueNameFor({ kind: 'function', id: TODAY })}})`,
+          en: `{${attributeName('node', NAME)}} (seen {${functionName(TODAY)}})`,
         },
         functions: { [TODAY]: { function: 'today' } },
       },

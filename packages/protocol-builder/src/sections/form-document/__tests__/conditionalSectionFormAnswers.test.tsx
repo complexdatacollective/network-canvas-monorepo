@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 import {
-  dynamicValueNameFor,
-  fieldBlockMarkdown,
-} from '@codaco/protocol-validation';
+  attributeName,
+  conditionName,
+} from '@codaco/protocol-validation/testing';
 
 import {
   attributeField,
@@ -25,12 +26,7 @@ import { formEditor } from './formDocumentTesting.ts';
 
 const personVariable = (name: string) =>
   fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
-const nodeValue = (name: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'node',
-    variableId: personVariable(name),
-  });
+const nodeValue = (name: string) => attributeName('node', personVariable(name));
 
 const FIXTURE = loadFixtureStage('alter-form-1');
 const TYPE_FIELD = testId('field/contact-type');
@@ -81,7 +77,7 @@ const CONDITION_FORM = {
     'en-US': [
       fieldBlockMarkdown(TYPE_FIELD),
       '',
-      `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {${fieldBlockMarkdown(FLAGGED_FIELD)}} other {}}`,
+      `{${conditionName(CONDITION)}, select, true {${fieldBlockMarkdown(FLAGGED_FIELD)}} other {}}`,
     ].join('\n'),
   },
 };

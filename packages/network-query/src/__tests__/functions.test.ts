@@ -5,19 +5,17 @@ import {
   type FunctionUse,
   type Variable,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 
 import { resolveTextParts } from '../entityText.ts';
 import { functionSubject } from '../functions.ts';
 import { evaluateFunction } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
-import {
-  attributeName,
-  formattersIn,
-  functionName,
-  testId,
-  testVariableId,
-} from './textFixtures.ts';
+import { formattersIn, testId, testVariableId } from './textFixtures.ts';
 
 const FIRST_NAME = testVariableId('first name');
 const NAME = testVariableId('name');
@@ -163,7 +161,7 @@ describe('First letters and Initials', () => {
       valueOf(
         {
           function: 'firstLetters',
-          from: { value: attributeName(NICKNAME, 'node') },
+          from: { value: attributeName('node', NICKNAME) },
           count: { number: 2 },
         },
         sources,
@@ -244,12 +242,12 @@ describe('parameters that read a value', () => {
   const searchingFor: FunctionUse = {
     function: 'findAttribute',
     about: 'node',
-    search: { value: attributeName(EGO_TEXT, 'ego') },
+    search: { value: attributeName('ego', EGO_TEXT) },
   };
   const counting: FunctionUse = {
     function: 'firstLetters',
-    from: { value: attributeName(NAME, 'node') },
-    count: { value: attributeName(EGO_NUMBER, 'ego') },
+    from: { value: attributeName('node', NAME) },
+    count: { value: attributeName('ego', EGO_NUMBER) },
   };
 
   it('looks for the answer to a value as text, never as a regular expression', () => {
@@ -387,8 +385,8 @@ describe('calculations with numbers', () => {
     [A]: { name: 'a', type: 'number' },
     [B]: { name: 'b', type: 'scalar' },
   } as Record<string, Variable>;
-  const a = { value: attributeName(A, 'node') };
-  const b = { value: attributeName(B, 'node') };
+  const a = { value: attributeName('node', A) };
+  const b = { value: attributeName('node', B) };
   const given = (
     answers: Readonly<{ a?: unknown; b?: unknown }>,
     extra: Partial<LogicSources> = {},
@@ -495,7 +493,7 @@ describe('Today’s date and Years since', () => {
     );
   const age: FunctionUse = {
     function: 'yearsSince',
-    date: { value: attributeName(BORN, 'node') },
+    date: { value: attributeName('node', BORN) },
   };
 
   it('gives the date that the place supplies, which text writes in its language', () => {
@@ -559,7 +557,7 @@ describe('functionSubject', () => {
       [NUMBER]: { function: 'nodeNumber', about: 'node' },
       [COUNT]: { function: 'numberOfNodes', nodeType: 'person' },
       [NESTED]: sum(functionName(COUNT), functionName(NUMBER)),
-      [EDGE]: sum(attributeName(NAME_COUNT, 'edge'), functionName(COUNT)),
+      [EDGE]: sum(attributeName('edge', NAME_COUNT), functionName(COUNT)),
     } satisfies Record<string, FunctionUse>;
     expect(functionSubject(NUMBER, functions)).toBe('node');
     expect(functionSubject(NESTED, functions)).toBe('node');

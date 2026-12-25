@@ -13,6 +13,13 @@ import {
   type Variable,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import {
   attributesLabelMayShow,
@@ -22,9 +29,7 @@ import {
 import { createNetworkIndex } from '../networkIndex.ts';
 import { createValueCache } from '../valueCache.ts';
 import {
-  attributeName,
   formattersIn,
-  functionName,
   testId,
   testTypeId,
   testVariableId,
@@ -58,19 +63,10 @@ const VARIABLES = {
 } as Record<string, Variable>;
 
 const node = {
-  alias: attributeName(ALIAS, 'node'),
-  age: attributeName(AGE, 'node'),
-  closeness: attributeName(CLOSENESS, 'node'),
+  alias: attributeName('node', ALIAS),
+  age: attributeName('node', AGE),
+  closeness: attributeName('node', CLOSENESS),
 };
-
-const conditionName = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
-
-const dynamicName = (id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
-
-const interviewName = (id: string) =>
-  dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
 
 /** Network Canvas's wording of the starting Label, in English and French. */
 const STARTING_WORDING = {
@@ -424,7 +420,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     const COUNT = testId('function count');
     const definition = customType(
       {
-        en: `**{${dynamicName(SHORT)}}**{${dynamicName(LOOP)}} of {${interviewName(SIZE)}}`,
+        en: `**{${dynamicAttributeName('node', SHORT)}}**{${dynamicAttributeName('node', LOOP)}} of {${interviewDynamicAttributeName(SIZE)}}`,
       },
       {
         functions: {
@@ -443,7 +439,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
           [LOOP]: {
             name: 'loop',
             type: 'text',
-            value: { value: dynamicName(LOOP) },
+            value: { value: dynamicAttributeName('node', LOOP) },
           },
         },
       },
@@ -469,7 +465,9 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   it('works out a value of the interview once for all the Labels that share a cache', () => {
     const SIZE = testId('dynamic size');
     const COUNT = testId('function count');
-    const definition = customType({ en: `{${interviewName(SIZE)}}` });
+    const definition = customType({
+      en: `{${interviewDynamicAttributeName(SIZE)}}`,
+    });
     const codebook: ValuesCodebook = {
       ...codebookWith(definition),
       interview: {
@@ -548,7 +546,7 @@ describe('labelPlan', () => {
     expect(
       planOf(
         customType(
-          { en: 'Someone', fr: `{${dynamicName(SHORT)}}` },
+          { en: 'Someone', fr: `{${dynamicAttributeName('node', SHORT)}}` },
           {
             dynamicAttributes: {
               [SHORT]: {
@@ -580,7 +578,9 @@ describe('labelPlan', () => {
   it('counts the types that a dynamic attribute of the interview counts, and lists only the node type’s own conditions', () => {
     const LARGE = testId('condition large');
     const IS_LARGE = testId('dynamic is large');
-    const definition = customType({ en: `{${interviewName(IS_LARGE)}}` });
+    const definition = customType({
+      en: `{${interviewDynamicAttributeName(IS_LARGE)}}`,
+    });
     expect(
       planOf(definition, {
         interview: {
@@ -708,7 +708,7 @@ describe('attributesLabelMayShow', () => {
     expect(
       attributesLabelMayShow(
         customType(
-          { en: `{${dynamicName(SHORT)}}` },
+          { en: `{${dynamicAttributeName('node', SHORT)}}` },
           {
             dynamicAttributes: {
               [SHORT]: {

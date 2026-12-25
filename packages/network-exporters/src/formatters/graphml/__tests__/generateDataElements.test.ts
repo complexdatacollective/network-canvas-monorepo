@@ -8,6 +8,7 @@ import {
   type NodeDefinition,
 } from '@codaco/protocol-validation';
 import {
+  attributeName,
   nodeTypeFixture,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
@@ -171,8 +172,8 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       {},
       {
-        en: `Person {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
-        fr: `Personne {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        en: `Person {${attributeName('node', NICKNAME)}}`,
+        fr: `Personne {${attributeName('node', NICKNAME)}}`,
       },
     );
     expect(
@@ -220,7 +221,7 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       { variables: { [AGE]: { name: 'age', type: 'number' } } },
       {
-        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: AGE })}}`,
+        en: `{${attributeName('node', AGE)}}`,
       },
     );
     expect(
@@ -237,7 +238,7 @@ describe('GraphML node labels', () => {
 
   it("writes a researcher's Label, choosing its words by its conditional text", async () => {
     const HAS_NICKNAME = testObjectId('has-nickname-condition');
-    const nickname = `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`;
+    const nickname = `{${attributeName('node', NICKNAME)}}`;
     const hasNickname = dynamicValueNameFor({
       kind: 'condition',
       conditionId: HAS_NICKNAME,
@@ -276,7 +277,7 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       {},
       {
-        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        en: `{${attributeName('node', NICKNAME)}}`,
       },
     );
     expect(
@@ -366,7 +367,7 @@ describe('GraphML node labels', () => {
 
   it('labels a node only "Encrypted" when its Label shows an encrypted answer beside others', async () => {
     const attribute = (variableId: string) =>
-      `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId })}}`;
+      `{${attributeName('node', variableId)}}`;
     const codebook = personCodebook(
       { variables: personVariables(true) },
       { en: `${attribute(NAME)} ${attribute(NICKNAME)}` },

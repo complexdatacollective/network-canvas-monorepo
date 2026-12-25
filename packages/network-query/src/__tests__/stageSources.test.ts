@@ -1,24 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  dynamicValueNameFor,
   type Stage,
   type ValuesCodebook,
   type ValuesOwner,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 
 import { readDynamicValue } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import { stageLogicSources, stageNetworkReads } from '../stageSources.ts';
 import { createValueCache } from '../valueCache.ts';
-import {
-  attributeName,
-  functionName,
-  testId,
-  testTypeId,
-  testVariableId,
-} from './textFixtures.ts';
+import { testId, testTypeId, testVariableId } from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
 const REGARDING = testId('dynamic regarding');
@@ -55,7 +52,7 @@ describe('stageNetworkReads', () => {
           name: 'Position',
           type: 'number',
           value: {
-            value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+            value: functionName(COUNT),
           },
         },
       },
@@ -78,7 +75,7 @@ describe('stageNetworkReads', () => {
             name: 'Network size',
             type: 'number',
             value: {
-              value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+              value: functionName(COUNT),
             },
           },
         },
@@ -100,7 +97,7 @@ describe('stageNetworkReads', () => {
           name: 'Network size',
           type: 'number',
           value: {
-            value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+            value: functionName(COUNT),
           },
         },
       },
@@ -191,7 +188,7 @@ describe('stageLogicSources', () => {
         functions: {
           [YEARS]: {
             function: 'yearsSince',
-            date: { value: attributeName(BORN, 'ego') },
+            date: { value: attributeName('ego', BORN) },
           },
         },
         dynamicAttributes: {

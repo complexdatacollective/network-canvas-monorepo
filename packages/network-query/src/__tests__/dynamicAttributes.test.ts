@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   asEntityAttributeReference,
-  type AttributeDynamicValueRole,
   type CodebookDynamicAttribute,
   type Condition,
   type DynamicValueName,
@@ -12,6 +11,12 @@ import {
   type ValuesCodebook,
   type ValuesOwner,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import { buildConnectivityIndex } from '../connectivity.ts';
 import { resolveTextParts } from '../entityText.ts';
@@ -25,9 +30,7 @@ import { createNetworkIndex } from '../networkIndex.ts';
 import type { DynamicValueReading, LogicSources } from '../sources.ts';
 import { createValueCache } from '../valueCache.ts';
 import {
-  attributeName,
   formattersIn,
-  functionName,
   testId,
   testTypeId,
   testVariableId,
@@ -58,11 +61,6 @@ const RESULT = testId('dynamic result');
 const OTHER = testId('dynamic other');
 const HAS_NICKNAME = testId('condition has a nickname');
 const HAS_NAME = testId('condition has a name');
-
-const nodeDynamic = (id: string, role: AttributeDynamicValueRole = 'node') =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role, id });
-const interviewDynamic = (id: string) =>
-  dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
 
 const nodeRule = (attribute: string, operator: FilterOperator): Condition => ({
   about: 'node',
@@ -134,9 +132,9 @@ const valueIn = (
   );
 
 const named = (value: DynamicValueName) => ({ value });
-const nodeName = named(attributeName(NAME, 'node'));
-const nodeNickname = named(attributeName(NICKNAME, 'node'));
-const nodeAge = named(attributeName(AGE, 'node'));
+const nodeName = named(attributeName('node', NAME));
+const nodeNickname = named(attributeName('node', NICKNAME));
+const nodeAge = named(attributeName('node', AGE));
 
 describe('the value of a dynamic attribute', () => {
   it('is the answer that a Text, a Number or a Date names', () => {
@@ -151,7 +149,7 @@ describe('the value of a dynamic attribute', () => {
         {
           name: 'x',
           type: 'datetime',
-          value: named(attributeName(BORN, 'node')),
+          value: named(attributeName('node', BORN)),
         },
         { [BORN]: '1990-06' },
       ),
@@ -331,7 +329,10 @@ describe('what a dynamic attribute can read', () => {
         functions: {
           [TOTAL]: {
             function: 'add',
-            values: [named(interviewDynamic(NETWORK_SIZE)), nodeAge],
+            values: [
+              named(interviewDynamicAttributeName(NETWORK_SIZE)),
+              nodeAge,
+            ],
           },
         },
       },
@@ -390,10 +391,10 @@ describe('what a dynamic attribute can read', () => {
         ),
       );
     };
-    expect(read(attributeName(NAME, 'node'))).toBe('Second');
-    expect(read(attributeName(EGO_NAME, 'ego'))).toBeUndefined();
-    expect(read(attributeName(NAME, 'dyadSource'))).toBeUndefined();
-    expect(read(attributeName(NAME, 'dyadTarget'))).toBeUndefined();
+    expect(read(attributeName('node', NAME))).toBe('Second');
+    expect(read(attributeName('ego', EGO_NAME))).toBeUndefined();
+    expect(read(attributeName('dyadSource', NAME))).toBeUndefined();
+    expect(read(attributeName('dyadTarget', NAME))).toBeUndefined();
     expect(read(protocolName)).toBeUndefined();
     expect(
       read(dynamicValueNameFor({ kind: 'label', role: 'node' })),
@@ -565,7 +566,7 @@ describe('rules about dynamic attributes', () => {
           [YEARS]: {
             name: 'years',
             type: 'number',
-            value: named(attributeName(SINCE, 'edge')),
+            value: named(attributeName('edge', SINCE)),
           },
         },
       },
@@ -735,11 +736,13 @@ describe('dynamic attributes that read themselves', () => {
   it('are missing, directly, through another and through a function', () => {
     const text = (value: DynamicValueName) =>
       ({ name: 'x', type: 'text', value: { value } }) as const;
-    expect(missingIn({ [RESULT]: text(nodeDynamic(RESULT)) })).toBe(true);
+    expect(
+      missingIn({ [RESULT]: text(dynamicAttributeName('node', RESULT)) }),
+    ).toBe(true);
     expect(
       missingIn({
-        [RESULT]: text(nodeDynamic(OTHER)),
-        [OTHER]: text(nodeDynamic(RESULT)),
+        [RESULT]: text(dynamicAttributeName('node', OTHER)),
+        [OTHER]: text(dynamicAttributeName('node', RESULT)),
       }),
     ).toBe(true);
     const INITIALS = testId('function initials');
@@ -750,7 +753,7 @@ describe('dynamic attributes that read themselves', () => {
           functions: {
             [INITIALS]: {
               function: 'initials',
-              from: { value: nodeDynamic(RESULT) },
+              from: { value: dynamicAttributeName('node', RESULT) },
             },
           },
         },
@@ -794,7 +797,7 @@ describe('dynamic attributes that read themselves', () => {
               functions: {
                 [SHARED]: {
                   function: 'firstLetters',
-                  from: { value: nodeDynamic(RESULT) },
+                  from: { value: dynamicAttributeName('node', RESULT) },
                   count: { number: 1 },
                 },
               },
@@ -814,7 +817,7 @@ describe('working out a value once', () => {
       [RESULT]: {
         name: 'x',
         type: 'number',
-        value: named(interviewDynamic(SIZE)),
+        value: named(interviewDynamicAttributeName(SIZE)),
       },
       [OTHER]: { name: 'name', type: 'text', value: nodeName },
     },
@@ -859,9 +862,9 @@ describe('working out a value once', () => {
       {
         function: 'multiply',
         values: [
-          named(interviewDynamic(SIZE)),
-          named(interviewDynamic(SIZE)),
-          named(nodeDynamic(RESULT)),
+          named(interviewDynamicAttributeName(SIZE)),
+          named(interviewDynamicAttributeName(SIZE)),
+          named(dynamicAttributeName('node', RESULT)),
         ],
       },
       onScreen(codebook, {}, { network: { ...index, countOf } }),
@@ -912,7 +915,7 @@ describe('working out a value once', () => {
       [RESULT]: {
         name: 'x',
         type: 'text',
-        value: named(attributeName(SECRET, 'node')),
+        value: named(attributeName('node', SECRET)),
       },
     });
     const values = createValueCache();
@@ -933,7 +936,7 @@ describe('a dynamic attribute over an encrypted answer', () => {
     [RESULT]: {
       name: 'x',
       type: 'text',
-      value: named(attributeName(SECRET, 'node')),
+      value: named(attributeName('node', SECRET)),
     },
   });
   const path = { kind: 'dynamicAttribute', role: 'node', id: RESULT } as const;
@@ -948,7 +951,7 @@ describe('a dynamic attribute over an encrypted answer', () => {
     expect(conditionHolds(nodeRule(RESULT, 'EXISTS'), sources)).toBe(true);
     expect(
       resolveTextParts(
-        `{${nodeDynamic(RESULT)}}`,
+        `{${dynamicAttributeName('node', RESULT)}}`,
         'en',
         sources,
         formattersIn(),
@@ -961,7 +964,7 @@ describe('a dynamic attribute over an encrypted answer', () => {
       [RESULT]: {
         name: 'x',
         type: 'number',
-        value: named(attributeName(SECRET, 'node')),
+        value: named(attributeName('node', SECRET)),
       },
     });
     expect(
@@ -1025,7 +1028,7 @@ describe('a dynamic attribute in text and in logic', () => {
     resolveTextParts(message, locale, sources, formattersIn(locale));
 
   it('gives a Text the same value in two languages, as a value and not as wording', () => {
-    const name = nodeDynamic(RESULT);
+    const name = dynamicAttributeName('node', RESULT);
     const inEnglish = shownIn('en', `{${name}}`);
     expect(inEnglish).toEqual([{ name, text: 'Ad' }]);
     expect(shownIn('fr', `{${name}}`)).toEqual(inEnglish);
@@ -1040,7 +1043,7 @@ describe('a dynamic attribute in text and in logic', () => {
   });
 
   it('shows a Categorical by its option’s label, and chooses by its options', () => {
-    const name = nodeDynamic(SIZE);
+    const name = dynamicAttributeName('node', SIZE);
     expect(shownIn('en', `{${name}}`)).toEqual([{ name, text: 'Large' }]);
     expect(shownIn('fr', `{${name}}`)).toEqual([{ name, text: 'Grand' }]);
     expect(

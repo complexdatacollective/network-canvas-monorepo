@@ -11,7 +11,12 @@ import {
   type Label,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  conditionName,
+  formOf,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -44,10 +49,6 @@ const NAME = dynamicValueNameFor({
 });
 
 const conditionId = (label: string) => testId(`condition ${label}`);
-
-/** The name text gives the condition called `label`. */
-const conditionName = (label: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId: conditionId(label) });
 
 const place = (
   id: string,
@@ -170,7 +171,7 @@ const edgeRule = (id: string, options: Record<string, unknown>) => ({
  */
 const CONNECTED_LABEL = {
   label: {
-    en: `{${conditionName('near')}, select, true {📍 {${NAME}}} other {{${conditionName('linked')}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
+    en: `{${conditionName(conditionId('near'))}, select, true {📍 {${NAME}}} other {{${conditionName(conditionId('linked'))}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
   } satisfies Label,
   conditions: {
     [conditionId('linked')]: edgeRule('r1', {
@@ -257,7 +258,7 @@ describe('a label that shows a number that the interview counts', () => {
         name: 'roads',
         type: 'number',
         value: {
-          value: dynamicValueNameFor({ kind: 'function', id: NUMBER_OF_ROADS }),
+          value: functionName(NUMBER_OF_ROADS),
         },
       },
     },

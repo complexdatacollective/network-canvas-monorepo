@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import { EditedRowContext } from '../../../form/editedRow.ts';
@@ -13,6 +17,7 @@ import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { FormOfItsOwnContext } from '../../../localization/useDynamicValueSite.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import PromptsSection from '../../../sections/PromptsSection.tsx';
+import { attributeValue } from '../../../testing/dynamicAttributeProtocol.ts';
 import {
   fixtureProtocolSections,
   fixtureTypeId,
@@ -33,18 +38,11 @@ import {
 } from '../StoredAttributeEditor.tsx';
 
 const NICKNAME = testId('dynamic/nickname');
-const SHOWN = `Hello {${dynamicValueNameFor({
-  kind: 'dynamicAttribute',
-  role: 'ego',
-  id: NICKNAME,
-})}}`;
+const SHOWN = `Hello {${dynamicAttributeName('ego', NICKNAME)}}`;
 
 const CONDITION = testId('condition');
 /** Words that depend on a rule, which asks whether the attribute has an answer. */
-const BY_RULE = `{${dynamicValueNameFor({
-  kind: 'condition',
-  conditionId: CONDITION,
-})}, select, true {Hello} other {Goodbye}}`;
+const BY_RULE = `{${conditionName(CONDITION)}, select, true {Hello} other {Goodbye}}`;
 const conditions = {
   [CONDITION]: {
     rules: [
@@ -135,11 +133,7 @@ const openStage = async (options: RenderStageEditorOptions) => {
           name: 'nickname',
           type: 'text',
           value: {
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'ego',
-              variableId: fixtureVariableId('ego', 'ego_name'),
-            }),
+            value: attributeName('ego', fixtureVariableId('ego', 'ego_name')),
           },
         },
       },
@@ -400,13 +394,6 @@ describe('a value that reads an encrypted answer', () => {
     const KNOWN_AS = testId('dynamic/known as');
     const SECRET = testId('dynamic/secret');
     const owner = { entity: 'node', type: PERSON } as const;
-    const nodeValue = (variableId: string) => ({
-      value: dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'node',
-        variableId,
-      }),
-    });
     const quickAdd = fixtureVariableId(
       { entity: 'node', typeName: 'person' },
       'name',
@@ -479,7 +466,7 @@ describe('a value that reads an encrypted answer', () => {
             [KNOWN_AS]: {
               name: 'known as',
               type: 'text',
-              value: nodeValue(quickAdd),
+              value: attributeValue('node', quickAdd),
             },
           },
         },

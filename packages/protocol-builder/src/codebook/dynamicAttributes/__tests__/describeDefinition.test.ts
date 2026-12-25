@@ -4,12 +4,19 @@ import {
   type Codebook,
   type CodebookDynamicAttribute,
   type Condition,
-  dynamicValueNameFor,
   FUNCTION_KINDS,
   type FunctionUse,
 } from '@codaco/protocol-validation';
+import {
+  dynamicAttributeName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import type { CodebookSubject } from '../../../protocol-context.ts';
+import {
+  attributeValue,
+  functionValue,
+} from '../../../testing/dynamicAttributeProtocol.ts';
 import { enIntl } from '../../../testing/i18n.ts';
 import {
   testId,
@@ -34,13 +41,6 @@ const FUNCTION = testId('function');
 const INNER = testId('inner');
 const CONDITION = testId('condition');
 const OTHER_CONDITION = testId('other-condition');
-
-const nodeAttribute = (variableId: string) => ({
-  value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
-});
-const functionValue = (id: string) => ({
-  value: dynamicValueNameFor({ kind: 'function', id }),
-});
 
 const PERSON_OWNER = { entity: 'node', type: PERSON } as const;
 
@@ -73,7 +73,7 @@ const codebook = ({
         [DOUBLE]: {
           name: 'double age',
           type: 'number',
-          value: nodeAttribute(AGE),
+          value: attributeValue('node', AGE),
         },
       },
       functions,
@@ -151,14 +151,14 @@ const FUNCTION_SUMMARIES: Record<
   add: [
     ofFunction({
       function: 'add',
-      values: [nodeAttribute(AGE), { number: 1 }],
+      values: [attributeValue('node', AGE), { number: 1 }],
     }),
     'the sum of age and 1',
   ],
   subtract: [
     ofFunction({
       function: 'subtract',
-      from: nodeAttribute(AGE),
+      from: attributeValue('node', AGE),
       subtract: { number: 0.5 },
     }),
     'age minus 0.5',
@@ -166,14 +166,14 @@ const FUNCTION_SUMMARIES: Record<
   multiply: [
     ofFunction({
       function: 'multiply',
-      values: [nodeAttribute(AGE), { number: 2 }, { number: 3 }],
+      values: [attributeValue('node', AGE), { number: 2 }, { number: 3 }],
     }),
     'the product of age, 2, and 3',
   ],
   divide: [
     ofFunction({
       function: 'divide',
-      dividend: nodeAttribute(AGE),
+      dividend: attributeValue('node', AGE),
       divisor: { number: 2 },
     }),
     'age divided by 2',
@@ -181,12 +181,12 @@ const FUNCTION_SUMMARIES: Record<
   average: [
     ofFunction({
       function: 'average',
-      values: [nodeAttribute(AGE), { number: 2 }],
+      values: [attributeValue('node', AGE), { number: 2 }],
     }),
     'the average of age and 2',
   ],
   yearsSince: [
-    ofFunction({ function: 'yearsSince', date: nodeAttribute(BORN) }),
+    ofFunction({ function: 'yearsSince', date: attributeValue('node', BORN) }),
     'the number of whole years since born',
   ],
   today: [
@@ -205,7 +205,7 @@ const FUNCTION_SUMMARIES: Record<
     ofFunction(
       {
         function: 'firstLetters',
-        from: nodeAttribute(NICKNAME),
+        from: attributeValue('node', NICKNAME),
         count: { number: 2 },
       },
       'text',
@@ -213,7 +213,10 @@ const FUNCTION_SUMMARIES: Record<
     'the first 2 letters of nickname',
   ],
   initials: [
-    ofFunction({ function: 'initials', from: nodeAttribute(NICKNAME) }, 'text'),
+    ofFunction(
+      { function: 'initials', from: attributeValue('node', NICKNAME) },
+      'text',
+    ),
     'the initials of nickname',
   ],
   findAttribute: [
@@ -233,7 +236,11 @@ describe('the summary of a dynamic attribute', () => {
 
   it('describes a value of each type', () => {
     expect(
-      summary({ name: 'x', type: 'text', value: nodeAttribute(NICKNAME) }),
+      summary({
+        name: 'x',
+        type: 'text',
+        value: attributeValue('node', NICKNAME),
+      }),
     ).toBe('nickname');
     expect(summary({ name: 'x', type: 'number', value: { number: 1.5 } })).toBe(
       '1.5',
@@ -276,17 +283,10 @@ describe('the summary of a dynamic attribute', () => {
         function: 'add',
         values: [
           {
-            value: dynamicValueNameFor({
-              kind: 'dynamicAttribute',
-              role: 'node',
-              id: DOUBLE,
-            }),
+            value: dynamicAttributeName('node', DOUBLE),
           },
           {
-            value: dynamicValueNameFor({
-              kind: 'interviewDynamicAttribute',
-              id: SIZE,
-            }),
+            value: interviewDynamicAttributeName(SIZE),
           },
         ],
       }),
@@ -295,11 +295,11 @@ describe('the summary of a dynamic attribute', () => {
 
   const SUM: FunctionUse = {
     function: 'add',
-    values: [nodeAttribute(AGE), { number: 1 }],
+    values: [attributeValue('node', AGE), { number: 1 }],
   };
   const DIFFERENCE: FunctionUse = {
     function: 'subtract',
-    from: nodeAttribute(AGE),
+    from: attributeValue('node', AGE),
     subtract: { number: 1 },
   };
 
@@ -317,7 +317,7 @@ describe('the summary of a dynamic attribute', () => {
       'age divided by the sum of age and 1',
       {
         function: 'divide',
-        dividend: nodeAttribute(AGE),
+        dividend: attributeValue('node', AGE),
         divisor: functionValue(INNER),
       },
       SUM,
@@ -446,7 +446,12 @@ describe('the summary of a dynamic attribute', () => {
             },
           ],
         },
-        { [FUNCTION]: { function: 'yearsSince', date: nodeAttribute(BORN) } },
+        {
+          [FUNCTION]: {
+            function: 'yearsSince',
+            date: attributeValue('node', BORN),
+          },
+        },
       ),
     ).toBe(
       'True when network size is less than 4 and the number of whole years since born is at least 18',
@@ -488,7 +493,7 @@ describe('the summary of a dynamic attribute', () => {
       summary({
         name: 'x',
         type: 'text',
-        value: nodeAttribute(testId('gone')),
+        value: attributeValue('node', testId('gone')),
       }),
     ).toBeUndefined();
     expect(
@@ -524,7 +529,7 @@ describe('the sentence of the editor', () => {
             },
             [INNER]: {
               function: 'add',
-              values: [nodeAttribute(AGE), { number: 1 }],
+              values: [attributeValue('node', AGE), { number: 1 }],
             },
           },
         },

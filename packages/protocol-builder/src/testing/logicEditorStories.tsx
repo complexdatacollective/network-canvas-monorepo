@@ -9,7 +9,11 @@ import {
   type DynamicValueSiteContext,
   optionCaseKey,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  conditionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import { DynamicMessageEditor } from '../fields/dynamicText/DynamicMessageEditor.tsx';
 import {
@@ -59,11 +63,7 @@ const NODE_DYNAMIC_ATTRIBUTES = {
     name: 'age next year',
     type: 'number',
     value: {
-      value: dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'node',
-        variableId: AGE,
-      }),
+      value: attributeName('node', AGE),
     },
   },
 } as const;
@@ -86,9 +86,6 @@ const CODEBOOK: Codebook = {
   },
   ego: { variables: EGO_VARIABLES },
 };
-
-export const valueOf = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
 
 const ADULT = testId('conditional-text/condition/adult');
 export const COUNT = testId('conditional-text/function/people');
@@ -115,11 +112,11 @@ const DEFINITIONS: TextDefinitions = {
 
 /** Words that change with whether the person is an adult. */
 export const byAge = (adult: string, otherwise: string) =>
-  `{${dynamicValueNameFor({ kind: 'condition', conditionId: ADULT })}, select, true {${adult}} other {${otherwise}}}`;
+  `{${conditionName(ADULT)}, select, true {${adult}} other {${otherwise}}}`;
 
 /** Words that change with the answer to one question. */
 export const pronounCases = (man: string, woman: string, other: string) =>
-  `{${valueOf(GENDER)}, select, missing {${other}} ${optionCaseKey(MAN)} {${man}} ${optionCaseKey(WOMAN)} {${woman}} other {${other}}}`;
+  `{${attributeName('node', GENDER)}, select, missing {${other}} ${optionCaseKey(MAN)} {${man}} ${optionCaseKey(WOMAN)} {${woman}} other {${other}}}`;
 
 /** Enough paragraphs for the page to scroll. */
 export const FILLER = Array.from(

@@ -5,6 +5,13 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../__tests__/testIds.ts';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '../../../testing/fixtures.ts';
 import type { StructuralCodebook } from '../codebook/codebook.ts';
 import type { DefinitionOwner } from '../codebook/owners.ts';
 import { type ConditionRule, ConditionRuleSchema } from '../conditions.ts';
@@ -56,19 +63,12 @@ const functionOf = (owner: DefinitionOwner, label: string): DefinitionRef => ({
   id: testId(label),
 });
 
-const answer = (role: 'node' | 'edge' | 'ego', variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role, variableId });
 const own = (role: 'node' | 'edge' | 'ego', label: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role, id: testId(label) });
+  dynamicAttributeName(role, testId(label));
 const ofInterview = (label: string) =>
-  dynamicValueNameFor({
-    kind: 'interviewDynamicAttribute',
-    id: testId(label),
-  });
-const result = (label: string) =>
-  dynamicValueNameFor({ kind: 'function', id: testId(label) });
-const condition = (label: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId: testId(label) });
+  interviewDynamicAttributeName(testId(label));
+const result = (label: string) => functionName(testId(label));
+const condition = (label: string) => conditionName(testId(label));
 
 const number = (name: string, value: string): CodebookDynamicAttribute => ({
   name,
@@ -171,13 +171,13 @@ describe('valueNamesIn', () => {
           {
             conditionId: testId('a'),
             when: 'met',
-            value: { value: answer('node', AGE) },
+            value: { value: attributeName('node', AGE) },
           },
           { conditionId: testId('b'), when: 'notMet', value: { number: 0 } },
           {
             conditionId: testId('a'),
             when: 'notMet',
-            value: { value: answer('node', AGE) },
+            value: { value: attributeName('node', AGE) },
           },
         ],
         otherwise: { value: ofInterview('size') },
@@ -185,7 +185,7 @@ describe('valueNamesIn', () => {
     };
     expect(valueNamesIn(definition)).toEqual([
       condition('a'),
-      answer('node', AGE),
+      attributeName('node', AGE),
       condition('b'),
       ofInterview('size'),
     ]);
@@ -214,10 +214,10 @@ describe('valueNamesIn', () => {
     ).toEqual([condition('a')]);
     expect(
       valueNamesIn({
-        en: `{${condition('a')}, select, true {{${answer('node', NAME)}}} other {x}}`,
+        en: `{${condition('a')}, select, true {{${attributeName('node', NAME)}}} other {x}}`,
         fr: `{${result('f')}}`,
       }),
-    ).toEqual([condition('a'), answer('node', NAME), result('f')]);
+    ).toEqual([condition('a'), attributeName('node', NAME), result('f')]);
   });
 });
 
@@ -306,7 +306,7 @@ describe('definitionReads', () => {
       },
       participant: {
         dynamicAttributes: attributes({
-          years: number('Years', answer('ego', EGO_AGE)),
+          years: number('Years', attributeName('ego', EGO_AGE)),
         }),
       },
       interview: {
@@ -344,7 +344,7 @@ describe('definitionReads', () => {
     const functions: Functions = {
       [testId('years')]: {
         function: 'yearsSince',
-        date: { value: answer('node', BORN) },
+        date: { value: attributeName('node', BORN) },
       },
       [testId('fixed-years')]: {
         function: 'yearsSince',
@@ -368,7 +368,7 @@ describe('definitionReads', () => {
         values: [
           { number: 1 },
           { value: result('years') },
-          { value: answer('node', AGE) },
+          { value: attributeName('node', AGE) },
         ],
       },
     };
@@ -433,11 +433,11 @@ describe('definitionReads', () => {
   });
 
   it('reads nothing by a name of an entity that is not its owner', () => {
-    const foreign = [answer('ego', EGO_AGE), own('ego', 'years')];
+    const foreign = [attributeName('ego', EGO_AGE), own('ego', 'years')];
     const codebook = codebookWith({
       person: {
         dynamicAttributes: attributes({
-          attribute: number('Attribute', answer('ego', EGO_AGE)),
+          attribute: number('Attribute', attributeName('ego', EGO_AGE)),
           dynamic: number('Dynamic', own('ego', 'years')),
         }),
         label: { en: foreign.map((name) => `{${name}}`).join(' ') },
@@ -455,7 +455,9 @@ describe('definitionReads', () => {
   it('reads a Label, and nothing for a definition that does not exist', () => {
     const codebook = codebookWith({
       person: {
-        label: { en: `{${answer('node', NAME)}} {${own('node', 'size')}}` },
+        label: {
+          en: `{${attributeName('node', NAME)}} {${own('node', 'size')}}`,
+        },
       },
     });
     expect(what(definitionReads(codebook, labelRef(PERSON)))).toEqual([
@@ -497,7 +499,7 @@ describe('readsReachedFrom', () => {
       functions: {
         [testId('sum')]: {
           function: 'add',
-          values: [{ value: answer('node', SECRET) }, { number: 1 }],
+          values: [{ value: attributeName('node', SECRET) }, { number: 1 }],
         },
       },
     },
@@ -576,12 +578,12 @@ describe('dynamicAttributesReading', () => {
         dynamicAttributes: attributes({
           years: number('Years', result('years')),
           older: boolean('Older', 'older'),
-          age: number('Age twice', answer('node', AGE)),
+          age: number('Age twice', attributeName('node', AGE)),
         }),
         functions: {
           [testId('years')]: {
             function: 'yearsSince',
-            date: { value: answer('node', BORN) },
+            date: { value: attributeName('node', BORN) },
           },
         },
         conditions: {
