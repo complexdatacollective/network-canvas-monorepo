@@ -637,9 +637,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                       focus === undefined ? {} : { focus },
                     )
                   }
-                  onAddAttribute={() => {
-                    if (subject.entity !== 'interview') addVariable(subject);
-                  }}
+                  onAddAttribute={addVariable}
                   onEditDynamicAttribute={(id) =>
                     editDynamicAttribute(subject, id)
                   }
@@ -650,16 +648,14 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                       focusAfterDeletion,
                     )
                   }
-                  onDeleteAttribute={(attribute) => {
-                    // The interview has no attributes of this kind.
-                    if (subject.entity === 'interview') return;
+                  onDeleteAttribute={(owner, attribute) =>
                     deleteAttribute(
-                      subject,
+                      owner,
                       attribute,
                       focusAfterDeletion,
                       closeAttribute,
-                    );
-                  }}
+                    )
+                  }
                   onDeleteType={() => {
                     if (subject.type !== undefined) {
                       deleteType(subject, section.name, focusPage);

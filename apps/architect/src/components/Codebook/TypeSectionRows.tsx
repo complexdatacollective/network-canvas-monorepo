@@ -14,6 +14,7 @@ import { useAppSelector } from '~/ducks/hooks';
 import { getCodebook } from '~/selectors/protocol';
 
 import { AttributeRow, DynamicAttributeRow, LabelRow } from './AttributeRows';
+import type { EntityRef } from './codebookLinks';
 import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
@@ -188,11 +189,14 @@ type TypeSectionRowsProps = SectionRowsProps &
     onAttributeSaved: () => void;
     editorRef: Ref<CodebookVariableInlineEditorHandle>;
     onEditType: (focus?: string) => void;
-    onAddAttribute: () => void;
+    onAddAttribute: (subject: EntityRef) => void;
     /** Opens a dynamic attribute, or a new one where no id is given. */
     onEditDynamicAttribute: (id?: string) => void;
     onDeleteDynamicAttribute: (attribute: DynamicAttributeRowData) => void;
-    onDeleteAttribute: (attribute: AttributeRowData) => void;
+    onDeleteAttribute: (
+      subject: EntityRef,
+      attribute: AttributeRowData,
+    ) => void;
     onDeleteType: () => void;
   }>;
 
@@ -295,7 +299,9 @@ const TypeSectionRows = ({
               icon={<Plus aria-hidden />}
               disabled={readOnly}
               onClick={
-                isInterview ? () => onEditDynamicAttribute() : onAddAttribute
+                subject.entity === 'interview'
+                  ? () => onEditDynamicAttribute()
+                  : () => onAddAttribute(subject)
               }
             >
               {intl.formatMessage(
@@ -365,7 +371,7 @@ const TypeSectionRows = ({
                 onClose={onCloseAttribute}
                 onEditedChange={onAttributeEditedChange}
                 onSaved={onAttributeSaved}
-                onDelete={() => onDeleteAttribute(attribute)}
+                onDelete={() => onDeleteAttribute(subject, attribute)}
                 readOnly={readOnly}
                 highlighted={
                   highlighted === rowControlId(section.key, attribute.id)
