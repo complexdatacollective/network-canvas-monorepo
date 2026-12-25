@@ -34,7 +34,7 @@ export type SectionReference = {
 };
 
 /** The owner of a codebook variable. The interview owns none. */
-export type CodebookSubject =
+export type AttributeSubject =
   | { entity: 'node'; type: string }
   | { entity: 'edge'; type: string }
   | { entity: 'ego' };
@@ -113,7 +113,7 @@ export function sectionReferenceAt(
   return { sectionId: sectionId({ kind: 'settings' }), path };
 }
 
-function sameSubject(a: CodebookSubject, b: CodebookSubject): boolean {
+function sameSubject(a: AttributeSubject, b: AttributeSubject): boolean {
   if (a.entity !== b.entity) return false;
   return a.entity === 'ego' || b.entity === 'ego' || a.type === b.type;
 }
@@ -126,7 +126,7 @@ function sameSubject(a: CodebookSubject, b: CodebookSubject): boolean {
  */
 export function variableReferences(
   { protocol, stageIds }: AssembledProtocol,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): SectionReference[] {
   return collectEntityAttributeReferences(protocol)
