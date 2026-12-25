@@ -144,7 +144,7 @@ const askingInAlterForm = (text: string) =>
   });
 
 const NOTHING =
-  'it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition or an interview attribute';
+  'it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute';
 
 describe('dynamic values in stage text', () => {
   it('accepts the complete protocol, which shows no values', () => {
@@ -241,7 +241,7 @@ describe('dynamic values in stage text', () => {
     ]);
   });
 
-  it('refuses text that is blank in every version', () => {
+  it('refuses text that is blank in every case', () => {
     const protocol = editing('information', (stage) => {
       stage.content = { en: `{${EGO_NAME}, select, missing {} other {}}` };
     });
@@ -249,7 +249,7 @@ describe('dynamic values in stage text', () => {
     expect(issuesOf(protocol)).toEqual([
       expect.objectContaining({
         path: `stages.${index}.content.en`,
-        message: expect.stringContaining('blank in every version'),
+        message: expect.stringContaining('blank in every case'),
       }),
     ]);
   });
@@ -264,7 +264,7 @@ describe('dynamic values in stage text', () => {
     expect(issuesOf(protocol)).toEqual([
       expect.objectContaining({
         path: `stages.${index}.content.en`,
-        message: expect.stringContaining('blank in every version'),
+        message: expect.stringContaining('blank in every case'),
       }),
     ]);
   });
@@ -318,7 +318,7 @@ describe('dynamic values in stage text', () => {
         ).toEqual([
           expect.objectContaining({
             message:
-              'This wording chooses between versions by the "Category" attribute of the node this stage is about, but one of its versions is for an option that no longer exists.',
+              'This wording chooses between cases by the "Category" attribute of the node this stage is about, but one of its cases is for an option that no longer exists.',
           }),
         ]);
       }
@@ -334,7 +334,7 @@ describe('dynamic values in stage text', () => {
       ).toEqual([
         expect.objectContaining({
           message:
-            'This wording chooses between versions by each answer of the "Nickname" attribute of the node this stage is about, but only a categorical, ordinal or Boolean attribute can have a different version for each answer.',
+            'This wording chooses between cases by each answer of the "Nickname" attribute of the node this stage is about, but only a categorical, ordinal or Boolean attribute can have a different case for each answer.',
         }),
       ]);
     });
@@ -345,7 +345,7 @@ describe('dynamic values in stage text', () => {
       const everyOption = `{${CATEGORY}, select, missing {} ${FRIEND} {} ${FAMILY} {} other {${FIELD}}}`;
       expect(issuesOf(askingInAlterForm(everyOption))).toEqual([
         expect.objectContaining({
-          message: expect.stringContaining('blank in every version'),
+          message: expect.stringContaining('blank in every case'),
         }),
       ]);
       // With a version for only some, the others read "other".
@@ -360,7 +360,7 @@ describe('dynamic values in stage text', () => {
       (protocol.codebook.node as Record<string, { variables: Variables }>)[
         testTypeId('person')
       ]!.variables;
-    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give the wording a different version for each answer.`;
+    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give the wording a different case for each answer.`;
 
     it('shows a yes/no attribute with a label for each answer', () => {
       expect(issuesOf(askingInAlterForm(guarded(FLAG)))).toEqual([]);
@@ -374,7 +374,7 @@ describe('dynamic values in stage text', () => {
       expect(issuesOf(protocol)).toEqual([
         expect.objectContaining({
           path: `stages.${index}.form.content.en`,
-          message: expect.stringContaining('blank in every version'),
+          message: expect.stringContaining('blank in every case'),
         }),
       ]);
       // With a version for only one answer, the other answer reads `other`.
@@ -397,7 +397,7 @@ describe('dynamic values in stage text', () => {
       ).toEqual([
         expect.objectContaining({
           message:
-            'This wording chooses between versions by the "Flag" attribute of the node this stage is about, but one of its versions is neither for yes nor for no.',
+            'This wording chooses between cases by the "Flag" attribute of the node this stage is about, but one of its cases is neither for yes nor for no.',
         }),
       ]);
     });
@@ -800,7 +800,7 @@ describe('dynamic values in stage text', () => {
         expect(issuesOf(protocol)).toEqual([
           expect.objectContaining({
             message:
-              'This wording chooses between versions by each value of the label of the node this stage is about, but only a categorical, ordinal or Boolean attribute can have a different version for each answer.',
+              'This wording chooses between cases by each value of the label of the node this stage is about, but only a categorical, ordinal or Boolean attribute can have a different case for each answer.',
           }),
         ]);
       });
@@ -1292,7 +1292,7 @@ describe('what a node type’s label can show', () => {
       statusOf({ kind: 'dynamicAttribute', role: 'dyadSource', id: PRONOUN })
         .status,
     ).toBe('unavailable');
-    // It chooses between versions by its own options only.
+    // It chooses between cases by its own options only.
     const choosing = (caseKey: string) =>
       statusOf(
         { kind: 'dynamicAttribute', role: 'node', id: PRONOUN },
@@ -1476,7 +1476,8 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
         cases: ['true', 'false'],
         exhaustive: true,
         optional: false,
-        unshowable: expect.stringContaining('has no labels'),
+        unshowable:
+          'It is a Boolean dynamic attribute, which has no labels for its values. Give the wording a case for when it is true and a case for when it is not.',
       },
     });
     // Where there may be no node, there may be no value.

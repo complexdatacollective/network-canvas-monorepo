@@ -68,8 +68,8 @@ const egoRule = (id: string) => ({
 
 /**
  * The complete protocol, given its ids, with an Information stage whose
- * text chooses between versions by each of `conditionIds`, and an alter form
- * question whose conditional text chooses between versions by the first option
+ * text chooses between cases by each of `conditionIds`, and an alter form
+ * question whose conditional text chooses between cases by the first option
  * of an attribute.
  */
 const protocolWith = (conditionIds: readonly string[]) => {

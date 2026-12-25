@@ -59,7 +59,7 @@ describe('shownBlocks', () => {
     ]);
   });
 
-  it('gives markdown in another version of a conditional section another key', () => {
+  it('gives markdown in another case of a conditional section another key', () => {
     expect(shown([])).toEqual([
       { key: '0', text: 'Intro' },
       { key: '1.1.0', text: 'Outer not met' },

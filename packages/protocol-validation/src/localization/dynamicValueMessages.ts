@@ -16,18 +16,19 @@ import { markdownTree } from './markdownTree.ts';
  * `schemas/9/dynamic-values.ts`), as the message checker sees it:
  * - `description`, how the problems that concern it name it;
  * - `cases`, the keys a select on the value may name besides `missing` and
- *   `other` (the option or yes/no cases the text gives a version for);
- * - `numeric`, whether a plural may choose a version by it;
+ *   `other` (the answers to a categorical, ordinal or Boolean attribute that
+ *   the text has a case for);
+ * - `numeric`, whether a plural may choose a case by it;
  * - `optional`, whether it can be missing where the text is shown. A value
  *   that is missing shows nothing;
  * - `unshowable`, why the text cannot show the value itself, though it may
- *   still choose versions by it (a yes/no attribute with no labels for its
+ *   still choose a case by it (a Boolean attribute with no labels for its
  *   answers), or undefined when it can.
  */
 export type DynamicValueArgument = Readonly<{
   /**
    * The value as a researcher knows it, for the problems that concern it:
-   * `the "Age" attribute of the participant`, `the protocol’s name`,
+   * `the "Age" attribute of the ego`, `the protocol’s name`,
    * `conditional text`.
    * Never the name the message uses for it.
    */
@@ -37,7 +38,8 @@ export type DynamicValueArgument = Readonly<{
   optional: boolean;
   /**
    * Every value present chooses one of `cases`, as when they cover each
-   * answer of a yes/no or option attribute, so its `other` is never read.
+   * answer to a Boolean, categorical or ordinal attribute, so its `other` is
+   * never read.
    */
   exhaustive?: boolean;
   /**
@@ -330,7 +332,7 @@ const hasChoice = (elements: readonly MessageFormatElement[]): boolean =>
   );
 
 const BLANK_PROBLEM =
-  'This wording cannot be blank in every version: at least one of its versions must show some words or a value.';
+  'This wording cannot be blank in every case: at least one of its cases must show some words or a value.';
 
 const MARKER_PROBLEM =
   'This wording cannot contain the private-use character U+E000, because it is used to mark where values go during the interview.';
@@ -476,7 +478,7 @@ const findElementsProblem = (
             key !== MISSING_CASE &&
             !value.cases.includes(key)
           ) {
-            return `This wording has a version that ${value.description} can never choose.`;
+            return `This wording has a case that ${value.description} can never choose.`;
           }
           const problem = findElementsProblem(option.value, argumentOf);
           if (problem !== undefined) return problem;
@@ -488,10 +490,10 @@ const findElementsProblem = (
         const value = argumentOf(name);
         if (typeof value === 'string') return value;
         if (!value.numeric || element.pluralType !== 'cardinal') {
-          return `${atSentenceStart(value.description)} is not a number, so it cannot choose a version of the wording by number.`;
+          return `${atSentenceStart(value.description)} is not a number, so it cannot choose a case of the wording by number.`;
         }
         if (element.offset !== 0) {
-          return `The singular and plural versions for ${value.description} cannot use an offset.`;
+          return `The singular and plural cases for ${value.description} cannot use an offset.`;
         }
         for (const [key, option] of Object.entries(element.options)) {
           if (!PLURAL_CATEGORIES.has(key)) {
@@ -587,7 +589,7 @@ export const dynamicValueNamesIn = (message: string): readonly string[] => {
 };
 
 /**
- * Whether `message` shows a value or chooses between versions by one: it is
+ * Whether `message` shows a value or chooses between cases by one: it is
  * valid message syntax and contains anything other than literal text (an
  * argument, of any format, a select or a plural). Such a message cannot be
  * edited as plain words, which would write its braces back as literal text.

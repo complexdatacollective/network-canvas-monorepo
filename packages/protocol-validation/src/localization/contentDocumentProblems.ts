@@ -24,9 +24,9 @@ export const CONTENT_DOCUMENT_PROBLEMS: Readonly<
   Record<Exclude<ContentDocumentProblemKind, 'unreadable'>, string>
 > & { fieldNotAllowedHere: string } = {
   inlineChoice:
-    'This wording contains conditional text that Network Canvas cannot read. Conditional text chooses its version by conditions, by each answer of an attribute, or by whether a number is singular or plural, and none of its versions can contain a line break.',
+    'This wording contains conditional text that Network Canvas cannot read. Conditional text chooses its case by rules, by each answer to an attribute, or by whether a number is singular or plural, and none of its cases can contain a line break.',
   unrecognisedLogic:
-    'This wording chooses between versions in a way that is not a conditional section. A conditional section chooses its version by conditions, by each answer of an attribute, or by whether a number is singular or plural.',
+    'This wording chooses between cases in a way that is not a conditional section. A conditional section chooses its case by rules, by each answer to an attribute, or by whether a number is singular or plural.',
   fieldNotOwnParagraph:
     'A field in this form is not a paragraph of its own. Put the field on its own, outside any heading, link or quotation, with a blank line before and after it.',
   fieldInList:

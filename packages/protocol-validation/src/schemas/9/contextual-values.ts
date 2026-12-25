@@ -357,7 +357,7 @@ export const contextualBinding = <const B extends ContextualBinding>(
 };
 
 const UNSHOWABLE =
-  'It chooses which version of the wording is shown. Give the wording a version for each case.';
+  'It chooses which case of the wording is shown. Give the wording a case for each of its values.';
 
 /**
  * How the message checker reads a bound name, given the case keys that the

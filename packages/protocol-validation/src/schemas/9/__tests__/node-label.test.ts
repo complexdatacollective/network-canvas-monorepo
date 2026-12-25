@@ -189,13 +189,13 @@ describe('a node type’s label', () => {
       expect.objectContaining({
         path: `${LABEL_PATH}.en`,
         message:
-          'Conditional text cannot be shown as words. It chooses which version of the wording is shown. Give the wording a version for when its rules are met and a version for when they are not.',
+          'Conditional text cannot be shown as words. It chooses which case of the wording is shown. Give the wording a case for when its rules are met and a case for when they are not.',
       }),
     ]);
   });
 });
 
-describe('a protocol whose text chooses between versions by conditions', () => {
+describe('a protocol whose text chooses between cases by rules', () => {
   type Draft = ReturnType<typeof completeProtocol>;
   const isPlainText = (variable: unknown) =>
     typeof variable === 'object' &&

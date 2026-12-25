@@ -330,7 +330,7 @@ describe('conditional sections in the document of a form', () => {
   const ifNamed = (met: string, otherwise: string) =>
     `{${dynamicValueNameFor({ kind: 'condition', conditionId: NAMED })}, select, true {${met}} other {${otherwise}}}`;
 
-  it('refuses a conditional section that depends on a field in another version of a conditional section around it', () => {
+  it('refuses a conditional section that depends on a field in another case of a conditional section around it', () => {
     expect(
       problemsOf(
         protocolWith(

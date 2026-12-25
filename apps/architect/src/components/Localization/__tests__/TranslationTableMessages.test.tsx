@@ -130,7 +130,7 @@ describe('TranslationTable: built-in wording', () => {
       name: 'Insert an attribute',
     });
     expect(within(menu).getByText('Contextual attributes')).toBeVisible();
-    // A Boolean contextual attribute chooses between versions, through
+    // A Boolean contextual attribute chooses between cases, through
     // Logic: it is listed, but cannot be shown.
     expect(
       within(menu).getByRole('option', {

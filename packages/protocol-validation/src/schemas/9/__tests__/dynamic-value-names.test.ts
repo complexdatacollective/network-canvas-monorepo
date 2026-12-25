@@ -368,7 +368,7 @@ describe('a select on several options of one answer', () => {
       }),
     };
     expect(findSiteMessageProblem(message, ordinal, 'en')).toContain(
-      'blank in every version',
+      'blank in every case',
     );
   });
 });

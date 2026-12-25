@@ -33,7 +33,7 @@ export const FORM_DOCUMENT_PROBLEMS = {
   logicReadsOwnField:
     'A conditional section cannot depend on a field inside it, because the field is shown only when the conditional section shows it.',
   logicReadsOtherVersionField:
-    'A conditional section cannot depend on a field in another version of a conditional section that contains it, because that field is not shown when this conditional section is shown.',
+    'A conditional section cannot depend on a field in another case of a conditional section that contains it, because that field is not shown when this conditional section is shown.',
 } as const;
 
 /** Whose attributes a form's fields write: the participant, a node or an edge. */
@@ -116,7 +116,7 @@ const conditionalSectionsWithOtherVersions = (
  * - each document places at least one field, in any of its versions;
  * - every field it places is one of the form's `fields`, and is placed once;
  * - no conditional section chooses by the answer to a field inside it, or to a field
- *   in another version of a conditional section that contains it;
+ *   in another case of a conditional section that contains it;
  * and, across languages, every one of the form's `fields` is placed by at
  * least one language's document.
  *

@@ -402,7 +402,7 @@ export const dynamicValueUnshowableReason = (
     variable.name === undefined
       ? 'the Boolean attribute'
       : `"${variable.name}"`;
-  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different version for each answer.`;
+  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different case for each answer.`;
 };
 
 /**
@@ -763,7 +763,7 @@ const describeValue = (
 };
 
 const ANSWERS_ARE_NOT_CASES =
-  'only a categorical, ordinal or Boolean attribute can have a different version for each answer';
+  'only a categorical, ordinal or Boolean attribute can have a different case for each answer';
 
 /**
  * Why rules about `about` cannot choose a version where the wording does not
@@ -779,14 +779,14 @@ const rulesAboutProblem = (
 
 /**
  * How a researcher knows the case a wrong key stands for, as the end of
- * "chooses between versions by …, but one of its versions is …".
+ * "chooses between cases by …, but one of its cases is …".
  */
 const wrongCaseProblem = (
   description: string,
   wrong: string,
 ): Readonly<{ status: 'unknown'; problem: string }> => ({
   status: 'unknown',
-  problem: `chooses between versions by ${description}, but one of its versions is ${wrong}`,
+  problem: `chooses between cases by ${description}, but one of its cases is ${wrong}`,
 });
 
 /**
@@ -955,7 +955,7 @@ const typedValueStatus = (
     }
     return {
       status: 'unknown',
-      problem: `chooses between versions by each ${noun} of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
+      problem: `chooses between cases by each ${noun} of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
     };
   }
   return {
@@ -985,7 +985,7 @@ export const dynamicValueStatus = (
   if (parsed === undefined) {
     return {
       status: 'unknown',
-      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition or an interview attribute`,
+      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute`,
     };
   }
   const description = describeValue(parsed, context);
@@ -996,7 +996,7 @@ export const dynamicValueStatus = (
     return 'wrong' in cases
       ? {
           status: 'unknown' as const,
-          problem: `chooses between versions by each value of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
+          problem: `chooses between cases by each value of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
         }
       : undefined;
   };
@@ -1032,7 +1032,7 @@ export const dynamicValueStatus = (
         status: 'unknown',
         problem:
           context.contextual === undefined
-            ? `cannot use "${parsed.name}": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition or an interview attribute`
+            ? `cannot use "${parsed.name}": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute`
             : `cannot use "${parsed.name}": it is not one of the contextual attributes of this wording`,
       };
     }
@@ -1081,7 +1081,7 @@ export const dynamicValueStatus = (
         optional: false,
         ...(cases.exhaustive && { exhaustive: true }),
         unshowable:
-          'It chooses which version of the wording is shown. Give the wording a version for when its rules are met and a version for when they are not.',
+          'It chooses which case of the wording is shown. Give the wording a case for when its rules are met and a case for when they are not.',
       },
     };
   }
@@ -1147,7 +1147,7 @@ export const dynamicValueStatus = (
           (role !== undefined && (context.absentRoles?.has(role) ?? false)),
         ...(isBoolean && {
           unshowable:
-            'It is a Boolean dynamic attribute, which has no labels for its values. Give the wording a version for when it is true and a version for when it is not.',
+            'It is a Boolean dynamic attribute, which has no labels for its values. Give the wording a case for when it is true and a case for when it is not.',
         }),
       },
     );
