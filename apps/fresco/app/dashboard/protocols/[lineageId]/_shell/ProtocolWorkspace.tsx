@@ -86,7 +86,6 @@ function Workspace({
 }: ProtocolWorkspaceProps) {
   const { subscribe, getSnapshot } = client.lease;
   const lease = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  // The draft has another host after each change of the lease.
   const host = client.host(source);
   useEditingSession(
     client,
