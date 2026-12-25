@@ -6,7 +6,7 @@ import type {
 } from '@codaco/protocol-validation';
 import {
   dynamicValueNameFor,
-  attributesFindMayRead,
+  findAttributeCandidates,
   networkReadThrough,
   textReads,
 } from '@codaco/protocol-validation/label-reading';
@@ -257,7 +257,7 @@ const LABELLED_TYPE = 'labelled';
  * `definition`'s Label may show: those its text names in any language,
  * directly, through the dynamic attributes and functions that it shows, and
  * through every value that those functions' parameters read; for Find
- * attribute, every text attribute it may read (`attributesFindMayRead`). For the
+ * attribute, every text attribute that it finds (`findAttributeCandidates`). For the
  * starting Label, the text attributes that Find attribute (name) and Find
  * attribute (label) can return. Each once, in order. The interview's dynamic
  * attributes read no attributes.
@@ -286,7 +286,7 @@ export const attributesLabelMayShow = (
     if (parsed.kind !== 'function') continue;
     const use = readOwnProperty(functions, parsed.id);
     if (use?.function !== 'findAttribute' || use.about !== 'node') continue;
-    for (const id of attributesFindMayRead(use.search, variables)) {
+    for (const id of findAttributeCandidates(use.search, variables)) {
       shown.add(id);
     }
   }

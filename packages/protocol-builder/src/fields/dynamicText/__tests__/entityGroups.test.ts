@@ -362,7 +362,7 @@ describe('the groups of the Insert attribute menu', () => {
       entityGroups(enIntl, source, {
         values: true,
         functions: false,
-        accepts: { type: 'text', role: 'edgeFrom', refusesEncrypted: false },
+        accepts: { type: 'text', role: 'edgeFrom' },
       }).flatMap((group) => group.options.map((option) => option.value)),
     ).toEqual([]);
   });
@@ -479,7 +479,7 @@ describe('the values that a parameter of a function can read', () => {
     const groups = entityGroups(enIntl, sourceAt(), {
       values: true,
       functions: true,
-      accepts: { type: 'number', refusesEncrypted: true },
+      accepts: { type: 'number' },
     });
     expect(listed(groups)).toEqual([
       'Age',
@@ -499,7 +499,7 @@ describe('the values that a parameter of a function can read', () => {
     const groups = entityGroups(enIntl, sourceAt(), {
       values: true,
       functions: true,
-      accepts: { type: 'text', role: 'ego', refusesEncrypted: false },
+      accepts: { type: 'text', role: 'ego' },
     });
     expect(groups.every((group) => group.entity?.label === 'Ego')).toBe(true);
     expect(listed(groups)).toContain('Name');
@@ -511,7 +511,7 @@ describe('the values that a parameter of a function can read', () => {
       const groups = entityGroups(enIntl, sourceAt(), {
         values: true,
         functions: true,
-        accepts: { type, refusesEncrypted: false },
+        accepts: { type },
       });
       expect(groups.length).toBeGreaterThan(0);
       expect(listed(groups)).not.toContain('label');
@@ -524,7 +524,7 @@ describe('the values that a parameter of a function can read', () => {
         entityGroups(enIntl, sourceAt(), {
           values: true,
           functions: false,
-          accepts: { type, refusesEncrypted: false },
+          accepts: { type },
         }),
       );
     expect(of('text')).toContain('Nickname');

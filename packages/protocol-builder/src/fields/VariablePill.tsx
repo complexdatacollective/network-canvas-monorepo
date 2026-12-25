@@ -560,7 +560,9 @@ export const variablePillSpec = (
  * A pill whose name the rich text editor draws itself, as a DOM
  * specification with a content hole (`0`) in the name's place: a function's
  * pill, whose name contains the slots of its parameters. The name is not
- * cut short, and the focus ring of a slot shows outside it.
+ * cut short, and the focus ring of a slot shows outside it. In a line narrower
+ * than the name, it continues on another line inside the pill, and the pill
+ * leaves room for the space beside it, so that it is not moved to a line below.
  */
 type VariablePillFrameSpec = readonly [
   tag: string,
@@ -580,7 +582,10 @@ export const variablePillFrameSpec = (
   const classes = variablePillClassNames(props);
   return [
     'data',
-    { class: classes.root, ...rootAttributes({ ...props, name: '' }) },
+    {
+      class: cx(classes.root, 'max-w-[calc(100%-0.25rem)]'),
+      ...rootAttributes({ ...props, name: '' }),
+    },
     [
       'span',
       { class: cx(classes.body, 'overflow-visible') },
@@ -593,7 +598,11 @@ export const variablePillFrameSpec = (
         },
         ['img', { class: classes.icon, src: iconUrlFor(kind), alt: '' }],
       ],
-      ['span', { class: cx(classes.name, 'overflow-visible') }, 0],
+      [
+        'span',
+        { class: cx(classes.name, 'overflow-visible whitespace-normal') },
+        0,
+      ],
     ],
   ];
 };

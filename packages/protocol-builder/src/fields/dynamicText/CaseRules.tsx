@@ -92,6 +92,8 @@ type CaseRulesProps = Readonly<{
    */
   showsProblem: boolean;
   readOnly: boolean;
+  /** Where they go in the layout of the case. */
+  className?: string;
 }>;
 
 /** One opening of the rule dialog: on the rule at `index`, or on a new one. */
@@ -109,10 +111,9 @@ type RuleSession = Readonly<{
  * text that refers to two nodes, a control above them says which node the
  * rules are checked against.
  *
- * It is laid out beside what introduces it (“If”), in a row that wraps: it
- * asks for the width that its longest sentence takes on one line, and goes
- * under what introduces it before a sentence is broken. Where that is a grid, in
- * a narrow place, it has the second row.
+ * In a row that wraps, it asks for the width that its longest sentence takes
+ * on one line, and goes under what introduces it (“If”) before a sentence is
+ * broken.
  */
 export function CaseRules({
   name,
@@ -120,6 +121,7 @@ export function CaseRules({
   onChange,
   showsProblem,
   readOnly,
+  className,
 }: CaseRulesProps) {
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
@@ -205,15 +207,26 @@ export function CaseRules({
     });
   };
   const problem = conditionProblem(condition, scope, intl);
+  const addRuleButton = readOnly ? null : (
+    <IconButton
+      icon={<Plus />}
+      aria-label="Add another rule"
+      variant="text"
+      size="sm"
+      className="shrink-0"
+      onClick={() => openRule(null)}
+    />
+  );
 
   return (
     <div
       ref={root}
       data-case-rules={name}
       className={cx(
-        'col-span-full row-start-2 flex min-w-0 flex-auto flex-col items-start',
+        'flex min-w-0 flex-auto flex-col items-start',
         // On a line of its own, as the control for the node needs the room.
         aboutChoices.length > 1 && 'basis-full',
+        className,
       )}
     >
       {aboutChoices.length > 1 && (
@@ -238,19 +251,20 @@ export function CaseRules({
           }}
         />
       )}
-      <div className="flex w-full min-w-0 flex-col items-start gap-1.5">
+      <div className="flex w-full min-w-0 flex-col items-start gap-2">
         {rules.map((rule, index) => (
           <div
             key={typeof rule.id === 'string' ? rule.id : index}
-            // The buttons go under a sentence before it is broken.
-            className="flex max-w-full flex-wrap items-center gap-1"
+            // A sentence too long for the row wraps, with its button beside
+            // it.
+            className="flex max-w-full min-w-0 items-center gap-1"
           >
             <Button
               data-case-rule={index}
               // A sentence wider than the row wraps between its words.
               wrap
               size="sm"
-              className="text-start"
+              className="min-w-0 text-start"
               disabled={readOnly}
               onClick={() => openRule(index)}
             >
@@ -267,33 +281,29 @@ export function CaseRules({
                 onClick={() => removeRule(index)}
               />
             )}
-            {index === rules.length - 1 && !readOnly && (
-              <IconButton
-                icon={<Plus />}
-                aria-label="Add another rule"
-                variant="text"
-                size="sm"
-                className="shrink-0"
-                onClick={() => openRule(null)}
-              />
-            )}
+            {rules.length === 1 && addRuleButton}
           </div>
         ))}
         {rules.length > 1 && (
-          <SelectField
-            name={`${name}-join`}
-            aria-label="Rule matching"
-            size="sm"
-            className="w-auto max-w-full"
-            options={[...joinOptions(intl)]}
-            value={condition.join ?? 'AND'}
-            readOnly={readOnly}
-            onChange={(next) => {
-              if (typeof next === 'string') {
-                onChange({ ...condition, join: next });
-              }
-            }}
-          />
+          // What is about all of the rules, under them: beside the last one,
+          // the button that adds a rule would read as that rule's.
+          <div className="flex max-w-full items-center gap-1">
+            <SelectField
+              name={`${name}-join`}
+              aria-label="Rule matching"
+              size="sm"
+              className="w-auto max-w-full min-w-0"
+              options={[...joinOptions(intl)]}
+              value={condition.join ?? 'AND'}
+              readOnly={readOnly}
+              onChange={(next) => {
+                if (typeof next === 'string') {
+                  onChange({ ...condition, join: next });
+                }
+              }}
+            />
+            {addRuleButton}
+          </div>
         )}
         {rules.length === 0 && (
           <Button

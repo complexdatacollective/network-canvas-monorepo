@@ -191,7 +191,7 @@ export const CasesByAnswer: Story = {
 
 /**
  * With a place for what each case gives, and no text editor around the
- * settings: beside what selects the case where there is room.
+ * settings: under the rules of the case, and starting where they start.
  */
 export const CasesWithContent: Story = {
   args: { cases: 2, width: 60, withContent: true },
@@ -205,8 +205,13 @@ export const CasesWithContent: Story = {
     const selects = rule.getBoundingClientRect();
     // The box that is drawn round the text input.
     const gives = field.parentElement?.getBoundingClientRect();
-    await expect(gives?.left).toBeGreaterThanOrEqual(selects.right);
-    await expect(gives?.top).toBe(selects.top);
+    await expect(gives?.left).toBeCloseTo(selects.left, 0);
+    await expect(gives?.top).toBeGreaterThanOrEqual(selects.bottom);
+    // “If” is beside the rules, in a column of its own.
+    const [when] = canvas.getAllByRole('combobox', { name: /^When case/ });
+    await expect(when?.getBoundingClientRect().right).toBeLessThan(
+      selects.left,
+    );
   },
 };
 
@@ -231,7 +236,7 @@ const WIDTHS = [20, 24, 28, 32, 36, 42, 43, 46, 52, 60] as const;
 
 /**
  * A short rule is never broken in the middle, whatever the width of the
- * settings: it goes under “If”, and its buttons under it, before that.
+ * settings: it goes under “If” before that.
  */
 export const AShortRuleStaysOnOneLine: Story = {
   render: () => (

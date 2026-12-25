@@ -147,8 +147,6 @@ export function ValueRows({
         source={source}
         limits={{
           refuses,
-          // Only a Text dynamic attribute can have an encrypted answer.
-          withinControl: type !== 'text',
         }}
         {...(offersNoValue && {
           noValue: {

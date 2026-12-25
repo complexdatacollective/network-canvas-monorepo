@@ -37,8 +37,7 @@ export const ownerValueContext = ({
   const definition = ownerDefinitionOf(codebook, owner);
   const role: DynamicValueRole | undefined =
     owner.entity === 'interview' ? undefined : owner.entity;
-  // An encrypted answer can be the value of a Text dynamic attribute, and where
-  // it cannot be used, the list says why (`refusesEncrypted`).
+  // An encrypted answer can be the value of a Text dynamic attribute.
   const variables = Object.fromEntries(
     Object.entries(definition?.variables ?? {}).map(([key, variable]) => [
       key,

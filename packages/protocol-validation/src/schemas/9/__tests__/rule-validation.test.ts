@@ -691,52 +691,6 @@ describe('a function that both text and rules can use', () => {
       ),
     ).toEqual([]);
   });
-
-  it('can search by an answer of the stage’s node type, whatever another type encrypts', () => {
-    const FOUND = testId('found name');
-    const searching = (type: string, field: string) => {
-      const protocol = protocolWithStage({
-        ...NAME_GENERATOR,
-        subject: { entity: 'node', types: [type] },
-        functions: {
-          [FOUND]: {
-            function: 'findAttribute',
-            about: 'node',
-            search: { text: 'name' },
-          },
-          [LETTERS]: {
-            function: 'findAttribute',
-            about: 'node',
-            search: {
-              value: functionName(FOUND),
-            },
-          },
-        },
-        form: {
-          ...NAME_GENERATOR?.form,
-          fields: [
-            {
-              id: testId('field-name'),
-              variable: testVariableId(field),
-              prompt: localized(`Name {${lettersName}}?`),
-            },
-          ],
-        },
-      });
-      for (const definition of Object.values(protocol.codebook.node)) {
-        const variables: Record<
-          string,
-          Record<string, unknown>
-        > = definition.variables;
-        const name = variables[testVariableId('colleagueName')];
-        if (name !== undefined) name.encrypted = true;
-      }
-      return problemsOf(protocol).map(({ path }) => path);
-    };
-    const search = `stages.0.functions.${LETTERS}.search.value`;
-    expect(searching('person', 'name')).toEqual([]);
-    expect(searching('colleague', 'colleagueName')).toContain(search);
-  });
 });
 
 describe('the conditions of the owners in the codebook', () => {

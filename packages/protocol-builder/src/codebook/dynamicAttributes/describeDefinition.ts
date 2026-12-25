@@ -377,15 +377,8 @@ class Describer {
       }
       case 'findAttribute': {
         const { search } = use;
-        const text =
-          'value' in search
-            ? this.#named(search.value, within)
-            : 'pattern' in search
-              ? `/${search.pattern}/`
-              : search.text;
-        return text === undefined
-          ? undefined
-          : intl.formatMessage(messages.findAttribute, { text });
+        const text = 'pattern' in search ? `/${search.pattern}/` : search.text;
+        return intl.formatMessage(messages.findAttribute, { text });
       }
       case 'numberOfNodes': {
         const type = readOwnProperty(

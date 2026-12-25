@@ -2,7 +2,6 @@ import { mean, sum } from 'es-toolkit';
 
 import type {
   DynamicValueRole,
-  FindAttributeSearch,
   FunctionParameterValue,
   Functions,
   FunctionUse,
@@ -94,24 +93,6 @@ const answerOf = (
 const MOST_LETTERS = 100;
 
 /**
- * What Find attribute looks for: its text or regular expression, or the
- * answer to the value that it names, as text, trimmed. An answer is always
- * looked for as text, never as a regular expression, so participant data
- * cannot change the expression that runs. Nothing when the answer is
- * missing, not decrypted yet, or blank.
- */
-const searchOf = (
-  search: FunctionParameterValue,
-  read: ReadName,
-): FindAttributeSearch | undefined => {
-  if ('text' in search) return search;
-  if ('pattern' in search) return search;
-  const answer = answerOf(search, read);
-  const text = answer === undefined ? '' : textOf(answer).trim();
-  return text === '' ? undefined : { text };
-};
-
-/**
  * The number that a parameter gives: its fixed number, or the answer to the
  * value that it names. Nothing when the answer is missing, not decrypted yet,
  * or not a finite number: text that shows a number is not one.
@@ -177,10 +158,8 @@ const resultOf = (
     parameters.map((parameter) => numberFrom(parameter, read));
   switch (use.function) {
     case 'findAttribute': {
-      const search = searchOf(use.search, read);
-      if (search === undefined) return MISSING;
       const variables = variablesIn(use.about, sources) ?? {};
-      for (const variableId of findAttributeCandidates(search, variables)) {
+      for (const variableId of findAttributeCandidates(use.search, variables)) {
         const reading = readAttributeOf(sources, use.about, variableId);
         if (!reading.missing) return reading;
       }

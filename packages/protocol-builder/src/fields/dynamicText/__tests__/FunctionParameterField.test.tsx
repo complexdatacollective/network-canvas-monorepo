@@ -132,19 +132,6 @@ const sourceWith = (codebook: Codebook): FunctionParameterSource => {
 
 const source = sourceWith(CODEBOOK);
 
-/** The same, where the answer to Name is encrypted. */
-const ENCRYPTED_NAME_SOURCE: FunctionParameterSource = {
-  ...source,
-  codebook: {
-    node: {
-      [PERSON]: nodeTypeFixture({
-        name: 'Person',
-        variables: { [NAME]: { name: 'Name', type: 'text', encrypted: true } },
-      }),
-    },
-  },
-};
-
 const LABEL_OWNER: TextOwner = {
   kind: 'codebook',
   entity: 'node',
@@ -317,7 +304,16 @@ describe('the parameters of a function', () => {
       screen.getByRole('textbox', { name: /Text to look for/ }),
       '^na[[',
     );
-    await chooseValue(user, 'Text to look for', /^Regular expression/);
+    await user.click(
+      screen.getByRole('combobox', { name: /^Text to look for/ }),
+    );
+    // Only how to type it can be chosen: it is never an attribute's answer.
+    const ways = await screen.findAllByRole('option');
+    expect(ways.map((way) => way.textContent)).toEqual([
+      'Text',
+      'Regular expression',
+    ]);
+    await user.click(ways[1]!);
     expect(lastUse(onChange)?.parameters.search).toEqual({ pattern: '^na[' });
     expect(
       screen.getByText('This regular expression is not valid.'),
@@ -422,33 +418,6 @@ describe('the parameters of a function', () => {
     expect(
       values.getByRole('option', { name: /^Today’s date/ }),
     ).toBeInTheDocument();
-  });
-
-  it('refuse an encrypted attribute for the text to look for, also through a function nested in it', async () => {
-    const user = userEvent.setup();
-    // Initials on its own can show the first letters of an encrypted answer.
-    const { unmount } = render(
-      <Parameters kind="initials" from={ENCRYPTED_NAME_SOURCE} />,
-    );
-    const initials = await openValues(user, 'Text');
-    expect(initials.getByRole('option', { name: /^Name/ })).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    unmount();
-
-    render(<Parameters kind="findAttribute" from={ENCRYPTED_NAME_SOURCE} />);
-    const search = await openValues(user, 'Text to look for');
-    expect(search.getByRole('option', { name: /^Name/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await user.click(search.getByRole('option', { name: /^Initials/ }));
-    const nested = await openValues(user, 'Text(?! to look for)');
-    expect(nested.getByRole('option', { name: /^Name/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
   });
 
   it('refuse to divide by 0', async () => {

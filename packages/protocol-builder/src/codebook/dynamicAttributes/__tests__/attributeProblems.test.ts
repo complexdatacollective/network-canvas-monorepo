@@ -476,7 +476,7 @@ describe('a dynamic attribute that is in use', () => {
     expect(schemaProblems(allowed.codebook, stages)).toEqual([]);
   });
 
-  it('can begin to read an encrypted answer that only unused rules and functions would read', () => {
+  it('can begin to read an encrypted answer that only unused rules would read', () => {
     const { value: shown } = dynamicValue('node', EDITED);
     const problemWith = (label: string) => {
       const before = dynamicAttributeCodebook({
@@ -489,13 +489,6 @@ describe('a dynamic attribute that is in use', () => {
             [CONDITION]: {
               about: 'node',
               rules: [friendRule(EDITED, 'EXACTLY', 'A')],
-            },
-          },
-          functions: {
-            [FUNCTION]: {
-              function: 'findAttribute',
-              about: 'node',
-              search: dynamicValue('node', EDITED),
             },
           },
         },
@@ -515,16 +508,13 @@ describe('a dynamic attribute that is in use', () => {
       ).problem;
     };
     expect(problemWith(`{${shown}}`)).toBeUndefined();
-    // The same rule and function are refused where the label uses them.
+    // The same rule is refused where the label uses it.
     const condition = dynamicValueNameFor({
       kind: 'condition',
       conditionId: CONDITION,
     });
     expect(problemWith(`{${condition}, select, true {A} other {B}}`)).toContain(
       'a rule in the label or a dynamic attribute of the node type “Friend”',
-    );
-    expect(problemWith(`{${functionValue(FUNCTION).value}}`)).toContain(
-      'a function in the label or a dynamic attribute of the node type “Friend”',
     );
   });
 

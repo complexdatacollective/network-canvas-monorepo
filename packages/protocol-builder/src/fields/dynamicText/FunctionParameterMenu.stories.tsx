@@ -222,6 +222,35 @@ export const EnterAValue: Story = {
   },
 };
 
+/**
+ * What Find attribute looks for is always typed, so there is nothing to
+ * search: a short menu of the two ways to type it, and no attributes.
+ */
+export const ChooseHowToTypeIt: Story = {
+  args: { kind: 'findAttribute', parameterKey: 'search' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open the menu' }),
+    );
+    const menu = within(
+      await body.findByRole('menu', { name: 'Choose a value' }),
+    );
+    await expect(
+      menu.getAllByRole('menuitemradio').map((item) => item.textContent),
+    ).toEqual(['Text', 'Regular expression']);
+    await userEvent.click(
+      menu.getByRole('menuitemradio', { name: 'Regular expression' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('events')).toHaveTextContent(
+        /^\[\{"kind":"literal","literal":"pattern"\}\]$/,
+      ),
+    );
+  },
+};
+
 /** Escape closes the menu and chooses nothing. */
 export const Dismissed: Story = {
   play: async ({ canvasElement }) => {

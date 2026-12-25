@@ -14,7 +14,7 @@ import { valueAt } from '../protocolObjectIdRewrite.ts';
 const INITIALS = testId('initials');
 const LETTERS = testId('letters');
 const COUNT = testId('count');
-const SEARCH = testId('search');
+const AGAIN = testId('again');
 const MANY = testId('many');
 
 const EGO_NAME = dynamicValueNameFor({
@@ -48,10 +48,9 @@ const information = {
       count: { value: functionName(COUNT) },
     },
     [COUNT]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
-    [SEARCH]: {
-      function: 'findAttribute',
-      about: 'node',
-      search: { value: functionName(INITIALS) },
+    [AGAIN]: {
+      function: 'initials',
+      from: { value: functionName(INITIALS) },
     },
   },
   conditions: {
@@ -74,19 +73,19 @@ describe('freshenProtocolFragmentIds and functions', () => {
   it('gives a function whose key is taken a new one, and everything that names it its new name', () => {
     const { fragment, idMap } = freshenProtocolFragmentIds(
       information as unknown,
-      [INITIALS, LETTERS, COUNT, SEARCH],
+      [INITIALS, LETTERS, COUNT, AGAIN],
     );
     const copy = fragment as Stage;
     const keys = Object.keys(copy.functions);
     expect(keys).toHaveLength(4);
-    for (const taken of [INITIALS, LETTERS, COUNT, SEARCH]) {
+    for (const taken of [INITIALS, LETTERS, COUNT, AGAIN]) {
       expect(keys).not.toContain(taken);
     }
     const initials = idMap.get(INITIALS);
     const letters = idMap.get(LETTERS);
     const count = idMap.get(COUNT);
-    const search = idMap.get(SEARCH);
-    expect(keys).toEqual([initials, letters, count, search]);
+    const again = idMap.get(AGAIN);
+    expect(keys).toEqual([initials, letters, count, again]);
 
     // A function that reads another function's result, through any
     // parameter, reads the copy's.
@@ -96,7 +95,7 @@ describe('freshenProtocolFragmentIds and functions', () => {
         count: { value: functionName(count ?? '') },
       }),
     );
-    expect(copy.functions[search ?? '']?.search).toEqual({
+    expect(copy.functions[again ?? '']?.from).toEqual({
       value: functionName(initials ?? ''),
     });
     // A rule compares the copy's function.
@@ -110,7 +109,7 @@ describe('freshenProtocolFragmentIds and functions', () => {
       INITIALS,
       LETTERS,
       COUNT,
-      SEARCH,
+      AGAIN,
     ]);
   });
 
@@ -139,7 +138,7 @@ describe('freshenProtocolFragmentIds and functions', () => {
       INITIALS,
       LETTERS,
       COUNT,
-      SEARCH,
+      AGAIN,
     ]);
     expect((fragment as Stage).content).toEqual(information.content);
   });

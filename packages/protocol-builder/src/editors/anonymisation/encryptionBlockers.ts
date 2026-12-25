@@ -5,16 +5,13 @@ import {
   definitionOwnersOf,
   dynamicAttributesReading,
   type FilterRule,
-  functionInputs,
   functionNamesInRules,
-  type Functions,
   isPresenceOperator,
   ownerDefinitionOf,
   type Stage,
   stageRulesOf,
   stageTextPlace,
   type TextReadPlace,
-  textReads,
 } from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
@@ -29,9 +26,6 @@ type Rule = FilterRule | Condition['rules'][number];
  *   preset, or a condition;
  * - `ownerRules`, the same of the owners in the codebook, whose conditions the
  *   Label and the dynamic attributes read;
- * - `stageFunctions` and `ownerFunctions`, the stages and owners with a
- *   function whose parameter takes its answers to decide what the function
- *   reads (`control`);
  * - `dynamicAttributes`, the names of the dynamic attributes that read its
  *   answers and whose type is not Text.
  *
@@ -42,8 +36,6 @@ type Rule = FilterRule | Condition['rules'][number];
 export type EncryptionBlockers = Readonly<{
   stageRules: readonly Readonly<{ stage: Readonly<Stage>; count: number }>[];
   ownerRules: readonly Readonly<{ owner: CodebookSubject; count: number }>[];
-  stageFunctions: readonly Readonly<Stage>[];
-  ownerFunctions: readonly CodebookSubject[];
   dynamicAttributes: readonly string[];
 }>;
 
@@ -92,18 +84,7 @@ export const encryptionBlockersOf = (
         compared.has(rule.options.attribute)
       );
     }).length;
-  const decidesWhatIsRead = (
-    functions: Functions | undefined,
-    placeOf: (id: string) => TextReadPlace,
-  ): boolean =>
-    Object.entries(functions ?? {}).some(([id, use]) =>
-      functionInputs(use).some(
-        ({ effect, name }) => effect === 'control' && reads(name, placeOf(id)),
-      ),
-    );
-
   const stageRules = [];
-  const stageFunctions = [];
   for (const stage of stages) {
     const { conditions, functions } = stage;
     const inText = stageTextPlace(stage);
@@ -115,24 +96,6 @@ export const encryptionBlockersOf = (
       comparing(conditionRules(conditions), inText) +
       comparing(filterRules, inRules);
     if (count > 0) stageRules.push({ stage, count });
-    const comparedByFilters = new Set(
-      textReads(
-        functionNamesInRules(filterRules).map((name) => ({
-          name,
-          place: inRules,
-        })),
-        codebook,
-      ).flatMap(({ parsed }) =>
-        parsed.kind === 'function' ? [parsed.id] : [],
-      ),
-    );
-    if (
-      decidesWhatIsRead(functions, (id) =>
-        comparedByFilters.has(id) ? inRules : inText,
-      )
-    ) {
-      stageFunctions.push(stage);
-    }
   }
 
   const owners = definitionOwnersOf(codebook).map((owner) => {
@@ -141,17 +104,12 @@ export const encryptionBlockersOf = (
     return {
       owner,
       count: comparing(conditionRules(definition?.conditions), place),
-      decides: decidesWhatIsRead(definition?.functions, () => place),
     };
   });
   return {
     stageRules,
     ownerRules: owners.flatMap(({ owner, count }) =>
       count === 0 ? [] : [{ owner, count }],
-    ),
-    stageFunctions,
-    ownerFunctions: owners.flatMap(({ owner, decides }) =>
-      decides ? [owner] : [],
     ),
     dynamicAttributes: reading.flatMap(({ owner, id, name }) =>
       ownerDefinitionOf(codebook, owner)?.dynamicAttributes?.[id]?.type ===

@@ -16,6 +16,8 @@ import {
   COUNT,
   failsOnChangesInEffects,
   FILLER,
+  FOUND_DEFINITIONS,
+  FOUND_MESSAGE,
   LogicEditorHarness,
   NAME,
   pronounCases,
@@ -75,6 +77,26 @@ const pillIn = (canvasElement: HTMLElement) =>
 const openSettings = async (canvasElement: HTMLElement) => {
   await userEvent.click(await pillIn(canvasElement));
   return within(await within(canvasElement).findByRole('group', SETTINGS));
+};
+
+/** Every slot of a function in the words of a case is inside its pill. */
+const expectFunctionsInTheirPills = async (canvasElement: HTMLElement) => {
+  const slots = Array.from(
+    canvasElement.querySelectorAll(
+      '[data-version-field] .variable-pill [data-inline-slot]',
+    ),
+  );
+  await expect(slots.length).toBeGreaterThan(0);
+  for (const slot of slots) {
+    const pill = slot.closest('.variable-pill')?.getBoundingClientRect();
+    const field = slot.closest('.tiptap')?.getBoundingClientRect();
+    if (pill === undefined || field === undefined) throw new Error('No pill');
+    await expect(slot.getBoundingClientRect().right).toBeLessThanOrEqual(
+      pill.right,
+    );
+    // Not moved below an empty line.
+    await expect(pill.top - field.top).toBeLessThan(20);
+  }
 };
 
 const settingsIn = (canvasElement: HTMLElement) =>
@@ -524,6 +546,54 @@ export const Narrow: Story = {
       .closest('[data-rich-text-field]');
     if (field === null) throw new Error('No field');
     await expect(field.scrollWidth).toBeLessThanOrEqual(field.clientWidth);
+  },
+};
+
+/**
+ * In a section, the settings are the next surface above it. The rules of each
+ * case and its words start at the same place in every row, and a function in
+ * the words stays inside its pill, on the first line of its field.
+ */
+export const InASection: Story = {
+  args: {
+    message: FOUND_MESSAGE,
+    definitions: FOUND_DEFINITIONS,
+    inSection: true,
+    width: 880,
+  },
+  play: async ({ canvasElement }) => {
+    const settings = await openSettings(canvasElement);
+    await expect(within(canvasElement).getByTestId('section')).toHaveClass(
+      'bg-surface-1',
+    );
+    await expect(canvasElement.querySelector('[data-block-shelf]')).toHaveClass(
+      'bg-surface-2',
+    );
+
+    const startOf = (element: Element | null) =>
+      element?.getBoundingClientRect().left ?? Number.NaN;
+    const [show, ...others] = settings
+      .getAllByRole('textbox', { name: /^Show: / })
+      .map((each) => each.closest('[data-version-field]'));
+    if (show === undefined) throw new Error('No case has words');
+    await expect(others).toHaveLength(2);
+    for (const other of others) {
+      await expect(startOf(other)).toBeCloseTo(startOf(show), 0);
+    }
+    const [rule] = settings.getAllByRole('button', {
+      name: 'Find attribute (name) has an answer',
+    });
+    await expect(startOf(rule ?? null)).toBeCloseTo(startOf(show), 0);
+    await expectFunctionsInTheirPills(canvasElement);
+  },
+};
+
+/** The same in a narrow column, where the parts of a case are stacked. */
+export const InANarrowSection: Story = {
+  args: { ...InASection.args, width: 420 },
+  play: async ({ canvasElement }) => {
+    await openSettings(canvasElement);
+    await expectFunctionsInTheirPills(canvasElement);
   },
 };
 

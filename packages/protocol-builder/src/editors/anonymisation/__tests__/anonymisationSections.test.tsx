@@ -947,30 +947,6 @@ describe('the attributes a passphrase protects', () => {
         },
       );
 
-      it('refuses to encrypt it while a function uses it to choose what it reads', async () => {
-        await tickNameWithType({
-          functions: {
-            [FUNCTION]: {
-              function: 'findAttribute',
-              about: 'node',
-              search: {
-                value: dynamicValueNameFor({
-                  kind: 'attribute',
-                  role: 'node',
-                  variableId: NAME,
-                }),
-              },
-            },
-          },
-        });
-        expect(
-          await screen.findByText(
-            '"name" cannot be encrypted while a function in the label or dynamic attributes of the "person" node type uses its answers to decide which attribute to read. An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.',
-          ),
-        ).toBeInTheDocument();
-        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
-      });
-
       it.each([
         [1, 'the dynamic attribute "A" uses its answers'],
         [2, 'the dynamic attributes "A" and "B" use its answers'],

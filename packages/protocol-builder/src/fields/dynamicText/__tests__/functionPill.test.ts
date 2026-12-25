@@ -47,6 +47,7 @@ const NAME = dynamicValueNameFor({
   variableId: testVariableId('name'),
 });
 const FIND = testId('function/find');
+const INITIALS = testId('function/initials');
 const LETTERS = testId('function/letters');
 
 const names = {
@@ -405,10 +406,9 @@ describe('the words of a function’s pill', () => {
   it('name a nested function by its own words where the pill cannot be edited', () => {
     const data: FunctionPillData = {
       uses: {
-        [FIND]: {
-          function: 'findAttribute',
-          about: 'node',
-          parameters: { search: { value: functionValueName(LETTERS) } },
+        [INITIALS]: {
+          function: 'initials',
+          parameters: { from: { value: functionValueName(LETTERS) } },
         },
         [LETTERS]: {
           function: 'firstLetters',
@@ -416,18 +416,17 @@ describe('the words of a function’s pill', () => {
         },
       },
     };
-    expect(pillText(enIntl, FIND, data, names, drawing.ofEntity)).toBe(
-      'Find attribute (First letters (Name, 2))',
+    expect(pillText(enIntl, INITIALS, data, names, drawing.ofEntity)).toBe(
+      'Initials (First letters (Name, 2))',
     );
   });
 });
 
 describe('the uses of a function’s pill', () => {
   const stored: Readonly<Record<string, FunctionUse>> = {
-    [FIND]: {
-      function: 'findAttribute',
-      about: 'node',
-      search: { value: functionValueName(LETTERS) },
+    [INITIALS]: {
+      function: 'initials',
+      from: { value: functionValueName(LETTERS) },
     },
     [LETTERS]: {
       function: 'firstLetters',
@@ -437,12 +436,12 @@ describe('the uses of a function’s pill', () => {
   };
 
   it('are read from the owner with every use nested in them, and written back the same', () => {
-    const data = pillDataFor(FIND, stored);
+    const data = pillDataFor(INITIALS, stored);
     if (data === undefined) throw new Error('No pill.');
     expect(Object.keys(data.uses).toSorted()).toEqual(
-      [FIND, LETTERS].toSorted(),
+      [INITIALS, LETTERS].toSorted(),
     );
-    expect(pillUses(FIND, data)).toEqual(stored);
+    expect(pillUses(INITIALS, data)).toEqual(stored);
   });
 
   it('are not ready to store while a parameter is refused', () => {
@@ -468,16 +467,21 @@ describe('the uses of a function’s pill', () => {
   });
 
   it('go back to the owner’s when they are left incomplete', () => {
-    const data = pillDataFor(FIND, stored);
+    const data = pillDataFor(INITIALS, stored);
     if (data === undefined) throw new Error('No pill.');
-    const broken = typedIntoSlot(FIND, data, slotKeyOf(LETTERS, 'count'), '');
-    expect(pillLeaving(FIND, broken, stored)).toEqual({
+    const broken = typedIntoSlot(
+      INITIALS,
+      data,
+      slotKeyOf(LETTERS, 'count'),
+      '',
+    );
+    expect(pillLeaving(INITIALS, broken, stored)).toEqual({
       outcome: 'revert',
       data,
       announcement:
-        'Find attribute was put back to its last parameters, because the number of letters must be a whole number from 1 to 100.',
+        'Initials was put back to its last parameters, because the number of letters must be a whole number from 1 to 100.',
     });
-    expect(pillLeaving(FIND, data, stored)).toEqual({ outcome: 'keep' });
+    expect(pillLeaving(INITIALS, data, stored)).toEqual({ outcome: 'keep' });
   });
 });
 
@@ -502,10 +506,9 @@ describe('a pasted function’s pill', () => {
   it('is a new use, with new ids for those nested in it, where the owner does not', () => {
     const data: FunctionPillData = {
       uses: {
-        [FIND]: {
-          function: 'findAttribute',
-          about: 'node',
-          parameters: { search: { value: functionValueName(LETTERS) } },
+        [INITIALS]: {
+          function: 'initials',
+          parameters: { from: { value: functionValueName(LETTERS) } },
         },
         [LETTERS]: {
           function: 'firstLetters',
@@ -513,17 +516,17 @@ describe('a pasted function’s pill', () => {
         },
       },
     };
-    const pasted = pastedPill(functionValueName(FIND), data, {});
-    expect(pasted.id).not.toBe(functionValueName(FIND));
+    const pasted = pastedPill(functionValueName(INITIALS), data, {});
+    expect(pasted.id).not.toBe(functionValueName(INITIALS));
     const uses = (pasted.data as FunctionPillData).uses;
     expect(Object.keys(uses)).toHaveLength(2);
-    expect(Object.keys(uses)).not.toContain(FIND);
+    expect(Object.keys(uses)).not.toContain(INITIALS);
     expect(Object.keys(uses)).not.toContain(LETTERS);
   });
 
   it('arrives as it is where it is not valid, to be reported', () => {
-    expect(pastedPill(functionValueName(FIND), { uses: {} }, {})).toEqual({
-      id: functionValueName(FIND),
+    expect(pastedPill(functionValueName(INITIALS), { uses: {} }, {})).toEqual({
+      id: functionValueName(INITIALS),
       data: { uses: {} },
     });
   });

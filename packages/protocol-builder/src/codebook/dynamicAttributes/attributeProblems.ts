@@ -131,25 +131,12 @@ const messages = defineMessages({
     description:
       'One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. name is the name of a stage, one screen of the interview.',
   },
-  stageFunction: {
-    id: 'protocolBuilder.dynamicAttribute.usedByStageFunction',
-    defaultMessage: 'a function in the stage “{name}”',
-    description:
-      'One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. name is the name of a stage, one screen of the interview.',
-  },
   ownerRule: {
     id: 'protocolBuilder.dynamicAttribute.usedByOwnerRule',
     defaultMessage:
       '{entity, select, node {{count, plural, one {a rule in the label or a dynamic attribute of the node type “{type}”} other {# rules in the label or the dynamic attributes of the node type “{type}”}}} edge {{count, plural, one {a rule in a dynamic attribute of the edge type “{type}”} other {# rules in the dynamic attributes of the edge type “{type}”}}} ego {{count, plural, one {a rule in a dynamic attribute of the ego} other {# rules in the dynamic attributes of the ego}}} other {{count, plural, one {a rule in a dynamic attribute of the interview} other {# rules in the dynamic attributes of the interview}}}}',
     description:
       'One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type; count is how many rules there are.',
-  },
-  ownerFunction: {
-    id: 'protocolBuilder.dynamicAttribute.usedByOwnerFunction',
-    defaultMessage:
-      '{entity, select, node {a function in the label or a dynamic attribute of the node type “{type}”} edge {a function in a dynamic attribute of the edge type “{type}”} ego {a function in a dynamic attribute of the ego} other {a function in a dynamic attribute of the interview}}',
-    description:
-      'One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type.',
   },
 });
 
@@ -309,8 +296,7 @@ export const attributeNameProblem = (
 /**
  * Why a dynamic attribute that is already used cannot have the value of
  * `result`, or undefined where it can: the value reads an encrypted answer, and
- * a rule, a parameter that decides what a function reads, or a dynamic
- * attribute that is not Text reads the attribute. Names each of them. The owner
+ * a rule or a dynamic attribute that is not Text reads the attribute. Names each of them. The owner
  * is judged as a save would write it: in its editor's draft, a rule stays after
  * what used it has been deleted.
  */
@@ -338,7 +324,7 @@ export const encryptedUseProblem = (
     );
     if (variable?.encrypted === true) encrypted.set(read.id, variable.name);
   }
-  // Every rule and function that compared one of those answers was refused
+  // Every rule that compared one of those answers was refused
   // before, so whatever does now does so through this attribute.
   const places = new Set<string>();
   const ownerValues = (each: CodebookSubject) => ({
@@ -352,18 +338,10 @@ export const encryptedUseProblem = (
         intl.formatMessage(messages.stageRule, { name: stage.label, count }),
       );
     }
-    for (const stage of blockers.stageFunctions) {
-      places.add(
-        intl.formatMessage(messages.stageFunction, { name: stage.label }),
-      );
-    }
     for (const { owner: each, count } of blockers.ownerRules) {
       places.add(
         intl.formatMessage(messages.ownerRule, { ...ownerValues(each), count }),
       );
-    }
-    for (const each of blockers.ownerFunctions) {
-      places.add(intl.formatMessage(messages.ownerFunction, ownerValues(each)));
     }
     for (const name of blockers.dynamicAttributes) {
       places.add(dynamicAttributeText(intl, name));

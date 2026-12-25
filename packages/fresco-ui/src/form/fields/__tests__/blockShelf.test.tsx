@@ -10,7 +10,9 @@ import { describe, expect, it } from 'vitest';
 
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
+import Surface from '../../../layout/Surface';
 import { BlockShelf, BlockShelfRoot } from '../richText/blockShelf';
+import { ConditionalSectionSettingsRow } from '../richText/conditionalSectionSettings';
 
 /** A shelf that a button outside it opens and closes. */
 const Shelf = ({
@@ -126,5 +128,43 @@ describe('BlockShelf', () => {
       key: 'Escape',
     });
     expect(changes).toEqual([false]);
+  });
+});
+
+// The settings of a block are the next surface above what the text is in, and a
+// section in them is the next one after that.
+describe("the surface of a block's settings", () => {
+  const section = (
+    <Surface noContainer data-testid="section">
+      Validation
+    </Surface>
+  );
+  const shelf = (
+    <BlockShelfRoot open onOpenChange={() => undefined}>
+      <BlockShelf name="Settings">{section}</BlockShelf>
+    </BlockShelfRoot>
+  );
+  const conditionalSection = (
+    <ConditionalSectionSettingsRow place="start" name="Settings">
+      {section}
+    </ConditionalSectionSettingsRow>
+  );
+
+  it.each([
+    ['of a shelf', shelf],
+    ['of a conditional section', conditionalSection],
+  ])('follows the surface that the text is on: %s', (_, settings) => {
+    const { rerender } = render(<Surface>{settings}</Surface>);
+    const drawn = () => screen.getByRole('group', { name: 'Settings' });
+    expect(drawn()).toHaveClass('bg-surface-1');
+    expect(screen.getByTestId('section')).toHaveClass('bg-surface-2');
+
+    rerender(
+      <Surface>
+        <Surface>{settings}</Surface>
+      </Surface>,
+    );
+    expect(drawn()).toHaveClass('bg-surface-2');
+    expect(screen.getByTestId('section')).toHaveClass('bg-surface-3');
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { Collapsible } from '@base-ui/react/collapsible';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import {
   createContext,
   type HTMLAttributes,
@@ -22,6 +22,7 @@ import { ContainerButtonSize } from '../../../ContainerButtonSize';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import useSmoothHeight from '../../../hooks/useSmoothHeight';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
+import { MotionSurface } from '../../../layout/Surface';
 import { exitTween, reduced, springs } from '../../../motion';
 import {
   prefersReducedMotion,
@@ -494,7 +495,10 @@ function ShelfBody({
 
   const { hidden: _hidden, ...props } = renderProps;
   return (
-    <motion.div
+    <MotionSurface
+      noContainer
+      spacing="none"
+      shadow="none"
       {...motionSafeProps(props)}
       ref={ref}
       role="group"
@@ -535,8 +539,9 @@ function ShelfBody({
       style={{ ...props.style, overflowY: 'clip' }}
       {...interfaceLanguage}
       className={cx(
-        '@container flow-root',
-        'bg-surface-1 text-surface-1-contrast publish-colors',
+        // Its corners are square unless the block says otherwise, and focus
+        // rings are drawn past its sides.
+        '@container flow-root overflow-visible rounded-none',
         // The editor's own text styles do not reach the settings.
         'font-body cursor-auto whitespace-normal select-text',
         className,
@@ -548,6 +553,6 @@ function ShelfBody({
       <div ref={rowsRef} data-block-shelf-rows="" className="px-4 pt-3 pb-1">
         {children}
       </div>
-    </motion.div>
+    </MotionSurface>
   );
 }

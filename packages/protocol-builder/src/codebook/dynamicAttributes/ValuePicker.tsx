@@ -16,6 +16,7 @@ import {
 } from '../../fields/dynamicText/entityGroups.ts';
 import { functionReading } from '../../fields/dynamicText/functionCatalog.ts';
 import {
+  isAlwaysTyped,
   type LiteralKind,
   typedLiterals,
   type ValueDraft,
@@ -30,6 +31,7 @@ import {
 } from '../../fields/dynamicText/FunctionParameterMenu.tsx';
 import {
   chosenValue,
+  type SlotChoice,
   type SlotShape,
   slotShapeOf,
   subjectRoleOf,
@@ -240,9 +242,10 @@ export type ValuePickerProps = Readonly<{
  * Chooses one value from one list: the owner's attributes and dynamic
  * attributes, the functions that give a value of the type, the interview's
  * dynamic attributes, and last a value that the researcher types, whose box is
- * then beside the list. For the node type that Number of nodes counts, a list
- * of the node types. What a chosen function needs is not drawn here
- * (`FunctionParameterField`).
+ * then beside the list. A value that can only be typed (Find attribute's
+ * search) has a list of the ways to type it, and the node type that Number of
+ * nodes counts has a list of the node types. What a chosen function needs is
+ * not drawn here (`FunctionParameterField`).
  */
 export function ValuePicker({
   id: controlId,
@@ -261,7 +264,7 @@ export function ValuePicker({
   const id = useId();
   const hasHost = useHasProtocolBuilderHost();
   const stageForm = useContext(StageEditorFormContext);
-  const { role, refuses, withinControl } = limits;
+  const { role, refuses } = limits;
   const offersNoValue = noValue !== undefined;
   const groups = useMemo((): VariablePickerGroup[] => {
     const typed = typedLiterals(parameter);
@@ -269,7 +272,6 @@ export function ValuePicker({
       ...parameterValueGroups(intl, source, parameter, {
         role,
         refuses,
-        ...(withinControl !== undefined && { withinControl }),
       }),
       ...(typed.length > 0
         ? [
@@ -297,7 +299,7 @@ export function ValuePicker({
           ]
         : []),
     ];
-  }, [intl, source, parameter, role, refuses, withinControl, offersNoValue]);
+  }, [intl, source, parameter, role, refuses, offersNoValue]);
   const nodeTypes = source.codebook?.node ?? {};
   const shape = slotShapeOf(parameter, draft.value, draft);
   const invalidTarget = invalid && { 'data-field-focus-target': 'invalid' };
@@ -351,6 +353,11 @@ export function ValuePicker({
   const chosenNoValue = noValue?.chosen === true;
   const literal =
     !chosenNoValue && shape.kind === 'literal' ? shape : undefined;
+  const choose = (choice: SlotChoice) =>
+    onChange(
+      chosenValue(parameter, draft, choice, Object.keys(nodeTypes)),
+      'chosen',
+    );
   const row = chosenNoValue ? NO_VALUE_ROW : rowOf(shape, draft, groups);
   const type = (text: string | undefined) =>
     onChange(typedValue(parameter, draft, text ?? ''), 'typed');
@@ -367,47 +374,66 @@ export function ValuePicker({
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
       <div className="min-w-0 grow basis-56">
-        <VariablePickerField
-          {...labelled}
-          id={controlId}
-          name={`${id}-value`}
-          groups={groups}
-          optionPill={(option) => {
-            const { value, label } = option;
-            if (value === NO_VALUE_ROW) return { name: label };
-            const typed = choiceOfRow(value);
-            return typed?.kind === 'literal'
-              ? {
-                  name: label,
-                  kind:
-                    typed.literal === 'number'
-                      ? 'number'
-                      : typed.literal === 'date'
-                        ? 'datetime'
-                        : 'text',
-                }
-              : rowPill(source.naming, option);
-          }}
-          wording={WORDING}
-          accessibleNames={ACCESSIBLE_NAMES}
-          value={row}
-          aria-invalid={invalid && literal === undefined}
-          disabled={disabled}
-          readOnly={readOnly}
-          onChange={(next) => {
-            if (next === undefined || next === row) return;
-            if (next === NO_VALUE_ROW) {
-              noValue?.choose();
-              return;
-            }
-            const choice = choiceOfRow(next);
-            if (choice === undefined) return;
-            onChange(
-              chosenValue(parameter, draft, choice, Object.keys(nodeTypes)),
-              'chosen',
-            );
-          }}
-        />
+        {isAlwaysTyped(parameter) && !offersNoValue ? (
+          <SelectField
+            {...labelled}
+            id={controlId}
+            name={`${id}-value`}
+            disabled={disabled}
+            readOnly={readOnly}
+            value={literal?.literal}
+            options={typedLiterals(parameter).map((each) => ({
+              value: each,
+              label: intl.formatMessage(literalMessages[each]),
+            }))}
+            onChange={(next) => {
+              const kind = typedLiterals(parameter).find(
+                (each) => each === next,
+              );
+              if (kind === undefined || kind === literal?.literal) return;
+              choose({ kind: 'literal', literal: kind });
+            }}
+          />
+        ) : (
+          <VariablePickerField
+            {...labelled}
+            id={controlId}
+            name={`${id}-value`}
+            groups={groups}
+            optionPill={(option) => {
+              const { value, label } = option;
+              if (value === NO_VALUE_ROW) return { name: label };
+              const typed = choiceOfRow(value);
+              return typed?.kind === 'literal'
+                ? {
+                    name: label,
+                    kind:
+                      typed.literal === 'number'
+                        ? 'number'
+                        : typed.literal === 'date'
+                          ? 'datetime'
+                          : 'text',
+                  }
+                : rowPill(source.naming, option);
+            }}
+            wording={WORDING}
+            accessibleNames={ACCESSIBLE_NAMES}
+            value={row}
+            aria-invalid={invalid && literal === undefined}
+            disabled={disabled}
+            readOnly={readOnly}
+            onChange={(next) => {
+              if (next === undefined || next === row) return;
+              if (next === NO_VALUE_ROW) {
+                noValue?.choose();
+                return;
+              }
+              const choice = choiceOfRow(next);
+              if (choice === undefined) return;
+              choose(choice);
+            }}
+          />
+        )}
       </div>
       {literal !== undefined &&
         (literal.literal === 'date' ? (
