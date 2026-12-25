@@ -255,21 +255,27 @@ export default function useInterviewNavigation(
     });
     setRequestedStep(null);
   }
+  // The interview as it is now, with today's date read for the route. Every
+  // read of the route for a move or an arrival goes through this, so that none
+  // judges skip logic for an earlier date.
+  const stateToday = useCallback(() => {
+    dispatch(dateRead());
+    return interviewStore.getState();
+  }, [dispatch, interviewStore]);
   // Judged before the browser paints, and after the date is read, which cannot
   // be done during render. The stage is not rendered until then.
   useLayoutEffect(() => {
     if (arrival.step !== currentStep || arrival.destination !== null) return;
-    dispatch(dateRead());
     // oxlint-disable-next-line react/set-state-in-effect -- the route is known only once the date is read, which changes the store, and is judged before the stage is painted
     setArrival({
       step: currentStep,
       destination: resolveArrivalStep({
         step: currentStep,
-        navigation: getNavigableStages(interviewStore.getState(), currentStep),
+        navigation: getNavigableStages(stateToday(), currentStep),
         ...(reviewMode && { end: reviewEnd }),
       }),
     });
-  }, [arrival, currentStep, dispatch, interviewStore, reviewEnd, reviewMode]);
+  }, [arrival, currentStep, reviewEnd, reviewMode, stateToday]);
   // A participant who does not belong there moves on. A passive effect, so
   // that the step is reported to the host's current handler.
   useEffect(() => {
@@ -330,6 +336,20 @@ export default function useInterviewNavigation(
     [],
   ) as RegisterBeforeNext;
 
+  // Leaves the stage on screen for `step`, which the interview's navigation has
+  // chosen (`requestedStep`). It takes off every beforeNext handler of the
+  // stage, which the stage registers again only when it is mounted again.
+  const leaveFor = useCallback(
+    (step: number) => {
+      const meta = getInterviewProgress(protocolStages, step);
+      setProgress(meta.progress);
+      registerBeforeNext(null);
+      setRequestedStep(step);
+      setStep(step, meta);
+    },
+    [protocolStages, registerBeforeNext, setStep],
+  );
+
   // A move the participant asked for with the Back or Next button (or the
   // key that presses it) is heard as the press of a button, once the
   // interview has actually moved: to another prompt or stage, or within the
@@ -382,9 +402,8 @@ export default function useInterviewNavigation(
         // From this point on we are definitely navigating stages
         // Read after beforeNext handlers finish: form submission can update the
         // network, which can immediately change the active route.
-        dispatch(dateRead());
         const navigation = getNavigableStages(
-          interviewStore.getState(),
+          stateToday(),
           currentStepRef.current,
         );
         const nextStep = navigation.nextValidStageIndex;
@@ -393,12 +412,7 @@ export default function useInterviewNavigation(
           return;
         }
         setReviewBoundaryReached(false);
-        const meta = getInterviewProgress(protocolStages, nextStep);
-        setProgress(meta.progress);
-        registerBeforeNext(null);
-        setRequestedStep(nextStep);
-
-        setStep(nextStep, meta);
+        leaveFor(nextStep);
         moved();
       });
     },
@@ -407,14 +421,12 @@ export default function useInterviewNavigation(
       dispatch,
       isLastPrompt,
       isStillOnScreen,
+      leaveFor,
       playSound,
       promptIndex,
-      registerBeforeNext,
-      protocolStages,
       reviewEnd,
       reviewMode,
-      setStep,
-      interviewStore,
+      stateToday,
       writesSettled,
     ],
   );
@@ -458,9 +470,8 @@ export default function useInterviewNavigation(
           return;
         }
 
-        dispatch(dateRead());
         const navigation = getNavigableStages(
-          interviewStore.getState(),
+          stateToday(),
           currentStepRef.current,
         );
         const previousStep = navigation.previousValidStageIndex;
@@ -470,25 +481,19 @@ export default function useInterviewNavigation(
         if (previousStep === currentStepRef.current) {
           return;
         }
-        const meta = getInterviewProgress(protocolStages, previousStep);
-        setProgress(meta.progress);
-        registerBeforeNext(null);
-        setRequestedStep(previousStep);
-        setStep(previousStep, meta);
+        leaveFor(previousStep);
         moved();
       });
     },
     [
       blocksBackward,
-      setStep,
       dispatch,
       isFirstPrompt,
       isStillOnScreen,
+      leaveFor,
       playSound,
       promptIndex,
-      registerBeforeNext,
-      protocolStages,
-      interviewStore,
+      stateToday,
       writesSettled,
     ],
   );
@@ -524,10 +529,8 @@ export default function useInterviewNavigation(
 
         // Confirm before running beforeNext handlers, so declining leaves the
         // current screen untouched rather than saving or resetting it first.
-        dispatch(dateRead());
-        const initialAvailability = getStageAvailabilityMap(
-          interviewStore.getState(),
-        )[targetIndex];
+        const initialAvailability =
+          getStageAvailabilityMap(stateToday())[targetIndex];
         let confirmedUnavailable = false;
         if (initialAvailability && initialAvailability.kind !== 'available') {
           confirmedUnavailable =
@@ -550,10 +553,8 @@ export default function useInterviewNavigation(
         // Re-check after beforeNext handlers: saving the current screen may
         // have made this target locally hidden or bypassed by a new route.
         if (!(await allStored(writesSettled()))) return;
-        dispatch(dateRead());
-        const targetAvailability = getStageAvailabilityMap(
-          interviewStore.getState(),
-        )[targetIndex];
+        const targetAvailability =
+          getStageAvailabilityMap(stateToday())[targetIndex];
         const targetIsUnavailable =
           targetAvailability !== undefined &&
           targetAvailability.kind !== 'available';
@@ -567,13 +568,8 @@ export default function useInterviewNavigation(
         }
         if (!isStillOnScreen(fromStep)) return;
         // Chosen here, on the route or confirmed off it.
-        setRequestedStep(targetIndex);
-
-        const meta = getInterviewProgress(protocolStages, targetIndex);
         setReviewBoundaryReached(false);
-        setProgress(meta.progress);
-        registerBeforeNext(null);
-        setStep(targetIndex, meta);
+        leaveFor(targetIndex);
         // Only the participant jumps, from the list of screens: heard as the
         // Back and Next buttons are.
         playSound('tap-button');
@@ -583,15 +579,12 @@ export default function useInterviewNavigation(
       blocksBackward,
       blocksForward,
       currentStep,
-      dispatch,
       isStillOnScreen,
+      leaveFor,
       playSound,
-      protocolStages,
-      registerBeforeNext,
       reviewEnd,
       reviewMode,
-      setStep,
-      interviewStore,
+      stateToday,
       writesSettled,
     ],
   );
