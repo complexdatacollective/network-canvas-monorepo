@@ -368,7 +368,9 @@ export const getLastAvailableAuthoredStageIndex = (
  * The route as it is now. A participant is about to reach a stage when they
  * navigate, so what navigates dispatches `dateRead` before it reads this.
  */
-export const getStageAvailabilityMap = createSelector(
+export const getStageAvailabilityMap: (
+  state: RootState,
+) => Record<number, StageAvailability> = createSelector(
   getStages,
   getRouteReads,
   (stages, reads) =>
@@ -380,16 +382,15 @@ export const getStageAvailabilityMap = createSelector(
  * on the active route. Both a stage's own skip rule and an earlier stage's
  * targeted jump make it unavailable to automatic navigation.
  */
-export const getSkipMap = createSelector(
-  getStageAvailabilityMap,
-  (availabilityMap): Record<number, boolean> =>
+export const getSkipMap: (state: RootState) => Record<number, boolean> =
+  createSelector(getStageAvailabilityMap, (availabilityMap) =>
     Object.fromEntries(
       Object.entries(availabilityMap).map(([index, availability]) => [
         index,
         availability.kind !== 'available',
       ]),
     ),
-);
+  );
 
 // Selector that uses the live route to determine the nearest next and previous
 // available stages for the supplied current step.
