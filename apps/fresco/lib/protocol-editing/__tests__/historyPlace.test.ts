@@ -47,4 +47,16 @@ describe('placeOfChange', () => {
       }),
     ).toEqual({ page: 'languages' });
   });
+
+  it('shows the languages when only the shared wording changed, but the stage when one changed too', () => {
+    const after = {
+      ...before,
+      interfaceText: { ...before.interfaceText, 'navigation.next': {} },
+    };
+    expect(place(['settings'], after)).toEqual({ page: 'languages' });
+    expect(place(['settings', `stage:${stageId}`], after)).toEqual({
+      page: 'stages',
+      stageId,
+    });
+  });
 });

@@ -26,6 +26,9 @@ export function placeOfChange(
       ? { page: 'stages', stageId }
       : { page: 'stages' };
   }
+  if (!isEqual(before.interfaceText, after.interfaceText)) {
+    return { page: 'languages' };
+  }
   const kinds = new Set(refs.map(({ kind }) => kind));
   if (kinds.has('assets')) return { page: 'resources' };
   if (Array.from(kinds).some((kind) => kind.startsWith('codebook'))) {
