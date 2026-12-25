@@ -179,42 +179,50 @@ export const newConditionVersion = (): Readonly<{
 });
 
 /**
- * `state` with its cases depending on `kind`. `newRow` makes the first case
- * that depends on rules where there is none (and writes its condition). The
- * attribute is kept between two kinds that can both read it.
+ * `state` with its cases depending on `kind`, and the conditions that the
+ * change adds (`written`): its first case that depends on rules where it has
+ * none, whose condition has no rules yet. The attribute is kept between two
+ * kinds that can both read it.
  */
 export const logicBlockWithKind = <State extends LogicBlockState>(
   state: State,
   kind: LogicKind,
   choices: readonly DynamicValueChoice[],
-  newRow: () => ConditionVersionMeta,
-): State => {
-  switch (kind) {
-    case 'rules':
-      return {
-        ...state,
-        kind,
-        conditionVersions:
-          state.conditionVersions.length > 0
-            ? state.conditionVersions
-            : [newRow()],
-      };
-    case 'answers': {
-      const offered = answerChoices(choices);
-      const value = offered.some((choice) => choice.name === state.value)
-        ? state.value
-        : offered[0]?.name;
-      return { ...state, kind, value, answerKeys: caseKeysOf(choices, value) };
+): Readonly<{
+  state: State;
+  written: Readonly<Record<string, ConditionDraft>>;
+}> => {
+  if (kind === 'rules') {
+    if (state.conditionVersions.length > 0) {
+      return { state: { ...state, kind }, written: {} };
     }
-    case 'number':
-    default: {
-      const offered = numberChoices(choices);
-      const value = offered.some((choice) => choice.name === state.value)
-        ? state.value
-        : offered[0]?.name;
-      return { ...state, kind, value, answerKeys: [] };
-    }
+    const { conditionVersion, condition } = newConditionVersion();
+    return {
+      state: { ...state, kind, conditionVersions: [conditionVersion] },
+      written: { [conditionVersion.conditionId]: condition },
+    };
   }
+  const offered =
+    kind === 'answers' ? answerChoices(choices) : numberChoices(choices);
+  const value = offered.some((choice) => choice.name === state.value)
+    ? state.value
+    : offered[0]?.name;
+  const answerKeys = kind === 'answers' ? caseKeysOf(choices, value) : [];
+  return { state: { ...state, kind, value, answerKeys }, written: {} };
+};
+
+/** Logic whose cases depend on `kind`, to put in, with its conditions. */
+export const newLogicOfKind = (
+  kind: LogicKind,
+  choices: readonly DynamicValueChoice[],
+) => {
+  const empty: LogicBlockState = {
+    kind,
+    conditionVersions: [],
+    value: undefined,
+    answerKeys: [],
+  };
+  return logicBlockWithKind(empty, kind, choices);
 };
 
 /** A case as it was before a change, and whether it has content. */

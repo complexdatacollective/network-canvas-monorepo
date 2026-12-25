@@ -4,7 +4,6 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
@@ -32,12 +31,13 @@ import {
   contentAfterChange,
   type LogicBlockState,
   logicBlockWithKind,
-  newConditionVersion,
 } from './logicBlockModel.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
+  LOGIC_FOOTER_BUTTON,
   LogicKindChoice,
   LogicSettingsControls,
+  LogicWordingOnly,
   logicWithoutRules,
   useVersionDropConfirmation,
   writeConditionsTo,
@@ -50,12 +50,6 @@ const messages = defineMessages({
     defaultMessage: 'Nothing is shown',
     description:
       'Shown in an empty field of the settings of conditional text, where the words of one case are written: in that case, the participant sees nothing in its place.',
-  },
-  wordingOnly: {
-    id: 'protocolBuilder.inlineLogic.wordingOnly',
-    defaultMessage: 'Only the words of each case can be changed here.',
-    description:
-      'Note in the settings of conditional text, where its rules and cases are shown but cannot be changed.',
   },
   remove: {
     id: 'protocolBuilder.inlineLogic.remove',
@@ -193,13 +187,8 @@ export function InlineLogicSettings({
 
   const choose = async (kind: LogicKind) => {
     if (kind !== state.kind) {
-      const written: Record<string, ConditionDraft> = {};
-      const next = logicBlockWithKind(state, kind, environment.choices, () => {
-        const added = newConditionVersion();
-        written[added.conditionVersion.conditionId] = added.condition;
-        return added.conditionVersion;
-      });
-      if (!(await apply(next, written))) return;
+      const changed = logicBlockWithKind(state, kind, environment.choices);
+      if (!(await apply(changed.state, changed.written))) return;
     }
     onChosen();
   };
@@ -257,6 +246,7 @@ export function InlineLogicSettings({
   const removeButton = environment.changesLogic ? (
     <Button
       color="destructive"
+      className={LOGIC_FOOTER_BUTTON}
       icon={<Trash2 aria-hidden />}
       onClick={() => void remove()}
     >
@@ -278,16 +268,7 @@ export function InlineLogicSettings({
         content={showField}
         footer={removeButton}
       />
-      {/* Says why the logic, shown above, cannot be changed. */}
-      {!environment.changesLogic && environment.editable && (
-        <div className="pt-2 pb-4">
-          <Alert variant="info">
-            <AlertDescription>
-              {intl.formatMessage(messages.wordingOnly)}
-            </AlertDescription>
-          </Alert>
-        </div>
-      )}
+      <LogicWordingOnly />
     </div>
   );
 }

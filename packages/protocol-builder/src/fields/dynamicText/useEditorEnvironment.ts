@@ -196,6 +196,9 @@ export function useEditorEnvironment({
     setConditions !== undefined && (aboutChoices.length > 0 || allowEgoRules);
   const [pendingLogicBlock, setPendingLogicBlock] =
     useState<HTMLElement | null>(null);
+  const [casesAtOpening, setCasesAtOpening] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const labelTranslation = (label: unknown) =>
     label === undefined
@@ -280,6 +283,8 @@ export function useEditorEnvironment({
       ),
     pendingLogicBlock,
     setPendingLogicBlock,
+    casesAtOpening,
+    setCasesAtOpening,
   };
 
   const pillLabelsKey = useMemo(

@@ -5,6 +5,16 @@ import { firstSettingsControlIn } from '@codaco/fresco-ui/form/fields/RichTextEd
 /** What marks the row of one case in the settings of logic. */
 const CASE_ROW = '[data-logic-case]';
 
+/**
+ * The rows of the settings of a conditional section, which are drawn in the
+ * text (`LogicBlockSettingsRow`): the row of a case stands above the content
+ * of the case, and so not beside the other rows. Of sections in each other,
+ * only one shows its settings.
+ */
+const SECTION = '[data-logic-block-view]';
+const SECTION_ROW = '[data-logic-settings]';
+const SECTION_CASE_ROW = '[data-logic-settings="branch"]';
+
 /** The elements that `next` leads to from `start`, the nearest first. */
 const siblingsFrom = (
   start: Element,
@@ -17,6 +27,27 @@ const siblingsFrom = (
   return found;
 };
 
+/** As `focusAfterCaseRemoval`, for the case of a section in `row`. */
+const focusInSection = (section: Element, row: Element) => {
+  const place = Array.from(section.querySelectorAll(SECTION_CASE_ROW)).indexOf(
+    row,
+  );
+  return (): HTMLElement | null => {
+    const cases = Array.from(section.querySelectorAll(SECTION_CASE_ROW));
+    const rows = Array.from(section.querySelectorAll(SECTION_ROW));
+    const places = [
+      ...cases.slice(0, place).toReversed(),
+      ...cases.slice(place),
+      ...rows.toReversed(),
+    ];
+    for (const each of places) {
+      const found = firstSettingsControlIn(each);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+};
+
 /**
  * Where the keyboard goes once `control`, which removes the case whose row it
  * is in, has gone with that row: to the nearest case before it that has a
@@ -27,6 +58,9 @@ const siblingsFrom = (
 export const focusAfterCaseRemoval = (
   control: Element | null,
 ): (() => HTMLElement | null) | undefined => {
+  const sectionRow = control?.closest(SECTION_CASE_ROW);
+  const section = sectionRow?.closest(SECTION);
+  if (sectionRow && section) return focusInSection(section, sectionRow);
   const row = control?.closest(CASE_ROW);
   const rows = row?.parentElement;
   if (!row || !rows) return undefined;

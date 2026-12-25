@@ -108,6 +108,8 @@ export function TextEnvironment({
     },
     pendingLogicBlock: null,
     setPendingLogicBlock: () => undefined,
+    casesAtOpening: new Set(),
+    setCasesAtOpening: () => undefined,
   };
   return (
     <DynamicTextEnvironmentContext value={environment}>

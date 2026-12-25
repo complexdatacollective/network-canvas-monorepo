@@ -137,16 +137,16 @@ const stageMessages = defineMessages({
   logicWithoutRules: {
     id: 'protocolBuilder.schemaProblem.logicWithoutRules',
     defaultMessage:
-      '{fieldLabel} contains logic that has no rules. Add a rule to the logic, or delete the logic.',
+      '{fieldLabel} contains conditional text or a conditional section with a case that has no rules. Add a rule to the case, or delete the case.',
     description:
-      'Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) whose “If” has no rules, which the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
+      'Shown beside one section of a stage editor, and beside the text field, when the text contains conditional text (words that change with the case) or a conditional section (paragraphs or questions that are shown only in some cases), and one of its cases depends on rules but has none, which the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
   },
   logicRulesRefused: {
     id: 'protocolBuilder.schemaProblem.logicRulesRefused',
     defaultMessage:
-      '{fieldLabel} contains logic with a rule that cannot be used. Open the logic to correct its rules.',
+      '{fieldLabel} contains conditional text or a conditional section with a rule that cannot be used. Select it, then correct its rules.',
     description:
-      'Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) with a rule that the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
+      'Shown beside one section of a stage editor, and beside the text field, when the text contains conditional text (words that change with the case) or a conditional section (paragraphs or questions that are shown only in some cases) with a rule that the stage cannot be saved with. “It” is the conditional text or the conditional section. fieldLabel is the name of the text field and starts the sentence.',
   },
   elsewhereNothingThere: {
     id: 'protocolBuilder.schemaProblem.elsewhereNothingThere',

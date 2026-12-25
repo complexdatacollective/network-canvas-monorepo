@@ -1,151 +1,164 @@
-import { Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import {
-  BlockDeleteButton,
-  BlockSettingsButton,
-  BlockShelf,
-  BlockShelfRoot,
-  BlockTab,
-  LogicBlockIcon,
+  firstSettingsControlIn,
+  LogicBlockSettingsRow,
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
+  useLeavingLogicBlock,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 
 import {
   useFinishStageStep,
   useJoinStageStep,
 } from '../../form/StageHistoryProvider.tsx';
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
-import { type TakeOut, takeOutNow } from '../takeOutOnClose.ts';
-import { VariablePill } from '../VariablePill.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
-  caseKeysOf,
-  logicBlockStateOf,
+  logicBlockWithKind,
   missingNumberCategories,
   numberBranchesIn,
 } from './logicBlockModel.ts';
 import {
-  LogicBlockSettings,
+  LogicBlockCaseSettings,
+  sectionMessages,
   useLogicBlockRemoval,
-} from './LogicBlockPopover.tsx';
+  useLogicBlockSettings,
+} from './LogicBlockSettings.tsx';
 import { LogicCaption } from './LogicCaption.tsx';
-import { logicMessages } from './logicOptions.ts';
-import { logicWithoutRules } from './LogicSettingsControls.tsx';
-import { logicBlockTitle } from './versionLabels.ts';
+import { type LogicKind, logicMessages } from './logicOptions.ts';
+import {
+  LOGIC_FOOTER_BUTTON,
+  LogicFooter,
+  LogicKindChoice,
+  LogicKindRow,
+  LogicWordingOnly,
+  logicWithoutRules,
+} from './LogicSettingsControls.tsx';
 
 const messages = defineMessages({
-  addAnswer: {
-    id: 'protocolBuilder.logicBlock.addAnswer',
-    defaultMessage: 'Add a version for another answer',
-    description:
-      'Button at the foot of a logic block that has different content for each answer. It opens the block’s settings, where the researcher chooses which answers have content of their own.',
-  },
   addNumberForms: {
     id: 'protocolBuilder.logicBlock.addNumberForms',
-    defaultMessage: 'Add a version for each number form of {language}',
+    defaultMessage: 'Add a case for each number form of {language}',
     description:
-      'Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, which can happen when the block was copied from another language. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”.',
+      'Button at the foot of a conditional section that has a case for singular or plural numbers, shown when the section lacks cases for some of the number forms of the language being edited, which can happen when the section was copied from another language. It adds the missing cases, empty. language is the name of the language being edited, such as “Arabic”.',
   },
 });
 
 /**
- * A logic block in researcher text: its heading (what decides which branch
- * is shown), its branches, and its settings, which open in its shelf
- * (`BlockShelf`) under the heading, from the settings button in its tab
- * (`BlockTab`), as every other block's do, and as the block is put in. After
- * the settings button, the tab has the button that deletes the block, which
- * asks first when the block has content. The tab shows while the block
- * shows its chrome: while the pointer is over it, while it is selected, or
- * while its shelf is open.
+ * How far a section just put in has got: what its cases depend on is still to
+ * be chosen, or it has been chosen and the settings have not yet been left.
+ */
+type Phase = 'choosing' | 'settings';
+
+/**
+ * A conditional section in researcher text. At rest it is its cases, each
+ * under a caption that says when it is shown (`LogicCaption`). While it is
+ * selected, or the caret is in one of its cases, it shows its settings in
+ * place, as conditional text shows its own: above the cases, what they depend
+ * on; in the place of each caption, what selects the case
+ * (`LogicBlockCaseSettings`), with the content of the case below it; and under
+ * the cases, the buttons that add a case and delete the section, which asks
+ * first when the section has content.
+ *
+ * A section just put in shows only the choice of what its cases depend on,
+ * until that is chosen. It is taken back, as if it had never been put in, if
+ * the researcher leaves it before that, or leaves it with cases that depend
+ * on rules, none of which has a rule, and nothing written in any: a condition
+ * with no rules cannot be saved.
  */
 function LogicBlockView({
   meta,
   branches,
   content,
-  editable,
+  open,
   update,
   remove,
   takeBack,
-  selectKeepingFocus,
   fieldScope,
   branchesWithContent,
 }: RichTextLogicBlockViewProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
-  const { pendingLogicBlock, setPendingLogicBlock } = environment;
+  const {
+    pendingLogicBlock,
+    setPendingLogicBlock,
+    setCasesAtOpening,
+    changesLogic,
+  } = environment;
   const { name: languageName } = useLanguageNaming();
-  // The block's heading and buttons are in the interface's words, drawn in
-  // text in the language being edited.
-  const interfaceLanguage = useInterfaceLanguage();
-  const [open, setOpen] = useState(false);
-  // Counts the openings of the settings, so that each starts afresh.
-  const [openings, setOpenings] = useState(0);
-  // Set while the settings ask a question over themselves.
-  const asking = useRef(false);
-  // Whether the block was put in from the toolbar as its settings opened,
-  // until they close.
-  const [justPutIn, setJustPutIn] = useState(false);
-  const state = logicBlockStateOf(meta, branches);
-  const removeBlock = useLogicBlockRemoval(
-    remove,
+  const { state, change, formScope } = useLogicBlockSettings(meta, branches, {
+    update,
+    fieldScope,
     branchesWithContent,
-    (next) => {
-      asking.current = next;
-    },
-  );
-  const changesLogic = editable && environment.changesLogic;
+  });
+  const removeBlock = useLogicBlockRemoval(remove, branchesWithContent);
+  const root = useRef<HTMLDivElement>(null);
+  const [phase, setPhase] = useState<Phase | null>(null);
+  const choosing = phase === 'choosing';
+
+  // The toolbar names the block by the element that the editor drew it in,
+  // which contains this one.
+  useLayoutEffect(() => {
+    if (
+      root.current === null ||
+      pendingLogicBlock?.contains(root.current) !== true
+    ) {
+      return;
+    }
+    setPendingLogicBlock(null);
+    // oxlint-disable-next-line react/set-state-in-effect -- which block is new is known only by the element that it is drawn in
+    setPhase('choosing');
+  }, [pendingLogicBlock, setPendingLogicBlock]);
 
   // Part of putting the block in, for the stage's Undo, not a deletion.
   const join = useJoinStageStep();
-  useFinishStageStep(
-    open &&
-      justPutIn &&
-      logicWithoutRules(state, environment.conditions.values),
-  );
-  const setSettingsOpen = (
-    next: boolean,
-    { takeOut = takeOutNow }: Readonly<{ takeOut?: TakeOut }> = {},
-  ) => {
-    if (!next && asking.current) return;
-    if (next && !open) {
-      setOpenings((count) => count + 1);
-      selectKeepingFocus();
+  const withoutRules = logicWithoutRules(state, environment.conditions.values);
+  useFinishStageStep(choosing || (phase === 'settings' && withoutRules));
+  useLeavingLogicBlock(phase !== null, () => {
+    setPhase(null);
+    if (choosing || (withoutRules && branchesWithContent().length === 0)) {
+      // The keyboard stays where the researcher moved it.
+      join(() => takeBack({ focus: false }));
     }
-    setOpen(next);
-    if (next || !justPutIn) return;
-    setJustPutIn(false);
-    // A block whose rules were never written is taken back as its settings
-    // close, as cancelling the rules of new logic leaves nothing: a
-    // condition with no rules cannot be saved. Undo does not bring it back.
-    // The keyboard stays where the researcher moved it, if they closed the
-    // settings by moving it to something else on the page.
-    if (logicWithoutRules(state, environment.conditions.values)) {
-      takeOut((focus) => join(() => takeBack(focus)));
+  });
+
+  // The cases that it has as its settings open.
+  const latestKeys = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    latestKeys.current = branches.map(({ key }) => key);
+  });
+  const isNew = phase !== null;
+  useLayoutEffect(() => {
+    if (open) setCasesAtOpening(new Set(isNew ? [] : latestKeys.current));
+  }, [open, isNew, setCasesAtOpening]);
+
+  // A block just put in takes the keyboard to the choice, and then to the
+  // settings that take its place.
+  const shown = choosing ? 'choice' : open ? 'settings' : null;
+  useEffect(() => {
+    if (!isNew || shown === null || root.current === null) return;
+    const control = firstSettingsControlIn(root.current);
+    control?.focus({ preventScroll: true });
+    control
+      ?.closest('[data-logic-settings]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [isNew, shown]);
+
+  const choose = async (kind: LogicKind) => {
+    if (kind !== state.kind) {
+      const changed = logicBlockWithKind(state, kind, environment.choices);
+      if (!(await change(changed.state, changed.written))) return;
     }
+    setPhase('settings');
   };
-  const openSettings = () => setSettingsOpen(true);
-  const pill =
-    (state.kind === 'answers' || state.kind === 'number') &&
-    state.value !== undefined &&
-    state.value !== '' ? (
-      <VariablePill
-        {...environment.naming.pillFor(state.value)}
-        size="sm"
-        describeKind
-      />
-    ) : null;
-  const missingAnswers =
-    state.kind === 'answers'
-      ? caseKeysOf(environment.choices, state.value).filter(
-          (key) => !state.answerKeys.includes(key),
-        )
-      : [];
+  const apply: Parameters<typeof LogicKindRow>[0]['apply'] = (next, written) =>
+    void change(next, written);
+
   // Each language is its own text, so a block copied from another language
   // has that language's number forms.
   const missingNumbers =
@@ -154,141 +167,89 @@ function LogicBlockView({
       : [];
 
   return (
-    <BlockShelfRoot
-      open={open && changesLogic}
-      onOpenChange={(next, { takeOut }) => setSettingsOpen(next, { takeOut })}
-      // A block just put in, whose rules are still to be written, is taken
-      // back by a press anywhere else on the page, as a new field that is
-      // still empty is.
-      closesOnOutsidePress={
-        justPutIn && logicWithoutRules(state, environment.conditions.values)
-      }
-    >
-      <div
-        // Opens the settings of a block just put in from the toolbar, once it
-        // is drawn. A new function on each render, so React calls it again
-        // after the toolbar names the block.
-        ref={(node) => {
-          // The toolbar names the block by the element the editor drew it in,
-          // which contains this one.
-          if (
-            node === null ||
-            pendingLogicBlock === null ||
-            !pendingLogicBlock.contains(node)
-          ) {
-            return;
-          }
-          setPendingLogicBlock(null);
-          setJustPutIn(true);
-          openSettings();
-        }}
-        className="group/logic-block flex flex-col"
-        data-logic-block={state.kind}
-      >
-        {changesLogic && (
-          <BlockTab>
-            <BlockSettingsButton name="Logic block settings" />
-            <BlockDeleteButton
-              name="Delete logic block"
-              onClick={async () => {
-                if (!(await removeBlock())) return;
-                // The block is gone already, and its settings with it.
-                setJustPutIn(false);
-                setOpen(false);
-              }}
-            />
-          </BlockTab>
-        )}
-        {/*
-          The heading wraps rather than cutting off what decides the block:
-          in a narrow editor the pill of its attribute goes onto the next line.
-        */}
-        <div
-          {...interfaceLanguage}
-          contentEditable={false}
-          data-logic-block-heading=""
-          className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
+    <div ref={root} data-logic-block={state.kind}>
+      {choosing && (
+        <LogicBlockSettingsRow
+          place="start"
+          name="Conditional section settings"
+          onEscape={() => {
+            setPhase(null);
+            join(() => takeBack());
+          }}
         >
-          <LogicBlockIcon className="text-info size-4 shrink-0" />
-          <span className="text-info shrink-0 font-bold">
-            {intl.formatMessage(logicBlockTitle)}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-            {pill !== null && (
-              <span className="max-w-full min-w-0 shrink-0">{pill}</span>
-            )}
-          </span>
-        </div>
-        <BlockShelf
-          name="Logic block settings"
-          className="border-info/40 border-b border-dashed"
-        >
-          <LogicBlockSettings
-            key={openings}
-            state={state}
-            update={update}
-            branchesWithContent={branchesWithContent}
-            fieldScope={fieldScope}
-            justPutIn={justPutIn}
+          <LogicKindChoice
+            name="logic-block-kind"
+            subject="content"
+            onChoose={(kind) => void choose(kind)}
           />
-        </BlockShelf>
-        {content}
-        {changesLogic && missingAnswers.length > 0 && (
-          <div
-            {...interfaceLanguage}
-            contentEditable={false}
-            className="px-3 pb-2 select-none"
-          >
-            <Button
-              // Drawn in the text itself, whatever the editor is mounted in.
-              size="sm"
-              variant="text"
-              icon={<Plus aria-hidden />}
-              onClick={openSettings}
-            >
-              {intl.formatMessage(messages.addAnswer)}
-            </Button>
-          </div>
-        )}
-        {changesLogic && missingNumbers.length > 0 && (
-          <div
-            {...interfaceLanguage}
-            contentEditable={false}
-            className="px-3 pb-2 select-none"
-          >
-            <Button
-              // Drawn in the text itself, whatever the editor is mounted in.
-              size="sm"
-              variant="text"
-              icon={<Plus aria-hidden />}
-              onClick={() =>
-                update(
-                  meta,
-                  numberBranchesIn(
-                    state.value ?? '',
-                    branches,
-                    environment.locale,
-                  ),
-                )
-              }
-            >
-              {intl.formatMessage(messages.addNumberForms, {
-                language: languageName(environment.locale),
-              })}
-            </Button>
-          </div>
-        )}
-      </div>
-    </BlockShelfRoot>
+        </LogicBlockSettingsRow>
+      )}
+      {open && !choosing && (
+        <LogicBlockSettingsRow
+          place="start"
+          name="Conditional section settings"
+        >
+          <LogicKindRow
+            name="logic-block"
+            subject="content"
+            state={state}
+            apply={apply}
+            {...(formScope !== undefined && { formScope })}
+          />
+        </LogicBlockSettingsRow>
+      )}
+      {/* Its cases stay in the page, as the editor writes in them. */}
+      <div hidden={choosing}>{content}</div>
+      {open && !choosing && (
+        <LogicBlockSettingsRow place="end" name="Conditional section actions">
+          {changesLogic ? (
+            <LogicFooter state={state} apply={apply} className="p-0">
+              {missingNumbers.length > 0 && (
+                <Button
+                  variant="text"
+                  className={LOGIC_FOOTER_BUTTON}
+                  icon={<Plus aria-hidden />}
+                  onClick={() =>
+                    update(
+                      meta,
+                      numberBranchesIn(
+                        state.value ?? '',
+                        branches,
+                        environment.locale,
+                      ),
+                    )
+                  }
+                >
+                  {intl.formatMessage(messages.addNumberForms, {
+                    language: languageName(environment.locale),
+                  })}
+                </Button>
+              )}
+              <Button
+                color="destructive"
+                className={LOGIC_FOOTER_BUTTON}
+                icon={<Trash2 aria-hidden />}
+                onClick={() => void removeBlock()}
+              >
+                {intl.formatMessage(sectionMessages.remove)}
+              </Button>
+            </LogicFooter>
+          ) : (
+            <LogicWordingOnly />
+          )}
+        </LogicBlockSettingsRow>
+      )}
+    </div>
   );
 }
 
-/** The logic blocks of researcher text, for `RichTextEditorField`. */
+/** The conditional sections of researcher text, for `RichTextEditorField`. */
 export const useLogicBlocks = (): RichTextLogicBlocks => {
   const intl = useAppIntl();
   return {
     View: LogicBlockView,
     BranchLabel: LogicCaption,
+    BranchSettings: LogicBlockCaseSettings,
     emptyBranchText: intl.formatMessage(logicMessages.emptyBranch),
   };
 };

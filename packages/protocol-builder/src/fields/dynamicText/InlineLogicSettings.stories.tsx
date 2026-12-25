@@ -1,104 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
-import {
-  type Codebook,
-  dynamicValueNameFor,
-  type DynamicValueRole,
-  type DynamicValueSiteContext,
-  optionCaseKey,
-} from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
-import { expectNotClipped } from '../../testing/logicStories.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
-import { hostBarsStyle } from '../hostBars.ts';
-import { DynamicMessageEditor } from './DynamicMessageEditor.tsx';
 import {
-  type EditorOwner,
-  EditorOwnerContext,
-  type TextDefinitions,
-} from './editorEnvironment.ts';
-import { functionsOf } from './functionCatalog.ts';
+  AGE,
+  byAge,
+  COUNT,
+  failsOnChangesInEffects,
+  FILLER,
+  LogicEditorHarness,
+  NAME,
+  pronounCases,
+  valueOf,
+} from '../../testing/logicEditorStories.tsx';
+import { expectNotClipped } from '../../testing/logicStories.tsx';
+import { hostBarsStyle } from '../hostBars.ts';
 import { functionValueName } from './functionPill.ts';
-import type { DynamicMessageSite } from './messageSite.ts';
-
-const PERSON = testTypeId('person');
-const NAME = testVariableId('name');
-const AGE = testVariableId('age');
-const GENDER = testVariableId('gender');
-const MAN = testId('option/gender/man');
-const WOMAN = testId('option/gender/woman');
-const NON_BINARY = testId('option/gender/non-binary');
-type Variables = NonNullable<
-  Parameters<typeof nodeTypeFixture>[0]
->['variables'];
-const NODE_VARIABLES: Variables = {
-  [NAME]: { name: 'name', type: 'text' },
-  [AGE]: { name: 'age', type: 'number' },
-  [GENDER]: {
-    name: 'gender',
-    type: 'categorical',
-    options: [
-      { id: MAN, value: 'man', label: { en: 'Man' } },
-      { id: WOMAN, value: 'woman', label: { en: 'Woman' } },
-      { id: NON_BINARY, value: 'non-binary', label: { en: 'Non-binary' } },
-    ],
-  },
-  [testVariableId('occupation')]: { name: 'occupation', type: 'text' },
-  [testVariableId('employer')]: { name: 'employer', type: 'text' },
-};
-const EGO_VARIABLES = {
-  [testVariableId('employed')]: { name: 'employed', type: 'boolean' },
-} as const;
-const CODEBOOK: Codebook = {
-  node: {
-    [PERSON]: nodeTypeFixture({ name: 'Person', variables: NODE_VARIABLES }),
-  },
-  ego: { variables: EGO_VARIABLES },
-};
-
-const valueOf = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
-
-const ADULT = testId('conditional-text/condition/adult');
-const COUNT = testId('conditional-text/function/people');
-const DEFINITIONS: TextDefinitions = {
-  conditions: {
-    [ADULT]: {
-      about: 'node',
-      rules: [
-        {
-          id: testId('conditional-text/rule/adult'),
-          type: 'node',
-          options: {
-            type: PERSON,
-            attribute: AGE,
-            operator: 'GREATER_THAN_OR_EQUAL',
-            value: 18,
-          },
-        },
-      ],
-    },
-  },
-  functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
-};
 
 /** How much of a page the bars of a host cover, such as Architect's. */
 const COVERED = { top: 60, bottom: 100 } as const;
-
-/** Words that change with whether the person is an adult. */
-const byAge = (adult: string, otherwise: string) =>
-  `{${dynamicValueNameFor({ kind: 'condition', conditionId: ADULT })}, select, true {${adult}} other {${otherwise}}}`;
-
-/** Words that change with the answer to one question. */
-const pronounCases = (man: string, woman: string, other: string) =>
-  `{${valueOf(GENDER)}, select, missing {${other}} ${optionCaseKey(MAN)} {${man}} ${optionCaseKey(WOMAN)} {${woman}} other {${other}}}`;
 
 const FRIEND = `Is {${valueOf(NAME)}} ${byAge('your friend', 'someone you know')}?`;
 const WITH_AGE = `Tell us about {${valueOf(NAME)}}${byAge(`, who is {${valueOf(AGE)}} years old`, '')}.`;
@@ -110,106 +32,9 @@ const PARAGRAPHS = [
   `The next questions are about ${byAge('your friend', 'someone you know')} {${valueOf(NAME)}}. You can skip any question that you do not want to answer.`,
   'Your answers are private, and nobody whom you name will see them.',
 ].join('\n\n');
-/** Enough paragraphs for the page to scroll. */
-const FILLER = Array.from(
-  { length: 30 },
-  () => 'You can stop the interview at any time.',
-);
-
-type HarnessProps = Readonly<{
-  /** The string that is being edited, as it is stored. */
-  message: string;
-  /** Whether it is text of several lines, as on an Information stage. */
-  multiLine?: boolean;
-  /** Whether the string can only be read. */
-  readOnly?: boolean;
-  /** Whether only its words can be changed, as in a translation. */
-  wordsOnly?: boolean;
-  /** The width of the column that it is in, in pixels. */
-  width?: number;
-  /** The direction of the string's language. */
-  dir?: 'ltr' | 'rtl';
-}>;
-
-/** A string of a stage about a Person node, with the stage's definitions. */
-function Harness({
-  message,
-  multiLine = false,
-  readOnly = false,
-  wordsOnly = false,
-  width,
-  dir,
-}: HarnessProps) {
-  const [text, setText] = useState(message);
-  const [definitions, setDefinitions] = useState(DEFINITIONS);
-  const owner: EditorOwner = {
-    owner: { kind: 'stage' },
-    definitions,
-    ...(!wordsOnly && {
-      writeDefinitions: (update) => setDefinitions(update),
-    }),
-  };
-  const context: DynamicValueSiteContext = {
-    roles: new Set<DynamicValueRole>(['node', 'ego']),
-    entityTypeOf: (role) => (role === 'node' ? PERSON : undefined),
-    variablesFor: (role) => (role === 'ego' ? EGO_VARIABLES : NODE_VARIABLES),
-    functions: functionsOf(definitions.functions),
-    conditions: new Map(
-      Object.keys(definitions.conditions).map((id) => [
-        id,
-        { about: 'node' as const },
-      ]),
-    ),
-  };
-  const site: DynamicMessageSite = {
-    context,
-    conditions: {
-      values: definitions.conditions,
-      codebook: CODEBOOK,
-      subject: { entity: 'node', type: PERSON },
-      allowEgoRules: true,
-    },
-  };
-  const label = multiLine ? 'Page content' : 'Prompt';
-  return (
-    <ProtocolLocalizationProvider
-      localization={{ defaultLocale: 'en', locales: ['en'] }}
-    >
-      <DialogProvider>
-        <EditorOwnerContext value={owner}>
-          <div className="mx-auto max-w-4xl p-8" style={{ width }} dir={dir}>
-            <span id="string-label" className="mb-2 block font-semibold">
-              {label}
-            </span>
-            <DynamicMessageEditor
-              id="string"
-              name="string"
-              ariaLabelledBy="string-label"
-              ariaDescribedBy=""
-              readOnly={readOnly}
-              markdown
-              singleLine={!multiLine}
-              message={text}
-              onMessageChange={(next) => setText(next ?? '')}
-              locale="en"
-              site={site}
-            />
-            <output data-testid="message" hidden>
-              {text}
-            </output>
-          </div>
-        </EditorOwnerContext>
-      </DialogProvider>
-    </ProtocolLocalizationProvider>
-  );
-}
-
-/** What React has refused to draw in the story that is running. */
-const refused: string[] = [];
-
 const meta = {
   title: 'Protocol Builder/Fields/Dynamic text/Conditional text',
-  component: Harness,
+  component: LogicEditorHarness,
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -221,24 +46,8 @@ const meta = {
   },
   args: { message: FRIEND },
   tags: ['autodocs'],
-  // No change of the text is made while React runs effects, which cannot draw
-  // the elements in the text then, and says so.
-  beforeEach: () => {
-    const reported = console.error;
-    refused.length = 0;
-    console.error = (...args: unknown[]) => {
-      if (String(args[0]).includes('flushSync')) refused.push(String(args[0]));
-      reported(...args);
-    };
-    return () => {
-      console.error = reported;
-    };
-  },
-  // Not in the cleanup above, which would fail the next story instead.
-  afterEach: async () => {
-    await expect(refused).toEqual([]);
-  },
-} satisfies Meta<typeof Harness>;
+  ...failsOnChangesInEffects,
+} satisfies Meta<typeof LogicEditorHarness>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -695,7 +504,7 @@ export const BetweenTheHostsBars: Story = {
         paddingBottom: COVERED.bottom,
       }}
     >
-      <Harness {...args} />
+      <LogicEditorHarness {...args} />
     </div>
   ),
   play: async ({ canvasElement }) => {

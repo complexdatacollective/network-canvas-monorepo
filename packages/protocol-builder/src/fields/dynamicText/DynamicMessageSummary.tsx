@@ -628,7 +628,7 @@ export function DynamicMessageSummary({
   multiline: boolean;
   /**
    * What the logic that is drawn with its versions chooses: content, for a
-   * logic block, or wording, for a line of text that is one piece of inline
+   * conditional section, or wording, for a line of text that is one piece of
    * logic written out by version. It decides what the logic is called.
    */
   logicChooses?: LogicSubject;

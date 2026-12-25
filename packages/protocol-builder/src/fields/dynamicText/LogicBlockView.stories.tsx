@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import {
   FIRST_STRONG_ISOLATE,
@@ -14,22 +14,22 @@ import {
   INFORMATION_STAGE,
   pageContentField,
   seedPageWithLogic,
+  selectLogicBlock,
   SHOWN_WHEN_MET,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
-import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { testId } from '../../testing/testId.ts';
 
 const meta = {
-  title: 'Protocol Builder/Fields/Dynamic text/Logic block',
+  title: 'Protocol Builder/Fields/Dynamic text/Conditional section',
   component: FieldStoryHost,
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'A conditional section: content of a page that is shown only in some cases. The frame has a part for each case, with a caption that says when the case applies; the last part is shown otherwise.',
+          'A conditional section: content of a page that is shown only in some cases. At rest it is a line that branches to each case, with a caption that says when the case applies. While it is selected, or the caret is in it, it shows its settings in place.',
       },
     },
   },
@@ -44,7 +44,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Each part of the block is labelled with the case in which it is shown. */
+/** At rest, each case has a caption that says when it is shown. */
 export const ABlockOfThePage: Story = {
   args: { seedEdit: seedPageWithLogic },
   play: async ({ canvasElement }) => {
@@ -61,6 +61,9 @@ export const ABlockOfThePage: Story = {
     await expect(frame).toHaveTextContent('If ego_name has an answer');
     await expect(frame).toHaveTextContent('Otherwise');
     await expect(frame).toHaveTextContent(SHOWN_WHEN_MET);
+    await expect(
+      canvas.queryByRole('group', { name: 'Conditional section settings' }),
+    ).toBeNull();
   },
 };
 
@@ -72,8 +75,8 @@ const CHILDREN = testId('story/ego/children');
 
 /**
  * A protocol whose default language, and so the editing language, is
- * Arabic, with a page written in Arabic that contains a logic block with
- * content for each number form of the participant's number of children.
+ * Arabic, with a page written in Arabic that contains a conditional
+ * section with content for each number form of the participant's number of children.
  */
 const seedArabicPageWithNumberForms = (host: InMemoryHost) => {
   host.store.applyAsCollaborator(SETTINGS, {
@@ -158,12 +161,12 @@ const expectDrawnAfterThePrecedingCharacter = async (
 };
 
 /**
- * Arabic text is edited right to left, while the logic block's heading, the
- * captions of its cases and its button are in the interface's language,
- * English. They are drawn left to right, so that the ellipsis at the end of a
- * list of numbers stays at the end of the English words.
+ * Arabic text is edited right to left, while the captions of a section and
+ * its settings are in the interface's language, English. They are drawn left
+ * to right, so that the ellipsis at the end of a list of numbers stays at the
+ * end of the English words.
  */
-export const HeadingInTheInterfaceLanguage: Story = {
+export const CaptionsInTheInterfaceLanguage: Story = {
   args: { seedEdit: seedArabicPageWithNumberForms },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -171,25 +174,18 @@ export const HeadingInTheInterfaceLanguage: Story = {
 
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await expect(editor.closest('[dir]')).toHaveAttribute('dir', 'rtl');
-    const heading = await waitFor(() => {
-      const found = editor.querySelector('[data-logic-block-heading]');
-      if (found?.querySelector('[data-variable-pill-size]') == null) {
-        throw new Error('No heading with its attribute yet');
-      }
+    const listed = await waitFor(() => {
+      const found = Array.from(
+        editor.querySelectorAll('[data-logic-caption]'),
+      ).find((caption) => caption.textContent?.endsWith('…'));
+      if (found === undefined) throw new Error('No case for a list of numbers');
       return found;
     });
-    await expect(heading).toHaveTextContent(/Conditional section ?children/);
-
-    const labels = Array.from(
-      editor.querySelectorAll('[data-logic-branch-view]'),
-      (branch) => branch.querySelector('[contenteditable="false"]'),
-    );
-    const listed = labels.find((label) => label?.textContent?.endsWith('…'));
-    if (listed == null) throw new Error('No version for a list of numbers');
     await expectDrawnAfterThePrecedingCharacter(listed, '…');
 
-    const addForms = canvas.getByRole('button', {
-      name: /^Add a version for each number form of/,
+    await selectLogicBlock(canvasElement);
+    const addForms = await canvas.findByRole('button', {
+      name: /^Add a case for each number form of/,
     });
     await expect(addForms.closest('[dir]')).toHaveAttribute('dir', 'ltr');
   },
@@ -203,7 +199,7 @@ const IN_PERSON_DAILY = 'شخصيا، كل يوم.';
 const SEEN_DAILY = testId('story/condition/seen-daily');
 
 /**
- * A protocol in Arabic, as above, whose page contains a logic block with
+ * A protocol in Arabic, as above, whose page contains a conditional section with
  * one version for when the participant's contact includes the option above,
  * and one for otherwise.
  */
@@ -307,80 +303,5 @@ export const RulesInTheInterfaceLanguage: Story = {
     await expect(drawnAt(stopAt.text, stopAt.offset).right).toBeLessThanOrEqual(
       drawnAt(before.text, before.offset).left + 1,
     );
-  },
-};
-
-/**
- * A logic block put in from the Insert menu opens its settings at once, with one
- * part for when its rules are met and one for otherwise. "Add a rule" in
- * the settings opens the rule editor over them, whether it is pressed with
- * Enter or with a click: the settings stay open behind it, the new block
- * stays in the text, and the editor is the same editor throughout.
- *
- * (After the play function, the mirror check draws the story afresh in each
- * direction, which puts a new editor in place of this one. That is the check,
- * not the editor.)
- */
-export const PutInFromTheToolbar: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    await awaitPassiveEffects();
-
-    const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
-    await userEvent.click(editor);
-    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
-
-    const settings = await body.findByRole('group', {
-      name: 'Logic block settings',
-    });
-    await expect(within(settings).getByText('Cases depend on')).toBeVisible();
-    await waitFor(async () => {
-      await expect(editor).toHaveTextContent('Otherwise');
-    });
-    await expect(
-      editor.querySelectorAll('[data-logic-branch-view]').length,
-    ).toBeGreaterThanOrEqual(2);
-
-    const addRule = within(settings).getByRole('button', {
-      name: 'Add a rule',
-    });
-    const pressings = [
-      async () => {
-        addRule.focus();
-        await userEvent.keyboard('{Enter}');
-      },
-      () => userEvent.click(addRule),
-    ];
-    for (const press of pressings) {
-      await press();
-      const rules = await body.findByRole('dialog', {
-        name: 'Construct a Rule',
-      });
-      await expect(rules).toBeVisible();
-      await expect(
-        body.getByRole('group', { name: 'Logic block settings' }),
-      ).toBe(settings);
-      await expect(
-        // Hidden from assistive technology while the rule editor is open.
-        await canvas.findByRole('textbox', {
-          name: CONTENT_LABEL,
-          hidden: true,
-        }),
-      ).toBe(editor);
-      await expect(
-        editor.querySelectorAll('[data-logic-block-view]'),
-      ).toHaveLength(1);
-
-      await userEvent.click(
-        within(rules).getByRole('button', { name: 'Cancel' }),
-      );
-      await waitFor(() =>
-        expect(
-          body.queryByRole('dialog', { name: 'Construct a Rule' }),
-        ).toBeNull(),
-      );
-      await expect(settings).toBeInTheDocument();
-    }
   },
 };

@@ -364,7 +364,7 @@ export function FormDocumentEditor({
     ],
   );
 
-  // The Insert menu's Form Field item and Mod-Shift-F put in a field without an attribute
+  // The Insert menu's Form field item and Mod-Shift-F put in a field without an attribute
   // (which scrolls it to the middle of the page), and its settings open, in
   // which its attribute is chosen: at once if the block is drawn, or else as
   // soon as it is (`registerBlock`).

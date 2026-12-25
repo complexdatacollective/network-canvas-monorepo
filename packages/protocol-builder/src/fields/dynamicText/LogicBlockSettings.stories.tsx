@@ -1,0 +1,485 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+
+import { settledAt } from '@codaco/fresco-ui/storybook-support/blockChrome';
+import { withMod } from '@codaco/fresco-ui/testing/modKey';
+
+import { selectLogicBlock } from '../../testing/dynamicTextStories.tsx';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
+import {
+  byAge,
+  failsOnChangesInEffects,
+  FILLER,
+  LogicEditorHarness,
+  NAME,
+  pronounCases,
+  valueOf,
+} from '../../testing/logicEditorStories.tsx';
+import { expectNotClipped } from '../../testing/logicStories.tsx';
+
+const ADULT_CONTENT = 'The next questions are about your friend.';
+const BY_RULES = [
+  'Thank you for telling us about the people in your life.',
+  byAge(ADULT_CONTENT, ''),
+  `We will now ask about {${valueOf(NAME)}}.`,
+].join('\n\n');
+const BY_ANSWER = [
+  'Thank you for telling us about the people in your life.',
+  pronounCases(
+    'The next questions are about health checks for men.',
+    'The next questions are about health checks for women.',
+    'The next questions are about health checks in general.',
+  ),
+  'Your answers are private.',
+].join('\n\n');
+const NESTED = [
+  'Thank you for telling us about the people in your life.',
+  byAge(
+    `${ADULT_CONTENT}\n\n${pronounCases('He is a man.', 'She is a woman.', '')}\n\nTake your time.`,
+    'You can stop here.',
+  ),
+  'Your answers are private.',
+].join('\n\n');
+
+const meta = {
+  title: 'Protocol Builder/Fields/Dynamic text/Conditional section settings',
+  component: LogicEditorHarness,
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The settings of a conditional section, shown in place while the section is selected or the caret is in it: what its cases depend on, what selects each case over the content of that case, and the buttons that add a case and delete the section.',
+      },
+    },
+  },
+  args: { message: BY_RULES, multiLine: true },
+  tags: ['autodocs'],
+  ...failsOnChangesInEffects,
+} satisfies Meta<typeof LogicEditorHarness>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const SETTINGS = { name: 'Conditional section settings' };
+const DELETE = { name: 'Delete conditional section' };
+
+const sectionsIn = (canvasElement: HTMLElement) =>
+  Array.from(
+    canvasElement.querySelectorAll<HTMLElement>('[data-logic-block-view]'),
+  );
+
+const settingsIn = (canvasElement: HTMLElement) =>
+  within(canvasElement).queryByRole('group', SETTINGS);
+
+const select = async (canvasElement: HTMLElement) => {
+  const section = await selectLogicBlock(canvasElement);
+  await within(section).findByRole('group', SETTINGS);
+  return section;
+};
+
+const messageIn = (canvasElement: HTMLElement) =>
+  within(canvasElement).getByTestId('message').textContent;
+
+const boxOf = (element: Element | null | undefined) => {
+  if (element === null || element === undefined) throw new Error('Not drawn');
+  return element.getBoundingClientRect();
+};
+
+/** The frame that is drawn round the section being worked in. */
+const frameIn = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const frame = canvasElement.querySelector(
+      '[data-block-frame="selected"], [data-block-frame="around"]',
+    );
+    if (frame === null) throw new Error('No frame');
+    return frame;
+  });
+
+/** At rest: a line that branches to the caption of each case, and no box. */
+export const AtRest: Story = {
+  play: async ({ canvasElement }) => {
+    const [section] = await waitFor(() => {
+      const found = sectionsIn(canvasElement);
+      expect(found).toHaveLength(1);
+      return found;
+    });
+    await expect(section).toHaveTextContent('If age is at least 18');
+    await expect(section).toHaveTextContent('Otherwise');
+    await expect(settingsIn(canvasElement)).toBeNull();
+    // The case with no content takes the line of its caption.
+    const empty = section?.querySelector('[data-empty]');
+    const caption = boxOf(empty?.querySelector('[data-logic-caption] [lang]'));
+    const line = boxOf(empty?.querySelector('p'));
+    await expect(line.top).toBeLessThan(caption.bottom);
+    await expect(empty?.querySelector('p')).toHaveAttribute(
+      'data-placeholder',
+      'Nothing is shown',
+    );
+  },
+};
+
+/**
+ * Selected with a click on a caption: its settings are in place, with one
+ * frame round everything, and the content of each case stays where it is
+ * written, under what selects the case.
+ */
+export const Selected: Story = {
+  play: async ({ canvasElement }) => {
+    const section = await select(canvasElement);
+    const settings = within(section).getByRole('group', SETTINGS);
+    await expect(
+      within(settings).getByRole('combobox', { name: /Cases depend on/ }),
+    ).toHaveTextContent('Rules');
+    const rule = within(section).getByRole('button', {
+      name: /age is at least 18/,
+    });
+    await expect(boxOf(rule).bottom).toBeLessThanOrEqual(
+      boxOf(within(section).getByText(ADULT_CONTENT)).top,
+    );
+    const frame = await settledAt(await frameIn(canvasElement));
+    for (const row of section.querySelectorAll('[data-logic-settings]')) {
+      const box = boxOf(row);
+      // As wide as the inside of the frame, which is 2 pixels thick.
+      await expect(Math.abs(box.left - frame.left - 2)).toBeLessThan(1);
+      await expect(Math.abs(frame.right - box.right - 2)).toBeLessThan(1);
+      await expect(box.top).toBeGreaterThanOrEqual(frame.top);
+      await expect(box.bottom).toBeLessThanOrEqual(frame.bottom);
+    }
+    // The content is level with the text around the section.
+    const [before] = canvasElement.querySelectorAll('[role="textbox"] > p');
+    await expect(
+      Math.abs(
+        boxOf(within(section).getByText(ADULT_CONTENT)).left -
+          boxOf(before).left,
+      ),
+    ).toBeLessThan(1);
+    await expect(within(section).getByRole('button', DELETE)).toBeVisible();
+    await expect(canvasElement.querySelector('[data-block-tab]')).toBeNull();
+  },
+};
+
+/** The case that the caret is in has a stronger band than the others. */
+export const CaretInACase: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByText(ADULT_CONTENT),
+    );
+    await within(canvasElement).findByRole('group', SETTINGS);
+    const bands = Array.from(
+      canvasElement.querySelectorAll('[data-logic-settings="branch"]'),
+      (band) => getComputedStyle(band).backgroundColor,
+    );
+    await expect(bands).toHaveLength(2);
+    await expect(bands[0]).not.toBe(bands[1]);
+    await userEvent.keyboard(' Take your time.');
+    await expect(messageIn(canvasElement)).toContain('Take your time.');
+  },
+};
+
+/** A section with a case for each answer, and its attribute beside its kind. */
+export const ByAnswer: Story = {
+  args: { message: BY_ANSWER },
+  play: async ({ canvasElement }) => {
+    const section = await select(canvasElement);
+    await expect(
+      within(section).getByRole('combobox', { name: /Attribute/ }),
+    ).toHaveTextContent('gender');
+    await expect(
+      within(section).getByRole('button', { name: 'Remove the case: Man' }),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * What the cases depend on changes: the content of each case that finds a
+ * place is kept, without a question, and one Undo puts everything back.
+ */
+export const ChangingTheKindKeepsContent: Story = {
+  args: { message: BY_RULES.replace('other {}', 'other {You can stop here.}') },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const section = await select(canvasElement);
+    const before = messageIn(canvasElement);
+    const kind = within(section).getByRole('combobox', {
+      name: /Cases depend on/,
+    });
+    await userEvent.click(kind);
+    await userEvent.click(
+      await body.findByRole('option', { name: /^A number/ }),
+    );
+    await waitFor(() =>
+      expect(messageIn(canvasElement)).toContain(', plural,'),
+    );
+    await expect(messageIn(canvasElement)).toContain(ADULT_CONTENT);
+    await expect(messageIn(canvasElement)).toContain('You can stop here.');
+    await expect(body.queryByRole('dialog')).toBeNull();
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard(withMod('z'));
+    await waitFor(() => expect(messageIn(canvasElement)).toBe(before));
+  },
+};
+
+/**
+ * Of sections in each other, only the innermost that the caret is in shows
+ * its settings.
+ */
+export const Nested: Story = {
+  args: { message: NESTED },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText('She is a woman.'));
+    await waitFor(() => expect(settingsIn(canvasElement)).not.toBeNull());
+    const [outer, inner] = sectionsIn(canvasElement);
+    await expect(inner).toContainElement(settingsIn(canvasElement));
+    // The frame of the inner section stands inside the outer case.
+    const frame = await settledAt(await frameIn(canvasElement));
+    const around = boxOf(outer);
+    await expect(frame.left).toBeGreaterThan(around.left);
+    await expect(frame.right).toBeLessThanOrEqual(around.right + 1);
+
+    await userEvent.click(canvas.getByText(ADULT_CONTENT));
+    await waitFor(() =>
+      expect(
+        settingsIn(canvasElement)?.closest('[data-logic-block-view]'),
+      ).toBe(outer),
+    );
+  },
+};
+
+/**
+ * Escape goes one level outwards: from a control of the settings to the
+ * section, from the section to after it, and from text in a case to its
+ * paragraph and then the section.
+ */
+export const EscapeGoesOutwards: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Page content' });
+    const section = await select(canvasElement);
+    await userEvent.tab();
+    const kind = within(section).getByRole('combobox', {
+      name: /Cases depend on/,
+    });
+    await expect(kind).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect(editor).toHaveFocus();
+    await expect(section).toHaveAttribute('data-selected');
+    await expect(settingsIn(canvasElement)).toBeVisible();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());
+    await userEvent.keyboard('Now. ');
+    await expect(messageIn(canvasElement)).toContain('Now. We will now ask');
+
+    await userEvent.click(canvas.getByText(ADULT_CONTENT));
+    await canvas.findByRole('group', SETTINGS);
+    await userEvent.keyboard('{Escape}');
+    await expect(section).not.toHaveAttribute('data-selected');
+    await userEvent.keyboard('{Escape}');
+    await expect(section).toHaveAttribute('data-selected');
+  },
+};
+
+/**
+ * Just put in, it offers only the choice of what its cases depend on, with
+ * the keyboard on it. The settings take the place of the choice.
+ */
+export const JustPutIn: Story = {
+  args: { message: 'Thank you for taking part.' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('textbox'));
+    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
+    const settings = await canvas.findByRole('group', SETTINGS);
+    await expect(within(settings).getAllByRole('option')).toHaveLength(3);
+    await waitFor(() =>
+      expect(settings).toContainElement(
+        canvasElement.ownerDocument.activeElement as HTMLElement | null,
+      ),
+    );
+    await expect(canvas.queryByRole('button', DELETE)).toBeNull();
+    await expect(
+      canvasElement.querySelector('[data-logic-branches]'),
+    ).not.toBeVisible();
+  },
+};
+
+/** The rules of a section just put in, written in the dialog over it. */
+export const ItsFirstRule: Story = {
+  ...JustPutIn,
+  play: async (context) => {
+    await JustPutIn.play?.(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('option', { name: /^Rules/ }));
+    const kind = await canvas.findByRole('combobox', {
+      name: /Cases depend on/,
+    });
+    await waitFor(() => expect(kind).toHaveFocus());
+    // It has no rules yet, which is not said as a problem.
+    await expect(canvas.getByText('Add at least one rule.')).not.toHaveClass(
+      'text-destructive-ink',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Add a rule' }));
+    const dialog = await body.findByRole('dialog', {
+      name: 'Construct a Rule',
+    });
+    // The section and its settings stay behind the dialog.
+    await expect(sectionsIn(canvasElement)).toHaveLength(1);
+    await expect(
+      canvas.getByRole('group', { ...SETTINGS, hidden: true }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await expect(sectionsIn(canvasElement)).toHaveLength(1);
+  },
+};
+
+/** Left before anything is chosen, by a press elsewhere, it is taken back. */
+export const LeftWithoutChoosing: Story = {
+  ...JustPutIn,
+  play: async (context) => {
+    await JustPutIn.play?.(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText('Page content'));
+    await waitFor(() => expect(sectionsIn(canvasElement)).toHaveLength(0));
+    await expect(messageIn(canvasElement)).toBe('Thank you for taking part.');
+    // Undo does not bring it back.
+    await userEvent.click(canvas.getByRole('textbox'));
+    await userEvent.keyboard(withMod('z'));
+    await expect(sectionsIn(canvasElement)).toHaveLength(0);
+  },
+};
+
+/** Deleting a section with content asks first. */
+export const DeletingTheSection: Story = {
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const section = await select(canvasElement);
+    await userEvent.click(within(section).getByRole('button', DELETE));
+    const question = await body.findByRole('dialog', {
+      name: 'Delete conditional section?',
+    });
+    // The settings stay behind the question.
+    await expect(
+      within(section).getByRole('group', { ...SETTINGS, hidden: true }),
+    ).toBeInTheDocument();
+    await userEvent.click(within(question).getByRole('button', DELETE));
+    await waitFor(() => expect(sectionsIn(canvasElement)).toHaveLength(0));
+  },
+};
+
+/**
+ * Nothing moves under the pointer as the settings show and go: what was
+ * pressed stays where it was in the window.
+ */
+export const StaysInPlace: Story = {
+  args: { message: [...FILLER, BY_RULES, ...FILLER].join('\n\n') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const content = await canvas.findByText(ADULT_CONTENT);
+    content.scrollIntoView({ block: 'center' });
+    const before = await settledAt(content);
+    await userEvent.click(content);
+    await waitFor(() => expect(settingsIn(canvasElement)).not.toBeNull());
+    await expect(
+      Math.abs((await settledAt(content)).top - before.top),
+    ).toBeLessThanOrEqual(2);
+
+    const below = await canvas.findByText(/^We will now ask about/);
+    const shown = await settledAt(below);
+    await userEvent.click(below);
+    await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());
+    await expect(
+      Math.abs((await settledAt(below)).top - shown.top),
+    ).toBeLessThanOrEqual(2);
+  },
+};
+
+/** In a narrow column nothing is cut off: the words of the buttons wrap. */
+export const Narrow: Story = {
+  args: { message: BY_ANSWER, width: 420 },
+  play: async ({ canvasElement }) => {
+    const section = await select(canvasElement);
+    for (const control of within(section).getAllByRole('button')) {
+      await expectNotClipped(control);
+    }
+    const frame = await settledAt(await frameIn(canvasElement));
+    await expect(
+      boxOf(within(section).getByRole('button', DELETE)).right,
+    ).toBeLessThanOrEqual(frame.right);
+  },
+};
+
+/** At rest in a narrow column, a long caption wraps. */
+export const NarrowAtRest: Story = {
+  args: { message: BY_ANSWER, width: 420 },
+};
+
+/** Text in a language that is written from right to left. */
+export const RightToLeft: Story = {
+  args: {
+    dir: 'rtl',
+    message: [
+      'شكرا لك.',
+      byAge('الأسئلة التالية عن صديقك.', ''),
+      'مع السلامة.',
+    ].join('\n\n'),
+  },
+  play: async ({ canvasElement }) => {
+    const caption = await waitFor(() =>
+      boxOf(canvasElement.querySelector('[data-logic-block-heading] [lang]')),
+    );
+    const mark = boxOf(
+      canvasElement.querySelector('[data-logic-block-heading] [aria-hidden]'),
+    );
+    await expect(mark.left).toBeGreaterThanOrEqual(caption.right);
+  },
+};
+
+export const RightToLeftSelected: Story = {
+  ...RightToLeft,
+  play: async ({ canvasElement }) => {
+    const section = await select(canvasElement);
+    const frame = await settledAt(await frameIn(canvasElement));
+    for (const row of section.querySelectorAll('[data-logic-settings]')) {
+      await expect(Math.abs(boxOf(row).left - frame.left - 2)).toBeLessThan(1);
+      await expect(Math.abs(frame.right - boxOf(row).right - 2)).toBeLessThan(
+        1,
+      );
+    }
+  },
+};
+
+/** Text that can only be read: a click selects nothing to change. */
+export const ReadOnly: Story = {
+  args: { readOnly: true },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByText(ADULT_CONTENT),
+    );
+    await expect(settingsIn(canvasElement)).toBeNull();
+    await expect(sectionsIn(canvasElement)[0]).toHaveTextContent('Otherwise');
+  },
+};
+
+/** Where only the words can be changed, the settings are shown and say so. */
+export const WordsOnly: Story = {
+  args: { wordsOnly: true },
+  play: async ({ canvasElement }) => {
+    const section = await select(canvasElement);
+    await expect(
+      within(section).getByText(/^Only the words of each case can be changed/),
+    ).toBeVisible();
+    await expect(within(section).queryByRole('button', DELETE)).toBeNull();
+    await expect(
+      within(section).queryByRole('button', { name: 'Add case' }),
+    ).toBeNull();
+  },
+};

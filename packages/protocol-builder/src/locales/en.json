@@ -3072,7 +3072,7 @@
     "description": "Explains the Date type of attribute, in the list of types."
   },
   "protocolBuilder.formDocument.description": {
-    "defaultMessage": "Add fields, text, and even images or video to create your form. Use logic blocks to conditionally show or hide different content.",
+    "defaultMessage": "Add fields, text, and even images or video to create your form. Use conditional sections to show content only in some cases.",
     "description": "Description of the form section of a stage editor."
   },
   "protocolBuilder.formDocument.dialogTitleHint": {
@@ -3088,12 +3088,12 @@
     "description": "Refusal shown under the Dialog title field of a name generator when it has been left empty."
   },
   "protocolBuilder.formDocument.fieldButton": {
-    "defaultMessage": "Form Field",
+    "defaultMessage": "Form field",
     "description": "Item of the form editor’s Insert menu that adds a field: one question that the participant answers, saved to an attribute."
   },
   "protocolBuilder.formDocument.fieldButtonDescription": {
-    "defaultMessage": "Assign a value to an attribute via a form field.",
-    "description": "What “Form Field” does, under its name in the form editor’s Insert menu."
+    "defaultMessage": "Ask a question and save the answer to an attribute.",
+    "description": "What “Form field” does, under its name in the form editor’s Insert menu."
   },
   "protocolBuilder.formDocument.formInLanguage": {
     "defaultMessage": "Form in {language}",
@@ -3897,7 +3897,7 @@
   },
   "protocolBuilder.inlineLogic.wordingOnly": {
     "defaultMessage": "Only the words of each case can be changed here.",
-    "description": "Note in the settings of conditional text, where its rules and cases are shown but cannot be changed."
+    "description": "Note in the settings of conditional text or of a conditional section, where its rules and cases are shown but cannot be changed."
   },
   "protocolBuilder.inputControl.label": {
     "defaultMessage": "Input control",
@@ -4052,8 +4052,8 @@
     "description": "Heading and name of the field of the node type editor in which the researcher writes the label of the node type: the text shown on each of its nodes during the interview."
   },
   "protocolBuilder.labelSection.placeholder": {
-    "defaultMessage": "Write the label, or insert attributes and logic from the toolbar…",
-    "description": "Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Insert button, whose menu contains Attribute and Logic."
+    "defaultMessage": "Write the label, or insert attributes and conditional text from the toolbar…",
+    "description": "Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Insert button, whose menu contains Attribute and Conditional text."
   },
   "protocolBuilder.languageChooser.headingHint": {
     "defaultMessage": "Shown above the list of languages. When a participant chooses a language, the heading is shown in that language.",
@@ -4651,13 +4651,9 @@
     "defaultMessage": "Show different words when rules about the answers are met.",
     "description": "Explains the choice “Rules” in the “Cases depend on” control, for conditional text: words inside a sentence that change with the case."
   },
-  "protocolBuilder.logicBlock.addAnswer": {
-    "defaultMessage": "Add a version for another answer",
-    "description": "Button at the foot of a logic block that has different content for each answer. It opens the block’s settings, where the researcher chooses which answers have content of their own."
-  },
   "protocolBuilder.logicBlock.addNumberForms": {
-    "defaultMessage": "Add a version for each number form of {language}",
-    "description": "Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, which can happen when the block was copied from another language. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”."
+    "defaultMessage": "Add a case for each number form of {language}",
+    "description": "Button at the foot of a conditional section that has a case for singular or plural numbers, shown when the section lacks cases for some of the number forms of the language being edited, which can happen when the section was copied from another language. It adds the missing cases, empty. language is the name of the language being edited, such as “Arabic”."
   },
   "protocolBuilder.logicBlock.attribute": {
     "defaultMessage": "Attribute",
@@ -4676,20 +4672,20 @@
     "description": "Title of the dialog that asks a researcher to confirm a change to a conditional section that removes cases that contain content, such as paragraphs or questions."
   },
   "protocolBuilder.logicBlock.emptyBranch": {
-    "defaultMessage": "Nothing is shown.",
-    "description": "Shown in a case of a conditional section that has no content: in that case, the participant sees nothing in its place."
+    "defaultMessage": "Nothing is shown",
+    "description": "Shown beside the caption of a case of a conditional section that has no content: in that case, the participant sees nothing in its place."
   },
   "protocolBuilder.logicBlock.remove": {
-    "defaultMessage": "Delete logic block",
-    "description": "Button that deletes a logic block from the text, with all of its content."
+    "defaultMessage": "Delete conditional section",
+    "description": "Button that deletes a conditional section from the text, with all of its content."
   },
   "protocolBuilder.logicBlock.removeDescription": {
-    "defaultMessage": "This logic block contains content, which is deleted with it.",
-    "description": "Explanation in the dialog that asks a researcher to confirm deleting a logic block that contains content, such as text or fields, in its versions."
+    "defaultMessage": "This conditional section contains content, which is deleted with it.",
+    "description": "Explanation in the dialog that asks a researcher to confirm deleting a conditional section that contains content, such as text or fields, in its cases."
   },
   "protocolBuilder.logicBlock.removeTitle": {
-    "defaultMessage": "Delete logic block?",
-    "description": "Title of the dialog that asks a researcher to confirm deleting a logic block that contains content."
+    "defaultMessage": "Delete conditional section?",
+    "description": "Title of the dialog that asks a researcher to confirm deleting a conditional section that contains content."
   },
   "protocolBuilder.logicBlock.title": {
     "defaultMessage": "Conditional section",
@@ -6472,8 +6468,8 @@
     "description": "Heading of the section where a researcher builds a page of text and media that a participant reads instead of doing a task."
   },
   "protocolBuilder.pageContent.toolbarHint": {
-    "defaultMessage": "Enter your text below. Use the toolbar to format the text, and to insert attributes, logic, logic blocks, images, audio and video.",
-    "description": "Guidance under the label of the text editor where a researcher writes a page that a participant reads. The toolbar is the row of buttons above the text. An attribute is a value filled in during the interview, such as the participant’s name; logic is wording within a sentence that changes when its rules are met, or with the answer; a logic block is content shown only when its rules are met, or only for some answers."
+    "defaultMessage": "Enter your text below. Use the toolbar to format the text, and to insert attributes, conditional text, conditional sections, images, audio and video.",
+    "description": "Guidance under the label of the text editor where a researcher writes a page that a participant reads. The toolbar is the row of buttons above the text. An attribute is a value filled in during the interview, such as the participant’s name; conditional text is words within a sentence that change with the case; a conditional section is content shown only in some cases."
   },
   "protocolBuilder.pedigree.completenessClearConfirm": {
     "defaultMessage": "Remove the requirement",
@@ -9029,7 +9025,7 @@
   },
   "protocolBuilder.ruleEditor.targetFunction": {
     "defaultMessage": "Function - compare the result of a function.",
-    "description": "Choice offered when a researcher starts a rule for an “If” in a dynamic attribute, inline logic or a logic block: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used."
+    "description": "Choice offered when a researcher starts a rule for an “If” in a dynamic attribute, conditional text or a conditional section: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedEdgeLabel": {
     "defaultMessage": "Edge (not offered in this rule set)",
@@ -9192,12 +9188,12 @@
     "description": "Shown beside one section of a stage editor when a control holds something that is not one of the choices this kind of stage allows. fieldLabel is the control’s own name and starts the sentence."
   },
   "protocolBuilder.schemaProblem.logicRulesRefused": {
-    "defaultMessage": "{fieldLabel} contains logic with a rule that cannot be used. Open the logic to correct its rules.",
-    "description": "Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) with a rule that the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence."
+    "defaultMessage": "{fieldLabel} contains conditional text or a conditional section with a rule that cannot be used. Select it, then correct its rules.",
+    "description": "Shown beside one section of a stage editor, and beside the text field, when the text contains conditional text (words that change with the case) or a conditional section (paragraphs or questions that are shown only in some cases) with a rule that the stage cannot be saved with. “It” is the conditional text or the conditional section. fieldLabel is the name of the text field and starts the sentence."
   },
   "protocolBuilder.schemaProblem.logicWithoutRules": {
-    "defaultMessage": "{fieldLabel} contains logic that has no rules. Add a rule to the logic, or delete the logic.",
-    "description": "Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) whose “If” has no rules, which the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence."
+    "defaultMessage": "{fieldLabel} contains conditional text or a conditional section with a case that has no rules. Add a rule to the case, or delete the case.",
+    "description": "Shown beside one section of a stage editor, and beside the text field, when the text contains conditional text (words that change with the case) or a conditional section (paragraphs or questions that are shown only in some cases), and one of its cases depends on rules but has none, which the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence."
   },
   "protocolBuilder.schemaProblem.notMultipleOf": {
     "defaultMessage": "{fieldLabel} holds a number that is not one of the steps this stage allows.",

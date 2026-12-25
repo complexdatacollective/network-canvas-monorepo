@@ -38,7 +38,7 @@ export function LogicCaption({
   return (
     <VersionLabel
       label={label}
-      className="bg-info/10 text-info inline-block max-w-full rounded-sm px-3.5 py-1 text-sm font-bold wrap-break-word"
+      className="text-info inline-block max-w-full rounded-sm bg-[color-mix(in_oklab,var(--info)_10%,var(--input))] px-3.5 py-1 text-sm font-bold wrap-break-word"
     />
   );
 }

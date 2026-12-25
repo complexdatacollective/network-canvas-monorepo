@@ -232,7 +232,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.ruleEditor.targetFunction',
     defaultMessage: 'Function - compare the result of a function.',
     description:
-      'Choice offered when a researcher starts a rule for an “If” in a dynamic attribute, inline logic or a logic block: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
+      'Choice offered when a researcher starts a rule for an “If” in a dynamic attribute, conditional text or a conditional section: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
   },
   functionSection: {
     id: 'protocolBuilder.ruleEditor.functionSection',

@@ -103,9 +103,9 @@ export const logicMessages = defineMessages({
   },
   emptyBranch: {
     id: 'protocolBuilder.logicBlock.emptyBranch',
-    defaultMessage: 'Nothing is shown.',
+    defaultMessage: 'Nothing is shown',
     description:
-      'Shown in a case of a conditional section that has no content: in that case, the participant sees nothing in its place.',
+      'Shown beside the caption of a case of a conditional section that has no content: in that case, the participant sees nothing in its place.',
   },
 });
 

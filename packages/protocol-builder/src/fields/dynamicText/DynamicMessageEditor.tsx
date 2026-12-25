@@ -38,7 +38,6 @@ import {
   useJoinStageStep,
   useStageRestoreCount,
 } from '../../form/StageHistoryProvider.tsx';
-import type { ConditionDraft } from '../../localization/conditionText.ts';
 import {
   type DynamicValueChoice,
   isFlagChoice,
@@ -74,12 +73,7 @@ import {
   versionWithoutValue,
 } from './inlineLogicModel.ts';
 import { InlineLogicSettings } from './InlineLogicSettings.tsx';
-import {
-  type LogicBlockState,
-  logicBlockOf,
-  logicBlockWithKind,
-  newConditionVersion,
-} from './logicBlockModel.ts';
+import { logicBlockOf, newLogicOfKind } from './logicBlockModel.ts';
 import { useLogicBlocks } from './LogicBlockView.tsx';
 import { firstAvailableLogicKind } from './logicOptions.ts';
 import {
@@ -479,18 +473,7 @@ export function DynamicMessageEditor({
   const insertLogicBlock = () => {
     const kind = firstAvailableLogicKind({ writesConditions, choices });
     if (kind === undefined) return;
-    const written: Record<string, ConditionDraft> = {};
-    const empty: LogicBlockState = {
-      kind,
-      conditionVersions: [],
-      value: undefined,
-      answerKeys: [],
-    };
-    const state = logicBlockWithKind(empty, kind, choices, () => {
-      const added = newConditionVersion();
-      written[added.conditionVersion.conditionId] = added.condition;
-      return added.conditionVersion;
-    });
+    const { state, written } = newLogicOfKind(kind, choices);
     const { meta, branches } = logicBlockOf(state, locale);
     const element = commands.current?.insertLogicBlock(meta, branches) ?? null;
     // The text is changed first and the owner after it, as the field hands
@@ -521,18 +504,7 @@ export function DynamicMessageEditor({
   // case contains it, and opens its settings.
   const insertInlineLogic = (insert: RichTextInsertAbility) => {
     if (logicKind === undefined) return;
-    const written: Record<string, ConditionDraft> = {};
-    const empty: LogicBlockState = {
-      kind: logicKind,
-      conditionVersions: [],
-      value: undefined,
-      answerKeys: [],
-    };
-    const state = logicBlockWithKind(empty, logicKind, choices, () => {
-      const added = newConditionVersion();
-      written[added.conditionVersion.conditionId] = added.condition;
-      return added.conditionVersion;
-    });
+    const { state, written } = newLogicOfKind(logicKind, choices);
     puttingInLogic.current = true;
     const element = insert.commands.insertVersions({
       ...inlineLogicChange(state, locale, logicLabels),

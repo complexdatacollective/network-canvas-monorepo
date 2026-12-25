@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
@@ -79,6 +80,12 @@ const messages = defineMessages({
     defaultMessage: 'Add case',
     description:
       'Button under the cases of conditional text, of a conditional section or of a dynamic attribute. Where the cases depend on rules, it adds a case with rules of its own. Where they depend on an answer, it opens a list of the answers that have no case.',
+  },
+  wordingOnly: {
+    id: 'protocolBuilder.inlineLogic.wordingOnly',
+    defaultMessage: 'Only the words of each case can be changed here.',
+    description:
+      'Note in the settings of conditional text or of a conditional section, where its rules and cases are shown but cannot be changed.',
   },
   dropTitle: {
     id: 'protocolBuilder.logicBlock.dropTitle',
@@ -273,7 +280,7 @@ type LogicKindRowProps = LogicPartProps &
  * what draws the row spaces it from the cases, the same for every kind. The
  * field stays where it is, with focus in it, as it changes.
  */
-function LogicKindRow({
+export function LogicKindRow({
   name,
   subject,
   state,
@@ -308,13 +315,8 @@ function LogicKindRow({
           value={kind}
           onChange={(next) => {
             if (!isLogicKind(next) || next === kind) return;
-            const written: Record<string, ConditionDraft> = {};
-            const changed = logicBlockWithKind(state, next, choices, () => {
-              const added = newConditionVersion();
-              written[added.conditionVersion.conditionId] = added.condition;
-              return added.conditionVersion;
-            });
-            apply(changed, written);
+            const changed = logicBlockWithKind(state, next, choices);
+            apply(changed.state, changed.written);
           }}
         />
       </div>
@@ -408,7 +410,7 @@ type LogicCaseControlProps = LogicPartProps &
  * number, its name. A case that can be removed has a button for that, at the
  * end of the row whatever wraps before it.
  */
-function LogicCaseControl({
+export function LogicCaseControl({
   name,
   state,
   apply,
@@ -521,6 +523,12 @@ function LogicCaseControl({
 }
 
 /**
+ * For each button under the cases: its words wrap where the settings are
+ * narrower than it (a cell of the translation table).
+ */
+export const LOGIC_FOOTER_BUTTON = 'h-auto min-h-10 max-w-full text-wrap';
+
+/**
  * The button that adds a case: with rules of its own, or, where the cases
  * depend on an answer, from a list of the answers that have none. Null where
  * there is no case to add.
@@ -537,6 +545,7 @@ const useAddCase = ({
     return (
       <Button
         color="primary"
+        className={LOGIC_FOOTER_BUTTON}
         icon={<Plus aria-hidden />}
         onClick={() => {
           const added = newConditionVersion();
@@ -565,7 +574,13 @@ const useAddCase = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button color="primary" icon={<Plus aria-hidden />} />}
+        render={
+          <Button
+            color="primary"
+            className={LOGIC_FOOTER_BUTTON}
+            icon={<Plus aria-hidden />}
+          />
+        }
       >
         {addCaseLabel}
       </DropdownMenuTrigger>
@@ -591,13 +606,29 @@ const useAddCase = ({
   );
 };
 
+/** Under the settings where only the wording can be changed: says so. */
+export function LogicWordingOnly() {
+  const intl = useAppIntl();
+  const { changesLogic, editable } = useDynamicTextEnvironment();
+  if (changesLogic || !editable) return null;
+  return (
+    <div className="pt-2 pb-4">
+      <Alert variant="info">
+        <AlertDescription>
+          {intl.formatMessage(messages.wordingOnly)}
+        </AlertDescription>
+      </Alert>
+    </div>
+  );
+}
+
 /**
  * The row under the cases: Add case, and at the far end what the owner of the
  * settings gives (`children`), such as the button that deletes the logic.
  * Draws nothing where it has neither. Its own padding keeps the buttons, with
  * the ring of the one that has focus, clear of the edge of whatever scrolls.
  */
-function LogicFooter({
+export function LogicFooter({
   state,
   apply,
   className,

@@ -185,11 +185,19 @@ export type DynamicTextEnvironment = Readonly<{
    */
   conditionSentence: (conditionId: string) => string;
   /**
-   * The logic block just put in from the toolbar, whose settings open as it
-   * is drawn; null otherwise.
+   * The conditional section just put in from the toolbar, until its view has
+   * taken note that it is new; null otherwise.
    */
   pendingLogicBlock: HTMLElement | null;
   setPendingLogicBlock: (element: HTMLElement | null) => void;
+  /**
+   * The cases that the conditional section whose settings are shown had as
+   * they opened (none, for a section just put in). What is wrong with the
+   * rules of a case added since is drawn as a problem only once they have
+   * been changed.
+   */
+  casesAtOpening: ReadonlySet<string>;
+  setCasesAtOpening: (keys: ReadonlySet<string>) => void;
 }>;
 
 /** What the parameters of a function in a text can choose from. */

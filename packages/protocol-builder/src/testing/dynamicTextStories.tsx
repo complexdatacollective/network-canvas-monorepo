@@ -16,7 +16,7 @@ import { testId } from './testId.ts';
 /**
  * What the stories of the researcher's text editor share: an Information
  * stage's page, and a page that shows the participant's name and contains a
- * logic block about whether the participant gave their name.
+ * conditional section about whether the participant gave their name.
  */
 
 export const INFORMATION_STAGE = fixtureStageId('information-1');
@@ -56,7 +56,7 @@ const NAME_GIVEN_NAME = dynamicValueNameFor({
   conditionId: NAME_GIVEN,
 });
 
-/** The content of the logic block that is shown when its rules are met. */
+/** The content of the section that is shown when its rules are met. */
 export const SHOWN_WHEN_MET = 'Thank you for telling us your name.';
 
 /** The page's text, as it is stored. */
@@ -90,29 +90,21 @@ export const seedPageWithLogic = (host: InMemoryHost) => {
 };
 
 /**
- * Selects the page's logic block with a click on its heading, as a
- * researcher does: its tab, with its settings button, shows while it is
- * selected. Resolves to the block.
+ * Selects the page's conditional section with a click on its first caption,
+ * as a researcher does: its settings show while it is selected. Resolves to
+ * the section.
  */
 export const selectLogicBlock = async (
   canvasElement: HTMLElement,
 ): Promise<HTMLElement> => {
-  const heading = await waitFor(() => {
+  const caption = await waitFor(() => {
     const found = canvasElement.querySelector('[data-logic-block-heading]');
-    if (found === null) throw new Error('No logic block');
+    if (found === null) throw new Error('No conditional section');
     return found;
   });
-  // On its start, past its icon: the middle of the heading may be the
-  // attribute's pill, which is a control of its own.
-  const { left, right, top, height } = heading.getBoundingClientRect();
-  const rtl = getComputedStyle(heading).direction === 'rtl';
-  await userEvent.pointer({
-    keys: '[MouseLeft]',
-    target: heading,
-    coords: { clientX: rtl ? right - 4 : left + 4, clientY: top + height / 2 },
-  });
-  const block = heading.closest<HTMLElement>('[data-logic-block-view]');
-  if (block === null) throw new Error('No logic block');
+  await userEvent.click(caption.querySelector('[lang]') ?? caption);
+  const block = caption.closest<HTMLElement>('[data-logic-block-view]');
+  if (block === null) throw new Error('No conditional section');
   await waitFor(() => expect(block).toHaveAttribute('data-selected'));
   return block;
 };
