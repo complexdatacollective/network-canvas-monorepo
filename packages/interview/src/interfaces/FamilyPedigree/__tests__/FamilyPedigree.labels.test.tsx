@@ -672,8 +672,10 @@ describe('the Label on the Family Pedigree', () => {
 
   it('counts the person being added in the questions about them, as on the canvas', async () => {
     // The number of people, which the interview's own dynamic attribute counts,
-    // and the number of the person's own relationships.
+    // and whether the person has a relationship, which the Label asks and a
+    // dynamic attribute of the person, which the question shows itself.
     let everyone = '';
+    let connected = '';
     await renderFamily({
       label: ({ si, personType, edgeType }) => {
         const count = si.addFunction(
@@ -704,6 +706,20 @@ describe('the Label on the Family Pedigree', () => {
             ],
           },
         );
+        const { id: connectedId } = si.addDynamicAttribute(
+          { entity: 'node', type: personType },
+          {
+            name: 'connected',
+            type: 'number',
+            value: {
+              cases: [
+                { conditionId: joined.id, when: 'met', value: { number: 1 } },
+              ],
+              otherwise: { number: 0 },
+            },
+          },
+        );
+        connected = `{${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: connectedId })}}`;
         const name = dynamicValueNameFor({
           kind: 'condition',
           conditionId: joined.id,
@@ -712,7 +728,7 @@ describe('the Label on the Family Pedigree', () => {
       },
       question: () => {
         const shown = dynamicValueNameFor({ kind: 'label', role: 'node' });
-        return `How old is {${shown}} (${everyone})?`;
+        return `How old is {${shown}} (${everyone}, ${connected})?`;
       },
     });
     expect(shownOn('dad')).toBe('joined 3');
@@ -722,7 +738,7 @@ describe('the Label on the Family Pedigree', () => {
     await screen.findByTestId('pedigree-person-panel');
     const question = () =>
       within(panel()).getByText(QUESTION_START).closest('label');
-    expect(question()).toHaveTextContent('How old is joined 3 (3)?');
+    expect(question()).toHaveTextContent('How old is joined 3 (3, 1)?');
     await user.click(within(panel()).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(
@@ -734,7 +750,7 @@ describe('the Label on the Family Pedigree', () => {
     await openAdding(user, 'ego', 'child');
     await waitFor(() => expect(shownOn(addedId())).toBe('joined 5'));
     expect(shownOn('dad')).toBe('joined 5');
-    expect(question()).toHaveTextContent('How old is joined 5 (5)?');
+    expect(question()).toHaveTextContent('How old is joined 5 (5, 1)?');
   });
 
   it('asks about the person being added by the Label that is drawn, until the panel has closed', async () => {
