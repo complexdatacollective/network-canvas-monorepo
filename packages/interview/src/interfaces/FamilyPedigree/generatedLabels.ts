@@ -82,7 +82,7 @@ const NO_KIND_TERMS = {
  * own ("Parent"), or else as the relative of the person they are added to
  * ("Mother's parent"), whom `anchorText` names: their name, or their words.
  */
-export function labelOfNoKind(
+export function wordsOfNoKind(
   relation: keyof typeof NO_KIND_TERMS,
   anchor: Person,
   anchorText: string,
@@ -147,7 +147,7 @@ export function wordsForUnnamed(
     ...(participant !== undefined && participant.name === undefined
       ? [[participant.id, words.you] as const]
       : []),
-    ...buildLabels(family, framing, format, words),
+    ...buildWords(family, framing, format, words),
   ]);
 }
 
@@ -176,29 +176,29 @@ export function wordsToSave(
  * (`decryptedNames`, by person id) when it is encrypted. Their stored value is
  * kept as it is, so that it is not written, and encrypted, again.
  */
-export function labelWrites(
+export function wordWrites(
   family: Family,
-  labels: ReadonlyMap<string, string>,
+  saved: ReadonlyMap<string, string>,
   nameAttribute: string,
   decryptedNames: ReadonlyMap<string, string>,
 ): { held: Map<string, VariableValue>; toWrite: Map<string, string> } {
   const held = new Map<string, VariableValue>();
   const toWrite = new Map<string, string>();
-  for (const [personId, label] of labels) {
+  for (const [personId, own] of saved) {
     const person = family.byId.get(personId);
     if (!person) continue;
     const stored = readOwnProperty(person.attributes, nameAttribute);
     const text =
       typeof stored === 'string' ? stored : decryptedNames.get(personId);
-    if (stored !== undefined && text === label) held.set(personId, stored);
-    else toWrite.set(personId, label);
+    if (stored !== undefined && text === own) held.set(personId, stored);
+    else toWrite.set(personId, own);
   }
   return { held, toWrite };
 }
 
 /** The kinship words, with their soft hyphens, of every relative without a
  * name the stage can read. */
-function buildLabels(
+function buildWords(
   family: Family,
   framing: FramingId,
   format: LabelFormat,
@@ -217,14 +217,14 @@ function buildLabels(
   }
 
   // Someone described through a relative ("Isaac’s grandfather") is
-  // described through the nearest whose final label is a name or a plain
+  // described through the nearest whose final words are a name or a plain
   // kinship word, and that depends on whether the relative ends up qualified
-  // or numbered, so the labels are worked out again until each one's
+  // or numbered, so the words are worked out again until each one's
   // relatives are settled. Each round settles everyone one step further from
   // the participant.
-  let labels = new Map<string, string>();
+  let texts = new Map<string, string>();
   for (let round = 0; round <= unnamed.length; round++) {
-    const settled = labels;
+    const settled = texts;
     const baseTexts = new Map(
       unnamed.map((person) => [
         person.id,
@@ -233,7 +233,7 @@ function buildLabels(
         ),
       ]),
     );
-    const next = resolveLabels(
+    const next = resolveWords(
       family,
       unnamed,
       baseLabels,
@@ -242,12 +242,12 @@ function buildLabels(
       words,
     );
     const unchanged =
-      next.size === labels.size &&
-      [...next].every(([id, label]) => labels.get(id) === label);
-    labels = next;
+      next.size === texts.size &&
+      [...next].every(([id, text]) => texts.get(id) === text);
+    texts = next;
     if (unchanged) break;
   }
-  return labels;
+  return texts;
 }
 
 /** How people who share a text are told apart. */
@@ -365,7 +365,7 @@ function byNumber(
 
 /** The words for the unnamed people, distinct from each other and from every
  * typed name, from their kinship words and those words' texts. */
-function resolveLabels(
+function resolveWords(
   family: Family,
   unnamed: readonly Person[],
   baseLabels: ReadonlyMap<string, PersonLabel>,
@@ -421,7 +421,7 @@ function resolveLabels(
           (link.source === b && link.target === a)),
     );
 
-  /** The qualified label for a person through one relative, if they can be
+  /** The qualified words for a person through one relative, if they can be
    * referred to at this stage of the search. */
   const qualified = (
     personId: string,
@@ -464,7 +464,7 @@ function resolveLabels(
         qualified: (personId, relative, qualifier) =>
           qualified(personId, relative, qualifier, allowKinWords),
       });
-    const labels =
+    const told =
       through(false) ??
       through(true) ??
       byNumber(members, {
@@ -473,9 +473,9 @@ function resolveLabels(
         textOf: (personId) => baseTexts.get(personId) ?? '',
         format,
       });
-    for (const [id, label] of labels) {
-      used.add(comparable(label));
-      result.set(id, label);
+    for (const [id, text] of told) {
+      used.add(comparable(text));
+      result.set(id, text);
     }
   }
 

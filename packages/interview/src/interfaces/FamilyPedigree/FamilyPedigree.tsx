@@ -162,8 +162,8 @@ import {
 } from './familyHistory';
 import {
   distinctNames,
-  labelOfNoKind,
-  labelWrites,
+  wordsOfNoKind,
+  wordWrites,
   withoutSoftHyphens,
   wordsForUnnamed,
   wordsToSave,
@@ -1017,7 +1017,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     ) {
       everyone.set(
         drafted.id,
-        labelOfNoKind(
+        wordsOfNoKind(
           draft.request.relation,
           anchor,
           anchor.name ?? everyone.get(anchor.id) ?? '',
@@ -1641,7 +1641,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           standInIds,
         )
       : family;
-    const { held, toWrite } = labelWrites(
+    const { held, toWrite } = wordWrites(
       current,
       wordsToSave(
         current,

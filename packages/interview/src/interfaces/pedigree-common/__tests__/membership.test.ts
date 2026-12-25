@@ -19,7 +19,7 @@ import {
 import { pedigreeWordsIn } from '../../FamilyPedigree/__tests__/pedigreeWords';
 import { evaluateCompleteness } from '../../FamilyPedigree/completeness';
 import {
-  labelWrites,
+  wordWrites,
   wordsForUnnamed,
   wordsToSave,
 } from '../../FamilyPedigree/generatedLabels';
@@ -146,7 +146,7 @@ describe('the Family Pedigree and people who are not family', () => {
       wordsForUnnamed(drawn, 'gendered', intl, words),
     );
     expect(labels.has('colleague')).toBe(false);
-    const { toWrite } = labelWrites(drawn, labels, 'name', new Map());
+    const { toWrite } = wordWrites(drawn, labels, 'name', new Map());
     expect(toWrite.has('colleague')).toBe(false);
     expect(toWrite.has('dad')).toBe(true);
   });

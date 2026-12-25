@@ -8,7 +8,7 @@ import { resolveInterviewIntl } from '../../../i18n/resolveIntl';
 import { contentFormatFor } from '../../../localization/contentFormat';
 import {
   distinctNames,
-  labelWrites,
+  wordWrites,
   wordsForUnnamed,
   wordsToSave,
 } from '../generatedLabels';
@@ -677,7 +677,7 @@ describe('the words for the participant', () => {
     const labels = saving(family);
     expect(labels.get('ego')).toBe('You');
     expect(
-      labelWrites(family, labels, config.nameAttribute, new Map()).toWrite.get(
+      wordWrites(family, labels, config.nameAttribute, new Map()).toWrite.get(
         'ego',
       ),
     ).toBe('You');
@@ -703,7 +703,7 @@ describe('the words for the participant', () => {
     expect(labels.get('ego')).toBe('You');
     expect(
       Object.fromEntries(
-        labelWrites(family, labels, config.nameAttribute, new Map()).held,
+        wordWrites(family, labels, config.nameAttribute, new Map()).held,
       ),
     ).toEqual({ ego: 'You' });
   });
@@ -783,7 +783,7 @@ describe('encrypted names', () => {
       ['mum', 'Mother'],
       ['dad', 'Sperm parent'],
     ]);
-    const { held, toWrite } = labelWrites(
+    const { held, toWrite } = wordWrites(
       family,
       labels,
       config.nameAttribute,
@@ -797,7 +797,7 @@ describe('encrypted names', () => {
     });
     // Without the decrypted text, nothing encrypted can be known to be held.
     expect([
-      ...labelWrites(
+      ...wordWrites(
         family,
         labels,
         config.nameAttribute,
@@ -816,7 +816,7 @@ describe('encrypted names', () => {
     const labels = saving(family);
     expect(
       Object.fromEntries(
-        labelWrites(family, labels, config.nameAttribute, new Map()).held,
+        wordWrites(family, labels, config.nameAttribute, new Map()).held,
       ),
     ).toEqual({ mum: 'Mother' });
   });
