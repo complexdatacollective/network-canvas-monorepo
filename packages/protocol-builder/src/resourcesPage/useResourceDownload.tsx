@@ -3,6 +3,7 @@ import { createElement, useCallback } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import { displayAssetManifestOf } from '@codaco/protocol-builder-core/derived/assets';
 
 import { useEditorHost } from '../host/EditorHostProvider.tsx';
@@ -40,15 +41,7 @@ export const useResourceDownload = () => {
       try {
         const file = await resources.readBlob(id);
         if (file === null) return;
-
-        const url = URL.createObjectURL(file);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = name;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
+        downloadBlob(file, name);
       } catch (error) {
         reportError(error, 'downloadResource');
         void openDialog({

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
-import type { DownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
 import type {
   OperationRefusal,
   ProtocolOperation,
@@ -243,13 +242,6 @@ export type ProtocolEditorHost = Readonly<{
   preview: EditorPreview;
   preferences: EditorPreferences;
   review: EditorReview;
-  download: () => Promise<DownloadOutcome>;
   reportError: (error: unknown, context: string) => void;
   recordEvent: (event: EditorEvent) => void;
 }>;
-
-export type DownloadOutcome =
-  | Readonly<{ status: 'downloaded' }>
-  | Readonly<{ status: 'refused'; refusals: readonly DownloadRefusal[] }>
-  | Readonly<{ status: 'missingFiles'; names: readonly string[] }>
-  | Readonly<{ status: 'failed' }>;

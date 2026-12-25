@@ -28,6 +28,7 @@
     "./download/bundleProtocol": "./src/download/bundleProtocol.ts",
     "./download/defaultLanguageText": "./src/download/defaultLanguageText.ts",
     "./download/downloadRefusal": "./src/download/downloadRefusal.ts",
+    "./download/netcanvasFileName": "./src/download/netcanvasFileName.ts",
     "./empty-protocol": "./src/emptyProtocol.ts",
     "./host/fixedHostSession": "./src/host/fixedHostSession.ts",
     "./operations/applyProtocolOperation": "./src/operations/applyProtocolOperation.ts",

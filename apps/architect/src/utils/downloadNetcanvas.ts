@@ -1,3 +1,4 @@
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import {
   bundleProtocol,
   type BundledManifestEntry,
@@ -5,6 +6,7 @@ import {
   UnresolvedAssetsError,
   zipProtocol,
 } from '@codaco/protocol-builder-core/download/bundleProtocol';
+import { netcanvasFileName } from '@codaco/protocol-builder-core/download/netcanvasFileName';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { getAssetById } from './assetUtils';
@@ -90,28 +92,8 @@ export const bundleLegacyProtocol = async (
 };
 
 // Hand a bundled protocol to the browser as a file download.
-const saveNetcanvas = (blob: Blob, protocolName?: string): void => {
-  // build local timestamp YYYY-MM-DD_HH-MM
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  const timestamp = `${year}-${month}-${day}_${hours}-${minutes}`;
-
-  // Use provided name, or default to "protocol"
-  const fileName = `${(protocolName ?? 'protocol').replace(/\s+/g, '_')}-${timestamp}.netcanvas`;
-
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-};
+const saveNetcanvas = (blob: Blob, protocolName = 'protocol'): void =>
+  downloadBlob(blob, netcanvasFileName(protocolName));
 
 /**
  * Download a protocol from Architect 8's library. Fails with

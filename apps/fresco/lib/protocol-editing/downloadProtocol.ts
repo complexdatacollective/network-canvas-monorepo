@@ -1,5 +1,13 @@
-import type { DownloadOutcome } from '@codaco/protocol-builder/host/editorHost';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
+import type { DownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
+import { netcanvasFileName } from '@codaco/protocol-builder-core/download/netcanvasFileName';
 import { isRecord } from '@codaco/shared-consts';
+
+export type DownloadOutcome =
+  | Readonly<{ status: 'downloaded' }>
+  | Readonly<{ status: 'refused'; refusals: readonly DownloadRefusal[] }>
+  | Readonly<{ status: 'missingFiles'; names: readonly string[] }>
+  | Readonly<{ status: 'failed' }>;
 
 type NotDownloaded = Exclude<
   DownloadOutcome,
@@ -24,30 +32,6 @@ export const versionFileUrl = (
 ) =>
   `/api/protocol-versions/${versionId}/file${withoutMissingFiles ? '?withoutMissingFiles=true' : ''}`;
 
-const twoDigits = (value: number) => String(value).padStart(2, '0');
-
-const fileNameOf = (protocolName: string) => {
-  const now = new Date();
-  const date = [
-    now.getFullYear(),
-    twoDigits(now.getMonth() + 1),
-    twoDigits(now.getDate()),
-  ].join('-');
-  const time = `${twoDigits(now.getHours())}-${twoDigits(now.getMinutes())}`;
-  return `${protocolName.replace(/\.netcanvas$/u, '').replace(/\s+/gu, '_')}-${date}_${time}.netcanvas`;
-};
-
-const saveFile = (blob: Blob, name: string) => {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-};
-
 /** Saves the protocol file at `url` on the computer of the person. */
 export async function downloadProtocol(
   url: string,
@@ -60,7 +44,7 @@ export async function downloadProtocol(
       if (isNotDownloaded(refusal)) return refusal;
     }
     if (!response.ok) return { status: 'failed' };
-    saveFile(await response.blob(), fileNameOf(protocolName));
+    downloadBlob(await response.blob(), netcanvasFileName(protocolName));
     return { status: 'downloaded' };
   } catch {
     return { status: 'failed' };

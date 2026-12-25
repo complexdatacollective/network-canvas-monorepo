@@ -532,7 +532,6 @@ export function createEditorHostOver(
       hosted: review.hosted,
       feedback: review.feedback,
     },
-    download: () => Promise.resolve({ status: 'downloaded' }),
     reportError: () => undefined,
     recordEvent: () => undefined,
     places,
