@@ -340,26 +340,8 @@ describe('the value of a dynamic attribute', () => {
 });
 
 describe('a dynamic attribute that reads itself', () => {
-  const cycleMessage = expect.stringContaining('itself');
-
-  it('is refused, directly and through another of the interview', () => {
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: { [DYNAMIC]: reading(dynamic('node', DYNAMIC)) },
-          },
-        }),
-      ),
-    ).toEqual([
-      {
-        path: expect.stringContaining(
-          `${OWNER_PATHS.node}.dynamicAttributes.${DYNAMIC}`,
-        ),
-        message: cycleMessage,
-      },
-    ]);
-    // Reported once for the two that read each other.
+  // `findDefinitionCycles` has its own tests, in `definition-graph.test.ts`.
+  it('is refused once for two that read each other, where the first one is', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -373,60 +355,11 @@ describe('a dynamic attribute that reads itself', () => {
       ),
     ).toEqual([
       {
-        path: expect.stringContaining('codebook.interview.dynamicAttributes.'),
-        message: cycleMessage,
+        path: `${OWNER_PATHS.interview}.dynamicAttributes.${DYNAMIC}`,
+        message:
+          'The dynamic attribute "Derived" reads itself through "Second".',
       },
     ]);
-  });
-
-  it('is refused through a condition, even one that only tests for a value', () => {
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          interview: {
-            dynamicAttributes: {
-              [DYNAMIC]: {
-                name: 'Derived',
-                type: 'boolean',
-                conditionId: CONDITION,
-              },
-            },
-            conditions: {
-              [CONDITION]: {
-                rules: [
-                  {
-                    type: 'interview',
-                    id: testId('own rule'),
-                    options: { attribute: DYNAMIC, operator: 'EXISTS' },
-                  },
-                ],
-              },
-            },
-          },
-        }),
-      ),
-    ).toHaveLength(1);
-  });
-
-  it('is not a node’s that reads two of the interview, one from the other', () => {
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: {
-              [DYNAMIC]: reading(interviewValue(WAVE), 'datetime'),
-            },
-          },
-          interview: {
-            functions: { [FUNCTION]: { function: 'today' } },
-            dynamicAttributes: {
-              [WAVE]: reading(interviewValue(SECOND), 'datetime', 'Wave'),
-              [SECOND]: reading(functionName(FUNCTION), 'datetime', 'Second'),
-            },
-          },
-        }),
-      ),
-    ).toEqual([]);
   });
 });
 
