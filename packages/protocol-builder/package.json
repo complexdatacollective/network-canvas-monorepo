@@ -40,6 +40,7 @@
     "./interfaces/useStageTypeInfo": "./src/interfaces/useStageTypeInfo.ts",
     "./issues/describeProtocolProblems": "./src/issues/describeProtocolProblems.ts",
     "./issues/IssuesPanel": "./src/issues/IssuesPanel.tsx",
+    "./issues/labelCollisionPlace": "./src/issues/labelCollisionPlace.ts",
     "./issues/ProblemPlaces": "./src/issues/ProblemPlaces.tsx",
     "./issues/ProtocolIssueList": "./src/issues/ProtocolIssueList.tsx",
     "./issues/ProtocolValidationFailedDetails": "./src/issues/ProtocolValidationFailedDetails.tsx",

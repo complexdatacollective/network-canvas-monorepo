@@ -22,6 +22,7 @@ import type { FindingDecision } from '@codaco/protocol-builder-core/review/recor
 import { useLanguageName } from '../display/useLanguageName.ts';
 import RichTextField from '../fields/RichTextField.tsx';
 import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import PlaceLink from '../host/PlaceLink.tsx';
 import { useReadOnlySentence } from '../host/ReadOnlyReason.tsx';
 import type { FixTextEdit } from './describeFix.ts';
 import {
@@ -32,11 +33,7 @@ import {
   NowBox,
   useFixEditContexts,
 } from './fixEditText.tsx';
-import {
-  GuardedButton,
-  ProtocolPlaceLink,
-  ReadOnlyRefusal,
-} from './reviewControls.tsx';
+import { GuardedButton, ReadOnlyRefusal } from './reviewControls.tsx';
 import type { ReviewFindingView } from './reviewFindings.ts';
 import ReviewProblemRating from './ReviewProblemRating.tsx';
 import type { DecisionRefusal, ReviewSession } from './reviewSession.ts';
@@ -643,9 +640,9 @@ const ReviewProblemView = ({
         </div>
         <div className="text-sm">
           {link ? (
-            <ProtocolPlaceLink place={link.place} onFollow={onClose}>
+            <PlaceLink place={link.place} onNavigate={onClose}>
               {location}
-            </ProtocolPlaceLink>
+            </PlaceLink>
           ) : (
             <span>{location}</span>
           )}
@@ -662,12 +659,9 @@ const ReviewProblemView = ({
                   {stateNoticeLinks && fixLink && (
                     <>
                       {' '}
-                      <ProtocolPlaceLink
-                        place={fixLink.place}
-                        onFollow={onClose}
-                      >
+                      <PlaceLink place={fixLink.place} onNavigate={onClose}>
                         {fixLink.label}
-                      </ProtocolPlaceLink>
+                      </PlaceLink>
                     </>
                   )}
                 </AlertDescription>

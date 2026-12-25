@@ -1,12 +1,10 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Button, type ButtonProps } from '@codaco/fresco-ui/Button';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 
-import type { EditorPlace } from '../host/editorHost.ts';
-import { useEditorAccess, useEditorHost } from '../host/EditorHostProvider.tsx';
+import { useEditorAccess } from '../host/EditorHostProvider.tsx';
 import { describeReadOnly } from '../languages/describeEditFailure.ts';
 
 /**
@@ -33,36 +31,6 @@ export const GuardedButton = ({
     }}
   />
 );
-
-/**
- * A link to a place in the protocol. Following it closes whatever review
- * surface it sits in (`onFollow`), and the host takes the researcher there.
- */
-export const ProtocolPlaceLink = ({
-  place,
-  onFollow,
-  children,
-  className,
-}: {
-  place: EditorPlace;
-  onFollow: () => void;
-  children: ReactNode;
-  className?: string;
-}) => {
-  const { links } = useEditorHost();
-  return (
-    <NativeLink
-      className={className}
-      render={({ className: linkClassName, children: label }) => (
-        <links.Link place={place} className={linkClassName} onClick={onFollow}>
-          {label}
-        </links.Link>
-      )}
-    >
-      {children}
-    </NativeLink>
-  );
-};
 
 /**
  * Why a choice was not kept while the researcher may only read the protocol.

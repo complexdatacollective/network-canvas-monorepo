@@ -4,7 +4,7 @@ import { type ReactNode, useId } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import type { IssueNoteProps } from './PlaceLink.tsx';
+import type { IssueNoteProps } from './issueNote.ts';
 import ProtocolIssueList from './ProtocolIssueList.tsx';
 import { useIssuesLabel, useProtocolIssues } from './useProtocolIssues.ts';
 import type { StageIssues } from './useStageIssues.tsx';

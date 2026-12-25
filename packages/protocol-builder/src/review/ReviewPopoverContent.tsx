@@ -32,14 +32,11 @@ import {
   useEditorReadOnly,
   useEditorProtocol,
 } from '../host/EditorHostProvider.tsx';
+import PlaceLink from '../host/PlaceLink.tsx';
 import type { FixPlace } from './describeFix.ts';
 import { formatOwnModelFailure } from './ownModelText.ts';
 import ReviewComment from './ReviewComment.tsx';
-import {
-  GuardedButton,
-  ProtocolPlaceLink,
-  ReadOnlyRefusal,
-} from './reviewControls.tsx';
+import { GuardedButton, ReadOnlyRefusal } from './reviewControls.tsx';
 import type {
   FindingDisplayStatus,
   ReviewFindingView,
@@ -365,10 +362,10 @@ type Notice =
   /** Why the researcher's own model did not answer. */
   | { kind: 'own_model'; code: OwnModelErrorCode };
 
-const languagesLink = (onFollow: () => void) => (chunks: ReactNode[]) => (
-  <ProtocolPlaceLink place={{ page: 'languages' }} onFollow={onFollow}>
+const languagesLink = (onNavigate: () => void) => (chunks: ReactNode[]) => (
+  <PlaceLink place={{ page: 'languages' }} onNavigate={onNavigate}>
     {chunks}
-  </ProtocolPlaceLink>
+  </PlaceLink>
 );
 
 const plainNotices = {
@@ -690,13 +687,13 @@ const ReviewPopoverContent = ({
               </Button>
             )}
             {link && (
-              <ProtocolPlaceLink
+              <PlaceLink
                 place={link.place}
-                onFollow={onClose}
+                onNavigate={onClose}
                 className="text-sm"
               >
                 {link.label}
-              </ProtocolPlaceLink>
+              </PlaceLink>
             )}
             {canChoose &&
               finding.canRestore &&

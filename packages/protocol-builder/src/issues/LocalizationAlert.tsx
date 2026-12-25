@@ -12,7 +12,8 @@ import {
   useEditorHost,
   useEditorProtocol,
 } from '../host/EditorHostProvider.tsx';
-import PlaceLink, { type IssueNoteProps } from './PlaceLink.tsx';
+import PlaceLink from '../host/PlaceLink.tsx';
+import type { IssueNoteProps } from './issueNote.ts';
 
 const messages = defineMessages({
   missingTitle: {

@@ -46,7 +46,6 @@ import {
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { FlattenedErrors } from '@codaco/fresco-ui/form/store/types';
 import { focusFirstError } from '@codaco/fresco-ui/form/utils/focusFirstError';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import {
   Popover,
   PopoverContent,
@@ -83,6 +82,7 @@ import {
   useEditorHost,
   useEditorProtocol,
 } from '../../host/EditorHostProvider.tsx';
+import PlaceLink from '../../host/PlaceLink.tsx';
 import {
   ReadOnlyReason,
   useReadOnlyReason,
@@ -290,7 +290,6 @@ const renderMuted = (chunks: ReactNode[]) => (
 );
 
 const GroupHeading = ({ group }: { group: ShownGroup }) => {
-  const { links } = useEditorHost();
   const { kind, title, detail, target } = group;
   if (title === null) return <span className="font-semibold">{kind}</span>;
   const renderTitle = (chunks: ReactNode[]) => {
@@ -305,16 +304,9 @@ const GroupHeading = ({ group }: { group: ShownGroup }) => {
     return target === null ? (
       <span className="font-semibold">{name}</span>
     ) : (
-      <NativeLink
-        render={({ className, children }) => (
-          <links.Link place={target} className={className}>
-            {children}
-          </links.Link>
-        )}
-        className="font-semibold"
-      >
+      <PlaceLink place={target} className="font-semibold">
         {name}
-      </NativeLink>
+      </PlaceLink>
     );
   };
   return (

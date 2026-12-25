@@ -1,8 +1,8 @@
 import DefaultLanguageTextAlert from './DefaultLanguageTextAlert.tsx';
+import type { IssueNoteProps } from './issueNote.ts';
 import LabelCollisionsAlert from './LabelCollisionsAlert.tsx';
 import LanguageChooserAlert from './LanguageChooserAlert.tsx';
 import LocalizationAlert from './LocalizationAlert.tsx';
-import type { IssueNoteProps } from './PlaceLink.tsx';
 import TestingMapboxTokenAlert from './TestingMapboxTokenAlert.tsx';
 import UnreachableLayoutsAlert from './UnreachableLayoutsAlert.tsx';
 import UnusedAssetsIssue from './UnusedAssetsIssue.tsx';
