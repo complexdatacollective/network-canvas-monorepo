@@ -591,15 +591,22 @@ describe('the Label on the Family Pedigree', () => {
           },
         );
         everyone = `{${interviewDynamicAttributeName(id)}}`;
+        const edges = si.addFunction(
+          { entity: 'node', type: personType },
+          { function: 'numberOfEdges', about: 'node', edgeType },
+        );
         const joined = si.addCondition(
           { entity: 'node', type: personType },
           {
-            about: 'node',
             rules: [
               {
-                type: 'edge',
+                type: 'function',
                 id: createProtocolObjectId(),
-                options: { type: edgeType, count: 'GREATER_THAN', value: 0 },
+                options: {
+                  function: edges.id,
+                  operator: 'GREATER_THAN',
+                  value: 0,
+                },
               },
             ],
           },

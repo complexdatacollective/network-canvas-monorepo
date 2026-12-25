@@ -21,14 +21,14 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
-import { testId, testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import {
   createEncryptionStore,
   NODE_TYPE,
 } from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { getStageRuleReads } from '../../selectors/session';
-import { updateEgo } from '../../store/modules/session';
+import { addEdge, updateEgo } from '../../store/modules/session';
 import useNodeTypeSortedList from '../useNodeTypeSortedList';
 import useSortedNodeList, { useStepOrder } from '../useSortedNodeList';
 
@@ -49,6 +49,8 @@ const YOUNG = testId('option young');
 const EXISTING_ORDER = testId('function existing order');
 const INITIALS = testId('function initials');
 const WEIGHTED = testId('function weighted age');
+const EDGES = testId('function edges');
+const KNOWS = testTypeId('knows');
 
 const variables: Record<string, Variable> = {
   [NAME]: { name: 'name', type: 'text', component: 'Text' },
@@ -119,6 +121,7 @@ const functions: Functions = {
     function: 'initials',
     from: { value: attributeName('node', NAME) },
   },
+  [EDGES]: { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
   // The age, or its negative where the participant's factor is -1.
   [WEIGHTED]: {
     function: 'multiply',
@@ -167,6 +170,7 @@ const ids = (nodes: readonly NcNode[] | undefined) =>
 const storeWith = (nodes: NcNode[] = people, uses: Functions = functions) =>
   createEncryptionStore(nodes, [stageWith(uses)], variables, {
     personType,
+    edgeTypes: { [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' } },
     ego: {
       variables: {
         [FACTOR]: { name: 'factor', type: 'number', component: 'Number' },
@@ -325,6 +329,25 @@ describe('useSortedNodeList by a function', () => {
 
     await answerFactor(store, -1);
     expect(ids(result.current)).toEqual(['al', 'amir', 'zoe', 'unknown']);
+  });
+
+  it('sorts again when an edge that it counts is added, though the nodes do not change', async () => {
+    const store = storeWith();
+    const rules = [byFunction(EDGES, 'desc')];
+    const { result } = renderHook(() => useSortedNodeList(people, rules), {
+      wrapper: wrapperFor(store),
+    });
+    // Everyone has no edges, so everyone ties.
+    expect(ids(result.current)).toEqual(['unknown', 'zoe', 'al', 'amir']);
+
+    for (const from of ['al', 'zoe']) {
+      await act(async () => {
+        await store.dispatch(
+          addEdge({ from, to: 'amir', type: KNOWS, currentStep: 0 }),
+        );
+      });
+    }
+    expect(ids(result.current)).toEqual(['amir', 'zoe', 'al', 'unknown']);
   });
 
   it('does not sort a list again where no rule reads what changed', async () => {
