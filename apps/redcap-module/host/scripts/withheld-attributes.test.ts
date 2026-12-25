@@ -1,6 +1,7 @@
 /*
  * The export page leaves out the attributes that REDCap withholds from the
- * user, and the dynamic attributes that would be worked out without them
+ * user, the dynamic attributes that would be worked out without them, and the
+ * values of both in the Labels of the nodes
  * (host/src/exportPage/withheldAttributes.ts).
  *
  *   node --test host/scripts/withheld-attributes.test.ts
@@ -9,7 +10,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { ProtocolExportInput } from '@codaco/network-exporters/input';
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation';
 
 import {
   withoutTodaysDate,
@@ -324,4 +328,112 @@ test("dynamic attributes that read today's date are left out when dates are with
     person: everything.person.filter((name) => name !== 'age'),
     interview: ['people', 'places'],
   });
+});
+
+/** The codebook, with `message` as the English Label of Person. */
+const labelled = (message: string): Codebook => {
+  const from = structuredClone(codebook);
+  const person = from.node?.[PERSON];
+  if (person === undefined) throw new Error('No Person');
+  person.label = { en: message };
+  return from;
+};
+const labelIn = (from: Codebook) => from.node?.[PERSON]?.label?.en;
+const shown = (parsed: Parameters<typeof dynamicValueNameFor>[0]) =>
+  `{${dynamicValueNameFor(parsed)}}`;
+const cases = (conditionId: string, met: string, otherwise: string) =>
+  `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {${met}} other {${otherwise}}}`;
+
+const showsName = shown({ kind: 'attribute', role: 'node', variableId: NAME });
+const showsPhone = shown({
+  kind: 'attribute',
+  role: 'node',
+  variableId: PHONE,
+});
+
+test("a Label shows nothing in place of a value that reads today's date when dates are withheld", () => {
+  const labelWithout = (message: string) =>
+    labelIn(withoutTodaysDate(labelled(message)).codebook);
+  const showsAge = shown({ kind: 'function', id: id(52) });
+  const showsAgeAttribute = shown({
+    kind: 'dynamicAttribute',
+    role: 'node',
+    id: PERSON_AGE,
+  });
+  const showsDay = shown({ kind: 'interviewDynamicAttribute', id: DAY });
+  assert.equal(
+    labelWithout(
+      `${showsName} (${showsAge}, ${showsAgeAttribute}, ${showsDay})`,
+    ),
+    `${showsName} (, , )`,
+  );
+  // Conditional text that a withheld value would choose shows none of its cases.
+  const from = labelled(`${showsName}${cases(id(45), ' adult', ' child')}`);
+  const conditions = from.node?.[PERSON]?.conditions;
+  if (conditions === undefined) throw new Error('No conditions');
+  conditions[id(45)] = {
+    rules: [
+      {
+        type: 'function',
+        id: id(903),
+        options: { function: id(52), operator: 'GREATER_THAN', value: 17 },
+      },
+    ],
+  };
+  assert.equal(labelIn(withoutTodaysDate(from).codebook), showsName);
+});
+
+test('a Label shows nothing in place of an answer or a count that is withheld', () => {
+  const showsPlaces = shown({ kind: 'interviewDynamicAttribute', id: PLACES });
+  const message = [
+    showsName,
+    showsPhone,
+    shown({ kind: 'dynamicAttribute', role: 'node', id: FOUND_AGAIN }),
+    cases(id(41), 'has a phone', 'has no phone'),
+    // Tests a dynamic attribute that is itself left out.
+    cases(id(42), 'reachable', 'not reachable'),
+    showsPlaces,
+  ].join(' / ');
+  const labelWith = (
+    withheld: Parameters<typeof withoutWithheldAttributes>[2],
+  ) =>
+    labelIn(
+      withoutWithheldAttributes(labelled(message), plan.entities, withheld)
+        .codebook,
+    );
+  assert.equal(
+    labelWith({ removedFields: [], withheldInstruments: [] }),
+    message,
+  );
+  assert.equal(
+    labelWith({
+      removedFields: [fieldOf(PERSON, PHONE)],
+      withheldInstruments: [],
+    }),
+    `${showsName} /  /  /  /  / ${showsPlaces}`,
+  );
+  assert.equal(
+    labelWith({
+      removedFields: [],
+      withheldInstruments: [entityOf(PLACE).instrument],
+    }),
+    message.slice(0, -showsPlaces.length),
+  );
+});
+
+test('the starting Label looks among the attributes that are exported', () => {
+  const from = structuredClone(codebook);
+  const person = from.node?.[PERSON];
+  if (from.node === undefined || person === undefined) {
+    throw new Error('No Person');
+  }
+  from.node[PERSON] = withDefaultNodeLabel(person);
+  const starting = labelIn(from);
+  const { codebook: kept } = withoutWithheldAttributes(from, plan.entities, {
+    removedFields: [fieldOf(PERSON, NAME)],
+    withheldInstruments: [],
+  });
+  // With no name to find, it shows the number of the node.
+  assert.equal(labelIn(kept), starting);
+  assert.equal(kept.node?.[PERSON]?.variables?.[NAME], undefined);
 });
