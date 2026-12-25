@@ -50,6 +50,7 @@ The CSV export creates separate files for each entity type in your protocol:
 - **Filename format:** `caseID_sessionUUID_ego.csv` (see [How export files are named](#how-export-files-are-named))
 - **Contains:**
   - Ego-level variables that you collected
+  - The [dynamic attributes](#dynamic-attributes) of the ego and of the interview
   - Session metadata (start time, finish time, protocol name, etc.)
   - How the interview ended (see [How the interview ended](#how-the-interview-ended))
   - Network Canvas identifiers (ego UUID, case ID, session ID)
@@ -69,6 +70,7 @@ The identifier and session columns always come first, in this order, followed by
 - **Filename format:** `caseID_sessionUUID_attributeList_nodeType.csv`, where `nodeType` is the node type's name as written in your codebook, in any language
 - **Contains:**
   - All alter attributes that you collected
+  - The [dynamic attributes](#dynamic-attributes) of the node type
   - Network Canvas identifiers (alter UUID, ego UUID)
   - A `nodeID` number that identifies the alter only within this interview
 
@@ -92,6 +94,7 @@ nodeID,networkCanvasEgoUUID,networkCanvasUUID,name,age,close_friend,contact_freq
 - **Filename format:** `caseID_sessionUUID_edgeList_edgeType.csv`, where `edgeType` is the edge type's name as written in your codebook
 - **Contains:**
   - Edge attributes that you collected
+  - The [dynamic attributes](#dynamic-attributes) of the edge type
   - Source and target identifiers (both UUID and export ID)
   - Link to ego network (`networkCanvasEgoUUID`)
 
@@ -273,6 +276,25 @@ The CSV cell is empty, and the GraphML attribute is left out, when no outcome wa
 
 Because the export writes this column itself, Architect won't let an ego variable be named `networkCanvasFinishOutcome`. If an older protocol already has one, the export writes that variable as `networkCanvasFinishOutcome_2` and shows the "Some columns were given new names" warning. A variable named `finishOutcome` is exported unchanged.
 
+### Dynamic attributes
+
+A schema 9 protocol can define [dynamic attributes](/en/design-protocols/key-concepts/dynamic-attributes), whose values are worked out from other attributes, functions and rules. They are exported in the same way as variables of their type:
+
+| Belongs to    | CSV                                       | GraphML                                    |
+| ------------- | ----------------------------------------- | ------------------------------------------ |
+| Node type     | The alter attribute list of the node type | Each node                                  |
+| Edge type     | The edge attribute list of the edge type  | Each edge                                  |
+| Ego           | The ego file                              | The graph, in the same way as ego variables |
+| The interview | The ego file                              | The graph, in the same way as ego variables |
+
+- **Columns.** In each file, the columns of dynamic attributes come after your variables. In the ego file, those of the interview come after those of the ego. The column has the name of the dynamic attribute, with nothing added to it. The column is always there, even when every cell is empty.
+- **No value.** When a dynamic attribute has no value, its CSV cells are empty, and GraphML has no value for it.
+- **When the values are worked out.** The values are worked out from the final data of the interview, when it is exported. A value can therefore differ from the one that skip logic tested earlier in the interview. For example, a stage that was skipped because the participant had named fewer than five people stays skipped, even if they named more people later.
+- **Today's date.** A dynamic attribute that uses today's date, such as an age worked out with **Years since**, uses the date on which the interview finished, or on which it started if it has not finished. The date is in UTC (Coordinated Universal Time). If the participant finished the interview near midnight in another time zone, the date in the exported data can therefore differ by one day from the date that they saw.
+- **Encrypted answers.** A dynamic attribute whose value comes from an encrypted answer is exported as `ENCRYPTED`.
+
+The [Label](/en/design-protocols/key-concepts/node-labelling) of a node type is not a dynamic attribute. It is written only in GraphML files, in the protocol's default language, as the label of each node. To export a similar value in CSV files, create a Text dynamic attribute.
+
 ### How export files are named
 
 Every file name starts with the interview's case ID and session ID. CSV file names also say what the file contains:
@@ -298,6 +320,7 @@ Architect refuses names that would give two variables the same column in exporte
 The export never merges two columns into one. When two columns in the same file would have the same name:
 
 - built-in columns, such as `nodeID` or `networkCanvasUUID`, always keep their names
+- your variables come before dynamic attributes, and the dynamic attributes of the ego come before those of the interview
 - the variable that comes first in your codebook keeps the name
 - each later column is renamed with the first free suffix of `_2`, `_3`, and so on, such as `support_emotional_2`
 

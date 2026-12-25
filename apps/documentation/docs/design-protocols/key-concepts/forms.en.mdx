@@ -29,7 +29,7 @@ A form is written as one piece of text, in the **Form content** editor of the st
 ### Adding a field
 
 1. Place the cursor where the field should go. To add a field below another field, you can leave the cursor in the question or hint of that field.
-2. Choose **Insert** in the editor's toolbar, and then choose **Form Field**. You can also press Ctrl+Shift+F (⌘+Shift+F on a Mac), or type `/` to open the same menu at the cursor (see [The Insert menu](/en/design-protocols/key-concepts/piped-text#the-insert-menu)).
+2. Choose **Insert** in the editor's toolbar, and then choose **Form field**. You can also press Ctrl+Shift+F (⌘+Shift+F on a Mac), or type `/` to open the same menu at the cursor (see [The Insert menu](/en/design-protocols/key-concepts/piped-text#the-insert-menu)).
 3. The new field appears in the text, and the page scrolls to show it in the middle of the window. The settings of the field also open, with a list of attributes. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. The other [settings of the field](#the-settings-of-a-field) are then shown below the attribute.
 4. Press Escape to close the settings, and then type the question where the field reads **Type the question**. If participants need more guidance, type a hint where it reads **Add a hint (optional)**.
 
@@ -80,11 +80,11 @@ Every form must contain at least one field. Otherwise, Architect reports **Add a
 
 ### Showing fields only in some cases
 
-A form can contain [logic blocks](/en/design-protocols/key-concepts/piped-text#logic-blocks). A logic block shows different content in different cases: for example, one set of questions for participants who are students, and another set for participants who are not. To add one, choose **Insert** in the toolbar, choose **Logic block**, choose its logic, and then add text and fields to each of its versions. During the interview, the participant sees only the content of the version that applies, and the form changes as the answers that the logic depends on change.
+A form can contain [conditional sections](/en/design-protocols/key-concepts/piped-text#conditional-sections). A conditional section shows different content in different cases: for example, one set of questions for participants who are students, and another set for participants who are not. To add one, choose **Insert** in the toolbar, choose **Conditional section**, choose what its cases depend on, and then add text and fields to each case. During the interview, the participant sees only the content of the case that applies, and the form changes as the answers that the cases depend on change.
 
-When the participant submits the form, the answers to any fields that a logic block hides are cleared. This is the case even when the participant answered a field before it was hidden.
+When the participant submits the form, the answers to any fields that a conditional section hides are cleared. This is the case even when the participant answered a field before it was hidden.
 
-To change the wording of a question or hint in different cases, use [inline logic](/en/design-protocols/key-concepts/piped-text#inline-logic): place the cursor in the question or hint, choose **Insert** in the editor's toolbar, and then choose **Logic**. Inline logic changes only the wording, and it cannot show or hide a field.
+To change the wording of a question or hint in different cases, use [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text): place the cursor in the question or hint, choose **Insert** in the editor's toolbar, and then choose **Conditional text**. Conditional text changes only the wording, and it cannot show or hide a field.
 
 ### Forms in more than one language
 

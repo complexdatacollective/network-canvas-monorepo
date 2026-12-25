@@ -22,7 +22,7 @@ Skip logic is different from [network filtering](/en/design-protocols/key-concep
 
 The following is a high level overview of how skip logic works:
 
-- Create one or more **rules** based on the attributes of ego, alters, or edges.
+- Create one or more **rules** based on the attributes of ego, alters, or edges<AppOnly app="current">, or on values about the whole interview</AppOnly>.
 - These rules resolve to either **true** or **false** when the stage is about to be shown.
 - The value of the individual rules is then **aggregated** into a global true or false value, using either `AND` or `OR` logic.
 - The aggregated result is then evaluated in terms of whether the intent is to describe when to **show** the stage or when to **skip** the stage.
@@ -54,6 +54,16 @@ For any attribute, a rule can also use **exists** or **does not exist** to check
 <AppOnly app="current">
 
 In a schema 9 protocol, an edge rule ignores the direction of a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type: it tests whether an edge of the type exists or what its attributes are, but cannot test which node is its source. Changes to this are tracked in [issue #2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+### Dynamic attributes and functions
+
+In a schema 9 protocol, rules can also test [dynamic attributes and functions](/en/design-protocols/key-concepts/dynamic-attributes):
+
+- **A dynamic attribute of an alter, an edge or the ego** is listed with the ordinary attributes, and it has the same operators as an ordinary attribute of its type.
+- **A dynamic attribute of the interview** is tested by a rule about the **Interview**. This choice is offered once the interview has a dynamic attribute.
+- **The result of a function** is tested by a rule about a **Function**, such as whether **Number of nodes** is less than 5. Skip logic can use only a function that reads the ego or the interview, because it is not about one particular alter or edge.
+
+For example, suppose that a protocol has the node types Friend and Family member, and that a stage should be skipped when the participant has named fewer than five people of both types together. Create a Number dynamic attribute of the interview called `combined_node_count`, whose value is the function **Add** with **Number of nodes** for each of the two types. Then choose **Skip this stage**, and add a rule about the interview that `combined_node_count` is less than 5.
 
 </AppOnly>
 
@@ -105,12 +115,26 @@ stage between the hidden stage and the destination is bypassed. The destination
 still evaluates its own skip logic, so the interview may continue farther if
 that stage is also hidden.
 
-Skip logic is recalculated from the current interview data. Moving back to an
-earlier stage and changing an answer can therefore reopen stages that were
-previously bypassed. When stage navigation is enabled, a skipped or bypassed
-stage can also be shown after confirmation. This override opens only the
-selected stage; continuing forward or backward returns to the active interview
-path.
+When stage navigation is enabled, a skipped or bypassed stage can also be shown
+after confirmation. This override opens only the selected stage; continuing
+forward or backward returns to the active interview path.
+
+## When skip logic is checked
+
+Skip logic is checked when the participant is about to reach a stage, and it
+uses the current interview data at that moment. Moving back to an earlier stage
+and changing an answer can therefore reopen stages that were previously
+bypassed.
+
+<AppOnly app="current">
+
+Skip logic is not checked again while the participant is on the stage. A stage
+can therefore change an answer that its own skip logic tests, and the
+participant stays on the stage. The new answer is used the next time that they
+move to another stage. In the same way, an interview that is opened again at a
+later stage stays at that stage.
+
+</AppOnly>
 
 ## Extended example
 

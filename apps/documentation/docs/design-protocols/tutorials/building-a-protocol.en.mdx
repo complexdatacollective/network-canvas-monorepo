@@ -252,7 +252,7 @@ Fields capture data about alters or ego, and are where specific variables are de
 
 First, give the form a title to orient the participant to the information that you want to collect. In the **Dialog title** field, enter "Add a Clinic or Health Care Provider." Participants see it as the heading of the dialog in which they add a clinic.
 
-Next, define the fields of the form. The form is written in the **Form content** editor, as one piece of text in which each question is a field. Place the cursor in the editor, choose **Insert** in its toolbar, and then choose **Form Field**. A new field appears in the text, and a list of attributes opens below the field, or above it if there is more room there.
+Next, define the fields of the form. The form is written in the **Form content** editor, as one piece of text in which each question is a field. Place the cursor in the editor, choose **Insert** in its toolbar, and then choose **Form field**. A new field appears in the text, and a list of attributes opens below the field, or above it if there is more room there.
 
 For the first field, you want to know the name of the clinic that the participant is nominating. Choose "name" from the list, or, if the Clinic node type doesn't have a "name" attribute yet, type "name" in the search box, choose **Create “name”**, and choose **Text** as its type. Next, type the question where the field reads **Type the question**. In this example, use the question "What is the name of this clinic?"
 
@@ -346,7 +346,7 @@ Architect also offers a **Show validation hints** option. When enabled, it autom
 
 The input control, options and validation belong to the attribute, so they apply wherever the attribute is collected. The one exception is the input control in the attribute forms of a Network Composer stage, which is chosen on that stage. Changes to the input control, options and validation are saved when you save this stage. To return to writing the form, click in the text again.
 
-Now, using the process that you learned above, create the two additional fields for this form. Place the cursor after the first field before you choose **Form Field**, so that the fields follow one another.
+Now, using the process that you learned above, create the two additional fields for this form. Place the cursor after the first field before you choose **Form field**, so that the fields follow one another.
 
 </AppOnly>
 
@@ -490,7 +490,7 @@ Both questions refer to "this university". The participant sees one form for eac
 
 In the form, replace the question of the `visit_or_study` field with "Did you visit ", then choose **Insert** in the editor's toolbar and choose **Attribute**, or type `{`. A list shows the values that this question can show. Choose **label**, the first entry in the **Node** group, and complete the question with " or study there?". The value appears in the question as a **label** pill. The `overall_review` question can name the university in the same way.
 
-![A form field whose question reads "Did you visit [Label] or study there?".](/assets/img/piped-text/value-in-question.png)
+![A form field whose question reads "Did you visit [label] or study there?".](/assets/img/piped-text/value-in-question.png)
 
 During the interview, the pill is replaced by the text shown on each university node, which for this roster is the university's name: "Did you visit Universidad Francisco Marroquín or study there?". The downloadable sample protocol names the university in both questions in this way.
 
@@ -500,9 +500,9 @@ Piped text inserts information already recorded in the interview into the
 wording a participant reads: a node's label, an attribute of the node or edge that a
 question concerns, an attribute of the participant, or today's date. Any
 attribute can be missing when the question is shown, and a missing value shows
-nothing, so write the question to read well without it, or use logic to give it
-another version for that case. A node's label is blank only when a label that
-you have written for its node type comes out blank for that node.
+nothing, so write the question to read well without it, or use conditional text
+to write different wording for that case. A node's label is blank only when a
+Label that you have written for its node type comes out blank for that node.
 For the full account, see [Piped Text](/en/design-protocols/key-concepts/piped-text).
 
 </KeyConcept>
