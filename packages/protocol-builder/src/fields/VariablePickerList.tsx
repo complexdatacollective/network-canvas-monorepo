@@ -64,7 +64,7 @@ type GroupEntity = Readonly<{ id: string; label: string; color?: string }>;
  * part of one; or its entity's alone (a node's Label, which is no group of
  * anything).
  */
-type GroupHeadings =
+export type PickerGroupHeadings =
   | Readonly<{ label: string; entity?: GroupEntity }>
   | Readonly<{ label?: undefined; entity: GroupEntity }>;
 
@@ -93,7 +93,7 @@ export type VariablePickerGroup = Readonly<{
     onAction: () => void;
   }>;
 }> &
-  GroupHeadings;
+  PickerGroupHeadings;
 
 /** One of the list's own `actions`. */
 export type PickerListAction = Readonly<{

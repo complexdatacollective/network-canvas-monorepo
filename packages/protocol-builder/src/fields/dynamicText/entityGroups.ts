@@ -32,7 +32,10 @@ import {
   nodeTypeColor,
 } from '../attributeGroups.ts';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
-import type { VariablePickerGroup } from '../VariablePickerList.tsx';
+import type {
+  PickerGroupHeadings,
+  VariablePickerGroup,
+} from '../VariablePickerList.tsx';
 import { variablePillKindOf } from '../VariablePill.tsx';
 import type {
   EditorEntity,
@@ -377,6 +380,24 @@ export type EntityGroupsOptions = Readonly<{
   accepts?: ParameterAccepts;
 }>;
 
+/** A group whose options stay in the order in which they are given. */
+const orderedGroup = (
+  id: string,
+  options: readonly VariablePickerOption[],
+  headings: PickerGroupHeadings,
+  action?: VariablePickerGroup['action'],
+): VariablePickerGroup => ({
+  id,
+  ...headings,
+  ordered: true,
+  options,
+  ...(action !== undefined && { action }),
+});
+
+/** Whether a group has anything to choose. */
+const hasRows = ({ options, action }: VariablePickerGroup): boolean =>
+  options.length > 0 || action !== undefined;
+
 /** The order of the interview's attributes. */
 const INTERVIEW_ORDER: readonly string[] = [
   'interviewId',
@@ -412,16 +433,18 @@ export const entityGroups = (
 ): VariablePickerGroup[] => {
   const choicesOf = (
     role: DynamicValueRole | undefined,
-    kinds: readonly DynamicValueChoice['kind'][],
-  ) =>
-    source.choices.filter(
-      (choice) =>
-        choice.role === role &&
-        kinds.includes(choice.kind) &&
-        (accepts === undefined ||
-          (choice.kind !== 'label' &&
-            valueTypeFits(choice.variableType, accepts.type))),
-    );
+    kind: DynamicValueChoice['kind'],
+  ): DynamicValueChoice[] =>
+    values
+      ? source.choices.filter(
+          (choice) =>
+            choice.role === role &&
+            choice.kind === kind &&
+            (accepts === undefined ||
+              (choice.kind !== 'label' &&
+                valueTypeFits(choice.variableType, accepts.type))),
+        )
+      : [];
   // Why a value cannot be chosen for a parameter: it reads what is being
   // edited, or, for one that decides what a function reads, it is or reads an
   // encrypted attribute.
@@ -435,8 +458,18 @@ export const entityGroups = (
   };
   const optionFor = (choice: DynamicValueChoice) =>
     optionOf(intl, source, choice, refusedOf(choice));
-  const offersFunction = (kind: FunctionKind) =>
-    accepts === undefined || functionResult(kind) === accepts.type;
+  const functionOptionsOf = (
+    kinds: readonly FunctionKind[],
+    role: DynamicValueRole | undefined,
+  ): VariablePickerOption[] =>
+    kinds
+      .filter(
+        (kind) =>
+          offersFunctions &&
+          (accepts === undefined || functionResult(kind) === accepts.type) &&
+          canBeCompared(site, kind, role),
+      )
+      .map((kind) => functionOption(intl, kind, role));
   // The row that creates a dynamic attribute of `owner`, where one can be.
   const creationOf = (
     owner: CodebookSubject,
@@ -458,51 +491,29 @@ export const entityGroups = (
       nodeTypeColor(source.codebook, entity.type),
     );
     return [
-      {
-        id: `${entity.role}-label`,
-        entity: heading,
-        ordered: true,
-        options: [
+      orderedGroup(
+        `${entity.role}-label`,
+        [
           {
             value: dynamicValueNameFor({ kind: 'label', role: entity.role }),
             label: intl.formatMessage(valueNamingMessages.label),
             unavailableReason: withheldReason(intl, entity.withheld),
           },
         ],
-      },
+        { entity: heading },
+      ),
     ];
   };
-  const ordered = [
-    ...source.entities.map((entity) => ({ entity, withheld: undefined })),
-    ...withheld.map((entity) => ({ entity, withheld: entity })),
-  ].toSorted(
-    (first, second) =>
-      entityRank(first.entity.role) - entityRank(second.entity.role),
-  );
-  const groups = ordered.flatMap(({ entity, withheld: withheldEntity }) => {
-    if (withheldEntity !== undefined) {
-      return accepts === undefined ? withheldGroups(withheldEntity) : [];
-    }
-    // A subject parameter reads only the entity that its function is about.
-    if (accepts?.role !== undefined && entity.role !== accepts.role) return [];
+  const groupsOf = (entity: EditorEntity): VariablePickerGroup[] => {
+    const { role } = entity;
     const heading = entityHeading(
       intl,
-      entity.role,
+      role,
       entity.entity === 'node'
         ? nodeTypeColor(source.codebook, entity.type)
         : undefined,
     );
-    const label = values
-      ? choicesOf(entity.role, ['label']).map(optionFor)
-      : [];
-    const attributes = values
-      ? choicesOf(entity.role, ['attribute']).map(optionFor)
-      : [];
-    const dynamicAttributes = values
-      ? choicesOf(entity.role, ['dynamicAttribute']).map(optionFor)
-      : [];
     const owner = ownerOf(entity);
-    const { role } = entity;
     // Not for the ends of an edge, which have no attributes of their own here.
     const creation =
       owner === undefined || !isAttributeDynamicValueRole(role)
@@ -510,146 +521,108 @@ export const entityGroups = (
         : creationOf(owner, addsTo(intl, source, owner), (id) =>
             dynamicValueNameFor({ kind: 'dynamicAttribute', role, id }),
           );
-    const functions = offersFunctions
-      ? entityFunctions(source, entity)
-          .filter(offersFunction)
-          .filter((kind) => canBeCompared(site, kind, entity.role))
-          .map((kind) => functionOption(intl, kind, entity.role))
-      : [];
     return [
-      ...(label.length > 0
-        ? [
-            {
-              id: `${entity.role}-label`,
-              entity: heading,
-              ordered: true,
-              options: label,
-            },
-          ]
-        : []),
-      ...(attributes.length > 0
-        ? [
-            {
-              id: `${entity.role}-attributes`,
-              label: intl.formatMessage(entityGroupMessages.attributes),
-              entity: heading,
-              ordered: true,
-              options: attributes,
-            },
-          ]
-        : []),
-      ...(dynamicAttributes.length > 0 || creation !== undefined
-        ? [
-            {
-              id: `${entity.role}-dynamic`,
-              label: intl.formatMessage(attributeGroupMessages.dynamic),
-              entity: heading,
-              ordered: true,
-              options: dynamicAttributes,
-              ...(creation !== undefined && { action: creation }),
-            },
-          ]
-        : []),
-      ...(functions.length > 0
-        ? [
-            {
-              id: `${entity.role}-functions`,
-              label: intl.formatMessage(entityGroupMessages.functions),
-              entity: heading,
-              ordered: true,
-              options: functions,
-            },
-          ]
-        : []),
+      orderedGroup(`${role}-label`, choicesOf(role, 'label').map(optionFor), {
+        entity: heading,
+      }),
+      orderedGroup(
+        `${role}-attributes`,
+        choicesOf(role, 'attribute').map(optionFor),
+        {
+          label: intl.formatMessage(entityGroupMessages.attributes),
+          entity: heading,
+        },
+      ),
+      orderedGroup(
+        `${role}-dynamic`,
+        choicesOf(role, 'dynamicAttribute').map(optionFor),
+        {
+          label: intl.formatMessage(attributeGroupMessages.dynamic),
+          entity: heading,
+        },
+        creation,
+      ),
+      orderedGroup(
+        `${role}-functions`,
+        functionOptionsOf(entityFunctions(source, entity), role),
+        {
+          label: intl.formatMessage(entityGroupMessages.functions),
+          entity: heading,
+        },
+      ),
     ];
-  });
-  const ownEntityOnly = accepts?.role !== undefined;
-  // In a function's parameter, only the contextual values of the type that
-  // it accepts (`choicesOf`): never a Boolean or categorical one.
-  const contextual =
-    values && !ownEntityOnly
-      ? choicesOf(undefined, ['contextual']).map(optionFor)
-      : [];
-  const interviewDynamic =
-    values && !ownEntityOnly
-      ? choicesOf(undefined, ['dynamicAttribute']).map(optionFor)
-      : [];
-  const interviewCreation = creationOf(
-    { entity: 'interview' },
-    intl.formatMessage(messages.addsToInterview),
-    (id) => dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
-  );
-  const interview =
-    values && !ownEntityOnly
-      ? choicesOf(undefined, ['intrinsic'])
-          .toSorted(
-            (a, b) =>
-              INTERVIEW_ORDER.indexOf(a.variableId) -
-              INTERVIEW_ORDER.indexOf(b.variableId),
-          )
-          .map(optionFor)
-      : [];
+  };
+  const ofEntities = [
+    ...source.entities.map((entity) => ({ entity, withheld: undefined })),
+    ...withheld.map((entity) => ({ entity, withheld: entity })),
+  ]
+    .toSorted(
+      (first, second) =>
+        entityRank(first.entity.role) - entityRank(second.entity.role),
+    )
+    .flatMap(({ entity, withheld: withheldEntity }) => {
+      if (withheldEntity !== undefined) {
+        return accepts === undefined ? withheldGroups(withheldEntity) : [];
+      }
+      // A subject parameter reads only the entity that its function is about.
+      return accepts?.role === undefined || entity.role === accepts.role
+        ? groupsOf(entity)
+        : [];
+    });
+  if (accepts?.role !== undefined) return ofEntities.filter(hasRows);
   const hasNodeTypes = Object.keys(source.codebook?.node ?? {}).length > 0;
-  // Never First letters or Initials: no value of the interview that they could
-  // read is a Text (`dynamicAttributeTypesFor`).
-  const contextFree = ownEntityOnly
-    ? []
-    : CONTEXT_FREE_FUNCTIONS.filter(
-        (kind) =>
-          offersFunction(kind) &&
-          canBeCompared(site, kind, undefined) &&
-          offersFunctions &&
-          (kind !== 'numberOfNodes' || hasNodeTypes),
-      ).map((kind) => functionOption(intl, kind, undefined));
   return [
-    ...(contextual.length > 0
-      ? [
-          {
-            id: 'contextual',
-            label: intl.formatMessage(entityGroupMessages.contextual),
-            ordered: true,
-            options: contextual,
-          },
-        ]
-      : []),
-    ...groups,
-    ...(interviewDynamic.length > 0 || interviewCreation !== undefined
-      ? [
-          {
-            id: 'interview-dynamic',
-            label: intl.formatMessage(attributeGroupMessages.dynamic),
-            entity: interviewHeading(intl),
-            ordered: true,
-            options: interviewDynamic,
-            ...(interviewCreation !== undefined && {
-              action: interviewCreation,
-            }),
-          },
-        ]
-      : []),
-    ...(interview.length > 0
-      ? [
-          {
-            id: 'interview-attributes',
-            label: intl.formatMessage(entityGroupMessages.attributes),
-            entity: interviewHeading(intl),
-            ordered: true,
-            options: interview,
-          },
-        ]
-      : []),
-    ...(contextFree.length > 0
-      ? [
-          {
-            id: 'interview-functions',
-            label: intl.formatMessage(entityGroupMessages.functions),
-            entity: interviewHeading(intl),
-            ordered: true,
-            options: contextFree,
-          },
-        ]
-      : []),
-  ];
+    // In a function's parameter, only the contextual values of the type that
+    // it accepts (`choicesOf`): never a Boolean or categorical one.
+    orderedGroup(
+      'contextual',
+      choicesOf(undefined, 'contextual').map(optionFor),
+      { label: intl.formatMessage(entityGroupMessages.contextual) },
+    ),
+    ...ofEntities,
+    orderedGroup(
+      'interview-dynamic',
+      choicesOf(undefined, 'dynamicAttribute').map(optionFor),
+      {
+        label: intl.formatMessage(attributeGroupMessages.dynamic),
+        entity: interviewHeading(intl),
+      },
+      creationOf(
+        { entity: 'interview' },
+        intl.formatMessage(messages.addsToInterview),
+        (id) => dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
+      ),
+    ),
+    orderedGroup(
+      'interview-attributes',
+      choicesOf(undefined, 'intrinsic')
+        .toSorted(
+          (a, b) =>
+            INTERVIEW_ORDER.indexOf(a.variableId) -
+            INTERVIEW_ORDER.indexOf(b.variableId),
+        )
+        .map(optionFor),
+      {
+        label: intl.formatMessage(entityGroupMessages.attributes),
+        entity: interviewHeading(intl),
+      },
+    ),
+    // Never First letters or Initials: no value of the interview that they
+    // could read is a Text (`dynamicAttributeTypesFor`).
+    orderedGroup(
+      'interview-functions',
+      functionOptionsOf(
+        CONTEXT_FREE_FUNCTIONS.filter(
+          (kind) => kind !== 'numberOfNodes' || hasNodeTypes,
+        ),
+        undefined,
+      ),
+      {
+        label: intl.formatMessage(entityGroupMessages.functions),
+        entity: interviewHeading(intl),
+      },
+    ),
+  ].filter(hasRows);
 };
 
 /**
