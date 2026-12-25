@@ -620,7 +620,13 @@ export const useProtocolImport = ({
           ),
         });
         if (missing.files.length > 0 || missing.issues.length > 0) {
-          tellProblems({ kind: 'draft', name, lineageId, missing });
+          tellProblems({
+            kind: 'draft',
+            name,
+            lineageId,
+            missing,
+            protocol: validatedProtocol,
+          });
         } else if (target) {
           onOpenDraft?.(lineageId);
         }
@@ -647,6 +653,7 @@ export const useProtocolImport = ({
           name: outcome.name,
           lineageId: outcome.lineageId,
           missing: outcome.missing,
+          protocol: validatedProtocol,
         });
         return;
       }

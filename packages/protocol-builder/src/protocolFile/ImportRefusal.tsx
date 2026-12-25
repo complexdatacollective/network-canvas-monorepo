@@ -159,6 +159,17 @@ const Place = ({ place }: { place: DescribedPlace }) => {
   );
 };
 
+/** The problems of a protocol, in a list for each place that has some. */
+export const ProblemPlaces = ({
+  places,
+}: Readonly<{ places: readonly DescribedPlace[] }>) => (
+  <ul className={listClass}>
+    {places.map((place) => (
+      <Place key={place.key} place={place} />
+    ))}
+  </ul>
+);
+
 type ImportRefusalProps = Readonly<{
   refusal: ImportRefusalState;
   appName: string;
@@ -178,13 +189,7 @@ export default function ImportRefusal({
       <Paragraph>
         {intl.formatMessage(messages[refusal.kind], { appName })}
       </Paragraph>
-      {refusal.kind === 'content' && (
-        <ul className={listClass}>
-          {refusal.places.map((place) => (
-            <Place key={place.key} place={place} />
-          ))}
-        </ul>
-      )}
+      {refusal.kind === 'content' && <ProblemPlaces places={refusal.places} />}
       {refusal.kind === 'files' && (
         <ul className={listClass}>
           {refusal.files.map(({ name, reason }, position) => (

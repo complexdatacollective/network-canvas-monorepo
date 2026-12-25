@@ -11,6 +11,23 @@ const files = [
   { assetId: 'b', name: 'Introduction, recorded in Spanish', type: 'audio' },
 ];
 
+const protocol = {
+  localization: { defaultLocale: 'en', locales: ['en'] },
+  codebook: {
+    node: {
+      person: {
+        name: 'Person',
+        variables: { closeness: { name: 'closeness', options: [{}] } },
+      },
+    },
+  },
+  stages: [
+    { id: 'welcome', label: 'Welcome' },
+    { id: 'people', label: 'People you know' },
+    { id: 'closeness', label: 'Closeness', prompts: [{}, { text: {} }] },
+  ],
+};
+
 const meta = {
   title: 'Dashboard/Protocols/Import problems dialog',
   component: ImportProblemsDialog,
@@ -24,6 +41,7 @@ const meta = {
       name: 'Care & Support Networks',
       lineageId: 'care',
       missing: { files, issues: [] },
+      protocol,
     },
     onOpenDraft: fn(),
     onClose: fn(),
@@ -43,23 +61,39 @@ export const DraftWithMissingFiles: Story = {
   },
 };
 
+/** The problems are listed by the stage or the codebook entry that has them. */
 export const DraftWithProblems: Story = {
   args: {
     problems: {
       kind: 'draft',
       name: 'Care & Support Networks',
       lineageId: 'care',
+      protocol,
       missing: {
         files: [],
         issues: [
           {
-            path: ['stages', 2, 'prompts'],
-            message: 'At least one prompt',
+            path: ['stages', 2, 'prompts', 1, 'text'],
+            message: 'This wording cannot be blank.',
+            code: 'custom',
+          },
+          {
+            path: ['codebook', 'node', 'person', 'variables', 'closeness'],
+            message: 'This attribute needs two options.',
             code: 'custom',
           },
         ],
       },
     },
+  },
+  play: async () => {
+    await expect(
+      await screen.findByText('The content of the protocol has 2 problems.'),
+    ).toBeVisible();
+    await expect(
+      screen.getByRole('list', { name: /Closeness/ }),
+    ).toHaveTextContent('This wording cannot be blank.');
+    await expect(screen.getByRole('list', { name: /Person/ })).toBeVisible();
   },
 };
 

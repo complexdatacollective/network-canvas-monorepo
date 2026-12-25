@@ -10,7 +10,9 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { ProtocolFailureDetails } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
+import { describeProtocolProblems } from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import { ProblemPlaces } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
 import type { MigrationRefusal } from '~/lib/protocol-draft/migrateForEditing';
 import type {
   Missing,
@@ -76,14 +78,17 @@ const messages = defineMessages({
 
 export type ImportProblems = Readonly<
   { name: string } & (
-    | { kind: 'draft'; lineageId: string; missing: Missing }
+    | {
+        kind: 'draft';
+        lineageId: string;
+        missing: Missing;
+        /** The document that the paths of the problems refer to. */
+        protocol: unknown;
+      }
     | { kind: 'filesMissing'; files: readonly MissingFile[] }
     | { kind: 'refused'; refusal: MigrationRefusal }
   )
 >;
-
-const issueLine = ({ path, message }: Missing['issues'][number]) =>
-  path.length === 0 ? message : `${path.join('.')}: ${message}`;
 
 /** What an imported file lacks, or why it was not imported. */
 export default function ImportProblemsDialog({
@@ -160,16 +165,34 @@ export default function ImportProblemsDialog({
       <Paragraph>{intl.formatMessage(messages.draftIntroduction)}</Paragraph>
       {files.length > 0 && <MissingFiles files={files} />}
       {issues.length > 0 && (
-        <>
-          <Paragraph>
-            {intl.formatMessage(messages.otherProblems, {
-              count: issues.length,
-            })}
-          </Paragraph>
-          <ProtocolFailureDetails detail={issues.map(issueLine).join('\n')} />
-        </>
+        <ContentProblems protocol={problems.protocol} issues={issues} />
       )}
     </Dialog>
+  );
+}
+
+function ContentProblems({
+  protocol,
+  issues,
+}: Readonly<{ protocol: unknown; issues: Missing['issues'] }>) {
+  const intl = useAppIntl();
+  const languageName = useLanguageName();
+  const places = describeProtocolProblems(
+    protocol,
+    issues,
+    intl,
+    languageName,
+    'Fresco',
+  );
+  return (
+    <>
+      <Paragraph>
+        {intl.formatMessage(messages.otherProblems, {
+          count: places.reduce((sum, { problems }) => sum + problems.length, 0),
+        })}
+      </Paragraph>
+      <ProblemPlaces places={places} />
+    </>
   );
 }
 
