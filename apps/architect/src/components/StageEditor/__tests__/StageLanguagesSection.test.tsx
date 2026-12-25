@@ -13,7 +13,6 @@ import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
-import { loadWalkthrough } from '@codaco/protocol-builder/walkthrough/parseWalkthrough';
 import {
   type CurrentProtocol,
   createProtocolObjectId,
@@ -29,7 +28,6 @@ import type { ArchitectStore } from '~/protocolBuilder/architectStore';
 import { openStage } from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 
-import { architectStageEditors } from '../architectStageEditors';
 import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
 
 /**
@@ -136,7 +134,6 @@ function Editor({
         formId={FORM_ID}
         actions={chrome}
         header={header}
-        registry={architectStageEditors}
       />
     </ProtocolBuilder>
   );
@@ -202,29 +199,6 @@ describe('the language chooser’s languages in Architect', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  // The walkthrough points at sections by key, so the section Architect
-  // renders in place of the package's must carry the key the walkthrough
-  // names. (The other stage types are checked in walkthroughSections.test.tsx,
-  // which mounts editors without Architect's store.)
-  it('renders every section the Language Chooser walkthrough points at', async () => {
-    await openEditor();
-    const walkthrough = await loadWalkthrough('LanguageChooser');
-
-    const rendered = new Set(
-      [...document.querySelectorAll('[data-section-key]')].map((section) =>
-        section.getAttribute('data-section-key'),
-      ),
-    );
-    expect(
-      (walkthrough?.steps ?? []).flatMap((step) =>
-        step.section !== undefined && !rendered.has(step.section)
-          ? [`"${step.title}" names section "${step.section}"`]
-          : [],
-      ),
-    ).toEqual([]);
-    expect(walkthrough?.steps.length).toBeGreaterThan(0);
-  });
-
   it('lists the protocol’s languages with the Languages page’s actions and links', async () => {
     await openEditor();
 
@@ -255,7 +229,6 @@ describe('the language chooser’s languages in Architect', () => {
     expect(
       screen.queryByRole('button', { name: /^Edit .* translations$/ }),
     ).not.toBeInTheDocument();
-    // The sections the package's own editor has, besides its list.
     expect(
       screen.getByRole('heading', { name: 'Customize built-in wording' }),
     ).toBeInTheDocument();

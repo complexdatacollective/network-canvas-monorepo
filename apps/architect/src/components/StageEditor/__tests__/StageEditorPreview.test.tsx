@@ -26,7 +26,6 @@ import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 
-import { architectStageEditors } from '../architectStageEditors';
 import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
 
 vi.mock('~/components/PreviewHost/launchPreview', () => ({
@@ -131,7 +130,6 @@ const mount = (freeze = false) => {
           formId={FORM_ID}
           actions={chrome}
           header={header}
-          registry={architectStageEditors}
         />
       </ProtocolBuilder>
     );

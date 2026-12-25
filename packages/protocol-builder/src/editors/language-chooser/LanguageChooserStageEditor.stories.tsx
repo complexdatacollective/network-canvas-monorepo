@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
@@ -38,7 +38,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The editor for the stage where a participant chooses which of the protocol languages the rest of their interview is shown in. The languages are the protocol’s own and are listed rather than edited. It is opened here over a real editing session holding the shared all-interfaces protocol, declaring three languages.',
+          'The editor for the stage where a participant chooses which of the protocol languages the rest of their interview is shown in. The languages are the protocol’s own, so a change to them here changes the whole protocol. It is opened here over a real editing session holding the shared all-interfaces protocol, declaring three languages.',
       },
     },
   },
@@ -54,10 +54,11 @@ export const Editing: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    const languages = canvas.getByRole('list', {
-      name: 'Languages participants can choose',
-    });
-    await expect(within(languages).getAllByRole('listitem')).toHaveLength(3);
+    for (const language of ['American English', 'Arabic', 'French']) {
+      await expect(
+        canvas.getByRole('button', { name: `Remove ${language}` }),
+      ).toBeVisible();
+    }
 
     const name = await canvas.findByRole('textbox', { name: 'Stage name' });
     await userEvent.clear(name);
@@ -75,6 +76,31 @@ export const Editing: Story = {
   },
 };
 
+/** A change to the languages reaches the protocol without saving the stage. */
+export const RemovingALanguage: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Remove French' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove language' }),
+    );
+    await waitFor(() =>
+      expect(
+        canvas.queryByRole('button', { name: 'Remove French' }),
+      ).not.toBeInTheDocument(),
+    );
+    await expect(
+      canvas.getByRole('button', { name: 'Remove Arabic' }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('button', { name: 'Add languages' }),
+      ).toHaveFocus(),
+    );
+  },
+};
+
 /** A protocol in one language offers participants that one language. */
 export const OneLanguage: Story = {
   args: {
@@ -89,4 +115,12 @@ export const OneLanguage: Story = {
 /** Someone else holds the lease: every control is inert and saving is refused. */
 export const Spectating: Story = {
   args: { readOnly: true },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('button', { name: 'Add languages' }),
+    ).toBeDisabled();
+    await expect(
+      canvas.getByRole('combobox', { name: 'Default language' }),
+    ).toBeDisabled();
+  },
 };

@@ -1,3 +1,4 @@
+import { Redacted } from 'effect';
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@codaco/fresco-ui/Button';
@@ -16,12 +17,14 @@ import {
   type StageType,
 } from '@codaco/protocol-validation';
 
+import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import type { StageEditorActions } from '../stage-editor-contract.ts';
 import type { StageEditTarget } from '../stageEdit.tsx';
 import { createInMemoryHost } from './host/createInMemoryHost.ts';
 import HostStageTitle from './HostStageTitle.tsx';
+import { createEditorHostOver } from './memoryEditorHost.tsx';
 import {
   fixtureAssetContentFor,
   fixtureAssetManifest,
@@ -158,7 +161,7 @@ export function StageEditorStoryHost({
 }: StageEditorStoryHostProps) {
   const stageId = storyStageId(named, addedStage);
   const [saved, setSaved] = useState<SectionDoc | null>(null);
-  const [host] = useState(() => {
+  const [{ host, editorHost }] = useState(() => {
     const sections = storyProtocolSections({
       stageId: named,
       stage: addedStage,
@@ -183,71 +186,89 @@ export function StageEditorStoryHost({
     if (readOnly) {
       built.store.acquire(sectionId({ kind: 'stage', stageId }), COLLABORATOR);
     }
-    return built;
+    return {
+      host: built,
+      editorHost: createEditorHostOver(
+        built,
+        readOnly
+          ? {
+              access: {
+                state: 'readOnly',
+                reason: {
+                  kind: 'person',
+                  displayName: Redacted.make(COLLABORATOR.displayName),
+                },
+              },
+            }
+          : {},
+      ),
+    };
   });
 
   const stage = sectionId({ kind: 'stage', stageId });
   return (
     <DialogProvider>
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
-          {/*
+      <EditorHostProvider host={editorHost}>
+        <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
+          <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
+            {/*
             Named, because the editor below mounts live regions of its own: a
             story asking for "the status" would otherwise get whichever one the
             tree happened to render first.
           */}
-          <Paragraph
-            render={<output aria-live="polite" />}
-            aria-label="Save status"
-            margin="none"
-            className="block"
-          >
-            {saved === null
-              ? 'Nothing saved yet.'
-              : `Saved “${stageLabel(saved)}”.`}
-          </Paragraph>
-          {collaboratorRevision !== undefined && (
-            // Outside the editor's form, so pressing it is not a submit and
-            // the draft the researcher has staged is not touched by it.
-            <div>
-              <Button
-                type="button"
-                color="secondary"
-                onClick={() => {
-                  host.store.applyAsCollaborator(
-                    collaboratorRevision.section,
-                    collaboratorRevision.document,
-                  );
-                }}
-              >
-                {collaboratorRevision.controlLabel}
-              </Button>
-            </div>
-          )}
-          {saved !== null && (
-            // A named region rather than a heading, so a document whose real
-            // headings are the editor's own sections keep its outline — and
-            // the region is the scrolling box itself, with the text inside it.
-            // A stage holding a long line makes it scroll sideways, and its end
-            // is then reachable only by scrolling: a reader who cannot use a
-            // pointer needs to put focus here and use the arrow keys.
-            <section
-              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region has to take focus for a keyboard to scroll it (WCAG 2.1.1)
-              tabIndex={0}
-              aria-label="What the host was asked to commit"
-              className="focusable overflow-x-auto"
+            <Paragraph
+              render={<output aria-live="polite" />}
+              aria-label="Save status"
+              margin="none"
+              className="block"
             >
-              <pre className="text-xs">{JSON.stringify(saved, null, 2)}</pre>
-            </section>
-          )}
-          {renderEditor({
-            target: { sectionId: stage },
-            formId: STAGE_FORM_ID,
-            onSaved: (id) => setSaved(host.store.read(id).document),
-            actions: hostChrome,
-          })}
-        </main>
-      </ProtocolBuilder>
+              {saved === null
+                ? 'Nothing saved yet.'
+                : `Saved “${stageLabel(saved)}”.`}
+            </Paragraph>
+            {collaboratorRevision !== undefined && (
+              // Outside the editor's form, so pressing it is not a submit and
+              // the draft the researcher has staged is not touched by it.
+              <div>
+                <Button
+                  type="button"
+                  color="secondary"
+                  onClick={() => {
+                    host.store.applyAsCollaborator(
+                      collaboratorRevision.section,
+                      collaboratorRevision.document,
+                    );
+                  }}
+                >
+                  {collaboratorRevision.controlLabel}
+                </Button>
+              </div>
+            )}
+            {saved !== null && (
+              // A named region rather than a heading, so a document whose real
+              // headings are the editor's own sections keep its outline — and
+              // the region is the scrolling box itself, with the text inside it.
+              // A stage holding a long line makes it scroll sideways, and its end
+              // is then reachable only by scrolling: a reader who cannot use a
+              // pointer needs to put focus here and use the arrow keys.
+              <section
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region has to take focus for a keyboard to scroll it (WCAG 2.1.1)
+                tabIndex={0}
+                aria-label="What the host was asked to commit"
+                className="focusable overflow-x-auto"
+              >
+                <pre className="text-xs">{JSON.stringify(saved, null, 2)}</pre>
+              </section>
+            )}
+            {renderEditor({
+              target: { sectionId: stage },
+              formId: STAGE_FORM_ID,
+              onSaved: (id) => setSaved(host.store.read(id).document),
+              actions: hostChrome,
+            })}
+          </main>
+        </ProtocolBuilder>
+      </EditorHostProvider>
     </DialogProvider>
   );
 }
