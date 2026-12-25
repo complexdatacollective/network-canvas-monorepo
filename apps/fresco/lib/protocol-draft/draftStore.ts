@@ -124,7 +124,7 @@ export async function readDraft(
 /** Whether the protocol has a draft, without reading it. */
 export async function hasDraft(lineageId: string): Promise<boolean> {
   const draft = await prisma.protocolDraft.findFirst({
-    where: { lineageId, sections: { not: Prisma.AnyNull } },
+    where: { lineageId, sections: { not: Prisma.DbNull } },
     select: { lineageId: true },
   });
   return draft !== null;
