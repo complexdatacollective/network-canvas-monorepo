@@ -1,113 +1,53 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect, useState } from 'react';
+import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
   dynamicValueNameFor,
-  heldTranslations,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 import { dynamicAttributeName } from '@codaco/protocol-validation/testing';
 
 import { CodebookEditorHost } from '../../../codebook/__tests__/codebookEditorHost.tsx';
-import { recordOf } from '../../../codebook/codebookOwners.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import { conditionalTextSettingsAreOpen } from '../../../testing/conditionalText.ts';
+import { EditedLabel, NAME } from '../../../testing/EditedLabel.tsx';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
-import { CodebookTextField } from '../CodebookTextField.tsx';
+import { testId, testTypeId } from '../../../testing/testId.ts';
 
 const PERSON = testTypeId('person');
-const NAME = testVariableId('name');
-const NICKNAME = testId('dynamic attribute/nickname');
 
 const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
-const attribute = dynamicValueNameFor({
-  kind: 'attribute',
-  role: 'node',
-  variableId: NAME,
-});
-
 /** Why logic by a number cannot be chosen. */
 const NO_NUMBER = 'No number attribute can be used here.';
 
-type Held = { current: Readonly<Record<string, unknown>> };
+type EditedLabelProps = ComponentProps<typeof EditedLabel>;
 
 /** The Label of a Person, whose text is `text`, as the type's editor has it. */
 const renderField = (
   text: LocalizedString,
-  {
-    conditions = {},
-    functions = {},
-    dynamicAttributes = {},
-  }: Readonly<
-    Partial<
-      Record<
-        'conditions' | 'functions' | 'dynamicAttributes',
-        Readonly<Record<string, unknown>>
-      >
-    >
+  definitions: Pick<
+    EditedLabelProps,
+    'conditions' | 'functions' | 'dynamicAttributes'
   > = {},
 ) => {
-  const held: Held = { current: {} };
-  function Host() {
-    const [definition, setDefinition] = useState<
-      Readonly<Record<string, unknown>>
-    >({
-      name: 'Person',
-      color: 'node-color-seq-1',
-      icon: 'add-a-person',
-      shape: { default: 'circle' },
-      label: text,
-      variables: { [NAME]: { name: 'name', type: 'text' } },
-      dynamicAttributes: {
-        [NICKNAME]: {
-          name: 'Nickname',
-          type: 'text',
-          value: { value: attribute },
-        },
-        ...dynamicAttributes,
-      },
-      conditions,
-      functions,
-    });
-    useEffect(() => {
-      held.current = definition;
-    });
-    return (
-      <CodebookTextField
-        id="value"
-        name="value"
-        aria-labelledby="value-label"
-        nodeType={PERSON}
-        ownerDefinition={definition}
-        codebook={undefined}
-        value={heldTranslations(definition.label)}
-        onChange={(next) =>
-          setDefinition((current) => ({ ...current, label: next }))
-        }
-        onDefinitionsChange={(update) =>
-          setDefinition((current) => ({
-            ...current,
-            ...update({
-              conditions: recordOf(current.conditions),
-              functions: recordOf(current.functions),
-            }),
-          }))
-        }
-      />
-    );
-  }
+  const held: { current: Readonly<Record<string, unknown>> } = { current: {} };
   const user = userEvent.setup();
   render(
     <CodebookEditorHost>
       <ProtocolLocalizationProvider
         localization={{ defaultLocale: 'en', locales: ['en'] }}
       >
-        <span id="value-label">Label</span>
-        <Host />
+        <EditedLabel
+          nodeType={PERSON}
+          text={text}
+          {...definitions}
+          onDefinition={(definition) => {
+            held.current = definition;
+          }}
+        />
       </ProtocolLocalizationProvider>
     </CodebookEditorHost>,
   );
