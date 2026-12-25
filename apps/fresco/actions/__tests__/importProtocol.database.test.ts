@@ -657,6 +657,34 @@ describe('a file that is not the sender’s to use', () => {
     },
   );
 
+  it.each(['s3', 'uploadthing'])(
+    'is not taken as the original file when it is in use already: %s',
+    async (provider) => {
+      storageConfig.mockResolvedValue({ provider, token: UPLOADTHING_TOKEN });
+      await separate(withPhoto, [await uploadPhoto('smile')]);
+      const stored = await prisma.protocol.findFirstOrThrow({
+        include: { assets: true },
+      });
+      const usedKeys = [stored.assets[0]?.key, stored.originalFileKey];
+      readKeys.mockClear();
+
+      for (const key of usedKeys) {
+        if (!key) throw new Error('A file is not stored');
+        expect(
+          await importProtocol({
+            protocol,
+            files: [],
+            target: { ...newTarget(), originalFileKey: key },
+          }),
+        ).toEqual({ status: 'filesGone' });
+      }
+      expect(readKeys).not.toHaveBeenCalled();
+      expect(
+        await prisma.protocol.findMany({ include: { assets: true } }),
+      ).toEqual([stored]);
+    },
+  );
+
   it('is not changed by a browser that sends another file to S3 later', async () => {
     const photo = await uploadPhoto('smile');
     let isCopied = false;
