@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
-import { testId } from '../../../testing/testId.ts';
 import {
   CodebookDefinitionStoryHost,
   PERSON,
   PillHarness,
-} from '../../codebookDefinitionStoryHost.tsx';
+} from '../../../testing/CodebookDefinitionStoryHost.tsx';
+import { testId } from '../../../testing/testId.ts';
 import { AttributePillDialog } from '../AttributePillDialog.tsx';
 
 const WEIGHT = testId('dynamic attribute/weight');

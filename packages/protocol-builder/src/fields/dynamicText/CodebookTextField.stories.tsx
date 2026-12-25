@@ -8,11 +8,11 @@ import {
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
+import { recordOf } from '../../codebook/codebookOwners.ts';
 import {
   CodebookDefinitionStoryHost,
   PERSON,
-} from '../../codebook/codebookDefinitionStoryHost.tsx';
-import { recordOf } from '../../codebook/codebookOwners.ts';
+} from '../../testing/CodebookDefinitionStoryHost.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { testId, testVariableId } from '../../testing/testId.ts';
 import { CodebookTextField } from './CodebookTextField.tsx';

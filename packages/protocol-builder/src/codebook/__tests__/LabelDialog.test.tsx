@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
-import { fixtureVariableId } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import {
   CodebookDefinitionStoryHost,
   KNOWS,
   PERSON,
   PillHarness,
-} from '../codebookDefinitionStoryHost.tsx';
+} from '../../testing/CodebookDefinitionStoryHost.tsx';
+import { fixtureVariableId } from '../../testing/protocolFixture.ts';
+import { testId } from '../../testing/testId.ts';
 import { LabelDialog } from '../LabelDialog.tsx';
 
 const NICKNAME = testId('dynamic attribute/nickname');

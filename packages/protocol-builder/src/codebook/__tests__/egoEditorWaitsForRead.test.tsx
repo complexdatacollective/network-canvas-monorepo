@@ -1,13 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
-import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
+import { BuilderStoryHost } from '../../testing/BuilderStoryHost.tsx';
 import {
   fixtureLocalization,
   fixtureProtocolSections,
@@ -41,21 +38,17 @@ const sections = (id: typeof EGO): Record<string, SectionDoc> => {
  * them all when saved.
  */
 const renderOwnerEditor = (entity: 'ego' | 'interview') => {
-  const host = createInMemoryHost({
-    sections: sections(entity === 'ego' ? EGO : INTERVIEW),
-  });
   render(
-    <DialogProvider>
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <ProtocolLocalizationProvider localization={fixtureLocalization()}>
-          <CodebookEntityEditorDialog
-            session={{ key: 'first', entity, mode: 'edit', open: true }}
-            onClose={() => undefined}
-            onExitComplete={() => undefined}
-          />
-        </ProtocolLocalizationProvider>
-      </ProtocolBuilder>
-    </DialogProvider>,
+    <BuilderStoryHost
+      sections={() => sections(entity === 'ego' ? EGO : INTERVIEW)}
+      localization={fixtureLocalization()}
+    >
+      <CodebookEntityEditorDialog
+        session={{ key: 'first', entity, mode: 'edit', open: true }}
+        onClose={() => undefined}
+        onExitComplete={() => undefined}
+      />
+    </BuilderStoryHost>,
   );
 };
 

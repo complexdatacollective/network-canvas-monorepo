@@ -8,13 +8,13 @@ import {
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
+import { useProtocolContext } from '../../state/protocolContext.ts';
 import {
   CodebookDefinitionStoryHost,
   KNOWS,
   PERSON,
   PillHarness,
-} from '../../codebook/codebookDefinitionStoryHost.tsx';
-import { useProtocolContext } from '../../state/protocolContext.ts';
+} from '../../testing/CodebookDefinitionStoryHost.tsx';
 import { useCodebookDefinitionSlot } from './codebookDefinitionSlot.ts';
 import { WordingSlot, type WordingSource } from './WordingPopover.tsx';
 

@@ -1,7 +1,6 @@
 import { type ComponentType, type ReactNode, useState } from 'react';
 
 import { Button } from '@codaco/fresco-ui/Button';
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type {
@@ -12,15 +11,13 @@ import type {
 import type { ValueEditorProps } from '../fields/dynamicText/codebookDefinitionSlot.ts';
 import { DynamicTextEnvironmentContext } from '../fields/dynamicText/editorEnvironment.ts';
 import { useEditorEnvironment } from '../fields/dynamicText/useEditorEnvironment.ts';
-import { ProtocolLocalizationProvider } from '../localization/ProtocolLocalization.tsx';
-import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
-import { createInMemoryHost } from '../testing/host/createInMemoryHost.ts';
+import { BuilderStoryHost } from './BuilderStoryHost.tsx';
 import {
   fixtureLocalization,
   fixtureProtocolSections,
   fixtureTypeId,
-} from '../testing/protocolFixture.ts';
+} from './protocolFixture.ts';
 
 /**
  * What the stories of a node type's Label and of dynamic attributes share:
@@ -41,24 +38,20 @@ export function CodebookDefinitionStoryHost({
   person?: (definition: SectionDoc) => SectionDoc;
   children: ReactNode;
 }>) {
-  const [host] = useState(() => {
-    const sections = fixtureProtocolSections();
-    const stored = sections[PERSON_SECTION] ?? {};
-    return createInMemoryHost({
-      sections: {
-        ...sections,
-        [PERSON_SECTION]: person === undefined ? stored : person(stored),
-      },
-    });
-  });
   return (
-    <DialogProvider>
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <ProtocolLocalizationProvider localization={fixtureLocalization()}>
-          <div className="p-8">{children}</div>
-        </ProtocolLocalizationProvider>
-      </ProtocolBuilder>
-    </DialogProvider>
+    <BuilderStoryHost
+      sections={() => {
+        const sections = fixtureProtocolSections();
+        const stored = sections[PERSON_SECTION] ?? {};
+        return {
+          ...sections,
+          [PERSON_SECTION]: person === undefined ? stored : person(stored),
+        };
+      }}
+      localization={fixtureLocalization()}
+    >
+      <div className="p-8">{children}</div>
+    </BuilderStoryHost>
   );
 }
 

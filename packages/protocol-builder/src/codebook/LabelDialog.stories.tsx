@@ -8,7 +8,7 @@ import {
   KNOWS,
   PERSON,
   PillHarness,
-} from './codebookDefinitionStoryHost.tsx';
+} from '../testing/CodebookDefinitionStoryHost.tsx';
 import { LabelDialog } from './LabelDialog.tsx';
 
 const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });

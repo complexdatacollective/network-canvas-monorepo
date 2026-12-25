@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
@@ -12,10 +11,8 @@ import {
   functionName,
 } from '@codaco/protocol-validation/testing';
 
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
+import { BuilderStoryHost } from '../../testing/BuilderStoryHost.tsx';
 import {
   fixtureLocalization,
   fixtureProtocolSections,
@@ -126,15 +123,10 @@ function Section() {
 }
 
 const renderSection = () => {
-  const host = createInMemoryHost({ sections: sections() });
   render(
-    <DialogProvider>
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <ProtocolLocalizationProvider localization={fixtureLocalization()}>
-          <Section />
-        </ProtocolLocalizationProvider>
-      </ProtocolBuilder>
-    </DialogProvider>,
+    <BuilderStoryHost sections={sections} localization={fixtureLocalization()}>
+      <Section />
+    </BuilderStoryHost>,
   );
   return userEvent.setup();
 };

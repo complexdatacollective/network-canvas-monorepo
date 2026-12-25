@@ -7,7 +7,7 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import {
   CodebookDefinitionStoryHost,
   PERSON,
-} from '../../codebook/codebookDefinitionStoryHost.tsx';
+} from '../../testing/CodebookDefinitionStoryHost.tsx';
 import { LabelField } from './LabelField.tsx';
 
 const STORED = {

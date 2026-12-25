@@ -1,16 +1,13 @@
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { Stage } from '@codaco/protocol-validation';
 
-import { ProtocolLocalizationProvider } from '../localization/ProtocolLocalization.tsx';
-import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
+import { BuilderStoryHost } from './BuilderStoryHost.tsx';
 import {
   dynamicAttributeCodebook,
   dynamicAttributeProtocol,
   type OwnersDefinitions,
 } from './dynamicAttributeProtocol.ts';
-import { createInMemoryHost } from './host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from './host/sectionsFromProtocol.ts';
 
 /**
@@ -26,22 +23,19 @@ export function DynamicAttributeStoryHost({
   stages?: readonly Stage[] | undefined;
   children: ReactNode;
 }>) {
-  const [host] = useState(() =>
-    createInMemoryHost({
-      sections: sectionsFromProtocol(
-        dynamicAttributeProtocol(dynamicAttributeCodebook(definitions), stages),
-      ),
-    }),
-  );
   return (
-    <DialogProvider>
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <ProtocolLocalizationProvider
-          localization={{ defaultLocale: 'en', locales: ['en'] }}
-        >
-          {children}
-        </ProtocolLocalizationProvider>
-      </ProtocolBuilder>
-    </DialogProvider>
+    <BuilderStoryHost
+      sections={() =>
+        sectionsFromProtocol(
+          dynamicAttributeProtocol(
+            dynamicAttributeCodebook(definitions),
+            stages,
+          ),
+        )
+      }
+      localization={{ defaultLocale: 'en', locales: ['en'] }}
+    >
+      {children}
+    </BuilderStoryHost>
   );
 }
