@@ -88,7 +88,10 @@ export type LogicSources = Readonly<{
    * each reading works them out anew (`withValueCache`).
    */
   values?: ValueCache | undefined;
-  /** The network's nodes in order: what Node number and Number of nodes read. */
+  /**
+   * The network's nodes in order: what Existing order, Node number and Number
+   * of nodes read.
+   */
   networkIndex?: NetworkIndex | undefined;
   /**
    * The Node number of a node that is not in the network yet (a roster

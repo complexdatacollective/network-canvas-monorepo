@@ -410,9 +410,10 @@ describe('a schema 8 sort rule by "*", after the migration', () => {
     (direction, expected) => {
       const stage = migratedSociogram(direction);
       const store = storeWith(people, stage.functions ?? {});
+      const mixed = [al, unknown, amir, zoe];
       const { result } = renderHook(
         () =>
-          useNodeTypeSortedList(people, stage.prompts[0]?.sortOrder, [
+          useNodeTypeSortedList(mixed, stage.prompts[0]?.sortOrder, [
             NODE_TYPE,
           ]),
         { wrapper: wrapperFor(store) },
