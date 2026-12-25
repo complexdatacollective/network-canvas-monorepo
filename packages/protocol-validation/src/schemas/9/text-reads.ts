@@ -1,3 +1,5 @@
+import { readOwnProperty } from '@codaco/shared-consts';
+
 import type {
   ValuesCodebook,
   ValuesOwner,
@@ -122,18 +124,12 @@ const NO_CONDITIONS: Conditions = {};
 const NO_FUNCTIONS: Functions = {};
 const NO_OWNERS: readonly Owner[] = [];
 
-const entryOf = <T>(
-  record: Readonly<Record<string, T>> | undefined,
-  key: string,
-): T | undefined =>
-  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
-
 const ownerOfType = (
   codebook: ValuesCodebook | undefined,
   entity: 'node' | 'edge',
   type: string,
 ): readonly Owner[] => {
-  const definition = entryOf(codebook?.[entity], type);
+  const definition = readOwnProperty(codebook?.[entity], type);
   return definition === undefined
     ? NO_OWNERS
     : [{ key: `${entity} ${type}`, self: entity, definition }];
@@ -268,7 +264,7 @@ const ruleReads = (
     };
   }
   const variable = owners
-    .map(({ definition }) => entryOf(definition.variables, id))
+    .map(({ definition }) => readOwnProperty(definition.variables, id))
     .find((each) => each !== undefined);
   return {
     read: {
@@ -298,7 +294,7 @@ const foundAttributes = (
         ? Object.keys(variables).filter((id) => variables[id]?.type === 'text')
         : findAttributeCandidates(search, variables);
     return looked.map((variableId) => {
-      const variable = entryOf(variables, variableId);
+      const variable = readOwnProperty(variables, variableId);
       return {
         role: place.startRoleOf(about),
         variableId,
@@ -378,7 +374,7 @@ const walk = (
     };
     switch (parsed.kind) {
       case 'condition': {
-        const condition = entryOf(place.conditions, parsed.conditionId);
+        const condition = readOwnProperty(place.conditions, parsed.conditionId);
         if (condition === undefined) break;
         for (const rule of condition.rules) {
           const found = ruleReads(rule, condition, place, codebook);
@@ -393,7 +389,7 @@ const walk = (
         break;
       }
       case 'function': {
-        const use = entryOf(place.functions, parsed.id);
+        const use = readOwnProperty(place.functions, parsed.id);
         if (use === undefined) break;
         if (use.function === 'findAttribute') {
           attributes.push(...foundAttributes(use, place, presenceOnly));
@@ -410,7 +406,9 @@ const walk = (
         // A definition reads nothing by the role of another entity.
         if (!place.labelsGiven && named.length === 0) break;
         const variable = named
-          .map(({ definition }) => entryOf(definition.variables, variableId))
+          .map(({ definition }) =>
+            readOwnProperty(definition.variables, variableId),
+          )
           .find((each) => each !== undefined);
         attributes.push({
           role,
@@ -423,7 +421,7 @@ const walk = (
       }
       case 'dynamicAttribute': {
         for (const owner of owners ?? place.ownersOf(parsed.role)) {
-          const definition = entryOf(
+          const definition = readOwnProperty(
             owner.definition.dynamicAttributes,
             parsed.id,
           );
@@ -434,7 +432,7 @@ const walk = (
       }
       case 'interviewDynamicAttribute': {
         const owner = interviewOwner(codebook);
-        const definition = entryOf(
+        const definition = readOwnProperty(
           owner.definition.dynamicAttributes,
           parsed.id,
         );

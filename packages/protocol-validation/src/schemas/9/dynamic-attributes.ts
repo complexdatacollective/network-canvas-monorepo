@@ -42,6 +42,11 @@ export const DYNAMIC_ATTRIBUTE_TYPES = [
 
 export type DynamicAttributeType = (typeof DYNAMIC_ATTRIBUTE_TYPES)[number];
 
+export const isDynamicAttributeType = (
+  value: unknown,
+): value is DynamicAttributeType =>
+  DYNAMIC_ATTRIBUTE_TYPES.some((type) => type === value);
+
 /**
  * A value read by name (see `dynamic-value-names.ts`): an attribute of the
  * owner, a dynamic attribute of the owner or of the interview, or one of the

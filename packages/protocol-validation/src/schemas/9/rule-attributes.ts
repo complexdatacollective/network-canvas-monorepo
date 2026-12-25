@@ -1,3 +1,5 @@
+import { readOwnProperty } from '@codaco/shared-consts';
+
 import type {
   ValuesCodebook,
   ValuesOption,
@@ -24,14 +26,6 @@ export type RuleAttribute = Readonly<{
   options?: readonly ValuesOption[];
 }>;
 
-const entryOf = <T>(
-  record: Readonly<Record<string, T>> | undefined,
-  key: string | undefined,
-): T | undefined =>
-  record !== undefined && key !== undefined && Object.hasOwn(record, key)
-    ? record[key]
-    : undefined;
-
 const ownerOf = (
   codebook: ValuesCodebook,
   rule: Pick<FilterRule, 'type' | 'options'>,
@@ -39,9 +33,9 @@ const ownerOf = (
   const entityType = 'type' in rule.options ? rule.options.type : undefined;
   switch (rule.type) {
     case 'node':
-      return entryOf(codebook.node, entityType);
+      return readOwnProperty(codebook.node, entityType);
     case 'edge':
-      return entryOf(codebook.edge, entityType);
+      return readOwnProperty(codebook.edge, entityType);
     case 'ego':
       return codebook.ego;
     case 'interview':
@@ -66,17 +60,17 @@ export const resolveRuleAttribute = (
   const id = 'attribute' in rule.options ? rule.options.attribute : undefined;
   if (id === undefined) return undefined;
   const owner = ownerOf(codebook, rule);
-  const variable = entryOf(owner?.variables, id);
+  const variable = readOwnProperty(owner?.variables, id);
   if (variable !== undefined) {
     const { name, type, options } = variable;
     return { kind: 'attribute', id, name, type, ...(options && { options }) };
   }
   const layout =
-    rule.type === 'node' ? entryOf(codebook.layouts, id) : undefined;
+    rule.type === 'node' ? readOwnProperty(codebook.layouts, id) : undefined;
   if (layout !== undefined) {
     return { kind: 'layout', id, name: layout.name, type: 'location' };
   }
-  const dynamicAttribute = entryOf(owner?.dynamicAttributes, id);
+  const dynamicAttribute = readOwnProperty(owner?.dynamicAttributes, id);
   if (dynamicAttribute === undefined) return undefined;
   return {
     kind: 'dynamicAttribute',

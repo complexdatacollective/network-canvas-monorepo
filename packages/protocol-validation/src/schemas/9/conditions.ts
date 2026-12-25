@@ -88,6 +88,9 @@ export const CONDITION_ROLES = [
 ] as const satisfies readonly DynamicValueRole[];
 export type ConditionRole = (typeof CONDITION_ROLES)[number];
 
+export const isConditionRole = (value: unknown): value is ConditionRole =>
+  CONDITION_ROLES.some((role) => role === value);
+
 /**
  * A test by which text chooses its wording, and a dynamic attribute its value:
  * rules, and how they combine, asked where the text is shown or the value is

@@ -11,14 +11,14 @@ import {
   printMessageStructure,
 } from '../../localization/messageStructure.ts';
 import type { StageSubject } from './common/subjects.ts';
-import { CONDITION_ROLES, type ConditionRole } from './conditions.ts';
+import { isConditionRole } from './conditions.ts';
 import {
   type ContextualBinding,
   contextualArgument,
   CONTEXTUAL_VALUES,
 } from './contextual-values.ts';
 import {
-  DYNAMIC_ATTRIBUTE_TYPES,
+  isDynamicAttributeType,
   type DynamicAttributeType,
 } from './dynamic-attributes.ts';
 import {
@@ -1241,9 +1241,6 @@ const variablesIn = (
   );
 };
 
-const isDynamicAttributeType = (type: unknown): type is DynamicAttributeType =>
-  DYNAMIC_ATTRIBUTE_TYPES.some((each) => each === type);
-
 /**
  * The dynamic attributes of a codebook owner, read leniently: each with a name
  * and a type, with its description and its options where it has them.
@@ -1321,16 +1318,13 @@ export const conditionsContextOf = (
       return [
         id,
         {
-          ...(typeof about === 'string' && isConditionRole(about) && { about }),
+          ...(isConditionRole(about) && { about }),
           ...(functions.length > 0 && { functions }),
         },
       ];
     }),
   );
 };
-
-const isConditionRole = (value: string): value is ConditionRole =>
-  CONDITION_ROLES.some((role) => role === value);
 
 /**
  * An owner's uses of functions, by id, read leniently: a use that the schema

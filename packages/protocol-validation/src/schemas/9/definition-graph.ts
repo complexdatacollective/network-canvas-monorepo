@@ -1,4 +1,4 @@
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
 import type {
@@ -7,7 +7,7 @@ import type {
 } from './codebook/values-codebook.ts';
 import type { ResolvedSubject } from './common/subjects.ts';
 import { type ConditionRule, isEdgeCountRule } from './conditions.ts';
-import { DYNAMIC_ATTRIBUTE_TYPES } from './dynamic-attributes.ts';
+import { isDynamicAttributeType } from './dynamic-attributes.ts';
 import {
   dynamicValueNameFor,
   parseDynamicValueName,
@@ -75,12 +75,6 @@ export type DefinitionRead = Readonly<{ path: Path; presenceOnly: boolean }> &
     | Readonly<{ kind: 'today' }>
   );
 
-const entryOf = <T>(
-  record: Readonly<Record<string, T>> | undefined,
-  key: string,
-): T | undefined =>
-  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
-
 /** Where an owner is in the codebook. */
 export const ownerPath = (owner: DefinitionOwner): Path =>
   'type' in owner ? [owner.entity, owner.type] : [owner.entity];
@@ -91,7 +85,7 @@ export const ownerDefinitionOf = (
   owner: DefinitionOwner,
 ): ValuesOwner | undefined =>
   'type' in owner
-    ? entryOf<ValuesOwner>(codebook[owner.entity], owner.type)
+    ? readOwnProperty<ValuesOwner>(codebook[owner.entity], owner.type)
     : codebook[owner.entity];
 
 /** Every owner that the codebook declares: node types, edge types, the participant, the interview. */
@@ -123,8 +117,7 @@ const namedValue = (value: unknown, path: Path): WrittenName[] =>
 const isDynamicAttribute = (
   definition: Readonly<Record<string, unknown>>,
 ): boolean =>
-  Object.hasOwn(definition, 'type') &&
-  DYNAMIC_ATTRIBUTE_TYPES.some((type) => type === definition.type);
+  Object.hasOwn(definition, 'type') && isDynamicAttributeType(definition.type);
 
 /**
  * The names that a definition writes, in the order in which it writes them. A
@@ -304,7 +297,7 @@ const nameReads = (
         ? [{ ...read, kind: 'definition', ref: labelRef(owner.type) }]
         : [];
     case 'condition': {
-      const condition = entryOf(
+      const condition = readOwnProperty(
         ownerDefinitionOf(codebook, owner)?.conditions,
         parsed.conditionId,
       );
@@ -332,7 +325,7 @@ const functionReads = (
   id: string,
 ): DefinitionRead[] => {
   const definition = ownerDefinitionOf(codebook, owner);
-  const use = entryOf(definition?.functions, id);
+  const use = readOwnProperty(definition?.functions, id);
   if (use === undefined) return [];
   const path = [...ownerPath(owner), 'functions', id];
   const read = { path, presenceOnly: false };
@@ -343,7 +336,8 @@ const functionReads = (
   switch (use.function) {
     case 'findAttribute': {
       if (nodeType === undefined) break;
-      const variables = entryOf(codebook.node, nodeType)?.variables ?? {};
+      const variables =
+        readOwnProperty(codebook.node, nodeType)?.variables ?? {};
       const { search } = use;
       // The answer that a search is taken from decides which attribute it
       // finds, so any text attribute may be read.
@@ -398,7 +392,7 @@ export const definitionReads = (
     kind === 'label'
       ? [definition?.label, [...ownerPath(owner), 'label']]
       : [
-          entryOf(definition?.dynamicAttributes, id),
+          readOwnProperty(definition?.dynamicAttributes, id),
           [...ownerPath(owner), 'dynamicAttributes', id],
         ];
   return writtenNames(stored).flatMap((written) =>
@@ -517,8 +511,8 @@ const isEncryptedAttribute = (
   const owner =
     subject.entity === 'ego'
       ? codebook.ego
-      : entryOf<ValuesOwner>(codebook[subject.entity], subject.type);
-  const variable = entryOf(owner?.variables, id);
+      : readOwnProperty<ValuesOwner>(codebook[subject.entity], subject.type);
+  const variable = readOwnProperty(owner?.variables, id);
   return variable?.encrypted === true;
 };
 
@@ -611,7 +605,7 @@ const calledInCycle = (
   }
   const name =
     kind === 'dynamicAttribute'
-      ? entryOf(definition?.dynamicAttributes, id)?.name
+      ? readOwnProperty(definition?.dynamicAttributes, id)?.name
       : undefined;
   return name === undefined ? undefined : `"${name}"`;
 };
