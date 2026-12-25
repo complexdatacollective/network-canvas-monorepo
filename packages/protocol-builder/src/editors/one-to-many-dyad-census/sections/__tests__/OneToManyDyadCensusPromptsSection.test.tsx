@@ -58,7 +58,10 @@ const editPrompt = async (harness: Harness, position = 0) => {
   await harness.user.click(button);
 };
 
-const twoTypeStage = (prompt: Record<string, unknown>) => ({
+const twoTypeStage = (
+  prompt: Record<string, unknown>,
+  fields: Record<string, unknown> = {},
+) => ({
   stage: {
     id: testId('OneToManyDyadCensus-two-types'),
     type: 'OneToManyDyadCensus' as const,
@@ -74,6 +77,7 @@ const twoTypeStage = (prompt: Record<string, unknown>) => ({
           ...prompt,
         },
       ],
+      ...fields,
     },
   },
   sections: <OneToManyDyadCensusPromptsSection />,
@@ -850,6 +854,56 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       ).toBeNull(),
     );
     expect(await saveAndClose(harness)).not.toHaveProperty('bucketSortOrder');
+  });
+
+  it('keeps a rule by a function when a type leaves an end, and removes the rule about that type', async () => {
+    const used = testId('existing-order');
+    const functions = {
+      [used]: { function: 'existingOrder', about: 'node' },
+    };
+    const functionRule = {
+      id: testId('sort-existing-order'),
+      function: used,
+      direction: 'desc',
+    };
+    const harness = renderStageEditor(
+      twoTypeStage(
+        {
+          bucketSortOrder: [
+            {
+              id: testId('sort-family-member'),
+              type: FAMILY_MEMBER,
+              property: FAMILY_MEMBER_NAME,
+              direction: 'asc',
+            },
+            functionRule,
+          ],
+        },
+        { functions },
+      ),
+    );
+    await editPrompt(harness);
+    const group = await screen.findByRole('region', { name: FOCAL_ORDER });
+    expect(
+      within(group).getAllByRole('combobox', { name: /^Sort by/ }),
+    ).toHaveLength(2);
+
+    await harness.user.click(
+      typesAt(FOCAL_TYPES).getByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(group).getAllByRole('combobox', { name: /^Sort by/ }),
+      ).toHaveLength(1),
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const stage = (await harness.submit())?.stageDocument ?? {};
+    expect(prompts(stage)[0]?.bucketSortOrder).toEqual([functionRule]);
+    expect(stage.functions).toEqual(functions);
   });
 
   it('saves a rule about the second node type in the order of the list', async () => {
