@@ -72,12 +72,25 @@ const rolesAt = (site: RuleSite): ReadonlySet<DynamicValueRole> => {
 const isTyped = (role: DynamicValueRole): role is 'node' | 'edge' =>
   role === 'node' || role === 'edge';
 
-/** Everything that the types of `kind` have under `key`, by id. */
-const acrossTypes = <T>(
-  definitions: Readonly<Record<string, Readonly<{ [key: string]: unknown }>>>,
-  read: (type: string) => Readonly<Record<string, T>> | undefined,
-): Readonly<Record<string, T>> =>
-  Object.assign({}, ...Object.keys(definitions).map((type) => read(type)));
+/** What the codebook has for one entity: its attributes and dynamic attributes. */
+type EntityAttributes = Pick<
+  NonNullable<Codebook['ego']>,
+  'variables' | 'dynamicAttributes'
+>;
+
+/** The attributes and dynamic attributes of all of `types`, by id. */
+const asOneType = (
+  types: Codebook['node'] | Codebook['edge'],
+): EntityAttributes => {
+  const definitions: EntityAttributes[] = Object.values(types ?? {});
+  return {
+    variables: Object.assign({}, ...definitions.map((each) => each.variables)),
+    dynamicAttributes: Object.assign(
+      {},
+      ...definitions.map((each) => each.dynamicAttributes),
+    ),
+  };
+};
 
 /**
  * What the functions in the rules at `site` can read. The node or the edge that
@@ -91,43 +104,20 @@ const siteContext = (
   codebook: Readonly<Codebook>,
   functions: Functions,
 ): DynamicValueSiteContext => {
-  const variables = {
-    node: acrossTypes(
-      codebook.node ?? {},
-      (type) => codebook.node?.[type]?.variables,
-    ),
-    edge: acrossTypes(
-      codebook.edge ?? {},
-      (type) => codebook.edge?.[type]?.variables,
-    ),
-  };
-  const dynamicAttributes = {
-    node: acrossTypes(
-      codebook.node ?? {},
-      (type) => codebook.node?.[type]?.dynamicAttributes,
-    ),
-    edge: acrossTypes(
-      codebook.edge ?? {},
-      (type) => codebook.edge?.[type]?.dynamicAttributes,
-    ),
+  const attributes: Partial<
+    Record<DynamicValueRole, EntityAttributes | undefined>
+  > = {
+    node: asOneType(codebook.node),
+    edge: asOneType(codebook.edge),
+    ego: codebook.ego,
   };
   const interview = codebook.interview?.dynamicAttributes;
   return {
     roles: rolesAt(site),
     intrinsics: new Set<never>(),
     functions,
-    variablesFor: (role) =>
-      isTyped(role)
-        ? variables[role]
-        : role === 'ego'
-          ? codebook.ego?.variables
-          : undefined,
-    dynamicAttributesFor: (role) =>
-      isTyped(role)
-        ? dynamicAttributes[role]
-        : role === 'ego'
-          ? codebook.ego?.dynamicAttributes
-          : undefined,
+    variablesFor: (role) => attributes[role]?.variables,
+    dynamicAttributesFor: (role) => attributes[role]?.dynamicAttributes,
     ...(interview !== undefined && { interviewDynamicAttributes: interview }),
     entityTypeOf: (role) => {
       const types = isTyped(role) ? Object.keys(codebook[role] ?? {}) : [];
@@ -176,7 +166,7 @@ const stageFunctionRules = (
   owner: Pick<EditorOwner, 'definitions' | 'writeDefinitions'>,
   codebook: Readonly<Codebook>,
   intl: IntlShape,
-  direction: 'ltr' | 'rtl' = 'ltr',
+  direction: 'ltr' | 'rtl',
 ): FunctionRuleSource | undefined => {
   if (RULE_SITES[site].function === 'none') return undefined;
   const functions = functionsOf(owner.definitions.functions);
