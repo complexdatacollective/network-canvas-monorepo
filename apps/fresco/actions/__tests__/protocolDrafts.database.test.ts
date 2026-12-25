@@ -8,6 +8,7 @@ import {
 import { publishProtocol } from '~/actions/protocolVersions';
 import { addEvent } from '~/lib/activityFeed';
 import { prisma } from '~/lib/db';
+import { Prisma } from '~/lib/db/generated/client';
 import { readDraft, store, writeOnce } from '~/lib/protocol-draft/draftStore';
 import { acquireLease, readLease } from '~/lib/protocol-draft/lease';
 import {
@@ -24,6 +25,9 @@ vi.mock('~/i18n/server', async () => {
   return { getServerIntl: async () => createAppIntl({ locale: 'en' }) };
 });
 vi.mock('~/lib/activityFeed', () => ({ addEvent: vi.fn() }));
+vi.mock('~/lib/storage/readStoredFile', () => ({
+  readStoredFile: () => Promise.reject(new Error('No connection')),
+}));
 vi.mock('~/lib/cache', () => ({ safeUpdateTag: vi.fn() }));
 vi.mock('~/lib/storage/unreferencedFiles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/storage/unreferencedFiles')>()),
@@ -90,6 +94,7 @@ beforeEach(async () => {
   requireApiAuth.mockResolvedValue({ user: ada });
   await prisma.protocolDraft.deleteMany();
   await prisma.protocol.deleteMany();
+  await prisma.asset.deleteMany();
   await prisma.user.deleteMany();
   await prisma.user.createMany({
     data: [ada, ben].map(({ userId, username }) => ({ id: userId, username })),
@@ -160,6 +165,56 @@ describe('editing from a version', () => {
     await prisma.protocolDraft.deleteMany();
     expect(await edit(lineageId)).toEqual({ status: 'open' });
     expect(await draftOf(lineageId)).toMatchObject({ name: 'First' });
+  });
+
+  describe('without the names of its resources', () => {
+    const loseNames = (lineageId: string, originalFileKey: string | null) =>
+      prisma.protocol.update({
+        where: { id: lineageId },
+        data: {
+          assetManifest: Prisma.DbNull,
+          originalFileKey,
+          assets: {
+            create: {
+              key: 'photo',
+              assetId: 'photo',
+              name: 'f3a1.png',
+              type: 'image',
+              url: '',
+              size: 1,
+            },
+          },
+        },
+      });
+
+    it.each(['an existing draft', 'no draft'])(
+      'says once that they are lost, with %s',
+      async (state) => {
+        const lineageId = await createStudy();
+        await loseNames(lineageId, null);
+        if (state === 'no draft') await prisma.protocolDraft.deleteMany();
+        expect(await edit(lineageId)).toEqual({
+          status: 'open',
+          namesLost: true,
+        });
+        expect(
+          await editProtocolFromVersion({
+            lineageId,
+            versionId: lineageId,
+            tabId: ada.tabId,
+            requestId: 'edit again',
+            replaceChanges: false,
+          }),
+        ).toEqual({ status: 'open' });
+      },
+    );
+
+    it('leaves the draft while the original file cannot be read', async () => {
+      const lineageId = await createStudy();
+      await loseNames(lineageId, 'original');
+      expect(await edit(lineageId, true)).toEqual({ status: 'unavailable' });
+      expect((await draftOf(lineageId)).name).toBe('Second');
+    });
   });
 
   it('changes nothing while another person edits', async () => {

@@ -14,7 +14,9 @@ import {
   StoredManifestSchema,
 } from '~/lib/protocol/storedManifest';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
+import { AssetStorageError } from '~/lib/storage/errors';
 import { readStoredFile } from '~/lib/storage/readStoredFile';
+import { hasFile } from '~/lib/storage/storedFile';
 
 type VersionDocument =
   | {
@@ -22,27 +24,59 @@ type VersionDocument =
       /** Contains the values of API keys: never store it or send it as it is. */
       document: VersionedProtocol;
       assets: Asset[];
-      /** False when the names of the resources are those of the stored files. */
-      namesRecovered: boolean;
+      /** The resources have the names of their stored files. */
+      namesLost: boolean;
     }
-  | { status: 'unreadable'; reason: string };
+  | {
+      status: 'unreadable';
+      reason: string;
+      /** Storage could not be read, so another attempt can succeed. */
+      canRetry: boolean;
+    };
 
 const OriginalProtocolSchema = z.object({
   name: z.optional(z.string()),
   assetManifest: z._default(StoredManifestSchema, {}),
 });
 
-async function readOriginalProtocol(key: string) {
+const report = (error: unknown) =>
+  // eslint-disable-next-line no-console
+  console.error('Could not read the original file of a protocol:', error);
+
+/**
+ * A file that does not exist or is not a protocol file gives no protocol. When
+ * storage fails, the names can still be in the file, so that is told apart.
+ */
+async function readOriginalProtocol(
+  key: string,
+): Promise<
+  | { status: 'read'; protocol: z.infer<typeof OriginalProtocolSchema> | null }
+  | { status: 'storageFailed' }
+> {
+  let archive: Uint8Array<ArrayBuffer>;
   try {
-    const archive = await readStoredFile(key);
-    const reader = createNetcanvasReader(await loadNetcanvasArchive(archive));
-    return OriginalProtocolSchema.parse(await reader.readProtocol());
+    archive = await readStoredFile(key);
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error('Could not read the original file of a protocol:', error);
-    return null;
+    report(error);
+    return error instanceof AssetStorageError && error.isMissing
+      ? { status: 'read', protocol: null }
+      : { status: 'storageFailed' };
+  }
+  try {
+    const reader = createNetcanvasReader(await loadNetcanvasArchive(archive));
+    const protocol = OriginalProtocolSchema.parse(await reader.readProtocol());
+    return { status: 'read', protocol };
+  } catch (error) {
+    report(error);
+    return { status: 'read', protocol: null };
   }
 }
+
+const unreadable = (reason: string, canRetry = false): VersionDocument => ({
+  status: 'unreadable',
+  reason,
+  canRetry,
+});
 
 const manifestFromAssets = (assets: Asset[]) =>
   Object.fromEntries(
@@ -68,6 +102,16 @@ export const withKeyValues = (
 };
 
 /**
+ * Refuses to use a version that storage could not give completely, so that the
+ * person tries again and nothing is made with the wrong names.
+ */
+export function requireStorage(version: VersionDocument): void {
+  if (version.status === 'unreadable' && version.canRetry) {
+    throw new Error(version.reason);
+  }
+}
+
+/**
  * The whole protocol document of a published version. A version that was
  * imported before Fresco stored the names of a protocol and its resources gets
  * them from its original file, and they are then stored with it.
@@ -79,8 +123,7 @@ export async function readVersionDocument(
     where: { id: versionId },
     include: { assets: { orderBy: { assetId: 'asc' } } },
   });
-  if (!row)
-    return { status: 'unreadable', reason: 'The version does not exist' };
+  if (!row) return unreadable('The version does not exist');
 
   // `name` is the name of the imported file in a row without its own name.
   let name = displayNameOf(row);
@@ -88,15 +131,17 @@ export async function readVersionDocument(
 
   if (row.assetManifest !== null) {
     const stored = StoredManifestSchema.safeParse(row.assetManifest);
-    if (!stored.success) {
-      return { status: 'unreadable', reason: z.prettifyError(stored.error) };
-    }
+    if (!stored.success) return unreadable(z.prettifyError(stored.error));
     manifest = stored.data;
   } else if (row.originalFileKey) {
     const original = await readOriginalProtocol(row.originalFileKey);
-    if (original) {
-      manifest = original.assetManifest;
-      name = original.name ?? name;
+    if (original.status === 'storageFailed') {
+      return unreadable('The original file could not be read now', true);
+    }
+    const { protocol } = original;
+    if (protocol) {
+      manifest = protocol.assetManifest;
+      name = protocol.name ?? name;
       await prisma.protocol.updateMany({
         where: { id: row.id, assetManifest: { equals: Prisma.DbNull } },
         data: { ownName: name, assetManifest: manifest },
@@ -121,14 +166,12 @@ export async function readVersionDocument(
       row.assets,
     ),
   });
-  if (!document.success) {
-    return { status: 'unreadable', reason: z.prettifyError(document.error) };
-  }
+  if (!document.success) return unreadable(z.prettifyError(document.error));
 
   return {
     status: 'ok',
     document: document.data,
     assets: row.assets,
-    namesRecovered: manifest !== null,
+    namesLost: manifest === null && row.assets.some(hasFile),
   };
 }

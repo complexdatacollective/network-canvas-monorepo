@@ -6,6 +6,7 @@ import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
 import { editFromVersion } from '~/lib/protocol-draft/editFromVersion';
 import { discardDraft } from '~/lib/protocol-draft/openDraft';
+import type { LostNames } from '~/lib/protocol-draft/types';
 import {
   recordCreation,
   savedCopyMessages,
@@ -94,7 +95,8 @@ export async function editProtocolFromVersion({
   requestId: string;
   replaceChanges: boolean;
 }): Promise<
-  | { status: 'open' | 'hasChanges' | 'unavailable' }
+  | ({ status: 'open' } & LostNames)
+  | { status: 'hasChanges' | 'unavailable' }
   | { status: 'held'; username: string; isYou: boolean }
 > {
   const { user } = await requireApiAuth();
@@ -110,10 +112,12 @@ export async function editProtocolFromVersion({
       ? (name) => intl.formatMessage(savedCopyMessages.name, { name })
       : null,
   });
-  if (outcome.status === 'open' && outcome.savedCopy !== null) {
-    recordCreation(username, outcome.savedCopy);
+  if (outcome.status === 'open') {
+    const { savedCopy, ...opened } = outcome;
+    if (savedCopy !== null) recordCreation(username, savedCopy);
+    return opened;
   }
-  if (outcome.status !== 'held') return { status: outcome.status };
+  if (outcome.status !== 'held') return outcome;
   const { holder } = outcome.lease;
   return holder === null
     ? { status: 'unavailable' }

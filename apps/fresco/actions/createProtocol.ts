@@ -12,6 +12,7 @@ import {
   createProtocol,
   openDraft,
 } from '~/lib/protocol-draft/openDraft';
+import type { LostNames } from '~/lib/protocol-draft/types';
 import { createFromTemplate } from '~/lib/protocol-templates/createFromTemplate';
 import { readTemplate } from '~/lib/protocol-templates/templates';
 import { recordCreation } from '~/lib/protocol/recordCreation';
@@ -80,7 +81,7 @@ export async function createProtocolFromTemplate(
  */
 export async function duplicateProtocol(
   lineageId: string,
-): Promise<Created | { status: 'needsUpgrade' | 'notFound' }> {
+): Promise<(Created & LostNames) | { status: 'needsUpgrade' | 'notFound' }> {
   const { user } = await requireApiAuth();
   const summary = await getProtocolSummary(lineageId);
   if (!summary) return { status: 'notFound' };
@@ -88,13 +89,13 @@ export async function duplicateProtocol(
   const name = intl.formatMessage(messages.copyName, { name: summary.name });
 
   const fromDraft = await copyDraft({ lineageId, name });
-  const copy =
+  const copy: Awaited<ReturnType<typeof copyLiveVersion>> =
     fromDraft.status === 'copied'
       ? fromDraft
       : await copyLiveVersion({ lineageId, name });
   if (copy.status !== 'copied') return { status: copy.status };
   recordCreation(user.username, name);
-  return { status: 'created', lineageId: copy.lineageId, name };
+  return { ...copy, status: 'created', name };
 }
 
 /**
@@ -103,9 +104,13 @@ export async function duplicateProtocol(
  */
 export async function startDraft(
   lineageId: string,
-): Promise<{ status: 'open' | 'needsUpgrade' | 'notFound' }> {
+): Promise<
+  ({ status: 'open' } & LostNames) | { status: 'needsUpgrade' | 'notFound' }
+> {
   await requireApiAuth();
-  const { status } = await openDraft(lineageId);
-  if (status === 'open') return { status };
-  return { status: status === 'needsMigration' ? 'needsUpgrade' : 'notFound' };
+  const opened = await openDraft(lineageId);
+  if (opened.status === 'open') return opened;
+  return {
+    status: opened.status === 'needsMigration' ? 'needsUpgrade' : 'notFound',
+  };
 }

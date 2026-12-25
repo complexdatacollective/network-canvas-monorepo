@@ -10,6 +10,7 @@ import {
 import { addEvent } from '~/lib/activityFeed';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
+import { Prisma } from '~/lib/db/generated/client';
 import { readDraft } from '~/lib/protocol-draft/draftStore';
 import { listTemplates } from '~/lib/protocol-templates/templates';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
@@ -332,6 +333,49 @@ describe('a duplicate', () => {
     expect(copy?.assets.map(({ key }) => key)).toEqual(['own-key']);
   });
 
+  describe('of a version without the names of its resources', () => {
+    const createNameless = async (originalFileKey: string | null) => {
+      await createLiveVersion('study');
+      await prisma.protocol.update({
+        where: { id: 'study' },
+        data: {
+          assetManifest: Prisma.DbNull,
+          originalFileKey,
+          assets: {
+            create: {
+              key: 'photo',
+              assetId: 'photo',
+              name: 'f3a1.png',
+              type: 'image',
+              url: '',
+              size: 1,
+            },
+          },
+        },
+      });
+    };
+
+    it('says that they are lost, as does a new draft, but only once', async () => {
+      await createNameless(null);
+      expect(await duplicateProtocol('study')).toMatchObject({
+        status: 'created',
+        namesLost: true,
+      });
+      expect(await startDraft('study')).toEqual({
+        status: 'open',
+        namesLost: true,
+      });
+      expect(await startDraft('study')).toEqual({ status: 'open' });
+    });
+
+    it('is not made while the original file cannot be read', async () => {
+      await createNameless('file');
+      await expect(duplicateProtocol('study')).rejects.toThrow('read now');
+      await expect(startDraft('study')).rejects.toThrow('read now');
+      expect(await prisma.protocolDraft.count()).toBe(0);
+    });
+  });
+
   it('does not upgrade a schema 8 protocol', async () => {
     await prisma.protocol.create({
       data: {
@@ -341,6 +385,7 @@ describe('a duplicate', () => {
         name: 'Old',
         hash: 'old',
         schemaVersion: 8,
+        assetManifest: {},
         lastModified: new Date(),
         liveSince: new Date(),
         originalFileKey: 'file',

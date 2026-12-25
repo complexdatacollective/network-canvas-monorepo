@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -171,6 +172,20 @@ describe('the confirmation of an upgrade', () => {
     expect(towns).toHaveTextContent(
       'TownsIts column “district” becomes an attribute of “Place”.',
     );
+  });
+
+  it('says when the names of the resources are lost, and otherwise does not', async () => {
+    const title = 'The names of the resources could not be recovered';
+    show();
+    expect(await findConfirmation()).not.toHaveTextContent(title);
+    cleanup();
+
+    const outcome: unknown = await previewUpgrade();
+    previewUpgrade.mockResolvedValue(
+      Object.assign({}, outcome, { namesLost: true }),
+    );
+    show();
+    expect(await findConfirmation()).toHaveTextContent(title);
   });
 
   it('requires a language, proposes none, and creates nothing before that', async () => {

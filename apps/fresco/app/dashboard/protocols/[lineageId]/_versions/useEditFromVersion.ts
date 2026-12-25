@@ -6,10 +6,14 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
-import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
+import type {
+  EditedFrom,
+  ProtocolEditingClient,
+} from '~/lib/protocol-editing/client';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 import type { VersionSummary } from '~/lib/protocol-editing/viewModels';
 
+import { useLostNamesNotice } from '../../_components/useLostNamesNotice';
 import { sentenceOf, succeed } from './confirmOutcome';
 
 const messages = defineMessages({
@@ -51,6 +55,7 @@ export function useEditFromVersion({
   const { confirm, openDialog } = useDialog();
   const router = useRouter();
   const { push } = useGuardedRouter();
+  const tellLostNames = useLostNamesNotice();
 
   return async ({ rowId, versionNumber }: Version) => {
     const { data, error } = await client.versions.editFrom({
@@ -66,7 +71,8 @@ export function useEditFromVersion({
       });
       return;
     }
-    if (data === 'hasChanges') {
+    let edited: EditedFrom = data;
+    if (edited.status === 'hasChanges') {
       const isConfirmed = await confirm({
         intent: 'warning',
         title: intl.formatMessage(messages.title),
@@ -76,13 +82,14 @@ export function useEditFromVersion({
         confirmLabel: intl.formatMessage(messages.confirm),
         describeError: sentenceOf,
         onConfirm: async () => {
-          succeed(
+          edited = succeed(
             await client.versions.editFrom({ rowId, replaceChanges: true }),
           );
         },
       });
       if (isConfirmed !== true) return;
     }
+    if (edited.status === 'open') await tellLostNames(edited);
     await push(protocolPath(lineageId, 'draft', { page: 'stages' }));
     router.refresh();
   };

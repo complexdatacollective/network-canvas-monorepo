@@ -206,7 +206,8 @@ export function createFakeClient({
         });
       },
       makeLive: () => Promise.resolve(DONE),
-      editFrom: () => Promise.resolve({ data: 'open', error: null }),
+      editFrom: () =>
+        Promise.resolve({ data: { status: 'open' }, error: null }),
       duplicate: () =>
         Promise.resolve({ data: { lineageId: 'copy' }, error: null }),
       discard: () => Promise.resolve({ data: 'discarded', error: null }),

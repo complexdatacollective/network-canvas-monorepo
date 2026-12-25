@@ -34,6 +34,7 @@ import {
   otherRefusal,
 } from '~/lib/protocol-draft/migrateForEditing';
 import {
+  type LostNames,
   type WriteResult,
   WriteResultSchema,
 } from '~/lib/protocol-draft/types';
@@ -41,10 +42,15 @@ import { deleteLineages } from '~/lib/protocol/deleteLineages';
 import { lineageWhere } from '~/lib/protocol/lineage';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
-import { readVersionDocument } from '~/lib/protocol/versionDocument';
+import {
+  readVersionDocument,
+  requireStorage,
+} from '~/lib/protocol/versionDocument';
 import { DATABASE_NOW } from '~/lib/storage/sweepFiles';
 
 type Refused = { status: 'refused'; refusal: MigrationRefusal };
+
+type Opened = { status: 'open' } & LostNames;
 
 export const sectionsOf = (
   document: CurrentProtocol,
@@ -167,8 +173,8 @@ async function openVersion(
   versionId: string | undefined,
   authoringLocale?: string,
 ): Promise<
-  | { status: 'open' }
-  | { status: 'needsMigration'; preview: MigrationPreview }
+  | Opened
+  | ({ status: 'needsMigration'; preview: MigrationPreview } & LostNames)
   | Refused
 > {
   if (await readDraft(lineageId)) return { status: 'open' };
@@ -176,14 +182,20 @@ async function openVersion(
   const version = await findVersion(lineageId, versionId);
   if (!version) return refuse('The protocol has no such version');
   const source = await readVersionDocument(version.id);
+  requireStorage(source);
   if (source.status !== 'ok') return refuse(source.reason);
+  const lostNames: LostNames = source.namesLost ? { namesLost: true } : {};
 
   let { document } = source;
   if (document.schemaVersion !== 9) {
     const migrated = await migrateForEditing(source, authoringLocale ?? 'en');
     if (migrated.status !== 'ok') return migrated;
     if (authoringLocale === undefined) {
-      return { status: 'needsMigration', preview: migrated.preview };
+      return {
+        status: 'needsMigration',
+        preview: migrated.preview,
+        ...lostNames,
+      };
     }
     document = migrated.document;
   }
@@ -196,14 +208,15 @@ async function openVersion(
     return true;
   });
   return created
-    ? { status: 'open' }
+    ? { status: 'open', ...lostNames }
     : openVersion(lineageId, versionId, authoringLocale);
 }
 
 /**
  * Makes sure that the protocol has a draft: the one that exists, or a new one
  * from `versionId`, which is the live version by default. A schema 8 version
- * needs `confirmMigration` instead.
+ * needs `confirmMigration` instead. Throws while storage cannot give the file
+ * that has the names of the resources.
  */
 export const openDraft = (lineageId: string, versionId?: string) =>
   openVersion(lineageId, versionId);
@@ -218,7 +231,7 @@ export async function confirmMigration({
   versionId?: string;
   /** The language that the text of the protocol is written in. */
   authoringLocale: string;
-}): Promise<{ status: 'open' } | Refused> {
+}): Promise<Opened | Refused> {
   const opened = await openVersion(lineageId, versionId, authoringLocale);
   if (opened.status === 'needsMigration') {
     throw new Error('A migration with a language is not a preview');

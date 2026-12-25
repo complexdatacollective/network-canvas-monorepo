@@ -2,6 +2,7 @@ import {
   CopyObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  NoSuchKey,
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -86,6 +87,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
         new AssetStorageError({
           cause: error,
           userMessage: 'Failed to read a file from storage.',
+          isMissing: error instanceof NoSuchKey,
         }),
     }),
 

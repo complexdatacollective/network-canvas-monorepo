@@ -9,7 +9,10 @@ import {
 } from '~/lib/protocol-draft/migrateForEditing';
 import { confirmMigration, openDraft } from '~/lib/protocol-draft/openDraft';
 import { lineageWhere } from '~/lib/protocol/lineage';
-import { readVersionDocument } from '~/lib/protocol/versionDocument';
+import {
+  readVersionDocument,
+  requireStorage,
+} from '~/lib/protocol/versionDocument';
 import { readStoredFile } from '~/lib/storage/readStoredFile';
 import { HAS_FILE, hasFile } from '~/lib/storage/storedFile';
 import { isStorageReady } from '~/queries/storageProvider';
@@ -35,6 +38,7 @@ export async function listDataFiles({
     readVersionDocument(versionId),
     isStorageReady(),
   ]);
+  requireStorage(version);
   if (version.status !== 'ok') {
     return {
       status: 'refused',

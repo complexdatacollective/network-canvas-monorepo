@@ -4,6 +4,7 @@ import {
   type DeleteObjectsCommandOutput,
   GetObjectCommand,
   HeadObjectCommand,
+  NoSuchKey,
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { Effect, type Layer } from 'effect';
@@ -96,6 +97,65 @@ describe('reading a file from S3', () => {
       _tag: 'AssetStorageError',
     });
   });
+});
+
+describe('telling a missing file from a failure of storage', () => {
+  const answerWith = (current: number, earlier: number) => {
+    generateSignedURL.mockResolvedValue({ ufsUrl: 'https://signed.test/a' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((address: string | URL) =>
+        Promise.resolve(
+          new Response('no', {
+            status: String(address).startsWith('https://signed.test')
+              ? current
+              : earlier,
+          }),
+        ),
+      ),
+    );
+  };
+
+  it('takes the word of S3', async () => {
+    send.mockRejectedValueOnce(
+      new NoSuchKey({ message: 'No such key', $metadata: {} }),
+    );
+    await expect(read(S3AssetStorage)).rejects.toMatchObject({
+      isMissing: true,
+    });
+    send.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    await expect(read(S3AssetStorage)).rejects.toMatchObject({
+      isMissing: false,
+    });
+  });
+
+  it.each([
+    [404, 404, true],
+    [404, 500, false],
+    [500, 404, false],
+  ])(
+    'needs both addresses of UploadThing to say so: %i and %i',
+    async (current, earlier, isMissing) => {
+      findAsset.mockResolvedValue({ url: 'https://earlier.ufs.sh/f/a.png' });
+      answerWith(current, earlier);
+      await expect(read(UploadThingAssetStorage)).rejects.toMatchObject({
+        isMissing,
+      });
+    },
+  );
+
+  it.each([
+    [404, true],
+    [503, false],
+  ])(
+    'needs one address when no other is known: %i',
+    async (current, isMissing) => {
+      answerWith(current, 404);
+      await expect(read(UploadThingAssetStorage)).rejects.toMatchObject({
+        isMissing,
+      });
+    },
+  );
 });
 
 describe('reading a file from UploadThing', () => {

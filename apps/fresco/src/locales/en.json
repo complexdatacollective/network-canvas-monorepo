@@ -5899,6 +5899,14 @@
     "defaultMessage": "{count, plural, one {# resource is not used by any stage.} other {# resources are not used by any stage.}}",
     "description": "An issue of the draft of a protocol. Resources are images, videos, sounds, rosters and API keys. count is the number of resources that nothing uses."
   },
+  "fresco.useLostNamesNotice.description": {
+    "defaultMessage": "The original protocol file is missing or damaged, so the resources in the draft have the names of their stored files. The files themselves have not changed.",
+    "description": "Explains why the resources in the new draft of a protocol have unfamiliar names. The original protocol file is the file that a researcher imported."
+  },
+  "fresco.useLostNamesNotice.title": {
+    "defaultMessage": "The names of the resources could not be recovered",
+    "description": "Title of a message shown when Fresco makes a draft of a protocol, but does not have the original names of its resources. Resources are files, such as images and rosters."
+  },
   "fresco.useMakeLive.confirm": {
     "defaultMessage": "Use version {version, number}",
     "description": "Button that makes an earlier version of a protocol the live version."

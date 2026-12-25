@@ -155,6 +155,28 @@ export const ConfirmationOnPhone: Story = {
   globals: { viewport: { value: 'phone' } },
 };
 
+export const NamesAreLost: Story = {
+  beforeEach: () => {
+    mocked(previewUpgrade).mockResolvedValue({
+      status: 'needsMigration',
+      preview: {
+        stageChanges: [],
+        optionValueChanges: [],
+        dataFileAttributes: [],
+      },
+      namesLost: true,
+    });
+  },
+  play: async () => {
+    const dialog = await openDialog(/^Upgrade/);
+    await expect(
+      within(dialog).getByText(
+        'The names of the resources could not be recovered',
+      ),
+    ).toBeVisible();
+  },
+};
+
 export const LanguageIsRequired: Story = {
   play: async ({ args }) => {
     const dialog = await openDialog(/^Upgrade/);

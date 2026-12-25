@@ -3,6 +3,7 @@ import type {
   Readable,
 } from '@codaco/protocol-builder/host/editorHost';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import type { LostNames } from '~/lib/protocol-draft/types';
 
 import type {
   LeaseRequest,
@@ -16,6 +17,12 @@ import type {
 type PublishOutcome =
   | Outcome<Readonly<{ versionNumber: number }>>
   | Readonly<{ data: null; error: 'draft-changed' | 'not-editor' }>;
+
+export type EditedFrom =
+  | (Readonly<{ status: 'open' }> & LostNames)
+  | Readonly<{ status: 'hasChanges' }>;
+
+export type NewCopy = Readonly<{ lineageId: string }> & LostNames;
 
 /** The only way in which the screens of one protocol reach the server. */
 export type ProtocolEditingClient = Readonly<{
@@ -65,9 +72,9 @@ export type ProtocolEditingClient = Readonly<{
      */
     editFrom: (
       input: Readonly<{ rowId: string; replaceChanges: boolean }>,
-    ) => Promise<Outcome<'open' | 'hasChanges'>>;
+    ) => Promise<Outcome<EditedFrom>>;
     /** Makes a new protocol from the draft, or from the live version. */
-    duplicate: () => Promise<Outcome<Readonly<{ lineageId: string }>>>;
+    duplicate: () => Promise<Outcome<NewCopy>>;
     /** Without a published version, the protocol is deleted with its draft. */
     discard: () => Promise<Outcome<'discarded' | 'deleted'>>;
   }>;

@@ -29,6 +29,8 @@ async function findStoredAddress(key: string): Promise<URL | null> {
     : null;
 }
 
+class NoSuchFileError extends Error {}
+
 /**
  * Opens a file of the current UploadThing app. A file that was uploaded with an
  * earlier token stays in the app of that token, where interviews still find it,
@@ -45,7 +47,11 @@ async function openFile(key: string, signal: AbortSignal) {
   const earlier = address && (await fetch(address, { signal }));
   if (earlier?.ok) return earlier;
   await earlier?.body?.cancel();
-  throw new Error(`UploadThing answered ${(earlier ?? response).status}`);
+  const answers = earlier ? [response, earlier] : [response];
+  const reason = `UploadThing answered ${answers.map(({ status }) => status).join(', then ')}`;
+  throw answers.every(({ status }) => status === 404)
+    ? new NoSuchFileError(reason)
+    : new Error(reason);
 }
 
 export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
@@ -89,6 +95,7 @@ export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {
         new AssetStorageError({
           cause: error,
           userMessage: 'Failed to read a file from storage.',
+          isMissing: error instanceof NoSuchFileError,
         }),
     }),
 

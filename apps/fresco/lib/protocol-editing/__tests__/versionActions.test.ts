@@ -79,8 +79,14 @@ describe('editing from a version', () => {
     connect().editFrom({ rowId: 'row-1', replaceChanges: false });
 
   it('shows the new draft before it answers', async () => {
-    editProtocolFromVersion.mockResolvedValue({ status: 'open' });
-    expect(await edit()).toEqual({ data: 'open', error: null });
+    editProtocolFromVersion.mockResolvedValue({
+      status: 'open',
+      namesLost: true,
+    });
+    expect(await edit()).toEqual({
+      data: { status: 'open', namesLost: true },
+      error: null,
+    });
     expect(replaced).toHaveBeenCalledOnce();
     expect(editProtocolFromVersion).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -94,7 +100,10 @@ describe('editing from a version', () => {
 
   it('leaves a draft with changes', async () => {
     editProtocolFromVersion.mockResolvedValue({ status: 'hasChanges' });
-    expect(await edit()).toEqual({ data: 'hasChanges', error: null });
+    expect(await edit()).toEqual({
+      data: { status: 'hasChanges' },
+      error: null,
+    });
     expect(replaced).not.toHaveBeenCalled();
   });
 
@@ -146,6 +155,19 @@ describe('discarding the draft', () => {
 it('says that a protocol of an older schema cannot be duplicated', async () => {
   duplicateProtocol.mockResolvedValue({ status: 'needsUpgrade' });
   expect((await connect().duplicate()).error).toMatch(/older schema/u);
+});
+
+it('gives the copy, and says that names are lost', async () => {
+  duplicateProtocol.mockResolvedValue({
+    status: 'created',
+    lineageId: 'copy',
+    name: 'Study (copy)',
+    namesLost: true,
+  });
+  expect(await connect().duplicate()).toEqual({
+    data: { lineageId: 'copy', namesLost: true },
+    error: null,
+  });
 });
 
 it('makes a version live', async () => {

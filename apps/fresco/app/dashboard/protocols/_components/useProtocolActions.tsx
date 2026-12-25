@@ -19,6 +19,7 @@ import {
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
 import { useDownloadFile } from './useDownloadFile';
+import { useLostNamesNotice } from './useLostNamesNotice';
 
 const messages = defineMessages({
   duplicating: {
@@ -63,6 +64,7 @@ export function useProtocolActions(
   const { add, promise } = useToast();
   const { download } = useDownloadFile();
   const copyToClipboard = useCopyLink();
+  const tellLostNames = useLostNamesNotice();
 
   const isOlderSchema =
     live !== null && live.schemaVersion < CURRENT_SCHEMA_VERSION;
@@ -70,8 +72,11 @@ export function useProtocolActions(
 
   const startEditing = async () => {
     try {
-      const { status } = await startDraft(lineageId);
-      if (status !== 'open') throw new Error(`Not opened: ${status}`);
+      const opened = await startDraft(lineageId);
+      if (opened.status !== 'open') {
+        throw new Error(`Not opened: ${opened.status}`);
+      }
+      await tellLostNames(opened);
       void push(draftPath);
     } catch {
       add({
@@ -112,6 +117,7 @@ export function useProtocolActions(
       throw new Error(`Not duplicated: ${outcome.status}`);
     }
     router.refresh();
+    void tellLostNames(outcome);
     return outcome.name;
   };
   const duplicate = () => {

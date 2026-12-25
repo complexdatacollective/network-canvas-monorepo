@@ -18,7 +18,8 @@ import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { ensureAssetHashes } from '../assetHash';
 import { readVersionDocument } from '../versionDocument';
 
-const { readFromStorage } = vi.hoisted(() => ({
+const { readFromStorage, noFile } = vi.hoisted(() => ({
+  noFile: new Error('No file'),
   readFromStorage: vi.fn<(key: string) => Promise<Uint8Array>>(),
 }));
 
@@ -30,7 +31,11 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
           Effect.tryPromise({
             try: () => readFromStorage(key),
             catch: (cause) =>
-              new AssetStorageError({ cause, userMessage: 'Failed' }),
+              new AssetStorageError({
+                cause,
+                userMessage: 'Failed',
+                isMissing: cause === noFile,
+              }),
           }),
       }),
     ),
@@ -103,7 +108,7 @@ beforeEach(async () => {
   readFromStorage.mockReset();
   readFromStorage.mockImplementation((key) => {
     const file = files.get(key);
-    return file ? Promise.resolve(file) : Promise.reject(new Error('No file'));
+    return file ? Promise.resolve(file) : Promise.reject(noFile);
   });
 });
 
@@ -113,9 +118,9 @@ describe('the document of a version', () => {
     const { id } = await storeVersion();
     const before = await prisma.protocol.findUniqueOrThrow({ where: { id } });
 
-    const { document, namesRecovered, assets } = await readOk(id);
+    const { document, namesLost, assets } = await readOk(id);
 
-    expect(namesRecovered).toBe(false);
+    expect(namesLost).toBe(true);
     expect(assets.map(({ assetId }) => assetId)).toEqual(['asset-map']);
     expect(document).toMatchObject({
       name: 'Uploaded file',
@@ -182,7 +187,7 @@ describe('the document of a version', () => {
     });
 
     const first = await readOk(id);
-    expect(first.namesRecovered).toBe(true);
+    expect(first.namesLost).toBe(false);
     expect(first.document).toMatchObject({
       name: 'Friends study',
       stages: LEGACY_STAGES,
@@ -204,7 +209,7 @@ describe('the document of a version', () => {
   });
 
   it.each([
-    ['cannot be read', undefined],
+    ['is missing', undefined],
     ['is not a protocol file', utf8.encode('no archive')],
   ])('uses the stored resources when the original file %s', async (_, file) => {
     if (file) files.set('original', file);
@@ -213,7 +218,7 @@ describe('the document of a version', () => {
 
     const read = await readOk(id);
 
-    expect(read.namesRecovered).toBe(false);
+    expect(read.namesLost).toBe(true);
     expect(read.document).toHaveProperty(
       'assetManifest.asset-map.name',
       'asset-map.png',
@@ -221,6 +226,25 @@ describe('the document of a version', () => {
     const row = await prisma.protocol.findUniqueOrThrow({ where: { id } });
     expect(row.ownName).toBeNull();
     expect(row.assetManifest).toBeNull();
+  });
+
+  it('is unreadable while storage cannot give the original file, and gets the names later', async () => {
+    await storeAsset('asset-map');
+    const { id } = await storeVersion({ originalFileKey: 'original' });
+    readFromStorage.mockRejectedValueOnce(new Error('No connection'));
+
+    expect(await readVersionDocument(id)).toMatchObject({
+      status: 'unreadable',
+      canRetry: true,
+    });
+
+    files.set('original', await netcanvas({ name: 'Friends study' }));
+    expect((await readOk(id)).document.name).toBe('Friends study');
+  });
+
+  it('has nothing to recover without files', async () => {
+    const { id } = await storeVersion({ stages: [], assets: {} });
+    expect((await readOk(id)).namesLost).toBe(false);
   });
 
   it('contains the languages and the shared wording of a schema 9 version', async () => {

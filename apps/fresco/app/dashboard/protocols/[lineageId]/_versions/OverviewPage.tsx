@@ -18,6 +18,7 @@ import {
   reviewPath,
 } from '~/lib/protocol-editing/paths';
 
+import { useLostNamesNotice } from '../../_components/useLostNamesNotice';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolMain from '../_shell/ProtocolMain';
 import ReasonButton from '../_shell/ReasonButton';
@@ -144,6 +145,7 @@ const DuplicateRow = () => {
   const { openDialog } = useDialog();
   const { push } = useGuardedRouter();
   const { client } = useProtocol();
+  const tellLostNames = useLostNamesNotice();
   const [isBusy, setIsBusy] = useState(false);
 
   const duplicate = async () => {
@@ -152,6 +154,7 @@ const DuplicateRow = () => {
       .duplicate()
       .finally(() => setIsBusy(false));
     if (error === null) {
+      await tellLostNames(data);
       await push(protocolPath(data.lineageId, 'draft', { page: 'overview' }));
       return;
     }

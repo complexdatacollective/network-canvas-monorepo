@@ -90,6 +90,14 @@ const pushed = async (path: string) => {
   expect(router.push.mock.calls.at(-1)?.[0]).toBe(path);
 };
 
+const dismissLostNames = async () => {
+  const notice = await screen.findByRole('dialog', {
+    name: 'The names of the resources could not be recovered',
+  });
+  expect(router.push).not.toHaveBeenCalled();
+  fireEvent.click(within(notice).getByRole('button', { name: 'OK' }));
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   download.mockResolvedValue({ status: 'downloaded' });
@@ -267,11 +275,16 @@ describe('the overview of a protocol', () => {
     const { client } = open();
     const editFrom = vi
       .spyOn(client.versions, 'editFrom')
-      .mockResolvedValueOnce({ data: 'hasChanges', error: null });
+      .mockResolvedValueOnce({ data: { status: 'hasChanges' }, error: null })
+      .mockResolvedValueOnce({
+        data: { status: 'open', namesLost: true },
+        error: null,
+      });
     await choose('Version 2', 'Edit from this version');
     fireEvent.click(
       await screen.findByRole('button', { name: 'Keep a copy and continue' }),
     );
+    await dismissLostNames();
     await pushed('/dashboard/protocols/study/draft/stages');
     expect(editFrom.mock.calls).toEqual([
       [{ rowId: 'row-2', replaceChanges: false }],
@@ -340,6 +353,17 @@ describe('the overview of a protocol', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says that names are lost before it opens the copy', async () => {
+    const { client } = open();
+    vi.spyOn(client.versions, 'duplicate').mockResolvedValue({
+      data: { lineageId: 'copy', namesLost: true },
+      error: null,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+    await dismissLostNames();
+    await pushed('/dashboard/protocols/copy/draft/overview');
   });
 
   it('opens the copy of the protocol', async () => {

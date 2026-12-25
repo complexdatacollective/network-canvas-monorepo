@@ -11,7 +11,7 @@ import {
 import { readVersionForEditor } from '~/actions/protocolEditing';
 import { makeVersionLive } from '~/actions/protocolVersions';
 
-import type { ProtocolEditingClient } from './client';
+import type { EditedFrom, NewCopy, ProtocolEditingClient } from './client';
 import { noAnswer } from './noAnswer';
 import type { Outcome } from './viewModels';
 
@@ -134,7 +134,7 @@ export function createVersionActions({
           : refused('versionMissing');
       }),
     editFrom: ({ rowId, replaceChanges }) =>
-      attempt<'open' | 'hasChanges'>('editFromVersion', async () => {
+      attempt<EditedFrom>('editFromVersion', async () => {
         if (!(await settled())) return refused('notSaved');
         const outcome = await editProtocolFromVersion({
           lineageId,
@@ -146,9 +146,9 @@ export function createVersionActions({
         switch (outcome.status) {
           case 'open':
             await replaced();
-            return { data: 'open', error: null };
+            return { data: outcome, error: null };
           case 'hasChanges':
-            return { data: 'hasChanges', error: null };
+            return { data: { status: 'hasChanges' }, error: null };
           case 'held':
             return outcome.isYou
               ? refused('heldByOtherTab')
@@ -164,19 +164,20 @@ export function createVersionActions({
         }
       }),
     duplicate: () =>
-      attempt<Readonly<{ lineageId: string }>>(
-        'duplicateProtocol',
-        async () => {
-          if (!(await settled())) return refused('notSaved');
-          const outcome = await duplicateProtocol(lineageId);
-          if (outcome.status === 'created') {
-            return { data: { lineageId: outcome.lineageId }, error: null };
-          }
-          return refused(
-            outcome.status === 'needsUpgrade' ? 'needsUpgrade' : 'missing',
-          );
-        },
-      ),
+      attempt<NewCopy>('duplicateProtocol', async () => {
+        if (!(await settled())) return refused('notSaved');
+        const outcome = await duplicateProtocol(lineageId);
+        if (outcome.status === 'created') {
+          const { lineageId: copyId, namesLost } = outcome;
+          return {
+            data: { lineageId: copyId, ...(namesLost && { namesLost }) },
+            error: null,
+          };
+        }
+        return refused(
+          outcome.status === 'needsUpgrade' ? 'needsUpgrade' : 'missing',
+        );
+      }),
     discard: () =>
       attempt<'discarded' | 'deleted'>('discardDraft', async () => {
         if (!(await settled())) return refused('notSaved');

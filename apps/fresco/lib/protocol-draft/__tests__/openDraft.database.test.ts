@@ -13,7 +13,7 @@ import {
   validateProtocol,
 } from '@codaco/protocol-validation';
 import { prisma, type TransactionClient } from '~/lib/db';
-import type { Prisma } from '~/lib/db/generated/client';
+import { Prisma } from '~/lib/db/generated/client';
 import { deleteLineages } from '~/lib/protocol/deleteLineages';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { AssetStorageError } from '~/lib/storage/errors';
@@ -343,6 +343,35 @@ describe('opening a draft', () => {
     expect(await opened).toEqual([{ status: 'open' }, { status: 'open' }]);
     // A second creation would have increased it.
     expect(await draftOf(id)).toMatchObject({ sequence: 0n });
+  });
+});
+
+describe('a version without the names of its resources', () => {
+  const storeNameless = (data: VersionData = {}) =>
+    storeLegacyVersion({ assetManifest: Prisma.DbNull, ...data });
+
+  it('says before and after the migration that they are lost, but not for a draft that exists', async () => {
+    const { id } = await storeNameless();
+    const request = { lineageId: id, authoringLocale: 'es' };
+
+    expect(await openDraft(id)).toMatchObject({
+      status: 'needsMigration',
+      namesLost: true,
+    });
+    const opened = { status: 'open', namesLost: true };
+    expect(await confirmMigration(request)).toEqual(opened);
+    expect(await openDraft(id)).toEqual({ status: 'open' });
+  });
+
+  it('gets no draft while storage cannot give its original file', async () => {
+    const { id } = await storeNameless({ originalFileKey: 'original' });
+    const request = { lineageId: id, authoringLocale: 'es' };
+
+    await expect(openDraft(id)).rejects.toThrow('could not be read now');
+    await expect(confirmMigration(request)).rejects.toThrow(
+      'could not be read now',
+    );
+    expect(await prisma.protocolDraft.count()).toBe(0);
   });
 });
 

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   checkDataFile,
@@ -19,6 +20,7 @@ import type { MigrationRefusal } from '~/lib/protocol-draft/migrateForEditing';
 import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
 
 import { useDownloadFile } from '../useDownloadFile';
+import { lostNamesMessages } from '../useLostNamesNotice';
 import ConfirmUpgradeDialog, { type Upgrade } from './ConfirmUpgradeDialog';
 import UnchangedVersion, { type UpgradedVersion } from './UnchangedVersion';
 import UpgradeProgress, {
@@ -92,7 +94,7 @@ export default function UpgradeDialog(props: UpgradeDialogProps) {
 
 type Step = Readonly<
   | { kind: 'checking'; files: readonly CheckedFile[]; hasStopped: boolean }
-  | { kind: 'confirm'; upgrade: Upgrade }
+  | { kind: 'confirm'; upgrade: Upgrade; namesLost: boolean }
   | { kind: 'refused'; refusal: MigrationRefusal }
 >;
 
@@ -141,8 +143,12 @@ function UpgradeSteps({
       else if (outcome.status === 'refused') {
         show({ kind: 'refused', refusal: outcome.refusal });
       } else {
-        const { preview } = outcome;
-        show({ kind: 'confirm', upgrade: { notes: upgradeNotes(), preview } });
+        const { preview, namesLost = false } = outcome;
+        show({
+          kind: 'confirm',
+          upgrade: { notes: upgradeNotes(), preview },
+          namesLost,
+        });
       }
     };
     const check = async (files: readonly DataFile[]) => {
@@ -254,6 +260,16 @@ function UpgradeSteps({
                 message={fromVersion.isLive ? messages.live : messages.earlier}
                 version={fromVersion}
               />
+              {step.namesLost && (
+                <Alert variant="warning">
+                  <AlertTitle>
+                    {intl.formatMessage(lostNamesMessages.title)}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {intl.formatMessage(lostNamesMessages.description)}
+                  </AlertDescription>
+                </Alert>
+              )}
             </>
           }
           upgrade={step.upgrade}

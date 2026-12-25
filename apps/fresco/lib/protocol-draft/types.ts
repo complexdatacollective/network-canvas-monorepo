@@ -86,3 +86,9 @@ export const HistoryResultSchema = z.object({
 });
 
 export type HistoryResult = z.infer<typeof HistoryResultSchema>;
+
+/** Told only when a draft is made, so that a person hears it once. */
+export type LostNames = Readonly<{
+  /** The resources have the names of their stored files. */
+  namesLost?: true;
+}>;

@@ -8,7 +8,7 @@ import {
   previewUpgrade,
 } from '~/actions/upgradeProtocol';
 import { prisma } from '~/lib/db';
-import type { Prisma } from '~/lib/db/generated/client';
+import { Prisma } from '~/lib/db/generated/client';
 import { readDraft } from '~/lib/protocol-draft/draftStore';
 import { AssetStorageError } from '~/lib/storage/errors';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
@@ -233,6 +233,21 @@ describe('the data files of a version', () => {
 });
 
 describe('an upgrade', () => {
+  it('can be tried again when the original file could not be read', async () => {
+    const version = await storeStudy({
+      assetManifest: Prisma.DbNull,
+      originalFileKey: 'original',
+    });
+    readFromStorage.mockRejectedValue(new Error('No connection'));
+    // The dialog offers another attempt when a request fails.
+    await expect(listDataFiles(version)).rejects.toThrow('read now');
+    await expect(previewUpgrade(version)).rejects.toThrow('read now');
+    await expect(
+      createUpgradedDraft({ ...version, authoringLocale: 'es' }),
+    ).rejects.toThrow('read now');
+    expect(await prisma.protocolDraft.count()).toBe(0);
+  });
+
   it('names the stages, the option values and the data files that it changes, and writes nothing before it is confirmed', async () => {
     const version = await storeStudy();
     readFromStorage.mockResolvedValue(

@@ -13,7 +13,7 @@ import {
   storeCopy,
   writesToReplace,
 } from '~/lib/protocol-draft/openDraft';
-import type { Person } from '~/lib/protocol-draft/types';
+import type { LostNames, Person } from '~/lib/protocol-draft/types';
 import { lineageWhere } from '~/lib/protocol/lineage';
 import { readVersionDocument } from '~/lib/protocol/versionDocument';
 
@@ -27,7 +27,7 @@ type EditFromVersion = Readonly<{
 }>;
 
 type Edited =
-  | { status: 'open'; savedCopy: string | null }
+  | ({ status: 'open'; savedCopy: string | null } & LostNames)
   | { status: 'hasChanges' }
   | { status: 'held'; lease: LeaseState }
   | { status: 'unavailable' };
@@ -44,7 +44,12 @@ async function readSource(lineageId: string, versionId: string) {
   const read = await readVersionDocument(versionId);
   if (read.status !== 'ok' || read.document.schemaVersion !== 9) return null;
   const document: CurrentProtocol = read.document;
-  return { document, assets: read.assets.map(({ key }) => key) };
+  const lostNames: LostNames = read.namesLost ? { namesLost: true } : {};
+  return {
+    document,
+    assets: read.assets.map(({ key }) => key),
+    lostNames,
+  };
 }
 
 /**
@@ -63,7 +68,7 @@ export async function editFromVersion({
 }: EditFromVersion): Promise<Edited> {
   const source = await readSource(lineageId, versionId);
   if (source === null) return { status: 'unavailable' };
-  const { document, assets } = source;
+  const { document, assets, lostNames } = source;
 
   if (savedCopyName === null) {
     // Before the lease is taken, so that nobody edits while the person decides.
@@ -83,7 +88,11 @@ export async function editFromVersion({
     async (tx, draft): Promise<Edited> => {
       const isChanged = hasChanges(draft);
       if (!isChanged && draft.baseVersionId === versionId) {
-        return { status: 'open', savedCopy: null };
+        return {
+          status: 'open',
+          savedCopy: null,
+          ...(opened.namesLost && lostNames),
+        };
       }
       if (isChanged && savedCopyName === null) return { status: 'hasChanges' };
       let savedCopy: string | null = null;
@@ -101,12 +110,12 @@ export async function editFromVersion({
         UPDATE "ProtocolDraft"
         SET "cleanSequence" = sequence, "baseVersionId" = ${versionId}
         WHERE "lineageId" = ${lineageId}`;
-      return { status: 'open', savedCopy };
+      return { status: 'open', savedCopy, ...lostNames };
     },
   );
   switch (outcome.status) {
     case 'repeated':
-      return { status: 'open', savedCopy: null };
+      return { status: 'open', savedCopy: null, ...lostNames };
     case 'leaseLost':
       return { status: 'held', lease: outcome.lease };
     case 'noDraft':

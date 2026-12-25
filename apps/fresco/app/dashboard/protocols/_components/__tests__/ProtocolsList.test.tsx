@@ -200,6 +200,40 @@ describe('the actions of a protocol', () => {
     expect(startDraft).toHaveBeenCalledExactlyOnceWith('care');
   });
 
+  it('says that names are lost before it opens a new draft', async () => {
+    startDraft.mockResolvedValue({ status: 'open', namesLost: true });
+    show([care]);
+    fireEvent.click(
+      rowOf(care).getByRole('button', { name: 'Edit Care & Support Networks' }),
+    );
+    const notice = await screen.findByRole('dialog', {
+      name: 'The names of the resources could not be recovered',
+    });
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(within(notice).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(push).toHaveBeenCalledOnce());
+  });
+
+  it('says that names are lost after it duplicated a protocol', async () => {
+    duplicateProtocol.mockResolvedValue({
+      status: 'created',
+      lineageId: 'copy',
+      name: 'Copy',
+      namesLost: true,
+    });
+    show([care]);
+    const menu = await openMenuOf(care);
+    fireEvent.click(
+      menu.getByRole('menuitem', { name: 'Duplicate as a new protocol' }),
+    );
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'The names of the resources could not be recovered',
+      }),
+    ).toBeVisible();
+    expect(screen.getByText('“Copy” is a new protocol.')).toBeInTheDocument();
+  });
+
   it('asks before it opens a draft while something on the page is unsaved', async () => {
     startDraft.mockResolvedValue({ status: 'open' });
     render(
