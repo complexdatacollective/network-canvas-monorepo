@@ -13,7 +13,7 @@ import {
   type ReactNode,
   useMemo,
 } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
@@ -379,6 +379,31 @@ describe('the bar on a narrow screen', () => {
     expect(bar().getByRole('alert')).toHaveTextContent('Not saved');
     fireEvent.click(bar().getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('has the button that opens the issues, while there are any', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), { matches: false, media: query }),
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const clean = cleanProtocol();
+    const { client } = await open({
+      client: createFakeClient({
+        protocol: cleanProtocol({ assetManifest: unusedImage }),
+      }),
+    });
+    fireEvent.click(bar().getByRole('button', { name: '1 issue' }));
+    expect(
+      await screen.findByRole('dialog', { name: '1 issue' }),
+    ).toBeInTheDocument();
+    act(() => client.setProtocol(clean));
+    await waitFor(() =>
+      expect(
+        bar().queryByRole('button', { name: /issue/ }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('shows and announces that another person took over', async () => {

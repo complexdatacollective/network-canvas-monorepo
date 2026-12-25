@@ -149,7 +149,9 @@ describe('the dialog that publishes the draft', () => {
     const suggestions = group('You can publish without fixing this');
     expect(problems.getAllByRole('listitem')).toHaveLength(1);
     expect(problems.getByText('A stage has no prompt.')).toBeVisible();
-    expect(suggestions.getAllByRole('listitem')).toHaveLength(1);
+    expect(
+      suggestions.queryByText('A stage has no prompt.'),
+    ).not.toBeInTheDocument();
     expect(suggestions.getByText('An attribute is not used.')).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Publish version 4' }),
@@ -183,6 +185,30 @@ describe('the dialog that publishes the draft', () => {
         name: 'You can publish without fixing this',
       }),
     ).toBeVisible();
+  });
+
+  it('gives the advice that the menu counts', async () => {
+    const protocol = {
+      ...fixtureProtocol(),
+      assetManifest: {
+        logo: {
+          id: 'logo',
+          name: 'Logo',
+          type: 'image' as const,
+          source: 'logo.png',
+        },
+      },
+    };
+    renderInWorkspace(<Host />, {
+      client: createFakeClient({ protocol, review: ready }),
+    });
+    await publishButton();
+    const suggestions = screen
+      .getByRole('heading', { name: 'You can publish without fixing this' })
+      .closest('section');
+    expect(suggestions).toHaveTextContent(
+      '1 resource is not used by any stage.',
+    );
   });
 
   it('publishes once when Publish is pressed twice', async () => {

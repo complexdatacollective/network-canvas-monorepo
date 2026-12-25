@@ -34,6 +34,7 @@ import type {
   PublishReview,
 } from '~/lib/protocol-editing/viewModels';
 
+import { useIssues } from '../_issues/useIssues';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ChangeList from './ChangeList';
 import PublishRefused, { IssueGroup } from './PublishRefused';
@@ -507,6 +508,10 @@ export default function PublishDialog({
   // A publication was sent, and it is not known whether the version exists. The
   // dialog keeps the request until it is, because only a repeat can tell.
   const isUnanswered = useRef(false);
+  // The check on the server finds only what prevents a publication.
+  const advice = useIssues().issues.filter(
+    ({ severity }) => severity === 'advice',
+  );
   const isEditing = lease.status === 'editing';
   const isLost =
     notice?.kind === 'notEditing' ||
@@ -611,6 +616,10 @@ export default function PublishDialog({
   const view = isLost ? 'notEditing' : viewOf(state);
   const version =
     state.status === 'reviewed' ? state.review.nextVersion : undefined;
+  const review = state.status === 'reviewed' && {
+    ...state.review,
+    issues: [...state.review.issues, ...advice],
+  };
   const isWide = view === 'loading' || view === 'ready';
 
   return (
@@ -684,7 +693,7 @@ export default function PublishDialog({
       {view === 'failed' && state.status === 'failed' && (
         <Paragraph>{state.error}</Paragraph>
       )}
-      {!isLost && state.status === 'reviewed' && view !== 'unchanged' && (
+      {!isLost && review && view !== 'unchanged' && (
         <>
           {notice?.kind === 'changed' && (
             <Alert variant="warning">
@@ -697,11 +706,11 @@ export default function PublishDialog({
             </Alert>
           )}
           {view === 'refused' && (
-            <PublishRefused review={state.review} onOpen={openPlace} />
+            <PublishRefused review={review} onOpen={openPlace} />
           )}
           {view === 'ready' && (
             <Review
-              review={state.review}
+              review={review}
               note={note}
               onNoteChange={setNote}
               onOpen={openPlace}
