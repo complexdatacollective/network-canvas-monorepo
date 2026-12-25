@@ -6,7 +6,6 @@ import {
 } from '@codaco/app-i18n/messages';
 import {
   FUNCTION_DEFINITIONS,
-  FUNCTION_KINDS,
   type FunctionDefinition,
   type FunctionKind,
   type FunctionParameterDefinition,
@@ -84,11 +83,6 @@ export const CONTEXT_FREE_FUNCTIONS: readonly FunctionKind[] = [
   'yearsSince',
   'today',
 ];
-
-const functionKinds: ReadonlySet<unknown> = new Set(FUNCTION_KINDS);
-
-export const isFunctionKind = (value: unknown): value is FunctionKind =>
-  functionKinds.has(value);
 
 const functionDescriptionMessages = defineMessages({
   nodeNumber: {

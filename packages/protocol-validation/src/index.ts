@@ -475,6 +475,7 @@ export {
   FunctionsSchema,
   type FunctionUse,
   FunctionUseSchema,
+  isFunctionKind,
   valueReadsFunction,
   valueTypeFits,
 } from './schemas/9/functions.ts';

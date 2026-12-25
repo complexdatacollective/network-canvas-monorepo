@@ -10,6 +10,7 @@ import {
   type FunctionKind,
   type FunctionValueType,
   isAttributeDynamicValueRole,
+  isFunctionKind,
   isLabelledDynamicValueRole,
   RULE_SITES,
   type RuleSite,
@@ -50,7 +51,6 @@ import {
   functionParameters,
   functionReading,
   functionResult,
-  isFunctionKind,
 } from './functionCatalog.ts';
 import { entityRank } from './useEditorEnvironment.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';

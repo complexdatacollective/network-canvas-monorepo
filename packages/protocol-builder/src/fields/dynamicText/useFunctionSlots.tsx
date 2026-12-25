@@ -20,7 +20,6 @@ import type { FunctionParameterSource } from './editorEnvironment.ts';
 import {
   type FunctionValueNames,
   functionParameters,
-  functionUseText,
 } from './functionCatalog.ts';
 import { FunctionParameterMenu } from './FunctionParameterMenu.tsx';
 import {
@@ -181,9 +180,7 @@ export function useFunctionSlots({
     ...(note !== undefined && { note }),
   };
   const textOf = ({ rootId, data }: FunctionPill) =>
-    pillText(rootId, data, names, ofEntity, (use, useNames) =>
-      functionUseText(intl, use, useNames),
-    );
+    pillText(intl, rootId, data, names, ofEntity);
 
   const slots: RichTextInlineValueSlots = {
     frame: (name, data) => {

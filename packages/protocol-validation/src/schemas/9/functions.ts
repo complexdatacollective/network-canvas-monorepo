@@ -48,6 +48,11 @@ export const FUNCTION_KINDS = [
 
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
 
+const functionKinds: ReadonlySet<unknown> = new Set(FUNCTION_KINDS);
+
+export const isFunctionKind = (value: unknown): value is FunctionKind =>
+  functionKinds.has(value);
+
 /**
  * Which node or edge on screen a function that is about one is read on: the
  * node a form or a node type's definition is about (`node`), the two nodes of

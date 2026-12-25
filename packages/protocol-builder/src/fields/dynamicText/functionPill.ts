@@ -25,7 +25,7 @@ import {
   type Functions,
   type FunctionUse,
   FunctionUseSchema,
-  functionInputs,
+  isFunctionKind,
   parseDynamicValueName,
   valueReadsFunction,
 } from '@codaco/protocol-validation';
@@ -38,8 +38,8 @@ import {
   functionParameterMessages,
   functionPieces,
   functionReading,
+  functionUseText,
   functionUseWords,
-  isFunctionKind,
   parameterValueText,
 } from './functionCatalog.ts';
 
@@ -436,20 +436,17 @@ export const pillDataFor = (
   functions: Readonly<Record<string, FunctionUse>>,
 ): FunctionPillData | undefined => {
   if (!Object.hasOwn(functions, rootId)) return undefined;
-  const uses: Record<string, FunctionUseDraft> = {};
-  const pending = [rootId];
-  while (pending.length > 0) {
-    const id = pending.shift();
-    if (id === undefined || Object.hasOwn(uses, id)) continue;
-    const use = readOwnProperty(functions, id);
-    if (use === undefined) continue;
-    uses[id] = draftOfUse(use);
-    for (const { name } of functionInputs(use)) {
-      const nested = functionIdOf(name);
-      if (nested !== undefined) pending.push(nested);
-    }
-  }
-  return { uses };
+  const uses = Object.fromEntries(
+    Object.entries(functions).map(([id, use]) => [id, draftOfUse(use)]),
+  );
+  return {
+    uses: Object.fromEntries(
+      reachedUses(rootId, { uses }).flatMap((id) => {
+        const use = uses[id];
+        return use === undefined ? [] : [[id, use]];
+      }),
+    ),
+  };
 };
 
 /**
@@ -1423,12 +1420,15 @@ export type PillDrawing = Readonly<{
 
 const PREFIX_MARK = '';
 
-/** The words of a function's pill and the places of its slots. */
-const partsOfUse = (
+/**
+ * The words of the pill of the use `useId` and the places of its slots
+ * (`RichTextInlineValueSlots.parts`).
+ */
+export const pillParts = (
   useId: string,
   data: FunctionPillData,
   drawing: PillDrawing,
-): InlineValuePart[] => {
+): readonly InlineValuePart[] => {
   const use = data.uses[useId];
   if (use === undefined) return [];
   // One place for each value, those of a list one by one, as
@@ -1456,13 +1456,6 @@ const partsOfUse = (
     .split(PREFIX_MARK);
   return [before, ...parts, after].filter((part) => part !== '');
 };
-
-/** The parts of the pill `rootId` (`RichTextInlineValueSlots.parts`). */
-export const pillParts = (
-  rootId: string,
-  data: FunctionPillData,
-  drawing: PillDrawing,
-): readonly InlineValuePart[] => partsOfUse(rootId, data, drawing);
 
 /**
  * Plain English: a parameter and its function ("Divide by, Divide"), with the
@@ -1557,7 +1550,7 @@ export const pillSlots = (
             entry: {
               kind: 'nested',
               frame: drawing.nestedFrame(),
-              parts: partsOfUse(shape.id, data, drawing),
+              parts: pillParts(shape.id, data, drawing),
             },
           });
           if (nested !== undefined) {
@@ -1608,18 +1601,18 @@ export const pillSlots = (
  * (`functionUseText`): a nested function by its own words.
  */
 export const pillText = (
+  intl: IntlShape,
   rootId: string,
   data: FunctionPillData,
   names: FunctionValueNames,
   ofEntity: (role: DynamicValueRole, text: string) => string,
-  textOf: (use: FunctionUseDraft, names: FunctionValueNames) => string,
 ): string => {
   const seen = new Set<string>();
   const wordsOf = (id: string): string => {
     const use = data.uses[id];
     if (use === undefined || seen.has(id)) return '';
     seen.add(id);
-    const text = textOf(use, {
+    const text = functionUseText(intl, use, {
       ...names,
       valueName: (name) => {
         const nested = functionIdOf(name);

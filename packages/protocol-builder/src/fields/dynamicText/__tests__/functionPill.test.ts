@@ -8,7 +8,6 @@ import {
 
 import { enIntl, esIntl } from '../../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
-import { functionUseText } from '../functionCatalog.ts';
 import {
   chosenInSlot,
   chosenValue,
@@ -209,15 +208,9 @@ describe('the values of a function that takes several', () => {
     expect(pillUses(id, data)).toEqual({
       [id]: { function: 'add', values: [{ number: 1.25 }, { number: -3 }] },
     });
-    expect(
-      pillText(
-        id,
-        data,
-        names,
-        (_role, text) => text,
-        (use, given) => functionUseText(enIntl, use, given),
-      ),
-    ).toBe('Add (1.25, -3)');
+    expect(pillText(enIntl, id, data, names, (_role, text) => text)).toBe(
+      'Add (1.25, -3)',
+    );
   });
 
   it('keep a number that is still being typed, which cannot be stored yet', () => {
@@ -417,11 +410,9 @@ describe('the words of a function’s pill', () => {
         },
       },
     };
-    expect(
-      pillText(FIND, data, names, drawing.ofEntity, (use, useNames) =>
-        functionUseText(enIntl, use, useNames),
-      ),
-    ).toBe('Find attribute (First letters (Name, 2))');
+    expect(pillText(enIntl, FIND, data, names, drawing.ofEntity)).toBe(
+      'Find attribute (First letters (Name, 2))',
+    );
   });
 });
 

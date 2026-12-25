@@ -13,7 +13,7 @@ import {
 } from '../schemas/9/dynamic-values.ts';
 import {
   FUNCTION_DEFINITIONS,
-  FUNCTION_KINDS,
+  isFunctionKind,
 } from '../schemas/9/functions.ts';
 import {
   createProtocolObjectId,
@@ -244,11 +244,9 @@ export const freshenProtocolFragmentIds = <T>(
     }
     const functions = valueAt(stage, ['functions']);
     for (const use of isRecord(functions) ? Object.values(functions) : []) {
-      if (!isRecord(use) || typeof use.function !== 'string') continue;
-      const kind = FUNCTION_KINDS.find((each) => each === use.function);
-      if (kind === undefined) continue;
+      if (!isRecord(use) || !isFunctionKind(use.function)) continue;
       // Every value of a parameter stored as `{ value }` may name another use.
-      for (const { key } of FUNCTION_DEFINITIONS[kind].parameters) {
+      for (const { key } of FUNCTION_DEFINITIONS[use.function].parameters) {
         const stored = use[key];
         const values: unknown[] = Array.isArray(stored) ? stored : [stored];
         for (const parameter of values) {
