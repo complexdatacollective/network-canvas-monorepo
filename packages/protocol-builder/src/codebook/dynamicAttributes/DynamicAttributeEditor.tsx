@@ -390,6 +390,10 @@ function NameField({
   );
 }
 
+/** What the field `name` starts with, or undefined where nothing is stored. */
+const initialOf = (opened: AttributeForm, name: FormField) =>
+  opened[name] === undefined ? undefined : recordOf(opened[name]);
+
 type DefinitionProps = Readonly<{
   edited: EditedAttribute;
   opened: AttributeForm;
@@ -455,8 +459,6 @@ function Definition({ edited, opened, definitions, usedBy }: DefinitionProps) {
       },
     ]),
   });
-  const initial = (name: FormField) =>
-    opened[name] === undefined ? undefined : recordOf(opened[name]);
 
   return (
     <>
@@ -482,7 +484,7 @@ function Definition({ edited, opened, definitions, usedBy }: DefinitionProps) {
           label={intl.formatMessage(messages.trueWhen)}
           hint={intl.formatMessage(messages.trueWhenHint)}
           component={BooleanRulesField}
-          initialValue={initial('rules')}
+          initialValue={initialOf(opened, 'rules')}
           edited={edited}
           {...validationOf('rules')}
         />
@@ -495,7 +497,7 @@ function Definition({ edited, opened, definitions, usedBy }: DefinitionProps) {
             label={intl.formatMessage(messages.valueLabel)}
             hint={intl.formatMessage(messages.casesHint)}
             component={OptionCasesField}
-            initialValue={initial('optionCases')}
+            initialValue={initialOf(opened, 'optionCases')}
             options={isOptionList(form.options) ? form.options : NO_OPTIONS}
             edited={edited}
             {...validationOf('optionCases')}
@@ -593,8 +595,6 @@ function ValueTypeFields({
     value: `${type}Value`,
     cases: `${type}Cases`,
   } as const;
-  const initial = (name: FormField) =>
-    opened[name] === undefined ? undefined : recordOf(opened[name]);
 
   const beforeChange = (byRules: boolean, change: () => void) => {
     if (byRules) {
@@ -660,7 +660,7 @@ function ValueTypeFields({
           label={intl.formatMessage(messages.valueLabel)}
           hint={intl.formatMessage(messages.casesHint)}
           component={CasesField}
-          initialValue={initial(names.cases)}
+          initialValue={initialOf(opened, names.cases)}
           valueType={type}
           edited={edited}
           {...validationOf(names.cases)}
@@ -672,7 +672,7 @@ function ValueTypeFields({
           label={intl.formatMessage(messages.valueLabel)}
           hint={intl.formatMessage(messages.valueHint, { type })}
           component={ValueField}
-          initialValue={initial(names.value)}
+          initialValue={initialOf(opened, names.value)}
           valueType={type}
           edited={edited}
           {...validationOf(names.value)}
