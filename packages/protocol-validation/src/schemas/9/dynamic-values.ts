@@ -1233,7 +1233,7 @@ export const variablesIn = (
  * The dynamic attributes of a codebook owner, read leniently: each with a name
  * and a type, with its description and its options where it has them.
  */
-export const namedDefinitionsIn = (
+export const dynamicAttributesIn = (
   definition: unknown,
 ): DynamicValueDynamicAttributes => {
   const dynamicAttributes = entryOf(definition, 'dynamicAttributes');
@@ -1276,7 +1276,7 @@ export const interviewDynamicAttributesOf = (
   const interview = entryOf(codebook, 'interview');
   return interview === undefined
     ? {}
-    : { interviewDynamicAttributes: namedDefinitionsIn(interview) };
+    : { interviewDynamicAttributes: dynamicAttributesIn(interview) };
 };
 
 /**
@@ -1349,7 +1349,7 @@ export const labelValueContext = ({
       { ...variable, encrypted: false },
     ]),
   );
-  const dynamicAttributes = namedDefinitionsIn(definition);
+  const dynamicAttributes = dynamicAttributesIn(definition);
   const functions = functionsContextOf(entryOf(definition, 'functions'));
   return {
     roles: new Set<DynamicValueRole>(['node']),

@@ -280,7 +280,7 @@ describe('conditional sections in the document of a form', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
@@ -303,7 +303,7 @@ describe('conditional sections in the document of a form', () => {
       ),
     ).toContainEqual({
       path: `${CONTENT}.en`,
-      message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
     });
   });
 
@@ -342,7 +342,7 @@ ${ifNamed(field(AGE_FIELD), `Then:\n\n${ifAnswered('Thanks.')}`)}`,
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOtherVersionField,
       },
     ]);
   });
@@ -413,7 +413,7 @@ describe('conditional sections that read a field through a function', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
@@ -461,7 +461,7 @@ describe('conditional sections that read a field through a function', () => {
       return problemsOf(protocol).map(({ message }) => message);
     };
     expect(problemsReading(NAME_FIELD, AGE_FIELD)).toEqual([
-      FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
     ]);
     expect(problemsReading(AGE_FIELD, NAME_FIELD)).toEqual([]);
   });
@@ -492,7 +492,7 @@ describe('conditional sections that read a field through a function', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
@@ -525,7 +525,7 @@ describe('conditional sections that read a field through a function', () => {
       ),
     ).toContainEqual({
       path: `${CONTENT}.en`,
-      message: FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField,
+      message: FORM_DOCUMENT_PROBLEMS.sectionReadsOtherVersionField,
     });
   });
 
@@ -543,7 +543,7 @@ describe('conditional sections that read a field through a function', () => {
       ),
     ).toContainEqual({
       path: `${CONTENT}.en`,
-      message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
     });
   });
 
@@ -581,7 +581,7 @@ describe('conditional sections that read a field through a function', () => {
     ).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
   });
@@ -621,7 +621,7 @@ describe('conditional sections that read a field through a function', () => {
     expect(withSearch({ value: 'protocolName' })).toEqual([
       {
         path: `${CONTENT}.en`,
-        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+        message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
       },
     ]);
     expect(withSearch({ text: 'nothing like it' })).toEqual([]);

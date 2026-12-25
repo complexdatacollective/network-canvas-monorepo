@@ -30,9 +30,9 @@ export const FORM_DOCUMENT_PROBLEMS = {
   unknownField: 'This form refers to a field that it does not have.',
   repeatedField: 'A field appears more than once in this form.',
   unplacedField: 'This field is not in the form in any language.',
-  logicReadsOwnField:
+  sectionReadsOwnField:
     'A conditional section cannot depend on a field inside it, because the field is shown only when the conditional section shows it.',
-  logicReadsOtherVersionField:
+  sectionReadsOtherVersionField:
     'A conditional section cannot depend on a field in another case of a conditional section that contains it, because that field is not shown when this conditional section is shown.',
 } as const;
 
@@ -200,7 +200,7 @@ export const findFormDocumentProblems = (
         if (conditionalSectionsIn(reading.nodes).some(readsAnyOf)) {
           problems.push({
             path,
-            message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+            message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
           });
         }
         if (
@@ -208,7 +208,7 @@ export const findFormDocumentProblems = (
         ) {
           problems.push({
             path,
-            message: FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField,
+            message: FORM_DOCUMENT_PROBLEMS.sectionReadsOtherVersionField,
           });
         }
       }

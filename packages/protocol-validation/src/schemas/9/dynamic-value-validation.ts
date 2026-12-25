@@ -34,7 +34,7 @@ import {
   interviewDynamicAttributesOf,
   labelValueContext,
   parseDynamicValueName,
-  namedDefinitionsIn,
+  dynamicAttributesIn,
   variablesIn,
 } from './dynamic-values.ts';
 import type { Functions } from './functions.ts';
@@ -116,8 +116,8 @@ const variablesOf = (
 const dynamicAttributesOf = (
   codebook: unknown,
   subject: ResolvedSubject | undefined,
-): ReturnType<typeof namedDefinitionsIn> | undefined =>
-  subject && namedDefinitionsIn(definitionOf(codebook, subject));
+): ReturnType<typeof dynamicAttributesIn> | undefined =>
+  subject && dynamicAttributesIn(definitionOf(codebook, subject));
 
 /**
  * The codebook entity that a role's value is read on, on a stage whose

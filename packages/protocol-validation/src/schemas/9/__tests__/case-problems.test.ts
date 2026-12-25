@@ -16,7 +16,7 @@ describe('the problems with conditional text and conditional sections', () => {
     expect(CONTENT_DOCUMENT_PROBLEMS.inlineChoice).toContain(
       'chooses its case by rules',
     );
-    expect(FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField).toContain(
+    expect(FORM_DOCUMENT_PROBLEMS.sectionReadsOtherVersionField).toContain(
       'in another case of a conditional section',
     );
   });
