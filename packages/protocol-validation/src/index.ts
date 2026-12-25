@@ -456,8 +456,6 @@ export {
   encryptedAnswerReadBy,
   type TextRead,
   type TextReadPlace,
-  type TextReadsCodebook,
-  type TextReadsDefinition,
   type TextReadStart,
   textReads,
 } from './schemas/9/text-reads.ts';

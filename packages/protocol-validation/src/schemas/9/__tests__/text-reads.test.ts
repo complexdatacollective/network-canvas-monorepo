@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
+import type { ValuesCodebook } from '../codebook/values-codebook.ts';
 import {
   DEFAULT_NODE_LABEL,
   withDefaultNodeLabel,
@@ -11,7 +12,6 @@ import type { Functions } from '../functions.ts';
 import {
   attributesReadBy,
   codebookDynamicAttributeStarts,
-  type TextReadsCodebook,
   textReads,
 } from '../text-reads.ts';
 
@@ -40,8 +40,8 @@ const conditionName = (conditionId: string) =>
   dynamicValueNameFor({ kind: 'condition', conditionId });
 
 const codebookWith = (
-  person: NonNullable<TextReadsCodebook['node']>[string],
-): TextReadsCodebook => ({ node: { [PERSON]: person } });
+  person: NonNullable<ValuesCodebook['node']>[string],
+): ValuesCodebook => ({ node: { [PERSON]: person } });
 
 const STAGE = { kind: 'stage' } as const;
 const PERSON_TEXT = { kind: 'codebook', entity: 'node', type: PERSON } as const;
@@ -253,7 +253,7 @@ describe('textReads', () => {
       kind: 'interviewDynamicAttribute',
       id: ORDER,
     });
-    const codebook: TextReadsCodebook = {
+    const codebook: ValuesCodebook = {
       node: {
         [PERSON]: {
           dynamicAttributes: {
@@ -312,7 +312,7 @@ describe('attributesReadBy', () => {
     role: 'ego',
     variableId: EGO_TEXT,
   });
-  const codebook: TextReadsCodebook = {
+  const codebook: ValuesCodebook = {
     node: {
       [PERSON]: {
         variables: {
@@ -441,7 +441,7 @@ describe('attributesReadBy', () => {
 
 describe('codebookDynamicAttributeStarts', () => {
   it('starts at every dynamic attribute of every owner, where its value is defined', () => {
-    const codebook: TextReadsCodebook = {
+    const codebook: ValuesCodebook = {
       ego: {
         dynamicAttributes: {
           [PRONOUN]: textAttribute('Pronoun', nickname),

@@ -28,12 +28,6 @@ import {
 } from './functions.ts';
 import { ruleTargetOf } from './rule-attributes.ts';
 
-/** What of a codebook owner its text and definitions are read from. */
-export type TextReadsDefinition = ValuesOwner;
-
-/** The codebook whose definitions a walk of what text reads enters. */
-export type TextReadsCodebook = ValuesCodebook;
-
 /**
  * Where text that names values is written, which decides what its names
  * name:
@@ -458,7 +452,7 @@ const walk = (
  */
 export const textReads = (
   starts: readonly TextReadStart[],
-  codebook: TextReadsCodebook | undefined,
+  codebook: ValuesCodebook | undefined,
 ): readonly TextRead[] => {
   const listed = new Set<string>();
   return walk(starts, codebook).reached.flatMap(({ read, place }) => {
@@ -485,7 +479,7 @@ export const textReads = (
  */
 export const attributesReadBy = (
   starts: readonly TextReadStart[],
-  codebook: TextReadsCodebook | undefined,
+  codebook: ValuesCodebook | undefined,
 ): readonly AttributeRead[] => {
   const reads = new Map<string, AttributeRead>();
   for (const read of walk(starts, codebook).attributes) {
@@ -532,7 +526,7 @@ export const encryptedAnswerReadBy = (
  * a node shows its Label wherever it is, read on its own.
  */
 export const codebookDynamicAttributeStarts = (
-  codebook: TextReadsCodebook | undefined,
+  codebook: ValuesCodebook | undefined,
 ): TextReadStart[] =>
   definitionOwnersOf(codebook).flatMap((owner) =>
     Object.keys(
