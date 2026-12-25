@@ -24,6 +24,8 @@ import {
 import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { allowErroneousWriteToLand } from '../helpers/refusal.js';
+import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
+import { chooseAttribute } from '../pageobjects/editor-sections/variables.js';
 import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
@@ -86,7 +88,8 @@ test.describe('the Attribute menu', () => {
     // Typing the trigger opens the menu at the caret. It has one group for
     // each entity that the text can show: the participant's attributes, its
     // dynamic attributes and the functions read on it; the interview's
-    // attributes and the functions that are about no entity. No node is in
+    // attributes, its dynamic attributes and the functions that are about no
+    // entity. No node is in
     // context on an Information stage, so no node type's attribute is listed.
     await page.keyboard.type('{');
     await expect(attributes.menu()).toBeVisible();
@@ -107,6 +110,10 @@ test.describe('the Attribute menu', () => {
       ['Interview ID', 'Protocol name', 'Interview language'],
     );
     await expectNames(
+      attributes.menuGroup('Interview, Dynamic attributes').getByRole('option'),
+      [/^Create dynamic attribute/],
+    );
+    await expectNames(
       attributes.menuGroup('Interview, Functions').getByRole('option'),
       [
         'Number of nodes (node type)',
@@ -119,7 +126,7 @@ test.describe('the Attribute menu', () => {
         'Today’s date',
       ],
     );
-    await expect(attributes.menuOptions()).toHaveCount(17);
+    await expect(attributes.menuOptions()).toHaveCount(18);
     await expect(
       attributes.menu().getByRole('option', { name: /nickname/ }),
     ).toHaveCount(0);
@@ -510,7 +517,7 @@ test.describe('a function', () => {
 });
 
 test.describe('a dynamic attribute', () => {
-  test('is created from the Attribute menu with inline logic in its value, stored on the participant, and inserted by its name', async ({
+  test('is created with a type and cases from the Attribute menu, inserted by its name, and changed from its pill', async ({
     architectPage: page,
     seed,
   }) => {
@@ -525,47 +532,68 @@ test.describe('a dynamic attribute', () => {
       .menuGroup('Ego, Dynamic attributes')
       .getByRole('option', { name: /^Create dynamic attribute/ })
       .click();
-    const dialog = page.getByRole('dialog', {
-      name: 'Create a dynamic attribute',
-    });
-    await expect(dialog).toBeVisible();
+    const editor = new DynamicAttributeEditor(page, 'the ego');
+    await editor.describe('Known as', 'Text');
+    await editor.dependOnRules();
+
+    // The first name of those who gave one, and no value otherwise.
+    const rule = await editor.addRule();
+    await rule.getByRole('radio', { name: /^Ego - / }).check({ force: true });
+    await chooseAttribute(
+      rule.locator('[data-field-name="options.attribute"]'),
+      'first_name',
+    );
+    await rule
+      .getByRole('combobox', { name: 'Operator' })
+      .selectOption({ label: 'exists' });
+    await rule.getByRole('button', { name: 'Finish and Close' }).click();
+    await expect(rule).toBeHidden();
+    const [caseValue, otherwise] = await editor.values(2);
+    await editor.choose(caseValue, /^first_name/);
+
+    // Otherwise has to be chosen, even when it is that there is no value.
+    await editor.saveButton().click();
     await expect(
-      dialog.getByText('The new dynamic attribute is added to the ego.'),
+      editor.dialog.getByText('Choose a value.', { exact: true }),
     ).toBeVisible();
-    await dialog.getByRole('textbox', { name: 'Name' }).fill('Mood word');
-
-    // Its value is one line, here only inline logic on the mood.
-    await dialog.getByRole('textbox', { name: 'Value' }).click();
-    await attributes.insertLogic('Value', EACH_ANSWER);
-    const logic = attributes.logicSettings();
-    await logic.getByRole('textbox', { name: 'Show: Happy' }).click();
-    await page.keyboard.type('cheerful');
-    await logic
-      .getByRole('textbox', { name: 'Show: Any other answer' })
-      .click();
-    await page.keyboard.type('steady');
-    await page.keyboard.press('Escape');
-    await expect(logic).toBeHidden();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Create and insert' }).click();
-    await expect(dialog).toBeHidden();
-
-    // The pill shows the dynamic attribute's name.
+    await editor.choose(otherwise, /^No value/);
     await expect(
-      attributes.textbox(PAGE_TEXT).locator('data.variable-pill'),
-    ).toHaveAttribute('value', 'Mood word');
+      editor.dialog.getByText(
+        'The value is first_name if first_name has an answer, and no value otherwise.',
+      ),
+    ).toBeVisible();
+    await editor.save();
+    await attributes.expectPills(PAGE_TEXT, ['Known as']);
 
+    // Its pill opens it again.
+    await attributes.pills(PAGE_TEXT).click();
+    await expect(editor.name()).toHaveValue('Known as');
+    await editor.name().fill('Name to use');
+    await editor.save();
+    await attributes.expectPills(PAGE_TEXT, ['Name to use']);
+
+    // The stage keeps the attribute until it is saved.
+    expect(
+      (await readProtocolJson(page)).codebook.ego?.dynamicAttributes ?? {},
+    ).toEqual({});
     await new StageEditor(page).save();
     const protocol = await readProtocolJson(page, (saved) =>
       JSON.stringify(saved.stages).includes('_dynamic_'),
     );
-    const [created, ...others] = Object.entries(
-      protocol.codebook.ego?.dynamicAttributes ?? {},
-    );
+    const ego = protocol.codebook.ego;
+    const [created, ...others] = Object.entries(ego?.dynamicAttributes ?? {});
     expect(others).toEqual([]);
     if (created === undefined) throw new Error('no dynamic attribute');
     const [id, attribute] = created;
-    expect(attribute.name).toBe('Mood word');
+    const [conditionId, ...conditions] = Object.keys(ego?.conditions ?? {});
+    expect(conditions).toEqual([]);
+    expect(attribute).toEqual({
+      name: 'Name to use',
+      type: 'text',
+      value: {
+        cases: [{ conditionId, when: 'met', value: { value: FIRST_NAME } }],
+      },
+    });
     const name = dynamicValueNameFor({
       kind: 'dynamicAttribute',
       role: 'ego',

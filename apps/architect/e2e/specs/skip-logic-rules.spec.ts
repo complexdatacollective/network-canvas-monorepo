@@ -7,6 +7,7 @@ import {
 } from '../fixtures/piped-text-protocol.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
+import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
 import { selectOrCreateNodeType } from '../pageobjects/editor-sections/entity-types.js';
 import { configureStageFilter } from '../pageobjects/editor-sections/filter.js';
 import { chooseJoin } from '../pageobjects/editor-sections/rule-builder.js';
@@ -272,26 +273,15 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
     .getByRole('region', { name: 'Dynamic attributes' })
     .getByRole('button', { name: 'Create dynamic attribute' })
     .click();
-  const create = page.getByRole('dialog', {
-    name: 'Create a dynamic attribute',
-  });
-  await create.getByRole('textbox', { name: 'Name' }).fill('Address');
-
-  // The value becomes one word, made conditional text.
-  await create.getByRole('textbox', { name: 'Value' }).click();
-  await page.keyboard.type('you');
-  await page.keyboard.press('Shift+Home');
-  const attributes = new TextAttributes(page);
-  await attributes.insertLogic('Value', 'Rules');
-  const logic = attributes.logicSettings();
+  const editor = new DynamicAttributeEditor(page, 'Person nodes');
+  await editor.describe('Is second', 'Boolean');
 
   // Codebook text has no stage, so it never knows whether its node is the
   // participant: only the fields of a Family Pedigree stage’s person form
   // do (covered in protocol-builder's useEditorEnvironment tests). A rule
   // about the node offers only its attributes and its presence, as in the
   // Label.
-  const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
-  await logic.getByRole('button', { name: 'Add a rule' }).click();
+  const rule = await editor.addRule();
   const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
   await expect(nodeTarget).toHaveCount(1);
   await nodeTarget.check({ force: true });
@@ -301,6 +291,41 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   await expect(rule.getByRole('option', { name: /^Participant/ })).toHaveCount(
     0,
   );
+
+  // The Boolean is true when its rule matches, here on a function's result.
+  await rule
+    .getByRole('radio', { name: /^Function - / })
+    .check({ force: true });
+  await rule.getByRole('option', { name: 'Node number' }).click();
+  await rule
+    .getByRole('combobox', { name: 'Operator' })
+    .selectOption({ label: 'is exactly' });
+  await rule.getByRole('spinbutton').fill('2');
+  await rule.getByRole('button', { name: 'Finish and Close' }).click();
+  await expect(rule).toBeHidden();
+  await editor.save();
+  await dialog.getByRole('button', { name: 'Save entity' }).click();
+  await expect(dialog).toBeHidden();
+
+  const saved = await readProtocolJson(
+    page,
+    (protocol) =>
+      protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes !== undefined,
+  );
+  const person = saved.codebook.node?.[PERSON_TYPE];
+  const [attribute, ...others] = Object.values(person?.dynamicAttributes ?? {});
+  expect(others).toEqual([]);
+  if (attribute?.type !== 'boolean') throw new Error('no Boolean attribute');
+  expect(attribute.name).toBe('Is second');
+  const [asked, ...rules] =
+    person?.conditions?.[attribute.conditionId]?.rules ?? [];
+  expect(rules).toEqual([]);
+  if (asked?.type !== 'function') throw new Error('no rule on a function');
+  expect(asked.options).toMatchObject({ operator: 'EXACTLY', value: 2 });
+  expect(person?.functions?.[asked.options.function]).toEqual({
+    function: 'nodeNumber',
+    about: 'node',
+  });
 });
 
 /** A dynamic attribute of the interview, which a rule can compare. */

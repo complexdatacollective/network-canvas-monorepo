@@ -39,6 +39,7 @@ describe('Codebook while another tab owns the protocol', () => {
       screen.getByRole('button', {
         name: 'Edit dynamic attributes of Interview',
       }),
+      screen.getByRole('button', { name: 'Create dynamic attribute' }),
       screen.getByRole('button', { name: 'Edit dynamic attribute Study' }),
       ...screen.getAllByRole('button', { name: /^Edit type / }),
       ...screen.getAllByRole('button', { name: 'Add attribute' }),
