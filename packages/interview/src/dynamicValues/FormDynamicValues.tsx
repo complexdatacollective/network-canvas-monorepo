@@ -12,10 +12,7 @@ import {
   type FormDocumentReading,
   formShownFields,
 } from '@codaco/network-query';
-import type {
-  DynamicValueRole,
-  ResolvedSubject,
-} from '@codaco/protocol-validation';
+import type { ResolvedSubject } from '@codaco/protocol-validation';
 import {
   edgeSourceProperty,
   edgeTargetProperty,
@@ -66,12 +63,6 @@ const nodeWithId = (state: RootState, id: string | undefined) =>
     : state.session.network?.nodes.find(
         (node) => node[entityPrimaryKeyProperty] === id,
       );
-
-const ROLES: Readonly<Record<ResolvedSubject['entity'], DynamicValueRole>> = {
-  ego: 'ego',
-  node: 'node',
-  edge: 'edge',
-};
 
 /**
  * Fills in the answers that the interface works out for the node a form
@@ -243,7 +234,7 @@ export function FormDynamicValues({
     coerce,
   ]);
 
-  const role = formSubject == null ? undefined : ROLES[formSubject.entity];
+  const role = formSubject?.entity;
   // A node or edge the form is adding is not in the network yet, unless the
   // stage draws the node before it is saved.
   const drawn = useDrawnNetwork();
