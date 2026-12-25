@@ -42,6 +42,51 @@ const reading = (value: string, type = 'text') => ({
 
 const at = (...path: (string | number)[]) => path.join('.');
 
+const FIELD = testId('field-name');
+/** The base protocol's Name Generator, whose form's question is `prompt`. */
+const nameGenerator = (
+  prompt: string,
+  extra: Readonly<Record<string, unknown>>,
+) => {
+  const [stage] = createBaseProtocol().stages;
+  return {
+    ...stage,
+    form: {
+      title: localized('Add person'),
+      ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
+    },
+    ...extra,
+  };
+};
+
+/** A condition about the node, with one rule on the function `functionId`. */
+const ruleOn = (functionId: string, operator: string, value?: unknown) => ({
+  about: 'node',
+  rules: [
+    {
+      type: 'function',
+      id: testId('rule'),
+      options: {
+        function: functionId,
+        operator,
+        ...(value === undefined ? {} : { value }),
+      },
+    },
+  ],
+});
+
+/** A Label whose one condition is `condition`. */
+const labelChoosingBy = (
+  condition: unknown,
+  functions: Readonly<Record<string, unknown>>,
+) => ({
+  label: {
+    en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`,
+  },
+  conditions: { [CONDITION]: condition },
+  functions,
+});
+
 describe('the functions of a node type', () => {
   it('accepts the starting label and its functions', () => {
     expect(problemsOf(protocolWithDefinitions())).toEqual([]);
@@ -326,23 +371,6 @@ describe('the functions of an edge type and of the participant', () => {
 });
 
 describe('the functions of a stage', () => {
-  const FIELD = testId('field-name');
-  /** The base protocol's Name Generator, whose form's question is `prompt`. */
-  const nameGenerator = (
-    prompt: string,
-    extra: Readonly<Record<string, unknown>>,
-  ) => {
-    const [stage] = createBaseProtocol().stages;
-    return {
-      ...stage,
-      form: {
-        title: localized('Add person'),
-        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
-      },
-      ...extra,
-    };
-  };
-
   it('accepts a function that its text shows where the node that it is about is on screen', () => {
     expect(
       problemsOf(
@@ -467,31 +495,6 @@ describe('the functions of a stage', () => {
 });
 
 describe('rules that compare a function', () => {
-  const ruleOn = (functionId: string, operator: string, value?: unknown) => ({
-    about: 'node',
-    rules: [
-      {
-        type: 'function',
-        id: testId('rule'),
-        options: {
-          function: functionId,
-          operator,
-          ...(value === undefined ? {} : { value }),
-        },
-      },
-    ],
-  });
-  /** A Label whose one condition is `condition`. */
-  const labelChoosingBy = (
-    condition: unknown,
-    functions: Readonly<Record<string, unknown>>,
-  ) => ({
-    label: {
-      en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`,
-    },
-    conditions: { [CONDITION]: condition },
-    functions,
-  });
   const RULE = at(
     'codebook',
     'node',
@@ -602,30 +605,13 @@ describe('rules that compare a function of an encrypted attribute', () => {
     ...PERSON_VARIABLES,
     secret: { name: 'Secret', type: 'text', encrypted: true },
   };
-  const ruleOn = (operator: string, value?: unknown) => ({
-    about: 'node',
-    rules: [
-      {
-        type: 'function',
-        id: testId('rule'),
-        options: {
-          function: FUNCTION,
-          operator,
-          ...(value === undefined ? {} : { value }),
-        },
-      },
-    ],
-  });
-  const chooser = `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`;
   /** The person type, whose Label chooses by one condition, `condition`. */
   const personChoosingBy = (
     condition: unknown,
     functions: Readonly<Record<string, unknown>>,
   ) => ({
     variables: withSecret,
-    label: { en: chooser },
-    conditions: { [CONDITION]: condition },
-    functions,
+    ...labelChoosingBy(condition, functions),
   });
   const RULE = at(
     'codebook',
@@ -655,7 +641,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
       problemsOf(
         protocolWithDefinitions({
           person: personChoosingBy(
-            ruleOn('EXACTLY', 'J'),
+            ruleOn(FUNCTION, 'EXACTLY', 'J'),
             firstLettersOfSecret,
           ),
         }),
@@ -667,7 +653,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+          person: personChoosingBy(ruleOn(FUNCTION, 'CONTAINS', 'J'), {
             [FUNCTION]: {
               function: 'initials',
               from: { value: functionName(OTHER_FUNCTION) },
@@ -687,7 +673,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+          person: personChoosingBy(ruleOn(FUNCTION, 'CONTAINS', 'J'), {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
@@ -705,7 +691,10 @@ describe('rules that compare a function of an encrypted attribute', () => {
       expect(
         problemsOf(
           protocolWithDefinitions({
-            person: personChoosingBy(ruleOn(operator), firstLettersOfSecret),
+            person: personChoosingBy(
+              ruleOn(FUNCTION, operator),
+              firstLettersOfSecret,
+            ),
           }),
         ),
       ).toEqual([]);
@@ -716,7 +705,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+          person: personChoosingBy(ruleOn(FUNCTION, 'CONTAINS', 'J'), {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
@@ -737,7 +726,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
           stages: [
             {
               ...stage,
-              conditions: { [CONDITION]: ruleOn('EXACTLY', 'J') },
+              conditions: { [CONDITION]: ruleOn(FUNCTION, 'EXACTLY', 'J') },
               functions: firstLettersOfSecret,
             },
           ],
@@ -864,21 +853,6 @@ describe('the conditions of a node type', () => {
 
 // A function can choose which version of a string is shown, whatever it reads.
 describe('text that chooses its version by a function', () => {
-  const FIELD = testId('field-name');
-  const nameGenerator = (
-    prompt: string,
-    extra: Readonly<Record<string, unknown>>,
-  ) => {
-    const [stage] = createBaseProtocol().stages;
-    return {
-      ...stage,
-      form: {
-        title: localized('Add person'),
-        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
-      },
-      ...extra,
-    };
-  };
   const choosingBy = (name: string) =>
     `{${name}, select, missing {Their name?} other {Their name ({${name}})?}}`;
 
@@ -961,7 +935,6 @@ describe('text that chooses its version by a function', () => {
 
 describe('the values that a function’s parameters read', () => {
   const PERSON_VARIABLES = createBaseProtocol().codebook.node.person.variables;
-  const FIELD = testId('parameter-field');
   const path = (id: string, key: string) =>
     at('codebook', 'node', PERSON, 'functions', id, key, 'value');
   /** The person type's functions, with variables over its own. */
@@ -982,21 +955,6 @@ describe('the values that a function’s parameters read', () => {
     from: { value: nodeValue('name') },
     count,
   });
-  /** A Name Generator whose form's question shows `prompt`. */
-  const nameGenerator = (
-    prompt: string,
-    extra: Readonly<Record<string, unknown>>,
-  ) => {
-    const [stage] = createBaseProtocol().stages;
-    return {
-      ...stage,
-      form: {
-        title: localized('Add person'),
-        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
-      },
-      ...extra,
-    };
-  };
 
   it('takes a value whose type is the type that the parameter takes, and no other', () => {
     expect(
