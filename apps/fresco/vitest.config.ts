@@ -27,6 +27,7 @@ export default defineConfig({
             '**/*.stories.tsx', // Exclude Storybook files from unit tests
             '**/*.stories.ts',
             '**/*.database.test.{ts,tsx}',
+            'e2e/**', // Playwright runs these
           ],
           name: 'units',
           // Parallelised with the rest of the workspace's tests in the CI
