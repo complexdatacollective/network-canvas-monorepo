@@ -17,6 +17,7 @@ import {
   type NodeShapeReference,
   type Variable,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 import type { RootState } from '~/ducks/store';
 import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
 import { getEdgeIndex, getNodeIndex } from '~/selectors/indexes';
@@ -137,9 +138,6 @@ export const typeSectionKey = ({ entity, type }: OwnerRef) =>
   type === undefined ? entity : `${entity}-${type}`;
 
 export const LAYOUTS_KEY = 'layouts';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const describeRule = (
   rule: string,

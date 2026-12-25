@@ -178,12 +178,6 @@ type UsageHit = {
 export const interviewName = (intl: IntlShape): string =>
   intl.formatMessage(extraMessages.interview);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const entryOf = (record: unknown, key: string): unknown =>
-  isRecord(record) && Object.hasOwn(record, key) ? record[key] : undefined;
-
 /** A use in the Label of a node type, or in a dynamic attribute, in words. */
 const describeDefinitionUse = (
   use: DefinitionUse,
@@ -363,10 +357,10 @@ export const getUsageAsStageMeta = (
       //   codebook.<entity>[.<typeId>].functions.<id>.…
       const entity = path[1];
       const typed = entity === 'node' || entity === 'edge';
-      const entityDefinition =
-        typed && typeof path[2] === 'string'
-          ? entryOf(codebook?.[entity], path[2])
-          : undefined;
+      const typeName = () =>
+        (typed && typeof path[2] === 'string'
+          ? ownerDefinitionOf(codebook, { entity, type: path[2] })?.name
+          : undefined) ?? unknown();
       const [part, partId] = path.slice(typed ? 3 : 2);
 
       if (part === 'variables') {
@@ -377,10 +371,7 @@ export const getUsageAsStageMeta = (
       }
 
       if (part === 'shape') {
-        const typeName = entryOf(entityDefinition, 'name');
-        shapeMappingTypeNames.add(
-          typeof typeName === 'string' ? typeName : unknown(),
-        );
+        shapeMappingTypeNames.add(typeName());
         continue;
       }
 
@@ -399,10 +390,7 @@ export const getUsageAsStageMeta = (
       // Apart from its definitions, described above, an edge type names a node
       // type only in its allowed connections.
       if (entity === 'edge') {
-        const edgeTypeName = entryOf(entityDefinition, 'name');
-        ruleEdgeTypeNames.add(
-          typeof edgeTypeName === 'string' ? edgeTypeName : unknown(),
-        );
+        ruleEdgeTypeNames.add(typeName());
         continue;
       }
     }
