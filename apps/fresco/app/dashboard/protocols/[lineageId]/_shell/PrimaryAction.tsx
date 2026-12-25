@@ -55,11 +55,12 @@ const messages = defineMessages({
     description:
       'Reason why a button is unavailable while the action that it started is running.',
   },
-  notAvailable: {
-    id: 'fresco.PrimaryAction.notAvailable',
-    defaultMessage: 'This is not available yet.',
+  draftExists: {
+    id: 'fresco.PrimaryAction.draftExists',
+    defaultMessage:
+      'You cannot edit from this version, because it uses an older schema and the protocol already has a draft.',
     description:
-      'Reason why a button is unavailable in this version of Fresco.',
+      'Reason why the button “Edit from this version” is unavailable. A schema is the format in which a protocol is stored. A version with an older schema can only be upgraded when the protocol has no draft.',
   },
   failed: {
     id: 'fresco.PrimaryAction.failed',
@@ -120,13 +121,14 @@ export default function PrimaryAction({
     });
   };
   const busy = isBusy ? intl.formatMessage(messages.busy) : null;
-  const missing = intl.formatMessage(messages.notAvailable);
 
   if (source !== 'draft') {
     return (
       <Action
         icon={<PencilLine />}
-        unavailable={onEditFromVersion ? null : missing}
+        unavailable={
+          onEditFromVersion ? null : intl.formatMessage(messages.draftExists)
+        }
         onClick={onEditFromVersion}
       >
         {intl.formatMessage(messages.editVersion)}
@@ -174,11 +176,7 @@ export default function PrimaryAction({
     );
   }
   return (
-    <Action
-      icon={<Rocket />}
-      unavailable={readOnlyReason ?? (onPublish ? null : missing)}
-      onClick={onPublish}
-    >
+    <Action icon={<Rocket />} unavailable={readOnlyReason} onClick={onPublish}>
       {intl.formatMessage(messages.publish)}
     </Action>
   );

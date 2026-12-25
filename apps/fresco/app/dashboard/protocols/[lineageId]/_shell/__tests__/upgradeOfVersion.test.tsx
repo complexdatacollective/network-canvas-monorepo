@@ -123,3 +123,14 @@ it.each([
   await show(source, { search: '?dialog=upgrade', draft });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('says why an older version cannot be edited while there is a draft', async () => {
+  await show('v1', { draft: studySummary.draft });
+  const [edit] = screen.getAllByRole('button', {
+    name: 'Edit from this version',
+  });
+  if (!edit) throw new Error('No button');
+  expect(edit).toHaveAccessibleDescription(/already has a draft/);
+  fireEvent.click(edit);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
