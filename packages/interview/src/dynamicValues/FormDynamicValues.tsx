@@ -325,8 +325,7 @@ export function FormDynamicValues({
   //
   // The node's label is worked out from these answers, so logic cannot be
   // given it first: `formShownFields` gives logic the labels of the form's
-  // nodes, and today's date, as present, as it does for every reader of a
-  // form's logic.
+  // nodes as present, as it does for every reader of a form's logic.
   const parentSources = useDynamicValueSources();
   const shown = useMemo(() => {
     if (

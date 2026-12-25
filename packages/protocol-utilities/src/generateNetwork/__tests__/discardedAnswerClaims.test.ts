@@ -58,8 +58,8 @@ const formField = (variable: string) => ({
 });
 
 /**
- * A conditional section that shows `content` only when a Boolean value is true. The
- * tests read a value that no form asks, so the block is always hidden.
+ * A conditional section that shows `content` only when a Boolean value is true.
+ * The tests read a value that no form asks, so the section is always hidden.
  */
 const whenTrue = (
   role: 'ego' | 'node' | 'edge',

@@ -423,9 +423,9 @@ export type FormDocumentBlocks = Readonly<{
 
 /**
  * A form's document, written from the blocks that place its fields: markdown
- * that may contain conditional sections. A string is the default language's message,
- * written as it is (not escaped); a locale map gives each language its own
- * document, which may contain different fields.
+ * that may contain conditional sections. A string is the default language's
+ * message, written as it is (not escaped); a locale map gives each language its
+ * own document, which may contain different fields.
  */
 export type FormContentInput = (blocks: FormDocumentBlocks) => TextInput;
 

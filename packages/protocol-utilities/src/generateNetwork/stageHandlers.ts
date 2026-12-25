@@ -69,8 +69,8 @@ export function handleNameGenerators(
 
   // `createNodesForStage` draws the fields of a stage form that are always
   // shown as it builds each node (`nodeVariablesDrawnOnCreation`), and the
-  // form then answers the fields of each conditional section that those answers show
-  // (`answerForm`). A value that the node was given rather than drawn (a
+  // form then answers the fields of each conditional section that those answers
+  // show (`answerForm`). A value that the node was given rather than drawn (a
   // roster row's, a prompt's) is the interface's, not the form's, and stays,
   // except a prompt's value for a variable that the form asks: the form's
   // answer replaces it (`CreationForm.asks`).

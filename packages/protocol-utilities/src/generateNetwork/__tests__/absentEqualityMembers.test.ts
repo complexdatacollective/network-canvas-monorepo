@@ -27,9 +27,9 @@ import { SyntheticDataConstraintError } from '../constraints/error.ts';
 // when that variable has an answer: `sameAs: A` passes whatever B is while A
 // is unanswered (`getComparisonValue` in fresco-ui reads a variable that the
 // form asks only from the form's mounted fields). So an answer that a stage
-// does not give (hidden by a conditional section, not asked when a person is added)
-// lends none of its rules to the answers drawn while it is absent: not its
-// `unique`, not its bounds, not its options. Here A is unique and may only
+// does not give (hidden by a conditional section, not asked when a person is
+// added) lends none of its rules to the answers drawn while it is absent: not
+// its `unique`, not its bounds, not its options. Here A is unique and may only
 // be 1, and B must be the same as A. While A is absent, B is free.
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -797,7 +797,7 @@ describe('an answer that is absent lends its rules to no other answer', () => {
 
   it('on an Alter Edge Form that hides it', () => {
     // Three people make three edges. Every edge is given its type's other
-    // variables when it is created, so the block reads an ego value that no
+    // variables when it is created, so the section reads an ego value that no
     // form asks, which is always missing.
     const stages = [
       nameGenerator([field(NAME)], [NAME], 3),
@@ -1421,8 +1421,8 @@ describe('a later stage steers the answers drawn now and never refuses them', ()
     // asks Capped, which may only be 5 and must be at least Spread, so each
     // Spread must be 5, and Spread is unique. The second person's Spread is
     // drawn without Capped, and the Alter Form, which cannot change Spread,
-    // leaves Capped blank for that person. When a conditional section that never
-    // shows Capped asks it instead, no answer to Capped is drawn.
+    // leaves Capped blank for that person. When a conditional section that
+    // never shows Capped asks it instead, no answer to Capped is drawn.
     const asked = [
       nameGenerator([field(NAME), field(SPREAD)], [NAME, SPREAD], 2),
       alterForm('asks-capped', [field(CAPPED, 'capped-')], [CAPPED], 'capped-'),
@@ -2032,7 +2032,7 @@ describe('a value that a prompt gives, held equal to a unique answer', () => {
   it('is not held to the rule that it declares, which no form checks', () => {
     // The prompt gives Given = false to two people, and Given declares that
     // it must be the same as Only one, which is unique. No form asks Given,
-    // so the interview never checks its rule: the block shows Only one, and
+    // so the interview never checks its rule: the section shows Only one, and
     // the two people answer it true and false.
     const stages = [
       nameGenerator(
@@ -2122,8 +2122,8 @@ describe('values that no form asks', () => {
 });
 
 describe('a field inside a conditional section', () => {
-  it('is asked of everyone when the block reads only a value that no stage asks', () => {
-    // A is unique and may only be 1. The block shows it while Never has no
+  it('is asked of everyone when the section reads only a value that no stage asks', () => {
+    // A is unique and may only be 1. The section shows it while Never has no
     // answer, and no stage asks Never, so every person is asked A: two
     // people cannot both answer it.
     const stages = [
@@ -2142,7 +2142,7 @@ describe('a field inside a conditional section', () => {
     }
   });
 
-  it('is not refused when the block reads an answer that the form asks', () => {
+  it('is not refused when the section reads an answer that the form asks', () => {
     // The same field, shown only once K is true: a participant can answer K
     // false for one of the two people, so the protocol can be completed.
     const stages = [

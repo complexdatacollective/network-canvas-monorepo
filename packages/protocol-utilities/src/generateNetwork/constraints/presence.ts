@@ -23,10 +23,10 @@ const ruleKey = (id: string, rule: string): string =>
  * values that the form can read: its own answers, and the values that the
  * entity already has. So a stage asks a variable when a form shows its field:
  * `asked` when the form always shows it, and `askedWhenShown` when it is
- * inside a conditional section, which shows it only when the block's condition is
- * met. A value that the stage writes without a form is `given`: a prompt's
- * `additionalAttributes`, the mapped columns of a data file's row, a bin, a
- * layout or a highlight. A given value is present, so the rules of the
+ * inside a conditional section, which shows it only when the section's
+ * condition is met. A value that the stage writes without a form is `given`: a
+ * prompt's `additionalAttributes`, the mapped columns of a data file's row, a
+ * bin, a layout or a highlight. A given value is present, so the rules of the
  * variables that a form asks with it or after it compare against it, but its
  * own rules are never checked. The form that a Name Generator or a quick-add
  * field asks about a new person reads the values that the prompt gives that
@@ -52,8 +52,8 @@ export type StageWrite = Readonly<{
  * always shows and whose variable is `required`. A participant may leave any
  * other field blank, and every rule but `required` passes a blank answer, so
  * these are the rules that the interview checks on every route. An answer
- * that a participant may leave blank, or that a conditional section hides and so
- * clears, is not certain to be present from that stage on.
+ * that a participant may leave blank, or that a conditional section hides and
+ * so clears, is not certain to be present from that stage on.
  */
 type AskedFields = Readonly<{ whenShown: boolean }>;
 
@@ -299,13 +299,13 @@ export function tiedVariables(
  * both are present on one entity and the form asks the one that declares the
  * rule.
  *
- * With `whenShown`, a field inside a conditional section is read as asked and its
- * answer as present: the rules that the interview may check, which the draw
+ * With `whenShown`, a field inside a conditional section is read as asked and
+ * its answer as present: the rules that the interview may check, which the draw
  * reads to keep a value that an entity is given out of the way of the values
  * that it draws (`uniqueSlotsHeldEqual`). Without it, only the fields that
  * every route answers (`AskedFields`): the rules that the interview checks on
- * every route, which feasibility reads, because a protocol is refused only
- * when no participant can complete the interview.
+ * every route, which feasibility reads, because a protocol is refused only when
+ * no participant can complete the interview.
  */
 export function checkedConstraints(
   entity: EntityConstraints,

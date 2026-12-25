@@ -294,7 +294,7 @@ describe('a unique answer that the form hides does not block an answer that it s
   });
 
   it('on an Alter Edge Form, when an earlier Alter Edge Form stored the answer', () => {
-    // Two people make one edge. B is asked only in a block that every edge
+    // Two people make one edge. B is asked only in a section that every edge
     // shows (an ego value that no form asks is always missing), so the edge
     // is not given B when it is created.
     const stages = [
@@ -318,7 +318,7 @@ describe('a unique answer that the form hides does not block an answer that it s
     }
   });
 
-  it('on a name generator form, when an earlier block of the same form drew the answer', () => {
+  it('on a name generator form, when an earlier section of the same form drew the answer', () => {
     // A is asked while Hide A has no answer, and B once Hide A is true,
     // which hides A.
     const stages = [

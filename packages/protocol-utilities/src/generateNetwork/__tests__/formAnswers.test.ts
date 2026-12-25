@@ -19,8 +19,8 @@ import { generateNetwork } from '../../generateNetwork.ts';
 
 // A form's fields are answered only where a participant sees them: the
 // fields that the form's document places in the participant's language, in
-// the versions of its conditional sections that are shown. The interview clears the
-// answer to a hidden field when the form is submitted, so the network never
+// the versions of its conditional sections that are shown. The interview clears
+// the answer to a hidden field when the form is submitted, so the network never
 // stores one.
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -235,7 +235,7 @@ describe('generateNetwork answers only the fields a participant sees', () => {
         expect(attributes).not.toHaveProperty(PARTNER_NAME);
       }
     }
-    // Both versions of the block are reached, so neither branch above is
+    // Both versions of the section are reached, so neither branch above is
     // vacuous.
     expect(outcomes.some((a) => a[HAS_PARTNER] === true)).toBe(true);
     expect(outcomes.some((a) => a[HAS_PARTNER] === false)).toBe(true);
