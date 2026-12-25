@@ -290,6 +290,23 @@ export const CancellingAnOption: Story = {
  * validation hints).
  */
 export const KeepTheirPlaceAsTheyChange: Story = {
+  parameters: {
+    a11y: {
+      config: {
+        rules: [
+          // As every story has (`.storybook/preview.tsx`).
+          {
+            id: 'aria-hidden-focus',
+            selector: '[aria-hidden="true"]:not([data-base-ui-focus-guard])',
+          },
+          // Error text on a nested surface misses AA. It is one of the known
+          // color pairs that are reported and not retuned
+          // (docs/accessibility.md), and this story ends with an error shown.
+          { id: 'color-contrast', reviewOnFail: true },
+        ],
+      },
+    },
+  },
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);

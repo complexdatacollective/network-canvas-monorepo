@@ -25,7 +25,6 @@ import {
   type FunctionPillData,
   functionIdOf,
   functionPillDataOf,
-  isWithinControl,
 } from './functionDraft.ts';
 import { FunctionParameterMenu } from './FunctionParameterMenu.tsx';
 import {
@@ -268,7 +267,6 @@ export function useFunctionSlots({
             source={source}
             {...(menu.typed !== '' && { initialQuery: menu.typed })}
             {...(refuses !== undefined && { refuses })}
-            withinControl={isWithinControl(menuPill.data, menuSlot.useId)}
             onChoose={(choice) => {
               const chosen = chosenInSlot(
                 menuPill.rootId,

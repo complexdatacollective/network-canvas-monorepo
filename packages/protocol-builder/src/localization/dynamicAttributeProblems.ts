@@ -115,13 +115,6 @@ const problemMessages = defineMessages({
     defaultMessage: 'One of its functions is incomplete or not valid.',
     description: 'Says what is wrong with a dynamic attribute, after its name.',
   },
-  encryptedControl: {
-    id: 'protocolBuilder.dynamicAttributeProblem.encryptedControl',
-    defaultMessage:
-      'One of its functions uses an encrypted attribute to decide what it reads.',
-    description:
-      'Says what is wrong with a dynamic attribute, after its name: an encrypted attribute can be a value that a function reads, but it cannot be a parameter that decides what the function reads, such as the number of letters to take.',
-  },
 }) satisfies Record<DynamicAttributeProblemCode, MessageDescriptor>;
 
 /**

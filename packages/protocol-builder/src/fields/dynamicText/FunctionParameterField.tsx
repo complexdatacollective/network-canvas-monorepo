@@ -27,7 +27,6 @@ import {
 import {
   type FunctionPillData,
   type FunctionUseDraft,
-  isWithinControl,
   nestedIdOf,
   parameterValueOf,
   parameterValuesOf,
@@ -107,13 +106,6 @@ const messages = defineMessages({
       '{search, select, pattern {No Text attribute of {nodeType} nodes has a name that matches the regular expression in “Text to look for”.} other {No Text attribute of {nodeType} nodes has a name that contains the text in “Text to look for”.}}',
     description:
       'Shown under the parameter of the function Find attribute when none of the Text attributes of the node type has a name that contains the text, or matches the regular expression, that the researcher typed in that parameter. “Text to look for” is the label of that parameter, and must match its own translation. search is “pattern” when the function looks for a regular expression, and “text” when it looks for text. nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
-  },
-  valueSearch: {
-    id: 'protocolBuilder.functions.valueSearch',
-    defaultMessage:
-      'Looks for a Text attribute whose name contains the answer to {value}, among the attributes of {nodeType} nodes. That answer is known only during the interview, so the attributes that the function finds cannot be listed here.',
-    description:
-      'Shown under the parameter of the function Find attribute, in place of the list of attributes that it finds, when the text that it looks for in the names of the attributes is the answer to another value. The function finds an attribute whose name contains that answer. value is the name of that value, such as “nickname”; nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
   },
   exampleName: {
     id: 'protocolBuilder.functions.exampleName',
@@ -515,7 +507,6 @@ function FunctionParameterField({
             limits={{
               role: subjectRoleOf(use, data),
               refuses,
-              withinControl: isWithinControl(data, ofUse),
             }}
             aria-invalid={problem !== undefined}
             disabled={disabled}
@@ -558,8 +549,7 @@ function FunctionParameterField({
 /**
  * The attributes that Find attribute would look at today, in the order in
  * which it looks at them, for a node of a known type: those whose names the
- * text or regular expression finds, or, for a search taken from a value, a
- * note that it can find any of them.
+ * text or regular expression finds.
  */
 function FindAttributePreview({
   use,
@@ -579,20 +569,6 @@ function FindAttributePreview({
     return null;
   }
   const nodeType = source.naming.nodeTypeName(type);
-  if ('value' in search) {
-    return (
-      <Paragraph
-        intent="smallText"
-        emphasis="muted"
-        data-find-attribute-matches=""
-      >
-        {intl.formatMessage(messages.valueSearch, {
-          value: source.naming.pillFor(search.value).name,
-          nodeType,
-        })}
-      </Paragraph>
-    );
-  }
   const query =
     'text' in search
       ? search.text.trim() === ''

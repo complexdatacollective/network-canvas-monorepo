@@ -155,14 +155,6 @@
     "defaultMessage": "These limits cover the whole stage",
     "description": "Warning heading shown when the stage asks several questions, because the cap is counted across all of them rather than per question. A stage is one step of an interview."
   },
-  "protocolBuilder.anonymisation.attributeDecidesOwnerFunction": {
-    "defaultMessage": "{entity, select, node {\"{attributeName}\" cannot be encrypted while a function in the label or dynamic attributes of the \"{typeName}\" node type uses its answers to decide which attribute to read.} edge {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the \"{typeName}\" edge type uses its answers to decide which attribute to read.} ego {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the ego uses its answers to decide which attribute to read.} other {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the interview uses its answers to decide which attribute to read.}} An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.",
-    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a function in the codebook uses to decide what it reads, and the tick is refused. A function is a calculation that Network Canvas provides, such as Find attribute. entity is node, edge, ego (the participant) or interview; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node or edge type."
-  },
-  "protocolBuilder.anonymisation.attributeDecidesStageFunction": {
-    "defaultMessage": "\"{attributeName}\" cannot be encrypted while a function in {stageNames} uses its answers to decide which attribute to read. An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.",
-    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a function uses to decide what it reads, and the tick is refused. A function is a calculation that Network Canvas provides, such as Find attribute. attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain such a function, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
-  },
   "protocolBuilder.anonymisation.attributeMappedFromDataFile": {
     "defaultMessage": "\"{attributeName}\" cannot be encrypted while a column of a data file in {stageNames} is mapped to it. Data files are stored in the protocol without encryption, so their columns cannot be mapped to encrypted attributes. To encrypt this attribute, first map the column to another attribute, or leave the column unmapped.",
     "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute to which a column of a data file is mapped, and the tick is refused. A data file is a file of people that a roster stage or a side panel lists; each of its columns can be mapped to an attribute in that stage’s settings. attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that map a column to it, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
@@ -2423,17 +2415,9 @@
     "defaultMessage": "Rules can test this attribute, and it is included in exported data.",
     "description": "Shown under the settings of a dynamic attribute: what it can be used for."
   },
-  "protocolBuilder.dynamicAttribute.usedByOwnerFunction": {
-    "defaultMessage": "{entity, select, node {a function in the label or a dynamic attribute of the node type “{type}”} edge {a function in a dynamic attribute of the edge type “{type}”} ego {a function in a dynamic attribute of the ego} other {a function in a dynamic attribute of the interview}}",
-    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type."
-  },
   "protocolBuilder.dynamicAttribute.usedByOwnerRule": {
     "defaultMessage": "{entity, select, node {{count, plural, one {a rule in the label or a dynamic attribute of the node type “{type}”} other {# rules in the label or the dynamic attributes of the node type “{type}”}}} edge {{count, plural, one {a rule in a dynamic attribute of the edge type “{type}”} other {# rules in the dynamic attributes of the edge type “{type}”}}} ego {{count, plural, one {a rule in a dynamic attribute of the ego} other {# rules in the dynamic attributes of the ego}}} other {{count, plural, one {a rule in a dynamic attribute of the interview} other {# rules in the dynamic attributes of the interview}}}}",
     "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type; count is how many rules there are."
-  },
-  "protocolBuilder.dynamicAttribute.usedByStageFunction": {
-    "defaultMessage": "a function in the stage “{name}”",
-    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. name is the name of a stage, one screen of the interview."
   },
   "protocolBuilder.dynamicAttribute.usedByStageRule": {
     "defaultMessage": "{count, plural, one {a rule in the stage “{name}”} other {# rules in the stage “{name}”}}",
@@ -2458,10 +2442,6 @@
   "protocolBuilder.dynamicAttributeProblem.cycle": {
     "defaultMessage": "It cannot use itself, either directly or through another dynamic attribute.",
     "description": "Says what is wrong with a dynamic attribute, after its name: its value depends on its own value."
-  },
-  "protocolBuilder.dynamicAttributeProblem.encryptedControl": {
-    "defaultMessage": "One of its functions uses an encrypted attribute to decide what it reads.",
-    "description": "Says what is wrong with a dynamic attribute, after its name: an encrypted attribute can be a value that a function reads, but it cannot be a parameter that decides what the function reads, such as the number of letters to take."
   },
   "protocolBuilder.dynamicAttributeProblem.functionInvalid": {
     "defaultMessage": "One of its functions is incomplete or not valid.",
@@ -3495,10 +3475,6 @@
     "defaultMessage": "Divides one number by another.",
     "description": "Explains the function Divide above its parameters, and under its name in lists of attributes and functions."
   },
-  "protocolBuilder.functions.encryptedControl": {
-    "defaultMessage": "An encrypted attribute cannot be used for this parameter.",
-    "description": "Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a dynamic attribute that reads one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads."
-  },
   "protocolBuilder.functions.example": {
     "defaultMessage": "For example, <b>{example}</b> becomes <b>{result}</b>.",
     "description": "An example of what the function First letters or Initials does to an answer, under its parameters. example is a name, such as “Alice Smith”; result is what the function makes of it, such as “AS”. The b tags make both bold."
@@ -3650,10 +3626,6 @@
   "protocolBuilder.functions.valueRequired": {
     "defaultMessage": "Choose a value.",
     "description": "Shown under the text parameter of the functions First letters and Initials while no value is chosen. The value can be an attribute, a dynamic attribute or another function."
-  },
-  "protocolBuilder.functions.valueSearch": {
-    "defaultMessage": "Looks for a Text attribute whose name contains the answer to {value}, among the attributes of {nodeType} nodes. That answer is known only during the interview, so the attributes that the function finds cannot be listed here.",
-    "description": "Shown under the parameter of the function Find attribute, in place of the list of attributes that it finds, when the text that it looks for in the names of the attributes is the answer to another value. The function finds an attribute whose name contains that answer. value is the name of that value, such as “nickname”; nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation."
   },
   "protocolBuilder.functions.yearsSinceDescription": {
     "defaultMessage": "Counts the whole years from a date to the day of the interview, such as an age from a date of birth.",
