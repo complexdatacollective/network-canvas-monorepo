@@ -30,6 +30,7 @@ import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import { useNestedDraftRegistry } from '@codaco/protocol-builder/stagePage/nestedDrafts';
+import StageEditorChrome from '@codaco/protocol-builder/stagePage/StageEditorChrome';
 import {
   creationIndex,
   CURRENT_SCHEMA_VERSION,
@@ -342,7 +343,8 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
     check,
     history,
   }: StageEditorActionContext) => (
-    <>
+    // Fresco draws a list of sections of its own.
+    <StageEditorChrome sections={sections} outlineHost={null}>
       <StageActions
         formId={formId}
         access={access}
@@ -369,7 +371,7 @@ function StageWorkspace({ stage }: Readonly<{ stage: OpenStage }>) {
           />,
           noticeHost,
         )}
-    </>
+    </StageEditorChrome>
   );
 
   const editor = (

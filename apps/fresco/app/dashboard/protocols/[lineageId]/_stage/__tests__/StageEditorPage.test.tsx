@@ -23,7 +23,11 @@ import {
   fixtureProtocol,
   fixtureStageId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  createDefaultFinishSessionStage,
+  createProtocolObjectId,
+  type CurrentProtocol,
+} from '@codaco/protocol-validation';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
@@ -293,6 +297,69 @@ describe('an open stage', () => {
     expect(name).toHaveValue(`${savedName}!`);
     fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
     await waitFor(() => expect(name).toHaveValue(savedName));
+  });
+});
+
+describe('the languages of the protocol in an open language chooser', () => {
+  it('counts a heading that is not saved when its language is removed', async () => {
+    const client = open(
+      { type: 'LanguageChooser', at: 0 },
+      {
+        client: createFakeClient({
+          protocol: {
+            name: 'Study',
+            schemaVersion: 9,
+            localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+            assetManifest: {},
+            codebook: {},
+            stages: [
+              createDefaultFinishSessionStage({
+                id: createProtocolObjectId(),
+                localization: { defaultLocale: 'fr', locales: ['fr'] },
+              }),
+            ],
+          },
+        }),
+      },
+    );
+    const languages = () =>
+      client.host('draft').protocol.getSnapshot().protocol.localization;
+    await nameField();
+    const wording = screen.getByRole('switch', {
+      name: 'Customize built-in wording',
+    });
+    if (wording.getAttribute('aria-checked') !== 'true') {
+      fireEvent.click(wording);
+    }
+    const heading = await screen.findByRole('textbox', { name: /^Heading/ });
+    await waitFor(() => expect(heading).not.toHaveAttribute('readonly'));
+    fireEvent.paste(heading, {
+      clipboardData: {
+        getData: (type: string) =>
+          type === 'text/plain' ? 'Pick your language' : '',
+      },
+    });
+    await waitFor(() =>
+      expect(heading).toHaveTextContent('Pick your language'),
+    );
+
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Default language' }),
+      { target: { value: 'fr' } },
+    );
+    await waitFor(() => expect(languages().defaultLocale).toBe('fr'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove English' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Remove English?',
+    });
+    // The other stage is written only in French, so this is the heading.
+    expect(dialog).toHaveTextContent(
+      'The 1 translation written in English will be deleted.',
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Remove language' }),
+    );
+    await waitFor(() => expect(languages().locales).toEqual(['fr']));
   });
 });
 

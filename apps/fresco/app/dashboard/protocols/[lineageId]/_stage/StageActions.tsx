@@ -3,7 +3,6 @@
 import {
   type RefObject,
   useCallback,
-  useEffect,
   useMemo,
   useSyncExternalStore,
 } from 'react';
@@ -11,7 +10,6 @@ import {
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
-import { useStageDraftStore } from '@codaco/protocol-builder/form/stageDraftStore';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
 import { useStageIssues } from '@codaco/protocol-builder/issues/useStageIssues';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
@@ -49,48 +47,6 @@ const messages = defineMessages({
       'Reason why an open stage cannot be previewed: another part of the protocol has something to correct.',
   },
 });
-
-/** Publishes the draft of the stage for the parts of the page around it. */
-const usePublishedDraft = () => {
-  const openStage = useOpenStageStore();
-  const draftStore = useStageDraftStore();
-  const { identity, creation, mapDocuments } = useStageEditorForm();
-
-  useEffect(() => {
-    if (draftStore === undefined) return undefined;
-    const publish = () => {
-      const { interfaceText, codebook, unsaved, editing } =
-        draftStore.getSnapshot();
-      openStage.publish({
-        open: true,
-        editing,
-        dirty: unsaved,
-        // Half finished, it may not be a valid stage, and nothing reads it.
-        stage: undefined,
-        interfaceText,
-        codebook,
-      });
-    };
-    publish();
-    const unsubscribe = draftStore.subscribe(publish);
-    return () => {
-      unsubscribe();
-      openStage.close();
-    };
-  }, [draftStore, openStage]);
-
-  const isNew = creation !== undefined;
-  useEffect(
-    () =>
-      isNew ? undefined : openStage.registerStage(identity.id, mapDocuments),
-    [identity.id, isNew, mapDocuments, openStage],
-  );
-  return useSyncExternalStore(
-    openStage.subscribe,
-    openStage.getSnapshot,
-    openStage.getSnapshot,
-  );
-};
 
 /** Gives the menu the issues of the stage, and the page around it its work. */
 const usePublishedStage = ({
@@ -157,7 +113,12 @@ export default function StageActions({
   const { identity, creation, storeApi } = useStageEditorForm();
   usePublishedStage(parts);
   const isSubmitting = useFormStore((state) => state.isSubmitting);
-  const { dirty } = usePublishedDraft();
+  const openStage = useOpenStageStore();
+  const { dirty } = useSyncExternalStore(
+    openStage.subscribe,
+    openStage.getSnapshot,
+    openStage.getSnapshot,
+  );
 
   const isNew = creation !== undefined;
   const isReadOnly = isKept || access === 'readOnly';
