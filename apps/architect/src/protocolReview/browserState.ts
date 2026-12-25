@@ -1,14 +1,12 @@
 import {
-  REVIEW_PROVIDERS,
-  type ReviewProvider,
   type ReviewQuota,
   ReviewQuotaSchema,
 } from '@codaco/protocol-builder-core/review/contract';
 import {
   completeOwnModelSettings,
-  OWN_MODEL,
   type OwnModelSettings,
   type ReviewWriter,
+  reviewWriterOf,
 } from '@codaco/protocol-builder-core/review/ownModel';
 import {
   PROTOCOL_REVIEW_INSTALLATION_ID_KEY,
@@ -64,21 +62,13 @@ export const writeStoredQuota = (quota: ReviewQuota): void => {
   }
 };
 
-/** The provider chosen until the researcher chooses another. */
-const DEFAULT_REVIEW_PROVIDER: ReviewProvider = REVIEW_PROVIDERS[0];
-
 /** Who this browser last chose to write its reviews. */
 export const readStoredProvider = (): ReviewWriter => {
   if (sessionProvider !== null) return sessionProvider;
   try {
-    const raw = localStorage.getItem(PROTOCOL_REVIEW_PROVIDER_KEY);
-    if (raw === OWN_MODEL) return OWN_MODEL;
-    return (
-      REVIEW_PROVIDERS.find((provider) => provider === raw) ??
-      DEFAULT_REVIEW_PROVIDER
-    );
+    return reviewWriterOf(localStorage.getItem(PROTOCOL_REVIEW_PROVIDER_KEY));
   } catch {
-    return DEFAULT_REVIEW_PROVIDER;
+    return reviewWriterOf(null);
   }
 };
 

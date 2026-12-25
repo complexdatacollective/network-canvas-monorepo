@@ -1,9 +1,8 @@
 import { z } from 'zod/mini';
 
-import { REVIEW_PROVIDERS } from '@codaco/protocol-builder-core/review/contract';
 import {
   completeOwnModelSettings,
-  OWN_MODEL,
+  reviewWriterOf,
 } from '@codaco/protocol-builder-core/review/ownModel';
 import {
   emptyReviewRecord,
@@ -91,14 +90,6 @@ const isReviewOf = (
 ): value is StoredReviewRecord =>
   isRecord(value) && value.protocolId === protocolId;
 
-const writerOf = (stored: unknown) => {
-  if (stored === OWN_MODEL) return OWN_MODEL;
-  return (
-    REVIEW_PROVIDERS.find((provider) => provider === stored) ??
-    REVIEW_PROVIDERS[0]
-  );
-};
-
 /**
  * The reviews and the settings of one person. The server never gets them, and
  * another person who signs in to the same browser does not get them either.
@@ -120,7 +111,7 @@ export function createReviewStorage(userId: string): EditorReviewStorage {
       return Promise.resolve();
     },
     readSettings: () => ({
-      writer: writerOf(readStored(writerName)),
+      writer: reviewWriterOf(readStored(writerName)),
       ownModel: completeOwnModelSettings(readStored(ownModelName)),
     }),
     writeSettings: ({ writer, ownModel }) => {

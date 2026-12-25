@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import type { ReviewErrorCode, ReviewProvider } from './contract.ts';
+import {
+  REVIEW_PROVIDERS,
+  type ReviewErrorCode,
+  type ReviewProvider,
+} from './contract.ts';
 
 /**
  * A review written by a model endpoint of the researcher's own (Ollama, LM
@@ -15,6 +19,13 @@ export const OWN_MODEL = 'own';
 
 /** Who writes a review: one of the service's providers, or the researcher's own model. */
 export type ReviewWriter = ReviewProvider | typeof OWN_MODEL;
+
+/** The writer that a browser stored, or the first provider. */
+export const reviewWriterOf = (stored: unknown): ReviewWriter =>
+  stored === OWN_MODEL
+    ? OWN_MODEL
+    : (REVIEW_PROVIDERS.find((provider) => provider === stored) ??
+      REVIEW_PROVIDERS[0]);
 
 export type OwnModelSettings = {
   /** The endpoint's base address, as the researcher typed it. */
