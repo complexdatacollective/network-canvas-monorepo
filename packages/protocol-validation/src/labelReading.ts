@@ -29,7 +29,7 @@ export {
 export {
   attributesFindMayRead,
   findAttributeCandidates,
-  FUNCTION_RESULT_TYPES,
+  FUNCTION_DEFINITIONS,
   functionInputs,
   functionRolesRead,
 } from './schemas/9/functions.ts';

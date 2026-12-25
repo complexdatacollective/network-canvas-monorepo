@@ -15,7 +15,6 @@ import {
   findAttributeCandidates,
   FUNCTION_KINDS,
   FUNCTION_DEFINITIONS,
-  FUNCTION_RESULT_TYPES,
   type FunctionDefinition,
   functionInputs,
   functionParameterDefinition,
@@ -494,7 +493,13 @@ describe('a use of a function', () => {
   });
 
   it('gives text from a search or an answer, a number from counting or arithmetic, and a date for today', () => {
-    expect(FUNCTION_RESULT_TYPES).toEqual({
+    const results = Object.fromEntries(
+      Object.entries(FUNCTION_DEFINITIONS).map(([kind, { result }]) => [
+        kind,
+        result,
+      ]),
+    );
+    expect(results).toEqual({
       findAttribute: 'text',
       nodeNumber: 'number',
       numberOfNodes: 'number',

@@ -36,7 +36,7 @@ import {
 } from './dynamic-value-names.ts';
 import {
   describeFunction,
-  FUNCTION_RESULT_TYPES,
+  FUNCTION_DEFINITIONS,
   functionInputs,
   type Functions,
   type FunctionKind,
@@ -804,7 +804,7 @@ const roleUnavailable = (
  * vocabulary of types (`VariableType`), or undefined when it names nothing
  * there: the own type of an attribute or a dynamic attribute; text for a Label;
  * a contextual value's type, where the site binds its name; a function's result
- * (`FUNCTION_RESULT_TYPES`); text for an interview attribute; Boolean for a
+ * (`FUNCTION_DEFINITIONS`); text for an interview attribute; Boolean for a
  * condition. Every check of whether a value fits where it is used (a function's
  * parameter, a menu of values of one type) asks this.
  */
@@ -831,7 +831,7 @@ export const dynamicValueTypeOf = (
       const use = functionOf(context, parsed.id);
       return use === undefined
         ? undefined
-        : FUNCTION_RESULT_TYPES[use.function];
+        : FUNCTION_DEFINITIONS[use.function].result;
     }
     case 'dynamicAttribute':
     case 'interviewDynamicAttribute':
@@ -1101,7 +1101,7 @@ export const dynamicValueStatus = (
       argument: {
         description,
         cases: [],
-        numeric: FUNCTION_RESULT_TYPES[use.function] === 'number',
+        numeric: FUNCTION_DEFINITIONS[use.function].result === 'number',
         optional: absent || !ALWAYS_PRESENT_FUNCTIONS.has(use.function),
       },
     };

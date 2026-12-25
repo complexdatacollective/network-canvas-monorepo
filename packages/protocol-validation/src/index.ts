@@ -469,7 +469,6 @@ export {
   findAttributeCandidates,
   FUNCTION_DEFINITIONS,
   FUNCTION_KINDS,
-  FUNCTION_RESULT_TYPES,
   type FunctionDefinition,
   type FunctionInput,
   functionInputs,

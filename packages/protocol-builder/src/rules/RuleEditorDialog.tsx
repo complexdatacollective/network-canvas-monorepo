@@ -25,7 +25,6 @@ import {
   createProtocolObjectId,
   EdgeCountComparisons,
   edgeCountNeedsValue,
-  FUNCTION_RESULT_TYPES,
   type Functions,
   ownDynamicAttributeName,
 } from '@codaco/protocol-validation';
@@ -37,6 +36,7 @@ import {
 } from '../fields/attributeGroups.ts';
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { readsEditedReason } from '../fields/dynamicText/entityGroups.ts';
+import { functionResult } from '../fields/dynamicText/functionCatalog.ts';
 import EntityTypePickerField from '../fields/EntityTypePickerField.tsx';
 import FunctionRuleField from '../fields/FunctionRuleField.tsx';
 import {
@@ -1750,7 +1750,7 @@ function FunctionRuleFields({
   // Known as soon as a function is chosen, before its parameters are.
   const use = chosen?.uses[chosen.id];
   const resultType =
-    use === undefined ? undefined : FUNCTION_RESULT_TYPES[use.function];
+    use === undefined ? undefined : functionResult(use.function);
   // A result that may come from an encrypted attribute can only be checked
   // for an answer: rules are checked without the participant's passphrase.
   const readsEncrypted =

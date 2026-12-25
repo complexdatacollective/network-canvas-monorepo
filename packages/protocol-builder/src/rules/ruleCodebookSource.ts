@@ -4,7 +4,6 @@ import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
   type Codebook,
   dynamicValueNameFor,
-  FUNCTION_RESULT_TYPES,
   functionRolesRead,
   RULE_SITES,
   ruleSiteAllowsFunction,
@@ -15,6 +14,7 @@ import {
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
+import { functionResult } from '../fields/dynamicText/functionCatalog.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
 import type { FunctionRuleReading } from './ruleDescription.ts';
@@ -162,9 +162,7 @@ export const functionRuleReadingOf = (
           ),
     resultType: (id) => {
       const use = functionUseOf(id);
-      return use === undefined
-        ? undefined
-        : FUNCTION_RESULT_TYPES[use.function];
+      return use === undefined ? undefined : functionResult(use.function);
     },
     refusedBy: (id) => {
       const { site } = source;

@@ -7,7 +7,7 @@ import type {
 } from '@codaco/protocol-validation';
 import {
   findAttributeCandidates,
-  FUNCTION_RESULT_TYPES,
+  FUNCTION_DEFINITIONS,
   functionRolesRead,
 } from '@codaco/protocol-validation/label-reading';
 import { isUnanswered } from '@codaco/shared-consts';
@@ -267,7 +267,10 @@ export const functionResult = (
   const result = resultOf(use, sources, read);
   return result.missing
     ? MISSING
-    : { ...result, variable: { type: FUNCTION_RESULT_TYPES[use.function] } };
+    : {
+        ...result,
+        variable: { type: FUNCTION_DEFINITIONS[use.function].result },
+      };
 };
 
 /**

@@ -147,6 +147,10 @@ export type FunctionDefinition = Readonly<{
   name: string;
   /** Whether a use is read on a node in context, stored as `about`. */
   about: boolean;
+  /**
+   * What it returns. A rule compares it with the operators of its type, and
+   * only a number can choose a case by its plural.
+   */
   result: FunctionValueType;
   parameters: readonly FunctionParameterDefinition[];
 }>;
@@ -701,28 +705,6 @@ export const describeFunction = (use: FunctionUse): string =>
 /** The function, at the start of a sentence: `The "Initials" function`. */
 export const functionNamed = (use: FunctionUse): string =>
   namedKind(use.function);
-
-/**
- * What each function returns: text, a number or a date. A rule compares a
- * function's result with the operators of its type, and only a number can
- * choose a version by its plural.
- */
-export const FUNCTION_RESULT_TYPES: Readonly<
-  Record<FunctionKind, FunctionValueType>
-> = {
-  findAttribute: FUNCTION_DEFINITIONS.findAttribute.result,
-  nodeNumber: FUNCTION_DEFINITIONS.nodeNumber.result,
-  numberOfNodes: FUNCTION_DEFINITIONS.numberOfNodes.result,
-  firstLetters: FUNCTION_DEFINITIONS.firstLetters.result,
-  initials: FUNCTION_DEFINITIONS.initials.result,
-  add: FUNCTION_DEFINITIONS.add.result,
-  subtract: FUNCTION_DEFINITIONS.subtract.result,
-  multiply: FUNCTION_DEFINITIONS.multiply.result,
-  divide: FUNCTION_DEFINITIONS.divide.result,
-  average: FUNCTION_DEFINITIONS.average.result,
-  yearsSince: FUNCTION_DEFINITIONS.yearsSince.result,
-  today: FUNCTION_DEFINITIONS.today.result,
-};
 
 /** The stored value of the parameter `key` of `use`, read as an own property. */
 const storedParameter = (use: FunctionUse, key: string): unknown =>

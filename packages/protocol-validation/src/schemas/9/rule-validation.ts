@@ -24,7 +24,7 @@ import {
 } from './filters/filter.ts';
 import {
   describeFunction,
-  FUNCTION_RESULT_TYPES,
+  FUNCTION_DEFINITIONS,
   functionRolesRead,
   type Functions,
 } from './functions.ts';
@@ -82,7 +82,7 @@ const checkFunctionRule = (
     });
     return;
   }
-  const resultType = FUNCTION_RESULT_TYPES[use.function];
+  const resultType = FUNCTION_DEFINITIONS[use.function].result;
   const resultName = VALUE_TYPE_NAMES[resultType];
   const validOperators = OperatorsByVariableType[resultType] ?? [];
   if (!validOperators.includes(operator)) {

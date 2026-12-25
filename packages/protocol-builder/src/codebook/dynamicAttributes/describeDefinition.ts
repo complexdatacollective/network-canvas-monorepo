@@ -4,7 +4,6 @@ import {
   type CodebookDynamicAttribute,
   type DynamicAttributeType,
   type DynamicAttributeValue,
-  FUNCTION_RESULT_TYPES,
   type FunctionUse,
   isValueCases,
   type LocaleTag,
@@ -14,7 +13,10 @@ import {
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import { dateText } from '../../fields/dynamicText/functionCatalog.ts';
+import {
+  dateText,
+  functionResult,
+} from '../../fields/dynamicText/functionCatalog.ts';
 import {
   type ProtocolLocalization,
   resolveTranslation,
@@ -413,9 +415,7 @@ class Describer {
       label: (functionId) => this.functionPhrase(functionId),
       resultType: (functionId) => {
         const use = this.#use(functionId);
-        return use === undefined
-          ? undefined
-          : FUNCTION_RESULT_TYPES[use.function];
+        return use === undefined ? undefined : functionResult(use.function);
       },
     };
     return shortConditionSentence(this.#intl, condition, {

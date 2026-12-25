@@ -7,7 +7,7 @@ import {
   type DynamicAttributeType,
 } from './dynamic-attributes.ts';
 import { parseDynamicValueName } from './dynamic-value-names.ts';
-import { FUNCTION_RESULT_TYPES } from './functions.ts';
+import { FUNCTION_DEFINITIONS } from './functions.ts';
 import type { VariableType } from './variables/types.ts';
 
 /**
@@ -109,7 +109,7 @@ export const ownerValueOf = (
       const use = readOwnProperty(definition?.functions, parsed.id);
       return use === undefined
         ? unknown('a function')
-        : { type: FUNCTION_RESULT_TYPES[use.function] };
+        : { type: FUNCTION_DEFINITIONS[use.function].result };
     }
     case 'condition':
     default:
