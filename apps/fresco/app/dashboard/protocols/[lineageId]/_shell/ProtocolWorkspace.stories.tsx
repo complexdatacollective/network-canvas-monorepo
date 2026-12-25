@@ -138,6 +138,24 @@ const sixtyStages = (): CurrentProtocol => ({
     .slice(0, 60),
 });
 
+const languageChooser: CurrentProtocol['stages'][number] = {
+  id: createProtocolObjectId(),
+  type: 'LanguageChooser',
+  label: 'Choose a language',
+};
+/** Nothing is written in English until the heading of the chooser is changed. */
+const threeLanguages: CurrentProtocol = {
+  ...withoutIssues,
+  localization: { defaultLocale: 'en', locales: ['en', 'fr', 'ar'] },
+  stages: [
+    languageChooser,
+    createDefaultFinishSessionStage({
+      id: createProtocolObjectId(),
+      localization: { defaultLocale: 'fr', locales: ['fr', 'ar'] },
+    }),
+  ],
+};
+
 const longName =
   'Kommunikationsnetzwerkforschungsprojekt zur Gesundheitsversorgung in ländlichen und städtischen Regionen';
 
@@ -371,6 +389,72 @@ export const StageOpenOnAPhone: Story = {
       expect(finish.getBoundingClientRect().right).toBeLessThanOrEqual(
         window.innerWidth,
       ),
+    );
+  },
+};
+
+const atLanguageChooser = at(
+  `draft/stages/${encodeURIComponent(languageChooser.id)}`,
+);
+
+const showLanguages: Story['play'] = async ({ canvasElement }) => {
+  await nameField(canvasElement);
+  const canvas = within(canvasElement);
+  await expect(
+    canvas.getByRole('button', { name: 'Remove Arabic' }),
+  ).toBeEnabled();
+  await expect(
+    canvas.queryByRole('link', { name: 'Open translation table' }),
+  ).not.toBeInTheDocument();
+  await expectNoOverflow(canvasElement);
+};
+
+export const LanguageChooserOpen: Story = {
+  args: { protocol: threeLanguages, stageId: languageChooser.id },
+  parameters: atLanguageChooser,
+  play: showLanguages,
+};
+
+export const LanguageChooserOpenOnAPhone: Story = {
+  ...LanguageChooserOpen,
+  globals: { viewport: { value: 'phone' } },
+};
+
+/** The heading that would be deleted with its language is not saved. */
+export const RemovingALanguageOfAnUnsavedHeading: Story = {
+  args: { protocol: threeLanguages, stageId: languageChooser.id },
+  parameters: atLanguageChooser,
+  play: async ({ canvasElement }) => {
+    await nameField(canvasElement);
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole('textbox', { name: /^Heading/ });
+    await waitFor(() => expect(heading).not.toHaveAttribute('readonly'));
+    await userEvent.clear(heading);
+    await userEvent.type(heading, 'Pick your language');
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Default language' }),
+      'French',
+    );
+    const remove = canvas.getByRole('button', { name: 'Remove English' });
+    await waitFor(() => expect(remove).not.toHaveAttribute('aria-disabled'));
+    await userEvent.click(remove);
+    await expect(
+      await screen.findByText(
+        /^The 1 translation written in English will be deleted\./,
+      ),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove language' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await expect(remove).not.toBeInTheDocument();
+    // The heading in the language that is left is another control.
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('textbox', { name: /^Heading/ }),
+      ).toHaveTextContent('Choisissez une langue'),
     );
   },
 };

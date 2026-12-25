@@ -325,12 +325,6 @@ describe('the languages of the protocol in an open language chooser', () => {
     const languages = () =>
       client.host('draft').protocol.getSnapshot().protocol.localization;
     await nameField();
-    const wording = screen.getByRole('switch', {
-      name: 'Customize built-in wording',
-    });
-    if (wording.getAttribute('aria-checked') !== 'true') {
-      fireEvent.click(wording);
-    }
     const heading = await screen.findByRole('textbox', { name: /^Heading/ });
     await waitFor(() => expect(heading).not.toHaveAttribute('readonly'));
     fireEvent.paste(heading, {
