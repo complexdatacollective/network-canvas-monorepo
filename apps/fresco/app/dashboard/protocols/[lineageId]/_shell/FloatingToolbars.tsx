@@ -16,9 +16,12 @@ import {
   ToolbarIconButton,
   ToolbarRow,
 } from '@codaco/fresco-ui/SegmentedToolbar';
-import { textEntryOf } from '@codaco/protocol-builder/form/textEntry';
 import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import {
+  historyStepOf,
+  isKeyTakenElsewhere,
+} from '@codaco/protocol-builder/stagePage/useStageUndoRedo';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
@@ -116,38 +119,6 @@ const messages = defineMessages({
 
 type Step = 'undo' | 'redo';
 
-const stepOf = (event: KeyboardEvent): Step | null => {
-  const { key, metaKey, ctrlKey, altKey, shiftKey, isComposing } = event;
-  if (isComposing || altKey || !(metaKey || ctrlKey)) return null;
-  switch (key.toLowerCase()) {
-    case 'z':
-      return shiftKey ? 'redo' : 'undo';
-    case 'y':
-      return shiftKey ? null : 'redo';
-    default:
-      return null;
-  }
-};
-
-/**
- * Whether the keys belong to something other than the stage: a text field,
- * which has an undo history of its own, an open dialog, or whatever has
- * answered them already. An unavailable button cancels every key and answers
- * none.
- */
-const isTakenElsewhere = ({ defaultPrevented, target }: KeyboardEvent) =>
-  (defaultPrevented &&
-    !(
-      target instanceof Element &&
-      target.closest('button[aria-disabled="true"]')
-    )) ||
-  textEntryOf(target) !== undefined ||
-  Array.from(
-    document.querySelectorAll(
-      '[role="dialog"], [role="alertdialog"]:not([data-edit-request])',
-    ),
-  ).some((dialog) => dialog.closest('[hidden]') === null);
-
 /** Steps through the open stage, or through the draft when no stage is open. */
 const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
   const intl = useAppIntl();
@@ -210,8 +181,13 @@ const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
     }
   };
   const stepOnKey = useEffectEvent((event: KeyboardEvent) => {
-    const direction = stepOf(event);
-    if (direction === null || isTakenElsewhere(event)) return;
+    const direction = historyStepOf(event);
+    if (
+      direction === null ||
+      isKeyTakenElsewhere(event, '[data-edit-request]')
+    ) {
+      return;
+    }
     event.preventDefault();
     void step(direction);
   });
