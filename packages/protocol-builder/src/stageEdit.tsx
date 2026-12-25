@@ -28,6 +28,7 @@ import type {
 import { codebookRefusalMessage } from './codebook/compoundFailureCopy.ts';
 import { blockedHolders } from './codebook/writes.ts';
 import { readOnlyRefusal } from './form/readOnlyRefusal.ts';
+import type { EditorAccess } from './host/editorHost.ts';
 import { newStageFields } from './interfaces/templates.ts';
 import { useProtocolLocalization } from './localization/ProtocolLocalization.tsx';
 import {
@@ -78,7 +79,14 @@ export type StageEditTarget =
       position: number;
       /** Fields on top of the interface's own template. */
       fields?: StageFormDraft;
+      /**
+       * Whether the host lets this person add a stage now. No lock says so
+       * for a stage that the protocol does not contain. Absent: always.
+       */
+      access?: EditorAccess;
     }>;
+
+const ALWAYS_EDITING: EditorAccess = { state: 'editing' };
 
 type ExistingStageTarget =
   | Readonly<{ sectionId: ProtocolSectionId }>
@@ -337,6 +345,7 @@ function CreatingStage({
     stageType: StageType;
     position: number;
     fields?: StageFormDraft;
+    access?: EditorAccess;
   }>;
   formId?: string;
   onSaved?: (sectionId: ProtocolSectionId) => void;
@@ -348,7 +357,7 @@ function CreatingStage({
   const resourceClient = useResourceClient();
   const queryClient = useQueryClient();
   const addKey = useKeptRequestId();
-  const { stageType, position } = target;
+  const { stageType, position, access = ALWAYS_EDITING } = target;
   const extraFields = target.fields;
 
   // Settled once, so a create edits one stage under one id from its first
@@ -469,13 +478,14 @@ function CreatingStage({
       creation,
       committedFields,
       // No lock to wait for: the host mints the section and serialises the
-      // call, so a stage being added is editable from its first keystroke.
-      access: 'editing',
+      // call, so a stage being added is editable from its first keystroke
+      // unless the host says otherwise.
+      access: access.state,
       holder: undefined,
-      readOnlyReason: undefined,
+      readOnlyReason: access.state === 'readOnly' ? access.reason : undefined,
       save,
     }),
-    [committedFields, creation, formId, identity, save],
+    [access, committedFields, creation, formId, identity, save],
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;

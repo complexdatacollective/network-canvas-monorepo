@@ -124,14 +124,16 @@ function carried(
       (key) => !isEqual(before[key], after[key]),
     );
     const kept = Object.entries(held).filter(([key]) => !changed.includes(key));
-    const written = changed
-      .filter((key) => after[key] !== undefined)
-      .map((key): [string, unknown] => [
-        key,
-        Object.hasOwn(held, key)
-          ? carried(before[key], after[key], held[key], winner)
-          : after[key],
-      ]);
+    const written = changed.flatMap((key): [string, unknown][] => {
+      const isHeld = Object.hasOwn(held, key);
+      // One of the two removed the key, and the draft wins if it wrote there.
+      if (after[key] === undefined || !isHeld) {
+        const isDrafts = winner === 'draft' && !isEqual(before[key], held[key]);
+        const value = isDrafts ? held[key] : after[key];
+        return value === undefined ? [] : [[key, value]];
+      }
+      return [[key, carried(before[key], after[key], held[key], winner)]];
+    });
     // In the draft's own key order, with what the change added at the end.
     const order = [
       ...Object.keys(held),

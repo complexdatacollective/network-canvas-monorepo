@@ -297,4 +297,51 @@ describe('stageRestoreRewrite', () => {
     ]);
     expect(stageChangeRewrite(base(), theirs)(draft).prompts).toEqual([]);
   });
+
+  it('keeps a setting that they emptied only when the draft changed it', () => {
+    const before = {
+      ...base(),
+      interviewScript: { en: 'Read this' },
+      form: { title: { en: 'About', es: 'Sobre' }, note: 'Note' },
+    };
+    const { interviewScript: _script, ...theirs } = {
+      ...before,
+      form: { title: { en: 'About' } },
+    };
+    const draft = {
+      ...before,
+      interviewScript: { en: 'My script' },
+      form: { title: { en: 'About', es: 'Mío' }, note: 'Note' },
+    };
+    expect(stageRestoreRewrite(before, theirs)(draft)).toEqual({
+      ...theirs,
+      interviewScript: { en: 'My script' },
+      form: { title: { en: 'About', es: 'Mío' } },
+    });
+    expect(stageRestoreRewrite(before, theirs)(before)).toEqual(theirs);
+    expect(stageChangeRewrite(before, theirs)(draft)).toEqual(theirs);
+  });
+
+  it('keeps a setting empty that the draft emptied and they changed', () => {
+    const before = {
+      ...base(),
+      interviewScript: { en: 'Read this' },
+      form: { title: { en: 'About', es: 'Sobre' } },
+    };
+    const theirs = {
+      ...before,
+      interviewScript: { en: 'Their script' },
+      form: { title: { en: 'About', es: 'Suyo' } },
+      added: 'Theirs',
+    };
+    const { interviewScript: _script, ...draft } = {
+      ...before,
+      form: { title: { en: 'About' } },
+    };
+    expect(stageRestoreRewrite(before, theirs)(draft)).toEqual({
+      ...draft,
+      added: 'Theirs',
+    });
+    expect(stageChangeRewrite(before, theirs)(draft)).toEqual(theirs);
+  });
 });
