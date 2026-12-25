@@ -1,11 +1,4 @@
-import {
-  ArrowRightLeft,
-  Check,
-  Pencil,
-  Plus,
-  Table2,
-  Trash2,
-} from 'lucide-react';
+import { ArrowRightLeft, Check, Pencil, Table2, Trash2 } from 'lucide-react';
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -43,6 +36,7 @@ import {
   useEditorHost,
   useEditorProtocol,
 } from '../host/EditorHostProvider.tsx';
+import ReadOnlyAddButton from '../host/ReadOnlyAddButton.tsx';
 import { ReadOnlyReason, useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 import { describeLanguage } from './languageChoices.ts';
 import {
@@ -226,7 +220,6 @@ const LanguageSelect = ({ hint, onChoose, ...props }: LanguageSelectProps) => {
 const LanguageControls = ({ draft }: ProtocolLanguagesProps) => {
   const intl = useAppIntl();
   const { links } = useEditorHost();
-  const readOnly = useReadOnlyReason();
   const { locales, defaultLocale, fallbackLocale } = useEditorProtocol(
     (protocol) => protocol.localization,
   );
@@ -354,24 +347,13 @@ const LanguageControls = ({ draft }: ProtocolLanguagesProps) => {
             </links.Link>
           </Button>
         )}
-        <Tooltip disabled={readOnly === undefined}>
-          <TooltipTrigger
-            render={
-              <Button
-                ref={addButtonRef}
-                icon={<Plus aria-hidden />}
-                aria-disabled={readOnly !== undefined || undefined}
-                aria-describedby={readOnly?.id}
-                onClick={() => {
-                  if (readOnly === undefined) void addLanguages();
-                }}
-              >
-                {intl.formatMessage(messages.addLanguages)}
-              </Button>
-            }
-          />
-          <TooltipContent className="max-w-64">{readOnly?.text}</TooltipContent>
-        </Tooltip>
+        <ReadOnlyAddButton
+          ref={addButtonRef}
+          variant="default"
+          size="md"
+          label={intl.formatMessage(messages.addLanguages)}
+          onClick={() => void addLanguages()}
+        />
       </div>
     </>
   );

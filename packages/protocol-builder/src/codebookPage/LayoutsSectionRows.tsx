@@ -12,6 +12,7 @@ import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import type { LayoutWithUsage } from '../display/codebookUsage.ts';
+import ReadOnlyAddButton from '../host/ReadOnlyAddButton.tsx';
 import {
   describeUsage,
   Nothing,
@@ -24,7 +25,6 @@ import {
   typeSectionKey,
 } from './codebookSections.ts';
 import { DetailList, DetailRow } from './DetailList.tsx';
-import SectionAddButton from './SectionAddButton.tsx';
 import { useSectionElementIds } from './sectionElements.ts';
 import SectionHeader from './SectionHeader.tsx';
 import type { SectionRowsProps } from './TypeSectionRows.tsx';
@@ -134,7 +134,7 @@ const LayoutsSectionRows = ({
           intl.formatMessage(messages.count, { count: section.layouts.length }),
         ]}
         actions={
-          <SectionAddButton
+          <ReadOnlyAddButton
             label={intl.formatMessage(messages.add)}
             onClick={onAddLayout}
           />

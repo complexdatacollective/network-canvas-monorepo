@@ -10,8 +10,11 @@ import {
 import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 
 type SectionIconButtonProps = Readonly<{
-  /** What the button does and to what, for a screen reader, in English. */
-  name: string;
+  /**
+   * What the button does and to what, for a screen reader, in English. Absent:
+   * the tooltip names it.
+   */
+  name?: string;
   /** What the button does, seen as its tooltip. */
   tooltip: string;
   /**
@@ -24,7 +27,8 @@ type SectionIconButtonProps = Readonly<{
   unavailableReason?: string | undefined;
   onClick: () => void;
 }> &
-  Pick<ComponentProps<typeof IconButton>, 'icon' | 'color'>;
+  Pick<ComponentProps<typeof IconButton>, 'icon' | 'color'> &
+  Pick<ComponentProps<typeof TooltipContent>, 'side'>;
 
 /** A button in the heading of a section that is seen as an icon alone. */
 const SectionIconButton = ({
@@ -32,6 +36,7 @@ const SectionIconButton = ({
   tooltip,
   unavailableReason,
   onClick,
+  side,
   ...props
 }: SectionIconButtonProps) => {
   const reasonId = useId();
@@ -47,8 +52,8 @@ const SectionIconButton = ({
               {...props}
               variant="text"
               size="sm"
-              aria-label={name}
-              lang="en"
+              aria-label={name ?? tooltip}
+              lang={name === undefined ? undefined : 'en'}
               aria-disabled={unavailable || undefined}
               aria-describedby={
                 readOnly?.id ?? (unavailable ? reasonId : undefined)
@@ -59,7 +64,7 @@ const SectionIconButton = ({
             />
           }
         />
-        <TooltipContent className="max-w-64">
+        <TooltipContent side={side} className="max-w-64">
           {reason ?? tooltip}
         </TooltipContent>
       </Tooltip>

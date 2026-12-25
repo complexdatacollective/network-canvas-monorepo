@@ -7,20 +7,13 @@ import {
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
-import { IconButton } from '@codaco/fresco-ui/Button';
 import CheckboxField from '@codaco/fresco-ui/form/fields/Checkbox';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { Label } from '@codaco/fresco-ui/Label';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
-import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 import SectionOutlineItem from '../stagePage/SectionOutlineItem.tsx';
 import {
   type CodebookFilter,
@@ -29,6 +22,7 @@ import {
   unusedRowCount,
 } from './codebookSections.ts';
 import { SectionIcon } from './SectionIcon.tsx';
+import SectionIconButton from './SectionIconButton.tsx';
 
 const messages = defineMessages({
   search: {
@@ -222,8 +216,10 @@ const CodebookSidebar = ({
                 heading={group.heading && intl.formatMessage(group.heading)}
                 action={
                   group.create && (
-                    <CreateTypeButton
-                      label={intl.formatMessage(group.create.label)}
+                    <SectionIconButton
+                      tooltip={intl.formatMessage(group.create.label)}
+                      side="inline-end"
+                      icon={<Plus aria-hidden />}
                       onClick={() =>
                         group.create && onCreateType(group.create.entity)
                       }
@@ -290,35 +286,6 @@ const SidebarGroup = ({
     {children}
   </section>
 );
-
-const CreateTypeButton = ({
-  label,
-  onClick,
-}: Readonly<{ label: string; onClick: () => void }>) => {
-  const readOnly = useReadOnlyReason();
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <IconButton
-            variant="text"
-            size="sm"
-            aria-label={label}
-            icon={<Plus aria-hidden />}
-            aria-disabled={readOnly !== undefined || undefined}
-            aria-describedby={readOnly?.id}
-            onClick={() => {
-              if (readOnly === undefined) onClick();
-            }}
-          />
-        }
-      />
-      <TooltipContent side="inline-end" className="max-w-64">
-        {readOnly?.text ?? label}
-      </TooltipContent>
-    </Tooltip>
-  );
-};
 
 const SidebarEntry = ({
   section,

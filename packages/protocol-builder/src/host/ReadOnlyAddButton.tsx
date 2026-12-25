@@ -1,27 +1,42 @@
 import { Plus } from 'lucide-react';
+import type { Ref } from 'react';
 
-import { Button } from '@codaco/fresco-ui/Button';
+import { Button, type ButtonProps } from '@codaco/fresco-ui/Button';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
 
-import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
+import { useReadOnlyReason } from './ReadOnlyReason.tsx';
 
-/** The button in the heading of a section that adds a row to the section. */
-const SectionAddButton = ({
+type ReadOnlyAddButtonProps = Readonly<{
+  label: string;
+  onClick: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}> &
+  Pick<ButtonProps, 'variant' | 'size'>;
+
+/**
+ * A button that adds something to the protocol. While the protocol can only be
+ * read, it stays focusable and says why it is not available.
+ */
+const ReadOnlyAddButton = ({
   label,
   onClick,
-}: Readonly<{ label: string; onClick: () => void }>) => {
+  ref,
+  variant = 'text',
+  size = 'sm',
+}: ReadOnlyAddButtonProps) => {
   const readOnly = useReadOnlyReason();
   return (
     <Tooltip disabled={readOnly === undefined}>
       <TooltipTrigger
         render={
           <Button
-            variant="text"
-            size="sm"
+            ref={ref}
+            variant={variant}
+            size={size}
             icon={<Plus aria-hidden />}
             aria-disabled={readOnly !== undefined || undefined}
             aria-describedby={readOnly?.id}
@@ -38,4 +53,4 @@ const SectionAddButton = ({
   );
 };
 
-export default SectionAddButton;
+export default ReadOnlyAddButton;
