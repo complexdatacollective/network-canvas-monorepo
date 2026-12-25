@@ -1,5 +1,7 @@
+import { readOwnProperty } from '@codaco/shared-consts';
+
+import { type DefinitionOwner, ownerDefinitionOf } from './codebook/owners.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
-import { type DefinitionOwner, ownerDefinitionOf } from './definition-graph.ts';
 import {
   DYNAMIC_ATTRIBUTE_TYPES,
   type DynamicAttributeType,
@@ -84,31 +86,27 @@ export const ownerValueOf = (
   }
   switch (parsed.kind) {
     case 'attribute': {
-      const variables = definition?.variables ?? {};
-      const variable = Object.hasOwn(variables, parsed.variableId)
-        ? variables[parsed.variableId]
-        : undefined;
+      const variable = readOwnProperty(
+        definition?.variables,
+        parsed.variableId,
+      );
       return variable === undefined
         ? unknown('an attribute')
         : { type: variable.type };
     }
     case 'dynamicAttribute':
     case 'interviewDynamicAttribute': {
-      const dynamicAttributes =
-        (parsed.kind === 'dynamicAttribute' ? definition : codebook.interview)
-          ?.dynamicAttributes ?? {};
-      const dynamicAttribute = Object.hasOwn(dynamicAttributes, parsed.id)
-        ? dynamicAttributes[parsed.id]
-        : undefined;
+      const { dynamicAttributes } =
+        (parsed.kind === 'dynamicAttribute'
+          ? definition
+          : codebook.interview) ?? {};
+      const dynamicAttribute = readOwnProperty(dynamicAttributes, parsed.id);
       return dynamicAttribute === undefined
         ? unknown('a dynamic attribute')
         : { type: dynamicAttribute.type };
     }
     case 'function': {
-      const functions = definition?.functions ?? {};
-      const use = Object.hasOwn(functions, parsed.id)
-        ? functions[parsed.id]
-        : undefined;
+      const use = readOwnProperty(definition?.functions, parsed.id);
       return use === undefined
         ? unknown('a function')
         : { type: FUNCTION_RESULT_TYPES[use.function] };

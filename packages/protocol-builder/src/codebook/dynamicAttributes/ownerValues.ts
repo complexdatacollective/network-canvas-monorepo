@@ -1,12 +1,12 @@
-import type {
-  Codebook,
-  DynamicValueRole,
-  DynamicValueSiteContext,
+import {
+  type Codebook,
+  type DynamicValueRole,
+  type DynamicValueSiteContext,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 
 import type { ConditionSubject } from '../../localization/conditionText.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
-import { codebookOwnerOf } from '../codebookOwners.ts';
 
 /** A dynamic attribute that is being created or changed, and where it is. */
 export type EditedAttribute = Readonly<{
@@ -24,22 +24,6 @@ const without = <T>(
   return rest;
 };
 
-const variablesOf = (
-  codebook: Readonly<Codebook>,
-  owner: CodebookSubject,
-): NonNullable<NonNullable<Codebook['ego']>['variables']> => {
-  switch (owner.entity) {
-    case 'node':
-    case 'edge':
-      return codebook[owner.entity]?.[owner.type]?.variables ?? {};
-    case 'ego':
-      return codebook.ego?.variables ?? {};
-    case 'interview':
-      return {};
-  }
-  return owner satisfies never;
-};
-
 /**
  * What the value and the rules of a dynamic attribute can read: the attributes
  * and the other dynamic attributes of its owner, and the interview's dynamic
@@ -50,13 +34,13 @@ export const ownerValueContext = ({
   owner,
   id,
 }: EditedAttribute): DynamicValueSiteContext => {
-  const definition = codebookOwnerOf(codebook, owner);
+  const definition = ownerDefinitionOf(codebook, owner);
   const role: DynamicValueRole | undefined =
     owner.entity === 'interview' ? undefined : owner.entity;
   // An encrypted answer can be the value of a Text dynamic attribute, and where
   // it cannot be used, the list says why (`refusesEncrypted`).
   const variables = Object.fromEntries(
-    Object.entries(variablesOf(codebook, owner)).map(([key, variable]) => [
+    Object.entries(definition?.variables ?? {}).map(([key, variable]) => [
       key,
       { ...variable, encrypted: false },
     ]),

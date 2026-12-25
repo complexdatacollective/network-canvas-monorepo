@@ -1,46 +1,10 @@
-import type {
-  Codebook,
-  CodebookDynamicAttributes,
-  InterviewDefinition,
-} from '@codaco/protocol-validation';
-import { isRecord, readOwnProperty } from '@codaco/shared-consts';
+import type { Codebook } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../protocol-context.ts';
 
 export const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
   isRecord(value) ? value : {};
-
-/** What every owner in the codebook has, and the attributes of all but one. */
-type OwnedDefinitions = Readonly<{
-  name?: string;
-  variables?: Readonly<
-    Record<string, Readonly<{ name: string; encrypted?: boolean }>>
-  >;
-  dynamicAttributes?: CodebookDynamicAttributes;
-  conditions?: InterviewDefinition['conditions'];
-  functions?: InterviewDefinition['functions'];
-}>;
-
-/**
- * What the codebook has of the node type, the edge type, the participant or
- * the interview that `owner` names, or undefined where it has none.
- */
-export const codebookOwnerOf = (
-  codebook: Readonly<Codebook>,
-  owner: CodebookSubject,
-): OwnedDefinitions | undefined => {
-  switch (owner.entity) {
-    case 'node':
-      return readOwnProperty(codebook.node, owner.type);
-    case 'edge':
-      return readOwnProperty(codebook.edge, owner.type);
-    case 'ego':
-      return codebook.ego;
-    case 'interview':
-      return codebook.interview;
-  }
-  return owner satisfies never;
-};
 
 /**
  * `codebook` with `definition` in the place of what it has of `owner`: the

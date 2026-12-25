@@ -3,11 +3,11 @@ import { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { codebookOwnerOf } from '@codaco/protocol-builder/codebook/codebookOwners';
 import { dynamicAttributeEntries } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
 import { definitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/describeDefinition';
 import { dynamicAttributeUses } from '@codaco/protocol-builder/codebook/dynamicAttributeUses';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
+import { ownerDefinitionOf } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 import type { OwnerRef } from '~/components/Codebook/codebookLinks';
 import { describeDynamicAttributeUses } from '~/components/Codebook/helpers';
@@ -47,7 +47,7 @@ const DynamicAttributes = ({ owner }: Readonly<{ owner: OwnerRef }>) => {
   const { protocol } = useContext(SummaryContext);
   const { codebook, localization } = protocol;
   const uses = useMemo(() => dynamicAttributeUses(protocol), [protocol]);
-  const stored = codebookOwnerOf(codebook, owner);
+  const stored = ownerDefinitionOf(codebook, owner);
   const rows = dynamicAttributeEntries(stored, intl.locale).flatMap(
     ({ id, name, type, description }) => {
       const definition = readOwnProperty(stored?.dynamicAttributes, id);

@@ -1,11 +1,13 @@
-import type { ValuesCodebook } from './codebook/values-codebook.ts';
+import { readOwnProperty } from '@codaco/shared-consts';
+
 import {
-  definitionCycleOf,
   type DefinitionOwner,
   ownerDefinitionOf,
   ownerPath,
-  valueNamesIn,
-} from './definition-graph.ts';
+} from './codebook/owners.ts';
+import type { ValuesCodebook } from './codebook/values-codebook.ts';
+import { definitionCycleOf } from './definition-graph.ts';
+import { valueNamesIn } from './definition-names.ts';
 import {
   type CodebookDynamicAttribute,
   type DynamicAttributeValue,
@@ -121,10 +123,7 @@ export const findDynamicAttributeValueProblems = (
   id: string,
 ): readonly DynamicAttributeProblem[] => {
   const ownerDefinition = ownerDefinitionOf(codebook, owner);
-  const dynamicAttributes = ownerDefinition?.dynamicAttributes ?? {};
-  const definition = Object.hasOwn(dynamicAttributes, id)
-    ? dynamicAttributes[id]
-    : undefined;
+  const definition = readOwnProperty(ownerDefinition?.dynamicAttributes, id);
   if (definition === undefined) return [];
   const problem = (
     path: Path,
@@ -216,10 +215,7 @@ export const findDynamicAttributeProblems = (
   id: string,
 ): readonly DynamicAttributeProblem[] => {
   const ownerDefinition = ownerDefinitionOf(codebook, owner);
-  const dynamicAttributes = ownerDefinition?.dynamicAttributes ?? {};
-  const definition = Object.hasOwn(dynamicAttributes, id)
-    ? dynamicAttributes[id]
-    : undefined;
+  const definition = readOwnProperty(ownerDefinition?.dynamicAttributes, id);
   if (ownerDefinition === undefined || definition === undefined) return [];
   const used = usedDefinitionsOf(ownerDefinition, valueNamesIn(definition));
   const cycle = definitionCycleOf(codebook, {

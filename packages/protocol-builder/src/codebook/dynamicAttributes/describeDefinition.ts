@@ -9,6 +9,7 @@ import {
   isValueCases,
   type LocaleTag,
   type OptionValue,
+  ownerDefinitionOf,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
@@ -21,7 +22,6 @@ import {
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { FunctionRuleReading } from '../../rules/ruleDescription.ts';
 import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
-import { codebookOwnerOf } from '../codebookOwners.ts';
 
 const messages = defineMessages({
   boolean: {
@@ -202,7 +202,7 @@ export type DescribeDefinitionContext = Readonly<{
 }>;
 
 const ownerOf = ({ codebook, owner }: DescribeDefinitionContext) =>
-  codebookOwnerOf(codebook, owner);
+  ownerDefinitionOf(codebook, owner);
 
 const CALCULATIONS = new Set<FunctionUse['function']>([
   'add',

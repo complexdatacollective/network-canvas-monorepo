@@ -1,26 +1,33 @@
-import { isRecord, readOwnProperty } from '@codaco/shared-consts';
+import { readOwnProperty } from '@codaco/shared-consts';
 
-import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
-import type {
-  ValuesCodebook,
-  ValuesOwner,
-} from './codebook/values-codebook.ts';
+import {
+  type DefinitionOwner,
+  definitionOwnersOf,
+  ownerDefinitionOf,
+  ownerPath,
+  ruleOwnerOf,
+} from './codebook/owners.ts';
+import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import type { ResolvedSubject } from './common/subjects.ts';
-import { type ConditionRule, isEdgeCountRule } from './conditions.ts';
-import { isDynamicAttributeType } from './dynamic-attributes.ts';
+import type { ConditionRule } from './conditions.ts';
+import { writtenNames } from './definition-names.ts';
 import {
   dynamicValueNameFor,
+  ownDynamicAttributeName,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
-import { type FilterRule, TypeLevelOperators } from './filters/filter.ts';
-import { findAttributeCandidates, functionInputs } from './functions.ts';
-import { heldTranslations } from './localized-string.ts';
-import { resolveRuleAttribute } from './rule-attributes.ts';
+import type { FilterRule } from './filters/filter.ts';
+import { attributesFindMayRead, functionInputs } from './functions.ts';
+import { resolveRuleAttribute, ruleTargetOf } from './rule-attributes.ts';
+import { encryptedAnswerReadBy } from './text-reads.ts';
 
 /**
  * What the codebook's definitions read: its dynamic attributes, its functions
- * and the Labels of its node types. The one walk of it, from which every check
- * of cycles, of encrypted answers and of what depends on a value is made.
+ * and the Labels of its node types, each read with its path in the codebook.
+ * The checks of cycles and of what depends on a value are made from it. What
+ * the text and rules of any place read, by the role of each entity there, is
+ * the walk of `text-reads.ts`, from which the checks of encrypted answers are
+ * made.
  *
  * A definition reads the values that it names, and what the rules of the
  * conditions that it names compare. The conditions and functions are those of
@@ -28,11 +35,6 @@ import { resolveRuleAttribute } from './rule-attributes.ts';
  */
 
 type Path = readonly (string | number)[];
-
-/** Who has a set of definitions, with the conditions and functions they use. */
-export type DefinitionOwner =
-  | Readonly<{ entity: 'node' | 'edge'; type: string }>
-  | Readonly<{ entity: 'ego' | 'interview' }>;
 
 /**
  * One definition: a dynamic attribute or a function of `owner`, by its id, or
@@ -75,110 +77,12 @@ export type DefinitionRead = Readonly<{ path: Path; presenceOnly: boolean }> &
     | Readonly<{ kind: 'today' }>
   );
 
-/** Where an owner is in the codebook. */
-export const ownerPath = (owner: DefinitionOwner): Path =>
-  'type' in owner ? [owner.entity, owner.type] : [owner.entity];
-
-/** What the codebook has of an owner, or undefined where it has none. */
-export const ownerDefinitionOf = (
-  codebook: ValuesCodebook,
-  owner: DefinitionOwner,
-): ValuesOwner | undefined =>
-  'type' in owner
-    ? readOwnProperty<ValuesOwner>(codebook[owner.entity], owner.type)
-    : codebook[owner.entity];
-
-/** Every owner that the codebook declares: node types, edge types, the participant, the interview. */
-export const definitionOwnersOf = (
-  codebook: ValuesCodebook,
-): DefinitionOwner[] => [
-  ...(['node', 'edge'] as const).flatMap((entity) =>
-    Object.keys(codebook[entity] ?? {}).map((type) => ({ entity, type })),
-  ),
-  ...(['ego', 'interview'] as const).flatMap((entity) =>
-    codebook[entity] === undefined ? [] : [{ entity }],
-  ),
-];
-
-/** A name that a definition writes, with where in the definition it is. */
-type WrittenName = Readonly<{ name: string; path: Path }>;
-
-const conditionName = (conditionId: unknown, path: Path): WrittenName[] =>
-  typeof conditionId === 'string'
-    ? [{ name: dynamicValueNameFor({ kind: 'condition', conditionId }), path }]
-    : [];
-
-/** The name in `{ value: <name> }`; a fixed value and an option have none. */
-const namedValue = (value: unknown, path: Path): WrittenName[] =>
-  isRecord(value) && typeof value.value === 'string' && value.value !== ''
-    ? [{ name: value.value, path: [...path, 'value'] }]
-    : [];
-
-const isDynamicAttribute = (
-  definition: Readonly<Record<string, unknown>>,
-): boolean =>
-  Object.hasOwn(definition, 'type') && isDynamicAttributeType(definition.type);
-
-/**
- * The names that a definition writes, in the order in which it writes them. A
- * definition that is still being edited may lack any part of it.
- */
-const writtenNames = (definition: unknown): WrittenName[] => {
-  if (!isRecord(definition)) return [];
-  if (!isDynamicAttribute(definition)) {
-    return Object.entries(heldTranslations(definition)).flatMap(
-      ([locale, message]) =>
-        dynamicValueNamesIn(message).map((name) => ({ name, path: [locale] })),
-    );
-  }
-  if (definition.type === 'boolean') {
-    return conditionName(definition.conditionId, ['conditionId']);
-  }
-  const { value } = definition;
-  if (!isRecord(value)) return [];
-  if (!('cases' in value)) return namedValue(value, ['value']);
-  const cases: readonly unknown[] = Array.isArray(value.cases)
-    ? value.cases
-    : [];
-  return [
-    ...cases.flatMap((each, index) => {
-      if (!isRecord(each)) return [];
-      const path = ['value', 'cases', index];
-      return [
-        ...conditionName(each.conditionId, [...path, 'conditionId']),
-        ...namedValue(each.value, [...path, 'value']),
-      ];
-    }),
-    ...namedValue(value.otherwise, ['value', 'otherwise']),
-  ];
-};
-
-/**
- * The names that one stored definition (a `CodebookDynamicAttribute` or a
- * `Label`) writes, each once: the names of values,
- * and `condition_<id>` for each condition that decides a case or a version.
- * Read leniently, as a definition that is still being edited has it.
- */
-export const valueNamesIn = (definition: unknown): readonly string[] => [
-  ...new Set(writtenNames(definition).map(({ name }) => name)),
-];
-
 /** The functions of `owner` that a rule or a name reads, as a definition. */
 const functionRef = (owner: DefinitionOwner, id: string): DefinitionRef => ({
   owner,
   kind: 'function',
   id,
 });
-
-/** The owner of what a rule about a node, an edge, the participant or the interview names. */
-const ruleOwnerOf = (rule: FilterRule): DefinitionOwner | undefined => {
-  if (rule.type === 'ego' || rule.type === 'interview') {
-    return { entity: rule.type };
-  }
-  if (rule.type === 'function') return undefined;
-  const type = rule.options.type;
-  return type === undefined ? undefined : { entity: rule.type, type };
-};
 
 /** What one rule of a condition of `owner` reads, at `path`. */
 const ruleReads = (
@@ -187,29 +91,17 @@ const ruleReads = (
   rule: ConditionRule,
   path: Path,
 ): DefinitionRead[] => {
-  if (isEdgeCountRule(rule)) {
-    const { type } = rule.options;
-    return [
-      {
-        kind: 'edges',
-        path,
-        presenceOnly: false,
-        ...(type !== undefined && { type }),
-      },
-    ];
-  }
-  const presenceOnly = TypeLevelOperators.safeParse(
-    rule.options.operator,
-  ).success;
-  if (rule.type === 'function') {
-    const ref = functionRef(owner, rule.options.function);
+  const target = ruleTargetOf(codebook, rule);
+  const { presenceOnly } = target;
+  if (target.kind === 'function') {
+    const ref = functionRef(owner, target.id);
     return [{ kind: 'definition', ref, path, presenceOnly }];
   }
-  const ruleOwner = ruleOwnerOf(rule);
   // An edge type's own rules compare the edge itself; any other rule about an
   // edge first looks for the edges of a node.
   const edges: DefinitionRead[] =
-    rule.type === 'edge' && owner.entity !== 'edge'
+    rule.type === 'edge' &&
+    (target.kind === 'edgeCount' || owner.entity !== 'edge')
       ? [
           {
             kind: 'edges',
@@ -219,29 +111,36 @@ const ruleReads = (
           },
         ]
       : [];
-  const id = 'attribute' in rule.options ? rule.options.attribute : undefined;
-  if (ruleOwner === undefined || id === undefined) return edges;
-  if (
-    ruleOwner.entity === 'interview' ||
-    resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute'
-  ) {
+  if (target.kind === 'dynamicAttribute') {
     const ref: DefinitionRef = {
-      owner: ruleOwner,
+      owner: target.owner,
       kind: 'dynamicAttribute',
-      id,
+      id: target.id,
     };
     return [...edges, { kind: 'definition', ref, path, presenceOnly }];
   }
-  const subject = subjectOf(ruleOwner);
+  if (target.kind !== 'attribute' || target.owner === undefined) return edges;
+  const subject = subjectOf(target.owner);
   return subject === undefined
     ? edges
-    : [...edges, { kind: 'attribute', subject, id, path, presenceOnly }];
+    : [
+        ...edges,
+        { kind: 'attribute', subject, id: target.id, path, presenceOnly },
+      ];
 };
 
 /** The entity that an owner's attributes belong to; the interview has none. */
 const subjectOf = (owner: DefinitionOwner): ResolvedSubject | undefined => {
-  if ('type' in owner) return { entity: owner.entity, type: owner.type };
-  return owner.entity === 'ego' ? { entity: 'ego' } : undefined;
+  switch (owner.entity) {
+    case 'node':
+    case 'edge':
+      return { entity: owner.entity, type: owner.type };
+    case 'ego':
+      return { entity: 'ego' };
+    case 'interview':
+      return undefined;
+  }
+  return owner satisfies never;
 };
 
 /**
@@ -336,19 +235,9 @@ const functionReads = (
   switch (use.function) {
     case 'findAttribute': {
       if (nodeType === undefined) break;
-      const variables =
-        readOwnProperty(codebook.node, nodeType)?.variables ?? {};
-      const { search } = use;
-      // The answer that a search is taken from decides which attribute it
-      // finds, so any text attribute may be read.
-      const looked =
-        'value' in search
-          ? Object.keys(variables).filter(
-              (variableId) => variables[variableId]?.type === 'text',
-            )
-          : findAttributeCandidates(search, variables);
+      const variables = definition?.variables ?? {};
       const subject = { entity: 'node', type: nodeType } as const;
-      for (const variableId of looked) {
+      for (const variableId of attributesFindMayRead(use.search, variables)) {
         reads.push({ ...read, kind: 'attribute', subject, id: variableId });
       }
       break;
@@ -377,6 +266,30 @@ const functionReads = (
   return reads;
 };
 
+/** What the codebook stores of a definition, if anything, and where. */
+export const storedDefinition = (
+  codebook: ValuesCodebook,
+  { owner, kind, id }: DefinitionRef,
+): readonly [definition: unknown, path: Path] => {
+  const definition = ownerDefinitionOf(codebook, owner);
+  const inOwner = ownerPath(owner);
+  switch (kind) {
+    case 'label':
+      return [definition?.label, [...inOwner, 'label']];
+    case 'dynamicAttribute':
+      return [
+        readOwnProperty(definition?.dynamicAttributes, id),
+        [...inOwner, 'dynamicAttributes', id],
+      ];
+    case 'function':
+      return [
+        readOwnProperty(definition?.functions, id),
+        [...inOwner, 'functions', id],
+      ];
+  }
+  return kind satisfies never;
+};
+
 /**
  * What one definition reads directly, in the order in which it is written: the
  * values that it names, and what the rules of the conditions that it names
@@ -384,17 +297,11 @@ const functionReads = (
  */
 export const definitionReads = (
   codebook: ValuesCodebook,
-  { owner, kind, id }: DefinitionRef,
+  ref: DefinitionRef,
 ): readonly DefinitionRead[] => {
+  const { owner, kind, id } = ref;
   if (kind === 'function') return functionReads(codebook, owner, id);
-  const definition = ownerDefinitionOf(codebook, owner);
-  const [stored, path] =
-    kind === 'label'
-      ? [definition?.label, [...ownerPath(owner), 'label']]
-      : [
-          readOwnProperty(definition?.dynamicAttributes, id),
-          [...ownerPath(owner), 'dynamicAttributes', id],
-        ];
+  const [stored, path] = storedDefinition(codebook, ref);
   return writtenNames(stored).flatMap((written) =>
     nameReads(codebook, owner, written.name, [...path, ...written.path]),
   );
@@ -503,17 +410,11 @@ export const dynamicAttributesReading = (
     readsOf(codebook, { owner, kind: 'dynamicAttribute', id }).some(reads),
   );
 
-const isEncryptedAttribute = (
-  codebook: ValuesCodebook,
-  subject: ResolvedSubject,
-  id: string,
-): boolean => {
-  const owner =
-    subject.entity === 'ego'
-      ? codebook.ego
-      : readOwnProperty<ValuesOwner>(codebook[subject.entity], subject.type);
-  const variable = readOwnProperty(owner?.variables, id);
-  return variable?.encrypted === true;
+/** The name by which a definition is read among those of its own owner. */
+const nameOf = ({ owner, kind, id }: DefinitionRef): string => {
+  if (kind === 'function') return dynamicValueNameFor({ kind, id });
+  if (kind === 'label') return dynamicValueNameFor({ kind, role: 'node' });
+  return ownDynamicAttributeName(owner.entity, id);
 };
 
 /**
@@ -525,12 +426,11 @@ export const dynamicAttributeReadsEncrypted = (
   codebook: ValuesCodebook,
   ref: DefinitionRef,
 ): boolean =>
-  readsOf(codebook, ref).some(
-    (read) =>
-      read.kind === 'attribute' &&
-      !read.presenceOnly &&
-      isEncryptedAttribute(codebook, read.subject, read.id),
-  );
+  encryptedAnswerReadBy(
+    nameOf(ref),
+    { kind: 'codebook', ...ref.owner },
+    codebook,
+  ) !== undefined;
 
 /**
  * Whether the attribute that a rule names (`resolveRuleAttribute`) is
@@ -542,25 +442,15 @@ export const ruleAttributeEncrypted = (
   rule: Pick<FilterRule, 'type' | 'options'>,
 ): boolean => {
   const attribute = resolveRuleAttribute(codebook, rule);
-  if (attribute === undefined || attribute.kind === 'layout') return false;
-  const entity = rule.type;
-  if (entity === 'function') return false;
-  const type = 'type' in rule.options ? rule.options.type : undefined;
-  const owner: DefinitionOwner | undefined =
-    entity === 'ego' || entity === 'interview'
-      ? { entity }
-      : type === undefined
-        ? undefined
-        : { entity, type };
-  if (owner === undefined) return false;
-  if (attribute.kind === 'dynamicAttribute') {
-    const ref = { owner, kind: 'dynamicAttribute', id: attribute.id } as const;
-    return dynamicAttributeReadsEncrypted(codebook, ref);
+  const owner = ruleOwnerOf(rule);
+  if (attribute === undefined || owner === undefined) return false;
+  const { kind, id } = attribute;
+  if (kind === 'dynamicAttribute') {
+    return dynamicAttributeReadsEncrypted(codebook, { owner, kind, id });
   }
-  const subject = subjectOf(owner);
+  const variables = ownerDefinitionOf(codebook, owner)?.variables;
   return (
-    subject !== undefined &&
-    isEncryptedAttribute(codebook, subject, attribute.id)
+    kind === 'attribute' && readOwnProperty(variables, id)?.encrypted === true
   );
 };
 
@@ -669,10 +559,7 @@ export const findDefinitionCycles = (
     reported.push(ref);
     return [
       {
-        path: [
-          ...ownerPath(ref.owner),
-          ...(ref.kind === 'label' ? ['label'] : ['dynamicAttributes', ref.id]),
-        ],
+        path: storedDefinition(codebook, ref)[1],
         message: cycle.message,
       },
     ];

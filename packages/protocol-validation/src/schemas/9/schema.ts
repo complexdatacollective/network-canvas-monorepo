@@ -23,13 +23,13 @@ import {
   variableExists,
 } from '../../utils/validation-helpers.ts';
 import { findAssetBlockProblems } from './asset-block-validation.ts';
-import { findColumnMappingProblems } from './common/data-file-columns.ts';
 import {
   definitionOwnersOf,
-  findDefinitionCycles,
   ownerDefinitionOf,
   ownerPath,
-} from './definition-graph.ts';
+} from './codebook/owners.ts';
+import { findColumnMappingProblems } from './common/data-file-columns.ts';
+import { findDefinitionCycles } from './definition-graph.ts';
 import { findDynamicAttributeValueProblems } from './dynamic-attribute-checks.ts';
 import {
   findDynamicValueProblems,

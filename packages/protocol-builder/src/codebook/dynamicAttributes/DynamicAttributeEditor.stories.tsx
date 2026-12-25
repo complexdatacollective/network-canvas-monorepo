@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import type { Condition, FunctionUse } from '@codaco/protocol-validation';
+import {
+  type Condition,
+  type FunctionUse,
+  ownerDefinitionOf,
+} from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -34,7 +38,6 @@ import {
 } from '../../testing/layoutStories.ts';
 import { expectNotClipped } from '../../testing/logicStories.tsx';
 import { testId } from '../../testing/testId.ts';
-import { codebookOwnerOf } from '../codebookOwners.ts';
 import { StoredAttributeEditor } from './StoredAttributeEditor.tsx';
 
 const EDITED = testId('story/edited');
@@ -91,7 +94,7 @@ function StoredOwner({ owner }: Readonly<{ owner: CodebookSubject }>) {
   const { codebook } = useProtocolContext();
   return (
     <output data-testid="stored" className="block font-mono text-xs">
-      {JSON.stringify(codebookOwnerOf(codebook, owner))}
+      {JSON.stringify(ownerDefinitionOf(codebook, owner))}
     </output>
   );
 }

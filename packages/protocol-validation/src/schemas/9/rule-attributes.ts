@@ -1,11 +1,16 @@
 import { readOwnProperty } from '@codaco/shared-consts';
 
+import {
+  type DefinitionOwner,
+  ownerDefinitionOf,
+  ruleOwnerOf,
+} from './codebook/owners.ts';
 import type {
   ValuesCodebook,
   ValuesOption,
-  ValuesOwner,
 } from './codebook/values-codebook.ts';
-import type { FilterRule } from './filters/filter.ts';
+import { type ConditionRule, isEdgeCountRule } from './conditions.ts';
+import { type FilterRule, isPresenceOperator } from './filters/filter.ts';
 import type { VariableType } from './variables/types.ts';
 
 // What the attribute that a rule names is. `definition-graph.ts` imports this
@@ -26,26 +31,6 @@ export type RuleAttribute = Readonly<{
   options?: readonly ValuesOption[];
 }>;
 
-const ownerOf = (
-  codebook: ValuesCodebook,
-  rule: Pick<FilterRule, 'type' | 'options'>,
-): ValuesOwner | undefined => {
-  const entityType = 'type' in rule.options ? rule.options.type : undefined;
-  switch (rule.type) {
-    case 'node':
-      return readOwnProperty(codebook.node, entityType);
-    case 'edge':
-      return readOwnProperty(codebook.edge, entityType);
-    case 'ego':
-      return codebook.ego;
-    case 'interview':
-      return codebook.interview;
-    case 'function':
-    default:
-      return undefined;
-  }
-};
-
 /**
  * What the `attribute` of a rule names: an attribute or a dynamic attribute of
  * the entity type that the rule is about, a layout (in a rule about a node of
@@ -59,7 +44,11 @@ export const resolveRuleAttribute = (
 ): RuleAttribute | undefined => {
   const id = 'attribute' in rule.options ? rule.options.attribute : undefined;
   if (id === undefined) return undefined;
-  const owner = ownerOf(codebook, rule);
+  const ruleOwner = ruleOwnerOf(rule);
+  const owner =
+    ruleOwner === undefined
+      ? undefined
+      : ownerDefinitionOf(codebook, ruleOwner);
   const variable = readOwnProperty(owner?.variables, id);
   if (variable !== undefined) {
     const { name, type, options } = variable;
@@ -81,4 +70,56 @@ export const resolveRuleAttribute = (
       options: dynamicAttribute.options,
     }),
   };
+};
+
+/**
+ * What one rule compares, for the walks of what values read:
+ * - `edgeCount`, how many edges a node has;
+ * - `function`, the result of a function of the owner of the rule itself;
+ * - `dynamicAttribute`, one of `owner`;
+ * - `attribute`, an attribute of `owner`, or a layout. It may not exist, and
+ *   `owner` is undefined where the rule names no type;
+ * - `entity`, nothing but whether there is an entity.
+ *
+ * `presenceOnly`: the rule asks only whether there is an answer or a value, so
+ * it does not read it.
+ */
+export type RuleTarget = Readonly<{ presenceOnly: boolean }> &
+  (
+    | Readonly<{ kind: 'edgeCount' }>
+    | Readonly<{ kind: 'entity' }>
+    | Readonly<{ kind: 'function'; id: string }>
+    | Readonly<{ kind: 'dynamicAttribute'; owner: DefinitionOwner; id: string }>
+    | Readonly<{
+        kind: 'attribute';
+        owner: DefinitionOwner | undefined;
+        id: string;
+      }>
+  );
+
+/**
+ * What `rule` compares (`RuleTarget`). A rule about the interview always
+ * compares a dynamic attribute, even one that does not exist. Any other rule
+ * whose attribute is not known to be a dynamic attribute, as without a
+ * codebook, compares an attribute.
+ */
+export const ruleTargetOf = (
+  codebook: ValuesCodebook | undefined,
+  rule: ConditionRule,
+): RuleTarget => {
+  if (isEdgeCountRule(rule)) return { kind: 'edgeCount', presenceOnly: false };
+  const presenceOnly = isPresenceOperator(rule.options.operator);
+  if (rule.type === 'function') {
+    return { kind: 'function', id: rule.options.function, presenceOnly };
+  }
+  const id = 'attribute' in rule.options ? rule.options.attribute : undefined;
+  if (id === undefined) return { kind: 'entity', presenceOnly };
+  const owner = ruleOwnerOf(rule);
+  const isDynamicAttribute =
+    rule.type === 'interview' ||
+    (codebook !== undefined &&
+      resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute');
+  return owner !== undefined && isDynamicAttribute
+    ? { kind: 'dynamicAttribute', owner, id, presenceOnly }
+    : { kind: 'attribute', owner, id, presenceOnly };
 };

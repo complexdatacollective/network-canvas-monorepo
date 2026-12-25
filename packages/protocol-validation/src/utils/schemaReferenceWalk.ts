@@ -5,11 +5,11 @@ import {
   type AssetReferenceDescriptor,
   getAssetReferenceDescriptor,
 } from '../schemas/9/asset-reference.ts';
+import type { DefinitionOwner } from '../schemas/9/codebook/owners.ts';
 import {
   resolveSubjectValue,
   type ResolvedSubject,
 } from '../schemas/9/common/subjects.ts';
-import type { DefinitionOwner } from '../schemas/9/definition-graph.ts';
 import { isDynamicAttributeReference } from '../schemas/9/dynamic-attribute-reference.ts';
 import { isDynamicValueNameReference } from '../schemas/9/dynamic-value-names.ts';
 import {

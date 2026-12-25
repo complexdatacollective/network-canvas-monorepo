@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import {
   type DynamicValueRole,
@@ -854,6 +854,22 @@ export const findAttributeCandidates = (
   return candidates;
 };
 
+/**
+ * The attributes among `variables` whose answers Find attribute may read, as a
+ * use of it stores its `search`: for text or a regular expression, the ones
+ * that it finds (`findAttributeCandidates`). For a search that is taken from an
+ * answer, every text attribute, because the answer decides which one it finds.
+ */
+export const attributesFindMayRead = (
+  search: Extract<FunctionUse, { function: 'findAttribute' }>['search'],
+  variables: Readonly<Record<string, NamedVariable>>,
+): readonly string[] =>
+  'value' in search
+    ? Object.entries(variables).flatMap(([id, { type }]) =>
+        type === 'text' ? [id] : [],
+      )
+    : findAttributeCandidates(search, variables);
+
 /** How `search` finds an attribute's name: whole, in part, or not at all. */
 const matcherOf = (
   search: FindAttributeSearch,
@@ -891,7 +907,7 @@ const usesReachedFrom = (
     const next = pending.shift();
     if (next === undefined || visited.has(next)) continue;
     visited.add(next);
-    const use = Object.hasOwn(functions, next) ? functions[next] : undefined;
+    const use = readOwnProperty(functions, next);
     if (use === undefined) continue;
     reached.push({ id: next, use });
     for (const { name } of functionInputs(use)) {
@@ -945,9 +961,7 @@ export const valueReadsFunction = (
     const parsed = parseDynamicValueName(next);
     if (parsed?.kind === 'function') {
       if (parsed.id === id) return true;
-      const use = Object.hasOwn(functions, parsed.id)
-        ? functions[parsed.id]
-        : undefined;
+      const use = readOwnProperty(functions, parsed.id);
       if (use !== undefined) {
         pending.push(...functionInputs(use).map((input) => input.name));
       }

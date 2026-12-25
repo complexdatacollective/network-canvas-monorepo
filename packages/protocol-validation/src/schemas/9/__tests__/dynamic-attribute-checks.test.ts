@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import { findLabelCollisions } from '../../../localization/labelCollisions.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
-import type { DefinitionOwner } from '../definition-graph.ts';
+import type { DefinitionOwner } from '../codebook/owners.ts';
 import { findDynamicAttributeProblems } from '../dynamic-attribute-checks.ts';
 import { dynamicValueNameFor, optionCaseKey } from '../dynamic-value-names.ts';
 import { FUNCTION_DEFINITIONS, type FunctionDefinition } from '../functions.ts';

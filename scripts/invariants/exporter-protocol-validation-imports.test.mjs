@@ -100,16 +100,18 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   // (`dynamicValueNameFor`, `parseDynamicValueName`,
   // `dynamicValueReferencesIn`, `dynamicValueCaseOf`), the cases of a dynamic
   // attribute (`isValueCases`), their functions (`functionInputs`,
-  // `findAttributeCandidates`), their conditions (`isEdgeCountRule`, with the
+  // `attributesFindMayRead`), their conditions (`isEdgeCountRule`, with the
   // filter rules that a condition uses, and `resolveRuleAttribute`, which says
   // whether a rule names an attribute or a dynamic attribute), what they read
   // in turn (`textReads`, which takes the names in a definition from
-  // `definition-graph.ts`), and the default Label (`nodeLabelDefinition`,
+  // `definition-names.ts` and the owners of definitions from
+  // `codebook/owners.ts`), and the default Label (`nodeLabelDefinition`,
   // `isDefaultNodeLabel`).
+  'packages/protocol-validation/src/schemas/9/codebook/owners.ts',
   'packages/protocol-validation/src/schemas/9/conditions.ts',
   'packages/protocol-validation/src/schemas/9/contextual-values.ts',
   'packages/protocol-validation/src/schemas/9/default-node-label.ts',
-  'packages/protocol-validation/src/schemas/9/definition-graph.ts',
+  'packages/protocol-validation/src/schemas/9/definition-names.ts',
   'packages/protocol-validation/src/schemas/9/dynamic-attribute-reference.ts',
   'packages/protocol-validation/src/schemas/9/dynamic-attributes.ts',
   'packages/protocol-validation/src/schemas/9/dynamic-value-names.ts',

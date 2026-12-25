@@ -1,3 +1,9 @@
+import {
+  type DefinitionOwner,
+  definitionOwnersOf,
+  ownerDefinitionOf,
+  ownerPath,
+} from '../schemas/9/codebook/owners.ts';
 import { findDuplicateDiseaseLabels } from '../schemas/9/stages/narrative-pedigree.ts';
 import type { CurrentProtocol } from '../schemas/index.ts';
 import type { ProtocolValidationIssue } from '../validation/validate-protocol.ts';
@@ -29,9 +35,7 @@ export type LabelCollision = Readonly<
   } & (
     | {
         kind: 'option';
-        subject:
-          | Readonly<{ entity: 'ego' | 'interview' }>
-          | Readonly<{ entity: 'node' | 'edge'; type: string }>;
+        subject: DefinitionOwner;
         /** The id of the attribute or dynamic attribute. */
         variableId: string;
         /** The attribute's name, or its id where it has none. */
@@ -41,30 +45,19 @@ export type LabelCollision = Readonly<
   )
 >;
 
-type Subject = Extract<LabelCollision, { kind: 'option' }>['subject'];
-
-/** What of an owner in the codebook has options. */
-type OptionOwner = Readonly<{
-  variables?: Readonly<Record<string, unknown>> | undefined;
-  dynamicAttributes?: Readonly<Record<string, unknown>> | undefined;
-}>;
-
 const optionCollisions = (
   protocol: CurrentProtocol,
-  subject: Subject,
+  subject: DefinitionOwner,
   key: 'variables' | 'dynamicAttributes',
   attributes: Readonly<Record<string, unknown>> | undefined,
 ): LabelCollision[] => {
-  const at =
-    'type' in subject
-      ? ['codebook', subject.entity, subject.type]
-      : ['codebook', subject.entity];
   return Object.entries(attributes ?? {}).flatMap(([variableId, variable]) => {
     if (typeof variable !== 'object' || variable === null) return [];
     const name: unknown = Reflect.get(variable, 'name');
     const options: unknown = Reflect.get(variable, 'options');
     const labelPath = (index: number) => [
-      ...at,
+      'codebook',
+      ...ownerPath(subject),
       key,
       variableId,
       'options',
@@ -117,31 +110,14 @@ export const findLabelCollisions = (
       });
     }
   });
-  const addOwner = (subject: Subject, definition: OptionOwner | undefined) => {
-    collisions.push(
-      ...optionCollisions(
-        protocol,
-        subject,
-        'variables',
-        definition?.variables,
-      ),
-      ...optionCollisions(
-        protocol,
-        subject,
-        'dynamicAttributes',
-        definition?.dynamicAttributes,
-      ),
-    );
-  };
-  for (const entity of ['node', 'edge'] as const) {
-    for (const [type, definition] of Object.entries(
-      protocol.codebook[entity] ?? {},
-    )) {
-      addOwner({ entity, type }, definition);
+  for (const owner of definitionOwnersOf(protocol.codebook)) {
+    const definition = ownerDefinitionOf(protocol.codebook, owner);
+    for (const key of ['variables', 'dynamicAttributes'] as const) {
+      collisions.push(
+        ...optionCollisions(protocol, owner, key, definition?.[key]),
+      );
     }
   }
-  addOwner({ entity: 'ego' }, protocol.codebook.ego);
-  addOwner({ entity: 'interview' }, protocol.codebook.interview);
   return collisions;
 };
 

@@ -3,9 +3,10 @@ import { type ReactNode, useId } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type {
-  Codebook,
-  DynamicAttributeType,
+import {
+  type Codebook,
+  type DynamicAttributeType,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
@@ -16,7 +17,6 @@ import {
 } from '../../fields/VariablePill.tsx';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
-import { codebookOwnerOf } from '../codebookOwners.ts';
 import { definitionSummary } from './describeDefinition.ts';
 
 /** One of the dynamic attributes of a codebook owner, for a list of them. */
@@ -149,7 +149,7 @@ export function DynamicAttributeRow({
   const localization = useProtocolLocalization();
   const id = useId();
   const definition = readOwnProperty(
-    codebookOwnerOf(codebook, owner)?.dynamicAttributes,
+    ownerDefinitionOf(codebook, owner)?.dynamicAttributes,
     attribute.id,
   );
   const summary =

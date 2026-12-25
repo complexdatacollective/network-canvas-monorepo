@@ -23,11 +23,11 @@ import Section from '@codaco/fresco-ui/Section';
 import {
   type Codebook,
   createProtocolObjectId,
-  dynamicValueNameFor,
   EdgeCountComparisons,
   edgeCountNeedsValue,
   FUNCTION_RESULT_TYPES,
   type Functions,
+  ownDynamicAttributeName,
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
@@ -1445,13 +1445,7 @@ const withRefusedUnavailable = (
     ? options
     : options.map((option) =>
         option.dynamic === true &&
-        refuses(
-          dynamicValueNameFor(
-            target === 'interview'
-              ? { kind: 'interviewDynamicAttribute', id: option.value }
-              : { kind: 'dynamicAttribute', role: target, id: option.value },
-          ),
-        )
+        refuses(ownDynamicAttributeName(target, option.value))
           ? { ...option, unavailableReason: readsEditedReason(intl) }
           : option,
       );

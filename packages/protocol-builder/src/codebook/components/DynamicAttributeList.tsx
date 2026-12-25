@@ -6,13 +6,16 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { isDynamicAttributeType } from '@codaco/protocol-validation';
+import {
+  isDynamicAttributeType,
+  ownerDefinitionOf,
+} from '@codaco/protocol-validation';
 
 import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
-import { codebookOwnerOf, recordOf } from '../codebookOwners.ts';
+import { recordOf } from '../codebookOwners.ts';
 import { DeletionRefusal } from '../dynamicAttributes/DeletionRefusal.tsx';
 import {
   CodebookRow,
@@ -152,7 +155,7 @@ export default function DynamicAttributeList({
     (id) => onDelete?.(id),
   );
   const entries = dynamicAttributeEntries(
-    codebookOwnerOf(codebook, owner),
+    ownerDefinitionOf(codebook, owner),
     intl.locale,
   );
   if (entries.length === 0 && !showsEmpty) return null;

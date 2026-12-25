@@ -11,6 +11,7 @@ import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { getEntityTypeReferenceDescriptor } from '../entity-type-reference.ts';
 import {
   createFunctionId,
+  attributesFindMayRead,
   findAttributeCandidates,
   FUNCTION_KINDS,
   FUNCTION_DEFINITIONS,
@@ -717,6 +718,26 @@ describe('the attributes that Find attribute looks at', () => {
     expect(
       findAttributeCandidates({ pattern: 'name' }, { ...variables }),
     ).toEqual(first);
+  });
+
+  it('may read every text attribute, and no other, for a search taken from an answer', () => {
+    const search = {
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'ego',
+        variableId: AGE,
+      }),
+    };
+    const other = testVariableId('other');
+    const more = { ...variables, [other]: { name: 'Zzz', type: 'text' } };
+    expect(attributesFindMayRead(search, more)).toEqual([
+      FIRST_NAME,
+      NICKNAME,
+      NAME_ATTRIBUTE,
+      NAMED,
+      other,
+    ]);
+    expect(attributesFindMayRead({ text: 'nick' }, more)).toEqual([NICKNAME]);
   });
 });
 

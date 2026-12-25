@@ -37,7 +37,7 @@ import {
   migrateFamilyPedigreeStages,
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
-import { TypeLevelOperators } from './filters/filter.ts';
+import { isPresenceOperator } from './filters/filter.ts';
 import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
 import { convertFormsToDocuments } from './form-document-migration.ts';
@@ -977,7 +977,7 @@ const comparesEncryptedAttribute = (codebook: unknown, rule: unknown) => {
   }
   const { type, attribute, operator } = rule.options;
   if (typeof type !== 'string' || typeof attribute !== 'string') return false;
-  if (TypeLevelOperators.safeParse(operator).success) return false;
+  if (isPresenceOperator(operator)) return false;
   const variables = subjectVariables(codebook, 'node', { type });
   const variable = variables[attribute];
   return isRecord(variable) && variable.encrypted === true;

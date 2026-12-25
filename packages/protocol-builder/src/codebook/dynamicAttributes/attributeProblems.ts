@@ -10,6 +10,7 @@ import {
   type Stage,
   withoutUnusedTextDefinitions,
   isDynamicAttributeType,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 import { normalizeForComparison, readOwnProperty } from '@codaco/shared-consts';
 
@@ -30,7 +31,7 @@ import { isOptionList } from '../../form/arrayFields/Options.tsx';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import type { DynamicAttributeResult } from '../../localization/useCodebookDynamicAttributes.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
-import { codebookOwnerOf, codebookWithOwner } from '../codebookOwners.ts';
+import { codebookWithOwner } from '../codebookOwners.ts';
 import {
   asBooleanDraft,
   asOptionCases,
@@ -157,7 +158,7 @@ const ownerWith = (
   { codebook, owner, id }: EditedAttribute,
   { attribute, conditions, functions }: DynamicAttributeResult,
 ): Readonly<Record<string, unknown>> => {
-  const stored = codebookOwnerOf(codebook, owner);
+  const stored = ownerDefinitionOf(codebook, owner);
   return {
     ...stored,
     dynamicAttributes: { ...stored?.dynamicAttributes, [id]: attribute },
@@ -337,7 +338,7 @@ export const encryptedUseProblem = (
   )) {
     if (read.kind !== 'attribute' || read.presenceOnly) continue;
     const variable = readOwnProperty(
-      codebookOwnerOf(codebook, read.subject)?.variables,
+      ownerDefinitionOf(codebook, read.subject)?.variables,
       read.id,
     );
     if (variable?.encrypted === true) encrypted.set(read.id, variable.name);

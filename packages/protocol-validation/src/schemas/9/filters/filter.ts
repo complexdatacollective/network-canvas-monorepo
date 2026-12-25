@@ -8,6 +8,13 @@ import { protocolObjectId } from '../protocol-object-id.ts';
 // Operators valid when checking entity type existence (no attribute specified)
 export const TypeLevelOperators = z.enum(['EXISTS', 'NOT_EXISTS']);
 
+/** An operator that asks only whether something is there. */
+export type PresenceOperator = z.infer<typeof TypeLevelOperators>;
+
+/** Whether `value` is an operator that asks only whether something is there. */
+export const isPresenceOperator = (value: unknown): value is PresenceOperator =>
+  TypeLevelOperators.options.some((operator) => operator === value);
+
 // All operators (attribute-level validation happens in logic validation based on variable type)
 export const AllOperators = z.enum([
   'EXISTS',

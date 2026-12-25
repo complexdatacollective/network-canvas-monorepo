@@ -345,6 +345,7 @@ export {
   labelValueContext,
   optionCaseKey,
   optionIdFromCaseKey,
+  ownDynamicAttributeName,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   rewriteDynamicValueReferences,
@@ -377,10 +378,21 @@ export {
   type ValueCases,
 } from './schemas/9/dynamic-attributes.ts';
 export { dynamicAttributeTypesFor } from './schemas/9/owner-values.ts';
-// What the codebook's definitions read: the one walk of it, with the checks
-// that are made from it.
+// The owners of definitions in a codebook, and what it has of each.
 export {
   type DefinitionOwner,
+  definitionOwnersOf,
+  ownerDefinitionOf,
+  ownerPath,
+} from './schemas/9/codebook/owners.ts';
+// The names that one definition writes, and those of the functions that rules
+// compare.
+export { valueNamesIn } from './schemas/9/definition-names.ts';
+export { functionNamesInRules } from './schemas/9/used-definitions.ts';
+// What the codebook's definitions read, with the path of each read, and the
+// checks of cycles and dependants that are made from it. The walk of what text
+// and rules read, by role, is `text-reads.ts`.
+export {
   type DefinitionRead,
   definitionMayRead,
   definitionReads,
@@ -391,7 +403,7 @@ export {
   labelRef,
   readsReachedFrom,
   ruleAttributeEncrypted,
-  valueNamesIn,
+  storedDefinition,
 } from './schemas/9/definition-graph.ts';
 // Every problem with one dynamic attribute, as the schema and its editor both
 // report them.
@@ -433,12 +445,15 @@ export type {
   ValuesOwner,
   ValuesVariable,
 } from './schemas/9/codebook/values-codebook.ts';
-// What text reads: the one walk of the names it reads, through the
-// conditions, functions, dynamic attributes and node Labels it names.
+// What text and rules read, by the role of each entity: the walk of the names
+// that they read, through the conditions, functions, dynamic attributes and node
+// Labels that those name. The walk of what the codebook's definitions read, with
+// paths, is `definition-graph.ts`.
 export {
   type AttributeRead,
   attributesReadBy,
   codebookDynamicAttributeStarts,
+  encryptedAnswerReadBy,
   type TextRead,
   type TextReadPlace,
   type TextReadsCodebook,

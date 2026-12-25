@@ -6,7 +6,7 @@ import type {
 } from '@codaco/protocol-validation';
 import {
   dynamicValueNameFor,
-  findAttributeCandidates,
+  attributesFindMayRead,
   textReads,
 } from '@codaco/protocol-validation/label-reading';
 import {
@@ -170,10 +170,7 @@ const READS_NOTHING: LabelPlan = {
 const plans = new WeakMap<ValuesCodebook, Map<string, LabelPlan>>();
 
 const planOf = (codebook: ValuesCodebook, type: string): LabelPlan => {
-  const own =
-    codebook.node === undefined
-      ? undefined
-      : readOwnProperty(codebook.node, type)?.conditions;
+  const own = readOwnProperty(codebook.node, type)?.conditions;
   const reads = textReads(
     [
       {
@@ -230,8 +227,7 @@ const LABELLED_TYPE = 'labelled';
  * `definition`'s Label may show: those its text names in any language,
  * directly, through the dynamic attributes and functions that it shows, and
  * through every value that those functions' parameters read; for Find
- * attribute, every text attribute it may find (`findAttributeCandidates`), or
- * every text attribute when its search is taken from an answer. For the
+ * attribute, every text attribute it may read (`attributesFindMayRead`). For the
  * starting Label, the text attributes that Find attribute (name) and Find
  * attribute (label) can return. Each once, in order. The interview's dynamic
  * attributes read no attributes.
@@ -260,15 +256,9 @@ export const attributesLabelMayShow = (
     if (parsed.kind !== 'function') continue;
     const use = readOwnProperty(functions, parsed.id);
     if (use?.function !== 'findAttribute' || use.about !== 'node') continue;
-    const { search } = use;
-    // A search taken from an answer may find any text attribute.
-    const found =
-      'value' in search
-        ? Object.keys(variables).filter(
-            (id) => readOwnProperty(variables, id)?.type === 'text',
-          )
-        : findAttributeCandidates(search, variables);
-    for (const id of found) shown.add(id);
+    for (const id of attributesFindMayRead(use.search, variables)) {
+      shown.add(id);
+    }
   }
   return [...shown];
 };

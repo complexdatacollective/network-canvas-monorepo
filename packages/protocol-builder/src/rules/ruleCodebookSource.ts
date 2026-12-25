@@ -2,7 +2,6 @@ import { createContext, useContext } from 'react';
 
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
-  attributesReadBy,
   type Codebook,
   dynamicValueNameFor,
   FUNCTION_RESULT_TYPES,
@@ -11,7 +10,9 @@ import {
   ruleSiteAllowsFunction,
   type Stage,
   type TextReadPlace,
+  encryptedAnswerReadBy,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
@@ -126,7 +127,7 @@ export function useFunctionRules(): FunctionRuleSource | undefined {
  * How the rule descriptions read the uses of functions of `source`. With
  * the codebook and the entities in context, it also knows which uses read an
  * encrypted attribute, directly or through a dynamic attribute
- * (`attributesReadBy`), whose result a rule can only check for an answer. An
+ * (`encryptedAnswerReadBy`), whose result a rule can only check for an answer. An
  * entity whose type is not known, such as an end of an edge, can be of any
  * type. With the site of the rules, it also knows which uses a rule there
  * cannot compare.
@@ -135,8 +136,7 @@ export const functionRuleReadingOf = (
   source: Pick<FunctionRuleSource, 'functions' | 'naming' | 'site'> &
     Partial<Pick<FunctionRuleSource, 'codebook' | 'entities'>>,
 ): FunctionRuleReading => {
-  const functionUseOf = (id: string) =>
-    Object.hasOwn(source.functions, id) ? source.functions[id] : undefined;
+  const functionUseOf = (id: string) => readOwnProperty(source.functions, id);
   const place: TextReadPlace = {
     kind: 'stage',
     functions: source.functions,
@@ -147,13 +147,11 @@ export const functionRuleReadingOf = (
   };
   return {
     readsEncrypted: (id) =>
-      attributesReadBy(
-        [{ name: dynamicValueNameFor({ kind: 'function', id }), place }],
+      encryptedAnswerReadBy(
+        dynamicValueNameFor({ kind: 'function', id }),
+        place,
         source.codebook,
-      ).some(
-        ({ variable, presenceOnly }) =>
-          variable?.encrypted === true && !presenceOnly,
-      ),
+      ) !== undefined,
     label: (id) =>
       functionUseOf(id) === undefined
         ? undefined

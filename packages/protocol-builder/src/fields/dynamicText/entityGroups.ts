@@ -14,10 +14,10 @@ import {
   RULE_SITES,
   type RuleSite,
   valueTypeFits,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import { codebookOwnerOf } from '../../codebook/codebookOwners.ts';
 import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import type {
@@ -672,10 +672,7 @@ const addsTo = (
   if (owner.entity === 'ego') {
     return intl.formatMessage(messages.addsToParticipant);
   }
-  const name =
-    source.codebook === undefined
-      ? undefined
-      : codebookOwnerOf(source.codebook, owner)?.name;
+  const name = ownerDefinitionOf(source.codebook, owner)?.name;
   return intl.formatMessage(
     owner.entity === 'node' ? messages.addsToNodeType : messages.addsToEdgeType,
     { type: name ?? owner.type },
@@ -700,7 +697,7 @@ const readsEncrypted = (
         ? []
         : ownersOf(codebook, entity);
   return owners.some((owner) => {
-    const definition = codebookOwnerOf(codebook, owner);
+    const definition = ownerDefinitionOf(codebook, owner);
     if (choice.kind === 'dynamicAttribute') {
       return (
         readOwnProperty(definition?.dynamicAttributes, choice.variableId) !==

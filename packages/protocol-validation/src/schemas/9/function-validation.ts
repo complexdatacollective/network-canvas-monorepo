@@ -1,11 +1,11 @@
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
-import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import {
   type DefinitionOwner,
   definitionOwnersOf,
   ownerDefinitionOf,
   ownerPath,
-} from './definition-graph.ts';
+} from './codebook/owners.ts';
+import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import type { DynamicValueRole } from './dynamic-value-names.ts';
 import {
   type SiteHit,
@@ -34,7 +34,7 @@ import { ownerValueOf } from './owner-values.ts';
 import { stageRulesOf } from './rule-sites.ts';
 import { stageRoleTypes } from './stage-capabilities.ts';
 import type { Stage } from './stages/index.ts';
-import { attributesReadBy, type TextReadPlace } from './text-reads.ts';
+import { encryptedAnswerReadBy, type TextReadPlace } from './text-reads.ts';
 import { functionNamesInRules, usedDefinitionsOf } from './used-definitions.ts';
 import type { VariableType } from './variables/types.ts';
 
@@ -95,17 +95,6 @@ type OwnerChecks = Readonly<{
   ) => string | undefined;
   readsEncrypted: (id: string, input: FunctionInput) => boolean;
 }>;
-
-/** Whether the value `name`, read at `place`, reads an encrypted answer. */
-const readsEncryptedAnswer = (
-  name: string,
-  place: TextReadPlace,
-  codebook: ValuesCodebook,
-): boolean =>
-  attributesReadBy([{ name, place }], codebook).some(
-    ({ variable, presenceOnly }) =>
-      variable?.encrypted === true && !presenceOnly,
-  );
 
 /**
  * Every problem with the uses of functions of one owner, with paths from the
@@ -257,11 +246,11 @@ export const findOwnerFunctionProblems = (
         : wrongTypeProblem(use, input, false);
     },
     readsEncrypted: (_id, input) =>
-      readsEncryptedAnswer(
+      encryptedAnswerReadBy(
         input.name,
         { kind: 'codebook', ...owner },
         codebook,
-      ),
+      ) !== undefined,
   });
 
 /**
@@ -450,8 +439,10 @@ const stageFunctionProblems = (
       return undefined;
     },
     readsEncrypted: (id, input) =>
-      usesOf(id).some((usedIn) =>
-        readsEncryptedAnswer(input.name, places[usedIn], codebook),
+      usesOf(id).some(
+        (usedIn) =>
+          encryptedAnswerReadBy(input.name, places[usedIn], codebook) !==
+          undefined,
       ),
   });
 };

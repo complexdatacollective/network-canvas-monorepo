@@ -6,10 +6,10 @@ import {
   testVariableId,
 } from '../../../__tests__/testIds.ts';
 import type { StructuralCodebook } from '../codebook/codebook.ts';
+import type { DefinitionOwner } from '../codebook/owners.ts';
 import { type ConditionRule, ConditionRuleSchema } from '../conditions.ts';
 import {
   definitionMayRead,
-  type DefinitionOwner,
   type DefinitionRead,
   definitionReads,
   type DefinitionRef,
@@ -19,8 +19,8 @@ import {
   labelRef,
   readsReachedFrom,
   ruleAttributeEncrypted,
-  valueNamesIn,
 } from '../definition-graph.ts';
+import { valueNamesIn } from '../definition-names.ts';
 import type {
   CodebookDynamicAttribute,
   CodebookDynamicAttributes,

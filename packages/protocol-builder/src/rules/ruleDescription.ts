@@ -15,6 +15,8 @@ import {
   resolveNodeShapeReference,
   type ResolvedNodeShape,
   type RuleSiteDefinition,
+  isPresenceOperator,
+  type PresenceOperator,
 } from '@codaco/protocol-validation';
 
 import {
@@ -24,13 +26,11 @@ import {
 import {
   isCompilablePattern,
   isFilterOperator,
-  isPresenceOperator,
   operandListType,
   operatorLabel,
   operatorsForSubject,
   operatorsWithOptionCount,
   operatorsWithRegExp,
-  type PresenceOperator,
   type RuleAttributeType,
 } from './operators.ts';
 import {

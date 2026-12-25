@@ -6,7 +6,6 @@ import {
 const defaultIntl = createAppIntl({ locale: 'en' });
 import { createSelector } from '@reduxjs/toolkit';
 
-import { codebookOwnerOf } from '@codaco/protocol-builder/codebook/codebookOwners';
 import {
   type DefinitionUse,
   definitionsUsing,
@@ -22,6 +21,7 @@ import {
   type Stage,
   type Variable,
   type Variables,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/store';
 import { getAllVariablesByUUID, getType } from '~/selectors/codebook';
@@ -194,7 +194,7 @@ const describeDefinitionUse = (
   return intl.formatMessage(extraMessages.dynamicAttribute, {
     name,
     type:
-      codebookOwnerOf(codebook, owner)?.name ??
+      ownerDefinitionOf(codebook, owner)?.name ??
       intl.formatMessage(extraMessages.unknown),
   });
 };

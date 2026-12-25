@@ -19,6 +19,7 @@ import {
   resolveNodeShapeReference,
   type ResolvedNodeShape,
   type Stage,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 import {
   datePickerWindows,
@@ -27,7 +28,6 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { codebookOwnerOf } from '../codebook/codebookOwners.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import {
   canAuthorRuleForType,
@@ -213,7 +213,7 @@ const variablesOf = (
             )
         )?.variables ?? EMPTY_VARIABLES);
   const dynamicAttributes = Object.entries(
-    codebookOwnerOf(codebook, owner)?.dynamicAttributes ?? {},
+    ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
   );
   if (dynamicAttributes.length === 0) return variables;
   return Object.freeze({

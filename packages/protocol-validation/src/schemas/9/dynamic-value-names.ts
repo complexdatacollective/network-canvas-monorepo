@@ -279,6 +279,20 @@ export const dynamicValueNameFor = (
 ): DynamicValueName => asDynamicValueName(nameOf(value));
 
 /**
+ * The name of the dynamic attribute `id` where its owner is read by the role of
+ * its own kind: on a node, an edge or the participant, or in the interview.
+ */
+export const ownDynamicAttributeName = (
+  entity: 'node' | 'edge' | 'ego' | 'interview',
+  id: string,
+): DynamicValueName =>
+  dynamicValueNameFor(
+    entity === 'interview'
+      ? { kind: 'interviewDynamicAttribute', id }
+      : { kind: 'dynamicAttribute', role: entity, id },
+  );
+
+/**
  * What a name in a message stands for (see `dynamicValueNameFor`), or
  * undefined when it stands for nothing text can show.
  */

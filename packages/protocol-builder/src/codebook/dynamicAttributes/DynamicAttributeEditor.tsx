@@ -16,6 +16,7 @@ import {
   createDynamicAttributeId,
   type DynamicAttributeType,
   isDynamicAttributeType,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 import { normalizeCodebookName, readOwnProperty } from '@codaco/shared-consts';
 
@@ -46,7 +47,7 @@ import {
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { OptionsFieldSection } from '../../sections/OptionsSection.tsx';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { codebookOwnerOf, recordOf } from '../codebookOwners.ts';
+import { recordOf } from '../codebookOwners.ts';
 import { dynamicAttributeUses } from '../dynamicAttributeUses.ts';
 import { ownDefinitions } from '../ownDefinitions.ts';
 import { useStageUnderEdit } from '../useStageUnderEdit.ts';
@@ -261,7 +262,7 @@ export function DynamicAttributeEditor({
   const { interfaceText } = useProtocolContext();
   const { judgedStages, searchedStages } = useStageUnderEdit();
   const [id] = useState(() => attributeId ?? createDynamicAttributeId());
-  const stored = codebookOwnerOf(codebook, owner);
+  const stored = ownerDefinitionOf(codebook, owner);
   // The attribute as the dialog opened. Only the researcher's own changes are
   // written: a change made elsewhere meanwhile is not one of them.
   const [opened] = useState(() => {

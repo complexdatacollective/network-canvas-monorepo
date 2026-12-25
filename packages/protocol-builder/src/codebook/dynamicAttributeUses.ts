@@ -1,17 +1,19 @@
 import {
   type Codebook,
   collectDynamicAttributeReferences,
+  definitionOwnersOf,
   type DefinitionRead,
-  type DefinitionRef,
   definitionReads,
+  type DefinitionRef,
   labelRef,
+  ownerDefinitionOf,
+  ownerPath,
   parseDynamicValueName,
+  storedDefinition,
   valueNamesIn,
 } from '@codaco/protocol-validation';
-import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../protocol-context.ts';
-import { codebookOwnerOf } from './codebookOwners.ts';
 
 /**
  * One place that reads a dynamic attribute directly:
@@ -49,35 +51,23 @@ type UsesProtocol = Readonly<{
   interfaceText?: unknown;
 }>;
 
-/** The dynamic attributes of `owner`, as places of their own. */
-const owned = (
-  owner: CodebookSubject,
-  dynamicAttributes: Readonly<Record<string, { name: string }>> | undefined,
-) =>
-  Object.entries(dynamicAttributes ?? {}).map(([id, { name }]) => ({
-    ref: { owner, kind: 'dynamicAttribute', id } as const,
-    use: { kind: 'dynamicAttribute', owner, id, name } as const,
-  }));
-
 /** The definitions of the codebook that are places of their own. */
 const definitionPlaces = (
   codebook: Readonly<Codebook>,
-): Readonly<{ ref: DefinitionRef; use: DefinitionUse }>[] => {
-  return [
-    ...Object.entries(codebook.node ?? {}).flatMap(([type, definition]) => [
-      {
-        ref: labelRef(type),
-        use: { kind: 'label', type, name: definition.name } as const,
-      },
-      ...owned({ entity: 'node', type }, definition.dynamicAttributes),
-    ]),
-    ...Object.entries(codebook.edge ?? {}).flatMap(([type, definition]) =>
-      owned({ entity: 'edge', type }, definition.dynamicAttributes),
-    ),
-    ...owned({ entity: 'ego' }, codebook.ego?.dynamicAttributes),
-    ...owned({ entity: 'interview' }, codebook.interview?.dynamicAttributes),
-  ];
-};
+): Readonly<{ ref: DefinitionRef; use: DefinitionUse }>[] =>
+  definitionOwnersOf(codebook).flatMap((owner) => {
+    const definition = ownerDefinitionOf(codebook, owner);
+    const dynamicAttributes = Object.entries(
+      definition?.dynamicAttributes ?? {},
+    ).map(([id, { name }]) => ({
+      ref: { owner, kind: 'dynamicAttribute', id } as const,
+      use: { kind: 'dynamicAttribute', owner, id, name } as const,
+    }));
+    if (owner.entity !== 'node') return dynamicAttributes;
+    const { type } = owner;
+    const use = { kind: 'label', type, name: definition?.name ?? '' } as const;
+    return [{ ref: labelRef(type), use }, ...dynamicAttributes];
+  });
 
 /**
  * What a definition reads directly, or through the conditions and functions of
@@ -125,27 +115,13 @@ const pathsUsedBy = (
   codebook: Readonly<Codebook>,
   definition: DefinitionRef,
 ): readonly CodebookPath[] => {
-  const { owner, kind, id } = definition;
-  const inOwner = 'type' in owner ? [owner.entity, owner.type] : [owner.entity];
-  const stored = codebookOwnerOf(codebook, owner);
-  const [written, path] =
-    kind === 'label'
-      ? [
-          owner.entity === 'node'
-            ? readOwnProperty(codebook.node, owner.type)?.label
-            : undefined,
-          [...inOwner, 'label'],
-        ]
-      : [
-          readOwnProperty(stored?.dynamicAttributes, id),
-          [...inOwner, 'dynamicAttributes', id],
-        ];
+  const [stored, path] = storedDefinition(codebook, definition);
   return [
     path,
-    ...valueNamesIn(written).flatMap((name) => {
+    ...valueNamesIn(stored).flatMap((name) => {
       const parsed = parseDynamicValueName(name);
       return parsed?.kind === 'condition'
-        ? [[...inOwner, 'conditions', parsed.conditionId]]
+        ? [[...ownerPath(definition.owner), 'conditions', parsed.conditionId]]
         : [];
     }),
     ...ownReadsOf(codebook, definition).map((read) => read.path),

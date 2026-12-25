@@ -21,7 +21,7 @@ import type {
   LocalizationDeclaration,
 } from '../localization/localeTag.ts';
 import { localesThatMayBeShown } from '../localization/resolveLocalizedString.ts';
-import { valueNamesIn } from '../schemas/9/definition-graph.ts';
+import { valueNamesIn } from '../schemas/9/definition-names.ts';
 import { stageRulesOf } from '../schemas/9/rule-sites.ts';
 import { stageSchema } from '../schemas/9/stages/index.ts';
 import {

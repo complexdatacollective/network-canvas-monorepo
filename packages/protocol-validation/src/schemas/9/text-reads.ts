@@ -1,31 +1,32 @@
 import { readOwnProperty } from '@codaco/shared-consts';
 
+import {
+  type DefinitionOwner,
+  definitionOwnersOf,
+  ownerDefinitionOf,
+  ownerPath,
+} from './codebook/owners.ts';
 import type {
   ValuesCodebook,
   ValuesOwner,
   ValuesVariable,
 } from './codebook/values-codebook.ts';
-import {
-  type Condition,
-  type ConditionRule,
-  type Conditions,
-  isEdgeCountRule,
-} from './conditions.ts';
-import { valueNamesIn } from './definition-graph.ts';
+import type { Condition, ConditionRule, Conditions } from './conditions.ts';
+import { valueNamesIn } from './definition-names.ts';
 import {
   type AttributeDynamicValueRole,
   type DynamicValueRole,
   dynamicValueNameFor,
+  ownDynamicAttributeName,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
-import { TypeLevelOperators } from './filters/filter.ts';
 import {
-  findAttributeCandidates,
+  attributesFindMayRead,
   functionInputs,
   type Functions,
 } from './functions.ts';
-import { resolveRuleAttribute } from './rule-attributes.ts';
+import { ruleTargetOf } from './rule-attributes.ts';
 
 /** What of a codebook owner its text and definitions are read from. */
 export type TextReadsDefinition = ValuesOwner;
@@ -58,8 +59,7 @@ export type TextReadPlace =
       functions?: Functions | undefined;
       typesOf?: (role: DynamicValueRole) => readonly string[] | undefined;
     }>
-  | Readonly<{ kind: 'codebook'; entity: 'ego' | 'interview' }>
-  | Readonly<{ kind: 'codebook'; entity: 'node' | 'edge'; type: string }>;
+  | (Readonly<{ kind: 'codebook' }> & DefinitionOwner);
 
 /** A name that text reads, with where it is read. */
 export type TextReadStart = Readonly<{ name: string; place: TextReadPlace }>;
@@ -101,7 +101,7 @@ export type AttributeRead = Readonly<{
 
 type Owner = Readonly<{
   key: string;
-  self: 'ego' | 'node' | 'edge' | 'interview';
+  self: DefinitionOwner['entity'];
   definition: ValuesOwner;
 }>;
 
@@ -124,21 +124,16 @@ const NO_CONDITIONS: Conditions = {};
 const NO_FUNCTIONS: Functions = {};
 const NO_OWNERS: readonly Owner[] = [];
 
-const ownerOfType = (
+/** The owner `owner` as the walk reads it, or none where the codebook has none. */
+const ownersAt = (
   codebook: ValuesCodebook | undefined,
-  entity: 'node' | 'edge',
-  type: string,
+  owner: DefinitionOwner,
 ): readonly Owner[] => {
-  const definition = readOwnProperty(codebook?.[entity], type);
+  const definition = ownerDefinitionOf(codebook, owner);
   return definition === undefined
     ? NO_OWNERS
-    : [{ key: `${entity} ${type}`, self: entity, definition }];
+    : [{ key: ownerPath(owner).join(' '), self: owner.entity, definition }];
 };
-
-const egoOwner = (codebook: ValuesCodebook | undefined): readonly Owner[] =>
-  codebook?.ego === undefined
-    ? NO_OWNERS
-    : [{ key: 'ego', self: 'ego', definition: codebook.ego }];
 
 /** The interview has no entry in a codebook that gives it no definitions. */
 const interviewOwner = (codebook: ValuesCodebook | undefined): Owner => ({
@@ -173,10 +168,10 @@ const placeOf = (
       conditions: place.conditions ?? NO_CONDITIONS,
       functions: place.functions ?? NO_FUNCTIONS,
       ownersOf: (role) => {
-        if (role === 'ego') return egoOwner(codebook);
+        if (role === 'ego') return ownersAt(codebook, { entity: 'ego' });
         const entity = role === 'edge' ? 'edge' : 'node';
         const types = typesOf?.(role) ?? Object.keys(codebook?.[entity] ?? {});
-        return types.flatMap((type) => ownerOfType(codebook, entity, type));
+        return types.flatMap((type) => ownersAt(codebook, { entity, type }));
       },
       startRoleOf: (role) => role,
       ownRole: undefined,
@@ -186,10 +181,7 @@ const placeOf = (
   if (place.entity === 'interview') {
     return ownerPlace(interviewOwner(codebook), undefined);
   }
-  const [owner] =
-    'type' in place
-      ? ownerOfType(codebook, place.entity, place.type)
-      : egoOwner(codebook);
+  const [owner] = ownersAt(codebook, place);
   return owner === undefined ? undefined : ownerPlace(owner, place.entity);
 };
 
@@ -222,19 +214,16 @@ const ruleReads = (
   codebook: ValuesCodebook | undefined,
 ): Readonly<{ pending?: Omit<Pending, 'presenceOnly'>; read?: AttributeRead }> &
   Readonly<{ presenceOnly: boolean }> => {
-  if (isEdgeCountRule(rule)) return { presenceOnly: false };
-  const presenceOnly = TypeLevelOperators.safeParse(
-    rule.options.operator,
-  ).success;
-  if (rule.type === 'function') {
-    const name = dynamicValueNameFor({
-      kind: 'function',
-      id: rule.options.function,
-    });
+  const target = ruleTargetOf(codebook, rule);
+  const { presenceOnly } = target;
+  if (target.kind === 'edgeCount' || target.kind === 'entity') {
+    return { presenceOnly };
+  }
+  const { id } = target;
+  if (target.kind === 'function') {
+    const name = dynamicValueNameFor({ kind: 'function', id });
     return { pending: { name, place }, presenceOnly };
   }
-  const id = 'attribute' in rule.options ? rule.options.attribute : undefined;
-  if (id === undefined) return { presenceOnly };
   if (rule.type === 'interview') {
     const name = dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id });
     return { pending: { name, place }, presenceOnly };
@@ -246,13 +235,9 @@ const ruleReads = (
         ? undefined
         : condition.about;
   const role = named === undefined ? undefined : place.startRoleOf(named);
-  const attribute =
-    codebook === undefined ? undefined : resolveRuleAttribute(codebook, rule);
   const owners =
-    rule.type === 'ego'
-      ? egoOwner(codebook)
-      : ownerOfType(codebook, rule.type, rule.options.type ?? '');
-  if (attribute?.kind === 'dynamicAttribute') {
+    target.owner === undefined ? NO_OWNERS : ownersAt(codebook, target.owner);
+  if (target.kind === 'dynamicAttribute') {
     const name = dynamicValueNameFor({
       kind: 'dynamicAttribute',
       role: named ?? 'edge',
@@ -287,13 +272,7 @@ const foundAttributes = (
   const { about, search } = use;
   return place.ownersOf(about).flatMap(({ definition }) => {
     const variables = definition.variables ?? {};
-    // The answer that a search is taken from decides which attribute it
-    // finds, so any text attribute may be read.
-    const looked =
-      'value' in search
-        ? Object.keys(variables).filter((id) => variables[id]?.type === 'text')
-        : findAttributeCandidates(search, variables);
-    return looked.map((variableId) => {
+    return attributesFindMayRead(search, variables).map((variableId) => {
       const variable = readOwnProperty(variables, variableId);
       return {
         role: place.startRoleOf(about),
@@ -467,9 +446,10 @@ const walk = (
  * compare; a function through every value that its parameters read; a dynamic
  * attribute through its value, or the values and conditions of its cases, read
  * where its owner's definitions are; and a node's label through its node
- * type's Label, read so too. The one walk of what text reads: every decision
- * of what to supply text with, or of what it depends on, follows names
- * through it.
+ * type's Label, read so too. Every decision of what to supply text with, or
+ * of what it depends on, follows names through it. What the codebook's
+ * definitions read, with the path of each read, is another walk
+ * (`definition-graph.ts`).
  *
  * Each value is listed once for each place that reads it, in the order it
  * is reached; the names of dynamic attributes and Labels that are followed
@@ -495,9 +475,7 @@ export const textReads = (
  * - each attribute that is named, that a parameter of a function reads, or
  *   that a rule compares;
  * - each attribute that Find attribute looks at, in each entity type that its
- *   node may be of, not `certain`: for text or a regular expression, the ones
- *   that it finds (`findAttributeCandidates`); for a search taken from an
- *   answer, every text attribute, because the answer decides which.
+ *   node may be of, not `certain` (`attributesFindMayRead`).
  *
  * A layout that a rule names is listed as an attribute without a `variable`.
  * Number of nodes, Node number and today's date read none. Every check of
@@ -529,6 +507,25 @@ export const attributesReadBy = (
 };
 
 /**
+ * An encrypted attribute whose answer the value `name`, written at `place`,
+ * reads or may read, at any depth, or undefined where it reads none. A value
+ * that only tests whether there is an answer does not read it.
+ */
+export const encryptedAnswerReadBy = (
+  name: string,
+  place: TextReadPlace,
+  codebook: ValuesCodebook | undefined,
+): (AttributeRead & Readonly<{ variable: ValuesVariable }>) | undefined => {
+  for (const read of attributesReadBy([{ name, place }], codebook)) {
+    const { variable, presenceOnly } = read;
+    if (variable?.encrypted === true && !presenceOnly) {
+      return { ...read, variable };
+    }
+  }
+  return undefined;
+};
+
+/**
  * Where every dynamic attribute of the codebook is read, as `textReads`
  * starts: each by the role of its own entity, or as a value of the interview,
  * among its owner's definitions. The Labels of node types are not among them:
@@ -536,25 +533,12 @@ export const attributesReadBy = (
  */
 export const codebookDynamicAttributeStarts = (
   codebook: TextReadsCodebook | undefined,
-): TextReadStart[] => [
-  ...Object.keys(codebook?.ego?.dynamicAttributes ?? {}).map((id) => ({
-    name: dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'ego', id }),
-    place: { kind: 'codebook', entity: 'ego' } as const,
-  })),
-  ...(['node', 'edge'] as const).flatMap((entity) =>
-    Object.entries(codebook?.[entity] ?? {}).flatMap(([type, definition]) =>
-      Object.keys(definition.dynamicAttributes ?? {}).map((id) => ({
-        name: dynamicValueNameFor({
-          kind: 'dynamicAttribute',
-          role: entity,
-          id,
-        }),
-        place: { kind: 'codebook', entity, type } as const,
-      })),
-    ),
-  ),
-  ...Object.keys(codebook?.interview?.dynamicAttributes ?? {}).map((id) => ({
-    name: dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
-    place: { kind: 'codebook', entity: 'interview' } as const,
-  })),
-];
+): TextReadStart[] =>
+  definitionOwnersOf(codebook).flatMap((owner) =>
+    Object.keys(
+      ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
+    ).map((id) => ({
+      name: ownDynamicAttributeName(owner.entity, id),
+      place: { kind: 'codebook', ...owner },
+    })),
+  );

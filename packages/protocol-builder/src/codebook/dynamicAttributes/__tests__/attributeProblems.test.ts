@@ -11,6 +11,7 @@ import {
   optionCaseKey,
   type Stage,
   withoutVersionsForRemovedOptions,
+  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../../../protocol-context.ts';
@@ -37,7 +38,6 @@ import {
 } from '../../../testing/dynamicAttributeProtocol.ts';
 import { enIntl } from '../../../testing/i18n.ts';
 import { testId } from '../../../testing/testId.ts';
-import { codebookOwnerOf } from '../../codebookOwners.ts';
 import {
   type AttributeForm,
   attributeFromForm,
@@ -67,7 +67,7 @@ const schemaProblems = (codebook: Codebook, stages?: readonly Stage[]) =>
 
 const definitionsOf = (codebook: Codebook, owner: CodebookSubject) => {
   const { conditions = {}, functions = {} } =
-    codebookOwnerOf(codebook, owner) ?? {};
+    ownerDefinitionOf(codebook, owner) ?? {};
   return { conditions, functions };
 };
 
@@ -76,7 +76,7 @@ const said = (message: string | undefined) =>
 
 /** What the editor says of the attribute `EDITED` that a codebook contains. */
 const editorProblem = (codebook: Codebook, owner: CodebookSubject) => {
-  const attribute = codebookOwnerOf(codebook, owner)?.dynamicAttributes?.[
+  const attribute = ownerDefinitionOf(codebook, owner)?.dynamicAttributes?.[
     EDITED
   ];
   const definitions = definitionsOf(codebook, owner);

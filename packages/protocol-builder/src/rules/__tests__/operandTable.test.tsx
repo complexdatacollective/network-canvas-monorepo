@@ -17,6 +17,7 @@ import {
   validateProtocol,
   VariableTypesKeys,
   fieldBlockMarkdown,
+  isPresenceOperator,
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -28,7 +29,6 @@ import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import {
   type OperandControl,
   operandRequirement,
-  isPresenceOperator,
   operatorsForSubject,
   ruleVariableTypes,
 } from '../operators.ts';

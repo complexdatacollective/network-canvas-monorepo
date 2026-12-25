@@ -460,6 +460,7 @@ describe('codebookDynamicAttributeStarts', () => {
       },
     };
     expect(codebookDynamicAttributeStarts(codebook)).toEqual([
+      { name: dynamic(TITLE), place: PERSON_TEXT },
       {
         name: dynamicValueNameFor({
           kind: 'dynamicAttribute',
@@ -468,7 +469,6 @@ describe('codebookDynamicAttributeStarts', () => {
         }),
         place: { kind: 'codebook', entity: 'ego' },
       },
-      { name: dynamic(TITLE), place: PERSON_TEXT },
       {
         name: dynamicValueNameFor({
           kind: 'interviewDynamicAttribute',

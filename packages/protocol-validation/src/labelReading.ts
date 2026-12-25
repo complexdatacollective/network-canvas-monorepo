@@ -27,6 +27,7 @@ export {
   dynamicValueReferencesIn,
 } from './schemas/9/dynamic-values.ts';
 export {
+  attributesFindMayRead,
   findAttributeCandidates,
   FUNCTION_RESULT_TYPES,
   functionInputs,

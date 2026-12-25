@@ -1,3 +1,6 @@
+import { readOwnProperty } from '@codaco/shared-consts';
+
+import type { DefinitionOwner } from './codebook/owners.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import {
   type ConditionRole,
@@ -5,10 +8,7 @@ import {
   type Conditions,
   isEdgeCountRule,
 } from './conditions.ts';
-import {
-  type DefinitionOwner,
-  ruleAttributeEncrypted,
-} from './definition-graph.ts';
+import { ruleAttributeEncrypted } from './definition-graph.ts';
 import {
   type DynamicValueRole,
   dynamicValueNameFor,
@@ -18,9 +18,9 @@ import {
   FilterOperandKinds,
   type FilterRule,
   type FunctionRule,
+  isPresenceOperator,
   LAYOUT_RULE_OPERATORS,
   OperatorsByVariableType,
-  TypeLevelOperators,
 } from './filters/filter.ts';
 import {
   describeFunction,
@@ -34,7 +34,7 @@ import {
   type RuleSite,
   ruleSiteAllowsFunction,
 } from './rule-sites.ts';
-import { attributesReadBy, type TextReadPlace } from './text-reads.ts';
+import { encryptedAnswerReadBy, type TextReadPlace } from './text-reads.ts';
 import { attributeOfType } from './variables/attribute-type-phrase.ts';
 
 type Path = readonly (string | number)[];
@@ -74,9 +74,7 @@ const checkFunctionRule = (
 ) => {
   const optionsPath = [...rulePath, 'options'];
   const { function: functionId, operator, value } = rule.options;
-  const use = Object.hasOwn(functions, functionId)
-    ? functions[functionId]
-    : undefined;
+  const use = readOwnProperty(functions, functionId);
   if (use === undefined) {
     addIssue({
       message: 'This rule uses a function that no longer exists.',
@@ -95,13 +93,10 @@ const checkFunctionRule = (
     return;
   }
   const name = dynamicValueNameFor({ kind: 'function', id: functionId });
-  const encrypted = TypeLevelOperators.safeParse(operator).success
+  const encrypted = isPresenceOperator(operator)
     ? undefined
-    : attributesReadBy([{ name, place }], codebook).find(
-        ({ variable, presenceOnly }) =>
-          variable?.encrypted === true && !presenceOnly,
-      );
-  if (encrypted?.variable !== undefined) {
+    : encryptedAnswerReadBy(name, place, codebook);
+  if (encrypted !== undefined) {
     addIssue({
       message: `The attribute "${encrypted.variable.name}" is encrypted, and ${describeFunction(use)} ${encrypted.certain ? 'reads' : 'may read'} it, so a rule can only check whether the function gives a result. ${CHECKED_WITHOUT_PASSPHRASE}`,
       path: [...optionsPath, 'operator'],
@@ -212,10 +207,7 @@ const checkRule = (
   // what it skips or lists. Whether it was answered at all survives
   // encryption: an answer is encrypted into another string, and an
   // unanswered attribute is stored as no value.
-  if (
-    !TypeLevelOperators.safeParse(operator).success &&
-    ruleAttributeEncrypted(codebook, rule)
-  ) {
+  if (!isPresenceOperator(operator) && ruleAttributeEncrypted(codebook, rule)) {
     addIssue({
       message:
         attribute.kind === 'dynamicAttribute'
@@ -250,9 +242,7 @@ const functionSiteProblem = (
   if (allowed === 'none') {
     return 'A side panel that lists the rows of a data file cannot filter them by the result of a function. Remove this rule.';
   }
-  const use = Object.hasOwn(functions, functionId)
-    ? functions[functionId]
-    : undefined;
+  const use = readOwnProperty(functions, functionId);
   if (
     use === undefined ||
     ruleSiteAllowsFunction(site, functionRolesRead(functionId, functions))

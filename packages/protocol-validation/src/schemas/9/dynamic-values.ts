@@ -1,3 +1,5 @@
+import { readOwnProperty } from '@codaco/shared-consts';
+
 import {
   type DynamicValueArgument,
   type DynamicValueArguments,
@@ -99,6 +101,7 @@ export {
   type LabelledDynamicValueRole,
   optionCaseKey,
   optionIdFromCaseKey,
+  ownDynamicAttributeName,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   TRUE_CASE,
@@ -666,18 +669,13 @@ const INTRINSIC_NAMES: Readonly<Record<IntrinsicDynamicValue, string>> = {
 
 /** The binding of a contextual value's name at a site, read as an own property. */
 const contextualEntryOf = (context: DynamicValueSiteContext, name: string) =>
-  context.contextual !== undefined && Object.hasOwn(context.contextual, name)
-    ? context.contextual[name]
-    : undefined;
+  readOwnProperty(context.contextual, name);
 
 /** A use of a function, by its own id, read as an own property. */
 const functionOf = (
   context: DynamicValueSiteContext,
   id: string,
-): FunctionUse | undefined =>
-  context.functions !== undefined && Object.hasOwn(context.functions, id)
-    ? context.functions[id]
-    : undefined;
+): FunctionUse | undefined => readOwnProperty(context.functions, id);
 
 /** The name of a dynamic attribute of someone on screen, or of the interview. */
 type DynamicAttributeName = Extract<
@@ -694,9 +692,7 @@ const dynamicAttributeOf = (
     parsed.kind === 'interviewDynamicAttribute'
       ? context.interviewDynamicAttributes
       : context.dynamicAttributesFor?.(parsed.role);
-  return definitions !== undefined && Object.hasOwn(definitions, parsed.id)
-    ? definitions[parsed.id]
-    : undefined;
+  return readOwnProperty(definitions, parsed.id);
 };
 
 /**
@@ -707,12 +703,8 @@ const variableOf = (
   context: DynamicValueSiteContext,
   role: DynamicValueRole,
   variableId: string,
-): DynamicValueVariable | undefined => {
-  const variables = context.variablesFor(role);
-  return variables !== undefined && Object.hasOwn(variables, variableId)
-    ? variables[variableId]
-    : undefined;
-};
+): DynamicValueVariable | undefined =>
+  readOwnProperty(context.variablesFor(role), variableId);
 
 /**
  * What a researcher knows a value by: the name of the attribute or dynamic
