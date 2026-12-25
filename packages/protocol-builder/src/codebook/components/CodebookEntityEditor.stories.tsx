@@ -12,6 +12,7 @@ import type { ConnectionNodeType } from '../../fields/AllowedConnectionsField.ts
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { buttonPaint, TRANSPARENT } from '../../testing/buttonPaint.ts';
 import { chooseSelectOption } from '../../testing/chooseSelectOption.ts';
+import { expectLevel } from '../../testing/layoutStories.ts';
 import { ProtocolWithShapeImages } from '../../testing/ProtocolWithShapeImages.tsx';
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
@@ -577,6 +578,16 @@ export const DynamicAttributes: Story = {
       ),
     ).toBeVisible();
     await expect(within(list).getByText('February 3, 2001')).toBeVisible();
+    // With a description or without one, the value is beside the pill.
+    for (const item of within(list).getAllByRole('listitem')) {
+      const pill = item.querySelector('[data-variable-pill-size]');
+      const value = item.querySelector('[id$="-summary"]');
+      await expectLevel(pill, value);
+      await expect(
+        (value?.getBoundingClientRect().left ?? 0) -
+          (pill?.getBoundingClientRect().right ?? 0),
+      ).toBeCloseTo(12, 0);
+    }
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),

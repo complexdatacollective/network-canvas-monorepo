@@ -158,9 +158,11 @@ export default function DynamicAttributeList({
   if (entries.length === 0 && !showsEmpty) return null;
   return (
     <div>
-      <Heading level="h4" margin="none" className="mb-3">
-        {intl.formatMessage(messages.dynamicAttributesHeading)}
-      </Heading>
+      <div className="mb-3">
+        <Heading level="h4" margin="none">
+          {intl.formatMessage(messages.dynamicAttributesHeading)}
+        </Heading>
+      </div>
       {entries.length === 0 ? (
         <Paragraph intent="smallText" emphasis="muted" margin="none">
           {intl.formatMessage(messages.noDynamicAttributes)}

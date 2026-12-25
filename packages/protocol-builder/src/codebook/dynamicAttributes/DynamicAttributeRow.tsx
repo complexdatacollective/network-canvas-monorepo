@@ -28,20 +28,33 @@ export type DynamicAttributeEntry = Readonly<{
 }>;
 
 /**
- * A pill in a row, with its description under it. Each has an id from `id`
- * (`<id>-name`, `<id>-description`), so that the row's button is named by the
- * first and described by the second.
+ * A pill in a row, with what its value is (`summary`) beside it, and its
+ * description under both. Each has an id from `id` (`<id>-name`,
+ * `<id>-summary`, `<id>-description`), so that the row's button is named by the
+ * first two and described by the last.
  */
 export function PillWithDescription({
   id,
+  summary,
   description,
   ...pill
 }: Omit<VariablePillProps, 'descriptionId' | 'size'> &
-  Readonly<{ id: string }>) {
+  Readonly<{ id: string; summary?: string | undefined }>) {
   return (
-    <span className="flex max-w-full min-w-0 flex-col items-start gap-1">
-      <span id={`${id}-name`} className="flex max-w-full min-w-0">
-        <VariablePill {...pill} size="md" />
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="flex min-w-0 items-center gap-3">
+        <span id={`${id}-name`} className="flex max-w-full min-w-0">
+          <VariablePill {...pill} size="md" />
+        </span>
+        {summary !== undefined && (
+          <span
+            id={`${id}-summary`}
+            title={summary}
+            className="min-w-0 flex-1 truncate text-sm"
+          >
+            {summary}
+          </span>
+        )}
       </span>
       {description !== undefined && (
         <VariablePillDescription id={`${id}-description`}>
@@ -144,32 +157,20 @@ export function DynamicAttributeRow({
       ? undefined
       : definitionSummary(intl, definition, { codebook, owner, localization });
   const content = (
-    <>
-      <PillWithDescription
-        id={id}
-        name={attribute.name}
-        kind={attribute.type}
-        dynamic
-        describeKind
-        description={attribute.description}
-      />
-      {summary !== undefined && (
-        <span
-          id={`${id}-summary`}
-          title={summary}
-          className="min-w-0 flex-1 truncate text-sm"
-        >
-          {summary}
-        </span>
-      )}
-    </>
+    <PillWithDescription
+      id={id}
+      name={attribute.name}
+      kind={attribute.type}
+      dynamic
+      describeKind
+      summary={summary}
+      description={attribute.description}
+    />
   );
   if (actions !== undefined) {
     return (
       <div className="border-outline flex min-w-0 flex-wrap items-center gap-3 rounded border px-4 py-2">
-        <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
-          {content}
-        </div>
+        <div className="flex min-w-0 flex-1 basis-60">{content}</div>
         {actions}
       </div>
     );
@@ -186,7 +187,7 @@ export function DynamicAttributeRow({
       onEdit={onEdit}
       disabled={disabled}
     >
-      <span className="flex min-w-0 flex-1 items-center gap-3">{content}</span>
+      {content}
     </CodebookRow>
   );
 }

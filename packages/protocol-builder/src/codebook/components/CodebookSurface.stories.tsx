@@ -245,6 +245,14 @@ export const LabelAndDynamicAttributes: Story = {
     await expect(
       person.getByRole('list', { name: 'Person dynamic attributes' }),
     ).toHaveTextContent('the product of Age and 2');
+    // Each list is as far from its heading as the other.
+    const gapOver = (heading: string, list: string) =>
+      person.getByRole('list', { name: list }).getBoundingClientRect().top -
+      person.getByRole('heading', { name: heading }).getBoundingClientRect()
+        .bottom;
+    await expect(
+      gapOver('Dynamic attributes', 'Person dynamic attributes'),
+    ).toBeGreaterThanOrEqual(12);
 
     const interview = within(
       canvas.getByRole('article', { name: 'Interview' }),
