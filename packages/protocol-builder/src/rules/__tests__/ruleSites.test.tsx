@@ -382,7 +382,15 @@ describe('the rules of a stage', () => {
     await harness.user.click(
       await within(dialog).findByRole('option', { name: /^Number of nodes/ }),
     );
-    expect(await within(dialog).findByText('node type')).toBeInTheDocument();
+    // The one slot of the function. Its menu opens as it is drawn, which draws it
+    // again, so it is looked up afresh each time.
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByRole('button', { name: /, Number of nodes\. / })
+          .map((slot) => slot.textContent),
+      ).toEqual(['node type']),
+    );
     expect(within(dialog).queryByText(/filter rule/i)).toBeNull();
   });
 });
