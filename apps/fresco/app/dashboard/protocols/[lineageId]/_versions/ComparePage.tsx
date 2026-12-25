@@ -19,6 +19,7 @@ import {
   parseSource,
   protocolPath,
 } from '~/lib/protocol-editing/paths';
+import { findVersion } from '~/lib/protocol-editing/versionOfSource';
 import type {
   Outcome,
   ProtocolSummary,
@@ -28,6 +29,7 @@ import type {
 import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolMain from '../_shell/ProtocolMain';
 import { useSourceName } from '../_shell/useSourceName';
+import { useVersionDetail } from '../_shell/useVersionDetail';
 import ChangeList from './ChangeList';
 
 const messages = defineMessages({
@@ -94,20 +96,6 @@ const messages = defineMessages({
     description:
       'Shown on the page that compares two versions of a protocol when no change was found. The page does not look into the files of the resources, such as images.',
   },
-  published: {
-    id: 'fresco.ComparePage.published',
-    defaultMessage:
-      '{count, plural, =0 {{date}, no interviews} one {{date}, # interview} other {{date}, # interviews}}',
-    description:
-      'Below the name of a version on the page that compares two versions: the date of its publication and the number of its interviews.',
-  },
-  interviews: {
-    id: 'fresco.ComparePage.interviews',
-    defaultMessage:
-      '{count, plural, =0 {No interviews} one {# interview} other {# interviews}}',
-    description:
-      'Below the name of a version on the page that compares two versions, when the date of its publication is not known.',
-  },
   unpublished: {
     id: 'fresco.ComparePage.unpublished',
     defaultMessage: 'Not published yet',
@@ -164,22 +152,11 @@ const useVersion = (rowId: string | undefined) => {
 
 const SideDetail = ({ source }: Readonly<{ source: SourceId }>) => {
   const intl = useAppIntl();
-  const { versions } = useProtocol().summary;
-  const version = versions.find(
-    ({ versionNumber }) => source === `v${versionNumber}`,
-  );
-  const count = version?.interviews.total ?? 0;
-  const publishedAt = version?.publishedAt ?? null;
+  const detailOf = useVersionDetail();
+  const version = findVersion(useProtocol().summary.versions, source);
   return (
     <p className="text-text/75 mt-1 text-sm">
-      {version === undefined && intl.formatMessage(messages.unpublished)}
-      {version !== undefined &&
-        (publishedAt === null
-          ? intl.formatMessage(messages.interviews, { count })
-          : intl.formatMessage(messages.published, {
-              count,
-              date: intl.formatDate(publishedAt, { dateStyle: 'long' }),
-            }))}
+      {version ? detailOf(version) : intl.formatMessage(messages.unpublished)}
     </p>
   );
 };
@@ -210,9 +187,7 @@ export default function ComparePage() {
       ? requested
       : defaultOther(summary, source, readable);
 
-  const { outcome, retry } = useVersion(
-    versions.find(({ versionNumber }) => other === `v${versionNumber}`)?.rowId,
-  );
+  const { outcome, retry } = useVersion(findVersion(versions, other)?.rowId);
   const isLater = other === undefined || numberOf(source) > numberOf(other);
   const to = isLater ? source : other;
   const from = isLater ? other : source;

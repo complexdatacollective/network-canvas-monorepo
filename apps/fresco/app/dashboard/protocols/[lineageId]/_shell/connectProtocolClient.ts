@@ -42,6 +42,7 @@ import {
 import { tabId } from '~/lib/protocol-editing/tabId';
 import { createVersionActions } from '~/lib/protocol-editing/versionActions';
 import { createVersionHost } from '~/lib/protocol-editing/versionHost';
+import { findVersion } from '~/lib/protocol-editing/versionOfSource';
 import type {
   LeaseView,
   Outcome,
@@ -394,9 +395,7 @@ function connectVersion({
   basics,
   intl,
 }: SourceOptions): SourceConnection {
-  const version = versions.find(
-    ({ versionNumber }) => source === `v${versionNumber}`,
-  );
+  const version = findVersion(versions, source);
   if (version === undefined) throw new Error(`There is no version ${source}`);
 
   const remote = connectRemote({ url: RPC_URL, tabId, fence: () => null });

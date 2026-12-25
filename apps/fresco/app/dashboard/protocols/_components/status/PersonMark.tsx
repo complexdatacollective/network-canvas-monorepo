@@ -16,7 +16,7 @@ const initialsOf = (username: string) => {
 export default function PersonMark({
   person,
   className,
-}: Readonly<{ person: Person; className?: string }>) {
+}: Readonly<{ person: Pick<Person, 'username'>; className?: string }>) {
   return (
     <span
       aria-hidden

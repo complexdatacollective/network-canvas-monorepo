@@ -21,6 +21,7 @@ import {
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
+import { findVersion } from '~/lib/protocol-editing/versionOfSource';
 import type {
   LeaseView,
   ProtocolSummary,
@@ -146,10 +147,7 @@ export function ProtocolContextProvider({
   // Kept here, so that the page is as it was left after a visit to a stage.
   const [codebookView] = useState(createCodebookView);
   const readOnlyReason = useReason(lease, source);
-  const version =
-    summary.versions.find(
-      ({ versionNumber }) => source === `v${versionNumber}`,
-    ) ?? null;
+  const version = findVersion(summary.versions, source) ?? null;
   const isOlder =
     version !== null && version.schemaVersion < CURRENT_SCHEMA_VERSION;
   const protocol = isOlder ? null : snapshot.protocol;
