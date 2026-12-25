@@ -1,16 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import { z } from 'zod/mini';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CustomFieldValidation } from '@codaco/fresco-ui/form/store/types';
 import type { RuleSite } from '@codaco/protocol-validation';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
-import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
-import { ruleSetTargets, ruleSetValidationMessage } from './ruleSet.ts';
-import { useStageFunctionRuleReading } from './stageFunctionRules.ts';
+import { useRuleSetVerdict } from './useRuleSetVerdict.ts';
 
 /**
  * The rule set's own verdict, expressed as the field's validation.
@@ -40,12 +37,8 @@ export function useRuleSetValidation(
   site: RuleSite,
 ): CustomFieldValidation {
   const { storeApi } = useStageEditorForm();
-  const protocolContext = useProtocolContext();
-  const intl = useAppIntl();
-  const codebook = protocolContext.codebook;
   const value = useStageValue(name);
-  const targets = ruleSetTargets(site);
-  const functions = useStageFunctionRuleReading(site);
+  const verdict = useRuleSetVerdict(site);
 
   // `useField` memoises its validation function on `JSON.stringify` of the
   // validation props, and a function does not survive that serialisation: a
@@ -57,12 +50,7 @@ export function useRuleSetValidation(
   // registered validation judges the set this field is for now and states its
   // verdict in the language the researcher is reading right now, not the ones
   // it was registered with.
-  const judgeAgainst = useLatest({
-    codebook,
-    targets,
-    functions,
-    intl,
-  });
+  const currentVerdict = useLatest(verdict);
   const validation = useMemo<CustomFieldValidation>(
     () => ({
       // The rules are not a shape that can be summarised as an up-front
@@ -71,18 +59,7 @@ export function useRuleSetValidation(
       schema: () =>
         z.unknown().check(
           z.superRefine((fieldValue, ctx) => {
-            const current = judgeAgainst();
-            const message = ruleSetValidationMessage(
-              fieldValue,
-              current.codebook,
-              current.targets,
-              {
-                intl: current.intl,
-                ...(current.functions !== undefined && {
-                  functions: current.functions,
-                }),
-              },
-            );
+            const message = currentVerdict()(fieldValue);
             if (message === undefined) return;
             ctx.addIssue({
               code: 'custom',
@@ -93,13 +70,10 @@ export function useRuleSetValidation(
           }),
         ),
     }),
-    [judgeAgainst],
+    [currentVerdict],
   );
 
-  const message = ruleSetValidationMessage(value, codebook, targets, {
-    intl,
-    ...(functions !== undefined && { functions }),
-  });
+  const message = verdict(value);
 
   // Field validation runs when the researcher touches a field, and on submit.
   // Neither covers the two ways a rule set goes wrong on its own: an edit made

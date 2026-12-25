@@ -8,15 +8,10 @@ import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import type { RuleSite } from '@codaco/protocol-validation';
 
-import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
-import {
-  ruleSetRules,
-  ruleSetTargets,
-  ruleSetValidationMessage,
-} from './ruleSet.ts';
-import { useStageFunctionRuleReading } from './stageFunctionRules.ts';
+import { ruleSetRules } from './ruleSet.ts';
+import { useRuleSetVerdict } from './useRuleSetVerdict.ts';
 
 /** The field a row holds its own filter at: a side panel's, a preset's. */
 const ROW_FILTER_FIELD = 'filter';
@@ -47,28 +42,14 @@ export function useRowFilterValidation(
    */
   dataFileRows?: DataFileRowAttributes,
 ) {
-  const protocolContext = useProtocolContext();
-  const intl = useAppIntl();
-  const functions = useStageFunctionRuleReading(site);
-  const verdict = (value: unknown): string | undefined =>
-    value === undefined
-      ? undefined
-      : ruleSetValidationMessage(
-          value,
-          protocolContext.codebook,
-          ruleSetTargets(site),
-          {
-            intl,
-            ...(functions !== undefined && { functions }),
-            ...(dataFileRows !== undefined && { dataFileRows }),
-          },
-        );
+  const verdict = useRuleSetVerdict(site, dataFileRows);
   const currentVerdict = useLatest(verdict);
 
   return useMemo(
     () => ({
       custom: messageRuleValidation([
-        (value: unknown) => currentVerdict()(value),
+        (value: unknown) =>
+          value === undefined ? undefined : currentVerdict()(value),
       ]),
     }),
     [currentVerdict],
