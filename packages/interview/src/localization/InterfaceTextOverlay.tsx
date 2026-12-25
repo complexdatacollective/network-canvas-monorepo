@@ -74,7 +74,7 @@ const plainValues = (
  * with no text in any of the protocol's languages keeps its catalog wording.
  *
  * The protocol's wording shows the interview attributes (the interview's
- * dynamic values outside a stage, `InterviewDynamicValues`) and the values
+ * dynamic values outside a stage, `StageDynamicValues`) and the values
  * the interface gives the message, as its contextual values.
 
  *

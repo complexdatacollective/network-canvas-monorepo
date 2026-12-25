@@ -23,11 +23,7 @@ import {
 } from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
 import { deleteNode } from '../../store/modules/session';
-import {
-  DynamicValueEntity,
-  InterviewDynamicValues,
-  StageDynamicValues,
-} from '../DynamicValueScope';
+import { DynamicValueEntity, StageDynamicValues } from '../DynamicValueScope';
 
 const AGE = testVariableId('age');
 const VARIABLES: Record<string, Variable> = {
@@ -140,9 +136,9 @@ describe('the network that text outside a stage is given', () => {
     render(
       <Provider store={store}>
         <TestProtocolLocalization>
-          <InterviewDynamicValues>
+          <StageDynamicValues stage={undefined}>
             <Text value={{ en: `You named {${people}}.` }} />
-          </InterviewDynamicValues>
+          </StageDynamicValues>
         </TestProtocolLocalization>
       </Provider>,
     );
@@ -179,9 +175,9 @@ describe('the network that text outside a stage is given', () => {
       render(
         <Provider store={store}>
           <TestProtocolLocalization>
-            <InterviewDynamicValues>
+            <StageDynamicValues stage={undefined}>
               <Text value={{ en: `Today is {${day}}.` }} />
-            </InterviewDynamicValues>
+            </StageDynamicValues>
           </TestProtocolLocalization>
         </Provider>,
       );

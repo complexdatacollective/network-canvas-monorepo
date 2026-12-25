@@ -63,8 +63,8 @@ const DynamicValueScopeContext = createContext<DynamicValueSources | null>(
 
 /**
  * The values text can show where it is rendered: a stage's inside a stage,
- * the interview attributes elsewhere in an interview (see
- * `InterviewDynamicValues`), and null outside an interview.
+ * the interview's elsewhere in an interview (see `StageDynamicValues`), and
+ * null outside an interview.
  */
 export const useDynamicValueSources = (): DynamicValueSources | null =>
   useContext(DynamicValueScopeContext);
@@ -177,22 +177,6 @@ function useInterviewIntrinsics(): InterviewIntrinsics {
 }
 
 /**
- * Supplies the interview attributes and the interview's dynamic attributes to
- * the text inside, for everything the interview shows outside a stage: the
- * interface text that the protocol rewords (`InterfaceTextOverlay`), and the
- * messages around the stages. A stage replaces them with its own values
- * (`StageDynamicValues`).
- */
-export function InterviewDynamicValues({ children }: { children: ReactNode }) {
-  const sources = useStageDynamicValueSources(undefined);
-  return (
-    <DynamicValueScopeContext.Provider value={sources}>
-      {children}
-    </DynamicValueScopeContext.Provider>
-  );
-}
-
-/**
  * Supplies a stage's dynamic values to the text inside it: the interview
  * attributes (the protocol's name, the interview language and the interview's
  * id), the participant's attributes, the stage's conditions and functions, and
@@ -208,7 +192,13 @@ export function StageDynamicValues({
   stage,
   children,
 }: {
-  /** Absent where no stage is shown, which leaves the interview's values. */
+  /**
+   * Undefined around everything that is shown outside a stage: the interface
+   * text that the protocol rewords (`InterfaceTextOverlay`), and the messages
+   * around the stages. The text there has only the interview attributes and the
+   * interview's dynamic attributes, and a stage inside replaces them with its
+   * own values.
+   */
   stage: Stage | undefined;
   children: ReactNode;
 }) {
@@ -232,7 +222,7 @@ export function StageDynamicValues({
  * that belong to a stage other than the one on screen: a Narrative Pedigree
  * labels people in the words of its source Family Pedigree stage, which are
  * read with that stage's own conditions and functions. Without a stage, the
- * interview's values alone (see `InterviewDynamicValues`).
+ * interview's values alone.
  */
 export function useStageDynamicValueSources(
   stage: Stage | undefined,
