@@ -2643,6 +2643,10 @@
     "defaultMessage": "the stage “{name}”",
     "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted. name is the name of a stage, one screen of the interview."
   },
+  "protocolBuilder.dynamicAttributesSection.inUnnamedStage": {
+    "defaultMessage": "this stage",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted or why its type cannot be changed: the stage that the researcher is creating, which has no name yet."
+  },
   "protocolBuilder.dynamicAttributesSection.introduction": {
     "defaultMessage": "The value of a dynamic attribute is calculated from other attributes, and is updated during the interview when they change. It can be calculated by a function, and it can depend on rules. For more information, see the <docs>documentation article about dynamic attributes</docs>.",
     "description": "Explains the dynamic attributes section of a node type, an edge type, the participant or the interview in the codebook. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab."

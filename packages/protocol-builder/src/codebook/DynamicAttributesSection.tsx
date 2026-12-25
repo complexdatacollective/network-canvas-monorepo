@@ -18,6 +18,7 @@ import { DynamicAttributeRow } from './dynamicAttributes/DynamicAttributeRow.tsx
 import { useDynamicAttributeDeletion } from './dynamicAttributes/useDynamicAttributeDeletion.ts';
 import type { CodebookEntityDraft } from './editing.ts';
 import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
+import { useStageUnderEdit } from './useStageUnderEdit.ts';
 
 const messages = defineMessages({
   title: {
@@ -117,7 +118,9 @@ export default function DynamicAttributesSection({
   focus,
 }: CodebookDefinitionSectionProps) {
   const intl = useAppIntl();
-  const { codebook, orderedStages, interfaceText } = useProtocolContext();
+  const { codebook, interfaceText } = useProtocolContext();
+  const { searchedStages } = useStageUnderEdit();
+  const stages = useMemo(() => searchedStages(), [searchedStages]);
   const edited = useMemo(
     () => codebookWithOwner(codebook, subject, draft),
     [codebook, subject, draft],
@@ -140,7 +143,7 @@ export default function DynamicAttributesSection({
   }, []);
 
   const { remove, refusalOf } = useDynamicAttributeDeletion(
-    { codebook: edited, orderedStages, interfaceText },
+    { codebook: edited, stages, interfaceText },
     subject,
     (id) => onDraftChange((current) => withoutDynamicAttribute(current, id)),
   );

@@ -22,6 +22,12 @@ const messages = defineMessages({
     description:
       'One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted. name is the name of a stage, one screen of the interview.',
   },
+  inUnnamedStage: {
+    id: 'protocolBuilder.dynamicAttributesSection.inUnnamedStage',
+    defaultMessage: 'this stage',
+    description:
+      'One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted or why its type cannot be changed: the stage that the researcher is creating, which has no name yet.',
+  },
   inInterfaceText: {
     id: 'protocolBuilder.dynamicAttributesSection.inInterfaceText',
     defaultMessage: 'the built-in wording of the protocol',
@@ -64,7 +70,9 @@ const placeText = (
 ): string => {
   switch (use.kind) {
     case 'stage':
-      return intl.formatMessage(messages.inStage, { name: use.label });
+      return use.label.trim() === ''
+        ? intl.formatMessage(messages.inUnnamedStage)
+        : intl.formatMessage(messages.inStage, { name: use.label });
     case 'interfaceText':
       return intl.formatMessage(messages.inInterfaceText);
     case 'label':

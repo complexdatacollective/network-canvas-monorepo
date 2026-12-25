@@ -128,8 +128,8 @@ export function NodeLabelRow({
  * interview, as a codebook overview lists them (`dynamicAttributeEntries`).
  * Each opens the editor of its owner at that dynamic attribute (`onEdit`,
  * given its id), and can be deleted while nothing uses it (`onDelete`): the
- * places that use it are listed under it otherwise. An empty list is drawn only where `showsEmpty` says that its
- * owner has nothing else.
+ * places that use it are listed under it otherwise. An empty list is drawn only
+ * where `showsEmpty` says that its owner has nothing else.
  */
 export default function DynamicAttributeList({
   name,
@@ -152,9 +152,9 @@ export default function DynamicAttributeList({
   showsEmpty?: boolean;
 }>) {
   const intl = useAppIntl();
-  const { codebook } = protocol;
+  const { codebook, orderedStages, interfaceText } = protocol;
   const { remove, refusalOf } = useDynamicAttributeDeletion(
-    protocol,
+    { codebook, stages: orderedStages, interfaceText },
     owner,
     (id) => onDelete?.(id),
   );

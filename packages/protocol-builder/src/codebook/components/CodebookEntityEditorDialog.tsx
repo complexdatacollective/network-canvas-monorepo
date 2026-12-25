@@ -16,7 +16,6 @@ import {
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
-import { stageDocument } from '../../stageDocument.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
@@ -32,7 +31,6 @@ import {
   stagesLeftWithUnworkableOneToManyTypes,
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
-  stagesWithDraft,
   type StageUsingEdgeType,
 } from '../edgeTypeStages.ts';
 import {
@@ -42,6 +40,7 @@ import {
 } from '../editing.ts';
 import { useNewNodeLabelWording } from '../nodeLabelWording.ts';
 import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
+import { useStageUnderEdit } from '../useStageUnderEdit.ts';
 import {
   refusedWrite,
   useCodebookSectionWrite,
@@ -265,7 +264,8 @@ function EntityEditorDialog({
   unavailableReason,
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
-  const { codebook, orderedStages } = useProtocolContext();
+  const { codebook } = useProtocolContext();
+  const { draft: stageUnderEdit, judgedStages } = useStageUnderEdit();
   const labelWording = useNewNodeLabelWording();
   const createEntity = useCreateCodebookEntity();
   const writeSection = useCodebookSectionWrite();
@@ -320,20 +320,6 @@ function EntityEditorDialog({
     [codebook, entity, mode, typeId],
   );
 
-  /*
-    Inside a stage edit, the stage under edit is judged as the researcher has
-    it now rather than as the protocol last stored it.
-  */
-  const stageUnderEdit = () =>
-    stageEdit === null
-      ? undefined
-      : stageDocument(stageEdit.identity, stageEdit.liveDraft());
-  const judgedStages = () => {
-    const draft = stageUnderEdit();
-    return stageEdit === null || draft === undefined
-      ? orderedStages
-      : stagesWithDraft(orderedStages, stageEdit.identity.id, draft);
-  };
   const edgeType: EdgeTypeEditing | undefined = (() => {
     if (entity !== 'edge') return undefined;
     const nodeTypes = Object.entries(codebook.node ?? {}).map(

@@ -48,6 +48,7 @@ import { useProtocolContext } from '../../state/protocolContext.ts';
 import { codebookOwnerOf, entryOf, recordOf } from '../codebookOwners.ts';
 import { dynamicAttributeUses } from '../dynamicAttributeUses.ts';
 import { ownDefinitions } from '../ownDefinitions.ts';
+import { useStageUnderEdit } from '../useStageUnderEdit.ts';
 import {
   asValueCases,
   asValueDraft,
@@ -251,7 +252,8 @@ export function DynamicAttributeEditor({
   finalFocus,
 }: DynamicAttributeEditorProps) {
   const intl = useAppIntl();
-  const { orderedStages, interfaceText } = useProtocolContext();
+  const { interfaceText } = useProtocolContext();
+  const { judgedStages, searchedStages } = useStageUnderEdit();
   const [id] = useState(() => attributeId ?? createDynamicAttributeId());
   const stored = codebookOwnerOf(codebook, owner);
   // The attribute as the dialog opened. Only the researcher's own changes are
@@ -276,10 +278,10 @@ export function DynamicAttributeEditor({
     () =>
       dynamicAttributeUses({
         codebook,
-        stages: orderedStages,
+        stages: searchedStages(),
         interfaceText,
       }).get(id) ?? [],
-    [codebook, orderedStages, interfaceText, id],
+    [codebook, searchedStages, interfaceText, id],
   );
 
   /** What the form's values make, with only the definitions changed here. */
@@ -324,7 +326,7 @@ export function DynamicAttributeEditor({
           intl,
           edited,
           result,
-          orderedStages,
+          judgedStages(),
         );
         return problem === undefined ? undefined : { formErrors: [problem] };
       }}

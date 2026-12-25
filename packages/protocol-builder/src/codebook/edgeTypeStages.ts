@@ -140,7 +140,7 @@ export const stagesLeftWithUnworkableOneToManyTypes = (
 };
 
 /** `stages` with `judged` in place of the stage `stageId`, or added to them. */
-const withStage = <S extends { id: string }>(
+export const withStage = <S extends { id: string }>(
   stages: readonly S[],
   stageId: string,
   judged: S | undefined,
@@ -152,7 +152,7 @@ const withStage = <S extends { id: string }>(
 };
 
 /**
- * The stages an edge type's change is judged against inside a stage edit:
+ * The stages that a change to the codebook is judged against inside a stage edit:
  * the stage under edit as the researcher has it now (`draft`), in place of the
  * copy the protocol holds. A draft that is not a valid stage yet, which is the
  * usual state of a stage mid-edit, cannot be judged as one, so the stored copy
