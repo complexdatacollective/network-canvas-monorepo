@@ -434,8 +434,11 @@ type LogicCaseControlProps = LogicPartProps &
      * here, only once its rules have been changed.
      */
     hadAtOpening: boolean;
-    /** Whether what the case gives is drawn beside it, in the same row. */
-    besideContent?: boolean;
+    /**
+     * Whether it is in a row of the cases (`LogicCaseRows`), whose columns its
+     * parts then go in.
+     */
+    inCaseRow?: boolean;
   }>;
 
 /**
@@ -453,7 +456,7 @@ export function LogicCaseControl({
   caseKey,
   heading,
   hadAtOpening,
-  besideContent = false,
+  inCaseRow = false,
 }: LogicCaseControlProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
@@ -475,7 +478,10 @@ export function LogicCaseControl({
       aria-label={label}
       variant="text"
       size="sm"
-      className="col-start-2 row-start-1 shrink-0"
+      className={cx(
+        'col-start-2 row-start-1 shrink-0',
+        inCaseRow && '@min-[34rem]:col-start-3',
+      )}
       onClick={(event) => {
         removing(event.currentTarget);
         apply(next);
@@ -492,25 +498,39 @@ export function LogicCaseControl({
         naming: environment.naming,
         locale: environment.locale,
       }).versionLabel(meta, caseKey);
+    const labelled = (
+      <CaseLabel
+        label={label}
+        className="min-w-0 flex-1 text-sm font-bold wrap-break-word"
+      />
+    );
+    const remove =
+      state.answerKeys.includes(caseKey) &&
+      !readOnly &&
+      removeButton(`Remove the case: ${presentationalTextValue(label)}`, {
+        ...state,
+        answerKeys: state.answerKeys.filter((each) => each !== caseKey),
+      });
+    if (inCaseRow) {
+      return (
+        <>
+          <div
+            // Level with the control in what the case gives, where that is
+            // beside it, whatever is under that control.
+            className="col-start-1 row-start-1 flex min-h-10 min-w-0 items-center @min-[34rem]:min-h-12"
+          >
+            {labelled}
+          </div>
+          {remove !== false && (
+            <div className="contents @min-[34rem]:[&>*]:my-1">{remove}</div>
+          )}
+        </>
+      );
+    }
     return (
-      <div
-        className={cx(
-          'flex min-w-0 items-center gap-2 text-sm',
-          // Level with the control in what the case gives, whatever is under
-          // that control.
-          besideContent ? 'min-h-12 self-start' : 'min-h-10',
-        )}
-      >
-        <CaseLabel
-          label={label}
-          className="min-w-0 flex-1 font-bold wrap-break-word"
-        />
-        {state.answerKeys.includes(caseKey) &&
-          !readOnly &&
-          removeButton(`Remove the case: ${presentationalTextValue(label)}`, {
-            ...state,
-            answerKeys: state.answerKeys.filter((each) => each !== caseKey),
-          })}
+      <div className="flex min-h-10 min-w-0 items-center gap-2">
+        {labelled}
+        {remove}
       </div>
     );
   }
@@ -520,51 +540,72 @@ export function LogicCaseControl({
     value,
     label: ruleCaseHeading(intl, value, index),
   });
+  const whenChoice = (
+    <SelectField
+      name={`${name}-${conditionId}-when`}
+      // Read only by a screen reader, so English.
+      aria-label={`When case ${index + 1} is shown`}
+      size="sm"
+      className="w-auto max-w-full shrink-0 justify-self-start font-bold"
+      readOnly={readOnly}
+      options={[whenOption('met'), whenOption('notMet')]}
+      value={when}
+      onChange={(next) => {
+        if ((next !== 'met' && next !== 'notMet') || next === when) return;
+        apply({
+          ...state,
+          conditionVersions: state.conditionVersions.map((each) =>
+            each.conditionId === conditionId ? { ...each, when: next } : each,
+          ),
+        });
+      }}
+    />
+  );
+  const rules = (
+    <CaseRules
+      name={`${name}-${conditionId}`}
+      condition={conditionIn(environment.conditions.values, conditionId)}
+      readOnly={readOnly}
+      showsProblem={touched || hadAtOpening}
+      // In a narrow place, under the choice and the button that removes the
+      // case.
+      className={cx(
+        'col-span-full row-start-2',
+        inCaseRow &&
+          '@min-[34rem]:col-span-1 @min-[34rem]:col-start-2 @min-[34rem]:row-start-1',
+      )}
+      onChange={(condition) => {
+        setTouched(true);
+        writeConditionsTo(environment, { [conditionId]: condition });
+      }}
+    />
+  );
+  const remove =
+    index > 0 &&
+    !readOnly &&
+    removeButton(`Remove case ${index + 1}`, {
+      ...state,
+      conditionVersions: state.conditionVersions.filter(
+        (each) => each.conditionId !== conditionId,
+      ),
+    });
+  if (inCaseRow) {
+    return (
+      <div className="contents text-sm">
+        {whenChoice}
+        {rules}
+        {remove}
+      </div>
+    );
+  }
   return (
     <div className="@container w-full min-w-0">
       <div className="grid min-h-10 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-sm @min-[28rem]:flex">
         <div className="contents min-w-0 flex-1 flex-wrap items-start gap-2 @min-[28rem]:flex">
-          <SelectField
-            name={`${name}-${conditionId}-when`}
-            // Read only by a screen reader, so English.
-            aria-label={`When case ${index + 1} is shown`}
-            size="sm"
-            className="w-auto max-w-full shrink-0 justify-self-start font-bold"
-            readOnly={readOnly}
-            options={[whenOption('met'), whenOption('notMet')]}
-            value={when}
-            onChange={(next) => {
-              if ((next !== 'met' && next !== 'notMet') || next === when)
-                return;
-              apply({
-                ...state,
-                conditionVersions: state.conditionVersions.map((each) =>
-                  each.conditionId === conditionId
-                    ? { ...each, when: next }
-                    : each,
-                ),
-              });
-            }}
-          />
-          <CaseRules
-            name={`${name}-${conditionId}`}
-            condition={conditionIn(environment.conditions.values, conditionId)}
-            readOnly={readOnly}
-            showsProblem={touched || hadAtOpening}
-            onChange={(condition) => {
-              setTouched(true);
-              writeConditionsTo(environment, { [conditionId]: condition });
-            }}
-          />
+          {whenChoice}
+          {rules}
         </div>
-        {index > 0 &&
-          !readOnly &&
-          removeButton(`Remove case ${index + 1}`, {
-            ...state,
-            conditionVersions: state.conditionVersions.filter(
-              (each) => each.conditionId !== conditionId,
-            ),
-          })}
+        {remove}
       </div>
     </div>
   );
@@ -714,10 +755,7 @@ type LogicCaseRowsProps = LogicPartProps &
      * once a form that the logic is in has refused to be saved.
      */
     showsProblems?: boolean;
-    /**
-     * What a case gives, drawn beside what selects it where the container has
-     * room, and under it elsewhere: its words, or its value.
-     */
+    /** What a case gives: its words, or its value. */
     content?: (key: string) => ReactNode;
   }>;
 
@@ -725,6 +763,14 @@ type LogicCaseRowsProps = LogicPartProps &
  * A row for each case: what selects it (`LogicCaseControl`) and, with
  * `content`, what it gives. It needs a `DynamicTextEnvironment` and an
  * ancestor that is a size container, and no text editor.
+ *
+ * Where the container has room, what introduces each case (“If”, or an answer)
+ * is in a first column that is as wide as the widest of them, so that
+ * everything after it starts at the same place in every row: the rules with
+ * what the case gives under them, which a sentence and a function in a string
+ * are often too long to share a line with, or, beside an answer, what the case
+ * gives alone. The button that removes a case is at the end of its first line.
+ * Elsewhere they are one under the other.
  *
  * That a case has no rules is always said. It is drawn as a problem at once
  * for a case that the logic already had as its settings opened, since that
@@ -746,17 +792,19 @@ export function LogicCaseRows({
   const [hadAtOpening] = useState<ReadonlySet<string>>(
     () => new Set(justPutIn ? [] : keys),
   );
+  const { changesLogic } = useDynamicTextEnvironment();
+  const removable = state.kind === 'answers' && changesLogic;
+  const hasRules = (key: string) =>
+    state.conditionVersions.some(
+      ({ conditionId }) => conditionVersionKey(conditionId) === key,
+    );
   return (
-    <div>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 @min-[34rem]:grid-cols-[fit-content(14rem)_minmax(0,1fr)_auto]">
       {keys.map((key) => (
         <div
           key={key}
           data-logic-case={key}
-          className={cx(
-            'border-outline border-t py-2',
-            content !== undefined &&
-              'grid gap-x-4 gap-y-2 @min-[42rem]:grid-cols-[minmax(0,1fr)_minmax(20rem,1fr)]',
-          )}
+          className="border-outline col-span-full grid grid-cols-subgrid items-start gap-y-3 border-t py-3"
         >
           <LogicCaseControl
             name={name}
@@ -765,9 +813,22 @@ export function LogicCaseRows({
             caseKey={key}
             {...(heading !== undefined && { heading: heading(key) })}
             hadAtOpening={showsProblems || hadAtOpening.has(key)}
-            besideContent={content !== undefined}
+            inCaseRow
           />
-          {content?.(key)}
+          {content !== undefined && (
+            <div
+              className={cx(
+                'col-span-full min-w-0',
+                hasRules(key)
+                  ? '@min-[34rem]:col-start-2'
+                  : '@min-[34rem]:col-start-2 @min-[34rem]:row-start-1',
+                // Ends where those beside a button end.
+                removable && '@min-[34rem]:col-end-3',
+              )}
+            >
+              {content(key)}
+            </div>
+          )}
         </div>
       ))}
     </div>
