@@ -4896,8 +4896,8 @@
     "description": "One item in the warning about labels that are the same: two diseases (conditions a participant reports for their family members) of a Narrative Pedigree stage whose labels a participant reading the language would see as the same text. first and second are the diseases’ positions in the stage’s list, counting from 1. stage is the stage’s name. language is the name of the language, for example “Spanish”. firstLabel and secondLabel are the two labels as a participant reads them in that language; they may differ only in capital letters or spaces."
   },
   "protocolBuilder.labelCollisions.downloadRefused": {
-    "defaultMessage": "Some answer options or diseases have the same label in one of the protocol’s languages, so participants could not tell them apart. They are listed under Issues in the toolbar. The protocol can’t be downloaded until each pair has different labels.",
-    "description": "Shown in the dialog that refuses to download (or send) a protocol while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages, as a participant would see it: written the same, differing only in capital letters or spaces at either end, or because one has no translation in that language and shows another language’s text instead. Researcher-facing. “Issues” is the label of the toolbar button that opens a panel naming each pair."
+    "defaultMessage": "Some answer options or diseases have the same label in one of the protocol’s languages, so participants could not tell them apart. They are listed under Issues. The protocol can’t be downloaded until each pair has different labels.",
+    "description": "Shown in the dialog that refuses to download (or send) a protocol while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages, as a participant would see it: written the same, differing only in capital letters or spaces at either end, or because one has no translation in that language and shows another language’s text instead. Researcher-facing. “Issues” is the label of the button that opens a panel naming each pair."
   },
   "protocolBuilder.labelCollisions.editAttribute": {
     "defaultMessage": "Edit the attribute “{attribute}”",
@@ -5219,6 +5219,10 @@
     "defaultMessage": "Protocol",
     "description": "Heading of the group of rows in the translation table whose localized strings belong to the protocol itself rather than to a stage or codebook entry. It also names that place in the message shown when saving the translations is refused."
   },
+  "protocolBuilder.languages.textPlaces.stage": {
+    "defaultMessage": "Stage",
+    "description": "As stagePosition, in an app that does not number the stages: begins the heading of a group of rows in the translation table, before the stage’s name, as in “Stage · Welcome · Information”, and names the stage in the message shown when saving the translations is refused."
+  },
   "protocolBuilder.languages.textPlaces.stagePosition": {
     "defaultMessage": "Stage {position, number}",
     "description": "Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage 4 · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused. position is the stage’s place in the protocol, counting from 1."
@@ -5267,9 +5271,17 @@
     "defaultMessage": "Everything is translated into {language}.",
     "description": "Shown in the translation table when only localized strings with no translation into one language are shown and there are none. language is the language’s name, such as “French”."
   },
+  "protocolBuilder.languages.translationTable.changedElsewhere": {
+    "defaultMessage": "This translation was changed after you started to edit it. The protocol now contains “{translation}”. To replace it with your translation, select Save again. To keep it, undo your change.",
+    "description": "Shown in a cell of the translation table when Save is selected and another person, or the same person in another tab, has changed the same translation in the meantime. Nothing was saved. translation is what the other person wrote. Save is the name of the button above the table."
+  },
   "protocolBuilder.languages.translationTable.defaultLanguage": {
     "defaultMessage": "Default",
     "description": "Badge beside the name of the protocol’s default language, in the heading of its column in the translation table."
+  },
+  "protocolBuilder.languages.translationTable.differentString": {
+    "defaultMessage": "The protocol was changed after you wrote this translation, and this row now contains a different string. If your translation belongs here, select Save again. If it does not, undo your change.",
+    "description": "Shown in a cell of the translation table when Save is selected and another person has added, moved or removed a stage or another part of the protocol in the meantime, so that the row of the cell now shows another string than the one that was translated. Nothing was saved. Save is the name of the button above the table."
   },
   "protocolBuilder.languages.translationTable.duplicateDiseaseLabel": {
     "defaultMessage": "Another disease has the same name in {language}. Give each disease a name participants can tell apart.",
@@ -5366,6 +5378,10 @@
   "protocolBuilder.languages.translationTable.progressCount": {
     "defaultMessage": "{translated, number} of {total, number}",
     "description": "Shown beside a language’s name and progress bar in the heading of its column in the translation table: how many of the protocol’s localized strings have a translation into it. Keep it as short as possible, since it shares one line with the language’s name."
+  },
+  "protocolBuilder.languages.translationTable.removedElsewhere": {
+    "defaultMessage": "This translation was removed from the protocol after you started to edit it. To save your translation, select Save again.",
+    "description": "Shown in a cell of the translation table when Save is selected and another person, or the same person in another tab, has removed the same translation in the meantime. Nothing was saved. Save is the name of the button above the table."
   },
   "protocolBuilder.languages.translationTable.savedEarlier": {
     "defaultMessage": "The translations that were in the table when you selected Save are now saved. The changes that you have made since then are not saved yet. Select Save again to save them.",
@@ -10031,6 +10047,10 @@
     "defaultMessage": "You are no longer editing this protocol, so you can read it but not change it.",
     "description": "Says why the controls that change a protocol are not available on a page such as Codebook or Resources, after another person or another tab was allowed to edit the protocol."
   },
+  "protocolBuilder.readOnly.notEditing": {
+    "defaultMessage": "You are not editing this protocol at the moment.",
+    "description": "Says why the controls that change a protocol are not available on a page such as Codebook or Resources, when nobody is editing the protocol and the researcher can start to edit it."
+  },
   "protocolBuilder.readOnly.olderSchema": {
     "defaultMessage": "This protocol uses version {schemaVersion, number} of the protocol format, which is too old to edit here.",
     "description": "Says why the controls that change a protocol are not available on a page such as Codebook or Resources. schemaVersion is the number of the version of the Network Canvas protocol format that the protocol was made for."
@@ -10551,6 +10571,10 @@
     "defaultMessage": "Open stage {position, number}",
     "description": "Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves. {position} is the stage’s number on the Stages screen."
   },
+  "protocolBuilder.review.location.openStageWithoutNumber": {
+    "defaultMessage": "Open stage",
+    "description": "Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves, in an app that does not number the stages."
+  },
   "protocolBuilder.review.location.openStages": {
     "defaultMessage": "Open stages",
     "description": "Link from a problem found by the automated protocol review to the Stages screen, where the researcher will add, remove or reorder stages to fix it themselves. \"Stages\" is the name of that screen in Architect."
@@ -10562,6 +10586,10 @@
   "protocolBuilder.review.location.stage": {
     "defaultMessage": "Stage {position, number} · {label}",
     "description": "Where in the protocol a problem found by the automated protocol review is: one stage. {position} is the stage’s number on the Stages screen; {label} is the stage’s name as the researcher wrote it. The dot is a separator."
+  },
+  "protocolBuilder.review.location.stageWithoutNumber": {
+    "defaultMessage": "Stage · {label}",
+    "description": "Where in the protocol a problem found by the automated protocol review is: one stage, in an app that does not number the stages. {label} is the stage’s name as the researcher wrote it. The dot is a separator."
   },
   "protocolBuilder.review.notice.allSpentBody": {
     "defaultMessage": "This is a free experimental service with a fixed budget for each provider, shared by everyone who uses it. Every provider’s budget has been spent.",
@@ -12507,6 +12535,10 @@
     "defaultMessage": "The stage this skips to cannot be read. Choose where the interview should continue instead.",
     "description": "Shown beside the destination control when the stage records a destination in a shape the protocol will not accept, so nothing can be said about where it pointed."
   },
+  "protocolBuilder.skipLogicDestination.untitledStage": {
+    "defaultMessage": "Untitled stage",
+    "description": "As untitledStageOption, in an app that shows no numbers on its stages."
+  },
   "protocolBuilder.skipLogicDestination.untitledStageOption": {
     "defaultMessage": "Stage {position, number} — Untitled stage",
     "description": "The same offered destination as stageOption, for a stage the researcher has not named yet, so there is no name to show. position is where that stage will sit in the finished interview, counting from one."
@@ -12739,6 +12771,10 @@
     "defaultMessage": "Stage {position, number}: {stageName}",
     "description": "Names another stage of the interview in a list of problems that the open stage’s unsaved changes cause. position is the stage’s place in the interview, counted from 1; stageName is its name in the language being edited. A stage is one step of an interview."
   },
+  "protocolBuilder.stageCheck.placeStageByName": {
+    "defaultMessage": "Stage “{stageName}”",
+    "description": "As placeStage, in an app that shows no numbers on its stages. stageName is the stage’s name."
+  },
   "protocolBuilder.stageCheck.placeStageOrder": {
     "defaultMessage": "The order of the stages",
     "description": "Names the order of the interview’s stages in a list of problems that the open stage’s unsaved changes cause."
@@ -12746,6 +12782,10 @@
   "protocolBuilder.stageCheck.placeStageUnnamed": {
     "defaultMessage": "Stage {position, number}",
     "description": "As placeStage, for a stage that has no name. position is the stage’s place in the interview, counted from 1."
+  },
+  "protocolBuilder.stageCheck.placeStageWithoutName": {
+    "defaultMessage": "A stage without a name",
+    "description": "As placeStageByName, for a stage that has no name."
   },
   "protocolBuilder.stageCheck.unchecked": {
     "defaultMessage": "This stage could not be checked because the protocol could not be read. Reopen the stage and try again.",
@@ -13538,6 +13578,10 @@
   "protocolBuilder.testingMapboxTokenAlert.usingATestingMapboxToken": {
     "defaultMessage": "Using a testing Mapbox token",
     "description": "Title of a warning alert in the Issues panel of the toolbar, shown when the protocol uses Network Canvas's shared Mapbox testing token."
+  },
+  "protocolBuilder.translationTable.startEditing": {
+    "defaultMessage": "Start editing",
+    "description": "Button beside the sentence that says that the researcher is not editing the protocol. It lets the researcher edit the protocol, so that the translations in the table can be saved."
   },
   "protocolBuilder.unreachableLayout.description": {
     "defaultMessage": "No stage places {count, plural, one {{nodeTypes} nodes} other {nodes of the types {nodeTypes}}} in the layout “{layout}”, so they are shown here only if a roster gives them positions in this layout. Add a Sociogram or a Network Composer that places them in this layout, or choose another layout.",

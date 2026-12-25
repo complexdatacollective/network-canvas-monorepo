@@ -545,7 +545,7 @@
   },
   "fresco.ExportProgressProvider.noInterviews": {
     "defaultMessage": "There were no interviews to export.",
-    "description": "Body of the toast that is shown when none of the selected interviews exist any longer, for example because another user deleted them."
+    "description": "Body of the toast that is shown when an export contained no interviews and none was left out. For example, no interview matched the choice in the menu for exports, or another user deleted the selected interviews."
   },
   "fresco.ExportProgressProvider.nothingExported": {
     "defaultMessage": "Nothing was exported",
@@ -882,6 +882,10 @@
   "fresco.InterviewsTable.Columns.started": {
     "defaultMessage": "Started",
     "description": "Column heading of the interviews table for the time the interview was started. Past participle used as a label, not an action."
+  },
+  "fresco.InterviewsTable.Columns.synthetic": {
+    "defaultMessage": "Synthetic",
+    "description": "Badge beside the participant identifier in the interviews table on an interview that Fresco generated for testing, so that nobody mistakes it for collected data. An adjective for the interview."
   },
   "fresco.InterviewsTable.Columns.updated": {
     "defaultMessage": "Updated",
@@ -1234,6 +1238,10 @@
   "fresco.OverviewPage.ok": {
     "defaultMessage": "OK",
     "description": "Button that closes the dialog about a protocol that could not be copied."
+  },
+  "fresco.OverviewPage.review": {
+    "defaultMessage": "Review protocol",
+    "description": "Link that opens the page on which a language model reviews a protocol. Verb."
   },
   "fresco.OverviewPage.title": {
     "defaultMessage": "Overview",
@@ -1703,6 +1711,10 @@
     "defaultMessage": "Participants can use the link after you publish the protocol.",
     "description": "Reason why the button that copies the participant link of a protocol is unavailable."
   },
+  "fresco.ProtocolRow.select": {
+    "defaultMessage": "Select {name}",
+    "description": "Accessible name of the checkbox that selects a protocol in the list of protocols, to delete several protocols together. name is the name of the protocol."
+  },
   "fresco.ProtocolRow.viewDraft": {
     "defaultMessage": "View the draft of {name}",
     "description": "Accessible name of the link that opens the draft of a protocol while another person is editing it. name is the name of the protocol."
@@ -1834,6 +1846,22 @@
   "fresco.ProtocolsList.templates": {
     "defaultMessage": "Templates",
     "description": "Link at the top of the Protocols page that leads to the templates from which a new protocol can be made."
+  },
+  "fresco.ProtocolsSelectionBar.delete": {
+    "defaultMessage": "Delete selected",
+    "description": "Button in the bar that appears when protocols are selected on the Protocols page. It opens the dialog that deletes the selected protocols."
+  },
+  "fresco.ProtocolsSelectionBar.deselectAll": {
+    "defaultMessage": "Deselect all",
+    "description": "Accessible name of the button that closes the bar for the selected protocols on the Protocols page, so that no protocol is selected."
+  },
+  "fresco.ProtocolsSelectionBar.selectAll": {
+    "defaultMessage": "Select all {count, number}",
+    "description": "Button in the bar that appears when protocols are selected on the Protocols page. It selects every protocol that the search found. count is the number of these protocols."
+  },
+  "fresco.ProtocolsSelectionBar.selected": {
+    "defaultMessage": "{count, plural, other {# selected}}",
+    "description": "Shown in the bar that appears when protocols are selected on the Protocols page. count is the number of selected protocols."
   },
   "fresco.PublishDialog.cancel": {
     "defaultMessage": "Cancel",
@@ -2110,6 +2138,14 @@
   "fresco.ReviewControl.finished": {
     "defaultMessage": "The review is finished. {count, plural, =0 {It found no problems.} one {It found # problem.} other {It found # problems.}}",
     "description": "Said to people who use a screen reader when the automated review of a protocol is finished. count is the number of problems that it found."
+  },
+  "fresco.ReviewControl.notEditing": {
+    "defaultMessage": "The review was not saved",
+    "description": "Title of the message shown when an automated review of a protocol was requested or finished while the person could not edit the protocol, for example because another person had started to edit it."
+  },
+  "fresco.ReviewControl.notEditingDescription": {
+    "defaultMessage": "A review can be saved only while you are editing the protocol. When you can edit again, start another review.",
+    "description": "Body of the message shown when an automated review of a protocol was requested or finished while the person could not edit the protocol."
   },
   "fresco.ReviewControl.review": {
     "defaultMessage": "Review protocol",
@@ -2836,7 +2872,7 @@
     "description": "Title of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back, for example with Undo."
   },
   "fresco.TakenOverPage.addedAgainDescription": {
-    "defaultMessage": "Your changes cannot be restored automatically. Copy the text that you need from the table, or download the stage or the protocol. Then discard your changes to open the stage.",
+    "defaultMessage": "Your changes cannot be restored automatically. Copy the text that you need from the table, or download the stage or the protocol. What you entered in an open dialog, and files that you added and did not save, are not included. Then discard your changes to open the stage.",
     "description": "Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back. “Discard your changes” refers to the “Discard my changes” button on the same page."
   },
   "fresco.TakenOverPage.asSaved": {
@@ -2848,8 +2884,8 @@
     "description": "In the table with unsaved changes to a stage, in the column “Your change”: the setting is changed, but its value cannot be shown in the table."
   },
   "fresco.TakenOverPage.changedStage": {
-    "defaultMessage": "This stage has changed since you opened it. If you restore your changes, they are added to the saved stage. Where the same setting was changed twice, your version is used.",
-    "description": "Shown above the table of unsaved changes when another person has changed the same stage in the meantime. It says what the “Restore my changes” button does."
+    "defaultMessage": "The draft has changed since you opened this stage. If you restore your changes, they are added to the draft. Where the same setting was changed twice, your version is used.",
+    "description": "Shown above the table of unsaved changes when another person has changed the same things in the meantime. “The draft” is the draft of the protocol. It says what the “Restore my changes” button does."
   },
   "fresco.TakenOverPage.changedTwice": {
     "defaultMessage": "Also changed by another person",
@@ -2860,8 +2896,8 @@
     "description": "Heading of the table with the changes that a person has made to a stage and not saved."
   },
   "fresco.TakenOverPage.decide": {
-    "defaultMessage": "Another person has changed this stage. Restore your changes or discard them before you continue.",
-    "description": "Body of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same stage in the meantime."
+    "defaultMessage": "Another person has changed this stage, or shared wording or an attribute that you also changed. Restore your changes or discard them before you continue.",
+    "description": "Body of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same things in the meantime."
   },
   "fresco.TakenOverPage.discard": {
     "defaultMessage": "Discard my changes",
@@ -2908,7 +2944,7 @@
     "description": "Title of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol."
   },
   "fresco.TakenOverPage.removedDescription": {
-    "defaultMessage": "The stage is not in the draft now, so your changes cannot be restored here. To keep them, copy or download the stage, or download the protocol.",
+    "defaultMessage": "The stage is not in the draft now, so your changes cannot be restored here. To keep them, copy or download the stage, or download the protocol. What you entered in an open dialog, and files that you added and did not save, are not included.",
     "description": "Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol."
   },
   "fresco.TakenOverPage.restore": {
@@ -2921,7 +2957,7 @@
   },
   "fresco.TakenOverPage.returned": {
     "defaultMessage": "You can edit again, and your unsaved changes are kept",
-    "description": "Title of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same stage in the meantime."
+    "description": "Title of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same things in the meantime."
   },
   "fresco.TakenOverPage.setting": {
     "defaultMessage": "Setting",
@@ -2940,8 +2976,8 @@
     "description": "Title of the message shown above an open stage when another person has started to edit the protocol while there were unsaved changes in the stage. username is the full user name of that person."
   },
   "fresco.TakenOverPage.unchangedStage": {
-    "defaultMessage": "Nobody else has changed this stage since you opened it. When you can edit again, your changes return to the form.",
-    "description": "Shown above the table of unsaved changes while the person cannot edit the protocol and nobody has changed the same stage."
+    "defaultMessage": "Nobody else has changed the same things since you opened this stage. When you can edit again, your changes return to the form.",
+    "description": "Shown above the table of unsaved changes while the person cannot edit the protocol and nobody has changed the same things."
   },
   "fresco.TakenOverPage.yours": {
     "defaultMessage": "Your change",
@@ -4324,32 +4360,44 @@
     "description": "Says that all the interviews of one version of a protocol were exported."
   },
   "fresco.deleteProtocol.changed": {
-    "defaultMessage": "An interview was started or the protocol was changed after you opened this dialog. The information in this dialog is now up to date. Check it before you try again.",
+    "defaultMessage": "An interview was started or a protocol was changed after you opened this dialog. The information in this dialog is now up to date. Check it before you try again.",
     "description": "Explains why the confirmed deletion of a protocol did not take place. Shown below the heading \"Nothing was deleted\"."
   },
   "fresco.deleteProtocol.confirm": {
-    "defaultMessage": "{count, plural, =0 {Delete protocol} one {Delete protocol and # interview} other {Delete protocol and # interviews}}",
-    "description": "Button that deletes a protocol with its interviews. count is the number of interviews."
+    "defaultMessage": "{protocols, plural, one {Delete protocol} other {Delete # protocols}}{count, plural, =0 {} one { and # interview} other { and # interviews}}",
+    "description": "Button that deletes one or more protocols with their interviews. protocols is the number of protocols, and count is the number of interviews."
   },
   "fresco.deleteProtocol.deleting": {
     "defaultMessage": "Deleting…",
     "description": "Label of the confirmation button while a protocol is deleted."
   },
   "fresco.deleteProtocol.description": {
-    "defaultMessage": "This permanently deletes every version of the protocol, its draft and all of its interviews. You cannot undo it.",
-    "description": "Warning in the dialog that deletes a protocol."
+    "defaultMessage": "{count, plural, one {This permanently deletes every version of the protocol, its draft and all of its interviews.} other {This permanently deletes every version of these protocols, their drafts and all of their interviews.}} You cannot undo it.",
+    "description": "Warning in the dialog that deletes one or more protocols. count is the number of protocols."
   },
   "fresco.deleteProtocol.export": {
-    "defaultMessage": "Go to interviews",
-    "description": "Link in the dialog that deletes a protocol. It leads to the Interviews page, where interviews can be exported."
+    "defaultMessage": "Export",
+    "description": "Button in the dialog that deletes a protocol. It opens the dialog that exports the interviews of the protocol. A verb."
+  },
+  "fresco.deleteProtocol.exporting": {
+    "defaultMessage": "The export is in progress. You can delete {count, plural, one {the protocol} other {the protocols}} after it has finished.",
+    "description": "Shown in the dialog that deletes one or more protocols while their interviews are being exported, when the button that deletes them is not available. count is the number of protocols."
   },
   "fresco.deleteProtocol.failed": {
     "defaultMessage": "An error occurred",
     "description": "Heading of an alert in the dialog that deletes a protocol, shown when an error occurred during the deletion that the researcher confirmed."
   },
   "fresco.deleteProtocol.failedDescription": {
-    "defaultMessage": "The protocol may not have been deleted. Close this dialog and check the list of protocols.",
-    "description": "Explains what to do after an error during the deletion of a protocol, when it is not known whether it was deleted. Shown below the heading \"An error occurred\"."
+    "defaultMessage": "{count, plural, one {The protocol} other {The protocols}} may not have been deleted. Close this dialog and check the list of protocols.",
+    "description": "Explains what to do after an error during the deletion of one or more protocols, when it is not known whether they were deleted. Shown below the heading \"An error occurred\". count is the number of protocols."
+  },
+  "fresco.deleteProtocol.gone": {
+    "defaultMessage": "{count, plural, one {The protocol was already deleted} other {The protocols were already deleted}}",
+    "description": "Heading of an alert in the dialog that deletes one or more protocols, shown when none of them exists any longer. count is the number of protocols."
+  },
+  "fresco.deleteProtocol.goneDescription": {
+    "defaultMessage": "{count, plural, one {It was} other {They were}} deleted after you opened the list of protocols.",
+    "description": "Shown below the heading \"The protocol was already deleted\". It means that another researcher, or the same researcher in another tab, deleted the protocol. count is the number of protocols."
   },
   "fresco.deleteProtocol.inProgress": {
     "defaultMessage": "{count, plural, other {# in progress}}",
@@ -4367,21 +4415,29 @@
     "defaultMessage": "Nothing was deleted",
     "description": "Heading of an alert in the dialog that deletes a protocol, shown when the deletion that the researcher confirmed did not take place."
   },
+  "fresco.deleteProtocol.notExportable": {
+    "defaultMessage": "The interviews cannot be exported now",
+    "description": "Heading of an alert in the dialog that deletes a protocol, shown when Fresco could not find the interviews that the researcher wants to export first."
+  },
+  "fresco.deleteProtocol.notExportableDescription": {
+    "defaultMessage": "An error occurred while Fresco was looking for the interviews. Try again.",
+    "description": "Explains why an export did not start. Shown below the heading \"The interviews cannot be exported now\"."
+  },
   "fresco.deleteProtocol.notExported": {
     "defaultMessage": "{count, plural, other {# not exported}}",
     "description": "Number of interviews of one version of a protocol that were not exported. It can be joined in a list with the number that are in progress. count is that number."
   },
   "fresco.deleteProtocol.notLoaded": {
-    "defaultMessage": "The protocol cannot be deleted now",
-    "description": "Heading of an alert in the dialog that deletes a protocol, shown when Fresco could not find out what the deletion would delete."
+    "defaultMessage": "{count, plural, one {The protocol} other {The protocols}} cannot be deleted now",
+    "description": "Heading of an alert in the dialog that deletes one or more protocols, shown when Fresco could not find out what the deletion would delete. count is the number of protocols."
   },
   "fresco.deleteProtocol.notLoadedDescription": {
     "defaultMessage": "An error occurred while Fresco was checking which interviews would be deleted. Close this dialog and try again.",
     "description": "Explains why the button that deletes the protocol is not available. Shown below the heading \"The protocol cannot be deleted now\"."
   },
   "fresco.deleteProtocol.title": {
-    "defaultMessage": "Delete {name}?",
-    "description": "Title of the dialog that asks for confirmation before a protocol is deleted. name is the name of the protocol."
+    "defaultMessage": "{count, plural, =1 {Delete {name}?} other {Delete # protocols?}}",
+    "description": "Title of the dialog that asks for confirmation before one or more protocols are deleted. count is the number of protocols. name is the name of the protocol when there is only one."
   },
   "fresco.deleteProtocol.unexported": {
     "defaultMessage": "<strong>{count, plural, one {# interview has not been exported.} other {# interviews have not been exported.}}</strong> Export the data first if you need to keep it.",
@@ -6349,7 +6405,7 @@
   },
   "fresco.versionActions.notSaved": {
     "defaultMessage": "Your last change to the draft is not saved yet. Try again when it is saved.",
-    "description": "Shown when a person wants to duplicate a protocol, or to start its draft again from a published version, while a change to the draft could not be saved."
+    "description": "Shown when a person wants to duplicate a protocol, to discard its draft, or to start its draft again from a published version, while a change to the draft could not be saved."
   },
   "fresco.versionActions.versionMissing": {
     "defaultMessage": "This version could not be used. Reload the page, then try again.",
