@@ -564,7 +564,12 @@ describe('the settings of a conditional section', () => {
       conditionalSections: {
         CaseSettings: ({ sectionCase: { key } }) => (
           <ConditionalSectionSettingsRow place="case" name="Case settings">
-            <RichTextEditorField aria-label={`Words of ${key}`} singleLine />
+            <RichTextEditorField
+              id={`words-${key}`}
+              name={`words-${key}`}
+              aria-label={`Words of ${key}`}
+              singleLine
+            />
           </ConditionalSectionSettingsRow>
         ),
       },
