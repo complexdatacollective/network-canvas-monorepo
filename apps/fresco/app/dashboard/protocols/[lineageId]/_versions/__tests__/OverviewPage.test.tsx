@@ -9,9 +9,9 @@ import type {
 } from '~/lib/protocol-editing/viewModels';
 
 import { reviewedProtocol } from '../../_pages/__tests__/fixtures';
-import { ana, studySummary } from '../../_shell/__tests__/summaries';
+import { renderInWorkspace } from '../../_shell/__tests__/renderInWorkspace';
+import { following, studySummary } from '../../_shell/__tests__/summaries';
 import OverviewPage from '../OverviewPage';
-import { renderInWorkspace } from './versionSetup';
 
 const { router, download } = vi.hoisted(() => ({
   router: {
@@ -308,15 +308,7 @@ describe('the overview of a protocol', () => {
 
   it('says why the draft cannot be discarded by a person who only follows', async () => {
     const { client } = open();
-    client.setLease({
-      status: 'following',
-      editor: ana,
-      tab: 'other-user',
-      openStageId: null,
-      savedAt: null,
-      canStartNow: false,
-      requested: false,
-    });
+    client.setLease(following);
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Discard draft' }),

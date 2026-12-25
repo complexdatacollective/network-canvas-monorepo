@@ -1,22 +1,14 @@
-import { Toast } from '@base-ui/react/toast';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   waitForElementToBeRemoved,
   within,
 } from '@testing-library/react';
-import {
-  Activity,
-  type ComponentProps,
-  type MouseEvent,
-  useState,
-} from 'react';
+import { Activity, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 import { NotLockHolder } from '@codaco/protocol-builder-core/contract/errors';
 import { UnresolvedAssetsError } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
@@ -33,15 +25,13 @@ import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { createPreviewOpener } from '~/components/preview/createPreviewOpener';
 import { isFrescoPreviewPayload } from '~/components/preview/frescoPreviewPayload';
-import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
 
-import { ana, studySummary } from '../../_shell/__tests__/summaries';
-import ProtocolWorkspace from '../../_shell/ProtocolWorkspace';
+import { renderInWorkspace } from '../../_shell/__tests__/renderInWorkspace';
+import { ana, following, studySummary } from '../../_shell/__tests__/summaries';
 import StageEditorPage, { type StageAddress } from '../StageEditorPage';
 
 const { pathname, router } = vi.hoisted(() => ({
@@ -64,39 +54,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
   useRouter: () => router,
 }));
-vi.mock('next/link', () => ({
-  default: ({
-    children,
-    href,
-    onNavigate,
-    replace,
-    scroll: _scroll,
-    ...props
-  }: ComponentProps<'a'> & {
-    href: string;
-    replace?: boolean;
-    scroll?: boolean;
-    onNavigate?: (event: { preventDefault: () => void }) => void;
-  }) => (
-    <a
-      href={href}
-      {...props}
-      onClick={(event: MouseEvent) => {
-        event.preventDefault();
-        if (event.metaKey) return;
-        let prevented = false;
-        onNavigate?.({
-          preventDefault: () => {
-            prevented = true;
-          },
-        });
-        if (!prevented) router[replace ? 'replace' : 'push'](href);
-      }}
-    >
-      {children}
-    </a>
-  ),
-}));
+vi.mock(
+  'next/link',
+  () => import('~/components/navigation/testing/nextLinkStub'),
+);
 const { zipProtocol } = vi.hoisted(() => ({ zipProtocol: vi.fn() }));
 vi.mock(
   '@codaco/protocol-builder-core/download/bundleProtocol',
@@ -108,15 +69,6 @@ vi.mock(
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
 
-const following: LeaseView = {
-  status: 'following',
-  editor: ana,
-  tab: 'other-user',
-  openStageId: null,
-  savedAt: null,
-  canStartNow: false,
-  requested: false,
-};
 const ownOtherTab: LeaseView = { ...following, tab: 'own-other-tab' };
 const editing: LeaseView = { status: 'editing', request: null };
 const asked: LeaseView = {
@@ -141,38 +93,16 @@ const open = (
     return <StageEditorPage address={shown} />;
   };
   const shownPage = (mode: 'visible' | 'hidden') => (
-    <FrescoI18nProvider
-      initial={{
-        locale: 'en',
-        preference: null,
-        requested: ['en'],
-        userId: 'user',
-      }}
-      messages={{}}
-    >
-      <Toast.Provider>
-        <TooltipProvider>
-          <LeaveGuardProvider>
-            <ProtocolWorkspace
-              summary={studySummary}
-              source={source}
-              client={client}
-            >
-              <Activity mode={mode}>
-                <Page />
-              </Activity>
-            </ProtocolWorkspace>
-          </LeaveGuardProvider>
-        </TooltipProvider>
-      </Toast.Provider>
-    </FrescoI18nProvider>
+    <Activity mode={mode}>
+      <Page />
+    </Activity>
   );
-  const view = render(shownPage('visible'));
+  const { show } = renderInWorkspace(shownPage('visible'), { client, source });
   // Next hides a page that was left, and shows it again with its state.
   return {
     ...client,
-    hidePage: () => view.rerender(shownPage('hidden')),
-    showPage: () => view.rerender(shownPage('visible')),
+    hidePage: () => show(shownPage('hidden')),
+    showPage: () => show(shownPage('visible')),
   };
 };
 

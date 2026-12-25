@@ -17,9 +17,9 @@ import type {
   PublishReview,
 } from '~/lib/protocol-editing/viewModels';
 
-import { ana } from '../../_shell/__tests__/summaries';
+import { renderInWorkspace } from '../../_shell/__tests__/renderInWorkspace';
+import { following } from '../../_shell/__tests__/summaries';
 import PublishDialog from '../PublishDialog';
-import { renderInWorkspace } from './versionSetup';
 
 const { router } = vi.hoisted(() => ({
   router: {
@@ -41,7 +41,6 @@ const issue = (columns: Partial<Issue>): Issue => ({
   severity: 'blocks-publishing',
   message: 'A stage has no prompt.',
   place: { page: 'stage', stageId: 'stage-1' },
-  dismissible: false,
   ...columns,
 });
 
@@ -79,15 +78,6 @@ type PublishOutcome = Awaited<
   ReturnType<ProtocolEditingClient['publish']['confirm']>
 >;
 
-const following: LeaseView = {
-  status: 'following',
-  editor: ana,
-  tab: 'other-user',
-  openStageId: null,
-  savedAt: null,
-  canStartNow: false,
-  requested: false,
-};
 const editing: LeaseView = { status: 'editing', request: null };
 
 const Host = () => {

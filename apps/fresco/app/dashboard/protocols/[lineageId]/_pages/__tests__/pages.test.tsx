@@ -3,13 +3,11 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   afterEach,
   beforeEach,
@@ -26,9 +24,6 @@ import {
   fixtureTypeId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
-import Providers from '~/components/Providers';
-import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import { withLastingHost } from '~/lib/protocol-editing/testing/withLastingHost';
@@ -38,8 +33,9 @@ import {
 } from '~/lib/protocol-editing/testing/withReviewStorage';
 import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
 
-import { ana, studySummary } from '../../_shell/__tests__/summaries';
-import ProtocolWorkspace from '../../_shell/ProtocolWorkspace';
+import { renderInWorkspace } from '../../_shell/__tests__/renderInWorkspace';
+import { following } from '../../_shell/__tests__/summaries';
+import StagesPage from '../../_stages/StagesPage';
 import CodebookPage from '../CodebookPage';
 import DetailsPage from '../DetailsPage';
 import LanguagesPage from '../LanguagesPage';
@@ -63,56 +59,19 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search.current),
   useRouter: () => router,
 }));
-vi.mock('next/link', () => ({
-  default: ({
-    children,
-    href,
-    onNavigate,
-    replace,
-    scroll: _scroll,
-    ...props
-  }: ComponentProps<'a'> & {
-    href: string;
-    replace?: boolean;
-    scroll?: boolean;
-    onNavigate?: (event: { preventDefault: () => void }) => void;
-  }) => (
-    <a
-      href={href}
-      {...props}
-      onClick={(event: MouseEvent) => {
-        event.preventDefault();
-        if (event.metaKey) return;
-        let prevented = false;
-        onNavigate?.({
-          preventDefault: () => {
-            prevented = true;
-          },
-        });
-        if (!prevented) router[replace ? 'replace' : 'push'](href);
-      }}
-    >
-      {children}
-    </a>
-  ),
-}));
+vi.mock(
+  'next/link',
+  () => import('~/components/navigation/testing/nextLinkStub'),
+);
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
 
-const FOLLOWING: LeaseView = {
-  status: 'following',
-  editor: ana,
-  tab: 'other-user',
-  openStageId: null,
-  savedAt: null,
-  canStartNow: false,
-  requested: false,
-};
 const REASON = 'Ana Ruiz Ortega is editing, so you can only view the draft.';
 const SPANISH_WELCOME = /^Stage · .*Welcome.*Configure content Spanish$/;
 const FAMILY = '🧑‍🤝‍🧑';
 
 type Page =
+  | 'stages'
   | 'codebook'
   | 'resources'
   | 'languages'
@@ -144,36 +103,17 @@ const open = async (
   }
   const client = createFakeClient({ protocol, lease });
   const adapted = adapt(client);
-  const element = (shown: ReactNode) => (
-    <FrescoI18nProvider
-      initial={{
-        locale: 'en',
-        preference: null,
-        requested: ['en'],
-        userId: 'user',
-      }}
-      messages={{}}
-    >
-      <Providers disableAnimations nuqsAdapter={NuqsTestingAdapter}>
-        <LeaveGuardProvider>
-          <ProtocolWorkspace
-            summary={studySummary}
-            source={source}
-            client={adapted}
-          >
-            {shown}
-          </ProtocolWorkspace>
-        </LeaveGuardProvider>
-      </Providers>
-    </FrescoI18nProvider>
-  );
-  const view = render(element(children));
+  const { show } = renderInWorkspace(children, {
+    client: adapted,
+    source,
+    hasAppProviders: true,
+  });
   const main = await screen.findByRole('main');
   return {
     client,
     host: client.host(source),
     main: within(main),
-    show: (shown: ReactNode) => view.rerender(element(shown)),
+    show,
   };
 };
 
@@ -245,7 +185,7 @@ describe('the Codebook page', () => {
 
   it('changes nothing for a person who can only view, who can still open an attribute', async () => {
     const { main, host } = await open('codebook', <CodebookPage />, {
-      lease: FOLLOWING,
+      lease: following,
     });
     const changing = main
       .getAllByRole('button')
@@ -419,7 +359,7 @@ describe('the Languages page', () => {
   });
 
   const READERS = [
-    ['a follower', { lease: FOLLOWING }, /Ana Ruiz Ortega is editing/],
+    ['a follower', { lease: following }, /Ana Ruiz Ortega is editing/],
     ['a reader of a version', { source: 'v3' }, /published version 3/],
   ] as const;
 
@@ -506,7 +446,7 @@ describe('the Languages page', () => {
     });
     await waitFor(() => expect(editor).toHaveTextContent('Gracias'));
 
-    act(() => client.setLease(FOLLOWING));
+    act(() => client.setLease(following));
 
     expect(
       table.getByText(/Ana Ruiz Ortega is editing/, {
@@ -655,7 +595,7 @@ describe('the Review page', () => {
   });
 
   it.each([
-    ['a follower', { lease: FOLLOWING }, /Ana Ruiz Ortega is editing/],
+    ['a follower', { lease: following }, /Ana Ruiz Ortega is editing/],
     ['a reader of a version', { source: 'v3' }, /published version 3/],
   ] as const)(
     'shows the review to %s, who cannot apply a fix',
@@ -678,7 +618,7 @@ describe('the Review page', () => {
   );
 
   it('says why a person who can only view cannot start a review', async () => {
-    const { main } = await reviewed({ lease: FOLLOWING }, []);
+    const { main } = await reviewed({ lease: following }, []);
     const button = await main.findByRole('button', { name: 'Review protocol' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAccessibleDescription(REASON);
@@ -725,7 +665,7 @@ describe('the Review page', () => {
     await startReview();
     await waitFor(() => expect(fetched).toHaveBeenCalled());
 
-    act(() => client.setLease(FOLLOWING));
+    act(() => client.setLease(following));
     answer.resolve(
       Response.json({
         choices: [{ message: { content: JSON.stringify({ findings: [] }) } }],
@@ -921,7 +861,7 @@ describe('the Details page', () => {
     const confirm = await screen.findByRole('button', {
       name: 'Turn off and remove details',
     });
-    act(() => client.setLease(FOLLOWING));
+    act(() => client.setLease(following));
     fireEvent.click(confirm);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(host.operations).toEqual([]);
@@ -950,7 +890,7 @@ describe('the Details page', () => {
   it('can only be read while another person edits', async () => {
     const { host } = await open('details', <DetailsPage />, {
       protocol: withReview(undefined),
-      lease: FOLLOWING,
+      lease: following,
     });
     expect(nameField()).toHaveAttribute('readonly');
     expect(review()).toHaveAttribute('aria-readonly', 'true');
@@ -971,6 +911,7 @@ describe('the Details page', () => {
 });
 
 it.each([
+  ['stages', <StagesPage key="page" stageId={undefined} />],
   ['codebook', <CodebookPage key="page" />],
   ['resources', <ResourcesPage key="page" />],
   ['languages', <LanguagesPage key="page" />],

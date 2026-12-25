@@ -10,6 +10,7 @@ import {
 } from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import {
   fixtureProtocol,
   fixtureStageId,
@@ -19,7 +20,6 @@ import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type {
@@ -29,11 +29,11 @@ import type {
   SourceId,
 } from '~/lib/protocol-editing/viewModels';
 
-import TopBar from '../../../_components/navigation/TopBar';
+import { at, storyParameters } from '../../_components/testing/storyParameters';
 import StageEditorPage, { type StageAddress } from '../_stage/StageEditorPage';
-import { ana, studySummary } from './__tests__/summaries';
+import { ana, following, studySummary } from './__tests__/summaries';
 import ProtocolMain from './ProtocolMain';
-import ProtocolWorkspace from './ProtocolWorkspace';
+import WorkspaceStoryFrame from './testing/WorkspaceStoryFrame';
 
 type ExampleProps = Readonly<{
   source: SourceId;
@@ -67,70 +67,28 @@ const Example = ({
     onScreen.client = client;
   }, [client]);
   return (
-    <LeaveGuardProvider>
-      <div
-        data-testid="dashboard-layout"
-        className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20"
-      >
-        <TopBar />
-        <ProtocolWorkspace
-          summary={{ ...studySummary, name }}
-          source={source}
-          client={client}
-          onPublish={() => undefined}
-          onEditFromVersion={() => undefined}
-        >
-          {address === null ? (
-            <ProtocolMain>
-              <Heading level="h1">Stages</Heading>
-            </ProtocolMain>
-          ) : (
-            <StageEditorPage address={address} />
-          )}
-        </ProtocolWorkspace>
-      </div>
-    </LeaveGuardProvider>
+    <WorkspaceStoryFrame
+      summary={{ ...studySummary, name }}
+      source={source}
+      client={client}
+    >
+      {address === null ? (
+        <ProtocolMain>
+          <Heading level="h1">Stages</Heading>
+        </ProtocolMain>
+      ) : (
+        <StageEditorPage address={address} />
+      )}
+    </WorkspaceStoryFrame>
   );
 };
-
-const at = (page: string) => ({
-  nextjs: {
-    appDirectory: true,
-    navigation: { pathname: `/dashboard/protocols/study/${page}` },
-  },
-});
 
 const protocol = fixtureProtocol();
 const sociogram = fixtureStageId('sociogram-1');
 const lastStage = protocol.stages.at(-1)?.id ?? '';
 
 /** A protocol with one stage, in which nothing is missing. */
-const localization: CurrentProtocol['localization'] = {
-  defaultLocale: 'en',
-  locales: ['en'],
-};
-const withoutIssues: CurrentProtocol = {
-  ...protocol,
-  localization,
-  assetManifest: {},
-  codebook: {},
-  stages: [
-    createDefaultFinishSessionStage({
-      id: createProtocolObjectId(),
-      localization,
-    }),
-  ],
-};
-
-const following: LeaseView = {
-  status: 'following',
-  editor: ana,
-  tab: 'other-user',
-  openStageId: null,
-  savedAt: null,
-  canStartNow: false,
-  requested: false,
-};
+const withoutIssues = createEmptyProtocol({ name: protocol.name });
 
 const sixtyStages = (): CurrentProtocol => ({
   ...protocol,
@@ -179,13 +137,11 @@ const meta = {
     address: null,
   },
   parameters: {
-    layout: 'fullscreen',
-    a11y: { test: 'error' },
+    ...storyParameters,
     viewport: {
       options: {
-        wide: { name: 'Wide', styles: { width: '1440px', height: '900px' } },
+        ...storyParameters.viewport.options,
         short: { name: 'Short', styles: { width: '1280px', height: '640px' } },
-        phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
       },
     },
     ...at('draft/stages'),

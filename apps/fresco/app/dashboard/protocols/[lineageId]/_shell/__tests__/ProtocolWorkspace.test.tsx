@@ -1,42 +1,28 @@
-import { Toast } from '@base-ui/react/toast';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import {
-  type ComponentProps,
-  type MouseEvent,
-  type ReactNode,
-  useMemo,
-} from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
-import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
+import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
 import {
   fixtureProtocol,
   fixtureStageId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
-import {
-  createDefaultFinishSessionStage,
-  createProtocolObjectId,
-  type CurrentProtocol,
-} from '@codaco/protocol-validation';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
-import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
 
-import { useIssues } from '../../_issues/useIssues';
 import { useStageToolbar } from '../PageSlots';
 import { useProtocol } from '../ProtocolContext';
-import ProtocolWorkspace from '../ProtocolWorkspace';
-import { ana, studySummary } from './summaries';
+import { renderInWorkspace } from './renderInWorkspace';
+import { ana, following, studySummary } from './summaries';
 
 const { pathname, router, readDraftSummary } = vi.hoisted(() => ({
   readDraftSummary: vi.fn(),
@@ -52,74 +38,20 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
   useRouter: () => router,
 }));
-vi.mock('next/link', () => ({
-  default: ({
-    children,
-    href,
-    onNavigate,
-    replace,
-    scroll: _scroll,
-    ...props
-  }: ComponentProps<'a'> & {
-    href: string;
-    replace?: boolean;
-    scroll?: boolean;
-    onNavigate?: (event: { preventDefault: () => void }) => void;
-  }) => (
-    <a
-      href={href}
-      {...props}
-      onClick={(event: MouseEvent) => {
-        event.preventDefault();
-        if (event.metaKey) return;
-        let prevented = false;
-        onNavigate?.({
-          preventDefault: () => {
-            prevented = true;
-          },
-        });
-        if (!prevented) router[replace ? 'replace' : 'push'](href);
-      }}
-    >
-      {children}
-    </a>
-  ),
-}));
+vi.mock(
+  'next/link',
+  () => import('~/components/navigation/testing/nextLinkStub'),
+);
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/actions/draftSummary', () => ({ readDraftSummary }));
-
-const following: LeaseView = {
-  status: 'following',
-  editor: ana,
-  tab: 'other-user',
-  openStageId: null,
-  savedAt: null,
-  canStartNow: false,
-  requested: false,
-};
 
 /** Nothing in it is an issue, unless a change makes one. */
 const cleanProtocol = (
   change: Partial<CurrentProtocol> = {},
-): CurrentProtocol => {
-  const localization: CurrentProtocol['localization'] = {
-    defaultLocale: 'en',
-    locales: ['en'],
-  };
-  return {
-    ...fixtureProtocol(),
-    localization,
-    assetManifest: {},
-    codebook: {},
-    stages: [
-      createDefaultFinishSessionStage({
-        id: createProtocolObjectId(),
-        localization,
-      }),
-    ],
-    ...change,
-  };
-};
+): CurrentProtocol => ({
+  ...createEmptyProtocol({ name: 'Study' }),
+  ...change,
+});
 const unusedImage: CurrentProtocol['assetManifest'] = {
   logo: { id: 'logo', name: 'Logo', type: 'image', source: 'logo.png' },
 };
@@ -128,57 +60,26 @@ const twoLanguages: CurrentProtocol['localization'] = {
   locales: ['en', 'fr'],
 };
 
-type Options = {
+const open = async ({
+  source = 'draft',
+  page = 'stages',
+  client = createFakeClient({ protocol: fixtureProtocol() }),
+  children,
+}: {
   source?: SourceId;
   page?: string;
   client?: ReturnType<typeof createFakeClient>;
   children?: ReactNode;
-};
-
-const element = ({
-  source = 'draft',
-  client = createFakeClient({ protocol: fixtureProtocol() }),
-  children,
-}: Options) => (
-  <FrescoI18nProvider
-    initial={{
-      locale: 'en',
-      preference: null,
-      requested: ['en'],
-      userId: 'user',
-    }}
-    messages={{}}
-  >
-    <Toast.Provider>
-      <TooltipProvider>
-        <LeaveGuardProvider>
-          <ProtocolWorkspace
-            summary={studySummary}
-            source={source}
-            client={client}
-          >
-            <main>{children}</main>
-          </ProtocolWorkspace>
-        </LeaveGuardProvider>
-      </TooltipProvider>
-    </Toast.Provider>
-  </FrescoI18nProvider>
-);
-
-const open = async (options: Options = {}) => {
-  const { source = 'draft', page = 'stages' } = options;
+} = {}) => {
   pathname.current = `/dashboard/protocols/study/${source}/${page}`;
-  const client =
-    options.client ?? createFakeClient({ protocol: fixtureProtocol() });
-  const view = render(element({ ...options, client }));
+  const view = renderInWorkspace(<main>{children}</main>, { client, source });
   const menu = await screen.findByRole('complementary', {
     name: 'Transnational Networks',
   });
   return {
     client,
     menu: within(menu),
-    rerender: (next: Options) =>
-      view.rerender(element({ ...options, client, ...next })),
+    show: (next: ReactNode) => view.show(<main>{next}</main>),
   };
 };
 
@@ -339,7 +240,7 @@ describe('the menu of a protocol', () => {
   });
 
   it('closes the menu on a narrow screen when another page opens', async () => {
-    const { rerender } = await open();
+    const { show } = await open();
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Open the menu of Transnational Networks',
@@ -353,7 +254,7 @@ describe('the menu of a protocol', () => {
     expect(drawer).toBeInTheDocument();
 
     pathname.current = String(router.push.mock.calls[0]?.[0]);
-    rerender({});
+    show(null);
     await waitFor(() => expect(drawer).not.toBeInTheDocument());
   });
 });
@@ -484,7 +385,7 @@ describe('the lease', () => {
       lease: { status: 'free' },
     });
     pathname.current = '/dashboard/protocols/study/draft/stages';
-    const view = render(element({ client }));
+    const view = renderInWorkspace(null, { client });
     await screen.findByRole('button', { name: 'Publish' });
     expect(client.lease.getSnapshot().status).toBe('editing');
     view.unmount();
@@ -625,7 +526,7 @@ describe('an open stage', () => {
       canUndo: true,
       canRedo: true,
     });
-    const { rerender } = await open({ client, page: stagePage });
+    const { show } = await open({ client, page: stagePage });
     for (const name of ['Undo', 'Redo']) {
       const button = screen.getByRole('button', { name });
       expect(button).toHaveAttribute('aria-disabled', 'true');
@@ -633,7 +534,7 @@ describe('an open stage', () => {
     }
     expect(undo).not.toHaveBeenCalled();
 
-    rerender({ client, children: <OpenStage changed /> });
+    show(<OpenStage changed />);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(steps.undo).toHaveBeenCalledOnce();
   });
@@ -674,12 +575,12 @@ describe('an open stage', () => {
         {isOpen && <OpenStage changed />}
       </>
     );
-    const { rerender } = await open({
+    const { show } = await open({
       page: stagePage,
       children: pageWith(true),
     });
     screen.getByRole('button', { name: 'Finished Editing' }).focus();
-    rerender({ children: pageWith(false) });
+    show(pageWith(false));
     await waitFor(() =>
       expect(
         screen.getByRole('heading', { level: 1, name: 'Stages' }),
@@ -770,16 +671,6 @@ describe('issues', () => {
   });
 
   it('leaves out an issue that was dismissed', async () => {
-    const Dismiss = () => {
-      const { issues, dismiss } = useIssues();
-      return issues
-        .filter(({ dismissible }) => dismissible)
-        .map(({ id, message }) => (
-          <button key={id} type="button" onClick={() => dismiss(id)}>
-            {message}
-          </button>
-        ));
-    };
     const { menu } = await open({
       client: createFakeClient({
         protocol: cleanProtocol({
@@ -787,21 +678,21 @@ describe('issues', () => {
           localization: twoLanguages,
         }),
       }),
-      children: <Dismiss />,
     });
-    const page = within(screen.getByRole('main'));
-    const chooser = 'Participants cannot choose a language.';
-    fireEvent.click(page.getByRole('button', { name: chooser }));
-    await waitFor(() =>
-      expect(
-        page.queryByRole('button', { name: chooser }),
-      ).not.toBeInTheDocument(),
+    fireEvent.click(menu.getByRole('button', { name: '3 issues' }));
+    const list = within(
+      await screen.findByRole('dialog', { name: '3 issues' }),
     );
-    fireEvent.click(
-      page.getByRole('button', { name: /translations? (is|are) missing/ }),
-    );
+    for (const name of [
+      'Dismiss the note that participants can’t choose a language',
+      'Dismiss the note about missing translations',
+    ]) {
+      fireEvent.click(list.getByRole('button', { name }));
+      await waitFor(() =>
+        expect(list.queryByRole('button', { name })).not.toBeInTheDocument(),
+      );
+    }
     expect(await menu.findByRole('button', { name: '1 issue' })).toBeVisible();
-    expect(page.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('opens the page of an issue after the question about unsaved work', async () => {

@@ -6,7 +6,6 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type {
@@ -18,10 +17,10 @@ import type {
   SourceId,
 } from '~/lib/protocol-editing/viewModels';
 
-import TopBar from '../../../_components/navigation/TopBar';
+import { at, storyParameters } from '../../_components/testing/storyParameters';
 import { reviewedProtocol } from '../_pages/__tests__/fixtures';
-import { ana, studySummary } from '../_shell/__tests__/summaries';
-import ProtocolWorkspace from '../_shell/ProtocolWorkspace';
+import { following, studySummary } from '../_shell/__tests__/summaries';
+import WorkspaceStoryFrame from '../_shell/testing/WorkspaceStoryFrame';
 import { useProtocolDialog } from '../_shell/useProtocolDialog';
 import ComparePage from './ComparePage';
 import OverviewPage from './OverviewPage';
@@ -143,21 +142,18 @@ const problems: readonly Issue[] = [
     severity: 'blocks-publishing',
     message: 'The stage “How these people know each other” has no prompt.',
     place: { page: 'stages' },
-    dismissible: false,
   },
   {
     id: 'file',
     severity: 'blocks-publishing',
     message: 'The file of the resource “District map” is missing.',
     place: { page: 'resources' },
-    dismissible: false,
   },
   {
     id: 'unused',
     severity: 'advice',
     message: 'The attribute “contact_frequency” is not used by any stage.',
     place: { page: 'codebook' },
-    dismissible: true,
   },
 ];
 
@@ -165,16 +161,6 @@ const participants = [
   { id: 'p1', identifier: 'P-001', label: null },
   { id: 'p2', identifier: 'P-002', label: 'Second interview' },
 ];
-
-const following: LeaseView = {
-  status: 'following',
-  editor: ana,
-  tab: 'other-user',
-  openStageId: null,
-  savedAt: null,
-  canStartNow: false,
-  requested: false,
-};
 
 const Publish = () => {
   const [dialog, setDialog] = useProtocolDialog();
@@ -226,38 +212,17 @@ const Example = ({
   });
   return (
     <NuqsTestingAdapter searchParams={search} hasMemory>
-      <LeaveGuardProvider>
-        <div
-          data-testid="dashboard-layout"
-          className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20"
-        >
-          <TopBar />
-          <ProtocolWorkspace
-            summary={shown}
-            source={source}
-            client={client}
-            onPublish={() => undefined}
-            onEditFromVersion={() => undefined}
-          >
-            {page === 'overview' ? (
-              <OverviewPage participants={participants} allowsAnonymous />
-            ) : (
-              <ComparePage />
-            )}
-            {source === 'draft' && <Publish />}
-          </ProtocolWorkspace>
-        </div>
-      </LeaveGuardProvider>
+      <WorkspaceStoryFrame summary={shown} source={source} client={client}>
+        {page === 'overview' ? (
+          <OverviewPage participants={participants} allowsAnonymous />
+        ) : (
+          <ComparePage />
+        )}
+        {source === 'draft' && <Publish />}
+      </WorkspaceStoryFrame>
     </NuqsTestingAdapter>
   );
 };
-
-const at = (page: string) => ({
-  nextjs: {
-    appDirectory: true,
-    navigation: { pathname: `/dashboard/protocols/study/${page}` },
-  },
-});
 
 const meta = {
   title: 'Dashboard/Protocol editor/Versions',
@@ -265,12 +230,11 @@ const meta = {
   decorators: [withFrescoLocale],
   args: { page: 'overview', source: 'draft', summary, search: '', review },
   parameters: {
-    layout: 'fullscreen',
-    a11y: { test: 'error' },
+    ...storyParameters,
     viewport: {
       options: {
+        ...storyParameters.viewport.options,
         wide: { name: 'Wide', styles: { width: '1440px', height: '1000px' } },
-        phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
       },
     },
     ...at('draft/overview'),

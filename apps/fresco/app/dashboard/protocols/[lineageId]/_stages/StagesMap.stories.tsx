@@ -15,14 +15,12 @@ import {
 } from '@codaco/protocol-validation';
 import sample from '@codaco/protocols/sample';
 import transnational from '@codaco/protocols/templates/transnational-networks';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type { SourceId } from '~/lib/protocol-editing/viewModels';
 
-import TopBar from '../../../_components/navigation/TopBar';
-import { studySummary } from '../_shell/__tests__/summaries';
-import ProtocolWorkspace from '../_shell/ProtocolWorkspace';
+import { at, storyParameters } from '../../_components/testing/storyParameters';
+import WorkspaceStoryFrame from '../_shell/testing/WorkspaceStoryFrame';
 import { longProtocol } from './__tests__/longProtocol';
 import StagesPage from './StagesPage';
 
@@ -31,32 +29,11 @@ type ExampleProps = Readonly<{ source: SourceId; protocol: CurrentProtocol }>;
 const Example = ({ source, protocol }: ExampleProps) => {
   const [client] = useState(() => createFakeClient({ protocol }));
   return (
-    <LeaveGuardProvider>
-      <div
-        data-testid="dashboard-layout"
-        className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20"
-      >
-        <TopBar />
-        <ProtocolWorkspace
-          summary={studySummary}
-          source={source}
-          client={client}
-          onPublish={() => undefined}
-          onEditFromVersion={() => undefined}
-        >
-          <StagesPage stageId={undefined} />
-        </ProtocolWorkspace>
-      </div>
-    </LeaveGuardProvider>
+    <WorkspaceStoryFrame source={source} client={client}>
+      <StagesPage stageId={undefined} />
+    </WorkspaceStoryFrame>
   );
 };
-
-const at = (page: string) => ({
-  nextjs: {
-    appDirectory: true,
-    navigation: { pathname: `/dashboard/protocols/study/${page}` },
-  },
-});
 
 const protocol = CurrentProtocolSchema.parse(transnational);
 
@@ -66,14 +43,7 @@ const meta = {
   decorators: [withFrescoLocale],
   args: { source: 'draft', protocol },
   parameters: {
-    layout: 'fullscreen',
-    a11y: { test: 'error' },
-    viewport: {
-      options: {
-        wide: { name: 'Wide', styles: { width: '1440px', height: '900px' } },
-        phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
-      },
-    },
+    ...storyParameters,
     ...at('draft/stages'),
   },
   globals: { viewport: { value: 'wide' } },

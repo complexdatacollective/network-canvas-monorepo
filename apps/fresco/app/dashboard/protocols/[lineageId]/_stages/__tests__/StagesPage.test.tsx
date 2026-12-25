@@ -1,12 +1,10 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -14,14 +12,10 @@ import {
   CurrentProtocolSchema,
 } from '@codaco/protocol-validation';
 import template from '@codaco/protocols/templates/transnational-networks';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
-import Providers from '~/components/Providers';
-import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type { SourceId } from '~/lib/protocol-editing/viewModels';
 
-import { studySummary } from '../../_shell/__tests__/summaries';
-import ProtocolWorkspace from '../../_shell/ProtocolWorkspace';
+import { renderInWorkspace } from '../../_shell/__tests__/renderInWorkspace';
 import StagesPage from '../StagesPage';
 
 const { pathname, router } = vi.hoisted(() => ({
@@ -53,49 +47,24 @@ const BACKGROUND = 'Your background and migration history';
 const FINISH = 'Finish Interview';
 const NOT_TAKING_PART = 'Not Taking Part';
 
-type Client = ReturnType<typeof createFakeClient>;
-
-const element = (
-  client: Client,
-  source: SourceId,
-  page: 'map' | 'stage',
-  stageId?: string,
-) => (
-  <FrescoI18nProvider
-    initial={{
-      locale: 'en',
-      preference: null,
-      requested: ['en'],
-      userId: 'user',
-    }}
-    messages={{}}
-  >
-    <Providers disableAnimations nuqsAdapter={NuqsTestingAdapter}>
-      <LeaveGuardProvider>
-        <ProtocolWorkspace
-          summary={studySummary}
-          source={source}
-          client={client}
-        >
-          {page === 'map' ? <StagesPage stageId={stageId} /> : null}
-        </ProtocolWorkspace>
-      </LeaveGuardProvider>
-    </Providers>
-  </FrescoI18nProvider>
-);
-
 const open = async ({
   stored = protocol,
   source = 'draft',
 }: { stored?: CurrentProtocol; source?: SourceId } = {}) => {
   pathname.current = `/dashboard/protocols/study/${source}/stages`;
   const client = createFakeClient({ protocol: stored });
-  const view = render(element(client, source, 'map'));
+  const element = (page: 'map' | 'stage', stageId?: string) =>
+    page === 'map' ? <StagesPage stageId={stageId} /> : null;
+  const { show } = renderInWorkspace(element('map'), {
+    client,
+    source,
+    hasAppProviders: true,
+  });
   await screen.findByRole('main');
   return {
     host: client.host(source),
     show: (page: 'map' | 'stage', stageId?: string) =>
-      view.rerender(element(client, source, page, stageId)),
+      show(element(page, stageId)),
   };
 };
 
