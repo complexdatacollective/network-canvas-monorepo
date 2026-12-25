@@ -239,6 +239,24 @@ describe('the attributes of one type as the rule reads them', () => {
       layouts: [{ name: 'seating' }],
     });
   });
+
+  it('carries the attributes of the ego with those of the interview', () => {
+    const codebook = {
+      ego: { variables: { 'v-age': { name: 'age', type: 'number' } } },
+      interview: {
+        dynamicAttributes: { 'd-size': { name: 'size', type: 'number' } },
+      },
+      layouts: { 'l-seating': { name: 'seating' } },
+    };
+    expect(variableNameScope(codebook, { entity: 'interview' })).toEqual({
+      entity: 'ego',
+      layouts: [],
+      variables: [
+        { id: 'v-age', name: 'age', type: 'number' },
+        { id: 'd-size', name: 'size', type: 'number', dynamic: true },
+      ],
+    });
+  });
 });
 
 describe('the rule for a name beside the dynamic attributes', () => {

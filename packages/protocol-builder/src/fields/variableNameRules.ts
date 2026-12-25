@@ -22,6 +22,8 @@ import {
   type ExportColumnVariable,
 } from '@codaco/shared-consts';
 
+import type { CodebookSubject } from '../protocol-context.ts';
+
 const layoutMessages = defineMessages({
   layoutNameTaken: {
     id: 'protocolBuilder.layoutPicker.nameTaken',
@@ -371,31 +373,64 @@ export const exportColumnRefusals = ({
  *
  * Built from the codebook's own records, so the only thing a caller decides is
  * which type it is asking about. Which attributes are exported together is
- * `exportedAttributes`' to say. The codebook's layouts count only for a node
- * type.
+ * `exportedAttributes`' to say; the attributes of the interview are exported
+ * with those of the ego. The codebook's layouts count only for a node type.
  */
 export const variableNameScope = (
   codebook: ExportedAttributesCodebook &
     Readonly<{
       layouts?: Readonly<Record<string, ScopedLayout>> | undefined;
     }>,
-  scope: ExportedAttributesScope,
-): VariableNameScope => ({
-  entity: scope.entity,
-  layouts:
-    scope.entity === 'node'
-      ? Object.values(codebook.layouts ?? {}).map(({ name }) => ({ name }))
-      : [],
-  variables: exportedAttributes(codebook, scope).map(
-    ({ id, name, type, options, dynamic }) => ({
-      id,
-      name,
-      type,
-      ...(options !== undefined && { options }),
-      ...(dynamic && { dynamic }),
-    }),
-  ),
-});
+  subject: CodebookSubject,
+): VariableNameScope => {
+  const scope: ExportedAttributesScope =
+    subject.entity === 'interview' ? { entity: 'ego' } : subject;
+  return {
+    entity: scope.entity,
+    layouts:
+      scope.entity === 'node'
+        ? Object.values(codebook.layouts ?? {}).map(({ name }) => ({ name }))
+        : [],
+    variables: exportedAttributes(codebook, scope).map(
+      ({ id, name, type, options, dynamic }) => ({
+        id,
+        name,
+        type,
+        ...(options !== undefined && { options }),
+        ...(dynamic && { dynamic }),
+      }),
+    ),
+  };
+};
+
+/**
+ * What in `scope` already has the name `typed`, if anything has: an attribute,
+ * a dynamic attribute or, for a node type, a layout. Attributes come before
+ * layouts. `excluding` is the id of the attribute that is being named, which
+ * is not in its own way.
+ */
+export const nameTakenBy = (
+  typed: string,
+  { variables, layouts }: VariableNameScope,
+  excluding: string | undefined,
+): 'attribute' | 'dynamicAttribute' | 'layout' | undefined => {
+  const comparable = normalizeForComparison(normalizeCodebookName(typed));
+  const hasName = ({ name }: Readonly<{ name: string }>) =>
+    normalizeForComparison(name) === comparable;
+  const taken = variables.find(
+    (held) => held.id !== excluding && hasName(held),
+  );
+  if (taken !== undefined) {
+    return taken.dynamic ? 'dynamicAttribute' : 'attribute';
+  }
+  return layouts.some(hasName) ? 'layout' : undefined;
+};
+
+const takenMessages = {
+  attribute: messages.nameTaken,
+  dynamicAttribute: messages.nameTakenByDynamicAttribute,
+  layout: messages.nameTakenByLayout,
+};
 
 /**
  * Why a name typed for an attribute cannot be used, or `undefined` while it
@@ -445,23 +480,9 @@ export const variableNameRefusal = (
   }>,
 ): string | undefined => {
   const name = normalizeCodebookName(typed);
-  const others = scope?.variables.filter(({ id }) => id !== excluding) ?? [];
-  const comparable = normalizeForComparison(name);
-  const taken = others.find(
-    (held) => normalizeForComparison(held.name) === comparable,
-  );
-  if (taken !== undefined) {
-    return intl.formatMessage(
-      taken.dynamic ? messages.nameTakenByDynamicAttribute : messages.nameTaken,
-    );
-  }
-  if (
-    scope?.layouts.some(
-      (layout) => normalizeForComparison(layout.name) === comparable,
-    )
-  ) {
-    return intl.formatMessage(messages.nameTakenByLayout);
-  }
+  const taken =
+    scope === undefined ? undefined : nameTakenBy(typed, scope, excluding);
+  if (taken !== undefined) return intl.formatMessage(takenMessages[taken]);
   if (!CodebookNameSchema.safeParse(name).success) {
     return intl.formatMessage(messages.nameInvalid);
   }
@@ -470,7 +491,7 @@ export const variableNameRefusal = (
   const [refusal] = exportColumnRefusals({
     entity: scope.entity,
     candidate: renamed === undefined ? { name, type } : { ...renamed, name },
-    siblings: others,
+    siblings: scope.variables.filter(({ id }) => id !== excluding),
     layouts: scope.layouts,
   });
   return refusal === undefined

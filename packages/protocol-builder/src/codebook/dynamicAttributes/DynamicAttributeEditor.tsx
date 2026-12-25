@@ -551,10 +551,7 @@ function OptionsField({
   const name = typeof typed === 'string' ? normalizeCodebookName(typed) : '';
   const exportColumns = useMemo((): OptionExportColumns | undefined => {
     if (name === '') return undefined;
-    const { entity, variables, layouts } = variableNameScope(
-      codebook,
-      'type' in owner ? owner : { entity: 'ego' },
-    );
+    const { entity, variables, layouts } = variableNameScope(codebook, owner);
     return {
       entity,
       name,

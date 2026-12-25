@@ -24,6 +24,7 @@ import {
   type ValueDraft,
 } from '../../fields/dynamicText/functionPill.ts';
 import {
+  nameTakenBy,
   variableNameRefusal,
   variableNameScope,
 } from '../../fields/variableNameRules.ts';
@@ -290,22 +291,16 @@ export const attributeNameProblem = (
 ): string | undefined => {
   if (typed.trim() === '') return undefined;
   const name = typed.trim();
-  const compared = normalizeForComparison(name);
-  if (owner.entity === 'node' && compared === 'label') {
+  if (owner.entity === 'node' && normalizeForComparison(name) === 'label') {
     return createMessageError(messages.nameReserved);
   }
-  // The interview's attributes are exported with those of the ego.
-  const scope = variableNameScope(
-    codebook,
-    'type' in owner ? owner : { entity: 'ego' },
-  );
-  const isTaken = (held: Readonly<{ name: string }>) =>
-    normalizeForComparison(held.name) === compared;
-  if (scope.variables.some((held) => held.id !== id && isTaken(held))) {
-    return createMessageError(messages.nameTaken, { name });
-  }
-  if (scope.layouts.some(isTaken)) {
-    return createMessageError(messages.nameTakenByLayout, { name });
+  const scope = variableNameScope(codebook, owner);
+  const taken = nameTakenBy(typed, scope, id);
+  if (taken !== undefined) {
+    return createMessageError(
+      taken === 'layout' ? messages.nameTakenByLayout : messages.nameTaken,
+      { name },
+    );
   }
   return variableNameRefusal(typed, {
     scope,
