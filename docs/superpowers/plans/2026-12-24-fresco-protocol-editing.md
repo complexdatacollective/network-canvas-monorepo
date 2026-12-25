@@ -151,6 +151,13 @@ A1 to A12, then B1 and B2 (SP section 7), as tasks 4.1 to 4.14 in that order. Al
 
 Then **4.15 Messages** (SP I1) and **4.16 Clean-up and proof that Architect is unchanged** (SP I2 and I3).
 
+Tasks 4.15 and 4.16 were done on 25 December 2026, except for SP I3. The end-to-end specs and the visual baselines of Architect have not been run (open checks, point 8).
+
+Two results of the move that differ from the plan, or that a reviewer may ask about:
+
+- **No accessibility rule is turned off for a story.** The stories of the resource library first needed an exemption from axe, because an option of a list box cannot contain the menu of a card. The library is now a grid (`itemsContainControls` of `Collection`), and the exemption was removed. The only change to the rules is the one that `packages/protocol-builder/.storybook/preview.tsx` already had: `aria-hidden-focus` passes over the focus guards of Base UI.
+- **The muted strings of the summary and the walkthrough have an opacity of 70%.** In `SummaryText.tsx` it was 65%, and in `StageWalkthrough.tsx` the label above the title was 60%. The former values had too little contrast for axe, which now checks these screens as stories. This is the one accepted change to the look of Architect. It can change the baselines of the printed summary and of the walkthrough, although SP I3 says that no baseline may change. Accept a changed picture only where these strings are the whole difference.
+
 ### Phase 5. Fresco screens (up to four lanes)
 
 | Task                                                                        | Part       | Needs                 |
