@@ -242,6 +242,51 @@ describe('describeProtocolProblems', () => {
     ]);
   });
 
+  it('names no id for a problem of a function', () => {
+    const EDGES = '5b0a9c0e-6a3b-4f53-8a4e-0f4b3b1f7c11';
+    const withFunction = {
+      ...protocol,
+      stages: [
+        {
+          id: 'welcome',
+          label: 'Welcome',
+          functions: {
+            [EDGES]: { function: 'numberOfEdges', about: 'node', edgeType: 3 },
+          },
+        },
+      ],
+    };
+    const path = ['stages', 0, 'functions', EDGES, 'edgeType'];
+    expect(
+      describeProtocolProblems(
+        withFunction,
+        [
+          {
+            code: 'custom',
+            path,
+            message: 'This function uses an edge type that no longer exists.',
+          },
+          {
+            code: 'invalid_type',
+            path,
+            message: 'Invalid input: expected string, received number',
+          },
+        ],
+        intl,
+        languageName,
+      )[0]?.problems.map(({ steps, sentence }) => [...steps, sentence]),
+    ).toEqual([
+      [
+        'A function without a name',
+        'This function uses an edge type that no longer exists.',
+      ],
+      [
+        'A function without a name',
+        'The setting “edgeType” has a value that is not allowed.',
+      ],
+    ]);
+  });
+
   it.each([null, 'protocol', [], { stages: 'none', codebook: 4 }])(
     'describes the problems of a document of any shape: %j',
     (document) => {

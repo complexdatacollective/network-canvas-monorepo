@@ -267,6 +267,80 @@ describe('Protocol Summary rules that compare the result of a function', () => {
   );
 });
 
+describe('Protocol Summary rules about the number of edges of a node', () => {
+  const EDGES = testId('function/edges');
+  const withEdges = {
+    ...protocol,
+    codebook: {
+      edge: { [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' } },
+    },
+  } satisfies CurrentProtocol;
+
+  it.each([
+    [
+      { edgeType: KNOWS },
+      { operator: 'MOST' },
+      'knows',
+      'is the highest among nodes of its type',
+    ],
+    [
+      {},
+      { operator: 'FEWEST' },
+      'any type',
+      'is the lowest among nodes of its type',
+    ],
+    [
+      {},
+      { operator: 'GREATER_THAN', value: 2 },
+      'any type',
+      'is greater than 2',
+    ],
+  ])(
+    'say the edge type and the comparison: %o, %o',
+    (counted, comparison, type, words) => {
+      const filter = {
+        rules: [
+          {
+            type: 'function',
+            id: testId('rule/edges'),
+            options: { function: EDGES, ...comparison },
+          },
+        ],
+      };
+      render(
+        <SummaryContext.Provider
+          value={{
+            protocol: withEdges,
+            protocolName: withEdges.name,
+            index: [],
+          }}
+        >
+          <Stage
+            id="stage"
+            label="A stage"
+            stageNumber={1}
+            type="Sociogram"
+            configuration={{
+              functions: {
+                [EDGES]: {
+                  function: 'numberOfEdges',
+                  about: 'node',
+                  ...counted,
+                },
+              },
+              filter,
+            }}
+          />
+        </SummaryContext.Provider>,
+      );
+
+      expect(
+        screen.getByText(/Number of edges/).closest('tr'),
+      ).toHaveTextContent(`Number of edges (${type}) ${words}`);
+    },
+  );
+});
+
 describe('Protocol Summary edge labels participants see', () => {
   const withEdgeType = {
     ...protocol,

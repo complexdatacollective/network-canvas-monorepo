@@ -525,6 +525,7 @@ describe('removeLocale', () => {
     });
     const PERSON = testTypeId('labelled-person');
     const LINKED = testId('condition/linked');
+    const EDGES = testId('function/edges');
     const LINKED_NAME = dynamicValueNameFor({
       kind: 'condition',
       conditionId: LINKED,
@@ -553,12 +554,19 @@ describe('removeLocale', () => {
                 about: 'node',
                 rules: [
                   {
-                    type: 'edge',
+                    type: 'function',
                     id: testId('rule/linked'),
-                    options: { count: 'GREATER_THAN', value: 0 },
+                    options: {
+                      function: EDGES,
+                      operator: 'GREATER_THAN',
+                      value: 0,
+                    },
                   },
                 ],
               },
+            },
+            functions: {
+              [EDGES]: { function: 'numberOfEdges', about: 'node' },
             },
           },
         },
@@ -631,6 +639,8 @@ describe('removeLocale', () => {
     const person = removed.codebook.node?.[PERSON];
     expect(person?.label).toEqual({ en: 'Person' });
     expect(person).not.toHaveProperty('conditions');
+    // Only the rules of that condition compared it.
+    expect(person).not.toHaveProperty('functions');
     expect((await validateProtocol(removed)).success).toBe(true);
   });
 
