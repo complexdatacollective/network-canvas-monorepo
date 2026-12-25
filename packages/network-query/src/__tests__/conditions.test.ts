@@ -103,16 +103,15 @@ describe('function rules', () => {
 
 describe('rules about the entities on screen and their edges', () => {
   const PERSON = testTypeId('person');
-  const PET = testTypeId('pet');
   const KNOWS = testTypeId('knows');
   const LIKES = testTypeId('likes');
   const AGE = testVariableId('age');
   const CLOSE = testVariableId('close');
   const YEARS = testVariableId('years');
 
-  const nodeOf = (id: string, type = PERSON): NcNode => ({
+  const nodeOf = (id: string): NcNode => ({
     _uid: id,
-    type,
+    type: PERSON,
     attributes: {},
   });
   const edgeOf = (
@@ -141,12 +140,6 @@ describe('rules about the entities on screen and their edges', () => {
       operator: 'GREATER_THAN',
       value,
     },
-  });
-  const popular = (about: 'node' | 'dyadSource'): Condition => ({
-    about,
-    rules: [
-      { type: 'edge', id: testId('rule popular'), options: { count: 'MOST' } },
-    ],
   });
 
   it('compares the participant’s answer', () => {
@@ -216,68 +209,6 @@ describe('rules about the entities on screen and their edges', () => {
     expect(isMet('c')).toBe(false);
     // Nothing that the condition is about is on screen.
     expect(holds(oldFriend, { attributes: {}, connectivity })).toBe(false);
-  });
-
-  it('counts a node’s edges against the other nodes of its type', () => {
-    const isMet = (id: string | undefined) =>
-      holds(popular('node'), {
-        attributes: { node: {} },
-        entityIds: id === undefined ? {} : { node: id },
-        types: { node: PERSON },
-        connectivity,
-      });
-    expect(isMet('a')).toBe(true);
-    expect(isMet('b')).toBe(false);
-    // A node a form is adding is not in the network, and has no edges.
-    expect(isMet(undefined)).toBe(false);
-  });
-
-  it('compares a node that is not in the network yet with the nodes of its own type', () => {
-    const fewest: Condition = {
-      about: 'node',
-      rules: [
-        {
-          type: 'edge',
-          id: testId('rule fewest'),
-          options: { count: 'FEWEST' },
-        },
-      ],
-    };
-    const isMet = (type: string) =>
-      holds(fewest, {
-        attributes: { node: {} },
-        types: { node: type },
-        connectivity: buildConnectivityIndex(
-          [nodeOf('a'), nodeOf('b'), nodeOf('c'), nodeOf('p', PET)],
-          [edgeOf('1', 'a', 'b')],
-        ),
-      });
-    expect(isMet(PERSON)).toBe(true);
-    // The only pet has as many edges as any other, so none stands out.
-    expect(isMet(PET)).toBe(false);
-  });
-
-  it('counts a census node’s edges against its own type where the stage shows several types', () => {
-    // The pet r has the most edges of any node, q the most among people.
-    const mixed = buildConnectivityIndex(
-      [nodeOf('p'), nodeOf('q'), nodeOf('r', PET), nodeOf('s', PET)],
-      [
-        edgeOf('1', 'q', 'r'),
-        edgeOf('2', 'q', 'p'),
-        edgeOf('3', 'r', 'r'),
-        edgeOf('4', 'r', 's'),
-      ],
-    );
-    const isMet = (id: string) =>
-      holds(popular('dyadSource'), {
-        attributes: { dyadSource: {} },
-        entityIds: { dyadSource: id },
-        connectivity: mixed,
-      });
-    expect(isMet('q')).toBe(true);
-    expect(isMet('p')).toBe(false);
-    expect(isMet('r')).toBe(true);
-    expect(isMet('s')).toBe(false);
   });
 
   it('compares the edge itself where the condition is about an edge', () => {

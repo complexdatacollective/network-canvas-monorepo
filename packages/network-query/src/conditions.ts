@@ -1,16 +1,12 @@
 import type {
   AttributeDynamicValueRole,
   Condition,
-  ConditionRule,
-  EdgeCountRule,
   FilterRule,
+  FunctionRuleOperator,
   ParsedDynamicValuePath,
   ValuesCodebook,
 } from '@codaco/protocol-validation';
-import {
-  isEdgeCountRule,
-  namesDynamicAttribute,
-} from '@codaco/protocol-validation/label-reading';
+import { namesDynamicAttribute } from '@codaco/protocol-validation/label-reading';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -19,6 +15,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { EMPTY_CONNECTIVITY } from './connectivity.ts';
+import { numberOfEdgesOf } from './functions.ts';
 import predicate from './predicate.ts';
 import type { DynamicValueReading, LogicSources } from './sources.ts';
 
@@ -27,42 +24,6 @@ export type ReadPath = (
   path: ParsedDynamicValuePath,
   sources: LogicSources,
 ) => DynamicValueReading;
-
-const compareCount = (
-  rule: EdgeCountRule,
-  own: number,
-  extremes: () => Readonly<{ min: number; max: number }>,
-): boolean => {
-  const { count, value = 0 } = rule.options;
-  switch (count) {
-    case 'EXACTLY':
-      return own === value;
-    case 'NOT':
-      return own !== value;
-    case 'GREATER_THAN':
-      return own > value;
-    case 'GREATER_THAN_OR_EQUAL':
-      return own >= value;
-    case 'LESS_THAN':
-      return own < value;
-    case 'LESS_THAN_OR_EQUAL':
-      return own <= value;
-    // A node has the most, or the fewest, only where the nodes of its type
-    // differ: when each has as many edges as the next, none stands out.
-    case 'MOST': {
-      const { min, max } = extremes();
-      return min !== max && own === max;
-    }
-    case 'FEWEST': {
-      const { min, max } = extremes();
-      return min !== max && own === min;
-    }
-    default: {
-      const unhandled: never = count;
-      throw new Error('Unhandled edge count comparison', { cause: unhandled });
-    }
-  }
-};
 
 /**
  * Whether a value that is worked out (a function's result or a dynamic
@@ -83,6 +44,56 @@ export const resultMatches = (
     value: result.missing ? undefined : result.value,
     other,
   });
+};
+
+type FunctionRule = Extract<FilterRule, { type: 'function' }>;
+
+const comparesNodes = (
+  operator: FunctionRuleOperator,
+): operator is 'MOST' | 'FEWEST' =>
+  operator === 'MOST' || operator === 'FEWEST';
+
+/**
+ * Whether the node that the function `functionId` is about has the most, or the
+ * fewest, edges of all the nodes of its own type in the whole interview. Nodes
+ * that tie for the most, or for the fewest, all match. No node matches where
+ * every node of the type has the same number, because then none stands out.
+ */
+const standsOut = (
+  functionId: string,
+  operator: 'MOST' | 'FEWEST',
+  sources: LogicSources,
+): boolean => {
+  const use = readOwnProperty(sources.functions, functionId);
+  if (use?.function !== 'numberOfEdges') return false;
+  const { about, edgeType } = use;
+  const own = numberOfEdgesOf(sources, about, edgeType);
+  if (own === undefined) return false;
+  const connectivity = sources.connectivity ?? EMPTY_CONNECTIVITY;
+  const id = sources.entityIds?.[about];
+  // On a stage of several node types, the network knows the node's own type.
+  const nodeType =
+    (id === undefined ? undefined : connectivity.typeOf(id)) ??
+    sources.types?.[about];
+  if (nodeType === undefined) return false;
+  const { min, max } = connectivity.extremes(nodeType, edgeType);
+  return min !== max && own === (operator === 'MOST' ? max : min);
+};
+
+/**
+ * Whether the result of the function that `rule` names matches the rule, where
+ * `sources` declares the function and `read` reads it. Conditions, filters and
+ * skip logic all compare a function here.
+ */
+export const functionRuleHolds = (
+  { options }: FunctionRule,
+  sources: LogicSources,
+  read: ReadPath,
+): boolean => {
+  const { function: id, operator, value } = options;
+  return comparesNodes(operator)
+    ? standsOut(id, operator, sources)
+    : resultMatches(read({ kind: 'function', id }, sources), operator, value);
 };
 
 /**
@@ -108,7 +119,7 @@ const sourcesOfJoiningEdge = (
  * are compared.
  */
 const attributeComparison = (
-  rule: Exclude<FilterRule, { type: 'function' }>,
+  rule: Exclude<FilterRule, FunctionRule>,
   id: string,
   codebook: ValuesCodebook | undefined,
   read: ReadPath,
@@ -128,18 +139,14 @@ const attributeComparison = (
 };
 
 const ruleHolds = (
-  rule: ConditionRule,
+  rule: FilterRule,
   about: Condition['about'],
   sources: LogicSources,
   read: ReadPath,
 ): boolean => {
   const { codebook } = sources;
   // A function says itself which node it is read on.
-  if (rule.type === 'function') {
-    const { function: functionId, operator, value } = rule.options;
-    const result = read({ kind: 'function', id: functionId }, sources);
-    return resultMatches(result, operator, value);
-  }
+  if (rule.type === 'function') return functionRuleHolds(rule, sources, read);
   if (rule.type === 'interview') {
     const { attribute, operator, value } = rule.options;
     const result = read(
@@ -159,23 +166,6 @@ const ruleHolds = (
   }
   const connectivity = sources.connectivity ?? EMPTY_CONNECTIVITY;
   const id = sources.entityIds?.[about];
-
-  if (isEdgeCountRule(rule)) {
-    if (about === 'edge') return false;
-    const edgeType = rule.options.type;
-    // A node not saved yet has no edges.
-    const own = id === undefined ? 0 : connectivity.degree(id, edgeType);
-    return compareCount(rule, own, () => {
-      // On a stage of several node types the node is compared with the
-      // nodes of its own type.
-      const nodeType =
-        (id === undefined ? undefined : connectivity.typeOf(id)) ??
-        sources.types?.[about];
-      return nodeType === undefined
-        ? { min: 0, max: 0 }
-        : connectivity.extremes(nodeType, edgeType);
-    });
-  }
 
   if (rule.type === 'node' && about === 'edge') return false;
   const { options } = rule;
@@ -217,7 +207,7 @@ export const conditionHoldsWith = (
   sources: LogicSources,
   read: ReadPath,
 ): boolean => {
-  const holds = (rule: ConditionRule) =>
+  const holds = (rule: FilterRule) =>
     ruleHolds(rule, condition.about, sources, read);
   return condition.join === 'AND'
     ? condition.rules.every(holds)

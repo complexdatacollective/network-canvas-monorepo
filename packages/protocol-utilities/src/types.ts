@@ -5,11 +5,11 @@ import type {
   ComponentType,
   ConditionRole,
   EdgeColorReference,
-  EdgeCountComparison,
   EndpointRule,
   FilterOperator,
   FinishMode,
   FinishOutcome,
+  FunctionRuleOperator,
   LocaleTag,
   LocalizedString,
   NODE_TYPE_SORT_KEY,
@@ -50,8 +50,8 @@ export type LocalizationInput = {
   fallbackLocale?: LocaleTag;
 };
 
-type RuleComparisonInput = {
-  operator: FilterOperator;
+type RuleComparisonInput<Operator = FilterOperator> = {
+  operator: Operator;
   value?: string | number | boolean | unknown[];
 };
 
@@ -78,7 +78,9 @@ export type FilterRuleInput =
       /** A rule about a use of a function, by its key in `functions`. */
       id: string;
       type: 'function';
-      options: RuleComparisonInput & { function: string };
+      options: RuleComparisonInput<FunctionRuleOperator> & {
+        function: string;
+      };
     };
 
 export type FilterInput = {
@@ -93,18 +95,7 @@ export type FilterInput = {
 export type ConditionInput = {
   about?: ConditionRole;
   join?: 'AND' | 'OR';
-  rules: (
-    | FilterRuleInput
-    | {
-        type: 'edge';
-        id: string;
-        options: {
-          type?: string;
-          count: EdgeCountComparison;
-          value?: number;
-        };
-      }
-  )[];
+  rules: FilterRuleInput[];
 };
 
 /**

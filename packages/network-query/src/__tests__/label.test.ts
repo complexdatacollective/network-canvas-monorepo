@@ -505,6 +505,7 @@ describe('labelPlan', () => {
     expect(planOf(personType())).toEqual({
       conditions: Object.keys(DEFAULT_NODE_LABEL.conditions),
       countedTypes: [],
+      countedEdgeTypes: [],
       readsEdges: false,
       // Through Node number.
       readsNodeOrder: true,
@@ -541,6 +542,7 @@ describe('labelPlan', () => {
     ).toEqual({
       conditions: [],
       countedTypes: [PERSON],
+      countedEdgeTypes: [],
       readsEdges: false,
       readsNodeOrder: false,
     });
@@ -583,6 +585,7 @@ describe('labelPlan', () => {
     ).toEqual({
       conditions: [],
       countedTypes: [PLACE],
+      countedEdgeTypes: [],
       readsEdges: false,
       readsNodeOrder: false,
     });
@@ -617,6 +620,7 @@ describe('labelPlan', () => {
     ).toEqual({
       conditions: [CHOSEN],
       countedTypes: [PLACE],
+      countedEdgeTypes: [],
       readsEdges: false,
       readsNodeOrder: false,
     });
@@ -629,6 +633,51 @@ describe('labelPlan', () => {
     ).toEqual({
       conditions: [CHOSEN],
       countedTypes: [PLACE],
+      countedEdgeTypes: [],
+      readsEdges: true,
+      readsNodeOrder: false,
+    });
+  });
+
+  it('names each edge type whose edges a Label counts, and every type as undefined', () => {
+    const KNOWN = testId('function people known');
+    const ALL = testId('function all edges');
+    const NEXT = testId('function one more than all edges');
+    const KNOWN_ATTRIBUTE = testId('dynamic known');
+    expect(
+      planOf(
+        customType(
+          {
+            en: `{${dynamicAttributeName('node', KNOWN_ATTRIBUTE)}} {${functionName(KNOWN)}} {${functionName(NEXT)}}`,
+          },
+          {
+            conditions: {},
+            functions: {
+              [KNOWN]: {
+                function: 'numberOfEdges',
+                about: 'node',
+                edgeType: KNOWS,
+              },
+              [ALL]: { function: 'numberOfEdges', about: 'node' },
+              [NEXT]: {
+                function: 'add',
+                values: [{ value: functionName(ALL) }, { number: 1 }],
+              },
+            },
+            dynamicAttributes: {
+              [KNOWN_ATTRIBUTE]: {
+                name: 'known',
+                type: 'number',
+                value: { value: functionName(KNOWN) },
+              },
+            },
+          },
+        ),
+      ),
+    ).toEqual({
+      conditions: [],
+      countedTypes: [],
+      countedEdgeTypes: [KNOWS, undefined],
       readsEdges: true,
       readsNodeOrder: false,
     });
@@ -640,6 +689,7 @@ describe('labelPlan', () => {
     expect(labelPlan(codebook, PLACE)).toEqual({
       conditions: [],
       countedTypes: [],
+      countedEdgeTypes: [],
       readsEdges: false,
       readsNodeOrder: false,
     });

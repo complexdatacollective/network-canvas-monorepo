@@ -14,7 +14,7 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { resultMatches } from './conditions.ts';
+import { functionRuleHolds, resultMatches } from './conditions.ts';
 import { isStoredEncrypted } from './encrypted.ts';
 import type { InterviewReads, RuleReads } from './interviewReads.ts';
 import { readDynamicValue } from './logicInputs.ts';
@@ -113,6 +113,12 @@ export const dynamicAttributeReading = (
   return readDynamicValue(path, sourcesOfSubject(subject, interview));
 };
 
+/** What a function of the stage is read from, on `subject`. */
+const functionSourcesOf = (
+  subject: RuleSubject,
+  { interview, functions }: RuleReads,
+): LogicSources => ({ ...sourcesOfSubject(subject, interview), functions });
+
 /**
  * The result of the function that the stage's use `id` names, read on
  * `subject`: a function that reads a node is asked of a node, and one that
@@ -122,12 +128,9 @@ export const dynamicAttributeReading = (
 export const functionReading = (
   id: string,
   subject: RuleSubject,
-  { interview, functions }: RuleReads,
+  reads: RuleReads,
 ): DynamicValueReading =>
-  readDynamicValue(
-    { kind: 'function', id },
-    { ...sourcesOfSubject(subject, interview), functions },
-  );
+  readDynamicValue({ kind: 'function', id }, functionSourcesOf(subject, reads));
 
 /**
  * Whether `subject` matches a rule that compares an attribute, with the
@@ -164,15 +167,12 @@ export const attributeMatcher = (
 
 /**
  * Whether the result of the function that a rule names matches the rule, read
- * on `subject` (`functionReading`).
+ * on `subject`: the comparison that a condition makes (`functionRuleHolds`),
+ * also with every other node of the interview, whatever the filter leaves out.
  */
 export const functionMatches = (
-  { options }: FunctionRule,
+  rule: FunctionRule,
   subject: RuleSubject,
   reads: RuleReads,
 ): boolean =>
-  resultMatches(
-    functionReading(options.function, subject, reads),
-    options.operator,
-    options.value,
-  );
+  functionRuleHolds(rule, functionSourcesOf(subject, reads), readDynamicValue);

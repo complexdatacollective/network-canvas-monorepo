@@ -50,7 +50,10 @@ export type LogicSources = Readonly<{
   >;
   /** The id of each entity on screen that is saved in the network. */
   entityIds?: Readonly<Partial<Record<DynamicValueRole, string>>> | undefined;
-  /** How the network's nodes are connected: what rules about edges ask. */
+  /**
+   * How the network's nodes are connected: what rules about edges ask and
+   * Number of edges counts.
+   */
   connectivity?: ConnectivityIndex | undefined;
   intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
   /**

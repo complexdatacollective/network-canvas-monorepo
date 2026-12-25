@@ -67,6 +67,7 @@ const LARGE = testId('option large');
 const FIRST_THREE = testId('function first three');
 const AGE_AND_SIZE = testId('function age and size');
 const NEXT_YEAR = testId('function next year');
+const PEOPLE_KNOWN = testId('function people known');
 const IS_ADULT = testId('condition is an adult');
 const KNOWS_TWO = testId('condition knows two');
 const IS_LARGE = testId('condition is large');
@@ -94,15 +95,23 @@ const codebook: ValuesCodebook = {
             named(interviewDynamicAttributeName(SIZE)),
           ],
         },
+        [PEOPLE_KNOWN]: {
+          function: 'numberOfEdges',
+          about: 'node',
+          edgeType: KNOWS,
+        },
       },
       conditions: {
         [KNOWS_TWO]: {
-          about: 'node',
           rules: [
             {
-              type: 'edge',
+              type: 'function',
               id: testId('rule knows two'),
-              options: { type: KNOWS, count: 'EXACTLY', value: 2 },
+              options: {
+                function: PEOPLE_KNOWN,
+                operator: 'EXACTLY',
+                value: 2,
+              },
             },
           ],
         },
