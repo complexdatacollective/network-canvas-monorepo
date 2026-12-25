@@ -590,10 +590,9 @@ export type DynamicValueSiteContext = Readonly<{
   entityTypeOf?: (role: DynamicValueRole) => string | undefined;
   /**
    * The conditions declared beside the text, by id, each with the role its
-   * node and edge rules are asked of (absent for one that has none), the
+   * node and edge rules are asked of (absent for one that has none), and the
    * ids of the functions that its function rules compare (absent for one
-   * that has none), which say themselves which node they are read on, and
-   * whether it asks whether the node is the participant.
+   * that has none), which say themselves which node they are read on.
    * Absent where none are declared.
    */
   conditions?: ReadonlyMap<
@@ -1282,9 +1281,8 @@ export const interviewDynamicAttributesOf = (
  * The conditions that a stage or a codebook entity type declares, read
  * leniently, as a site sees them: by id, with the role each one's node and
  * edge rules are about (left out where it is not a role that a condition may
- * name, which `ConditionSchema` reports), the functions that its function
- * rules compare, and whether one of its rules asks whether the node is the
- * participant. Undefined when the owner declares none.
+ * name, which `ConditionSchema` reports) and the functions that its function
+ * rules compare. Undefined when the owner declares none.
  */
 export const conditionsContextOf = (
   conditions: unknown,
