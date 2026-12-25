@@ -1,4 +1,3 @@
-import { Redacted } from 'effect';
 import {
   createContext,
   type ReactNode,
@@ -11,6 +10,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { useEditorAccess } from './EditorHostProvider.tsx';
+import { readOnlyMessage } from './readOnlyMessage.ts';
 
 const messages = defineMessages({
   pending: {
@@ -75,32 +75,14 @@ export function useReadOnlySentence(): string | undefined {
   if (access.state === 'editing') return undefined;
   if (access.state === 'pending') return intl.formatMessage(messages.pending);
   const { reason } = access;
-  switch (reason.kind) {
-    case 'person':
-      return intl.formatMessage(messages.person, {
-        holder: Redacted.value(reason.displayName),
-      });
-    case 'ownOtherTab':
-      return intl.formatMessage(messages.ownOtherTab);
-    case 'leaseLost':
-      return reason.displayName === undefined
-        ? intl.formatMessage(messages.leaseLost)
-        : intl.formatMessage(messages.person, {
-            holder: Redacted.value(reason.displayName),
-          });
-    case 'publishedVersion':
-      return intl.formatMessage(messages.publishedVersion, {
-        versionNumber: reason.versionNumber,
-      });
-    case 'olderSchema':
-      return intl.formatMessage(messages.olderSchema, {
-        schemaVersion: reason.schemaVersion,
-      });
-    case 'unavailable':
-      if (access.startEditing) return intl.formatMessage(messages.notEditing);
-      break;
+  if (reason.kind === 'unavailable' && access.startEditing) {
+    return intl.formatMessage(messages.notEditing);
   }
-  return intl.formatMessage(messages.unavailable);
+  const { message, values } = readOnlyMessage(
+    { ...messages, leaseLostTo: messages.person },
+    reason,
+  );
+  return intl.formatMessage(message, values);
 }
 
 type Reason = Readonly<{ id: string; text: string }>;

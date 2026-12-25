@@ -6,6 +6,8 @@ import type {
   ReadOnlyReason,
 } from '@codaco/protocol-builder-core/contract/schemas';
 
+import { readOnlyMessage } from '../host/readOnlyMessage.ts';
+
 /**
  * What an edit that reached nothing because editing had been taken away is
  * called on screen.
@@ -114,33 +116,15 @@ export function readOnlyRefusal(
           holder: Redacted.value(holder.displayName),
         });
   }
-  switch (reason.kind) {
-    case 'person':
-      return createMessageError(messages.protocolHeldBy, {
-        holder: Redacted.value(reason.displayName),
-      });
-    case 'ownOtherTab':
-      return createMessageError(
-        isProtocolReadOnly
-          ? messages.protocolOwnOtherTab
-          : messages.ownOtherTab,
-      );
-    case 'leaseLost':
-      return reason.displayName === undefined
-        ? createMessageError(messages.leaseLost)
-        : createMessageError(messages.leaseLostTo, {
-            holder: Redacted.value(reason.displayName),
-          });
-    case 'publishedVersion':
-      return createMessageError(messages.publishedVersion, {
-        versionNumber: reason.versionNumber,
-      });
-    case 'olderSchema':
-      return createMessageError(messages.olderSchema, {
-        schemaVersion: reason.schemaVersion,
-      });
-    case 'unavailable':
-      break;
-  }
-  return createMessageError(messages.unavailable);
+  const { message, values } = readOnlyMessage(
+    {
+      ...messages,
+      person: messages.protocolHeldBy,
+      ownOtherTab: isProtocolReadOnly
+        ? messages.protocolOwnOtherTab
+        : messages.ownOtherTab,
+    },
+    reason,
+  );
+  return createMessageError(message, values);
 }

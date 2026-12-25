@@ -7,6 +7,8 @@ import type {
   ReadOnlyReason,
 } from '@codaco/protocol-builder-core/contract/schemas';
 
+import { readOnlyMessage } from '../host/readOnlyMessage.ts';
+
 const messages = defineMessages({
   heldBy: {
     id: 'protocolBuilder.shell.heldBy',
@@ -97,33 +99,15 @@ export function stageReadOnlyNotice(
           holder: Redacted.value(holder.displayName),
         });
   }
-  switch (reason.kind) {
-    case 'person':
-      return intl.formatMessage(messages.protocolHeldBy, {
-        holder: Redacted.value(reason.displayName),
-      });
-    case 'ownOtherTab':
-      return intl.formatMessage(
-        isProtocolReadOnly
-          ? messages.protocolOwnOtherTab
-          : messages.ownOtherTab,
-      );
-    case 'leaseLost':
-      return reason.displayName === undefined
-        ? intl.formatMessage(messages.leaseLost)
-        : intl.formatMessage(messages.leaseLostTo, {
-            holder: Redacted.value(reason.displayName),
-          });
-    case 'publishedVersion':
-      return intl.formatMessage(messages.publishedVersion, {
-        versionNumber: reason.versionNumber,
-      });
-    case 'olderSchema':
-      return intl.formatMessage(messages.olderSchema, {
-        schemaVersion: reason.schemaVersion,
-      });
-    case 'unavailable':
-      break;
-  }
-  return intl.formatMessage(messages.unavailable);
+  const { message, values } = readOnlyMessage(
+    {
+      ...messages,
+      person: messages.protocolHeldBy,
+      ownOtherTab: isProtocolReadOnly
+        ? messages.protocolOwnOtherTab
+        : messages.ownOtherTab,
+    },
+    reason,
+  );
+  return intl.formatMessage(message, values);
 }
