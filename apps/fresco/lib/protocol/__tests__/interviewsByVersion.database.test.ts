@@ -287,10 +287,17 @@ describe('the lists of the dashboard', () => {
     expect(protocol).toMatchObject({ liveVersionId: 'first' });
   });
 
-  it('count a protocol once', async () => {
+  it('count the interviews and the participants of every version', async () => {
     await createTwoVersions();
-    await createVersion('third', { lineageId: 'third', versionNumber: 1 });
-    expect(await getSummaryStatistics()).toMatchObject({ protocolCount: 2 });
+    await createStoredInterview('first', 'p', day(3));
+    await createStoredInterview('second', 'q');
+    await prisma.participant.create({ data: { identifier: 'waiting' } });
+    expect(await getSummaryStatistics()).toEqual({
+      interviewCount: 2,
+      completedCount: 1,
+      participantCount: 3,
+      notStartedCount: 1,
+    });
   });
 
   it('give the links of the interviews in progress of every version', async () => {

@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import { Suspense } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -15,13 +14,9 @@ import { listProtocols } from '~/queries/protocolSummary';
 import { getSummaryStatistics } from '~/queries/summaryStatistics';
 
 import type { SearchParams } from './_components/ActivityFeed/types';
+import DashboardActions from './_components/DashboardActions';
 import DashboardLists from './_components/DashboardLists';
-import {
-  InterviewIcon,
-  ProtocolIcon,
-} from './_components/SummaryStatistics/Icons';
-import { StatCardSkeleton } from './_components/SummaryStatistics/StatCard';
-import SummaryStatistics from './_components/SummaryStatistics/SummaryStatistics';
+import SummaryStatistics from './_components/SummaryStatistics';
 import UpdateUploadThingTokenAlert from './_components/UpdateUploadThingTokenAlert';
 import AnonymousRecruitmentWarning from './protocols/_components/AnonymousRecruitmentWarning';
 
@@ -38,30 +33,6 @@ const messages = defineMessages({
       'Interview progress and recent changes across your protocols.',
     description:
       'Introduction below the heading of the first page of the dashboard.',
-  },
-  protocols: {
-    id: 'fresco.page.protocols',
-    defaultMessage: 'Protocols',
-    description:
-      'Title of the dashboard summary card that counts the protocols uploaded to this installation, shown while it loads. Protocols are interview designs.',
-  },
-  participants: {
-    id: 'fresco.page.participants',
-    defaultMessage: 'Participants',
-    description:
-      'Title of the dashboard summary card that counts study participants, shown while it loads.',
-  },
-  participantIcon: {
-    id: 'fresco.page.participantIcon',
-    defaultMessage: 'Participant icon',
-    description:
-      'Alternative text of the participant picture on the dashboard participants summary card; read only by screen readers.',
-  },
-  interviews: {
-    id: 'fresco.page.interviews',
-    defaultMessage: 'Interviews',
-    description:
-      'Title of the dashboard summary card that counts the interviews recorded on this installation, shown while it loads.',
   },
 });
 
@@ -83,6 +54,7 @@ export default async function Home() {
         className="mx-auto w-full max-w-6xl"
         headerText={intl.formatMessage(messages.dashboard)}
         subHeaderText={intl.formatMessage(messages.lead)}
+        actions={<DashboardActions />}
         data-testid="dashboard-page-header"
       />
       <Suspense fallback={<DashboardContentSkeleton />}>
@@ -92,43 +64,12 @@ export default async function Home() {
   );
 }
 
-async function DashboardContentSkeleton() {
-  const intl = await getServerIntl();
-
-  return (
-    <>
-      <ResponsiveContainer
-        className="tablet-landscape:grid-cols-3 desktop:gap-6 grid grid-cols-1 gap-4"
-        maxWidth="6xl"
-      >
-        <StatCardSkeleton
-          title={intl.formatMessage(messages.protocols)}
-          icon={<ProtocolIcon />}
-        />
-        <StatCardSkeleton
-          title={intl.formatMessage(messages.participants)}
-          icon={
-            <Image
-              src="/images/participant.svg"
-              width={50}
-              height={50}
-              alt={intl.formatMessage(messages.participantIcon)}
-              className="max-w-none"
-            />
-          }
-        />
-        <StatCardSkeleton
-          title={intl.formatMessage(messages.interviews)}
-          icon={<InterviewIcon />}
-        />
-      </ResponsiveContainer>
-
-      <ResponsiveContainer maxWidth="6xl">
-        <Skeleton className="h-96 w-full rounded" />
-      </ResponsiveContainer>
-    </>
-  );
-}
+const DashboardContentSkeleton = () => (
+  <ResponsiveContainer maxWidth="6xl" className="flex flex-col gap-10">
+    <Skeleton className="h-28 w-full rounded" />
+    <Skeleton className="h-96 w-full rounded" />
+  </ResponsiveContainer>
+);
 
 async function DashboardContent() {
   const intl = await getServerIntl();
@@ -136,14 +77,19 @@ async function DashboardContent() {
   await requireAppNotExpired();
   const { user } = await requirePageAuth();
 
-  const summaryPromise = getSummaryStatistics();
-  const [protocols, interviewsToExport, allowAnonymousRecruitment, { events }] =
-    await Promise.all([
-      listProtocols(),
-      listInterviewsToExport(),
-      getAppSetting('allowAnonymousRecruitment'),
-      fetchActivities(LATEST_ACTIVITY, intl.locale),
-    ]);
+  const [
+    statistics,
+    protocols,
+    interviewsToExport,
+    allowAnonymousRecruitment,
+    { events },
+  ] = await Promise.all([
+    getSummaryStatistics(),
+    listProtocols(),
+    listInterviewsToExport(),
+    getAppSetting('allowAnonymousRecruitment'),
+    fetchActivities(LATEST_ACTIVITY, intl.locale),
+  ]);
 
   return (
     <>
@@ -155,7 +101,11 @@ async function DashboardContent() {
         <UpdateUploadThingTokenAlert />
       </Suspense>
 
-      <SummaryStatistics dataPromise={summaryPromise} />
+      <SummaryStatistics
+        protocols={protocols}
+        interviewsToExport={interviewsToExport}
+        statistics={statistics}
+      />
 
       <DashboardLists
         protocols={protocols}

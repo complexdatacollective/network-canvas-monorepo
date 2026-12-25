@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, within } from 'storybook/test';
+import { expect, screen, userEvent, within } from 'storybook/test';
 
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import {
@@ -10,16 +10,12 @@ import {
   viewer,
 } from '~/app/dashboard/protocols/_components/testing/listedProtocols';
 import { storyParameters } from '~/app/dashboard/protocols/_components/testing/storyParameters';
+import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 
+import DashboardActions from './DashboardActions';
 import DashboardLists from './DashboardLists';
 import DashboardMain from './DashboardMain';
-import SummaryStatistics from './SummaryStatistics/SummaryStatistics';
-
-const statistics = Promise.resolve({
-  protocolCount: 4,
-  participantCount: 214,
-  interviewCount: 185,
-});
+import SummaryStatistics from './SummaryStatistics';
 
 const event = {
   timestamp: new Date(Date.UTC(2026, 3, 1, 9)),
@@ -31,17 +27,37 @@ const meta = {
   title: 'Dashboard/First page',
   component: DashboardLists,
   decorators: [
-    (Story) => (
+    (Story, { args }) => (
       <DashboardMain>
         <PageHeader
           className="mx-auto w-full max-w-6xl"
           headerText="Dashboard"
           subHeaderText="Interview progress and recent changes across your protocols."
+          actions={<DashboardActions />}
         />
-        <SummaryStatistics dataPromise={statistics} />
+        <SummaryStatistics
+          protocols={args.protocols}
+          interviewsToExport={args.interviewsToExport}
+          statistics={
+            args.protocols.length === 0
+              ? {
+                  participantCount: 0,
+                  notStartedCount: 0,
+                  interviewCount: 0,
+                  completedCount: 0,
+                }
+              : {
+                  participantCount: 187,
+                  notStartedCount: 12,
+                  interviewCount: 185,
+                  completedCount: 177,
+                }
+          }
+        />
         <Story />
       </DashboardMain>
     ),
+    withFrescoLocale,
   ],
   parameters: {
     ...storyParameters,
@@ -101,6 +117,23 @@ export const EverythingToDo: Story = {
     ).toBeVisible();
     const live = canvas.getByRole('region', { name: 'Live protocols' });
     await expect(within(live).getAllByRole('listitem')).toHaveLength(3);
+    await expect(canvas.getByText('23 not exported')).toBeVisible();
+  },
+};
+
+/** "New protocol" asks for the name of the protocol on this page. */
+export const NewProtocol: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'New protocol' }),
+    );
+    await expect(
+      await screen.findByRole(
+        'textbox',
+        { name: /protocol name/i },
+        { timeout: 10_000 },
+      ),
+    ).toBeInTheDocument();
   },
 };
 

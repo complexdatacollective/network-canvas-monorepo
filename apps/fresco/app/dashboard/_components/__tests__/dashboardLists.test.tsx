@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,18 +17,24 @@ import {
 import ShowInFresco from '~/app/dashboard/protocols/_components/testing/ShowInFresco';
 
 import AttentionList from '../AttentionList';
+import DashboardActions from '../DashboardActions';
 import LatestActivity from '../LatestActivity';
 import LiveProtocolsList from '../LiveProtocolsList';
+import SummaryStatistics from '../SummaryStatistics';
 
-const { writeText } = vi.hoisted(() => ({
+const { writeText, push, createBlankProtocol } = vi.hoisted(() => ({
+  push: vi.fn(),
+  createBlankProtocol: vi.fn(),
   writeText: vi.fn<(text: string) => Promise<void>>(),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn() }),
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/actions/createProtocol', () => ({
   startDraft: vi.fn(),
+  createBlankProtocol,
+  createProtocolFromTemplate: vi.fn(),
   duplicateProtocol: vi.fn(),
 }));
 vi.mock('~/actions/activityFeed', () => ({ getActivitiesForExport: vi.fn() }));
@@ -31,10 +43,94 @@ const show = (children: ReactNode) =>
   render(<ShowInFresco>{children}</ShowInFresco>);
 
 beforeEach(() => {
+  push.mockReset();
+  createBlankProtocol.mockReset();
   writeText.mockReset().mockResolvedValue();
   Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
     value: { writeText },
+  });
+});
+
+describe('DashboardActions', () => {
+  it('leads to the participants', () => {
+    show(<DashboardActions />);
+    expect(
+      screen.getByRole('link', { name: 'Add participants' }),
+    ).toHaveAttribute('href', '/dashboard/participants');
+  });
+
+  it('creates a protocol and opens its draft', async () => {
+    createBlankProtocol.mockResolvedValue({ lineageId: 'new' });
+    show(<DashboardActions />);
+    fireEvent.click(screen.getByRole('button', { name: 'New protocol' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox', { name: /Protocol name/i }), {
+      target: { value: 'Friends' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: /Create protocol/i }));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        '/dashboard/protocols/new/draft/stages',
+      ),
+    );
+  });
+});
+
+describe('SummaryStatistics', () => {
+  const statistic = (name: string) => {
+    const item = screen.getByRole('link', { name }).closest('div');
+    if (!item) throw new Error(`Expected the statistic ${name}`);
+    return item;
+  };
+
+  it('counts protocols, participants, interviews and completed interviews', () => {
+    show(
+      <SummaryStatistics
+        protocols={[transnational, care, isolation, healthStudy]}
+        interviewsToExport={[
+          { lineageId: 'transnational', count: 21, versions: [2, 3] },
+          { lineageId: 'care', count: 2, versions: [1] },
+        ]}
+        statistics={{
+          participantCount: 1187,
+          notStartedCount: 12,
+          interviewCount: 185,
+          completedCount: 177,
+        }}
+      />,
+    );
+    expect(statistic('Protocols')).toHaveTextContent('Protocols43 live');
+    expect(statistic('Participants')).toHaveTextContent(
+      'Participants1,18712 have not started',
+    );
+    expect(statistic('Interviews')).toHaveTextContent(
+      'Interviews1858 in progress',
+    );
+    expect(statistic('Completed interviews')).toHaveTextContent(
+      'Completed interviews17723 not exported',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Completed interviews' }),
+    ).toHaveAttribute('href', '/dashboard/interviews?iv_progress=100..100');
+  });
+
+  it('adds nothing to a number when there is nothing to say', () => {
+    show(
+      <SummaryStatistics
+        protocols={[isolation]}
+        interviewsToExport={[]}
+        statistics={{
+          participantCount: 5,
+          notStartedCount: 0,
+          interviewCount: 5,
+          completedCount: 5,
+        }}
+      />,
+    );
+    expect(
+      screen.getAllByRole('definition').map((each) => each.textContent),
+    ).toEqual(['1', '5', '5', '5']);
   });
 });
 
