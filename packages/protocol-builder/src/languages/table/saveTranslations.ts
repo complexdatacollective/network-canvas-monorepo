@@ -42,6 +42,7 @@ import {
   type FormStoreApi,
   holdSaveFindings,
   registerTranslationCell,
+  takeChangesElsewhere,
   type Words,
 } from './translationDrafts.ts';
 
@@ -283,6 +284,10 @@ const refuse = (message: string): FormSubmissionResult => ({
  * or above the table when it belongs to no cell. A protocol that refuses the
  * set anyway, as a read-only one does, is said so above the table, and so is a
  * save that fails: the form keeps every value for another attempt.
+ *
+ * Nothing is written either while a cell would replace a change that someone
+ * else made after the cell was first edited: the cell says so, and the next
+ * save replaces the change (`takeChangesElsewhere`).
  */
 export const saveTranslations = async ({
   values,
@@ -314,13 +319,29 @@ export const saveTranslations = async ({
         })
       : failed;
 
+  const changed = changedCells(formStore, values);
   const { updates, definitions, unknownRow, emptied } = tableChanges(
     protocolBefore,
-    changedCells(formStore, values),
+    changed,
   );
   // Each cell was checked against the rest of its row, so a row left with no
   // translation at all is one the protocol changed under the table.
   if (unknownRow || emptied.length > 0) return failed;
+  const elsewhere = takeChangesElsewhere(
+    formStore,
+    protocolBefore,
+    Object.keys(changed),
+    words,
+  );
+  if (elsewhere.size > 0) {
+    holdSaveFindings(formStore, elsewhere);
+    return {
+      success: false,
+      fieldErrors: Object.fromEntries(
+        Array.from(elsewhere, ([name, { message }]) => [name, [message]]),
+      ),
+    };
+  }
   if (updates.length === 0 && definitions.length === 0) {
     return { success: true };
   }

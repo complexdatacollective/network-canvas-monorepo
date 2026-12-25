@@ -45,6 +45,8 @@ type ExampleProps = Readonly<{
   offline?: boolean;
   /** Takes over each save, which waits until `finish` is called. */
   onSaving?: (finish: () => void) => void;
+  /** Another person makes this change when Save is first selected. */
+  changedElsewhere?: ProtocolOperation;
   /** The page was opened by a link to the translation table. */
   tableOpen?: boolean;
 }>;
@@ -53,6 +55,7 @@ function LanguagesPageExample({
   access,
   offline = false,
   onSaving,
+  changedElsewhere,
   tableOpen = false,
 }: ExampleProps) {
   const [host] = useState(() => {
@@ -65,6 +68,23 @@ function LanguagesPageExample({
         ...memory,
         edit: () =>
           Promise.resolve({ status: 'failed', retryable: true } as const),
+      };
+    }
+    if (changedElsewhere) {
+      let isChanged = false;
+      return {
+        ...memory,
+        edit: async (operation: ProtocolOperation) => {
+          if (!isChanged) {
+            isChanged = true;
+            await memory.edit(changedElsewhere);
+            return {
+              status: 'refused',
+              refusal: { kind: 'stale' },
+            } as const;
+          }
+          return memory.edit(operation);
+        },
       };
     }
     if (onSaving) {
@@ -320,5 +340,38 @@ export const LanguagesNotChanged: Story = {
     await expect(
       canvas.getByRole('button', { name: 'Remove Arabic', hidden: true }),
     ).toBeInTheDocument();
+  },
+};
+
+/**
+ * Another person has changed the same translation: nothing is saved until the
+ * person, who can now see that change, selects Save again.
+ */
+export const TranslationChangedByAnotherPerson: Story = {
+  args: {
+    changedElsewhere: {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: {
+            en: 'Thank you for taking part in this study.',
+            es: 'Gracias por su ayuda.',
+          },
+        },
+      ],
+      definitions: [],
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const table = await openTable({ canvas, userEvent });
+    await typeSpanishWelcome(table, userEvent);
+    await userEvent.click(table.getByRole('button', { name: 'Save' }));
+    await expect(
+      await table.findByText(
+        /The protocol now contains “Gracias por su ayuda\.”/,
+      ),
+    ).toBeVisible();
+    await expect(table.getByText('Gracias por participar.')).toBeVisible();
   },
 };

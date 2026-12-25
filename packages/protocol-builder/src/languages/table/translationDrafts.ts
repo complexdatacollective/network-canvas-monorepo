@@ -33,7 +33,7 @@ import {
   type LocalizedString,
   type TextOwnerPath,
 } from '@codaco/protocol-validation';
-import { valueAtPath } from '@codaco/shared-consts';
+import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
 import { useLanguageName } from '../../display/useLanguageName.ts';
 import {
@@ -46,6 +46,7 @@ import {
   cellValue,
   pathKey,
   readCellValue,
+  readTranslationFieldName,
   type TextPath,
   translationFieldName,
   useStablePath,
@@ -59,6 +60,7 @@ import { readCellLogic } from './logicEdits.ts';
 import {
   findRow,
   isBlankTranslation,
+  rowValueWithCell,
   storedTranslation,
   suppliedCellText,
   withCellText,
@@ -71,6 +73,27 @@ import {
 import { fieldProblemsInTable, protocolInTable } from './tableProtocol.ts';
 
 const messages = defineMessages({
+  changedElsewhere: {
+    id: 'protocolBuilder.languages.translationTable.changedElsewhere',
+    defaultMessage:
+      'This translation was changed after you started to edit it. The protocol now contains “{translation}”. To replace it with your translation, select Save again. To keep it, undo your change.',
+    description:
+      'Shown in a cell of the translation table when Save is selected and another person, or the same person in another tab, has changed the same translation in the meantime. Nothing was saved. translation is what the other person wrote. Save is the name of the button above the table.',
+  },
+  removedElsewhere: {
+    id: 'protocolBuilder.languages.translationTable.removedElsewhere',
+    defaultMessage:
+      'This translation was removed from the protocol after you started to edit it. To save your translation, select Save again.',
+    description:
+      'Shown in a cell of the translation table when Save is selected and another person, or the same person in another tab, has removed the same translation in the meantime. Nothing was saved. Save is the name of the button above the table.',
+  },
+  differentString: {
+    id: 'protocolBuilder.languages.translationTable.differentString',
+    defaultMessage:
+      'The protocol was changed after you wrote this translation, and this row now contains a different string. If your translation belongs here, select Save again. If it does not, undo your change.',
+    description:
+      'Shown in a cell of the translation table when Save is selected and another person has added, moved or removed a stage or another part of the protocol in the meantime, so that the row of the cell now shows another string than the one that was translated. Nothing was saved. Save is the name of the button above the table.',
+  },
   onlyTranslation: {
     id: 'protocolBuilder.languages.translationTable.onlyTranslation',
     defaultMessage:
@@ -351,6 +374,94 @@ const cellValidation =
       }),
     );
 
+/** The string that each registered cell belonged to when it was registered. */
+const registeredStrings = new WeakMap<FormStoreApi, Map<string, string>>();
+
+/**
+ * The ids of what contains the string at `path`. A path names a stage by its
+ * position, so after a stage is added or moved the same path can lead to
+ * another string.
+ */
+const stringOwners = (protocol: CurrentProtocol, path: TextPath) =>
+  pathKey(
+    path.flatMap((_, index) => {
+      const part = valueAtPath(protocol, path.slice(0, index + 1));
+      return isRecord(part) && typeof part.id === 'string' ? [part.id] : [];
+    }),
+  );
+
+const rememberString = (
+  formStore: FormStoreApi,
+  protocol: CurrentProtocol,
+  path: TextPath,
+  locale: LocaleTag,
+) => {
+  const strings = registeredStrings.get(formStore) ?? new Map();
+  strings.set(translationFieldName(path, locale), stringOwners(protocol, path));
+  registeredStrings.set(formStore, strings);
+};
+
+/**
+ * Finds each cell of `names` whose translation, or whose place in the
+ * protocol, was changed by someone else after the cell was registered, so that
+ * saving the cell would replace something that the person has not seen. Each
+ * cell then starts from what the protocol has now: the next save replaces it,
+ * and Undo in the cell shows it.
+ */
+export const takeChangesElsewhere = (
+  formStore: FormStoreApi,
+  protocol: CurrentProtocol,
+  names: readonly string[],
+  { intl }: Words,
+): ReadonlyMap<string, Readonly<{ text: string; message: string }>> => {
+  const state = formStore.getState();
+  const findings = new Map<string, { text: string; message: string }>();
+  const document: Record<string, unknown> = Object.fromEntries(
+    Array.from(state.fields, ([name, field]) => [name, field.initialValue]),
+  );
+  for (const name of names) {
+    const cell = readTranslationFieldName(name);
+    const field = state.getFieldState(name);
+    const row = cell && findRow(protocol, cell.path);
+    if (
+      cell === undefined ||
+      field === undefined ||
+      row === undefined ||
+      !protocol.localization.locales.includes(cell.locale)
+    ) {
+      continue;
+    }
+    const { path, locale } = cell;
+    const { text } = readCellValue(field.value);
+    const stored = storedTranslation(row, locale);
+    const isStored = (candidate: string) =>
+      candidate === stored ||
+      rowValueWithCell(row, locale, candidate)[locale] === row.value[locale];
+    const moved =
+      registeredStrings.get(formStore)?.get(name) !==
+      stringOwners(protocol, path);
+    if (
+      !moved &&
+      (isStored(readCellValue(field.initialValue).text) || isStored(text))
+    ) {
+      continue;
+    }
+    const message = moved
+      ? messages.differentString
+      : isBlankTranslation(row, stored)
+        ? messages.removedElsewhere
+        : messages.changedElsewhere;
+    findings.set(name, {
+      text,
+      message: intl.formatMessage(message, { translation: stored }),
+    });
+    document[name] = cellValue(stored);
+    rememberString(formStore, protocol, path, locale);
+  }
+  if (findings.size > 0) state.rebaseToDocument(document);
+  return findings;
+};
+
 /**
  * Gives the cell of `row` in `locale` a field in the table's form, holding the
  * translation the protocol has, unless it has one already. Whether it did.
@@ -376,6 +487,7 @@ export const registerTranslationCell = (
       getWords,
     ),
   });
+  rememberString(formStore, getProtocol(), row.path, locale);
   return true;
 };
 
