@@ -62,6 +62,13 @@ export default definePreview({
             selector: '[data-base-ui-focus-guard]',
             enabled: false,
           },
+          // Base UI marks what is behind an open dialog. A live region there
+          // stays readable, and so does the page that scrolls around it, but
+          // nobody has to scroll that page before the dialog closes.
+          {
+            id: 'scrollable-region-focusable',
+            selector: ':not([data-base-ui-inert] *)',
+          },
         ],
       },
     },

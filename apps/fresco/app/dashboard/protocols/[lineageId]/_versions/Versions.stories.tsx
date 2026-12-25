@@ -433,9 +433,9 @@ export const PublishRefused: Story = {
   },
   play: async () => {
     const dialog = await dialogNamed('Version 4 cannot be published yet');
-    await expect(dialog.getAllByRole('button', { name: 'Open' })).toHaveLength(
-      3,
-    );
+    for (const { message } of problems) {
+      await expect(dialog.getByText(message)).toBeVisible();
+    }
   },
 };
 
