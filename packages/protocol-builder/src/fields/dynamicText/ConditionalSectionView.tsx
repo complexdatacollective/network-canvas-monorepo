@@ -37,7 +37,6 @@ import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import { LogicCaption } from './LogicCaption.tsx';
 import { type LogicKind, logicMessages } from './logicOptions.ts';
 import {
-  LOGIC_FOOTER_BUTTON,
   LogicFooter,
   LogicKindChoice,
   LogicKindRow,
@@ -204,7 +203,7 @@ function ConditionalSectionView({
               {missingNumbers.length > 0 && (
                 <Button
                   variant="text"
-                  className={LOGIC_FOOTER_BUTTON}
+                  wrap
                   icon={<Plus aria-hidden />}
                   onClick={() =>
                     update(
@@ -224,7 +223,7 @@ function ConditionalSectionView({
               )}
               <Button
                 color="destructive"
-                className={LOGIC_FOOTER_BUTTON}
+                wrap
                 icon={<Trash2 aria-hidden />}
                 onClick={() => void removeBlock()}
               >

@@ -16,6 +16,7 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   type ConditionRole,
   createProtocolObjectId,
+  isConditionRole,
 } from '@codaco/protocol-validation';
 
 import {
@@ -28,7 +29,6 @@ import {
   ABOUT_LABELS,
   aboutOf,
   conditionProblem,
-  isConditionRole,
   ruleReadingOf,
 } from '../../rules/conditionScope.ts';
 import type { RuleDraft } from '../../rules/rule.ts';
@@ -275,7 +275,9 @@ export function CaseRules({
             <Button
               data-case-rule={index}
               // A sentence wider than the row wraps between its words.
-              className="h-auto min-h-10 px-4 py-1.5 text-start text-wrap"
+              wrap
+              size="sm"
+              className="text-start"
               disabled={readOnly}
               onClick={() => openRule(index)}
             >
@@ -287,6 +289,7 @@ export function CaseRules({
                 // Read only by a screen reader, so English.
                 aria-label={`Remove rule: ${sentenceOf(rule)}`}
                 variant="text"
+                size="sm"
                 className="shrink-0"
                 onClick={() => removeRule(index)}
               />
@@ -296,6 +299,7 @@ export function CaseRules({
                 icon={<Plus />}
                 aria-label="Add another rule"
                 variant="text"
+                size="sm"
                 className="shrink-0"
                 onClick={() => openRule(null)}
               />
@@ -321,6 +325,7 @@ export function CaseRules({
         {rules.length === 0 && (
           <Button
             data-case-rule={0}
+            size="sm"
             icon={<Plus aria-hidden />}
             disabled={readOnly}
             onClick={() => openRule(null)}

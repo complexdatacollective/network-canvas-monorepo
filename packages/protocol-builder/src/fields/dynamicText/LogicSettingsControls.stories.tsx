@@ -207,9 +207,10 @@ export const CasesWithContent: Story = {
     const [field] = fields;
     if (rule === undefined || field === undefined) throw new Error('No case');
     const selects = rule.getBoundingClientRect();
-    const gives = field.getBoundingClientRect();
-    await expect(gives.left).toBeGreaterThanOrEqual(selects.right);
-    await expect(Math.abs(gives.top - selects.top)).toBeLessThan(8);
+    // The box that is drawn round the text input.
+    const gives = field.parentElement?.getBoundingClientRect();
+    await expect(gives?.left).toBeGreaterThanOrEqual(selects.right);
+    await expect(gives?.top).toBe(selects.top);
   },
 };
 
@@ -280,6 +281,72 @@ export const ManyCasesInADialog: Story = {
     scroller.scrollTop = scroller.scrollHeight;
     const add = within(dialog).getByRole('button', { name: 'Add case' });
     await waitFor(() => expectNotClipped(add));
+    // It is as high as the other buttons of the dialog, and a rule as high as
+    // the control that it is beside.
+    await expect(add.getBoundingClientRect().height).toBe(
+      within(dialog)
+        .getByRole('button', { name: 'Save' })
+        .getBoundingClientRect().height,
+    );
+    const [rule] = within(dialog).getAllByRole('button', { name: SHORT_RULE });
+    const when = within(dialog).getByRole('combobox', {
+      name: 'When case 1 is shown',
+    });
+    await expect(rule?.getBoundingClientRect().height).toBe(
+      when.getBoundingClientRect().height,
+    );
+    await expect(rule?.getBoundingClientRect().top).toBe(
+      when.getBoundingClientRect().top,
+    );
+  },
+};
+
+/**
+ * What the cases depend on, and its attribute: side by side where there is room,
+ * and one above the other elsewhere, with the space between two fields.
+ */
+export const WhatTheCasesDependOn: Story = {
+  render: () => (
+    <div>
+      {[36, 60].map((width) => (
+        <div key={width} data-testid={`width-${width}`}>
+          <Harness width={width} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const fieldsIn = async (width: number) => {
+      const harness = await canvas.findByTestId(`width-${width}`);
+      const kind = within(harness).getByRole('combobox', {
+        name: /Cases depend on/,
+      });
+      await userEvent.click(kind);
+      await userEvent.click(
+        await body.findByRole('option', { name: /^An answer/ }),
+      );
+      await within(harness).findByRole('combobox', { name: /^Attribute/ });
+      const [first, second] = Array.from(
+        harness.querySelectorAll('[data-field-name^="story-logic-"]'),
+      ).map((field) => field.getBoundingClientRect());
+      if (!first || !second) throw new Error('No fields');
+      return { first, second };
+    };
+    const stacked = await fieldsIn(36);
+    await expect(stacked.second.top - stacked.first.bottom).toBe(32);
+
+    const beside = await fieldsIn(60);
+    await expect(beside.second.left).toBeGreaterThan(beside.first.right);
+    await expect(beside.second.top).toBe(beside.first.top);
+    const row = canvas
+      .getByTestId('width-60')
+      .querySelector('[data-field-name="story-logic-logic"]')
+      ?.parentElement?.parentElement?.getBoundingClientRect();
+    await expect(row?.bottom).toBe(
+      Math.max(beside.first.bottom, beside.second.bottom),
+    );
   },
 };
 

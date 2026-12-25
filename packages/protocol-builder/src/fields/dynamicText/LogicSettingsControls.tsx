@@ -277,8 +277,9 @@ type LogicKindRowProps = LogicPartProps &
  * label beside it, side by side where the container has room for both labels
  * beside their controls (a field needs 20rem for that). Each is alone
  * in its column, so that neither adds the space that a field has below it:
- * what draws the row spaces it from the cases, the same for every kind. The
- * field stays where it is, with focus in it, as it changes.
+ * what draws the row spaces it from the cases, the same for every kind. Where
+ * one is above the other, the first column has that space. The field stays
+ * where it is, with focus in it, as it changes.
  */
 export function LogicKindRow({
   name,
@@ -297,8 +298,8 @@ export function LogicKindRow({
   const attributeOptions =
     kind === 'rules' ? [] : attributeOptionsFor(environment, kind);
   return (
-    <div className="grid gap-x-6 gap-y-2 @min-[42rem]:grid-cols-[minmax(20rem,2fr)_minmax(20rem,3fr)]">
-      <div className="min-w-0">
+    <div className="grid gap-x-6 @min-[42rem]:grid-cols-[minmax(20rem,2fr)_minmax(20rem,3fr)]">
+      <div className="min-w-0 not-last:mb-8 @min-[42rem]:not-last:mb-0">
         <UnconnectedField
           name={`${name}-logic`}
           label={intl.formatMessage(logicMessages.logicLabel)}
@@ -437,6 +438,7 @@ export function LogicCaseControl({
       // Read only by a screen reader, so English.
       aria-label={label}
       variant="text"
+      size="sm"
       className="shrink-0"
       onClick={(event) => {
         removing(event.currentTarget);
@@ -523,15 +525,10 @@ export function LogicCaseControl({
 }
 
 /**
- * For each button under the cases: its words wrap where the settings are
- * narrower than it (a cell of the translation table).
- */
-export const LOGIC_FOOTER_BUTTON = 'h-auto min-h-10 max-w-full text-wrap';
-
-/**
  * The button that adds a case: with rules of its own, or, where the cases
  * depend on an answer, from a list of the answers that have none. Null where
- * there is no case to add.
+ * there is no case to add. Like each button under the cases, its words wrap
+ * where the settings are narrower than it (a cell of the translation table).
  */
 const useAddCase = ({
   state,
@@ -545,7 +542,7 @@ const useAddCase = ({
     return (
       <Button
         color="primary"
-        className={LOGIC_FOOTER_BUTTON}
+        wrap
         icon={<Plus aria-hidden />}
         onClick={() => {
           const added = newConditionVersion();
@@ -574,13 +571,7 @@ const useAddCase = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={
-          <Button
-            color="primary"
-            className={LOGIC_FOOTER_BUTTON}
-            icon={<Plus aria-hidden />}
-          />
-        }
+        render={<Button color="primary" wrap icon={<Plus aria-hidden />} />}
       >
         {addCaseLabel}
       </DropdownMenuTrigger>

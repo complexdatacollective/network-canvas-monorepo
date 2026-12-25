@@ -34,7 +34,6 @@ import {
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
-  LOGIC_FOOTER_BUTTON,
   LogicKindChoice,
   LogicSettingsControls,
   LogicWordingOnly,
@@ -250,7 +249,7 @@ export function ConditionalTextSettings({
   const removeButton = environment.changesLogic ? (
     <Button
       color="destructive"
-      className={LOGIC_FOOTER_BUTTON}
+      wrap
       icon={<Trash2 aria-hidden />}
       onClick={() => void remove()}
     >
