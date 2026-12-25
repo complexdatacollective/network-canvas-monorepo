@@ -54,15 +54,28 @@ const messages = defineMessages({
     description:
       'Shown before a protocol is published. An option of an attribute in the version that is used now is not in the draft. value is the stored value of the option, attribute is the name of the attribute, and type is the name of the node type or edge type that it belongs to. Ego is the participant.',
   },
+  layoutRemoved: {
+    id: 'fresco.publisher.layoutRemoved',
+    defaultMessage:
+      'New interviews will not collect the positions of nodes in the layout “{layout}”.',
+    description:
+      'Shown before a protocol is published. A layout of the version that is used now is not in the draft. A layout stores the positions of nodes on a canvas, and layout is its name.',
+  },
 });
 
-const describeDataChange = (change: ShapeChange, intl: IntlShape) =>
-  intl.formatMessage(messages[change.kind], {
+const describeDataChange = (change: ShapeChange, intl: IntlShape) => {
+  if (change.kind === 'layoutRemoved') {
+    return intl.formatMessage(messages.layoutRemoved, {
+      layout: change.layoutName,
+    });
+  }
+  return intl.formatMessage(messages[change.kind], {
     entity: change.entity,
     type: change.entity === 'ego' ? '' : change.typeName,
     attribute: change.kind === 'typeRemoved' ? '' : change.attributeName,
     value: change.kind === 'optionRemoved' ? String(change.value) : '',
   });
+};
 
 /** The page where the person can correct what is wrong at `path`. */
 const placeOfIssue = (

@@ -223,6 +223,24 @@ describe('the changes between two versions of a protocol', () => {
     ]);
   });
 
+  it('say that a layout that was removed affects the data, and a new name does not', () => {
+    const from = fixtureProtocol();
+    from.codebook.layouts = {
+      circle: { name: 'Circle' },
+      map: { name: 'Map' },
+    };
+    const to = structuredClone(from);
+    to.codebook.layouts = { map: { name: 'Village' } };
+    expect(
+      compareProtocols({ from, to, intl }).map(
+        ({ kind, label, affectsData }) => [kind, label, affectsData],
+      ),
+    ).toEqual([
+      ['edited', 'Village', false],
+      ['removed', 'Circle', true],
+    ]);
+  });
+
   it('name an option that was removed', () => {
     const from = fixtureProtocol();
     const variables = personOf(from).variables;

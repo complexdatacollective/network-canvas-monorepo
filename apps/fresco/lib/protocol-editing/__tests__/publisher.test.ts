@@ -60,6 +60,18 @@ describe('the data changes of a publication', () => {
       },
     });
   });
+
+  it('name a layout that the draft does not have', async () => {
+    vi.mocked(reviewPublication).mockResolvedValue({
+      ...review,
+      dataChanges: [
+        { kind: 'layoutRemoved', layoutId: 'circle', layoutName: 'Circle' },
+      ],
+    });
+    expect(await publisher.review()).toMatchObject({
+      data: { dataChanges: [expect.stringContaining('layout “Circle”')] },
+    });
+  });
 });
 
 describe('the changes of a publication', () => {

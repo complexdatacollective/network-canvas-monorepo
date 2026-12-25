@@ -583,9 +583,19 @@ const codebookChanges = ({ from, to, intl }: Comparison): ProtocolChange[] => {
   const before = from.codebook;
   const after = to.codebook;
   const affected = new Set(
-    shapeChanges(before, after).map((each) =>
-      each.kind === 'typeRemoved' ? each.typeId : each.attributeId,
-    ),
+    shapeChanges(before, after).map((each) => {
+      switch (each.kind) {
+        case 'typeRemoved':
+          return each.typeId;
+        case 'layoutRemoved':
+          return each.layoutId;
+        case 'attributeRemoved':
+        case 'attributeTypeChanged':
+        case 'optionRemoved':
+        default:
+          return each.attributeId;
+      }
+    }),
   );
   return [
     ...differences<EntityDefinition>(before.node, after.node).flatMap(
@@ -611,6 +621,7 @@ const codebookChanges = ({ from, to, intl }: Comparison): ProtocolChange[] => {
           label: current?.name ?? old?.name ?? id,
           what: intl.formatMessage(messages.layout),
           ...renamed(old?.name, current?.name),
+          affectsData: affected.has(id),
           place: current ? { page: 'codebook' } : null,
         }),
     ),

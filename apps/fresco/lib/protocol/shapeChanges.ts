@@ -14,7 +14,7 @@ export type CodebookShape = Readonly<{
   node?: Readonly<Record<string, Entity>>;
   edge?: Readonly<Record<string, Entity>>;
   ego?: Entity;
-  layouts?: Readonly<Record<string, unknown>>;
+  layouts?: Readonly<Record<string, Readonly<{ name: string }>>>;
 }>;
 
 /** An entity type and its attributes. Ego has no type. */
@@ -40,7 +40,8 @@ export type ShapeChange =
   | ({
       kind: 'optionRemoved';
       value: string | number | boolean;
-    } & ChangedAttribute);
+    } & ChangedAttribute)
+  | { kind: 'layoutRemoved'; layoutId: string; layoutName: string };
 
 function attributeChanges(
   owner: Owner,
@@ -94,8 +95,16 @@ export function shapeChanges(
       },
     ),
   );
+  const ofLayouts = Object.entries(from.layouts ?? {})
+    .filter(([layoutId]) => !(layoutId in (to.layouts ?? {})))
+    .map(([layoutId, { name }]) => ({
+      kind: 'layoutRemoved' as const,
+      layoutId,
+      layoutName: name,
+    }));
   return [
     ...ofTypes,
     ...attributeChanges({ entity: 'ego' }, from.ego ?? {}, to.ego ?? {}),
+    ...ofLayouts,
   ];
 }

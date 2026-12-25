@@ -27,7 +27,7 @@ describe('shapeChanges', () => {
     const person = base.node?.person;
     expect(
       shapeChanges(base, {
-        layouts: { circle: {} },
+        layouts: { circle: { name: 'Circle' } },
         ego: base.ego,
         edge: { ...base.edge, foe: { name: 'Foe' } },
         node: {
@@ -115,10 +115,27 @@ describe('shapeChanges', () => {
     const node = { ...base.node, person: { name: 'Person', variables } };
 
     expect(
-      shapeChanges(base, { ...base, node, layouts: { place: {} } }),
+      shapeChanges(base, {
+        ...base,
+        node,
+        layouts: { place: { name: 'place' } },
+      }),
     ).toEqual([]);
     expect(shapeChanges(base, { ...base, node })).toMatchObject([
       { kind: 'attributeRemoved', attributeId: 'place' },
     ]);
+  });
+
+  it('reports a layout that is gone, by its id', () => {
+    const from = {
+      ...base,
+      layouts: { circle: { name: 'Circle' }, map: { name: 'Map' } },
+    };
+    expect(
+      shapeChanges(from, { ...base, layouts: { map: { name: 'Village' } } }),
+    ).toEqual([
+      { kind: 'layoutRemoved', layoutId: 'circle', layoutName: 'Circle' },
+    ]);
+    expect(shapeChanges(from, base)).toHaveLength(2);
   });
 });

@@ -4891,6 +4891,10 @@
     "defaultMessage": "Fresco could not read the version that new interviews use now. New interviews might not collect some of the data that this version collects.",
     "description": "Warning that is shown before a protocol is published, in place of the list of the data that new interviews will no longer collect. The comparison between the draft and the version that is used now was not possible."
   },
+  "fresco.publisher.layoutRemoved": {
+    "defaultMessage": "New interviews will not collect the positions of nodes in the layout “{layout}”.",
+    "description": "Shown before a protocol is published. A layout of the version that is used now is not in the draft. A layout stores the positions of nodes on a canvas, and layout is its name."
+  },
   "fresco.publisher.missingFile": {
     "defaultMessage": "The file of the resource “{name}” is missing. Replace it with a new file.",
     "description": "Problem that prevents the publication of a protocol. name is the name of an image, a video, a sound, a map layer or a data file in the protocol."
