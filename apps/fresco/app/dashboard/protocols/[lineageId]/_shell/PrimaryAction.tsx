@@ -75,12 +75,6 @@ const messages = defineMessages({
     description:
       'Body of the dialog shown when a request to edit a protocol got no answer from the server.',
   },
-  ok: {
-    id: 'fresco.PrimaryAction.ok',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog about a request to edit that did not succeed.',
-  },
 });
 
 const Action = (props: ComponentProps<typeof ReasonButton>) => (
@@ -115,9 +109,6 @@ export default function PrimaryAction({
       intent: 'info',
       title: intl.formatMessage(messages.failed),
       description: error,
-      actions: {
-        primary: { label: intl.formatMessage(messages.ok), value: true },
-      },
     });
   };
   const busy = isBusy ? intl.formatMessage(messages.busy) : null;

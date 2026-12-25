@@ -1,6 +1,7 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { MapDrawing, MapNode } from './layout';
+import { skipDecisionId } from './mapItems';
 import type { MapPlace } from './places';
 
 export type MapSpot = Readonly<{ x: number; y: number }>;
@@ -41,13 +42,6 @@ export const placeSpots = (
   { nodes, edges }: MapDrawing,
   places: readonly MapPlace[],
 ): PlaceSpot[] => {
-  const decisions = new Map(
-    nodes.flatMap(({ item }) =>
-      item.kind === 'decision' && item.guards !== undefined
-        ? [[item.guards, item.id] as const]
-        : [],
-    ),
-  );
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const incoming = new Map(
     edges.flatMap(({ from, to, spot }) => {
@@ -66,7 +60,8 @@ export const placeSpots = (
       return [{ place, at: { x: last.path, y } }];
     }
     // The skip logic of a stage moves with it.
-    const head = decisions.get(place.beforeId) ?? place.beforeId;
+    const decisionId = skipDecisionId(place.beforeId);
+    const head = byId.has(decisionId) ? decisionId : place.beforeId;
     const spot = incoming.get(head);
     if (spot !== undefined) return [{ place, at: { x: spot[0], y: spot[1] } }];
     const node = byId.get(head);

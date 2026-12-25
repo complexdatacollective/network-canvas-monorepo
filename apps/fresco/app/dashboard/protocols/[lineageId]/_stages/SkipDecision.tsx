@@ -173,7 +173,7 @@ function SkipDecision({
       {!isMoving && (
         <MoreButton
           label={intl.formatMessage(messages.more, {
-            stage: text.nameOfStage(decision.guards ?? ''),
+            stage: text.nameOfStage(decision.guards),
           })}
           isTabStop={isTabStop}
           isShown={isMenuOpen}

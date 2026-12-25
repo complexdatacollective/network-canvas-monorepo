@@ -5,6 +5,7 @@ import {
   comparePath,
   newStagePath,
   parseSource,
+  participantPath,
   placeAt,
   protocolHomePath,
   protocolPath,
@@ -155,6 +156,15 @@ describe('publishPath', () => {
   it('opens the publish dialog over the overview of the draft', () => {
     expect(publishPath('study')).toBe(
       '/dashboard/protocols/study/draft/overview?dialog=publish',
+    );
+  });
+});
+
+describe('participantPath', () => {
+  it('starts an interview, of one participant if it is named', () => {
+    expect(participantPath('study')).toBe('/onboard/study');
+    expect(participantPath('study', 'A & 1')).toBe(
+      '/onboard/study/?participantIdentifier=A%20%26%201',
     );
   });
 });

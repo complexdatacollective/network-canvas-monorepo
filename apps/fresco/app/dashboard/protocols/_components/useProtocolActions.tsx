@@ -9,31 +9,18 @@ import { useToast } from '@codaco/fresco-ui/Toast';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { duplicateProtocol, startDraft } from '~/actions/createProtocol';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
+import { useCopyLink } from '~/hooks/useCopyLink';
 import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
-import { protocolPath, upgradePath } from '~/lib/protocol-editing/paths';
+import {
+  participantPath,
+  protocolPath,
+  upgradePath,
+} from '~/lib/protocol-editing/paths';
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
 import { useDownloadFile } from './useDownloadFile';
 
 const messages = defineMessages({
-  copying: {
-    id: 'fresco.useProtocolActions.copying',
-    defaultMessage: 'Copying URL to clipboard...',
-    description:
-      'Toast shown on the Protocols page while the participant link of a protocol is being copied to the clipboard.',
-  },
-  copied: {
-    id: 'fresco.useProtocolActions.copied',
-    defaultMessage: 'URL copied to clipboard!',
-    description:
-      'Toast shown on the Protocols page after the participant link of a protocol has been copied to the clipboard.',
-  },
-  notCopied: {
-    id: 'fresco.useProtocolActions.notCopied',
-    defaultMessage: 'Failed to copy URL to clipboard.',
-    description:
-      'Error toast shown on the Protocols page when copying the participant link of a protocol failed, for example because the browser refused access.',
-  },
   duplicating: {
     id: 'fresco.useProtocolActions.duplicating',
     defaultMessage: 'Duplicating “{name}”...',
@@ -75,6 +62,7 @@ export function useProtocolActions(
   const { push } = useGuardedRouter();
   const { add, promise } = useToast();
   const { download } = useDownloadFile();
+  const copyToClipboard = useCopyLink();
 
   const isOlderSchema =
     live !== null && live.schemaVersion < CURRENT_SCHEMA_VERSION;
@@ -115,14 +103,8 @@ export function useProtocolActions(
     start: () => void startEditing(),
   };
 
-  const copyLink = () => {
-    const url = `${window.location.origin}/onboard/${lineageId}`;
-    void promise(navigator.clipboard.writeText(url), {
-      loading: { description: <AppMessage message={messages.copying} /> },
-      success: { description: <AppMessage message={messages.copied} /> },
-      error: { description: <AppMessage message={messages.notCopied} /> },
-    });
-  };
+  const copyLink = () =>
+    copyToClipboard(window.location.origin + participantPath(lineageId));
 
   const copyProtocol = async () => {
     const outcome = await duplicateProtocol(lineageId);

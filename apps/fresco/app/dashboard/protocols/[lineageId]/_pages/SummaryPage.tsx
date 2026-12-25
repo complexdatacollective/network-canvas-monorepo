@@ -8,7 +8,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import ProtocolSummaryPage from '@codaco/protocol-builder/summary/ProtocolSummaryPage';
 import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
-import GuardedLink from '~/components/navigation/GuardedLink';
+import Link from '~/components/Link';
 import { reviewPath } from '~/lib/protocol-editing/paths';
 
 import { useProtocol } from '../_shell/ProtocolContext';
@@ -58,12 +58,12 @@ export default function SummaryPage() {
         actions={
           <>
             {protocol.experiments?.protocolReview !== undefined && (
-              <GuardedLink
+              <Link
                 href={reviewPath(summary.lineageId, source)}
-                className="focusable text-link me-2 rounded-xs font-bold underline underline-offset-2"
+                className="me-2 [--link-underline-rest:100%_1px]"
               >
                 {intl.formatMessage(messages.review)}
-              </GuardedLink>
+              </Link>
             )}
             <Button color="primary" icon={<Printer />} onClick={print}>
               {intl.formatMessage(messages.print)}

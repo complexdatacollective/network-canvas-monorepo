@@ -5,7 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import GuardedLink from '~/components/navigation/GuardedLink';
+import Link from '~/components/Link';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import { useProtocol } from '../_shell/ProtocolContext';
@@ -23,7 +23,13 @@ const messages = defineMessages({
 export default function StageNotice({
   title,
   description,
-}: Readonly<{ title: string; description: string }>) {
+  showsStagesLink = true,
+}: Readonly<{
+  title: string;
+  description: string;
+  /** Not on the page with all stages, to which the link leads. */
+  showsStagesLink?: boolean;
+}>) {
   const intl = useAppIntl();
   const { summary, source } = useProtocol();
   return (
@@ -32,12 +38,14 @@ export default function StageNotice({
         {title}
       </Heading>
       <Paragraph>{description}</Paragraph>
-      <GuardedLink
-        href={protocolPath(summary.lineageId, source, { page: 'stages' })}
-        className="focusable text-link rounded-xs font-bold underline underline-offset-2"
-      >
-        {intl.formatMessage(messages.back)}
-      </GuardedLink>
+      {showsStagesLink && (
+        <Link
+          href={protocolPath(summary.lineageId, source, { page: 'stages' })}
+          className="[--link-underline-rest:100%_1px]"
+        >
+          {intl.formatMessage(messages.back)}
+        </Link>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import type { InterviewsToExport } from '~/queries/interviews';
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
 import DashboardSection from './DashboardSection';
+import { protocolWithVersions } from './protocolWithVersions';
 
 const messages = defineMessages({
   title: {
@@ -27,13 +28,6 @@ const messages = defineMessages({
       '{count, plural, one {# completed interview has not been exported} other {# completed interviews have not been exported}}',
     description:
       'Item in the list of things that need attention on the dashboard. The name of the protocol is below it. count is the number of interviews.',
-  },
-  versions: {
-    id: 'fresco.AttentionList.versions',
-    defaultMessage:
-      '{name}, {count, plural, one {version} other {versions}} {versions}',
-    description:
-      'Below the number of interviews that have not been exported: the protocol and its versions that the interviews used. name is the name of the protocol, versions is a list of version numbers such as “2 and 3”, count is how many numbers the list has.',
   },
   viewInterviews: {
     id: 'fresco.AttentionList.viewInterviews',
@@ -106,13 +100,7 @@ export default function AttentionList({
         >
           {protocol.versionCount === 1
             ? protocol.name
-            : intl.formatMessage(messages.versions, {
-                name: protocol.name,
-                count: versions.length,
-                versions: intl.formatList(
-                  versions.map((version) => intl.formatNumber(version)),
-                ),
-              })}
+            : protocolWithVersions(intl, protocol.name, versions)}
         </Item>
       ))}
       {unpublished.map(({ lineageId, name }) => (

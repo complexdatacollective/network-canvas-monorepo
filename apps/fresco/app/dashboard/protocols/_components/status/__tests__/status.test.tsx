@@ -63,9 +63,7 @@ describe('PersonMark', () => {
     ['Élodie', 'É'],
     ['', '?'],
   ])('shows the initials of %j as %s', (username, initials) => {
-    const { container } = show(
-      <PersonMark person={{ userId: 'x', username }} />,
-    );
+    const { container } = show(<PersonMark person={{ username }} />);
     expect(container).toHaveTextContent(initials);
   });
 

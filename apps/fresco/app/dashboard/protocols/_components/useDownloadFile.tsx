@@ -4,14 +4,11 @@ import { useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import type { AcknowledgeDialog } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useToast } from '@codaco/fresco-ui/Toast';
-import { isBuiltInWordingSummary } from '@codaco/protocol-builder-core/download/defaultLanguageText';
-import type { DownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
-import {
-  isFallbackLanguageMissing,
-  isLabelCollisionsSummary,
-} from '@codaco/protocol-builder-core/download/downloadRefusal';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { DownloadRefusalMessage } from '@codaco/protocol-builder/issues/describeProtocolProblems';
 import {
   type DownloadOutcome,
   downloadProtocol,
@@ -42,40 +39,6 @@ const messages = defineMessages({
     description:
       'Body of the dialog shown when the file of a protocol could not be downloaded.',
   },
-  refused: {
-    id: 'fresco.useDownloadFile.refused',
-    defaultMessage:
-      'Network Canvas cannot use the protocol yet. Fix the following in the draft, then download it again:',
-    description:
-      'Shown when the draft of a protocol cannot be downloaded. A list of problems follows.',
-  },
-  fallbackLanguage: {
-    id: 'fresco.useDownloadFile.fallbackLanguage',
-    defaultMessage: 'The protocol needs a fallback language.',
-    description:
-      'Reason why the draft of a protocol cannot be downloaded: Network Canvas has no wording in the default language of the protocol, so the person has to choose another language for that wording.',
-  },
-  builtInWording: {
-    id: 'fresco.useDownloadFile.builtInWording',
-    defaultMessage:
-      'Some wording of Network Canvas is not translated into the default language of the protocol.',
-    description:
-      'Reason why the draft of a protocol cannot be downloaded: built-in wording, such as the labels of buttons, has no translation.',
-  },
-  finishText: {
-    id: 'fresco.useDownloadFile.finishText',
-    defaultMessage:
-      'The stage that ends the interview has no wording in the default language of the protocol.',
-    description:
-      'Reason why the draft of a protocol cannot be downloaded: the last stage has no heading or no message.',
-  },
-  labels: {
-    id: 'fresco.useDownloadFile.labels',
-    defaultMessage:
-      'Some labels that participants choose between are the same.',
-    description:
-      'Reason why the draft of a protocol cannot be downloaded: two options of an attribute, or two diseases of a stage, have the same label.',
-  },
   missingFiles: {
     id: 'fresco.useDownloadFile.missingFiles',
     defaultMessage:
@@ -83,21 +46,7 @@ const messages = defineMessages({
     description:
       'Shown when a protocol cannot be downloaded because files of its resources, such as images, are missing. A list of the names of the resources follows.',
   },
-  ok: {
-    id: 'fresco.useDownloadFile.ok',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog about a protocol that could not be downloaded.',
-  },
 });
-
-const reasonOf = (refusal: DownloadRefusal) => {
-  if (isFallbackLanguageMissing(refusal)) return messages.fallbackLanguage;
-  if (isLabelCollisionsSummary(refusal)) return messages.labels;
-  return isBuiltInWordingSummary(refusal)
-    ? messages.builtInWording
-    : messages.finishText;
-};
 
 /** Downloads the file of a version or of the draft, or says why it cannot. */
 export function useDownloadFile(): Readonly<{
@@ -111,25 +60,34 @@ export function useDownloadFile(): Readonly<{
 
   const explain = (
     outcome: Exclude<DownloadOutcome, { status: 'downloaded' }>,
-  ) => {
+  ): Pick<AcknowledgeDialog, 'description' | 'children'> => {
     switch (outcome.status) {
       case 'refused':
         return {
-          text: intl.formatMessage(messages.refused),
-          items: outcome.refusals.map((refusal) =>
-            intl.formatMessage(reasonOf(refusal)),
-          ),
+          children: outcome.refusals.map((problem, index) => (
+            <Paragraph key={index}>
+              <DownloadRefusalMessage problem={problem} />
+            </Paragraph>
+          )),
         };
       case 'missingFiles':
         return {
-          text: intl.formatMessage(messages.missingFiles, {
+          description: intl.formatMessage(messages.missingFiles, {
             count: outcome.names.length,
           }),
-          items: outcome.names,
+          children: (
+            <ul className="list-disc ps-6">
+              {outcome.names.map((name) => (
+                <li key={name} className="wrap-anywhere">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          ),
         };
       case 'failed':
       default:
-        return { text: intl.formatMessage(messages.failed), items: [] };
+        return { description: intl.formatMessage(messages.failed) };
     }
   };
 
@@ -154,24 +112,11 @@ export function useDownloadFile(): Readonly<{
         return;
       }
       close(toast);
-      const { text, items } = explain(outcome);
       await openDialog({
         type: 'acknowledge',
         intent: 'warning',
         title: intl.formatMessage(messages.title),
-        description: text,
-        children: items.length > 0 && (
-          <ul className="list-disc ps-6">
-            {items.map((item) => (
-              <li key={item} className="wrap-anywhere">
-                {item}
-              </li>
-            ))}
-          </ul>
-        ),
-        actions: {
-          primary: { label: intl.formatMessage(messages.ok), value: true },
-        },
+        ...explain(outcome),
       });
     },
   };

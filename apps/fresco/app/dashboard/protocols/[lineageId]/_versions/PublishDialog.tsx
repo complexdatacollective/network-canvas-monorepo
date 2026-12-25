@@ -12,6 +12,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
@@ -246,18 +247,6 @@ const messages = defineMessages({
     defaultMessage: 'Data from earlier versions will differ',
     description:
       'Title of a warning before a protocol is published. A list of the data that new interviews will no longer collect in the same way follows.',
-  },
-  cancel: {
-    id: 'fresco.PublishDialog.cancel',
-    defaultMessage: 'Cancel',
-    description:
-      'Button that closes the dialog without publishing the protocol.',
-  },
-  close: {
-    id: 'fresco.PublishDialog.close',
-    defaultMessage: 'Close',
-    description:
-      'Button that closes the dialog that publishes a protocol, when publication is not possible now.',
   },
   checkAgain: {
     id: 'fresco.PublishDialog.checkAgain',
@@ -509,9 +498,7 @@ export default function PublishDialog({
   // dialog keeps the request until it is, because only a repeat can tell.
   const isUnanswered = useRef(false);
   // The check on the server finds only what prevents a publication.
-  const advice = useIssues().issues.filter(
-    ({ severity }) => severity === 'advice',
-  );
+  const advice = useIssues().filter(({ severity }) => severity === 'advice');
   const isEditing = lease.status === 'editing';
   const isLost =
     notice?.kind === 'notEditing' ||
@@ -641,7 +628,9 @@ export default function PublishDialog({
       footer={
         <>
           <Button onClick={close} disabled={isPublishing}>
-            {intl.formatMessage(isWide ? messages.cancel : messages.close)}
+            {intl.formatMessage(
+              isWide ? commonMessages.cancel : commonMessages.close,
+            )}
           </Button>
           {view !== 'notEditing' && view !== 'unchanged' && (
             // One button in every state, so that it keeps the focus.

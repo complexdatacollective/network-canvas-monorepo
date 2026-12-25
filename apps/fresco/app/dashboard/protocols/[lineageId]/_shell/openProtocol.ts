@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { requirePageAuth } from '~/lib/auth/guards';
 import { parseSource, protocolPath } from '~/lib/protocol-editing/paths';
+import { findVersion } from '~/lib/protocol-editing/versionOfSource';
 import type {
   ProtocolSummary,
   SourceId,
@@ -33,7 +34,7 @@ export function requireSource(
   const exists =
     source === 'draft'
       ? draft !== null
-      : versions.some(({ versionNumber }) => source === `v${versionNumber}`);
+      : findVersion(versions, source) !== undefined;
   if (exists) return source;
   if (source === 'draft' && live !== null) {
     redirect(

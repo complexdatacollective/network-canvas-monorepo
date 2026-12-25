@@ -67,12 +67,6 @@ const messages = defineMessages({
     description:
       'Shown when Fresco could not read some data files of a protocol. There is a “Try again” button beside each of these files. count is the number of these files.',
   },
-  retry: {
-    id: 'fresco.UpgradeProgress.retry',
-    defaultMessage: 'Try again',
-    description:
-      'Button that repeats an action that failed: reading one data file, or checking a protocol.',
-  },
   retryFile: {
     id: 'fresco.UpgradeProgress.retryFile',
     defaultMessage: 'Try again: {file}',
@@ -157,7 +151,7 @@ export default function UpgradeProgress({
                 onRetry();
               }}
             >
-              {intl.formatMessage(messages.retry)}
+              {intl.formatMessage(commonMessages.retry)}
             </Button>
           )}
         </>
@@ -221,7 +215,7 @@ export default function UpgradeProgress({
                       onRetryFile({ assetId, name: fileName });
                     }}
                   >
-                    {intl.formatMessage(messages.retry)}
+                    {intl.formatMessage(commonMessages.retry)}
                   </Button>
                 )}
               </li>

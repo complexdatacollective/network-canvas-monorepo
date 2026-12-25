@@ -1,10 +1,22 @@
 import type {
+  LeaseView,
   Person,
   ProtocolSummary,
   VersionSummary,
 } from '~/lib/protocol-editing/viewModels';
 
 export const ana: Person = { userId: 'ana', username: 'Ana Ruiz Ortega' };
+
+/** Ana is editing, and this tab follows. */
+export const following: Extract<LeaseView, { status: 'following' }> = {
+  status: 'following',
+  editor: ana,
+  tab: 'other-user',
+  openStageId: null,
+  savedAt: null,
+  canStartNow: false,
+  requested: false,
+};
 
 const version = (
   versionNumber: number,

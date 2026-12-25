@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
@@ -91,12 +92,6 @@ const messages = defineMessages({
     defaultMessage: 'Close the stage',
     description:
       'Accessible name of the toolbar with the buttons that close the open stage. Also the label of the only button in it when the stage can only be read.',
-  },
-  cancel: {
-    id: 'fresco.FloatingToolbars.cancel',
-    defaultMessage: 'Cancel',
-    description:
-      'Button that closes the open stage without saving the changes to it.',
   },
   finish: {
     id: 'fresco.FloatingToolbars.finish',
@@ -266,7 +261,7 @@ const CloseToolbar = ({ slot }: { slot: StageToolbarSlot }) => {
           icon={<X />}
           onClick={onCancel}
         >
-          {finish === null ? name : intl.formatMessage(messages.cancel)}
+          {finish === null ? name : intl.formatMessage(commonMessages.cancel)}
         </ToolbarButton>
         {finish !== null && (
           <ToolbarButton

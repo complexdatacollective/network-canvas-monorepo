@@ -6,13 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { type Route } from 'next';
-import {
-  type ComponentProps,
-  type MouseEvent,
-  type ReactNode,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Link from '~/components/Link';
@@ -57,39 +51,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => router,
 }));
 
-vi.mock('next/link', () => ({
-  default: ({
-    children,
-    href,
-    onNavigate,
-    replace,
-    scroll: _scroll,
-    ...props
-  }: ComponentProps<'a'> & {
-    href: string;
-    replace?: boolean;
-    scroll?: boolean;
-    onNavigate?: (event: { preventDefault: () => void }) => void;
-  }) => (
-    <a
-      href={href}
-      {...props}
-      onClick={(event: MouseEvent) => {
-        event.preventDefault();
-        if (event.metaKey) return;
-        let prevented = false;
-        onNavigate?.({
-          preventDefault: () => {
-            prevented = true;
-          },
-        });
-        if (!prevented) router[replace ? 'replace' : 'push'](href);
-      }}
-    >
-      {children}
-    </a>
-  ),
-}));
+vi.mock(
+  'next/link',
+  () => import('~/components/navigation/testing/nextLinkStub'),
+);
 
 const ask = vi.fn<() => Promise<boolean>>();
 const discard = vi.fn();

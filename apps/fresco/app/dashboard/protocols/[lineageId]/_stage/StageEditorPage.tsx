@@ -37,7 +37,6 @@ import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthro
 import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import {
   creationIndex,
-  CURRENT_SCHEMA_VERSION,
   type CurrentProtocol,
   type StageType,
 } from '@codaco/protocol-validation';
@@ -48,6 +47,7 @@ import {
 import { useDiscardStageDialog } from '~/components/navigation/useDiscardStageDialog';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
+import OlderSchemaNotice from '../_pages/OlderSchemaNotice';
 import { useStageWorkSlot } from '../_shell/PageSlots';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolLoading from '../_shell/ProtocolLoading';
@@ -82,19 +82,6 @@ const messages = defineMessages({
     description:
       'Body of the page shown when the address names a stage that is not in the protocol.',
   },
-  olderSchema: {
-    id: 'fresco.StageEditorPage.olderSchema',
-    defaultMessage: 'This stage cannot be shown',
-    description:
-      'Title of the page shown when a person opens a stage of a version that is stored in an older protocol format.',
-  },
-  olderSchemaDescription: {
-    id: 'fresco.StageEditorPage.olderSchemaDescription',
-    defaultMessage:
-      'This version uses schema {schema, number}. Stages are only shown for schema {current, number}.',
-    description:
-      'Body of the page shown when a person opens a stage of a version that is stored in an older protocol format. schema and current are the numbers of the two formats.',
-  },
   cannotAdd: {
     id: 'fresco.StageEditorPage.cannotAdd',
     defaultMessage: 'You cannot add a stage now',
@@ -123,7 +110,7 @@ export default function StageEditorPage({
 }: Readonly<{ address: StageAddress }>) {
   const intl = useAppIntl();
   const visit = useVisit();
-  const { protocol, version, lease, readOnly, readOnlyReason } = useProtocol();
+  const { protocol, lease, readOnly, readOnlyReason } = useProtocol();
   const [editedIn, setEditedIn] = useState<string | null>(null);
   // Once a new stage is open, losing the right to edit keeps it on screen.
   if (!readOnly && editedIn !== visit) setEditedIn(visit);
@@ -137,19 +124,7 @@ export default function StageEditorPage({
     </ProtocolMain>
   );
 
-  if (protocol === null) {
-    return (
-      <ProtocolMain>
-        <StageNotice
-          title={intl.formatMessage(messages.olderSchema)}
-          description={intl.formatMessage(messages.olderSchemaDescription, {
-            schema: version?.schemaVersion ?? 0,
-            current: CURRENT_SCHEMA_VERSION,
-          })}
-        />
-      </ProtocolMain>
-    );
-  }
+  if (protocol === null) return <OlderSchemaNotice />;
 
   if ('stageId' in address) {
     return (

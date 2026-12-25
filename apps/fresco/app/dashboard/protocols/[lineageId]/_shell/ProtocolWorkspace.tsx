@@ -128,7 +128,7 @@ function Layout({
   'onPublish' | 'onEditFromVersion' | 'children'
 >) {
   const { summary } = useProtocol();
-  const { issues } = useIssues();
+  const issues = useIssues();
   const isWide = useWideLayout();
   const sectionsWithIssues = useMemo(
     () =>

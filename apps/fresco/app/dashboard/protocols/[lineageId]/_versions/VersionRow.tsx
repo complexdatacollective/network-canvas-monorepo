@@ -26,6 +26,7 @@ import {
   protocolPath,
   upgradePath,
 } from '~/lib/protocol-editing/paths';
+import { versionOfSource } from '~/lib/protocol-editing/versionOfSource';
 import type {
   DraftSummary,
   VersionSummary,
@@ -259,8 +260,7 @@ export function DraftRow({
   const { basedOnVersion, changedSincePublish, lastEditedAt, lastEditedBy } =
     draft;
   const name = useSourceName()('draft');
-  const next =
-    Math.max(0, ...versions.map(({ versionNumber }) => versionNumber)) + 1;
+  const next = versionOfSource('draft', versions);
   const time = <TimeAgo date={lastEditedAt} />;
 
   return (
@@ -289,7 +289,7 @@ export function DraftRow({
           <span>{intl.formatMessage(messages.editedAt, { time })}</span>
         ) : (
           <>
-            <PersonMark person={{ userId: '', username: lastEditedBy }} />
+            <PersonMark person={{ username: lastEditedBy }} />
             <span>
               {intl.formatMessage(messages.edited, {
                 username: <bdi>{lastEditedBy}</bdi>,
@@ -411,7 +411,7 @@ export default function VersionRow({
           intl.formatMessage(messages.publishedAt, { date })
         ) : (
           <>
-            <PersonMark person={{ userId: '', username: publishedBy }} />
+            <PersonMark person={{ username: publishedBy }} />
             <span>
               {intl.formatMessage(messages.published, {
                 username: <bdi>{publishedBy}</bdi>,

@@ -1,5 +1,4 @@
 'use client';
-import { type Route } from 'next';
 import { use, useState } from 'react';
 import { SuperJSON } from 'superjson';
 
@@ -9,6 +8,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import type { Participant } from '~/lib/db/generated/client';
+import { participantPath } from '~/lib/protocol-editing/paths';
 import {
   type GetParticipantsForSelectQuery,
   type GetParticipantsForSelectReturnType,
@@ -84,19 +84,9 @@ export default function RecruitmentTestSection({
   const buttonDisabled =
     !selectedProtocol || (!allowAnonymousRecruitment && !selectedParticipant);
 
-  const getInterviewURL = (): Route => {
-    // Typed routes can't check a template literal; /onboard/[protocolId] is a
-    // route handler that takes the identifier as a query parameter.
-    if (!selectedParticipant) {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- /onboard/[protocolId] is a route; see above
-      return `/onboard/${selectedProtocol?.id}` as Route;
-    }
-
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- /onboard/[protocolId] is a route; see above
-    return `/onboard/${selectedProtocol?.id}/?participantIdentifier=${encodeURIComponent(
-      selectedParticipant.identifier,
-    )}` as Route;
-  };
+  const interviewPath =
+    selectedProtocol &&
+    participantPath(selectedProtocol.id, selectedParticipant?.identifier);
 
   return (
     <>
@@ -138,15 +128,18 @@ export default function RecruitmentTestSection({
       <div className="tablet-landscape:flex-row mt-4 flex flex-col gap-2">
         <Button
           disabled={buttonDisabled}
-          onClick={() => void router.push(getInterviewURL())}
+          onClick={() => {
+            if (interviewPath) void router.push(interviewPath);
+          }}
         >
           {intl.formatMessage(messages.startInterviewWithGET)}
         </Button>
         <Button
           disabled={buttonDisabled}
           onClick={async () => {
+            if (!interviewPath) return;
             const response = await fetch(
-              window.location.origin + getInterviewURL(),
+              window.location.origin + interviewPath,
               {
                 method: 'POST',
                 headers: {

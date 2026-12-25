@@ -17,6 +17,7 @@ import UpgradeDialog from '~/app/dashboard/protocols/_components/upgrade/Upgrade
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { protocolPath } from '~/lib/protocol-editing/paths';
+import { findVersion } from '~/lib/protocol-editing/versionOfSource';
 import type {
   ProtocolSummary,
   SourceId,
@@ -43,12 +44,15 @@ type ConnectedWorkspaceProps = WorkspaceProps &
     userId: string;
   }>;
 
-/** The open version, when it must be upgraded before it can be edited. */
-const olderVersion = ({ versions }: ProtocolSummary, source: SourceId) =>
-  versions.find(
-    ({ versionNumber, schemaVersion }) =>
-      source === `v${versionNumber}` && schemaVersion < CURRENT_SCHEMA_VERSION,
-  );
+/** The open version, and whether it must be upgraded before it can be edited. */
+const openVersion = ({ versions }: ProtocolSummary, source: SourceId) => {
+  const version = findVersion(versions, source);
+  return {
+    version,
+    isOlder:
+      version !== undefined && version.schemaVersion < CURRENT_SCHEMA_VERSION,
+  };
+};
 
 /**
  * The workspace with one client, which lasts as long as the page and its draft.
@@ -117,19 +121,16 @@ function LoadedWorkspace({
   use(loaded);
   const { summary, source, client } = workspace;
   const [dialog, setDialog] = useProtocolDialog();
-  const older = olderVersion(summary, source);
+  const { version, isOlder } = openVersion(summary, source);
   const editFromVersion = useEditFromVersion({
     client,
     lineageId: summary.lineageId,
   });
-  const version = summary.versions.find(
-    ({ versionNumber }) => source === `v${versionNumber}`,
-  );
   const onEditFromVersion = () => {
-    if (older) void setDialog('upgrade');
+    if (isOlder) void setDialog('upgrade');
     else if (version) void editFromVersion(version);
   };
-  const canEditFrom = older ? summary.draft === null : version !== undefined;
+  const canEditFrom = isOlder ? summary.draft === null : version !== undefined;
   const { isStageOpen } = placeOf(usePathname());
 
   return (
@@ -156,15 +157,15 @@ function UpgradeOfVersion({
   const router = useRouter();
   const [dialog, setDialog] = useProtocolDialog();
   const { lineageId, name, draft } = summary;
-  const older = olderVersion(summary, source);
+  const { version, isOlder } = openVersion(summary, source);
   // Rendered also when there is a draft, which an import in the dialog can make.
-  if (!older) return null;
+  if (!version || !isOlder) return null;
 
   return (
     <UpgradeDialog
       lineageId={lineageId}
       name={name}
-      fromVersion={older}
+      fromVersion={version}
       open={draft === null && dialog === 'upgrade'}
       onOpenChange={(open) => void setDialog(open ? 'upgrade' : null)}
       // The address of the dialog would lead to this draft again.

@@ -5,11 +5,12 @@ import { useState } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
+import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
-import GuardedLink from '~/components/navigation/GuardedLink';
+import Link from '~/components/Link';
 import { protocolHomePath } from '~/lib/protocol-editing/paths';
 
 import { useStageWorkSlot } from '../_shell/PageSlots';
@@ -70,9 +71,6 @@ const messages = defineMessages({
   },
 });
 
-const linkClass =
-  'focusable text-link rounded-xs font-bold underline underline-offset-2';
-
 /** In place of the whole editor, after somebody has deleted or discarded it. */
 export default function ProtocolDeleted() {
   const intl = useAppIntl();
@@ -107,7 +105,7 @@ export default function ProtocolDeleted() {
           <Paragraph>{intl.formatMessage(messages.unsaved)}</Paragraph>
         )}
       </div>
-      <div className="mt-6 flex flex-wrap items-center gap-4">
+      <div className="mt-6 flex flex-wrap items-center gap-4 [--link-underline-rest:100%_1px]">
         <Button
           color="primary"
           onClick={() =>
@@ -119,13 +117,13 @@ export default function ProtocolDeleted() {
         {isDiscarded ? (
           // The browser loads the page. The router can keep this page when the
           // protocol has a new draft, which has the same address.
-          <a href={protocolHomePath(summary.lineageId)} className={linkClass}>
+          <NativeLink href={protocolHomePath(summary.lineageId)}>
             {intl.formatMessage(messages.open)}
-          </a>
+          </NativeLink>
         ) : (
-          <GuardedLink href="/dashboard/protocols" className={linkClass}>
+          <Link href="/dashboard/protocols">
             {intl.formatMessage(messages.back)}
-          </GuardedLink>
+          </Link>
         )}
       </div>
     </main>

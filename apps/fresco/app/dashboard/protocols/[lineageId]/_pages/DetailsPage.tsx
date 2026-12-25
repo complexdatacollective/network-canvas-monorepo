@@ -8,7 +8,7 @@ import Section from '@codaco/fresco-ui/Section';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import { ProtocolDetailsFields } from '@codaco/protocol-builder/details/ProtocolDetailsCard';
-import GuardedLink from '~/components/navigation/GuardedLink';
+import Link from '~/components/Link';
 import { mapItems, stagesOf } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
@@ -155,17 +155,17 @@ export default function DetailsPage() {
                 })}
               </Fact>
               <Fact label={intl.formatMessage(messages.codebook)}>
-                <GuardedLink
+                <Link
                   href={protocolPath(summary.lineageId, source, {
                     page: 'codebook',
                   })}
-                  className="focusable text-link rounded-xs underline underline-offset-2"
+                  className="[--link-underline-rest:100%_1px]"
                 >
                   {intl.formatMessage(messages.types, {
                     nodeTypes: Object.keys(codebook.node ?? {}).length,
                     edgeTypes: Object.keys(codebook.edge ?? {}).length,
                   })}
-                </GuardedLink>
+                </Link>
               </Fact>
               <Fact label={intl.formatMessage(messages.schema)}>
                 {intl.formatNumber(protocol.schemaVersion)}

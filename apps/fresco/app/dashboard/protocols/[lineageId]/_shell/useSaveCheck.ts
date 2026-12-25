@@ -1,5 +1,6 @@
 'use client';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
@@ -20,12 +21,6 @@ const messages = defineMessages({
       'The last change that you made to the protocol could not be saved. If you leave now, that change will be lost.',
     description:
       'Body of the dialog shown when a person leaves the draft of a protocol and the last change could not be saved.',
-  },
-  retry: {
-    id: 'fresco.useSaveCheck.retry',
-    defaultMessage: 'Try again',
-    description:
-      'Button that saves the last change to a protocol again, and then leaves the page if that succeeds.',
   },
   leave: {
     id: 'fresco.useSaveCheck.leave',
@@ -60,7 +55,7 @@ export function useSaveCheck({ saves, lease }: ProtocolEditingClient): void {
           description: intl.formatMessage(messages.description),
           actions: {
             primary: {
-              label: intl.formatMessage(messages.retry),
+              label: intl.formatMessage(commonMessages.retry),
               value: 'retry',
             },
             secondary: {

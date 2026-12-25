@@ -34,14 +34,10 @@ import {
 } from '~/lib/posthog-client';
 import { type ProtocolValidationError } from '~/lib/protocol/validateImportedProtocol';
 import { uploadAssets } from '~/lib/uploadAssets';
-import type { ImportFile } from '~/schemas/protocol';
-import {
-  fileAsArrayBuffer,
-  missingFiles,
-  protocolFiles,
-  sha256Of,
-} from '~/utils/protocolImport';
+import { fileAsArrayBuffer } from '~/utils/protocolImport';
 import { getProtocolSizeError } from '~/utils/protocolSize';
+
+import { filesToImport, hashFiles } from './importFiles';
 
 const messages = defineMessages({
   operationalFailure: {
@@ -96,12 +92,6 @@ const messages = defineMessages({
       'Error in the protocol import toast when the chosen file does not contain a protocol at all, for example when it is not a Network Canvas protocol file.',
   },
 
-  copyAssetUploadFailed: {
-    id: 'fresco.hooks.useProtocolImport.copyAssetUploadFailed',
-    defaultMessage: 'Asset upload failed',
-    description:
-      "Error in the protocol import toast when one of the protocol's media files (assets) is missing from the results returned after uploading to storage.",
-  },
   protocolImportedSuccessfully: {
     id: 'fresco.hooks.useProtocolImport.protocolImportedSuccessfully',
     defaultMessage: 'Protocol imported successfully',
@@ -185,6 +175,8 @@ function getValidationErrorMessage(
 
 const loadImportPipeline = () =>
   import('~/lib/protocol/protocolImportPipeline');
+
+type ImportPipeline = Awaited<ReturnType<typeof loadImportPipeline>>;
 
 /** The stored protocol that a file is loaded for. */
 type ImportTarget = Readonly<{ lineageId: string; name: string }>;
@@ -390,6 +382,93 @@ export const useProtocolImport = ({
         timeout: 0,
       });
 
+    const saveAsNextVersion = async (
+      { lineageId, name }: ImportTarget,
+      {
+        protocol,
+        files,
+        notes,
+      }: Pick<Parameters<typeof importNextVersion>[0], 'protocol' | 'files'> & {
+        notes: ImportPipeline['upgradeNotes'];
+      },
+    ) => {
+      const requestId = createId();
+      const save = (authoringLocale?: string) =>
+        importNextVersion({
+          protocol,
+          files,
+          lineageId,
+          requestId,
+          authoringLocale,
+        });
+      let outcome = await save();
+      if (outcome.status === 'needsMigration') {
+        const authoringLocale = await withoutToast(
+          askToUpgrade({
+            fileName,
+            upgrade: {
+              notes: notes(),
+              preview: outcome.preview,
+            },
+          }),
+        );
+        if (authoringLocale === null) {
+          deleteUploads();
+          return;
+        }
+        updateToastPhase(toastId, 'saving');
+        outcome = await save(authoringLocale);
+      }
+      if (outcome.status === 'held') {
+        deleteUploads();
+        updateToastPhase(toastId, 'error', {
+          error: createMessageError(
+            outcome.isYou ? messages.heldByYou : messages.heldByOther,
+            { name, username: outcome.username },
+          ),
+          onRetry: retryThisFile,
+        });
+        return;
+      }
+      if (outcome.status === 'refused') {
+        deleteUploads();
+        toastRef.current.close(toastId);
+        tellProblems({
+          kind: 'refused',
+          name: protocolName,
+          refusal: outcome.refusal,
+        });
+        return;
+      }
+      if (outcome.status !== 'draftReplaced' && outcome.status !== 'repeated') {
+        throw new Error(`The protocol was refused: ${outcome.status}`);
+      }
+      const { savedCopy, missing } = outcome;
+      updateToastPhase(toastId, 'complete', {
+        description: (
+          <AppMessage
+            message={
+              savedCopy
+                ? messages.draftReplacedWithCopy
+                : messages.draftReplaced
+            }
+            values={{ file: fileName, name, copy: savedCopy?.name ?? '' }}
+          />
+        ),
+      });
+      if (missing.files.length > 0 || missing.issues.length > 0) {
+        tellProblems({
+          kind: 'draft',
+          name,
+          lineageId,
+          missing,
+          protocol,
+        });
+      } else if (target) {
+        onOpenDraft?.(lineageId);
+      }
+    };
+
     try {
       // Phase: Parsing
       updateToastPhase(toastId, 'parsing');
@@ -422,14 +501,11 @@ export const useProtocolImport = ({
       // validated document supplies what gets stored against them.
       updateToastPhase(toastId, 'extracting-assets');
       const { assets, missingAssets } = await reader.readAssets();
-      const missingIds = missingFiles(validatedProtocol, missingAssets);
-      const hashedFiles: (ReturnType<typeof protocolFiles>[number] & {
-        sha256: string | null;
-      })[] = [];
-      // One at a time, because each is wholly in memory while it is hashed.
-      for (const each of protocolFiles(validatedProtocol, assets)) {
-        hashedFiles.push({ ...each, sha256: await sha256Of(each.file) });
-      }
+      const { hashedFiles, missingIds } = await hashFiles(
+        validatedProtocol,
+        assets,
+        missingAssets,
+      );
 
       // Phase: Checking duplicates
       updateToastPhase(toastId, 'checking-duplicates');
@@ -526,109 +602,22 @@ export const useProtocolImport = ({
         ...uploadedAssetFiles.map((uploadedFile) => uploadedFile.key),
       );
 
-      const files = hashedFiles.map((each): ImportFile => {
-        const { assetId, sha256 } = each;
-        // Fresco recognises a file by its hash, so it asks for one without.
-        if (sha256 !== null && !filesToUpload.includes(assetId)) {
-          return { source: 'stored', assetId, sha256 };
-        }
-        // By position, because two resources can have files with the same name.
-        const uploadedAsset = uploadedAssetFiles[newFiles.indexOf(each)];
-        if (!uploadedAsset) {
-          throw new Error(createMessageError(messages.copyAssetUploadFailed));
-        }
-        return { source: 'uploaded', assetId, key: uploadedAsset.key };
+      const files = filesToImport({
+        hashedFiles,
+        missingIds,
+        newFiles,
+        uploaded: uploadedAssetFiles,
       });
-      files.push(
-        ...missingIds.map((assetId): ImportFile => ({
-          source: 'missing',
-          assetId,
-        })),
-      );
 
       // Phase: Saving
       updateToastPhase(toastId, 'saving');
 
       if (choice.kind === 'nextVersion') {
-        const { lineageId, name } = choice;
-        const requestId = createId();
-        const save = (authoringLocale?: string) =>
-          importNextVersion({
-            protocol: validatedProtocol,
-            files,
-            lineageId,
-            requestId,
-            authoringLocale,
-          });
-        let outcome = await save();
-        if (outcome.status === 'needsMigration') {
-          const authoringLocale = await withoutToast(
-            askToUpgrade({
-              fileName,
-              upgrade: {
-                notes: pipeline.upgradeNotes(),
-                preview: outcome.preview,
-              },
-            }),
-          );
-          if (authoringLocale === null) {
-            deleteUploads();
-            return;
-          }
-          updateToastPhase(toastId, 'saving');
-          outcome = await save(authoringLocale);
-        }
-        if (outcome.status === 'held') {
-          deleteUploads();
-          updateToastPhase(toastId, 'error', {
-            error: createMessageError(
-              outcome.isYou ? messages.heldByYou : messages.heldByOther,
-              { name, username: outcome.username },
-            ),
-            onRetry: retryThisFile,
-          });
-          return;
-        }
-        if (outcome.status === 'refused') {
-          deleteUploads();
-          toastRef.current.close(toastId);
-          tellProblems({
-            kind: 'refused',
-            name: protocolName,
-            refusal: outcome.refusal,
-          });
-          return;
-        }
-        if (
-          outcome.status !== 'draftReplaced' &&
-          outcome.status !== 'repeated'
-        ) {
-          throw new Error(`The protocol was refused: ${outcome.status}`);
-        }
-        const { savedCopy, missing } = outcome;
-        updateToastPhase(toastId, 'complete', {
-          description: (
-            <AppMessage
-              message={
-                savedCopy
-                  ? messages.draftReplacedWithCopy
-                  : messages.draftReplaced
-              }
-              values={{ file: fileName, name, copy: savedCopy?.name ?? '' }}
-            />
-          ),
+        await saveAsNextVersion(choice, {
+          protocol: validatedProtocol,
+          files,
+          notes: pipeline.upgradeNotes,
         });
-        if (missing.files.length > 0 || missing.issues.length > 0) {
-          tellProblems({
-            kind: 'draft',
-            name,
-            lineageId,
-            missing,
-            protocol: validatedProtocol,
-          });
-        } else if (target) {
-          onOpenDraft?.(lineageId);
-        }
         return;
       }
 

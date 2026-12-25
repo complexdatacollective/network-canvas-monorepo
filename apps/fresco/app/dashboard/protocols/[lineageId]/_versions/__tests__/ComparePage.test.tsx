@@ -6,9 +6,9 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type { SourceId } from '~/lib/protocol-editing/viewModels';
 
+import { renderInWorkspace } from '../../_shell/__tests__/renderInWorkspace';
 import { studySummary } from '../../_shell/__tests__/summaries';
 import ComparePage from '../ComparePage';
-import { renderInWorkspace } from './versionSetup';
 
 const { router } = vi.hoisted(() => ({
   router: {

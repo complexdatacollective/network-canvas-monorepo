@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -114,10 +114,7 @@ function UpgradeSteps({
     all: () => void;
     file: (file: DataFile) => void;
   }>(null);
-  const created = useRef(onCreated);
-  useEffect(() => {
-    created.current = onCreated;
-  });
+  const created = useEffectEvent(onCreated);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -139,7 +136,7 @@ function UpgradeSteps({
         import('~/lib/protocol/protocolImportPipeline'),
       ]);
       if (closed) return;
-      if (outcome.status === 'open') created.current();
+      if (outcome.status === 'open') created();
       else if (outcome.status === 'refused') {
         show({ kind: 'refused', refusal: outcome.refusal });
       } else {

@@ -15,7 +15,6 @@ import {
   fixtureProtocol,
 } from '@codaco/protocol-builder/testing/protocolFixture';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import { withLastingHost } from '~/lib/protocol-editing/testing/withLastingHost';
@@ -25,9 +24,9 @@ import {
 } from '~/lib/protocol-editing/testing/withReviewStorage';
 import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
 
-import TopBar from '../../../_components/navigation/TopBar';
-import { ana, studySummary } from '../_shell/__tests__/summaries';
-import ProtocolWorkspace from '../_shell/ProtocolWorkspace';
+import { at, storyParameters } from '../../_components/testing/storyParameters';
+import { following, studySummary } from '../_shell/__tests__/summaries';
+import WorkspaceStoryFrame from '../_shell/testing/WorkspaceStoryFrame';
 import {
   reviewedProtocol,
   storedReview,
@@ -120,32 +119,11 @@ const Example = ({
   useEffect(() => onOpen?.(example.changeLease), [onOpen, example]);
   const Shown = pages[page];
   return (
-    <LeaveGuardProvider>
-      <div
-        data-testid="dashboard-layout"
-        className="max-tablet-landscape:has-data-protocol-workspace:scroll-pt-[calc(var(--top-bar-height)+4rem)] flex h-dvh scroll-pt-(--top-bar-height) scrollbar-gutter-both flex-col overflow-y-auto has-data-protocol-workspace:scroll-pb-20 print:block print:h-auto print:overflow-visible"
-      >
-        <TopBar />
-        <ProtocolWorkspace
-          summary={studySummary}
-          source={source}
-          client={client}
-          onPublish={() => undefined}
-          onEditFromVersion={() => undefined}
-        >
-          <Shown />
-        </ProtocolWorkspace>
-      </div>
-    </LeaveGuardProvider>
+    <WorkspaceStoryFrame source={source} client={client}>
+      <Shown />
+    </WorkspaceStoryFrame>
   );
 };
-
-const at = (page: Page, source: SourceId = 'draft') => ({
-  nextjs: {
-    appDirectory: true,
-    navigation: { pathname: `/dashboard/protocols/study/${source}/${page}` },
-  },
-});
 
 const fixture = fixtureProtocol();
 /** As the server sends it: without the values of the API keys. */
@@ -161,16 +139,6 @@ const protocol: CurrentProtocol = {
   ),
 };
 
-const following: LeaseView = {
-  status: 'following',
-  editor: ana,
-  tab: 'other-user',
-  openStageId: null,
-  savedAt: null,
-  canStartNow: false,
-  requested: false,
-};
-
 const meta = {
   title: 'Dashboard/Protocol editor/Pages',
   component: Example,
@@ -181,16 +149,7 @@ const meta = {
     protocol,
     importUnavailable: null,
   },
-  parameters: {
-    layout: 'fullscreen',
-    a11y: { test: 'error' },
-    viewport: {
-      options: {
-        wide: { name: 'Wide', styles: { width: '1440px', height: '900px' } },
-        phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
-      },
-    },
-  },
+  parameters: storyParameters,
   globals: { viewport: { value: 'wide' } },
 } satisfies Meta<typeof Example>;
 
@@ -230,7 +189,7 @@ const expectBarsAboveTheTable = async (
 
 export const Codebook: Story = {
   args: { page: 'codebook' },
-  parameters: at('codebook'),
+  parameters: at('draft/codebook'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Codebook');
     const canvas = within(canvasElement);
@@ -248,7 +207,7 @@ export const Codebook: Story = {
 
 export const CodebookForAFollower: Story = {
   args: { page: 'codebook', lease: following },
-  parameters: at('codebook'),
+  parameters: at('draft/codebook'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Codebook');
     const [add] = within(canvasElement).getAllByRole('button', {
@@ -265,7 +224,7 @@ export const CodebookForAFollower: Story = {
 
 export const CodebookOnAPhone: Story = {
   args: { page: 'codebook' },
-  parameters: at('codebook'),
+  parameters: at('draft/codebook'),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Codebook');
@@ -280,7 +239,7 @@ export const CodebookOnAPhone: Story = {
 
 export const Resources: Story = {
   args: { page: 'resources' },
-  parameters: at('resources'),
+  parameters: at('draft/resources'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Resources');
     await expect(
@@ -295,7 +254,7 @@ export const ResourcesWithoutStorage: Story = {
     importUnavailable:
       'Files cannot be added, because file storage is not set up.',
   },
-  parameters: at('resources'),
+  parameters: at('draft/resources'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Resources');
     await expect(
@@ -306,7 +265,7 @@ export const ResourcesWithoutStorage: Story = {
 
 export const ResourcesForAFollower: Story = {
   args: { page: 'resources', lease: following },
-  parameters: at('resources'),
+  parameters: at('draft/resources'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Resources');
     await expect(
@@ -317,7 +276,7 @@ export const ResourcesForAFollower: Story = {
 
 export const ResourcesOnAPhone: Story = {
   args: { page: 'resources' },
-  parameters: at('resources'),
+  parameters: at('draft/resources'),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Resources');
@@ -364,7 +323,7 @@ const missingTranslations = (canvasElement: HTMLElement) =>
 /** Translations of two stages are one change, which one Undo takes back. */
 export const Languages: Story = {
   args: { page: 'languages', protocol: translatedProtocol },
-  parameters: at('languages'),
+  parameters: at('draft/languages'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Languages');
     const canvas = within(canvasElement);
@@ -409,7 +368,7 @@ export const Languages: Story = {
 /** The table asks before translations that are not saved are lost. */
 export const TranslationsNotSaved: Story = {
   args: { page: 'languages', protocol: translatedProtocol },
-  parameters: at('languages'),
+  parameters: at('draft/languages'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Languages');
     const table = await openTranslationTable(canvasElement);
@@ -427,7 +386,7 @@ export const TranslationsNotSaved: Story = {
 
 export const RemovingALanguage: Story = {
   args: { page: 'languages', protocol: translatedProtocol },
-  parameters: at('languages'),
+  parameters: at('draft/languages'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Languages');
     await userEvent.click(
@@ -450,7 +409,7 @@ export const RemovingALanguage: Story = {
 
 export const LanguagesForAFollower: Story = {
   args: { page: 'languages', protocol: translatedProtocol, lease: following },
-  parameters: at('languages'),
+  parameters: at('draft/languages'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Languages');
     const add = await within(canvasElement).findByRole('button', {
@@ -488,21 +447,21 @@ const expectTableToBeRead = async (
 
 export const TranslationsForAFollower: Story = {
   args: { page: 'languages', protocol: translatedProtocol, lease: following },
-  parameters: at('languages'),
+  parameters: at('draft/languages'),
   play: ({ canvasElement }) =>
     expectTableToBeRead(canvasElement, /Ana Ruiz Ortega is editing/),
 };
 
 export const TranslationsOfAVersion: Story = {
   args: { page: 'languages', source: 'v3', protocol: translatedProtocol },
-  parameters: at('languages', 'v3'),
+  parameters: at('v3/languages'),
   play: ({ canvasElement }) =>
     expectTableToBeRead(canvasElement, /published version 3/),
 };
 
 export const LanguagesOnAPhone: Story = {
   args: { page: 'languages', protocol: translatedProtocol },
-  parameters: at('languages'),
+  parameters: at('draft/languages'),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Languages');
@@ -530,7 +489,7 @@ const stopTheClock = () => {
 export const Summary: Story = {
   beforeEach: stopTheClock,
   args: { page: 'summary', protocol: reviewedProtocol },
-  parameters: at('summary'),
+  parameters: at('draft/summary'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Summary');
     const canvas = within(canvasElement);
@@ -544,7 +503,7 @@ export const Summary: Story = {
 export const SummaryOnAPhone: Story = {
   beforeEach: stopTheClock,
   args: { page: 'summary', protocol: reviewedProtocol },
-  parameters: at('summary'),
+  parameters: at('draft/summary'),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Summary');
@@ -571,7 +530,7 @@ const openReview = async (canvasElement: HTMLElement) => {
 /** Nothing is reviewed, so the button opens the dialog that starts a review. */
 export const Review: Story = {
   args: { page: 'review', protocol: reviewedProtocol },
-  parameters: at('review'),
+  parameters: at('draft/review'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Protocol review');
     const canvas = within(canvasElement);
@@ -608,7 +567,7 @@ const startReview = async (canvasElement: HTMLElement) => {
 /** The dialog starts the review, and the panel shows its progress. */
 export const ReviewRunning: Story = {
   args: { page: 'review', protocol: reviewedProtocol },
-  parameters: at('review'),
+  parameters: at('draft/review'),
   beforeEach: () => {
     // The server of the model never answers.
     const request = spyOn(window, 'fetch').mockImplementation(
@@ -642,7 +601,7 @@ export const ReviewNotSaved: Story = {
     },
   },
   parameters: {
-    ...at('review'),
+    ...at('draft/review'),
     // A toast's title is an `h4` wherever the toast appears.
     a11y: {
       test: 'error',
@@ -670,7 +629,7 @@ export const ReviewNotSaved: Story = {
 
 export const ReviewWithAProblem: Story = {
   args: { page: 'review', protocol: reviewedProtocol, isReviewed: true },
-  parameters: at('review'),
+  parameters: at('draft/review'),
   play: async ({ canvasElement }) => {
     const { button, fix } = await openReview(canvasElement);
     await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
@@ -691,7 +650,7 @@ export const ReviewForAFollower: Story = {
     isReviewed: true,
     lease: following,
   },
-  parameters: at('review'),
+  parameters: at('draft/review'),
   play: async ({ canvasElement }) => {
     const { fix } = await openReview(canvasElement);
     const reason = /^Ana Ruiz Ortega is editing this protocol/;
@@ -708,7 +667,7 @@ export const ReviewOfAVersion: Story = {
     protocol: reviewedProtocol,
     isReviewed: true,
   },
-  parameters: at('review', 'v3'),
+  parameters: at('v3/review'),
   play: async ({ canvasElement }) => {
     const { fix } = await openReview(canvasElement);
     await expect(await screen.findByText(/published version 3/)).toBeVisible();
@@ -718,7 +677,7 @@ export const ReviewOfAVersion: Story = {
 
 export const ReviewNotStartedByAFollower: Story = {
   args: { page: 'review', protocol: reviewedProtocol, lease: following },
-  parameters: at('review'),
+  parameters: at('draft/review'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Protocol review');
     const button = await within(canvasElement).findByRole('button', {
@@ -733,7 +692,7 @@ export const ReviewNotStartedByAFollower: Story = {
 
 export const ReviewTurnedOff: Story = {
   args: { page: 'review', protocol: translatedProtocol },
-  parameters: at('review'),
+  parameters: at('draft/review'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Protocol review');
     await expect(
@@ -746,7 +705,7 @@ export const ReviewTurnedOff: Story = {
 
 export const ReviewOnAPhone: Story = {
   args: { page: 'review', protocol: reviewedProtocol, isReviewed: true },
-  parameters: at('review'),
+  parameters: at('draft/review'),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await openReview(canvasElement);
@@ -755,7 +714,7 @@ export const ReviewOnAPhone: Story = {
 };
 
 export const Details: Story = {
-  parameters: at('details'),
+  parameters: at('draft/details'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Details');
     const review = within(canvasElement).getByRole('switch', {
@@ -770,7 +729,7 @@ export const Details: Story = {
 };
 
 export const DetailsWithoutAName: Story = {
-  parameters: at('details'),
+  parameters: at('draft/details'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Details');
     const canvas = within(canvasElement);
@@ -786,7 +745,7 @@ export const DetailsWithoutAName: Story = {
 
 export const DetailsForAFollower: Story = {
   args: { lease: following },
-  parameters: at('details'),
+  parameters: at('draft/details'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Details');
     const review = within(canvasElement).getByRole('switch', {
@@ -800,7 +759,7 @@ export const DetailsForAFollower: Story = {
 
 export const DetailsOfAVersion: Story = {
   args: { source: 'v3' },
-  parameters: at('details', 'v3'),
+  parameters: at('v3/details'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Details');
     await expect(
@@ -810,7 +769,7 @@ export const DetailsOfAVersion: Story = {
 };
 
 export const DetailsOnAPhone: Story = {
-  parameters: at('details'),
+  parameters: at('draft/details'),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Details');
@@ -821,7 +780,7 @@ export const DetailsOnAPhone: Story = {
 /** Every page except Overview and Stages cannot show an older format. */
 export const OlderSchema: Story = {
   args: { source: 'v1' },
-  parameters: at('details', 'v1'),
+  parameters: at('v1/details'),
   play: async ({ canvasElement }) => {
     await expect(
       await title(canvasElement, 'This page cannot be shown'),

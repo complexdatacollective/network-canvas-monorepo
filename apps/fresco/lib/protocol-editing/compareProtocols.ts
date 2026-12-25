@@ -11,15 +11,10 @@ import {
 import { shapeChanges } from '~/lib/protocol/shapeChanges';
 
 import { describeCondition } from './describeCondition';
+import { stageName } from './stageName';
 import type { ProtocolChange } from './viewModels';
 
 const messages = defineMessages({
-  unnamedStage: {
-    id: 'fresco.compareProtocols.unnamedStage',
-    defaultMessage: 'Stage without a name',
-    description:
-      'Shown in the list of changes between two versions of a protocol for a stage that has no name.',
-  },
   skipLogic: {
     id: 'fresco.compareProtocols.skipLogic',
     defaultMessage: 'Skip logic',
@@ -272,9 +267,6 @@ const renamed = (before: string | undefined, after: string | undefined) =>
     ? {}
     : { before, after };
 
-const stageName = ({ label }: Stage, intl: IntlShape) =>
-  label === '' ? intl.formatMessage(messages.unnamedStage) : label;
-
 const describeSkipLogic = (
   { action, filter, destination }: SkipLogic,
   protocol: CurrentProtocol,
@@ -288,7 +280,7 @@ const describeSkipLogic = (
     {
       condition: describeCondition(filter, protocol, intl),
       destination: destination?.type ?? 'next',
-      stage: stage === undefined ? '' : stageName(stage, intl),
+      stage: stage === undefined ? '' : stageName(stage.label, intl),
     },
   );
 };
@@ -304,7 +296,7 @@ const pathChanges = ({ from, to, intl }: Comparison): ProtocolChange[] => {
     return previous === undefined
       ? intl.formatMessage(messages.atStart)
       : intl.formatMessage(messages.afterStage, {
-          stage: stageName(previous, intl),
+          stage: stageName(previous.label, intl),
         });
   };
   const earlier = byId<Stage>(from.stages);
@@ -314,7 +306,7 @@ const pathChanges = ({ from, to, intl }: Comparison): ProtocolChange[] => {
     const before = earlier[id];
     if (before === undefined) return [];
     const place = { page: 'stage', stageId: id } as const;
-    const label = stageName(stage, intl);
+    const label = stageName(stage.label, intl);
     const changes: ProtocolChange[] = [];
     if (!kept.has(id)) {
       changes.push(
@@ -411,7 +403,7 @@ const stageChanges = ({ from, to, intl }: Comparison): ProtocolChange[] =>
       id: `stage:${id}`,
       area: 'stage',
       kind,
-      label: stageName(stage, intl),
+      label: stageName(stage.label, intl),
       what: interfaceDisplayName(stage.type, intl) ?? stage.type,
       place:
         after === undefined ? null : ({ page: 'stage', stageId: id } as const),
@@ -440,7 +432,7 @@ const stageChanges = ({ from, to, intl }: Comparison): ProtocolChange[] =>
     return [
       change({
         ...entry,
-        ...renamed(stageName(before, intl), stageName(after, intl)),
+        ...renamed(stageName(before.label, intl), stageName(after.label, intl)),
         detail: [
           ...prompts.lines,
           ...fields.lines,

@@ -14,3 +14,11 @@ export const storyParameters = {
     },
   },
 };
+
+/** The address of a page of the protocol “study”, such as `draft/stages`. */
+export const at = (page: string) => ({
+  nextjs: {
+    appDirectory: true,
+    navigation: { pathname: `/dashboard/protocols/study/${page}` },
+  },
+});

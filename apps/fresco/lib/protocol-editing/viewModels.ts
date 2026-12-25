@@ -89,7 +89,6 @@ export type Issue = Readonly<{
   message: string;
   detail?: string;
   place: FrescoPlace | null;
-  dismissible: boolean;
 }>;
 
 export type Outcome<T> =

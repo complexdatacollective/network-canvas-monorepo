@@ -19,14 +19,11 @@ import { readDraftSummary } from '~/actions/draftSummary';
 import StatusBadge from '~/app/dashboard/protocols/_components/status/StatusBadge';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { parseSource, protocolPath } from '~/lib/protocol-editing/paths';
-import type {
-  DraftSummary,
-  VersionSummary,
-} from '~/lib/protocol-editing/viewModels';
 
 import { useProtocol } from './ProtocolContext';
 import type { Section } from './sections';
 import { sourceMessages, useSourceName } from './useSourceName';
+import { useVersionDetail } from './useVersionDetail';
 
 const messages = defineMessages({
   readOnly: {
@@ -48,20 +45,6 @@ const messages = defineMessages({
     description:
       'Shown below the draft of a protocol. version is the number of the published version that the draft is based on.',
   },
-  interviews: {
-    id: 'fresco.SourceSelector.interviews',
-    defaultMessage:
-      '{count, plural, =0 {No interviews} one {# interview} other {# interviews}}',
-    description:
-      'Shown below a published version of a protocol whose date of publication is not known: the number of interviews that use it.',
-  },
-  published: {
-    id: 'fresco.SourceSelector.published',
-    defaultMessage:
-      '{count, plural, =0 {{date}, no interviews} one {{date}, # interview} other {{date}, # interviews}}',
-    description:
-      'Shown below a published version of a protocol: the date on which it was published, and the number of interviews that use it.',
-  },
   all: {
     id: 'fresco.SourceSelector.all',
     defaultMessage: 'All versions and links',
@@ -82,26 +65,6 @@ const Choice = ({
     <span className="text-sm">{detail}</span>
   </span>
 );
-
-const useDetails = () => {
-  const intl = useAppIntl();
-  return {
-    ofDraft: ({ basedOnVersion, changedSincePublish }: DraftSummary) =>
-      basedOnVersion === null
-        ? intl.formatMessage(messages.unpublished)
-        : intl.formatMessage(messages.changes, {
-            count: changedSincePublish,
-            version: basedOnVersion,
-          }),
-    ofVersion: ({ publishedAt, interviews }: VersionSummary) =>
-      publishedAt === null
-        ? intl.formatMessage(messages.interviews, { count: interviews.total })
-        : intl.formatMessage(messages.published, {
-            count: interviews.total,
-            date: intl.formatDate(publishedAt, { dateStyle: 'long' }),
-          }),
-  };
-};
 
 /**
  * The draft of the page, and a way to read it again. The page has the draft as
@@ -139,7 +102,7 @@ export default function SourceSelector({
   const { lineageId, versions } = summary;
   const { draft, update } = useLatestDraft();
   const nameOf = useSourceName();
-  const details = useDetails();
+  const detailOf = useVersionDetail();
 
   return (
     <DropdownMenu
@@ -190,7 +153,14 @@ export default function SourceSelector({
               <Choice
                 name={nameOf('draft')}
                 badge={<StatusBadge status="draft" />}
-                detail={details.ofDraft(draft)}
+                detail={
+                  draft.basedOnVersion === null
+                    ? intl.formatMessage(messages.unpublished)
+                    : intl.formatMessage(messages.changes, {
+                        count: draft.changedSincePublish,
+                        version: draft.basedOnVersion,
+                      })
+                }
               />
             </DropdownMenuRadioItem>
           )}
@@ -204,7 +174,7 @@ export default function SourceSelector({
                   version: version.versionNumber,
                 })}
                 badge={version.isLive && <StatusBadge status="live" />}
-                detail={details.ofVersion(version)}
+                detail={detailOf(version)}
               />
             </DropdownMenuRadioItem>
           ))}

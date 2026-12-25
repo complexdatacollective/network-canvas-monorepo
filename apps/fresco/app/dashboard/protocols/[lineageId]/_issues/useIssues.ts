@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -100,9 +100,6 @@ const messages = defineMessages({
   },
 });
 
-const isLanguageProblem = (kind: string) =>
-  kind === 'missingTranslations' || kind === 'languageChooser';
-
 const none: readonly Issue[] = [];
 
 /**
@@ -110,10 +107,7 @@ const none: readonly Issue[] = [];
  * that opens from the menu explains the same issues at length. A published
  * version has none, because nobody can correct it.
  */
-export function useIssues(): Readonly<{
-  issues: readonly Issue[];
-  dismiss: (id: string) => void;
-}> {
+export function useIssues(): readonly Issue[] {
   const intl = useAppIntl();
   const { protocol, source } = useProtocol();
   const { preferences, resources } = useEditorHost();
@@ -136,7 +130,7 @@ export function useIssues(): Readonly<{
     apiKeyOrigins.getSnapshot,
   );
 
-  const issues = useMemo((): readonly Issue[] => {
+  return useMemo((): readonly Issue[] => {
     if (source !== 'draft' || protocol === null) return none;
     const found: Issue[] = [];
     const add = (
@@ -144,24 +138,10 @@ export function useIssues(): Readonly<{
       severity: Issue['severity'],
       message: string,
       place: EditorPlace | null,
-    ) =>
-      found.push({
-        id,
-        severity,
-        message,
-        place,
-        dismissible: isLanguageProblem(id),
-      });
+    ) => found.push({ id, severity, message, place });
 
     const textProblem = defaultLanguageTextProblemOf(protocol);
-    if (fallbackLanguageMissingOf(protocol)) {
-      add(
-        'defaultLanguage',
-        'blocks-publishing',
-        intl.formatMessage(messages.fallbackLanguage),
-        { page: 'languages' },
-      );
-    } else if (textProblem && isBuiltInWordingSummary(textProblem)) {
+    if (textProblem && isBuiltInWordingSummary(textProblem)) {
       add(
         'defaultLanguage',
         'blocks-publishing',
@@ -177,6 +157,13 @@ export function useIssues(): Readonly<{
         'blocks-publishing',
         intl.formatMessage(messages.finishText),
         { page: 'stage', stageId: textProblem.stageId },
+      );
+    } else if (fallbackLanguageMissingOf(protocol)) {
+      add(
+        'defaultLanguage',
+        'blocks-publishing',
+        intl.formatMessage(messages.fallbackLanguage),
+        { page: 'languages' },
       );
     }
 
@@ -257,17 +244,4 @@ export function useIssues(): Readonly<{
     }
     return found;
   }, [dismissedAt, intl, isChooserDismissed, origins, protocol, source]);
-
-  const dismiss = useCallback(
-    (id: string) => {
-      if (id === 'languageChooser') preferences.dismissLanguageChooserNote();
-      if (id === 'missingTranslations' && protocol !== null) {
-        preferences.dismissMissingTranslations(
-          localizationCoverageOf(protocol).warnings.length,
-        );
-      }
-    },
-    [preferences, protocol],
-  );
-  return { issues, dismiss };
 }

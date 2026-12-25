@@ -26,7 +26,7 @@ export type MapDecision = Readonly<{
   kind: 'decision';
   id: string;
   /** The stage whose skip logic this is. */
-  guards?: string;
+  guards: string;
   /** One for each outcome. The last one is taken when no other matches. */
   links: readonly MapLink[];
 }>;
@@ -41,7 +41,7 @@ export type MapGroup = Readonly<{
 
 export type MapItem = MapStage | MapDecision | MapGroup;
 
-const skipDecisionId = (stageId: string) => `skip:${stageId}`;
+export const skipDecisionId = (stageId: string) => `skip:${stageId}`;
 
 type Stages = CurrentProtocol['stages'];
 

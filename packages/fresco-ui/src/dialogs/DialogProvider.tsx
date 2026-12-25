@@ -97,7 +97,8 @@ type BaseDialog = {
 
 export type AcknowledgeDialog = BaseDialog & {
   type: 'acknowledge';
-  actions: {
+  /** The button says “OK” unless a label is given. */
+  actions?: {
     primary: {
       label: React.ReactNode;
       value: true;
@@ -775,11 +776,13 @@ const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
       return (
         <Button
           color="primary"
-          onClick={() => closeDialog(dialog.id, dialog.actions.primary.value)}
+          onClick={() => closeDialog(dialog.id, true)}
           autoFocus
           data-testid="dialog-primary"
         >
-          {dialog.actions.primary.label}
+          {dialog.actions?.primary.label ?? (
+            <AppMessage message={commonMessages.ok} />
+          )}
         </Button>
       );
     }

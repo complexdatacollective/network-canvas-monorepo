@@ -14,19 +14,15 @@ import {
   type MapItem,
   type MapLink,
   type MapStage,
+  skipDecisionId,
   stagesOf,
 } from '~/lib/protocol-editing/map/mapItems';
 import type { MapPlace } from '~/lib/protocol-editing/map/places';
+import { stageName } from '~/lib/protocol-editing/stageName';
 
 import type { MapText as MeasuredText } from './mapMetrics';
 
 const messages = defineMessages({
-  unnamed: {
-    id: 'fresco.StagesMap.unnamed',
-    defaultMessage: 'Stage without a name',
-    description:
-      'Shown on the map of the stages of a protocol for a stage that has no name.',
-  },
   skipLogic: {
     id: 'fresco.StagesMap.skipLogic',
     defaultMessage: 'Skip logic',
@@ -200,17 +196,10 @@ export const useMapText = (
   return useMemo(() => {
     const stages = stagesOf(items);
     const byId = new Map(items.map((item) => [item.id, item]));
-    const decisions = new Map(
-      items.flatMap((item) =>
-        item.kind === 'decision' && item.guards !== undefined
-          ? [[item.guards, item] as const]
-          : [],
-      ),
-    );
     const labels = new Map(stages.map(({ id, label }) => [id, label]));
 
     const nameOfStage = (stageId: string) =>
-      labels.get(stageId) || intl.formatMessage(messages.unnamed);
+      stageName(labels.get(stageId) ?? '', intl);
 
     const condition = (filter: Filter) =>
       describeCondition(filter, protocol, intl);
@@ -219,14 +208,12 @@ export const useMapText = (
     const destinationOf = ({ to }: MapLink) => {
       const item = byId.get(to);
       if (item === undefined) return null;
-      return nameOfStage(
-        item.kind === 'decision' ? (item.guards ?? item.id) : item.id,
-      );
+      return nameOfStage(item.kind === 'decision' ? item.guards : item.id);
     };
 
     const describePath = (decision: MapDecision, link: MapLink) => {
       const isDefault = link === decision.links.at(-1);
-      const next = nameOfStage(decision.guards ?? '');
+      const next = nameOfStage(decision.guards);
       if (isDefault) {
         return link.when === undefined
           ? intl.formatMessage(messages.otherwiseContinues, { stage: next })
@@ -322,7 +309,7 @@ export const useMapText = (
       labelOf: (item) => {
         if (item.kind === 'decision') {
           return intl.formatMessage(messages.skipLogicOf, {
-            stage: nameOfStage(item.guards ?? ''),
+            stage: nameOfStage(item.guards),
           });
         }
         if (item.kind === 'group') return item.label;
@@ -340,11 +327,10 @@ export const useMapText = (
         if (item.kind === 'decision') {
           return item.links.map((link) => describePath(item, link)).join(' ');
         }
-        const rule = decisions
-          .get(item.id)
-          ?.links.find(({ when }) => when !== undefined);
+        const links = byId.get(skipDecisionId(item.id))?.links ?? [];
+        const rule = links.find(({ when }) => when !== undefined);
         if (rule?.when === undefined) return null;
-        const isShown = rule === decisions.get(item.id)?.links.at(-1);
+        const isShown = rule === links.at(-1);
         return intl.formatMessage(
           isShown ? messages.shownWhen : messages.skippedWhen,
           { condition: condition(rule.when) },
