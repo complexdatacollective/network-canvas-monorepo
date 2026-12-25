@@ -5,6 +5,7 @@ import {
   migrateProtocol,
 } from '@codaco/protocol-validation';
 import schema8Protocol from '@codaco/protocols/e2e/release-smoke-schema8/protocol.json';
+import { ensureError } from '@codaco/shared-consts';
 
 import { readMessage } from '../../testing/i18n.ts';
 import { describeMigrationFailure } from '../describeMigrationFailure.ts';
@@ -48,6 +49,35 @@ describe('describeMigrationFailure', () => {
     expect(readMessage(title)).toBe('Two attributes share a name');
     expect(readMessage(message)).toContain('"Gender"');
     expect(readMessage(message)).toContain('"Person"');
+  });
+
+  it('names the attribute of a protocol that the migration itself refuses', () => {
+    const protocol = structuredClone(schema8Protocol);
+    const twice = {
+      ...protocol,
+      schemaVersion: 8 as const,
+      codebook: {
+        ...protocol.codebook,
+        ego: {
+          variables: {
+            v1: { name: 'Gender', type: 'text' },
+            v2: { name: 'Gender', type: 'text' },
+          },
+        },
+      },
+    };
+    let error = new Error('Not refused');
+    try {
+      migrateProtocol(twice, 9, {
+        dataFileColumns: {},
+        suppliedAssetIds: Object.keys(protocol.assetManifest ?? {}),
+      });
+    } catch (thrown) {
+      error = ensureError(thrown);
+    }
+    expect(readMessage(describeMigrationFailure(error, twice).message)).toMatch(
+      /^Two attributes on the interviewee are both named "Gender"/,
+    );
   });
 
   it('tells the researcher what to actually do', () => {

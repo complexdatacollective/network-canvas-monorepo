@@ -243,7 +243,12 @@ export const describeMigrationFailure = (
     describeRefusedContent(error) ?? describeResourceRefusal(error);
   if (refused !== undefined) return { ...refused, detail: error.message };
 
-  const duplicate = DUPLICATE_NAME.exec(error.message);
+  // The message of such an error is JSON, in which the quotes are escaped.
+  const reasons =
+    error instanceof MigrationResultInvalidError && error.issues.length > 0
+      ? error.issues.map(({ message }) => message).join('\n')
+      : error.message;
+  const duplicate = DUPLICATE_NAME.exec(reasons);
 
   if (duplicate?.[1]) {
     const name = duplicate[1];
