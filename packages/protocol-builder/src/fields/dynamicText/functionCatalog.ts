@@ -21,7 +21,11 @@ import {
 } from '@codaco/protocol-validation/messages';
 import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
-import type { FunctionParameterDraft } from './functionDraft.ts';
+import {
+  type FunctionParameterDraft,
+  type FunctionUseDraft,
+  parameterValuesOf,
+} from './functionDraft.ts';
 
 /**
  * What a function is read on, which decides where the Insert attribute menu
@@ -273,14 +277,7 @@ export const functionMenuLabel = (
  * A use of a function whose parameters are read, not edited: each is a value,
  * or the list of the values of a repeated parameter.
  */
-type FunctionUseWords = Readonly<{
-  function: FunctionKind;
-  parameters: Readonly<
-    Partial<
-      Record<string, FunctionParameterDraft | readonly FunctionParameterDraft[]>
-    >
-  >;
-}>;
+type FunctionUseWords = Pick<FunctionUseDraft, 'function' | 'parameters'>;
 
 /** What the values and node types that a function reads are called. */
 export type FunctionValueNames = Readonly<{
@@ -354,34 +351,17 @@ export const functionUseWords = (
   use: FunctionUseWords,
   names: FunctionValueNames,
 ): string[] =>
-  functionParameters(use.function).flatMap(({ key, repeated }) => {
-    const stored = readOwnProperty(use.parameters, key);
+  functionParameters(use.function).flatMap((parameter) => {
     const placeholder = functionParameterMessages(
       use.function,
-      key,
+      parameter.key,
     )?.placeholder;
-    const wordsOf = (value: FunctionParameterDraft | undefined): string => {
+    return parameterValuesOf(use, parameter).map((value) => {
       const text = parameterValueText(intl, value, names);
       if (text !== '') return text;
       return placeholder === undefined ? '' : intl.formatMessage(placeholder);
-    };
-    if (repeated === undefined) {
-      return [wordsOf(isValueList(stored) ? stored[0] : stored)];
-    }
-    const values = isValueList(stored)
-      ? stored
-      : stored === undefined
-        ? []
-        : [stored];
-    return Array.from(
-      { length: Math.max(values.length, repeated.min) },
-      (_, index) => wordsOf(values[index]),
-    );
+    });
   });
-
-const isValueList = (
-  value: FunctionParameterDraft | readonly FunctionParameterDraft[] | undefined,
-): value is readonly FunctionParameterDraft[] => Array.isArray(value);
 
 /** A stored use of a function, read leniently: undefined if it is not one. */
 const asFunctionUse = (value: unknown): FunctionUse | undefined => {
