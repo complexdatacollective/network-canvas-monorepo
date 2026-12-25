@@ -29,7 +29,7 @@
   font-size: var(--theme-root-size);
 }
 
-@page {
+@page protocol-summary {
   margin: var(--margin);
 }
 
@@ -44,6 +44,7 @@
      re-base type alone.) The app chrome is `print:hidden`, so this only
      affects the printed page. */
   .summary-view {
+    page: protocol-summary;
     --theme-root-size: 12px;
     overflow: visible;
     height: auto;
