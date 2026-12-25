@@ -9,7 +9,7 @@ import {
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   renderSections,
@@ -32,7 +32,7 @@ const englishForm = doc(
     'Only during this interview.',
   ),
   field('f2', 'employment', 'What is your employment status?'),
-  logic(
+  conditionalSection(
     { kind: 'conditions', rows: [{ condition: 'c1', when: 'met' }] },
     {
       type: 'logicBranch',

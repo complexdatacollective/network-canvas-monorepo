@@ -28,7 +28,7 @@ import {
   branch,
   doc,
   field,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   renderSections,
@@ -59,7 +59,7 @@ import { menuOffers, pressMenuItem } from './toolbarMenus';
  */
 
 const FIELD = field('f1', 'age', 'How old?', 'In years');
-const LOGIC = logic(
+const LOGIC = conditionalSection(
   { kind: 'conditions' },
   branch('if', paragraph(text('Shown'))),
 );
@@ -947,7 +947,10 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
       html: (main) =>
         blockHtml(
           main,
-          logic({ kind: 'pasted' }, branch('if', paragraph(text('Pasted')))),
+          conditionalSection(
+            { kind: 'pasted' },
+            branch('if', paragraph(text('Pasted'))),
+          ),
         ),
       count: (target) => countOf(target, 'conditionalSection'),
       find: (target) =>

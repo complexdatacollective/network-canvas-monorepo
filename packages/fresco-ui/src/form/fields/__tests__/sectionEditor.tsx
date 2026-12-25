@@ -79,7 +79,10 @@ export const branch = (
   content: content.length === 0 ? [paragraph()] : content,
 });
 
-export const logic = (meta: unknown, ...branches: JSONContent[]) => ({
+export const conditionalSection = (
+  meta: unknown,
+  ...branches: JSONContent[]
+) => ({
   type: 'conditionalSection',
   attrs: { meta },
   content: branches,
@@ -188,7 +191,7 @@ const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
   'editor' in element && element.editor instanceof Editor;
 
 /** The TipTap editor behind an editor's text box. */
-const editorOf = (element: HTMLElement): Editor => {
+export const editorOf = (element: HTMLElement): Editor => {
   if (!hasEditor(element) || element.editor === undefined) {
     throw new Error('not a rich text editor');
   }

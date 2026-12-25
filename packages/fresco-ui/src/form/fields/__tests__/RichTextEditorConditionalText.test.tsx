@@ -17,7 +17,7 @@ import {
   branch,
   doc,
   field as fieldBlock,
-  logic as conditionalSection,
+  conditionalSection,
   paragraph,
   press,
   renderSections,
@@ -27,7 +27,7 @@ import {
 import { chooseInsertItem } from './toolbarMenus';
 import {
   LIVING,
-  logic,
+  conditionalText,
   META,
   renderHost,
   SETTINGS,
@@ -100,7 +100,7 @@ describe('conditional text in a line of text (versions in settings mode)', () =>
     renderHost(
       doc(
         paragraph(
-          logic([
+          conditionalText([
             { key: 'a', content: [text('Yes')] },
             { key: 'b', content: [] },
             { key: 'c', content: [text(long)] },
@@ -121,7 +121,7 @@ describe('conditional text in a line of text (versions in settings mode)', () =>
     renderHost(
       doc(
         paragraph(
-          logic([
+          conditionalText([
             { key: 'a', content: [] },
             { key: 'b', content: [] },
           ]),
@@ -230,7 +230,7 @@ describe('the values and versions a conditional text pill shows', () => {
   );
 
   it('draws its values with the values the field is given now, as the values in the line are', async () => {
-    const line = doc(paragraph(value('name'), text(' '), logic()));
+    const line = doc(paragraph(value('name'), text(' '), conditionalText()));
     // The first values cannot name the attribute yet (it is drawn as its id).
     const { rerender } = render(field({}, line));
     const textbox = await screen.findByRole('textbox', { name: 'Question' });
@@ -260,7 +260,7 @@ describe('the values and versions a conditional text pill shows', () => {
     renderHost(
       doc(
         paragraph(
-          logic([
+          conditionalText([
             { key: 'a', content: [text('happy '), value('name')] },
             { key: 'b', content: [text('well')] },
             { key: 'c', content: [text('happy '), value('name')] },
@@ -288,7 +288,7 @@ describe('the values and versions a conditional text pill shows', () => {
     renderHost(
       doc(
         paragraph(
-          logic([
+          conditionalText([
             {
               key: 'a',
               content: [
@@ -463,7 +463,7 @@ describe('the Show fields of conditional text', () => {
 
   it('show the consumer’s placeholder while a version is empty', async () => {
     const view = renderHost(
-      doc(paragraph(logic([{ key: 'empty', content: [] }]))),
+      doc(paragraph(conditionalText([{ key: 'empty', content: [] }]))),
     );
     await view.user.click(
       await screen.findByRole('button', { name: 'Conditional text' }),
@@ -498,7 +498,7 @@ describe('a version holding a mark that its field does not offer', () => {
   // that cannot read a mark starts empty, and the next edit saves the blank.
   const linked = doc(
     paragraph(
-      logic([
+      conditionalText([
         {
           key: 'other',
           content: [
@@ -905,7 +905,7 @@ describe('insertVersions', () => {
         content: [
           {
             type: 'fieldLabel',
-            content: [logic(), text(' living or deceased?')],
+            content: [conditionalText(), text(' living or deceased?')],
           },
           { type: 'fieldHint' },
         ],

@@ -12,11 +12,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import RichTextEditorField from '../RichTextEditor';
 import { doc, paragraph, text } from './sectionEditor';
-import { logic, renderHost, SETTINGS } from './versionsHost';
+import { conditionalText, renderHost, SETTINGS } from './versionsHost';
 
 const PAGE = doc(
   paragraph(text('Before')),
-  paragraph(text('A '), logic(), text(' line')),
+  paragraph(text('A '), conditionalText(), text(' line')),
   paragraph(text('After')),
 );
 
@@ -163,10 +163,12 @@ describe('the settings of a set of versions', () => {
 
 describe('a set of versions inside a version of another', () => {
   it('opens its settings under the text of that version, and tells which set it is inside', async () => {
-    const inner = logic([{ key: 'inner', content: [text('Inner')] }]);
+    const inner = conditionalText([{ key: 'inner', content: [text('Inner')] }]);
     const view = renderHost(
       doc(
-        paragraph(logic([{ key: 'other', content: [text('Outer '), inner] }])),
+        paragraph(
+          conditionalText([{ key: 'other', content: [text('Outer '), inner] }]),
+        ),
       ),
     );
     await view.user.click(
@@ -206,7 +208,7 @@ describe('the tooltip of a set of versions', () => {
     const view = renderHost(
       doc(
         paragraph(
-          logic([
+          conditionalText([
             { key: 'participant', content: [text('Are you')] },
             { key: 'named', content: [text('Is Sam')] },
             { key: 'other', content: [] },
@@ -234,7 +236,7 @@ describe('the tooltip of a set of versions', () => {
     const view = renderHost(
       doc(
         paragraph(
-          logic([
+          conditionalText([
             { key: 'plain', content: [text('friend')] },
             {
               key: 'bold',
@@ -288,7 +290,7 @@ describe('a document that the host replaces', () => {
     const { rerender } = render(field(doc(paragraph(text('Hello')))));
     await screen.findByRole('textbox', { name: 'Question' });
 
-    rerender(field(doc(paragraph(text('Hello '), logic()))));
+    rerender(field(doc(paragraph(text('Hello '), conditionalText()))));
     expect(
       await screen.findByRole('button', { name: /^Conditional text: / }),
     ).toBeInTheDocument();

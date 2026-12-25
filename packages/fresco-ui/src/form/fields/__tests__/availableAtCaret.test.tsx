@@ -14,7 +14,7 @@ import {
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   press,
@@ -31,7 +31,7 @@ import { menuOffers } from './toolbarMenus';
  */
 
 const FIELD = field('f1', 'age', 'How old?', 'In years');
-const LOGIC = logic(
+const LOGIC = conditionalSection(
   { kind: 'conditions' },
   branch('if', paragraph(text('Shown'))),
 );
@@ -647,7 +647,7 @@ describe('what can be put in or changed at the caret', () => {
 
   it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a conditional section', async () => {
     const listInBranch = doc(
-      logic(
+      conditionalSection(
         { kind: 'conditions' },
         branch('if', {
           type: 'bulletList',
@@ -673,7 +673,7 @@ describe('what can be put in or changed at the caret', () => {
     };
     expect(json(editor)).toEqual(
       doc(
-        logic({ kind: 'conditions' }, branch('if', heading)),
+        conditionalSection({ kind: 'conditions' }, branch('if', heading)),
         paragraph(text('End')),
       ),
     );

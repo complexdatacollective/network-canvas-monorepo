@@ -8,7 +8,6 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
@@ -33,6 +32,7 @@ import {
 } from './richTextEditorField';
 import {
   doc as sectionsDoc,
+  editorOf,
   json,
   paragraph as sectionsParagraph,
   renderSections,
@@ -742,8 +742,7 @@ const nextFrames = () =>
  * line again.
  */
 const putCaretAtStart = (field: HTMLElement, block: HTMLElement) => {
-  const { editor } = field as TiptapEditorHTMLElement;
-  if (editor === undefined) throw new Error('The field has no editor.');
+  const editor = editorOf(field);
   act(() => {
     editor.commands.setTextSelection(editor.view.posAtDOM(block, 0));
   });

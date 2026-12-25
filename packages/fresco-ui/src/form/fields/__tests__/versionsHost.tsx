@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Editor, type TiptapEditorHTMLElement } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/react';
 import { createRef, useState, useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
@@ -15,22 +14,12 @@ import RichTextEditorField, {
   type RichTextVersionsSettings,
   RichTextVersionField,
 } from '../RichTextEditor';
-import { doc, paragraph, text, value } from './sectionEditor';
-
-const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
-  'editor' in element && element.editor instanceof Editor;
-
-const editorOf = (element: HTMLElement): Editor => {
-  if (!hasEditor(element) || element.editor === undefined) {
-    throw new Error('not a rich text editor');
-  }
-  return element.editor;
-};
+import { doc, editorOf, paragraph, text, value } from './sectionEditor';
 
 export const META = { logic: 'condition', condition: 'c1' };
 
 /** Conditional text as the value holds it: "Are you / Is {name} / Is this person". */
-export const logic = (
+export const conditionalText = (
   versions: readonly Readonly<{
     key: string;
     content: JSONContent[];
@@ -52,7 +41,9 @@ export const logic = (
   },
 });
 
-export const LIVING = doc(paragraph(logic(), text(' living or deceased?')));
+export const LIVING = doc(
+  paragraph(conditionalText(), text(' living or deceased?')),
+);
 
 /** The `versions` element the field reports, wherever it is in the line. */
 export const versionsIn = (reported: JSONContent | undefined) =>

@@ -10,7 +10,7 @@ import {
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   press,
   renderSections,
@@ -121,7 +121,7 @@ describe('moving a section from the keyboard', () => {
     const view = renderSections({
       value: doc(
         field('f1', 'age', 'How old?'),
-        logic(
+        conditionalSection(
           IF,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise'),
@@ -136,7 +136,7 @@ describe('moving a section from the keyboard', () => {
     down(editor);
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
           branch(
             'if',
@@ -155,7 +155,7 @@ describe('moving a section from the keyboard', () => {
     // takes the place of the line.
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise', field('f1', 'age', 'How old?')),
@@ -168,7 +168,7 @@ describe('moving a section from the keyboard', () => {
     // Out of the last branch, which is left an empty line.
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise', paragraph()),
@@ -183,7 +183,7 @@ describe('moving a section from the keyboard', () => {
     up(editor);
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise', field('f1', 'age', 'How old?')),
@@ -197,7 +197,7 @@ describe('moving a section from the keyboard', () => {
     const view = renderSections({
       value: doc(
         paragraph(text('One')),
-        logic(IF, branch('if', field('f1', 'age', 'How old?'))),
+        conditionalSection(IF, branch('if', field('f1', 'age', 'How old?'))),
       ),
     });
     const editor = await view.editor();
@@ -211,7 +211,7 @@ describe('moving a section from the keyboard', () => {
 
     expect(json(editor)).toEqual(
       doc(
-        logic(IF, branch('if', field('f1', 'age', 'How old?'))),
+        conditionalSection(IF, branch('if', field('f1', 'age', 'How old?'))),
         paragraph(text('One')),
       ),
     );
@@ -513,7 +513,7 @@ describe('dragging a block by its handle', () => {
       value: doc(
         paragraph(text('One')),
         field('f1', 'age', 'How old?'),
-        logic(IF, branch('if', paragraph(text('Inside')))),
+        conditionalSection(IF, branch('if', paragraph(text('Inside')))),
         paragraph(text('Two')),
       ),
     });
@@ -533,7 +533,7 @@ describe('dragging a block by its handle', () => {
     expect(json(editor)).toEqual(
       doc(
         paragraph(text('One')),
-        logic(
+        conditionalSection(
           IF,
           branch(
             'if',
@@ -564,7 +564,7 @@ describe('dragging a block by its handle', () => {
     async ({ offset }) => {
       const before = doc(
         paragraph(text('One')),
-        logic(IF, branch('if')),
+        conditionalSection(IF, branch('if')),
         field('f1', 'age', 'How old?'),
       );
       const view = renderSections({ value: before });
@@ -583,7 +583,7 @@ describe('dragging a block by its handle', () => {
       expect(json(editor)).toEqual(
         doc(
           paragraph(text('One')),
-          logic(IF, branch('if', field('f1', 'age', 'How old?'))),
+          conditionalSection(IF, branch('if', field('f1', 'age', 'How old?'))),
         ),
       );
       expect(selectedFieldId(editor)).toBe('f1');
@@ -619,7 +619,10 @@ describe('Backspace on an empty first line', () => {
   it('removes the line above a field in a branch, and selects the field', async () => {
     const view = renderSections({
       value: doc(
-        logic(IF, branch('if', paragraph(), field('f1', 'age', 'How old?'))),
+        conditionalSection(
+          IF,
+          branch('if', paragraph(), field('f1', 'age', 'How old?')),
+        ),
       ),
     });
     const editor = await view.editor();
@@ -628,13 +631,16 @@ describe('Backspace on an empty first line', () => {
     press(editor, 'Backspace');
 
     expect(json(editor)).toEqual(
-      doc(logic(IF, branch('if', field('f1', 'age', 'How old?')))),
+      doc(conditionalSection(IF, branch('if', field('f1', 'age', 'How old?')))),
     );
     expect(selectedFieldId(editor)).toBe('f1');
   });
 
   it('leaves the line of a branch that shows nothing', async () => {
-    const value = doc(paragraph(text('One')), logic(IF, branch('if')));
+    const value = doc(
+      paragraph(text('One')),
+      conditionalSection(IF, branch('if')),
+    );
     const view = renderSections({ value });
     const editor = await view.editor();
     caretInEmptyLine(editor);

@@ -12,7 +12,7 @@ import {
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   renderSections,
   text,
@@ -54,7 +54,7 @@ describe('a conditional section', () => {
     expect(json(editor)).toEqual(
       doc(
         paragraph(text('Intro')),
-        logic(
+        conditionalSection(
           IF_ELSE,
           {
             type: 'logicBranch',
@@ -135,7 +135,7 @@ describe('a conditional section', () => {
   it('draws its branches with the consumer’s labels, and says what an empty branch shows', async () => {
     const view = renderSections({
       value: doc(
-        logic(
+        conditionalSection(
           IF_ELSE,
           branch('if', paragraph(text('Your work'))),
           branch('otherwise'),
@@ -165,7 +165,7 @@ describe('a conditional section', () => {
 
   it('holds any blocks in its branches, fields and other conditional sections included', async () => {
     const nested = doc(
-      logic(
+      conditionalSection(
         IF_ELSE,
         branch(
           'if',
@@ -175,7 +175,7 @@ describe('a conditional section', () => {
             content: [text('Your work')],
           },
           field('f1', 'employer', 'Who is your employer?'),
-          logic(
+          conditionalSection(
             { kind: 'answers' },
             branch('missing'),
             branch('other', field('f2', 'hours', 'How many hours?')),
@@ -193,7 +193,7 @@ describe('a conditional section', () => {
   it('changes its branches in one undoable edit, keeping the content of those it keeps', async () => {
     const view = renderSections({
       value: doc(
-        logic(
+        conditionalSection(
           IF_ELSE,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise', paragraph(text('Shown otherwise'))),
@@ -210,7 +210,7 @@ describe('a conditional section', () => {
     });
     expect(json(editor)).toEqual(
       doc(
-        logic({ kind: 'answers' }, branch('missing'), {
+        conditionalSection({ kind: 'answers' }, branch('missing'), {
           type: 'logicBranch',
           attrs: { key: 'if', meta: { renamed: true } },
           content: [paragraph(text('Shown if'))],
@@ -223,7 +223,7 @@ describe('a conditional section', () => {
     });
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF_ELSE,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise', paragraph(text('Shown otherwise'))),
@@ -235,7 +235,7 @@ describe('a conditional section', () => {
   it('gives a branch the content of the branch that it is changed from, once', async () => {
     const view = renderSections({
       value: doc(
-        logic(
+        conditionalSection(
           IF_ELSE,
           branch('if', field('f1', 'employer'), paragraph(text('Shown if'))),
           branch('otherwise', paragraph(text('Shown otherwise'))),
@@ -256,7 +256,7 @@ describe('a conditional section', () => {
     });
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           { kind: 'number' },
           branch('one', field('f1', 'employer'), paragraph(text('Shown if'))),
           branch('few'),
@@ -270,7 +270,7 @@ describe('a conditional section', () => {
   it('keeps the caret in the content that it is in as its branches change, and selects the block when that goes', async () => {
     const view = renderSections({
       value: doc(
-        logic(
+        conditionalSection(
           IF_ELSE,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise', paragraph(text('Shown otherwise'))),
@@ -330,7 +330,7 @@ describe('the branches of a conditional section that show something', () => {
   it('are read from the document as it is now', async () => {
     const view = renderSections({
       value: doc(
-        logic(
+        conditionalSection(
           IF_ELSE,
           branch('if', paragraph(text('Shown if'))),
           branch('otherwise'),
@@ -358,19 +358,22 @@ describe('the branches of a conditional section that show something', () => {
 
 describe('the fields that a conditional section sees', () => {
   it('are told apart by whether they are inside the block, in another version of a block around it, or elsewhere', async () => {
-    const inner = logic(
+    const inner = conditionalSection(
       { kind: 'inner' },
       branch('if', field('in1', 'a')),
       branch(
         'otherwise',
         paragraph(),
-        logic({ kind: 'deepest' }, branch('if', field('in2', 'b'))),
+        conditionalSection(
+          { kind: 'deepest' },
+          branch('if', field('in2', 'b')),
+        ),
       ),
     );
     renderSections({
       value: doc(
         field('before', 'c'),
-        logic(
+        conditionalSection(
           { kind: 'outer' },
           branch('if', paragraph(text('Shown')), inner),
           branch('otherwise', field('other', 'd')),
@@ -410,12 +413,12 @@ describe('the fields that a conditional section sees', () => {
 describe('the settings of a conditional section', () => {
   const NESTED = doc(
     paragraph(text('Before')),
-    logic(
+    conditionalSection(
       { kind: 'outer' },
       branch(
         'if',
         paragraph(text('In outer')),
-        logic(
+        conditionalSection(
           { kind: 'inner' },
           branch('a', field('f1', 'employer', 'Employer?')),
           branch('b', paragraph(text('In inner'))),
