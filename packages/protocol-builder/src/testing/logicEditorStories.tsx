@@ -202,11 +202,11 @@ const refused: string[] = [];
 export const failsOnChangesInEffects = {
   beforeEach: () => {
     refused.length = 0;
+    const { error: report } = console;
     const reported = spyOn(console, 'error');
-    const report = reported.getMockImplementation();
     reported.mockImplementation((...args: unknown[]) => {
       if (String(args[0]).includes('flushSync')) refused.push(String(args[0]));
-      report?.(...args);
+      report(...args);
     });
     return () => reported.mockRestore();
   },
