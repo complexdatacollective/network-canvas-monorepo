@@ -34,6 +34,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => router,
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
+vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
 
 const issue = (columns: Partial<Issue>): Issue => ({
   id: 'one',

@@ -23,6 +23,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => router,
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
+vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
 
 const earlier = fixtureProtocol();
 const [first, second, third, ...others] = earlier.stages;
