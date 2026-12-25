@@ -292,7 +292,7 @@ To disable the warning:
 
 ## Monitoring progress
 
-Once you have sent out URLs to participants and they begin to complete interviews, you can monitor the progress of those interviews using the interviews page in the dashboard and the main dashboard activity feed.
+Once you have sent out URLs to participants and they begin to complete interviews, you can monitor the progress of those interviews using the interviews page in the dashboard and the activity feed.
 
 The **interviews page** provides an overview of all interviews in the study. Each row corresponds to one interview, with columns for the **Participant Identifier**, **Protocol Name**, **Version** of the protocol, **Started** date, **Updated** date, **Progress**, **Network** (the number of nodes and edges captured so far), and **Export Status**. From this page you can also export data from the interviews.
 
@@ -316,31 +316,33 @@ For larger studies, the interviews table can be searched, sorted, and filtered s
 
 Because filtering and counting run across the entire dataset, the selection and export tools also operate on whatever filters are currently active. When you have a row selected, a **Select all _N_** option appears that selects every interview matching the current filters (not just the current page). Likewise, the **Export Interview Data** options described in [Exporting data](#exporting-data) — export all interviews, all completed interviews, or all unexported interviews — apply to the interviews matching the currently active filters.
 
-### The dashboard activity feed
+### The activity feed {#the-dashboard-activity-feed}
 
-The **dashboard activity feed** provides an audit trail of activity within Fresco. It is a single table with columns for the **Time**, **Type**, and **Details** of each event, paginated so that you can page back through the history of your study.
+The **activity feed** provides an audit trail of activity within Fresco. The first page of the dashboard shows the five latest events under **Recent activity**. To see every event, click **View all activity** below them.
+
+This opens the **Recent activity** page, which contains a single table with columns for the **Time**, **Type**, and **Details** of each event, paginated so that you can page back through the history of your study.
 
 Most entries name the researcher who performed the action — for example, _User alice installed protocol "X"_ — with the username embedded in the message text. (Participant-driven events, such as an interview being started or completed, name the participant instead.) The feed is a single, global log shown to every administrator; it is not partitioned per user, so it always shows the activity of everyone who has access to the instance.
 
 The feed covers a broad range of event types — far more than interview progress alone. In addition to installed protocols, added and removed participants, started and completed interviews, and data exports, it records authentication and account activity (such as logins, two-factor changes, passkey registration, API token management, and user-account creation or deletion), changes to settings, and synthetic data generation and deletion.
 
-You can search and filter the feed:
+You can search and filter the table on the **Recent activity** page:
 
 - The **Filter by activity details...** box searches the details text of each entry.
-- The **Type** filter lets you narrow the feed to one or more event types.
+- The **Filter Type...** button lets you narrow the feed to one or more event types.
 - A **Clear Filters** control resets the search and type filter.
 
-![The dashboard activity feed.](/assets/img/fresco-images/activity-feed.png)
+![The table on the Recent activity page.](/assets/img/fresco-images/activity-feed.png)
 
 #### Exporting the activity feed
 
 You can download the complete activity log as a CSV file for your records:
 
-1. On the dashboard, locate the activity feed.
+1. Go to **Recent activity** on the first page of the dashboard, or open the **Recent activity** page.
 2. Click the **Export CSV** button.
 3. Your browser will download a file named `activity-feed.csv`, with columns for `timestamp`, `type`, and `details`.
 
-The export always contains the entire log, regardless of any search or filter currently applied to the on-screen feed.
+The export always contains the entire log, regardless of any search or filter currently applied to the table.
 
 ### Generate a CSV of incomplete URLs
 

@@ -57,6 +57,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { get, omit, size } from 'es-toolkit/compat';
 
 import { buildSearch } from '@codaco/protocol-builder-core/derived/indexes';
+import { clearEncryptedAttributes } from '@codaco/protocol-builder-core/stages/encryptedAttributes';
 import {
   createEntityTypeId,
   createVariableId,
@@ -519,11 +520,7 @@ const codebookSlice = createSlice({
       .addCase(deleteStage, (state, action) => {
         if (!action.payload.clearEncryptedVariables) return;
 
-        for (const nodeType of Object.values(state.node ?? {})) {
-          for (const variable of Object.values(nodeType.variables ?? {})) {
-            delete variable.encrypted;
-          }
-        }
+        Object.values(state.node ?? {}).forEach(clearEncryptedAttributes);
       })
       .addCase(setEdgeTypeDirection, (state, action) => {
         setEdgeTypeDirectionInCodebook(state, action.payload);

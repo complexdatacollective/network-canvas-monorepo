@@ -1,4 +1,5 @@
 import { Redacted } from 'effect';
+import { produce } from 'immer';
 
 import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import {
@@ -24,7 +25,9 @@ import {
   type ProtocolSectionId,
 } from '../sections/taxonomy.ts';
 import { sectionShapeIssues } from '../sections/validation.ts';
+import { clearEncryptedAttributes } from '../stages/encryptedAttributes.ts';
 import { documentsAfter } from './documentsAfter.ts';
+import { nodeTypeWrites } from './nodeTypeWrites.ts';
 import type {
   Blocked,
   InvalidSection,
@@ -156,7 +159,8 @@ export function planCreate(
 }
 
 /**
- * Removes a stage and its place in the stage order.
+ * Removes a stage and its place in the stage order. With an Anonymisation
+ * stage goes the encryption of the attributes that its editor chose.
  *
  * A stage that other stages name is refused, not swept: a skip destination,
  * or the pedigree that a stage describes, is a decision about that other
@@ -167,9 +171,8 @@ export function planDeleteStage(
   stageId: string,
 ): PlannedWrites | NotFound | Referenced | Blocked {
   const target = sectionId({ kind: 'stage', stageId });
-  if (documents[target] === undefined) {
-    return { status: 'notFound', sectionId: target };
-  }
+  const stage = documents[target];
+  if (stage === undefined) return { status: 'notFound', sectionId: target };
   const order = documents[STAGE_ORDER_SECTION];
   if (order === undefined) {
     return { status: 'notFound', sectionId: STAGE_ORDER_SECTION };
@@ -180,6 +183,9 @@ export function planDeleteStage(
   return unlessBlocked(access, [
     [target, undefined],
     [STAGE_ORDER_SECTION, { ...order, stages }],
+    ...(stageTypeOf(stage) === 'Anonymisation'
+      ? nodeTypeWrites(documents, produce(clearEncryptedAttributes))
+      : []),
   ]);
 }
 
