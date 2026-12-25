@@ -17,7 +17,6 @@ import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { getEntityTypeReferenceDescriptor } from '../entity-type-reference.ts';
 import {
   createFunctionId,
-  attributesFindMayRead,
   findAttributeCandidates,
   FUNCTION_KINDS,
   FUNCTION_DEFINITIONS,
@@ -170,26 +169,28 @@ describe('a use of a function', () => {
     ]);
   });
 
-  it('looks for text, a regular expression or a value, up to 100 characters', () => {
+  it('looks for text or a regular expression, up to 100 characters', () => {
     expect(findAttribute({ text: 'a'.repeat(100) }).success).toBe(true);
     expect(findAttribute({ pattern: '^n' }).success).toBe(true);
     expect(findAttribute({ pattern: 'a'.repeat(100) }).success).toBe(true);
-    expect(findAttribute({ value: NAME }).success).toBe(true);
   });
 
   it('refuses a search of a kind that it does not take, or with two kinds', () => {
     for (const search of [
       'name',
       { number: 1 },
-      { text: 'a', value: NAME },
+      { value: NAME },
       { text: 'a', pattern: 'a' },
     ]) {
       expect(parseIssues(findAttribute(search))).toEqual([
         { path: 'search', code: 'invalid_union' },
       ]);
     }
+    expect(parseIssues(findAttribute({ text: 'a', value: NAME }))).toEqual([
+      { path: 'search', code: 'unrecognized_keys', keys: ['value'] },
+    ]);
     expect(findAttribute({ number: 1 }).error?.issues[0]?.message).toBe(
-      'The "Find attribute" function can only take text, a regular expression or the name of a value as "Text to look for".',
+      'The "Find attribute" function can only take text or a regular expression as "Text to look for".',
     );
     expect(
       FunctionUseSchema.safeParse({ function: 'findAttribute', about: 'node' })
@@ -458,21 +459,6 @@ describe('a use of a function', () => {
     expect(functionInputs(USES.initials)).toEqual([
       { ...from, name: OTHER_FUNCTION },
     ]);
-    expect(
-      functionInputs({
-        function: 'findAttribute',
-        about: 'node',
-        search: { value: NAME },
-      }),
-    ).toEqual([
-      {
-        key: 'search',
-        path: ['search'],
-        name: NAME,
-        effect: 'control',
-        values: 'text',
-      },
-    ]);
     // A list says which of its values each name is.
     expect(functionInputs(USES.multiply)).toEqual([
       {
@@ -738,22 +724,6 @@ describe('the attributes that Find attribute looks at', () => {
     expect(
       findAttributeCandidates({ pattern: 'name' }, { ...variables }),
     ).toEqual(first);
-  });
-
-  it('may read every text attribute, and no other, for a search taken from an answer', () => {
-    const search = {
-      value: attributeName('ego', AGE),
-    };
-    const other = testVariableId('other');
-    const more = { ...variables, [other]: { name: 'Zzz', type: 'text' } };
-    expect(attributesFindMayRead(search, more)).toEqual([
-      FIRST_NAME,
-      NICKNAME,
-      NAME_ATTRIBUTE,
-      NAMED,
-      other,
-    ]);
-    expect(attributesFindMayRead({ text: 'nick' }, more)).toEqual([NICKNAME]);
   });
 });
 

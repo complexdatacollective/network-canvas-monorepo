@@ -128,7 +128,7 @@ export type FunctionParameterDefinition = Readonly<{
    * group of the Attribute menu lists the function, and an encrypted
    * attribute may be its source. `control`: decides what the function reads
    * or how much it keeps (Find attribute's search, First letters' count,
-   * Number of nodes' node type). It never reads an encrypted attribute.
+   * Number of nodes' node type).
    */
   effect: 'subject' | 'control';
   /**
@@ -215,7 +215,6 @@ export const FUNCTION_DEFINITIONS = {
         key: 'search',
         label: 'Text to look for',
         literals: ['text', 'pattern'],
-        values: 'text',
         effect: 'control',
         limits: { maxLength: 100 },
         initial: { text: '' },
@@ -792,7 +791,7 @@ type NamedVariable = Readonly<{ type: string; name: string }>;
 
 /**
  * What Find attribute looks for among attribute names: text, or a regular
- * expression's source. A search taken from a value is looked for as text.
+ * expression's source.
  */
 export type FindAttributeSearch =
   | Readonly<{ text: string }>
@@ -864,22 +863,6 @@ export const findAttributeCandidates = (
   cached.set(key, candidates);
   return candidates;
 };
-
-/**
- * The attributes among `variables` whose answers Find attribute may read, as a
- * use of it stores its `search`: for text or a regular expression, the ones
- * that it finds (`findAttributeCandidates`). For a search that is taken from an
- * answer, every text attribute, because the answer decides which one it finds.
- */
-export const attributesFindMayRead = (
-  search: Extract<FunctionUse, { function: 'findAttribute' }>['search'],
-  variables: Readonly<Record<string, NamedVariable>>,
-): readonly string[] =>
-  'value' in search
-    ? Object.entries(variables).flatMap(([id, { type }]) =>
-        type === 'text' ? [id] : [],
-      )
-    : findAttributeCandidates(search, variables);
 
 /** How `search` finds an attribute's name: whole, in part, or not at all. */
 const matcherOf = (

@@ -237,7 +237,7 @@ export const FindAttribute: Story = {
       ),
     );
 
-    // The list of values starts where the label above it starts.
+    // The list of ways to type it starts where the label above it starts.
     const values = popover.getByRole('combobox', { name: /^Text to look for/ });
     await expect(values.getBoundingClientRect().left).toBeCloseTo(
       popover
@@ -248,9 +248,7 @@ export const FindAttribute: Story = {
     // Choosing from it leaves the popover open.
     await userEvent.click(values);
     await userEvent.click(
-      within(
-        await body.findByRole('listbox', { name: 'Text to look for' }),
-      ).getByRole('option', { name: /^Regular expression/ }),
+      await body.findByRole('option', { name: /^Regular expression/ }),
     );
     await waitFor(() =>
       expect(canvas.getByTestId('functions')).toHaveTextContent(

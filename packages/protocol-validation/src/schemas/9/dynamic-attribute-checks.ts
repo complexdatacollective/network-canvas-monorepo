@@ -36,9 +36,7 @@ type Path = readonly (string | number)[];
  * - `optionUnknown`, an option that is not one of its own;
  * - `conditionUnknown`, a condition that its owner does not have;
  * - `ruleInvalid`, a problem with a rule of a condition that it uses;
- * - `functionInvalid`, a problem with a function that it uses;
- * - `encryptedControl`, a parameter of such a function that decides what the
- *   function reads, and that reads an encrypted answer.
+ * - `functionInvalid`, a problem with a function that it uses.
  */
 export type DynamicAttributeProblemCode =
   | 'valueMissing'
@@ -50,8 +48,7 @@ export type DynamicAttributeProblemCode =
   | 'optionUnknown'
   | 'conditionUnknown'
   | 'ruleInvalid'
-  | 'functionInvalid'
-  | 'encryptedControl';
+  | 'functionInvalid';
 
 /**
  * A problem with a dynamic attribute. `path` is from its owner:

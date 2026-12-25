@@ -496,28 +496,6 @@ export default function EncryptedAttributesSection() {
             typeName: ownerTypeName(codebook, owner),
           });
     }
-    if (blockers.stageFunctions.length > 0) {
-      return createMessageError(
-        anonymisationMessages.attributeDecidesStageFunction,
-        {
-          attributeName,
-          stageNames: quotedNameListValue(
-            blockers.stageFunctions.map((stage) => stage.label),
-          ),
-        },
-      );
-    }
-    const [functionOwner] = blockers.ownerFunctions;
-    if (functionOwner !== undefined) {
-      return createMessageError(
-        anonymisationMessages.attributeDecidesOwnerFunction,
-        {
-          attributeName,
-          entity: functionOwner.entity,
-          typeName: ownerTypeName(codebook, functionOwner),
-        },
-      );
-    }
     if (blockers.dynamicAttributes.length > 0) {
       return createMessageError(
         anonymisationMessages.attributeReadByDynamicAttribute,

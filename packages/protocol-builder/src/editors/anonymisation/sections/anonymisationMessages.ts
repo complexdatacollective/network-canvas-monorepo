@@ -183,22 +183,6 @@ export const anonymisationMessages = defineMessages({
       'Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares in a dynamic attribute of an edge type, of the participant or of the interview, and the tick is refused. A dynamic attribute is an attribute whose value is calculated from other values. entity is edge, ego (the participant) or interview; ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the edge type.',
   },
 
-  attributeDecidesStageFunction: {
-    id: 'protocolBuilder.anonymisation.attributeDecidesStageFunction',
-    defaultMessage:
-      '"{attributeName}" cannot be encrypted while a function in {stageNames} uses its answers to decide which attribute to read. An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.',
-    description:
-      'Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a function uses to decide what it reads, and the tick is refused. A function is a calculation that Network Canvas provides, such as Find attribute. attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain such a function, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview.',
-  },
-
-  attributeDecidesOwnerFunction: {
-    id: 'protocolBuilder.anonymisation.attributeDecidesOwnerFunction',
-    defaultMessage:
-      '{entity, select, node {"{attributeName}" cannot be encrypted while a function in the label or dynamic attributes of the "{typeName}" node type uses its answers to decide which attribute to read.} edge {"{attributeName}" cannot be encrypted while a function in the dynamic attributes of the "{typeName}" edge type uses its answers to decide which attribute to read.} ego {"{attributeName}" cannot be encrypted while a function in the dynamic attributes of the ego uses its answers to decide which attribute to read.} other {"{attributeName}" cannot be encrypted while a function in the dynamic attributes of the interview uses its answers to decide which attribute to read.}} An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.',
-    description:
-      'Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a function in the codebook uses to decide what it reads, and the tick is refused. A function is a calculation that Network Canvas provides, such as Find attribute. entity is node, edge, ego (the participant) or interview; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node or edge type.',
-  },
-
   attributeReadByDynamicAttribute: {
     id: 'protocolBuilder.anonymisation.attributeReadByDynamicAttribute',
     defaultMessage:

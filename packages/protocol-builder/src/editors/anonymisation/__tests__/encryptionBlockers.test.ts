@@ -113,8 +113,6 @@ const stageWith = (fields: Part): Stage =>
 const NOTHING = {
   stageRules: [],
   ownerRules: [],
-  stageFunctions: [],
-  ownerFunctions: [],
   dynamicAttributes: [],
 };
 
@@ -264,32 +262,6 @@ describe('what keeps an attribute from being encrypted', () => {
     });
   });
 
-  it('is a function that uses its answers to decide what it reads', () => {
-    const functions = {
-      [FUNCTION]: {
-        function: 'firstLetters',
-        from: { value: attributeName('node', SECRET) },
-        count: { value: attributeName('node', AMOUNT) },
-      },
-    };
-    const stage = stageWith({ functions });
-    expect(blockersOf({ stage, attribute: AMOUNT })).toEqual({
-      ...NOTHING,
-      stageFunctions: [stage],
-    });
-    expect(
-      blockersOf({
-        codebook: codebookWith({ person: { functions } }),
-        attribute: AMOUNT,
-      }),
-    ).toEqual({
-      ...NOTHING,
-      ownerFunctions: [{ entity: 'node', type: PERSON }],
-    });
-    // Its result is encrypted text, which can be shown.
-    expect(blockersOf({ stage, attribute: SECRET })).toEqual(NOTHING);
-  });
-
   it('is a dynamic attribute that is not Text, directly or through another', () => {
     const DOUBLED = testId('dynamic attribute/doubled');
     const codebook = codebookWith({
@@ -390,15 +362,6 @@ describe('what keeps an attribute from being encrypted', () => {
       search: { text: 'secret' },
     };
     const RESULT = { [FUNCTION]: findSecret };
-    /** An answer decides which attribute the function reads. */
-    const DECIDED = {
-      [FUNCTION]: {
-        function: 'findAttribute',
-        about: 'node',
-        search: functionValue(INNER),
-      },
-      [INNER]: findSecret,
-    };
     const filterOf = (rule: unknown) => ({ filter: { rules: [rule] } });
 
     const protocolOf = (stage: Part, person: Part) => {
@@ -522,25 +485,6 @@ describe('what keeps an attribute from being encrypted', () => {
         {
           attribute: PLACE_SECRET,
           stage: { ...filterOf(functionRule()), functions: RESULT },
-        },
-      ],
-      [
-        'a condition that tests a function that the attribute with its name of the stage’s type decides',
-        false,
-        {
-          attribute: PLACE_SECRET,
-          stage: {
-            conditions: conditionOf(functionRule('EXISTS')),
-            functions: DECIDED,
-          },
-        },
-      ],
-      [
-        'a filter that tests a function that the attributes with its name decide',
-        true,
-        {
-          attribute: PLACE_SECRET,
-          stage: { ...filterOf(functionRule('EXISTS')), functions: DECIDED },
         },
       ],
     ])('about %s', (_what, blocked, { stage = {}, person = {}, attribute }) => {

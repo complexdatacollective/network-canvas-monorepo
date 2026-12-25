@@ -1,9 +1,7 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
-  type Codebook,
   DYNAMIC_VALUE_ROLES,
-  dynamicAttributeReadsEncrypted,
   type DynamicValueRole,
   type DynamicValueWithholding,
   dynamicValueNameFor,
@@ -17,7 +15,6 @@ import {
   valueTypeFits,
   ownerDefinitionOf,
 } from '@codaco/protocol-validation';
-import { readOwnProperty } from '@codaco/shared-consts';
 
 import { nodeLabelNameMessages } from '../../codebook/dynamicAttributeEntries.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
@@ -116,12 +113,6 @@ const messages = defineMessages({
       'Use conditional text to show different words for each case',
     description:
       'Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; conditional text can show different words for each case.',
-  },
-  encryptedControl: {
-    id: 'protocolBuilder.functions.encryptedControl',
-    defaultMessage: 'An encrypted attribute cannot be used for this parameter.',
-    description:
-      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a dynamic attribute that reads one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads.',
   },
   readsEdited: {
     id: 'protocolBuilder.entityGroups.readsEdited',
@@ -343,11 +334,6 @@ export type ParameterAccepts = Readonly<{
    */
   role?: DynamicValueRole;
   /**
-   * For a control parameter: an encrypted attribute, and a dynamic attribute
-   * that reads one, are listed but cannot be chosen.
-   */
-  refusesEncrypted: boolean;
-  /**
    * A value that is listed but cannot be chosen: one that reads what is being
    * edited, which would then read itself.
    */
@@ -458,16 +444,11 @@ export const entityGroups = (
         )
       : [];
   // Why a value cannot be chosen for a parameter: it reads what is being
-  // edited, or, for one that decides what a function reads, it is or reads an
-  // encrypted attribute.
-  const refusedOf = (choice: DynamicValueChoice): string | undefined => {
-    if (accepts?.refuses?.(choice.name) === true) {
-      return readsEditedReason(intl);
-    }
-    return accepts?.refusesEncrypted === true && readsEncrypted(source, choice)
-      ? intl.formatMessage(messages.encryptedControl)
+  // edited.
+  const refusedOf = (choice: DynamicValueChoice): string | undefined =>
+    accepts?.refuses?.(choice.name) === true
+      ? readsEditedReason(intl)
       : undefined;
-  };
   const optionFor = (choice: DynamicValueChoice) =>
     optionOf(intl, source, choice, refusedOf(choice));
   const functionOptionsOf = (
@@ -648,23 +629,6 @@ const ownerOf = (entity: EditorEntity): AttributeSubject | undefined => {
     : { entity: entity.entity, type: entity.type };
 };
 
-/**
- * Every owner in the codebook that an entity can be of: an entity whose type is
- * not known, such as the node that a filter tests, can be of any type.
- */
-const ownersOf = (
-  codebook: Readonly<Codebook>,
-  entity: EditorEntity,
-): readonly AttributeSubject[] => {
-  const owner = ownerOf(entity);
-  if (owner !== undefined) return [owner];
-  const kind = entity.entity === 'edge' ? 'edge' : 'node';
-  return Object.keys(codebook[kind] ?? {}).map((type) => ({
-    entity: kind,
-    type,
-  }));
-};
-
 /** What the row that creates a dynamic attribute of `owner` says of it. */
 const addsTo = (
   intl: IntlShape,
@@ -679,42 +643,4 @@ const addsTo = (
     owner.entity === 'node' ? messages.addsToNodeType : messages.addsToEdgeType,
     { type: name ?? owner.type },
   );
-};
-
-/**
- * Whether `choice` is an encrypted attribute, or a dynamic attribute that
- * reads one, as the codebook has them. Validation refuses the same
- * (`function-validation.ts`).
- */
-const readsEncrypted = (
-  { codebook, entities }: FunctionParameterSource,
-  choice: DynamicValueChoice,
-): boolean => {
-  if (codebook === undefined) return false;
-  const entity = entities.find(({ role }) => role === choice.role);
-  const owners: readonly CodebookSubject[] =
-    choice.role === undefined
-      ? [{ entity: 'interview' }]
-      : entity === undefined
-        ? []
-        : ownersOf(codebook, entity);
-  return owners.some((owner) => {
-    const definition = ownerDefinitionOf(codebook, owner);
-    if (choice.kind === 'dynamicAttribute') {
-      return (
-        readOwnProperty(definition?.dynamicAttributes, choice.variableId) !==
-          undefined &&
-        dynamicAttributeReadsEncrypted(codebook, {
-          owner,
-          kind: 'dynamicAttribute',
-          id: choice.variableId,
-        })
-      );
-    }
-    return (
-      choice.kind === 'attribute' &&
-      readOwnProperty(definition?.variables, choice.variableId)?.encrypted ===
-        true
-    );
-  });
 };

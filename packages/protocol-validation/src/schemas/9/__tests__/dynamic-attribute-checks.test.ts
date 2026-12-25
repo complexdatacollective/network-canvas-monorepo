@@ -454,7 +454,6 @@ describe('findDynamicAttributeProblems', () => {
           label: localized('Someone'),
           variables: {
             ...PERSON_VARIABLES,
-            secret: { name: 'Secret', type: 'text', encrypted: true },
           },
           ...owner,
           dynamicAttributes: { [DYNAMIC]: definition },
@@ -481,17 +480,6 @@ describe('findDynamicAttributeProblems', () => {
     expect(codeOf(reading(dynamicAttributeName('node', DYNAMIC)))).toEqual([
       'cycle',
     ]);
-    expect(
-      codeOf(reading(functionName(FUNCTION)), {
-        functions: {
-          [FUNCTION]: {
-            function: 'findAttribute',
-            about: 'node',
-            search: { value: attribute('node', 'secret') },
-          },
-        },
-      }),
-    ).toEqual(['encryptedControl']);
   });
 });
 

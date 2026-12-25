@@ -1,5 +1,11 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@codaco/fresco-ui/DropdownMenu';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import {
   type DynamicValueRole,
@@ -16,6 +22,7 @@ import type { FunctionParameterSource } from './editorEnvironment.ts';
 import { entityGroups, parseFunctionRow, rowPill } from './entityGroups.ts';
 import {
   type FunctionParameterDraft,
+  isAlwaysTyped,
   type LiteralKind,
   literalOf,
   typedLiterals,
@@ -106,21 +113,17 @@ export type ParameterLimits = Readonly<{
    * (`readsPill`).
    */
   refuses?: ((name: string) => boolean) | undefined;
-  /** Whether the function is nested in a control parameter (`isWithinControl`). */
-  withinControl?: boolean;
 }>;
 
 /**
  * The values and functions that `parameter` can read, in the Attribute menu's
- * groups (`entityGroups` with `accepts`). An encrypted value cannot be chosen
- * for a parameter that determines which answer a function reads, nor for one
- * of a function nested in such a parameter (`withinControl`).
+ * groups (`entityGroups` with `accepts`).
  */
 export const parameterValueGroups = (
   intl: IntlShape,
   source: FunctionParameterSource,
   parameter: FunctionParameterDefinition,
-  { role, refuses, withinControl = false }: ParameterLimits,
+  { role, refuses }: ParameterLimits,
 ): VariablePickerGroup[] =>
   parameter.values === undefined
     ? []
@@ -130,7 +133,6 @@ export const parameterValueGroups = (
         accepts: {
           type: parameter.values,
           ...(parameter.effect === 'subject' && role !== undefined && { role }),
-          refusesEncrypted: withinControl || parameter.effect === 'control',
           ...(refuses !== undefined && { refuses }),
         },
       });
@@ -217,7 +219,8 @@ const currentRow = (
  * The menu of a function's parameter: from a slot in the pill, or from the
  * parameter's field in the popover. It lists only values of the type that
  * the parameter takes (`parameterMenuGroups`); a function chosen from it is
- * a new use nested in the parameter.
+ * a new use nested in the parameter. For a parameter that is always typed
+ * (Find attribute's search), it is a short menu of the ways to type it.
  */
 export function FunctionParameterMenu({
   anchor,
@@ -228,7 +231,6 @@ export function FunctionParameterMenu({
   source,
   initialQuery,
   refuses,
-  withinControl = false,
   onChoose,
   onDismiss,
 }: Readonly<{
@@ -244,12 +246,42 @@ export function FunctionParameterMenu({
 }> &
   ParameterLimits) {
   const intl = useAppIntl();
+  const current = currentRow(value);
+  if (isAlwaysTyped(parameter)) {
+    return (
+      <DropdownMenu
+        open
+        onOpenChange={(next) => {
+          if (!next) onDismiss();
+        }}
+      >
+        <DropdownMenuContent
+          anchor={anchor}
+          align="start"
+          aria-label={MENU_LABEL}
+          // The slot takes the keyboard back itself.
+          finalFocus={false}
+          data-function-parameter-menu={`${kind}.${parameter.key}`}
+        >
+          <DropdownMenuRadioGroup value={current}>
+            {typedLiterals(parameter).map((literal) => (
+              <DropdownMenuRadioItem
+                key={literal}
+                value={`${LITERAL_ROW}${literal}`}
+                onClick={() => onChoose({ kind: 'literal', literal })}
+              >
+                {intl.formatMessage(literalMessages[literal])}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
   const groups = parameterMenuGroups(intl, source, parameter, value, {
     role,
     refuses,
-    withinControl,
   });
-  const current = currentRow(value);
   return (
     <Popover
       open

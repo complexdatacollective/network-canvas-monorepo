@@ -358,11 +358,6 @@ describe('definitionReads', () => {
         about: 'node',
         search: { text: 'nam' },
       },
-      [testId('find-answer')]: {
-        function: 'findAttribute',
-        about: 'node',
-        search: { value: result('find') },
-      },
       [testId('sum')]: {
         function: 'add',
         values: [
@@ -396,12 +391,6 @@ describe('definitionReads', () => {
     expect(readsOf('number')).toEqual([{ kind: 'nodeNumber', type: PERSON }]);
     expect(readsOf('count')).toEqual([{ kind: 'nodeCount', type: PLACE }]);
     expect(readsOf('find')).toEqual([attribute(NAME)]);
-    // The answer decides which attribute is found, so it may be any text one.
-    expect(readsOf('find-answer')).toEqual([
-      { kind: 'definition', ref: functionOf(node, 'find') },
-      attribute(NAME),
-      attribute(NICKNAME),
-    ]);
     expect(readsOf('sum')).toEqual([
       { kind: 'definition', ref: functionOf(node, 'years') },
       attribute(AGE),

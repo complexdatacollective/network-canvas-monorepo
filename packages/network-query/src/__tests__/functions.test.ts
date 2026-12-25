@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  dynamicValueNameFor,
-  type FunctionUse,
-  type Variable,
-} from '@codaco/protocol-validation';
+import { type FunctionUse, type Variable } from '@codaco/protocol-validation';
 import {
   attributeName,
   functionName,
@@ -243,69 +239,11 @@ describe('parameters that read a value', () => {
     attributes: { node: nodeAttributes, ego: egoAttributes },
     ...describedBy({ node: VARIABLES, ego: egoVariables }),
   });
-  const searchingFor: FunctionUse = {
-    function: 'findAttribute',
-    about: 'node',
-    search: { value: attributeName('ego', EGO_TEXT) },
-  };
   const counting: FunctionUse = {
     function: 'firstLetters',
     from: { value: attributeName('node', NAME) },
     count: { value: attributeName('ego', EGO_NUMBER) },
   };
-
-  it('looks for the answer to a value as text, never as a regular expression', () => {
-    expect(
-      valueOf(
-        searchingFor,
-        withEgo(
-          { [NICKNAME]: 'Ada', [NAME]: 'Ada Lovelace' },
-          { [EGO_TEXT]: 'nickname' },
-        ),
-      ),
-    ).toBe('Ada');
-    // Blank: no search, so no answer.
-    expect(
-      valueOf(
-        searchingFor,
-        withEgo({ [NAME]: 'Ada Lovelace' }, { [EGO_TEXT]: ' ' }),
-      ),
-    ).toBeUndefined();
-    // "(" is not a valid expression, and is looked for as text.
-    const PAREN = testVariableId('paren');
-    const parenthesised: LogicSources = {
-      attributes: { node: { [PAREN]: 'found' }, ego: { [EGO_TEXT]: '(' } },
-      ...describedBy({
-        node: { [PAREN]: { name: 'a(b', type: 'text' } },
-        ego: egoVariables,
-      }),
-    };
-    expect(valueOf(searchingFor, parenthesised)).toBe('found');
-    // "." would match every name as an expression; as text it matches none.
-    expect(
-      valueOf(
-        searchingFor,
-        withEgo({ [NAME]: 'Ada Lovelace' }, { [EGO_TEXT]: '.' }),
-      ),
-    ).toBeUndefined();
-  });
-
-  it('finds nothing by an answer that is not decrypted yet', () => {
-    const UNDEFINED = testVariableId('undefined');
-    expect(
-      valueOf(searchingFor, {
-        attributes: {
-          node: { [UNDEFINED]: 'found' },
-          ego: { [EGO_TEXT]: [1, 2] },
-        },
-        // The name is the word that a value which is not there is written as.
-        ...describedBy({
-          node: { [UNDEFINED]: { name: 'undefined', type: 'text' } },
-          ego: { [EGO_TEXT]: { name: 'which', type: 'text', encrypted: true } },
-        }),
-      }),
-    ).toBeUndefined();
-  });
 
   it('looks for a regular expression, ignoring case', () => {
     expect(
@@ -318,44 +256,6 @@ describe('parameters that read a value', () => {
         node({ [SURNAME]: 'Lovelace', [NICKNAME]: 'Ada' }),
       ),
     ).toBe('Lovelace');
-  });
-
-  it('looks for the answer as it is stored, so that text and logic find the same attribute', () => {
-    const GENDER = testVariableId('gender');
-    const ENGLISH_NAME = testVariableId('english name');
-    const id = testId('find by language');
-    const use: FunctionUse = {
-      function: 'findAttribute',
-      about: 'node',
-      search: {
-        value: dynamicValueNameFor({
-          kind: 'intrinsic',
-          name: 'interviewLanguage',
-        }),
-      },
-    };
-    const sources: LogicSources = {
-      attributes: { node: { [GENDER]: 'woman', [ENGLISH_NAME]: 'Ada' } },
-      intrinsics: { interviewLanguage: 'en' },
-      ...describedBy({
-        node: {
-          [GENDER]: { name: 'gender', type: 'text' },
-          [ENGLISH_NAME]: { name: 'english name', type: 'text' },
-        },
-      }),
-      functions: { [id]: use },
-    };
-    // "gender" contains "en"; "english name" contains "English", the name
-    // that text shows the language by, but that is not what is looked for.
-    expect(valueOf(use, sources)).toBe('woman');
-    expect(
-      resolveTextParts(
-        `{${functionName(id)}}`,
-        'en',
-        sources,
-        formattersIn('en'),
-      ),
-    ).toEqual([expect.objectContaining({ text: 'woman' })]);
   });
 
   it.each([

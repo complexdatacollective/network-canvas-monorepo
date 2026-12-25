@@ -122,6 +122,15 @@ export const typedLiterals = (
   );
 
 /**
+ * Whether a parameter is always typed: it reads no attribute, dynamic
+ * attribute or function, so there is only the kind of literal to choose.
+ */
+export const isAlwaysTyped = (
+  parameter: FunctionParameterDefinition,
+): boolean =>
+  parameter.values === undefined && typedLiterals(parameter).length > 0;
+
+/**
  * An empty value of a parameter, which keeps its place in a list: an empty
  * literal of its first kind, or no value chosen.
  */
@@ -405,28 +414,6 @@ export const reachedUses = (
   }
   return reached;
 };
-
-/**
- * Whether the use `useId` of `data` is nested, at any depth, in a parameter
- * that determines which answer a function reads (`control`), such as the text
- * that Find attribute looks for. Nothing that it reads may be encrypted.
- */
-export const isWithinControl = (
-  data: FunctionPillData,
-  useId: string,
-): boolean =>
-  Object.values(data.uses).some((use) =>
-    definitionOf(use.function).parameters.some(
-      (parameter) =>
-        parameter.effect === 'control' &&
-        parameterValuesOf(use, parameter).some((value) => {
-          const nested = nestedIdOf(value);
-          return (
-            nested !== undefined && reachedUses(nested, data).includes(useId)
-          );
-        }),
-    ),
-  );
 
 /** The data with only the uses that its pill reaches. */
 export const withoutUnreached = (

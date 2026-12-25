@@ -35,9 +35,7 @@ import {
 import { ownerValueOf } from './owner-values.ts';
 import { stageRulesOf } from './rule-sites.ts';
 import { stageSortRulesOf } from './sort-sites.ts';
-import { stageTextPlace } from './stage-capabilities.ts';
 import type { Stage } from './stages/index.ts';
-import { encryptedAnswerReadBy, type TextReadPlace } from './text-reads.ts';
 import {
   functionNamesInRules,
   functionNamesInSortRules,
@@ -47,14 +45,10 @@ import type { VariableType } from './variables/types.ts';
 
 type Path = readonly (string | number)[];
 
-/**
- * A problem with one use of a function. `encryptedControl` is a parameter that
- * decides what the function reads or how much it keeps, and that reads an
- * encrypted answer; `functionInvalid` is any other.
- */
+/** A problem with one use of a function. */
 type FunctionProblem = Readonly<{
   path: Path;
-  code: 'functionInvalid' | 'encryptedControl';
+  code: 'functionInvalid';
   message: string;
 }>;
 
@@ -106,7 +100,6 @@ type OwnerChecks = Readonly<{
     use: FunctionUse,
     input: FunctionInput,
   ) => string | undefined;
-  readsEncrypted: (id: string, input: FunctionInput) => boolean;
 }>;
 
 /**
@@ -117,10 +110,6 @@ type OwnerChecks = Readonly<{
  * - each parameter that reads a value reads one that the owner can read, of
  *   the type that the parameter takes (`inputProblem`), and not the result of a
  *   function that only a sort rule can use;
- * - a parameter that decides what a function reads or how much it keeps
- *   (`control`) reads no encrypted answer, in any way: that answer is not known
- *   before the participant enters their passphrase, and an export never knows
- *   it. One that only tests whether there is an answer does not read it;
  * - the result of a use is a parameter of at most one other use, once, so
  *   that the editor can show each use inside the one that reads it;
  * - no function reads its own result through other functions. A function that
@@ -132,7 +121,6 @@ const functionProblemsOf = ({
   functions,
   useProblem,
   inputProblem,
-  readsEncrypted,
 }: OwnerChecks): FunctionProblem[] => {
   const problems: FunctionProblem[] = [];
   // The uses whose result is already a parameter of another use.
@@ -160,26 +148,18 @@ const functionProblemsOf = ({
       continue;
     }
     let refusedInput = false;
-    const refuse = (
-      input: FunctionInput,
-      code: FunctionProblem['code'],
-      message: string,
-    ) => {
-      problems.push({ path: [...path, ...input.path, 'value'], code, message });
+    const refuse = (input: FunctionInput, message: string) => {
+      problems.push({
+        path: [...path, ...input.path, 'value'],
+        code: 'functionInvalid',
+        message,
+      });
       refusedInput = true;
     };
     for (const input of functionInputs(use)) {
       const problem = inputProblem(id, use, input);
       if (problem !== undefined) {
-        refuse(input, 'functionInvalid', `${functionNamed(use)} ${problem}.`);
-        continue;
-      }
-      if (input.effect === 'control' && readsEncrypted(id, input)) {
-        refuse(
-          input,
-          'encryptedControl',
-          `${functionNamed(use)} cannot use the answer to an encrypted attribute as "${parameterLabelOf(use, input)}", because that answer cannot be read without the participant’s passphrase.`,
-        );
+        refuse(input, `${functionNamed(use)} ${problem}.`);
         continue;
       }
       const parsed = parseDynamicValueName(input.name);
@@ -188,7 +168,6 @@ const functionProblemsOf = ({
       if (read !== undefined && isSortOnly(read)) {
         refuse(
           input,
-          'functionInvalid',
           `${functionNamed(use)} cannot use the result of ${describeFunction(read)}, which can only be used in a sort rule.`,
         );
         continue;
@@ -196,7 +175,6 @@ const functionProblemsOf = ({
       if (parameterOf.has(parsed.id)) {
         refuse(
           input,
-          'functionInvalid',
           'The result of a function can be a parameter of only one other function.',
         );
       } else {
@@ -210,7 +188,6 @@ const functionProblemsOf = ({
     if (cycle !== undefined) {
       refuse(
         cycle,
-        'functionInvalid',
         'A function cannot read its own result, either directly or through other functions.',
       );
     }
@@ -269,12 +246,6 @@ export const findOwnerFunctionProblems = (
         ? undefined
         : wrongTypeProblem(use, input, false);
     },
-    readsEncrypted: (_id, input) =>
-      encryptedAnswerReadBy(
-        input.name,
-        { kind: 'codebook', ...owner },
-        codebook,
-      ) !== undefined,
   });
 
 /**
@@ -449,12 +420,6 @@ const stageFunctionProblems = (
     ];
     return inText.has(id) || others.length === 0 ? ['text', ...others] : others;
   };
-  const rulePlace: TextReadPlace = { kind: 'stage', functions };
-  const places: Readonly<Record<StageUse, TextReadPlace>> = {
-    text: stageTextPlace(stage),
-    rules: rulePlace,
-    sort: rulePlace,
-  };
   return functionProblemsOf({
     codebook,
     functions,
@@ -485,12 +450,6 @@ const stageFunctionProblems = (
       }
       return undefined;
     },
-    readsEncrypted: (id, input) =>
-      usesOf(id).some(
-        (usedIn) =>
-          encryptedAnswerReadBy(input.name, places[usedIn], codebook) !==
-          undefined,
-      ),
   });
 };
 

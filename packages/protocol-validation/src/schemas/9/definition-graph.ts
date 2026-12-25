@@ -17,7 +17,7 @@ import {
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
 import type { FilterRule } from './filters/filter.ts';
-import { attributesFindMayRead, functionInputs } from './functions.ts';
+import { findAttributeCandidates, functionInputs } from './functions.ts';
 import { resolveRuleAttribute, ruleTargetOf } from './rule-attributes.ts';
 import { encryptedAnswerReadBy } from './text-reads.ts';
 
@@ -237,7 +237,7 @@ const functionReads = (
       if (nodeType === undefined) break;
       const variables = definition?.variables ?? {};
       const subject = { entity: 'node', type: nodeType } as const;
-      for (const variableId of attributesFindMayRead(use.search, variables)) {
+      for (const variableId of findAttributeCandidates(use.search, variables)) {
         reads.push({ ...read, kind: 'attribute', subject, id: variableId });
       }
       break;

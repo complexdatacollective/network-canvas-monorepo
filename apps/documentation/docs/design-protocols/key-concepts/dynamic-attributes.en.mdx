@@ -162,12 +162,9 @@ The parameters are the same in every language: a change in one language changes 
 
 **Find attribute** looks for an attribute by its name during the interview, so it does not refer to a particular attribute. Capital and lower-case letters count as the same. An attribute whose name is exactly the text comes first, then the others in the order of the codebook. The function has no value when no attribute matches, or when none of the attributes that match has an answer.
 
-**Text to look for** can also be:
+**Text to look for** can also be a regular expression, which is a pattern written in a standard notation. To enter one, choose **Regular expression** in the parameter's menu. A regular expression also ignores the difference between capital and lower-case letters, and an attribute whose whole name matches it comes first. You always type the text or the regular expression yourself: it cannot be taken from an attribute or from another function.
 
-- a regular expression, which is a pattern written in a standard notation. Choose **Regular expression** in the parameter's list of values. A regular expression also ignores the difference between capital and lower-case letters, and an attribute whose whole name matches it comes first;
-- a value, such as a text attribute. Its answer is looked for as text, never as a regular expression.
-
-Nothing needs to change when you create, rename or delete attributes, but renaming an attribute can change what the function finds. When **Text to look for** is taken from an answer, **Find attribute** can find any of the node's text attributes, so a rule that compares its result is treated as reading all of them.
+Nothing needs to change when you create, rename or delete attributes, but renaming an attribute can change what the function finds.
 
 ### Today's date
 
@@ -191,8 +188,6 @@ Attributes that the participant answers, or that a stage records, are always ord
 A Text dynamic attribute can use an [encrypted attribute](/en/design-protocols/key-concepts/variables#encrypted-variables). During the interview, its value is shown once the participant has entered their passphrase. Rules are tested without the passphrase, so a rule can test only whether such a dynamic attribute has an answer.
 
 A dynamic attribute of any type can have a rule that tests only whether an encrypted attribute has an answer. For example, a Boolean `has_phone_number` can be true when the encrypted `phone_number` has an answer. This does not read the answer itself, so rules can test the dynamic attribute normally, and it is exported normally.
-
-A parameter that decides what a function reads or how much of it, such as **Text to look for**, cannot come from an encrypted attribute.
 
 ## When a value is worked out
 
