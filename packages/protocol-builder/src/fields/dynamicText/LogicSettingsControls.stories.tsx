@@ -7,6 +7,7 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import { expectLevel } from '../../testing/layoutStories.ts';
 import {
   casesByRules,
@@ -164,11 +165,10 @@ export const CasesByAnswer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
+    await chooseOption(
+      canvasElement,
       await canvas.findByRole('combobox', { name: /Cases depend on/ }),
-    );
-    await userEvent.click(
-      await body.findByRole('option', { name: /^An answer/ }),
+      /^An answer/,
     );
     const names = () =>
       rowsOf(canvasElement).map((row) => row.textContent?.trim());
@@ -313,16 +313,12 @@ export const WhatTheCasesDependOn: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
     const fieldsIn = async (width: number) => {
       const harness = await canvas.findByTestId(`width-${width}`);
       const kind = within(harness).getByRole('combobox', {
         name: /Cases depend on/,
       });
-      await userEvent.click(kind);
-      await userEvent.click(
-        await body.findByRole('option', { name: /^An answer/ }),
-      );
+      await chooseOption(canvasElement, kind, /^An answer/);
       await within(harness).findByRole('combobox', { name: /^Attribute/ });
       const [first, second] = Array.from(
         harness.querySelectorAll('[data-field-name^="story-logic-"]'),

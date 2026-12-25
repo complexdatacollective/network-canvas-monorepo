@@ -11,6 +11,7 @@ import {
 } from '../../codebook/dynamicAttributes/attributeForm.ts';
 import type { EditedAttribute } from '../../codebook/dynamicAttributes/ownerValues.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import { FRIEND_OWNER } from '../../testing/dynamicAttributeProtocol.ts';
 import { DynamicAttributeStoryHost } from '../../testing/DynamicAttributeStoryHost.tsx';
 import { testId } from '../../testing/testId.ts';
@@ -93,19 +94,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj;
-
-const chooseOption = async (
-  canvasElement: HTMLElement,
-  control: HTMLElement,
-  name: RegExp | string,
-) => {
-  await userEvent.click(control);
-  await userEvent.click(
-    await within(canvasElement.ownerDocument.body).findByRole('option', {
-      name,
-    }),
-  );
-};
 
 /** One value, chosen from the list. */
 export const OneValue: Story = {

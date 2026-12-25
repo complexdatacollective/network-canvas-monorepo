@@ -10,6 +10,7 @@ import {
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import {
   AGE,
   attributeValue,
@@ -137,18 +138,6 @@ type Dialog = ReturnType<typeof within>;
 const sentenceOf = (dialog: Dialog) =>
   dialog.getByText(/^The value is /, { selector: '[data-value-status] p' });
 
-/** Chooses `option` in the list of the control named `control`. */
-const choose = async (
-  canvasElement: HTMLElement,
-  control: HTMLElement,
-  option: RegExp | string,
-) => {
-  await userEvent.click(control);
-  await userEvent.click(
-    await body(canvasElement).findByRole('option', { name: option }),
-  );
-};
-
 const save = (dialog: Dialog) =>
   userEvent.click(dialog.getByRole('button', { name: 'Save' }));
 
@@ -185,7 +174,7 @@ export const Interview: Story = {
       dialog.getByRole('combobox', { name: /^Type/ }),
       'Number',
     );
-    await choose(
+    await chooseOption(
       canvasElement,
       await dialog.findByRole('combobox', { name: /^Value/ }),
       /^Add/,
@@ -197,7 +186,7 @@ export const Interview: Story = {
       const row = within(
         dialog.getByRole('group', { name: `Value ${index + 1}` }),
       );
-      await choose(
+      await chooseOption(
         canvasElement,
         row.getAllByRole('combobox')[0] as HTMLElement,
         /^Number of nodes/,
@@ -205,7 +194,7 @@ export const Interview: Story = {
       await waitFor(() =>
         expect(row.getAllByRole('combobox').length).toBeGreaterThan(1),
       );
-      await choose(
+      await chooseOption(
         canvasElement,
         row.getAllByRole('combobox')[1] as HTMLElement,
         type,
@@ -278,7 +267,7 @@ export const Nested: Story = {
     await expect(first.control.left).toBeGreaterThan(first.label.right);
     await expect(second.control.left).toBe(first.control.left);
     // What a change of the function would delete is asked about first.
-    await choose(
+    await chooseOption(
       canvasElement,
       dialog.getAllByRole('combobox', { name: /^Value/ })[0] as HTMLElement,
       /^Years since/,
@@ -443,7 +432,11 @@ export const NoValueOtherwise: Story = {
       'Dynamic attribute for the ego',
     );
     const controls = dialog.getAllByRole('combobox', { name: /^Value/ });
-    await choose(canvasElement, controls.at(-1) as HTMLElement, 'No value');
+    await chooseOption(
+      canvasElement,
+      controls.at(-1) as HTMLElement,
+      'No value',
+    );
     await expect(sentenceOf(dialog)).toHaveTextContent(
       'The value is 40 if hours worked is greater than 40, and no value otherwise.',
     );
@@ -525,7 +518,7 @@ export const DateEntered: Story = {
       dialog.getByRole('combobox', { name: /^Type/ }),
       'Date',
     );
-    await choose(
+    await chooseOption(
       canvasElement,
       await dialog.findByRole('combobox', { name: /^Value/ }),
       /^A date/,

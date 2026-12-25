@@ -10,6 +10,7 @@ import {
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { attributeName } from '@codaco/protocol-validation/testing';
 
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import { selectConditionalSection } from '../../testing/dynamicTextStories.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import {
@@ -214,10 +215,7 @@ export const ChangingTheKindKeepsContent: Story = {
     const kind = within(section).getByRole('combobox', {
       name: /Cases depend on/,
     });
-    await userEvent.click(kind);
-    await userEvent.click(
-      await body.findByRole('option', { name: /^A number/ }),
-    );
+    await chooseOption(canvasElement, kind, /^A number/);
     await waitFor(() =>
       expect(messageIn(canvasElement)).toContain(', plural,'),
     );

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import type { FunctionParameterDefinition } from '@codaco/protocol-validation';
 
 import { UNCHOSEN } from '../../codebook/dynamicAttributes/attributeForm.ts';
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import { PERSON_SCOPE } from '../../testing/logicStories.ts';
 import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
 import {
@@ -91,12 +92,10 @@ type Story = StoryObj<typeof meta>;
 export const ADate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
+    await chooseOption(
+      canvasElement,
       await canvas.findByRole('combobox', { name: /^Date/ }),
-    );
-    await userEvent.click(
-      await body.findByRole('option', { name: /^Today’s date/ }),
+      /^Today’s date/,
     );
     await waitFor(() =>
       expect(canvas.getByTestId('value')).toHaveTextContent(
