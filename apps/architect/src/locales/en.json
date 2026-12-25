@@ -631,42 +631,6 @@
     "defaultMessage": "Installing the update will reload only this tab. Any unsaved work in this tab will be lost. Other open Architect tabs will keep running until they are reloaded.",
     "description": "Warning shown with the update-available pill, before the researcher installs a new Architect version. Explains that installing reloads only the current browser tab, so unsaved work in this tab is lost, while other open Architect tabs keep running."
   },
-  "architect.pages.experimentsPage.description": {
-    "defaultMessage": "These are features that we are still evaluating and that we don’t think are ready for everyday use yet. They may change or be removed at short notice. If you use one of these experimental features, please give us feedback on the <forum>community forum</forum>.",
-    "description": "Introduction under the title of the experimental features page. The tag around \"community forum\" makes it a link to the Network Canvas community forum; keep the tag around the words that name the forum."
-  },
-  "architect.pages.experimentsPage.noOthers": {
-    "defaultMessage": "There are no other experimental features at the moment.",
-    "description": "Closing line at the bottom of the experimental features page, shown because the Automated Protocol Review card is the only experimental feature."
-  },
-  "architect.pages.experimentsPage.notice": {
-    "defaultMessage": "The implementation of an experimental feature may change between versions of Architect, Interviewer, or Fresco, and is not subject to <versioning>protocol schema versioning</versioning>.",
-    "description": "Information notice on the experimental features page. The tag around \"protocol schema versioning\" makes it a link to the documentation about protocol schema versions; keep the tag around those words."
-  },
-  "architect.pages.experimentsPage.reviewDescription": {
-    "defaultMessage": "Provides automatically generated review feedback for your protocol, using an LLM. Looks for problems with structure, wording, and burden, and suggests fixes that you can choose to apply. Requires an internet connection.",
-    "description": "Description of the Automated Protocol Review experimental feature, under its heading on the experimental features page. \"LLM\" means a large language model, an AI text generator."
-  },
-  "architect.pages.experimentsPage.reviewTitle": {
-    "defaultMessage": "Automated Protocol Review",
-    "description": "Name of an experimental feature, shown as the heading of its card on the experimental features page and as the accessible name of the switch that turns it on or off."
-  },
-  "architect.pages.experimentsPage.title": {
-    "defaultMessage": "Experimental features",
-    "description": "Title of the page where a researcher turns on experimental features for their protocol."
-  },
-  "architect.pages.experimentsPage.turnOffConfirm": {
-    "defaultMessage": "Turn off and remove details",
-    "description": "Label of the button that confirms turning off Automated Protocol Review and removing the study details saved in the protocol."
-  },
-  "architect.pages.experimentsPage.turnOffDescription": {
-    "defaultMessage": "The study details saved in this protocol for Automated Protocol Review will be removed.",
-    "description": "Explanation in the confirmation dialog shown when a researcher turns off Automated Protocol Review. The study details are the research questions, population and other facts about the study that they gave the review."
-  },
-  "architect.pages.experimentsPage.turnOffTitle": {
-    "defaultMessage": "Turn off Automated Protocol Review?",
-    "description": "Title of the confirmation dialog shown when a researcher turns off Automated Protocol Review while study details are saved in their protocol."
-  },
   "architect.pages.summaryPage.belowIsAComprehensiveSummaryOf": {
     "defaultMessage": "Below is a comprehensive summary of your protocol configuration, including all stages, codebook, and assets.",
     "description": "Introductory text under the heading of the Protocol Summary page. Describes what the summary contains: stages, codebook and resources (assets)."

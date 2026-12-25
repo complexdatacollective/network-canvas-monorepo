@@ -4659,29 +4659,9 @@
     "defaultMessage": "{appName} could not open this template.",
     "description": "Error shown when a built-in template protocol cannot be opened for a reason not covered by a more specific message. appName is the name of the application, for example Architect."
   },
-  "protocolBuilder.importRefusal.content": {
-    "defaultMessage": "{appName} cannot open this protocol, because it has the following problems:",
-    "description": "Introduces the list of problems shown when the application refuses to open a protocol because of its content, for example an empty prompt. appName is the name of the application, for example Fresco."
-  },
-  "protocolBuilder.importRefusal.files": {
-    "defaultMessage": "{appName} cannot open this protocol, because it cannot use these files:",
-    "description": "Introduces the list of files shown when the application refuses to open a protocol because some of the files that belong to it are missing or cannot be read. appName is the name of the application, for example Fresco."
-  },
-  "protocolBuilder.importRefusal.missingFile": {
-    "defaultMessage": "This file is missing from the protocol.",
-    "description": "Shown under the name of a file in the list of files that stop a protocol from being opened. The protocol refers to the file, but the file is not included in it."
-  },
   "protocolBuilder.importRefusal.technicalDetails": {
     "defaultMessage": "Technical details (English)",
     "description": "Label of the collapsed section, in an error dialog about opening a protocol, that holds the underlying error text. The text inside is always English, which the label says."
-  },
-  "protocolBuilder.importRefusal.unreadableFile": {
-    "defaultMessage": "This file cannot be read.",
-    "description": "Shown under the name of a file in the list of files that stop a protocol from being opened. The file is included in the protocol, but it is damaged or is not in a format that can be read."
-  },
-  "protocolBuilder.importRefusal.validation": {
-    "defaultMessage": "{appName} cannot open this protocol, because it is not a valid protocol.",
-    "description": "Shown when the application refuses to open a protocol that does not follow the rules of the Network Canvas protocol format, and the application cannot say which part is wrong. The technical details follow. appName is the name of the application, for example Fresco."
   },
   "protocolBuilder.importSize.compressed": {
     "defaultMessage": "This protocol file is too large to open ({size, number} MB). The maximum supported size is {maximum, number} MB.",
@@ -9331,6 +9311,10 @@
     "defaultMessage": "Preview popup blocked",
     "description": "Title of the dialog shown when the browser blocked the new window that the preview opens in."
   },
+  "protocolBuilder.preview.launcher.previewRefused": {
+    "defaultMessage": "The preview could not be opened",
+    "description": "Title of the dialog shown when a preview of the interview cannot start yet. The body of the dialog says why, for example that the open stage has problems."
+  },
   "protocolBuilder.preview.launcher.yourBrowserBlockedThePreviewPopup": {
     "defaultMessage": "Your browser blocked the preview popup. Allow popups for this site, then click Preview again.",
     "description": "Body of the Preview popup blocked dialog. Tells the researcher to allow popups for this site and press the Preview button again."
@@ -9635,10 +9619,6 @@
     "defaultMessage": "DataSource",
     "description": "Section heading in the printable protocol summary, above the uploaded network data file that supplies a stage's nodes."
   },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.completenessEnforcement": {
-    "defaultMessage": "When the family is incomplete",
-    "description": "Label for whether a participant may continue while the required relatives are not all recorded, in the printable protocol summary."
-  },
   "protocolBuilder.protocolSummary.stage.familyPedigree.completenessEnforcementRecommended": {
     "defaultMessage": "Participants are shown what is missing but may continue.",
     "description": "Printable protocol summary text for a completeness requirement that shows the participant what is missing but lets them continue."
@@ -9647,21 +9627,9 @@
     "defaultMessage": "Participants cannot continue until the required relatives and details are recorded.",
     "description": "Printable protocol summary text for a completeness requirement that stops the participant continuing until the required relatives, and the required details about each person, are recorded."
   },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.completenessScope": {
-    "defaultMessage": "Relatives to record",
-    "description": "Label for how much of the family a participant must record before continuing, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.currentPartner": {
-    "defaultMessage": "Current partner",
-    "description": "Label for the boolean attribute marking a partnership as current, in the printable protocol summary."
-  },
   "protocolBuilder.protocolSummary.stage.familyPedigree.framing": {
     "defaultMessage": "Words for family members",
     "description": "Label for the setting choosing the words used to describe family members, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.framingGamete": {
-    "defaultMessage": "Egg parent and sperm parent",
-    "description": "Printable protocol summary text for the wording setting that describes biological parents by the egg or sperm they gave, without gendered words."
   },
   "protocolBuilder.protocolSummary.stage.familyPedigree.framingGendered": {
     "defaultMessage": "Everyday kinship words (mother, father, sister, brother)",
@@ -9687,62 +9655,6 @@
     "defaultMessage": "Gender identity words",
     "description": "Label for the list saying which kinship words each gender identity option takes, in the printable protocol summary."
   },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsFeminine": {
-    "defaultMessage": "Feminine words (mother, sister)",
-    "description": "Printable protocol summary name of the kinship words used for women, with examples."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsMasculine": {
-    "defaultMessage": "Masculine words (father, brother)",
-    "description": "Printable protocol summary name of the kinship words used for men, with examples."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsNeutral": {
-    "defaultMessage": "Neutral words (parent, sibling)",
-    "description": "Printable protocol summary name of the kinship words that do not depend on gender, with examples."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.genderWordsUnknown": {
-    "defaultMessage": "Not known (neutral words; biological mother or father for a biological parent)",
-    "description": "Printable protocol summary name of the kinship words for an option meaning the person’s gender is not known. Every relative gets neutral words, such as parent or sibling, except a biological parent whose sex assigned at birth is known, who is called biological mother or biological father."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.gestationalCarrier": {
-    "defaultMessage": "Gestational carrier",
-    "description": "Label for the boolean attribute marking the parent who carried a pregnancy, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.name": {
-    "defaultMessage": "Name",
-    "description": "Label for the text attribute that holds each family member’s name, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.nameQuestion": {
-    "defaultMessage": "Name question",
-    "description": "Label for the question asking each family member’s name, as participants read it, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.nameQuestionHint": {
-    "defaultMessage": "Name question guidance",
-    "description": "Label for the guidance shown beneath the question asking each family member’s name, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.nominationLimit": {
-    "defaultMessage": "Who can be selected",
-    "description": "Label, in the printable protocol summary, for the limit a nomination prompt places on who can be selected by sex assigned at birth."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.nominationLimitFemale": {
-    "defaultMessage": "Anyone except people assigned male at birth",
-    "description": "Printable protocol summary text for a nomination prompt that leaves out only the people whose sex assigned at birth is male. Everyone else can still be selected."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.nominationLimitMale": {
-    "defaultMessage": "Anyone except people assigned female at birth",
-    "description": "Printable protocol summary text for a nomination prompt that leaves out only the people whose sex assigned at birth is female. Everyone else can still be selected."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.nominationPrompts": {
-    "defaultMessage": "Nomination prompts",
-    "description": "Heading of the list, in the printable protocol summary, of the questions a Family Pedigree asks about the whole family once it is drawn."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.participantMarker": {
-    "defaultMessage": "Participant marker",
-    "description": "Label for the boolean attribute that marks which family member is the participant, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.relationshipEdgeType": {
-    "defaultMessage": "Relationship edge type",
-    "description": "Label for the kind of connection family relationships are recorded as, in the printable protocol summary."
-  },
   "protocolBuilder.protocolSummary.stage.familyPedigree.relationshipKind": {
     "defaultMessage": "Relationship kind",
     "description": "Label for the attribute recording whether a relationship is a partnership or a kind of parenthood, in the printable protocol summary."
@@ -9750,34 +9662,6 @@
   "protocolBuilder.protocolSummary.stage.familyPedigree.relationshipToParticipant": {
     "defaultMessage": "Relationship to the participant",
     "description": "Label for the categorical attribute in which the interview records each family member’s relationship to the participant (parent, sibling, cousin and so on), in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.relativesNotRecorded": {
-    "defaultMessage": "Relatives not recorded",
-    "description": "Label for the attribute recording that a family member has no siblings or children, or that the participant does not know, in the printable protocol summary."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.scopeFirstDegree": {
-    "defaultMessage": "Parents, siblings and children",
-    "description": "Printable protocol summary name of the completeness choice requiring the participant’s parents, siblings and children."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.scopeGrandparents": {
-    "defaultMessage": "Three generations",
-    "description": "Printable protocol summary name of the completeness choice requiring three generations: the participant, their parents and grandparents, with aunts and uncles on both sides."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.scopeParents": {
-    "defaultMessage": "Both biological parents",
-    "description": "Printable protocol summary name of the completeness choice requiring the participant’s two biological parents."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.scopeSecondDegree": {
-    "defaultMessage": "All second-degree relatives",
-    "description": "Printable protocol summary name of the completeness choice requiring every second-degree relative, adding nieces, nephews and grandchildren."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.scopeThirdDegree": {
-    "defaultMessage": "Three generations, to first cousins",
-    "description": "Printable protocol summary name of the completeness choice requiring three generations including first cousins."
-  },
-  "protocolBuilder.protocolSummary.stage.familyPedigree.sexAssignedAtBirth": {
-    "defaultMessage": "Sex assigned at birth",
-    "description": "Label for the attribute that holds each family member’s sex assigned at birth, in the printable protocol summary."
   },
   "protocolBuilder.protocolSummary.stage.familyPedigree.title": {
     "defaultMessage": "Family Pedigree",
@@ -10154,26 +10038,6 @@
   "protocolBuilder.resourceFailure.unreachable": {
     "defaultMessage": "The resource could not be reached. Try again in a moment.",
     "description": "Shown to a researcher when the host storing protocol resources (images, audio, rosters, API keys) threw instead of answering. Deliberately says nothing about the host."
-  },
-  "protocolBuilder.resourceImport.charactersInAttributeName": {
-    "defaultMessage": "An attribute name in node {node} contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}",
-    "description": "Error shown when an attribute name in a JSON network file added as a resource contains a character Network Canvas can’t store. node is the node’s position in the file’s list of nodes, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said."
-  },
-  "protocolBuilder.resourceImport.charactersInAttributeValue": {
-    "defaultMessage": "The “{attribute}” attribute of node {node} contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}",
-    "description": "Error shown when an attribute value in a JSON network file added as a resource contains a character Network Canvas can’t store. attribute is the attribute’s name as the file writes it; node is the node’s position in the file’s list of nodes, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said."
-  },
-  "protocolBuilder.resourceImport.charactersInCell": {
-    "defaultMessage": "Row {row} of the “{column}” column contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}",
-    "description": "Error shown when a cell of a CSV network file added as a resource contains a character Network Canvas can’t store. row is the row number a spreadsheet shows, where the header is row 1; column is the researcher’s own column header. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said."
-  },
-  "protocolBuilder.resourceImport.charactersInColumnName": {
-    "defaultMessage": "The header of column {column} contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}",
-    "description": "Error shown when the header of a column in a CSV network file added as a resource contains a character Network Canvas can’t store. column is the column’s position, counting from 1 at the left. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said."
-  },
-  "protocolBuilder.resourceImport.charactersInLine": {
-    "defaultMessage": "Line {line} of this file contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}",
-    "description": "Error shown when a network file (CSV or JSON) added as a resource contains a character Network Canvas can’t store, somewhere that can only be pointed to by its line. line is the line number a text editor shows, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said."
   },
   "protocolBuilder.resourceImport.columns": {
     "defaultMessage": "Some rows have a different number of columns. Make each row match the column headers, then import the file again.",
@@ -11070,6 +10934,42 @@
   "protocolBuilder.review.problem.useSuggestion": {
     "defaultMessage": "Use suggestion",
     "description": "Button that puts back the suggested text or number after the researcher changed it, before the fix is made."
+  },
+  "protocolBuilder.review.reviewFeature.description": {
+    "defaultMessage": "These are features that we are still evaluating and that we don’t think are ready for everyday use yet. They may change or be removed at short notice. If you use one of these experimental features, please give us feedback on the <forum>community forum</forum>.",
+    "description": "Introduction under the title of the experimental features page. The tag around \"community forum\" makes it a link to the Network Canvas community forum; keep the tag around the words that name the forum."
+  },
+  "protocolBuilder.review.reviewFeature.noOthers": {
+    "defaultMessage": "There are no other experimental features at the moment.",
+    "description": "Closing line at the bottom of the experimental features page, shown because the Automated Protocol Review card is the only experimental feature."
+  },
+  "protocolBuilder.review.reviewFeature.notice": {
+    "defaultMessage": "The implementation of an experimental feature may change between versions of Architect, Interviewer, or Fresco, and is not subject to <versioning>protocol schema versioning</versioning>.",
+    "description": "Information notice on the experimental features page. The tag around \"protocol schema versioning\" makes it a link to the documentation about protocol schema versions; keep the tag around those words."
+  },
+  "protocolBuilder.review.reviewFeature.reviewDescription": {
+    "defaultMessage": "Provides automatically generated review feedback for your protocol, using an LLM. Looks for problems with structure, wording, and burden, and suggests fixes that you can choose to apply. Requires an internet connection.",
+    "description": "Description of the Automated Protocol Review experimental feature, under its heading on the experimental features page. \"LLM\" means a large language model, an AI text generator."
+  },
+  "protocolBuilder.review.reviewFeature.reviewTitle": {
+    "defaultMessage": "Automated Protocol Review",
+    "description": "Name of an experimental feature, shown as the heading of its card on the experimental features page and as the accessible name of the switch that turns it on or off."
+  },
+  "protocolBuilder.review.reviewFeature.title": {
+    "defaultMessage": "Experimental features",
+    "description": "Title of the page where a researcher turns on experimental features for their protocol."
+  },
+  "protocolBuilder.review.reviewFeature.turnOffConfirm": {
+    "defaultMessage": "Turn off and remove details",
+    "description": "Label of the button that confirms turning off Automated Protocol Review and removing the study details saved in the protocol."
+  },
+  "protocolBuilder.review.reviewFeature.turnOffDescription": {
+    "defaultMessage": "The study details saved in this protocol for Automated Protocol Review will be removed.",
+    "description": "Explanation in the confirmation dialog shown when a researcher turns off Automated Protocol Review. The study details are the research questions, population and other facts about the study that they gave the review."
+  },
+  "protocolBuilder.review.reviewFeature.turnOffTitle": {
+    "defaultMessage": "Turn off Automated Protocol Review?",
+    "description": "Title of the confirmation dialog shown when a researcher turns off Automated Protocol Review while study details are saved in their protocol."
   },
   "protocolBuilder.review.severity.serious": {
     "defaultMessage": "Serious",

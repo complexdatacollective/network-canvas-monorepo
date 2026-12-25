@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { interfaceTextShownBy } from '@codaco/interview/supplied-wording';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
-import { useProtocolIssues } from '@codaco/protocol-builder/issues/useProtocolIssues';
 import {
   testId,
   testOptionId,
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
+import { useProtocolIssues } from '@codaco/protocol-builder/issues/useProtocolIssues';
 import {
   asEntityAttributeReference,
   createDefaultFinishSessionStage,
