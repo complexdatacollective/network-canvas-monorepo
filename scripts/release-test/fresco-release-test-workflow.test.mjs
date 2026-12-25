@@ -123,6 +123,7 @@ const happyPath = () => ({
   'migration-seed-result': passingScript('migrationSeed'),
   'upgrade-swap': { ok: true, imageId: `sha256:${'b'.repeat(64)}` },
   'migration-lane': passingScript('migration'),
+  'editing-upgrade-lane': passingScript('editingUpgrade'),
   'migration-resume-lane': passingScript('migrationResume'),
   'export-capture': {
     area: 'capture',
@@ -179,6 +180,8 @@ const happyPath = () => ({
   'schema9-interview-lane': passingScript('schema9'),
   'health-lane': passingScript('health'),
   'localization-lane': passingScript('localization'),
+  'editing-lane': passingScript('editing'),
+  'editing-sweep-lane': passingScript('editingSweep'),
   'up-analytics': {
     ok: true,
     baseUrl: 'http://localhost:3212',
@@ -3906,6 +3909,9 @@ const scriptLaneCases = [
   ['migration-seed-result', 'migrationSeed'],
   ['migration-lane', 'migration'],
   ['migration-resume-lane', 'migrationResume'],
+  ['editing-upgrade-lane', 'editingUpgrade'],
+  ['editing-lane', 'editing'],
+  ['editing-sweep-lane', 'editingSweep'],
   ['health-lane', 'health'],
   ['localization-lane', 'localization'],
   ['analytics-lane', 'analytics'],
@@ -3933,7 +3939,7 @@ for (const [label, area] of scriptLaneCases) {
 
   test(`a ${area} check that stops running is not a check that passed`, async () => {
     const r = happyPath();
-    const dropped = expectedScriptChecks[area][1];
+    const dropped = expectedScriptChecks[area].at(-1);
     r[label].checks = r[label].checks.filter((c) => c.id !== dropped);
     const { result } = await run(r);
     assert.equal(result.verdict, 'incomplete');
@@ -4153,7 +4159,9 @@ test('the migration phases run at the moments they describe', async () => {
   assert.ok(at('migration-seed-result') < at('upgrade-swap'));
   assert.ok(at('upgrade-swap') < at('migration-lane'));
   assert.ok(at('migration-lane') < at('export-capture'));
-  assert.ok(at('export-capture') < at('migration-resume-lane'));
+  assert.ok(at('export-capture') < at('editing-upgrade-lane'));
+  // The old interview has to resume after version 2 is live.
+  assert.ok(at('editing-upgrade-lane') < at('migration-resume-lane'));
   assert.ok(at('migration-resume-lane') < at('verify-data-integrity'));
   assert.ok(at('migration-resume-lane') < at('verify-crud'));
   const seed = promptFor(prompts, 'seed-baseline');
@@ -4169,6 +4177,31 @@ test('the migration phases run at the moments they describe', async () => {
     promptFor(prompts, 'migration-seed-result'),
     /artifacts\/migration\/seed-result\.json/,
   );
+});
+
+// The editing lane drives English pages, so it has to run before the account
+// changes language. Its last phase restarts the container, which would break
+// whatever else was using it.
+test('protocols are edited in English, and the container is restarted last', async () => {
+  const { prompts } = await run(happyPath());
+  const order = prompts.map((p) => p.label);
+  const at = (label) => {
+    const index = order.indexOf(label);
+    assert.notEqual(index, -1, `${label} never ran`);
+    return index;
+  };
+  assert.ok(at('schema9-interview-lane') < at('editing-lane'));
+  assert.ok(at('editing-lane') < at('localization-lane'));
+  assert.ok(at('localization-lane') < at('editing-sweep-lane'));
+  for (const [label, args] of [
+    ['editing-upgrade-lane', '--lane upgrade --phase upgrade'],
+    ['editing-lane', '--lane fresh --phase fresh'],
+    ['editing-sweep-lane', '--lane fresh --phase sweep'],
+  ])
+    assert.ok(
+      promptFor(prompts, label).includes(`editing-lane.mjs ${args}`),
+      label,
+    );
 });
 
 // The seed phase runs inside the seed agent's checklist, but its checks are
@@ -4257,6 +4290,10 @@ test('the setup checklists import the schema 7 sample without a question', async
     /"release-test-kept-schema-8" and "release-test-schema-7"/,
   );
   assert.match(integrity, /exactly 2 more than before the upgrade/);
+  assert.match(
+    integrity,
+    /participant count and the interview count are now each exactly 1 more/,
+  );
 });
 
 // The seeded interviews are test interviews, and the build under test leaves
@@ -4295,6 +4332,7 @@ test('the expected check ids are exactly the ids the drivers emit', () => {
     'interview-lane.mjs': ['interview'],
     'schema9-interview-lane.mjs': ['schema9'],
     'migration-lane.mjs': ['migrationSeed', 'migration', 'migrationResume'],
+    'editing-lane.mjs': ['editingUpgrade', 'editing', 'editingSweep'],
     'health-lane.mjs': ['health'],
     'localization-lane.mjs': ['localization'],
     'two-factor-lane.mjs': ['twoFactor'],
@@ -4311,7 +4349,7 @@ test('the expected check ids are exactly the ids the drivers emit', () => {
         `${file} does not emit "${id}", which the workflow requires`,
       );
     const emitted = [
-      ...driver.matchAll(/(?:attempt|check)\(\s*'([a-z0-9-]+)'/g),
+      ...driver.matchAll(/(?:attempt|check|publishedAs)\(\s*'([a-z0-9-]+)'/g),
     ].map((m) => m[1]);
     for (const id of new Set(emitted))
       assert.ok(
@@ -4368,6 +4406,9 @@ test('the script agents are told to report the driver, not to interpret it', asy
     'migration-seed-result',
     'migration-lane',
     'migration-resume-lane',
+    'editing-upgrade-lane',
+    'editing-lane',
+    'editing-sweep-lane',
     'health-lane',
     'localization-lane',
     'analytics-lane',
@@ -4701,6 +4742,9 @@ const hotfixHappyPath = () => {
     'migration-lane',
     'migration-resume-lane',
     'schema9-interview-lane',
+    'editing-upgrade-lane',
+    'editing-lane',
+    'editing-sweep-lane',
   ])
     delete r[label];
   r['build-image'] = {
@@ -4739,6 +4783,9 @@ test('a clean Fresco 4 hotfix run certifies with its own line’s lanes', async 
       'migrationSeed',
       'migration',
       'migrationResume',
+      'editingUpgrade',
+      'editing',
+      'editingSweep',
       'interview-ego-form-opens-with-introduction',
     ],
   });
@@ -4748,6 +4795,9 @@ test('a clean Fresco 4 hotfix run certifies with its own line’s lanes', async 
     'migration-lane',
     'migration-resume-lane',
     'schema9-interview-lane',
+    'editing-upgrade-lane',
+    'editing-lane',
+    'editing-sweep-lane',
   ])
     assert.ok(!labels.has(label), `${label} ran on the Fresco 4 line`);
   assert.match(

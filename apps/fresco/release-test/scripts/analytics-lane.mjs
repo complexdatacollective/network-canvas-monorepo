@@ -40,6 +40,7 @@ import {
   uploadProtocol,
   ADMIN_USER,
 } from './fresco-driver.mjs';
+import { answerImportQuestion } from './interview-walk.mjs';
 import { lane, postgresContainer } from './lanes.mjs';
 import { relayHost } from './relay-host.mjs';
 import { evaluateAnalyticsContract } from './relay-payload-protocol.mjs';
@@ -98,7 +99,7 @@ const DAMAGED_FIXTURES = [
   {
     id: 'analytics-damaged-missing-resource-named',
     file: 'missing-asset.netcanvas',
-    expect: /refers to a file that isn't included in it: "Duck clip"/i,
+    expect: /some of its files are missing.*Duck clip/i,
     why: 'the resource is named as the researcher named it, not by its internal filename',
   },
   {
@@ -221,11 +222,9 @@ try {
         let said = '';
         while (Date.now() < deadline) {
           await page.waitForTimeout(2000);
-          said =
-            (await page
-              .locator('[data-testid=toast-viewport]')
-              .textContent()
-              .catch(() => '')) ?? '';
+          // Some refusals are a notification and some are a dialog. Both have
+          // the role.
+          said = (await page.getByRole('dialog').allTextContents()).join(' ');
           if (fixture.expect.test(said)) break;
         }
         return {
@@ -258,6 +257,7 @@ try {
       let after = before;
       while (Date.now() < deadline && after === before) {
         await page.waitForTimeout(2000);
+        await answerImportQuestion(page);
         after = Number(psql('select count(*) from "Protocol";'));
       }
       return {

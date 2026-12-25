@@ -99,10 +99,10 @@ try {
   // takes: the wizard is only the first administrator's way in.
   checks.push(
     await attempt('two-factor-forced-after-sign-in', async () => {
-      await page
-        .getByRole('button', { name: /Sign out/i })
-        .click()
-        .catch(() => {});
+      await page.getByRole('button', { name: /Sign out/i }).click();
+      // Signing out opens the sign-in page itself, and a second navigation
+      // that starts before that one has ended is aborted.
+      await page.waitForURL((url) => url.pathname === '/signin');
       await page.context().clearCookies();
       await signIn(page, {
         lane: laneName,

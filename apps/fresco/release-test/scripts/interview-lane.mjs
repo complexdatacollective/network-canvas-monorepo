@@ -34,6 +34,7 @@ import {
 } from './fresco-driver.mjs';
 import { readInterviewExport } from './interview-export-contract.mjs';
 import {
+  answerImportQuestion,
   exportAllInterviews,
   nextStage as nextStageOf,
   openInterview,
@@ -137,6 +138,7 @@ try {
       let id = '';
       while (Date.now() < deadline && !id) {
         await page.waitForTimeout(2000);
+        await answerImportQuestion(page);
         id = psql(
           `select id from "Protocol" where name in ('fresco-release-test', 'fresco-release-test.netcanvas') order by "importedAt" desc limit 1;`,
         );
@@ -263,7 +265,7 @@ try {
         .allTextContents()
         .catch(() => []);
       const formField = await page
-        .locator('[data-field-name="ego_name"]')
+        .getByRole('textbox', { name: 'What is your name?' })
         .isVisible()
         .catch(() => false);
       return {
@@ -280,7 +282,8 @@ try {
 
   checks.push(
     await attempt('interview-ego-form-answered', async () => {
-      const field = page.locator('[data-field-name="ego_name"] input');
+      // By its question: the migration to schema 9 gives the variable a new id.
+      const field = page.getByRole('textbox', { name: 'What is your name?' });
       await field.fill(TRANSCRIPT.egoName);
       // Blur is load-bearing: protocol forms validate on blur and the next
       // control is only ready once validation has run.
