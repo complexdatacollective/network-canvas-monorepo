@@ -194,6 +194,9 @@ describe('editing an attribute in its row', () => {
     const { drafts } = setUp({ readOnly: true });
     expect(await nameField()).toHaveAttribute('readonly');
     expect(drafts.size).toBe(0);
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    // It can be reached, so that a screen reader can read why it is unavailable.
+    expect(save).toBeEnabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
   });
 });

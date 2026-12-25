@@ -63,7 +63,7 @@ const messages = defineMessages({
 });
 
 /** Why the protocol cannot be changed, as a sentence, while it cannot be. */
-function useReasonInWords(): string | undefined {
+export function useReadOnlySentence(): string | undefined {
   const intl = useAppIntl();
   const access = useEditorAccess();
   if (access.state === 'editing') return undefined;
@@ -109,7 +109,7 @@ export function ReadOnlyReason({
   children,
 }: Readonly<{ children: ReactNode }>): ReactNode {
   const id = useId();
-  const text = useReasonInWords();
+  const text = useReadOnlySentence();
   const reason = useMemo(
     () => (text === undefined ? undefined : { id, text }),
     [id, text],
