@@ -16,7 +16,7 @@ keeps the Family Pedigree stage that has already been released, unchanged.
 Selecting a person opens a side panel for their details. Hovering a person, or
 focusing them from the keyboard, offers to add a parent, partner, sibling or
 child. Each person is shown with the Label of their node type. The participant
-is never asked their name, and is named "You". People whom the participant
+is never asked their name, and is named "You" if they have no name. People whom the participant
 leaves unnamed are named with a kinship word in the stage's wording: gendered (mother, brother), gamete-based (egg parent, sperm parent),
 or the participant's own choice. When gender identity is asked, those words
 follow each person's gender identity; otherwise they follow sex assigned at

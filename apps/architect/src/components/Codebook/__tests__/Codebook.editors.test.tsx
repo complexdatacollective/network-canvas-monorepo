@@ -205,7 +205,7 @@ describe('the codebook’s editors', () => {
   });
 
   it.each([
-    ['the participant', 'Ego', 'Edit the participant'],
+    ['the ego', 'Ego', 'Edit the ego'],
     ['the interview', 'Interview', 'Edit the interview'],
   ])(
     'opens the dynamic attributes of %s for editing',

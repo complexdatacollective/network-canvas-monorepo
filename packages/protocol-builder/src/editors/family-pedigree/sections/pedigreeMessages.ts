@@ -818,7 +818,7 @@ export const familyPedigreeMessages = defineMessages({
     defaultMessage:
       'Choose the kinship words used by this stage to create an intuitive and inclusive interview environment.',
     description:
-      'Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. The participant themselves is always shown as “You”.',
+      'Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. A participant who has no name is shown as “You”, unless the researcher has written other words for them.',
   },
   framingLabel: {
     id: 'protocolBuilder.pedigree.framingLabel',

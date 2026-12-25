@@ -2984,8 +2984,8 @@
     "description": "Read by screen readers after the name of an undirected edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “between Person and Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage."
   },
   "protocolBuilder.entitySelect.egoEditLabel": {
-    "defaultMessage": "Edit the participant",
-    "description": "Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the participant (the person being interviewed)."
+    "defaultMessage": "Edit the ego",
+    "description": "Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the ego (the person being interviewed)."
   },
   "protocolBuilder.entitySelect.missingOptionLabel": {
     "defaultMessage": "{typeId} — this type is no longer in the codebook",
@@ -6845,7 +6845,7 @@
   },
   "protocolBuilder.pedigree.framingSavedDescription": {
     "defaultMessage": "Choose the kinship words used by this stage to create an intuitive and inclusive interview environment.",
-    "description": "Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. The participant themselves is always shown as “You”."
+    "description": "Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. A participant who has no name is shown as “You”, unless the researcher has written other words for them."
   },
   "protocolBuilder.pedigree.framingTitle": {
     "defaultMessage": "Wording",
