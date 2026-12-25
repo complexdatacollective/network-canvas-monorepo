@@ -4,6 +4,7 @@ import { assetReference } from '../asset-reference.ts';
 import { FilterSchema } from '../filters/index.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
+import { RULE_SITES } from '../rule-sites.ts';
 import { ColumnMappingSchema } from './data-file-columns.ts';
 
 export const panelSchema = z
@@ -53,19 +54,19 @@ export type Panel = z.infer<typeof panelSchema>;
  * A stage's side panels, and everything true of them that reads no further
  * than the stage itself.
  *
- * The edge-rule check lives here rather than in the whole-protocol refinement
- * because it needs only the stage: a host validating one stage on its own (a
- * stage editor saving the stage it is editing) refuses it at that moment,
- * instead of letting it through until the whole protocol is validated.
+ * The check of edge rules (`RULE_SITES`) is here rather than in the
+ * whole-protocol refinement because it needs only the stage: a host validating
+ * one stage on its own (a stage editor saving the stage it is editing) refuses
+ * it at that moment, instead of letting it through until the whole protocol is
+ * validated.
  */
 export const panelsSchema = z
   .array(panelSchema)
   .optional()
   .superRefine((panels, ctx) => {
-    if (!panels) return;
+    if (!panels || RULE_SITES.panelDataFile.edge) return;
 
-    // External-data panels: filter rules must target node attributes, not
-    // edges (the panel data source is a flat list of node rows).
+    // The rows of a data file are a flat list, without edges.
     panels.forEach((panel, panelIndex) => {
       if (panel.dataSource === 'existing' || !panel.filter?.rules) return;
       panel.filter.rules.forEach((rule, ruleIndex) => {
