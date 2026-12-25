@@ -1,10 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { SuperJSON } from 'superjson';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import {
   buildConnectivityIndex,
   createNetworkIndex,
@@ -34,9 +32,17 @@ import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell'
 import {
   decryptValue,
   deriveInterviewKey,
-  encryptValue,
 } from '../../Anonymisation/encryptionFormat';
 import { withoutSoftHyphens } from '../generatedLabels';
+import {
+  addedId,
+  encryptAnswers,
+  enterPassphrase,
+  panel,
+  PASSPHRASE,
+  symbolOf,
+  WithoutMotion,
+} from './pedigreeCanvas';
 import { formattersIn } from './pedigreeWords';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
@@ -47,7 +53,6 @@ beforeEach(() => {
   lastSynced = undefined;
 });
 
-const PASSPHRASE = 'correct horse battery staple';
 const LOCK = '🔒';
 const TODAY = '2026-12-24';
 
@@ -187,30 +192,9 @@ async function family({
   const payload = si.getInterviewPayload({ currentStep: 1 });
 
   if (encrypted) {
-    const { variables } = personDefinitionOf(payload);
-    variables[stage.name] = { ...variables[stage.name], encrypted: true };
-    const key = await deriveInterviewKey(PASSPHRASE, payload.id);
-    for (const node of payload.network.nodes) {
-      const nodeId = node[entityPrimaryKeyProperty];
-      const typed = names[nodeId];
-      if (typed === undefined) continue;
-      const stored = await encryptValue(key, typed, {
-        nodeId,
-        variableId: stage.name,
-      });
-      node[entityAttributesProperty][stage.name] = stored.data;
-      node[entitySecureAttributesMeta] = { [stage.name]: { iv: stored.iv } };
-    }
+    await encryptAnswers(payload, stage.name, names);
   }
   return { payload, name: stage.name, relationship };
-}
-
-function WithoutMotion({ children }: { children: ReactNode }) {
-  return (
-    <AnimationProvider disableAnimations reducedMotion="always">
-      {children}
-    </AnimationProvider>
-  );
 }
 
 async function renderFamily(options?: FamilyOptions): Promise<Family> {
@@ -232,30 +216,12 @@ const drawnIds = () =>
     .getAllByTestId('pedigree-person')
     .map((node) => node.dataset.personId ?? '');
 
-const symbolOf = (id: string) => {
-  const node = document.querySelector(`[data-person-id="${id}"]`);
-  if (!(node instanceof HTMLElement)) throw new Error(`No ${id} drawn`);
-  // The canvas is hidden from assistive technology while the panel is open.
-  return within(node).getAllByRole('button', { hidden: true })[0]!;
-};
-
 /** What a symbol shows, without the soft hyphens a long word may break at. */
 const shownOn = (id: string) =>
   withoutSoftHyphens(symbolOf(id).textContent ?? '').trim();
 
 const shownOnEveryone = () =>
   Object.fromEntries(drawnIds().map((id) => [id, shownOn(id)]));
-
-const panel = () => screen.getByTestId('pedigree-person-panel');
-
-/** The id of the relative being added. */
-const addedId = () => {
-  const added = drawnIds().find(
-    (id) => !['ego', 'mum', 'dad', 'sis1', 'sis2'].includes(id),
-  );
-  if (added === undefined) throw new Error('No relative being added is drawn');
-  return added;
-};
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -277,22 +243,6 @@ const leave = async (user: User, direction: 'Next' | 'Previous') => {
     { timeout: 10_000 },
   );
 };
-
-async function enterPassphrase(user: User) {
-  await user.click(screen.getByTestId('passphrase-banner'));
-  const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
-  await user.type(
-    within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
-    PASSPHRASE,
-  );
-  await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-  // Deriving the key takes a moment.
-  await waitFor(
-    () =>
-      expect(screen.queryByTestId('passphrase-banner')).not.toBeInTheDocument(),
-    { timeout: 30_000 },
-  );
-}
 
 /** The network as the interview last wrote it. */
 const storedNetwork = () => {
@@ -808,22 +758,11 @@ describe('the Label on the Family Pedigree', () => {
       name: 'secret',
       type: 'text',
       component: 'Text',
-      encrypted: true,
     };
     definition.label = {
       en: `{${attributeName('node', secret)}}`,
     };
-    const key = await deriveInterviewKey(PASSPHRASE, drawn.payload.id);
-    const stored = await encryptValue(key, 'Rosebud', {
-      nodeId: 'mum',
-      variableId: secret,
-    });
-    const mum = drawn.payload.network.nodes.find(
-      (node) => node[entityPrimaryKeyProperty] === 'mum',
-    );
-    if (mum === undefined) throw new Error('No mother');
-    mum[entityAttributesProperty][secret] = stored.data;
-    mum[entitySecureAttributesMeta] = { [secret]: { iv: stored.iv } };
+    await encryptAnswers(drawn.payload, secret, { mum: 'Rosebud' });
     render(
       <StoryInterviewShell rawPayload={SuperJSON.stringify(drawn.payload)} />,
       { wrapper: WithoutMotion },

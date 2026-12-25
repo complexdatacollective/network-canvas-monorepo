@@ -1,14 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { SuperJSON } from 'superjson';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
 import { stubMeasuredLayout } from '../../../__tests__/layoutObservers';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
+import { personButton, WithoutMotion } from './pedigreeCanvas';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -39,14 +38,6 @@ function interview() {
   return SuperJSON.stringify(si.getInterviewPayload({ currentStep: 0 }));
 }
 
-function WithoutMotion({ children }: { children: ReactNode }) {
-  return (
-    <AnimationProvider disableAnimations reducedMotion="always">
-      {children}
-    </AnimationProvider>
-  );
-}
-
 async function renderStage() {
   render(<StoryInterviewShell rawPayload={interview()} />, {
     wrapper: WithoutMotion,
@@ -61,12 +52,6 @@ async function renderStage() {
 
 const drawn = (id: string) =>
   document.querySelector(`[data-person-id="${id}"]`) !== null;
-
-const personButton = (id: string) => {
-  const node = document.querySelector(`[data-person-id="${id}"]`);
-  if (!(node instanceof HTMLElement)) throw new Error(`No ${id} drawn`);
-  return within(node).getByRole('button');
-};
 
 // Disabled toolbar buttons stay in the toolbar's roving focus, so they are
 // marked aria-disabled; the details panel hides the rest of the stage from

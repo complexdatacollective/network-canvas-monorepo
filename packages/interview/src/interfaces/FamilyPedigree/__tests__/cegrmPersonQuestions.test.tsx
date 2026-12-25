@@ -2,11 +2,9 @@ import { createRequire } from 'node:module';
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { SuperJSON } from 'superjson';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -16,6 +14,7 @@ import {
 import { stubMeasuredLayout } from '../../../__tests__/layoutObservers';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
 import { nameFingerprint } from '../model';
+import { panel, symbolOf, WithoutMotion } from './pedigreeCanvas';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -181,23 +180,6 @@ function withContentBefore(
     },
   };
 }
-
-function WithoutMotion({ children }: { children: ReactNode }) {
-  return (
-    <AnimationProvider disableAnimations reducedMotion="always">
-      {children}
-    </AnimationProvider>
-  );
-}
-
-const symbolOf = (id: string) => {
-  const node = document.querySelector(`[data-person-id="${id}"]`);
-  if (!(node instanceof HTMLElement)) throw new Error(`No ${id} drawn`);
-  // The canvas is hidden from assistive technology while the panel is open.
-  return within(node).getAllByRole('button', { hidden: true })[0]!;
-};
-
-const panel = () => screen.getByTestId('pedigree-person-panel');
 
 /** The panel's words as they read on screen, spaces collapsed. */
 const panelText = () => (panel().textContent ?? '').replace(/\s+/g, ' ').trim();

@@ -1,10 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { SuperJSON } from 'superjson';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
   asEntityAttributeReference,
@@ -18,18 +16,21 @@ import {
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
-  entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
 import { stubMeasuredLayout } from '../../../__tests__/layoutObservers';
 import { testId } from '../../../__tests__/testIds';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
-import {
-  deriveInterviewKey,
-  encryptValue,
-} from '../../Anonymisation/encryptionFormat';
 import { withoutSoftHyphens } from '../generatedLabels';
 import { nameFingerprint } from '../model';
+import {
+  addedId,
+  encryptAnswers,
+  enterPassphrase,
+  panel,
+  symbolOf,
+  WithoutMotion,
+} from './pedigreeCanvas';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -41,7 +42,6 @@ stubMeasuredLayout();
 // the node, only for someone with neither a name nor words: never on the
 // pedigree, where everyone has one or the other.
 const TYPE_LABEL = 'Family member';
-const PASSPHRASE = 'correct horse battery staple';
 
 type InterviewOptions = {
   /** The protocol's only language. */
@@ -380,17 +380,7 @@ async function interview({
     };
     age.prompt = { ...age.prompt, fr: 'Quel âge ?' };
     // Given on an earlier visit protected with the passphrase.
-    const key = await deriveInterviewKey(PASSPHRASE, payload.id);
-    const encrypted = await encryptValue(key, 'Jules', {
-      nodeId: 'mum',
-      variableId: nickname,
-    });
-    const mum = payload.network.nodes.find(
-      (node) => node[entityPrimaryKeyProperty] === 'mum',
-    );
-    if (!mum) throw new Error('No mother in the network');
-    mum[entityAttributesProperty][nickname] = encrypted.data;
-    mum[entitySecureAttributesMeta] = { [nickname]: { iv: encrypted.iv } };
+    await encryptAnswers(payload, nickname, { mum: 'Jules' });
   }
 
   if (ageOnlyIfAnswered !== undefined) {
@@ -446,48 +436,25 @@ async function interview({
     };
     if (protectedNickname !== undefined) {
       // Given on an earlier visit protected with the passphrase.
-      const key = await deriveInterviewKey(PASSPHRASE, payload.id);
-      const encrypted = await encryptValue(key, 'Jules', {
-        nodeId: 'mum',
-        variableId: protectedNickname,
-      });
-      const mum = payload.network.nodes.find(
-        (node) => node[entityPrimaryKeyProperty] === 'mum',
-      );
-      if (!mum) throw new Error('No mother in the network');
-      mum[entityAttributesProperty][protectedNickname] = encrypted.data;
-      mum[entitySecureAttributesMeta] = {
-        [protectedNickname]: { iv: encrypted.iv },
-      };
+      await encryptAnswers(payload, protectedNickname, { mum: 'Jules' });
     }
   }
 
   if (mumEncryptedName !== undefined) {
     // Saved encrypted on an earlier visit protected with the passphrase.
-    const relativeType = payload.protocol.codebook.node?.[relatives.id] as {
-      variables: Record<string, { encrypted?: boolean }>;
-    };
-    const name = relativeType.variables[stage.name];
-    if (name) name.encrypted = true;
-    const key = await deriveInterviewKey(PASSPHRASE, payload.id);
-    const encrypted = await encryptValue(key, mumEncryptedName, {
-      nodeId: 'mum',
-      variableId: stage.name,
-    });
-    const mum = payload.network.nodes.find(
-      (node) => node[entityPrimaryKeyProperty] === 'mum',
-    );
-    if (!mum) throw new Error('No mother in the network');
-    mum[entityAttributesProperty][stage.name] = encrypted.data;
+    await encryptAnswers(payload, stage.name, { mum: mumEncryptedName });
     if (encryptedNameIsSavedLabel) {
+      const storedName = payload.network.nodes.find(
+        (node) => node[entityPrimaryKeyProperty] === 'mum',
+      )?.[entityAttributesProperty][stage.name];
+      if (storedName === undefined) throw new Error('No name stored');
       payload.stageMetadata = {
         0: {
           ...metadata,
-          generatedLabels: { mum: nameFingerprint(encrypted.data) },
+          generatedLabels: { mum: nameFingerprint(storedName) },
         },
       };
     }
-    mum[entitySecureAttributesMeta] = { [stage.name]: { iv: encrypted.iv } };
   }
 
   render(<StoryInterviewShell rawPayload={SuperJSON.stringify(payload)} />, {
@@ -496,44 +463,10 @@ async function interview({
   await screen.findAllByTestId('pedigree-person');
 }
 
-function WithoutMotion({ children }: { children: ReactNode }) {
-  return (
-    <AnimationProvider disableAnimations reducedMotion="always">
-      {children}
-    </AnimationProvider>
-  );
-}
-
-const symbolOf = (id: string) => {
-  const node = document.querySelector(`[data-person-id="${id}"]`);
-  if (!(node instanceof HTMLElement)) throw new Error(`No ${id} drawn`);
-  // The canvas is hidden from assistive technology while the panel is open.
-  return within(node).getAllByRole('button', { hidden: true })[0]!;
-};
-
 /** The label drawn in a symbol, as it reads without the soft hyphens a
  * long word may break at. */
 const canvasLabel = (id: string) =>
   withoutSoftHyphens(symbolOf(id).textContent ?? '').trim();
-
-/** The ids of the symbols drawn for the relatives being added. */
-const addedIds = () =>
-  screen
-    .getAllByTestId('pedigree-person')
-    .map((node) => node.getAttribute('data-person-id'))
-    .filter(
-      (id): id is string =>
-        id !== null && !['ego', 'mum', 'dad', 'sis1', 'sis2'].includes(id),
-    );
-
-/** The id of the symbol drawn for the relative being added. */
-const addedId = () => {
-  const [added] = addedIds();
-  if (!added) throw new Error('No relative being added is drawn');
-  return added;
-};
-
-const panel = () => screen.getByTestId('pedigree-person-panel');
 
 /** The node label the panel's question shows, as it is drawn on screen. */
 const questionValue = () => {
@@ -803,17 +736,8 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
   it('calls a relative by their encrypted name once it is decrypted', async () => {
     await interview({ mumEncryptedName: 'Julie' });
     const user = userEvent.setup();
-    await user.click(screen.getByTestId('passphrase-banner'));
-    const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
-    await user.type(
-      within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
-      PASSPHRASE,
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    // Deriving the key takes a moment.
-    await waitFor(() => expect(canvasLabel('mum')).toBe('Julie'), {
-      timeout: 30_000,
-    });
+    await enterPassphrase(user);
+    await waitFor(() => expect(canvasLabel('mum')).toBe('Julie'));
     await openPanelOf('mum');
 
     await waitFor(() => expect(questionValue()).toBe('Julie'));
@@ -827,20 +751,7 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
     });
     expect(canvasLabel('mum')).toBe('Mother');
     const user = userEvent.setup();
-    await user.click(screen.getByTestId('passphrase-banner'));
-    const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
-    await user.type(
-      within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
-      PASSPHRASE,
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    await waitFor(
-      () =>
-        expect(
-          screen.queryByTestId('passphrase-banner'),
-        ).not.toBeInTheDocument(),
-      { timeout: 30_000 },
-    );
+    await enterPassphrase(user);
     await openPanelOf('mum');
 
     // The Name question is blank, as she has no name of her own.
@@ -849,24 +760,6 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
     expect(canvasLabel('mum')).toBe('Mother');
   }, 60_000);
 });
-
-/** Enters the passphrase through the banner that asks for it, and waits for
- * the key to be in force. */
-async function enterPassphrase(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByTestId('passphrase-banner'));
-  const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
-  await user.type(
-    within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
-    PASSPHRASE,
-  );
-  await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-  // Deriving the key takes a moment.
-  await waitFor(
-    () =>
-      expect(screen.queryByTestId('passphrase-banner')).not.toBeInTheDocument(),
-    { timeout: 30_000 },
-  );
-}
 
 describe('a Family Pedigree panel before the passphrase is entered', () => {
   const lockedName = () =>
