@@ -221,7 +221,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
     ).toEqual([
       {
         path: `${DEFINITIONS}.label.en`,
-        message: expect.stringContaining('participant'),
+        message: expect.stringContaining('an attribute of the ego'),
       },
     ]);
   });

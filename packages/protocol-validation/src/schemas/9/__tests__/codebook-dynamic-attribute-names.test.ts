@@ -54,7 +54,7 @@ const pathOf = (on: 'node' | 'edge' | 'ego', id: string) =>
 const OWNERS = [
   ['node', 'this node type'],
   ['edge', 'this edge type'],
-  ['ego', 'the participant'],
+  ['ego', 'the ego'],
 ] as const;
 
 describe('the names of a codebook entity type’s dynamic attributes', () => {
@@ -151,7 +151,7 @@ describe('the names of a codebook entity type’s dynamic attributes', () => {
       'another dynamic attribute of the interview',
       'the interview',
     );
-    const both = 'the participant or the interview';
+    const both = 'the ego or the interview';
     const codebook = codebookWith(
       {
         variables: variables('Nickname', 'ego'),
@@ -165,13 +165,8 @@ describe('the names of a codebook entity type’s dynamic attributes', () => {
     expect(issues).toHaveLength(3);
     expect(issues).toEqual(
       expect.arrayContaining([
-        problem(FIRST, 'nickname', 'an attribute of the participant', both),
-        problem(
-          SECOND,
-          'PRONOUN',
-          'a dynamic attribute of the participant',
-          both,
-        ),
+        problem(FIRST, 'nickname', 'an attribute of the ego', both),
+        problem(SECOND, 'PRONOUN', 'a dynamic attribute of the ego', both),
         own,
       ]),
     );

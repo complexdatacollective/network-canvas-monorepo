@@ -707,7 +707,7 @@ describe('the conditions of the owners in the codebook', () => {
   it.each([
     ['a node type', 'person', PERSON_VARIABLES],
     ['an edge type', 'knows', KNOWS_VARIABLES],
-    ['the participant', 'ego', EGO_VARIABLES],
+    ['the ego', 'ego', EGO_VARIABLES],
     ['the interview', 'interview', undefined],
   ] as const)('of %s cannot test a layout', (_, owner, variables) => {
     const problems = problemsOf(

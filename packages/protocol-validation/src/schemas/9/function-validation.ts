@@ -211,7 +211,7 @@ const NOT_ABOUT_A_NODE: Readonly<
   Record<Exclude<DefinitionOwner['entity'], 'node'>, string>
 > = {
   edge: 'an edge type’s',
-  ego: 'the participant’s',
+  ego: 'the ego’s',
   interview: 'the interview’s',
 };
 

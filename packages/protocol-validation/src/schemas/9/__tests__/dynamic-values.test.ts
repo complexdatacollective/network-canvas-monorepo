@@ -1257,7 +1257,7 @@ describe('what a node type’s label can show', () => {
     ).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use an attribute of the participant, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
+        'cannot use an attribute of the ego, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
     });
     expect(statusOf({ kind: 'intrinsic', name: 'protocolName' })).toEqual({
       status: 'unavailable',
@@ -1355,7 +1355,7 @@ describe('what a node type’s label can show', () => {
     expect(statusOf({ kind: 'function', id: EGO_INITIALS })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that cannot use an attribute of the participant, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
+        'has a function that cannot use an attribute of the ego, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
     });
     // Through any number of other functions.
     expect(statusOf({ kind: 'function', id: CHAINED }).status).toBe(

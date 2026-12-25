@@ -29,7 +29,11 @@ import {
   type Functions,
 } from './functions.ts';
 import { resolveRuleAttribute } from './rule-attributes.ts';
-import { RULE_SITES, type RuleSite } from './rule-sites.ts';
+import {
+  RULE_SITES,
+  type RuleSite,
+  ruleSiteAllowsFunction,
+} from './rule-sites.ts';
 import { attributesReadBy, type TextReadPlace } from './text-reads.ts';
 import { attributeOfType } from './variables/attribute-type-phrase.ts';
 
@@ -249,24 +253,19 @@ const functionSiteProblem = (
   const use = Object.hasOwn(functions, functionId)
     ? functions[functionId]
     : undefined;
-  if (use === undefined) return undefined;
-  const roles = functionRolesRead(functionId, functions);
-  const readsOnly = (...offered: DynamicValueRole[]) =>
-    [...roles].every((role) => offered.includes(role));
+  if (
+    use === undefined ||
+    ruleSiteAllowsFunction(site, functionRolesRead(functionId, functions))
+  ) {
+    return undefined;
+  }
   if (allowed === 'interview') {
-    return readsOnly('ego')
-      ? undefined
-      : `Skip logic can use only a function that reads values of the participant or of the interview, and ${describeFunction(use)} in this rule reads a value of a node or an edge. Remove this rule.`;
+    return `Skip logic can use only a function that reads values of the ego or of the interview, and ${describeFunction(use)} in this rule reads a value of a node or an edge. Remove this rule.`;
   }
   if (allowed === 'any') {
-    return readsOnly('node', 'ego')
-      ? undefined
-      : `The filter of a side panel can use only a function that reads values of the listed node, the participant or the interview, and ${describeFunction(use)} in this rule reads another value. Remove this rule.`;
+    return `The filter of a side panel can use only a function that reads values of the listed node, the ego or the interview, and ${describeFunction(use)} in this rule reads another value. Remove this rule.`;
   }
-  return readsOnly('node', 'edge', 'ego') &&
-    roles.has('node') !== roles.has('edge')
-    ? undefined
-    : `A filter of the nodes or edges of a stage can use only a function that reads a value of the node or of the edge that is filtered, and not of both. This is not true of ${describeFunction(use)} in this rule. Remove this rule.`;
+  return `A filter of the nodes or edges of a stage can use only a function that reads a value of the node or of the edge that is filtered, and not of both. This is not true of ${describeFunction(use)} in this rule. Remove this rule.`;
 };
 
 /**
@@ -290,7 +289,7 @@ const siteProblem = (
   if (rule.type === 'ego' && !allowed.ego) {
     return {
       message: listsDataFile(site)
-        ? 'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.'
+        ? 'A side panel that lists the rows of a data file cannot filter them by a rule about the ego. Remove this rule.'
         : 'A filter of the nodes or edges of a stage cannot use a rule about the ego. Use a rule about a node or an edge.',
       path: ['type'],
     };
@@ -402,7 +401,7 @@ const CODEBOOK_OWNER_TESTS: Readonly<
 > = {
   node: 'A node type’s label and dynamic attributes can test only the node itself, its edges and the interview',
   edge: 'An edge type’s dynamic attributes can test only the edge itself and the interview',
-  ego: 'The participant’s dynamic attributes can test only the participant and the interview',
+  ego: 'The ego’s dynamic attributes can test only the ego and the interview',
   interview:
     'The interview’s dynamic attributes can test only other dynamic attributes of the interview and the results of functions',
 };
@@ -424,7 +423,7 @@ const codebookOwnerProblem = (
 ): string | undefined => {
   const foreign =
     rule.type === 'ego'
-      ? entity !== 'ego' && 'the participant'
+      ? entity !== 'ego' && 'the ego'
       : rule.type === 'node'
         ? entity !== 'node' && 'a node'
         : rule.type === 'edge'

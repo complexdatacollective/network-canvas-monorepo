@@ -42,7 +42,7 @@ const LABEL_NAME = 'label';
 const OWNER_NAMES: Readonly<Record<ExportedAttribute['owner'], string>> = {
   node: 'this node type',
   edge: 'this edge type',
-  ego: 'the participant',
+  ego: 'the ego',
   interview: 'the interview',
 };
 

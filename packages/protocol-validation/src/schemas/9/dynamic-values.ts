@@ -610,7 +610,7 @@ export type DynamicValueSiteContext = Readonly<{
 }>;
 
 const ROLE_NAMES: Readonly<Record<DynamicValueRole, string>> = {
-  ego: 'the participant',
+  ego: 'the ego',
   node: 'the node this stage is about',
   edge: 'the edge this stage is about',
   dyadSource: 'the first node of the pair',
@@ -653,7 +653,7 @@ const roleName = (
 ): string => {
   if (context.codebookEntity === undefined) return ROLE_NAMES[role];
   if (role === context.codebookEntity) return 'the node that it is about';
-  if (role === 'ego') return 'the participant';
+  if (role === 'ego') return 'the ego';
   return role === 'edge' ? 'another edge' : 'another node';
 };
 
@@ -803,11 +803,7 @@ const roleUnavailable = (
   problem: foreignToLabel(role, context)
     ? `cannot use ${description}, because ${LABEL_REASON}`
     : `cannot use ${description}, because the wording does not refer to ${
-        role === 'ego'
-          ? 'the participant'
-          : role === 'edge'
-            ? 'that edge'
-            : 'that node'
+        role === 'ego' ? 'the ego' : role === 'edge' ? 'that edge' : 'that node'
       }`,
 });
 

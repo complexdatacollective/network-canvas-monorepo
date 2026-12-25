@@ -21,7 +21,7 @@ export type OwnerValue =
 const READABLE_VALUES: Readonly<Record<DefinitionOwner['entity'], string>> = {
   node: 'a value of the node that this node type describes, or a dynamic attribute of the interview',
   edge: 'a value of the edge that this edge type describes, or a dynamic attribute of the interview',
-  ego: 'a value of the participant, or a dynamic attribute of the interview',
+  ego: 'a value of the ego, or a dynamic attribute of the interview',
   interview: 'a dynamic attribute of the interview',
 };
 

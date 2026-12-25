@@ -278,7 +278,7 @@ describe('the functions of an edge type and of the participant', () => {
       {
         path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
         message:
-          'The "Find attribute" function is about a node, so the participant’s dynamic attributes cannot use it.',
+          'The "Find attribute" function is about a node, so the ego’s dynamic attributes cannot use it.',
       },
     ]);
   });
@@ -299,7 +299,7 @@ describe('the functions of an edge type and of the participant', () => {
     expect(problems).toContainEqual({
       path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
       message:
-        'The "Node number" function is about a node, so the participant’s dynamic attributes cannot use it.',
+        'The "Node number" function is about a node, so the ego’s dynamic attributes cannot use it.',
     });
   });
 
@@ -796,7 +796,7 @@ describe('a rule about the participant in a node or an edge type’s definitions
           'type',
         ),
         message:
-          'A node type’s label and dynamic attributes can test only the node itself, its edges and the interview, so they cannot use a rule about the participant. Remove this rule.',
+          'A node type’s label and dynamic attributes can test only the node itself, its edges and the interview, so they cannot use a rule about the ego. Remove this rule.',
       },
     ]);
   });
@@ -821,7 +821,7 @@ describe('a rule about the participant in a node or an edge type’s definitions
           'type',
         ),
         message:
-          'An edge type’s dynamic attributes can test only the edge itself and the interview, so they cannot use a rule about the participant. Remove this rule.',
+          'An edge type’s dynamic attributes can test only the edge itself and the interview, so they cannot use a rule about the ego. Remove this rule.',
       },
     ]);
   });
