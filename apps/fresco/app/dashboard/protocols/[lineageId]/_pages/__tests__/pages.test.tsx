@@ -31,6 +31,7 @@ import Providers from '~/components/Providers';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
+import { withLastingHost } from '~/lib/protocol-editing/testing/withLastingHost';
 import {
   createReviewStorage,
   withReviewStorage,
@@ -189,33 +190,6 @@ const withStorageProblem = (
     resources: { ...host.resources, importUnavailable },
   };
   return { ...client, host: () => limited };
-};
-
-/** The host of the draft stays the same when the lease changes, as in the app. */
-const withLastingHost = (
-  client: ProtocolEditingClient,
-): ProtocolEditingClient => {
-  const host = client.host('draft');
-  const listeners = new Set<() => void>();
-  let snapshot = host.protocol.getSnapshot();
-  client.lease.subscribe(() => {
-    const { access } = client.host('draft').protocol.getSnapshot();
-    snapshot = { ...snapshot, access };
-    for (const listener of listeners) listener();
-  });
-  const lasting = {
-    ...host,
-    protocol: {
-      getSnapshot: () => snapshot,
-      subscribe: (listener: () => void) => {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    },
-  };
-  return { ...client, host: () => lasting };
 };
 
 const withKey = (value: string): CurrentProtocol => ({
