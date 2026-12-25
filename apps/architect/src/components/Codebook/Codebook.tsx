@@ -406,24 +406,26 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     });
   };
 
-  const { deleteAttribute, deleteType, deleteLayout } = useCodebookDeletion();
-  const { editEntity, addVariable, addLayout, dialogs } = useCodebookEditors({
-    onCreated: (created) =>
-      goTo(typeSectionKey(created), {
-        ...(created.attribute === undefined
-          ? {}
-          : { attributeId: created.attribute }),
-        highlight: true,
-      }),
-    onLayoutCreated: (layoutId) =>
-      goTo(LAYOUTS_KEY, { attributeId: layoutId, highlight: true }),
-    onLinkClosed: () => onLinkClosed?.(),
-    focusAfterClose: () => {
-      const id = movedTo.current;
-      movedTo.current = null;
-      return id === null ? null : document.getElementById(id);
-    },
-  });
+  const { deleteAttribute, deleteDynamicAttribute, deleteType, deleteLayout } =
+    useCodebookDeletion();
+  const { editEntity, editDynamicAttribute, addVariable, addLayout, dialogs } =
+    useCodebookEditors({
+      onCreated: (created) =>
+        goTo(typeSectionKey(created), {
+          ...(created.attribute === undefined
+            ? {}
+            : { attributeId: created.attribute }),
+          highlight: true,
+        }),
+      onLayoutCreated: (layoutId) =>
+        goTo(LAYOUTS_KEY, { attributeId: layoutId, highlight: true }),
+      onLinkClosed: () => onLinkClosed?.(),
+      focusAfterClose: () => {
+        const id = movedTo.current;
+        movedTo.current = null;
+        return id === null ? null : document.getElementById(id);
+      },
+    });
 
   // Follows a link once: `onLinkClosed` drops it from the URL, so the same
   // link can be followed again.
@@ -441,7 +443,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     const section = all.find(({ key }) => key === sectionKey);
     // A link to a type that is no longer in the codebook leads nowhere.
     if (section === undefined) return;
-    // A dynamic attribute is edited in the editor of its owner.
+    // A dynamic attribute is edited in a dialog, and not in its row.
     if (
       attribute !== undefined &&
       section.kind === 'type' &&
@@ -449,7 +451,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     ) {
       // oxlint-disable-next-line react/set-state-in-effect -- the URL asked for this, and only once it has rendered
       goTo(sectionKey, { attributeId: attribute, highlight: true });
-      editEntity(link.entity, link.type, { focus: attribute, fromLink: true });
+      editDynamicAttribute(section.subject, attribute, { fromLink: true });
       return;
     }
     if (attribute !== undefined && hasRow(all, { sectionKey, id: attribute })) {
@@ -470,6 +472,7 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
     if (link.type === undefined || attribute !== undefined) onLinkClosed?.();
     else editEntity(link.entity, link.type, { fromLink: true });
   }, [
+    editDynamicAttribute,
     editEntity,
     editorRef,
     followedLink,
@@ -637,6 +640,16 @@ const CodebookContent = ({ link, onLinkClosed }: CodebookProps) => {
                   onAddAttribute={() => {
                     if (subject.entity !== 'interview') addVariable(subject);
                   }}
+                  onEditDynamicAttribute={(id) =>
+                    editDynamicAttribute(subject, id)
+                  }
+                  onDeleteDynamicAttribute={(attribute) =>
+                    deleteDynamicAttribute(
+                      subject,
+                      attribute,
+                      focusAfterDeletion,
+                    )
+                  }
                   onDeleteAttribute={(attribute) => {
                     // The interview has no attributes of this kind.
                     if (subject.entity === 'interview') return;

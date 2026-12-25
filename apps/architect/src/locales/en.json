@@ -459,6 +459,10 @@
     "defaultMessage": "Attribute with name \"{name}\" already exists",
     "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
   },
+  "architect.codebook.error.dynamicAttributeInUse": {
+    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.",
+    "description": "Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places."
+  },
   "architect.codebook.error.invalidName": {
     "defaultMessage": "An attribute name can’t contain tabs, line breaks or other control characters.",
     "description": "Actionable codebook write refusal for an attribute name that contains an invisible control character. Any script, spaces and punctuation are allowed in an attribute name."
@@ -542,6 +546,10 @@
   "architect.codebook.section.attributesWithDynamic": {
     "defaultMessage": "{count, plural, one {# attribute} other {# attributes}} ({dynamic, number} dynamic)",
     "description": "How many attributes the participant, a node type or an edge type has, on the Codebook page of Architect. count is the number of all attributes; dynamic is how many of them are dynamic attributes, which the codebook makes from other attributes. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.createDynamicAttribute": {
+    "defaultMessage": "Create dynamic attribute",
+    "description": "Button in the section “Interview” on the Codebook page of Architect that opens a window for creating a dynamic attribute of the interview: an attribute whose value is calculated during the interview. Create is a verb."
   },
   "architect.codebook.section.dynamicAttributes": {
     "defaultMessage": "{count, plural, one {# dynamic attribute} other {# dynamic attributes}}",

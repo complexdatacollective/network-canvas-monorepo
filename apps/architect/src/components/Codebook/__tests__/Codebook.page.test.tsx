@@ -880,7 +880,7 @@ describe('links to the page', () => {
     expect(nameField()).toHaveValue('contactFreq_edited');
   });
 
-  it('move to a dynamic attribute, and open the editor of its owner at it', async () => {
+  it('move to a dynamic attribute, and open its editor', async () => {
     const first = renderCodebook();
     await first.user.type(search(), 'zzz');
     first.unmount();
@@ -892,12 +892,10 @@ describe('links to the page', () => {
     });
 
     const dialog = await screen.findByRole('dialog', {
-      name: 'Edit the interview',
+      name: 'Dynamic attribute for the interview',
     });
-    await waitFor(() =>
-      expect(
-        within(dialog).getByRole('button', { name: /Age group/ }),
-      ).toHaveFocus(),
+    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
+      'Age group',
     );
     // The page behind the dialog is inert.
     expect(screen.getByRole('searchbox', { hidden: true })).toHaveValue('');

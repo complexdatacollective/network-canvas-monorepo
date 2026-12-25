@@ -11,6 +11,7 @@ import CreateCodebookVariableDialog, {
 import CreateLayoutDialog, {
   type CreateLayoutSession,
 } from '@codaco/protocol-builder/codebook/components/CreateLayoutDialog';
+import { StoredAttributeEditor } from '@codaco/protocol-builder/codebook/dynamicAttributes/StoredAttributeEditor';
 import {
   createEntityTypeId,
   createVariableId,
@@ -22,9 +23,17 @@ import type { EntityRef, OwnerRef } from './codebookLinks';
 type EntitySession = CodebookEntityEditorSession &
   Readonly<{ fromLink: boolean }>;
 
+type DynamicAttributeSession = Readonly<{
+  key: string;
+  owner: OwnerRef;
+  /** Absent for a new one. */
+  attributeId?: string | undefined;
+  fromLink: boolean;
+}>;
+
 type CodebookEditorsOptions = Readonly<{
   /** Told of a new type or attribute, so that the page can move to it. */
-  onCreated: (created: EntityRef & Readonly<{ attribute?: string }>) => void;
+  onCreated: (created: OwnerRef & Readonly<{ attribute?: string }>) => void;
   /** Told of a new layout, for the same reason. */
   onLayoutCreated: (layoutId: string) => void;
   /** Told when an editor that a link opened is closed. */
@@ -40,7 +49,7 @@ type CodebookEditors = Readonly<{
   /**
    * Opens the editor for a node or edge type, or for a new one, or for the
    * participant or the interview; `focus` names the definition to open it to
-   * (`'label'` for a node type's Label, or a dynamic attribute's id).
+   * (`'label'` for a node type's Label).
    */
   editEntity(
     entity: OwnerRef['entity'],
@@ -49,6 +58,15 @@ type CodebookEditors = Readonly<{
   ): void;
   /** Opens the editor for a new attribute of a type, or of the ego. */
   addVariable(subject: EntityRef): void;
+  /**
+   * Opens the editor for a dynamic attribute of a type, of the ego or of the
+   * interview, or for a new one.
+   */
+  editDynamicAttribute(
+    owner: OwnerRef,
+    attributeId?: string,
+    options?: Readonly<{ fromLink?: boolean }>,
+  ): void;
   /** Opens the dialog for a new layout. */
   addLayout(): void;
   /** The open dialogs, rendered once by whoever owns the triggers. */
@@ -69,7 +87,9 @@ export function useCodebookEditors({
   const entityEditor = useDialogSession<EntitySession>();
   const variableEditor = useDialogSession<CreateCodebookVariableSession>();
   const layoutEditor = useDialogSession<CreateLayoutSession>();
+  const dynamicAttributeEditor = useDialogSession<DynamicAttributeSession>();
   const openEntity = entityEditor.openSession;
+  const openDynamicAttribute = dynamicAttributeEditor.openSession;
   const openVariable = variableEditor.openSession;
 
   const editEntity = useCallback<CodebookEditors['editEntity']>(
@@ -106,6 +126,14 @@ export function useCodebookEditors({
     [openVariable],
   );
 
+  const editDynamicAttribute = useCallback<
+    CodebookEditors['editDynamicAttribute']
+  >(
+    (owner, attributeId, { fromLink = false } = {}) =>
+      openDynamicAttribute({ key: uuid(), owner, attributeId, fromLink }),
+    [openDynamicAttribute],
+  );
+
   const openLayout = layoutEditor.openSession;
   const addLayout = useCallback(
     () => openLayout({ key: uuid() }),
@@ -119,6 +147,8 @@ export function useCodebookEditors({
     entityEditor.closeSession();
     if (entitySession?.fromLink === true) onLinkClosed();
   };
+
+  const dynamicAttributeSession = dynamicAttributeEditor.session;
 
   const dialogs = (
     <>
@@ -149,6 +179,24 @@ export function useCodebookEditors({
           finalFocus={focusAfterClose}
         />
       )}
+      {dynamicAttributeSession !== null && (
+        <StoredAttributeEditor
+          key={dynamicAttributeSession.key}
+          open={dynamicAttributeSession.open}
+          onClose={() => {
+            dynamicAttributeEditor.closeSession();
+            if (dynamicAttributeSession.fromLink) onLinkClosed();
+          }}
+          owner={dynamicAttributeSession.owner}
+          attributeId={dynamicAttributeSession.attributeId}
+          onSaved={(attribute) => {
+            if (dynamicAttributeSession.attributeId === undefined) {
+              onCreated({ ...dynamicAttributeSession.owner, attribute });
+            }
+          }}
+          finalFocus={focusAfterClose}
+        />
+      )}
       {layoutSession !== null && (
         <CreateLayoutDialog
           session={layoutSession}
@@ -162,5 +210,11 @@ export function useCodebookEditors({
     </>
   );
 
-  return { editEntity, addVariable, addLayout, dialogs };
+  return {
+    editEntity,
+    editDynamicAttribute,
+    addVariable,
+    addLayout,
+    dialogs,
+  };
 }

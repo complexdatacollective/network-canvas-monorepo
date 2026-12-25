@@ -38,6 +38,13 @@ const errorMessages = defineMessages({
     description:
       'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
   },
+  dynamicAttributeInUse: {
+    id: 'architect.codebook.error.dynamicAttributeInUse',
+    defaultMessage:
+      'This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.',
+    description:
+      'Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places.',
+  },
   typeInUse: {
     id: 'architect.codebook.error.typeInUse',
     defaultMessage:
@@ -74,6 +81,7 @@ import {
   type LayoutDefinition,
   type Variable,
   withoutRosterLayoutNamesOf,
+  withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
 import {
   CodebookNameSchema,
@@ -83,6 +91,7 @@ import {
 import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import type { RootState } from '~/ducks/store';
 import { getVariablesForSubject } from '~/selectors/codebook';
+import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import {
@@ -320,6 +329,26 @@ export const deleteVariableAsync = createAppAsyncThunk(
   },
 );
 
+/** What a dynamic attribute belongs to. */
+type DynamicAttributeOwner = Readonly<{
+  entity: Entity | 'interview';
+  type?: string | undefined;
+}>;
+
+export const deleteDynamicAttributeAsync = createAppAsyncThunk(
+  'codebook/deleteDynamicAttributeAsync',
+  async (
+    { id, ...owner }: DynamicAttributeOwner & Readonly<{ id: string }>,
+    { dispatch, getState },
+  ) => {
+    // Rejects for the same reason as `deleteVariableAsync`.
+    if (getDynamicAttributeUses(getState()).has(id)) {
+      throw new Error(createMessageError(errorMessages.dynamicAttributeInUse));
+    }
+    dispatch(codebookSlice.actions.deleteDynamicAttribute({ owner, id }));
+  },
+);
+
 /**
  * Whether the protocol references this entity type anywhere — the same indexes
  * the Codebook's "used in" tags are built from (`makeGetEntityWithUsage`), read
@@ -426,6 +455,28 @@ export const writeInterview = (
   } else {
     codebook.interview = definition;
   }
+};
+
+/**
+ * An owner in the codebook without its dynamic attribute `id`, and without the
+ * conditions and functions that nothing else in it reads.
+ */
+const withoutDynamicAttribute = <
+  T extends Pick<InterviewDefinition, 'dynamicAttributes'>,
+>(
+  definition: T | undefined,
+  id: string,
+): T => {
+  const { dynamicAttributes = {}, ...rest } = definition ?? {};
+  const kept = omit(dynamicAttributes, id);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the owner that was given, with one entry of an optional record left out
+  return withoutUnusedTextDefinitions(
+    {
+      ...rest,
+      ...(size(kept) > 0 && { dynamicAttributes: kept }),
+    },
+    undefined,
+  ) as T;
 };
 
 const getStateWithUpdatedType = (
@@ -546,6 +597,28 @@ const codebookSlice = createSlice({
       return Object.keys(layouts).length === 0
         ? withoutRosterNames
         : { ...withoutRosterNames, layouts };
+    },
+    deleteDynamicAttribute: (
+      state,
+      action: PayloadAction<
+        Readonly<{ owner: DynamicAttributeOwner; id: string }>
+      >,
+    ) => {
+      const { owner, id } = action.payload;
+      const { entity, type } = owner;
+      if (entity === 'interview') {
+        writeInterview(state, withoutDynamicAttribute(state.interview, id));
+        return;
+      }
+      if (entity === 'ego') {
+        if (state.ego) state.ego = withoutDynamicAttribute(state.ego, id);
+        return;
+      }
+      const types = state[entity];
+      const definition = type === undefined ? undefined : types?.[type];
+      if (types && type !== undefined && definition) {
+        types[type] = withoutDynamicAttribute(definition, id);
+      }
     },
     deleteVariable: (state, action: PayloadAction<DeleteVariablePayload>) => {
       const { entity, type, variable } = action.payload;

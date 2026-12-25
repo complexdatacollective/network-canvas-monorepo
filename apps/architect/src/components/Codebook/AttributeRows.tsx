@@ -32,6 +32,7 @@ import {
   stagesAmong,
 } from './codebookSections';
 import type { UsageMeta } from './helpers';
+import SectionIconButton from './SectionIconButton';
 import { UsageLinks } from './UsageLinks';
 import type { CodebookColumn } from './useCodebookColumns';
 import { deletionMessages } from './useCodebookDeletion';
@@ -498,18 +499,24 @@ export const LabelRow = ({
 
 /**
  * A dynamic attribute, with what its value is in place of validation rules,
- * which it cannot have. It is edited in the editor of its owner, which its row
- * opens at the attribute, so where it is used is listed in the row.
+ * which it cannot have. Its row opens its editor in a dialog, so where it is
+ * used is listed in the row, beside the button that deletes it, which is not
+ * available while anything uses it.
  */
 export const DynamicAttributeRow = ({
   controlId,
   attribute,
   columns,
   onEdit,
+  onDelete,
   readOnly,
   highlighted,
 }: DefinitionRowProps &
-  Readonly<{ attribute: DynamicAttributeRowData; highlighted: boolean }>) => {
+  Readonly<{
+    attribute: DynamicAttributeRowData;
+    onDelete: () => void;
+    highlighted: boolean;
+  }>) => {
   const intl = useAppIntl();
   const { name, type, description, matchedOptions, value, inUse, usage } =
     attribute;
@@ -537,7 +544,30 @@ export const DynamicAttributeRow = ({
               {intl.formatMessage(messages.value, { value })}
             </span>
           ),
-        usedIn: inUse ? <UsageLinks usage={usage} /> : describeUsage([], intl),
+        usedIn: (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              {inUse ? <UsageLinks usage={usage} /> : describeUsage([], intl)}
+            </div>
+            <SectionIconButton
+              name={`Delete dynamic attribute ${name}`}
+              tooltip={intl.formatMessage(deletionMessages.deleteAttribute)}
+              color="destructive"
+              icon={<Trash2 aria-hidden />}
+              unavailableReason={
+                inUse
+                  ? intl.formatMessage(
+                      stagesAmong(usage).length === usage.length
+                        ? messages.removeFromStages
+                        : messages.removeFromPlaces,
+                    )
+                  : undefined
+              }
+              disabled={readOnly}
+              onClick={onDelete}
+            />
+          </div>
+        ),
       }}
     />
   );

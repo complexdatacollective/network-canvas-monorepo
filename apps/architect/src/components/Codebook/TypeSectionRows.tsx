@@ -16,6 +16,7 @@ import { getCodebook } from '~/selectors/protocol';
 import { AttributeRow, DynamicAttributeRow, LabelRow } from './AttributeRows';
 import {
   type AttributeRow as AttributeRowData,
+  type DynamicAttributeRow as DynamicAttributeRowData,
   stagesAmong,
   type TypeSection,
 } from './codebookSections';
@@ -114,6 +115,12 @@ const messages = defineMessages({
     description:
       'Button on a node type or edge type section of the Codebook page that opens a window for adding a new variable (attribute) recorded for that type.',
   },
+  createDynamicAttribute: {
+    id: 'architect.codebook.section.createDynamicAttribute',
+    defaultMessage: 'Create dynamic attribute',
+    description:
+      'Button in the section “Interview” on the Codebook page of Architect that opens a window for creating a dynamic attribute of the interview: an attribute whose value is calculated during the interview. Create is a verb.',
+  },
   noAttributes: {
     id: 'architect.codebook.variables.noAttributes',
     defaultMessage: 'No attributes.',
@@ -183,6 +190,9 @@ type TypeSectionRowsProps = SectionRowsProps &
     editorRef: Ref<CodebookVariableInlineEditorHandle>;
     onEditType: (focus?: string) => void;
     onAddAttribute: () => void;
+    /** Opens a dynamic attribute, or a new one where no id is given. */
+    onEditDynamicAttribute: (id?: string) => void;
+    onDeleteDynamicAttribute: (attribute: DynamicAttributeRowData) => void;
     onDeleteAttribute: (attribute: AttributeRowData) => void;
     onDeleteType: () => void;
   }>;
@@ -208,6 +218,8 @@ const TypeSectionRows = ({
   editorRef,
   onEditType,
   onAddAttribute,
+  onEditDynamicAttribute,
+  onDeleteDynamicAttribute,
   onDeleteAttribute,
   onDeleteType,
 }: TypeSectionRowsProps) => {
@@ -277,17 +289,21 @@ const TypeSectionRows = ({
         }
         actions={
           <>
-            {!isInterview && (
-              <Button
-                variant="text"
-                size="sm"
-                icon={<Plus aria-hidden />}
-                disabled={readOnly}
-                onClick={onAddAttribute}
-              >
-                {intl.formatMessage(messages.addAttribute)}
-              </Button>
-            )}
+            <Button
+              variant="text"
+              size="sm"
+              icon={<Plus aria-hidden />}
+              disabled={readOnly}
+              onClick={
+                isInterview ? () => onEditDynamicAttribute() : onAddAttribute
+              }
+            >
+              {intl.formatMessage(
+                isInterview
+                  ? messages.createDynamicAttribute
+                  : messages.addAttribute,
+              )}
+            </Button>
             <SectionIconButton
               name={
                 isType
@@ -362,7 +378,8 @@ const TypeSectionRows = ({
               controlId={rowControlId(section.key, attribute.id)}
               attribute={attribute}
               columns={columns}
-              onEdit={() => onEditType(attribute.id)}
+              onEdit={() => onEditDynamicAttribute(attribute.id)}
+              onDelete={() => onDeleteDynamicAttribute(attribute)}
               readOnly={readOnly}
               highlighted={
                 highlighted === rowControlId(section.key, attribute.id)
