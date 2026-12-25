@@ -1,6 +1,7 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import {
   type FixtureStage,
   fixtureStageIds,
@@ -19,10 +20,7 @@ import { loadWalkthrough } from '../parseWalkthrough.ts';
  *
  * Some sections appear only once a setting they depend on is on, such as the
  * built-in wording of a bin's "place every node" notice, so those settings are
- * switched on first. The Language Chooser is the exception: a host that lists
- * the protocol's languages puts its own section in place of the package's, so
- * the guide's fields are checked where that is done (in Architect,
- * StageLanguagesSection.test.tsx).
+ * switched on first.
  */
 
 afterEach(cleanup);
@@ -31,9 +29,6 @@ const contentFile = /^\.\.\/content\/(.+)\.md$/;
 const stageTypes = Object.keys(import.meta.glob('../content/*.md')).map(
   (path) => contentFile.exec(path)?.[1] ?? path,
 );
-
-/** The guide's fields are in the languages section that the host adds. */
-const CHECKED_ELSEWHERE = new Set(['LanguageChooser']);
 
 /** A configured fixture stage of each type, by type. */
 const fixtureStageOfType = new Map<string, FixtureStage>();
@@ -67,6 +62,11 @@ const REVEAL: Readonly<
   // ...and a name generator's minimum and maximum notices.
   NameGenerator: (fields) =>
     withBehaviours(fields, { minNodes: 1, maxNodes: 5 }),
+  // A heading of the researcher's own opens the built-in wording section.
+  LanguageChooser: (fields) => ({
+    ...fields,
+    title: { 'en-US': 'Pick a language' },
+  }),
   // The optional pedigree sections render their fields only once switched on.
   FamilyPedigree: (fields) => {
     const current = fields.nodeConfiguration;
@@ -88,6 +88,11 @@ const REVEAL: Readonly<
   },
 };
 
+/** The default language is chosen only in a protocol with several languages. */
+const LANGUAGES: Readonly<Record<string, ProtocolLocalization>> = {
+  LanguageChooser: { defaultLocale: 'en-US', locales: ['en-US', 'fr'] },
+};
+
 describe('walkthrough sections', () => {
   it('has a fixture stage for every stage type with a walkthrough', () => {
     expect(stageTypes.filter((type) => !fixtureStageOfType.has(type))).toEqual(
@@ -95,7 +100,7 @@ describe('walkthrough sections', () => {
     );
   });
 
-  it.each(stageTypes.filter((type) => !CHECKED_ELSEWHERE.has(type)))(
+  it.each(stageTypes)(
     '%s names only sections and fields its editor renders',
     async (type) => {
       const walkthrough = await loadWalkthrough(type);
@@ -106,6 +111,7 @@ describe('walkthrough sections', () => {
 
       const reveal = REVEAL[type];
       const harness = renderStageEditor({
+        localization: LANGUAGES[type],
         stage: {
           id: stage.id,
           type: stage.type,

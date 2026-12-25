@@ -340,8 +340,8 @@ function StageEditorFormBody({
     lostMessage: string | undefined;
     discardDraft: (message: string) => void;
   }>) {
-  const { formId, access, holder, readOnlyReason, creation, save } =
-    useStageEdit();
+  const edit = useStageEdit();
+  const { formId, access, holder, readOnlyReason, creation, save } = edit;
   // Everything below the shell asks one question — may this write? — and a
   // stage the host has not granted yet answers it exactly as one somebody else
   // holds does. What differs is what is SAID about it, and that is decided
@@ -352,7 +352,7 @@ function StageEditorFormBody({
   // (which the shell above answers by drawing something else) cannot be the
   // access a host's slot is called with.
   const slotAccess = access === 'unavailable' ? 'pending' : access;
-  const writeRefusal = writeRefusalOf({ access, holder, readOnlyReason });
+  const writeRefusal = writeRefusalOf(edit);
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
   const { name: languageName } = useLanguageNaming();
@@ -1128,7 +1128,8 @@ function StageEditorFormBody({
                 where a top-level `Section` is an `h3`.
               */}
               <LayoutGroup id={layoutGroupId}>
-                {access === 'readOnly' && (
+                {/* Only the host can say what to do about a removed stage. */}
+                {access === 'readOnly' && !edit.isRemoved && (
                   <Alert variant="info">
                     {stageReadOnlyNotice(intl, holder, readOnlyReason)}
                   </Alert>

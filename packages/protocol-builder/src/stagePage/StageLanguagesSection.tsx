@@ -1,9 +1,4 @@
-import {
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -16,12 +11,13 @@ import {
   type CurrentProtocol,
   type LanguageChange,
   type LocalizedStringHit,
-  type Stage,
   textPlaceOf,
 } from '@codaco/protocol-validation';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
+import { ProtocolLanguages } from '../languages/ProtocolLanguages.tsx';
+import type { OpenStageDraft } from '../languages/useLanguageActions.tsx';
 import BuilderSection from '../sections/BuilderSection.tsx';
 import type { StageFormDraft, StageIdentity } from '../stageDocument.ts';
 import { useOpenStageStore } from './openStageStore.ts';
@@ -41,19 +37,6 @@ const messages = defineMessages({
       'Description of the stage editor section listing the languages a participant can choose between. count is how many languages the protocol has. The Languages page is the page of the same name in the project navigation.',
   },
 });
-
-/**
- * The part of the stage's draft that a change to the protocol's languages
- * concerns, for the list that makes the change.
- */
-export type StageLanguagesDraft = Readonly<{
-  /** The localized strings that the stage's draft contains. */
-  texts: readonly LocalizedStringHit[];
-  /** The draft, and its position among the stages. */
-  stage?: Readonly<{ index: number; stage: Stage }>;
-  /** Makes a change of language in the draft as well. */
-  rewrite: (rewrite: LocalizedStringRewrite, change: LanguageChange) => void;
-}>;
 
 const NO_TEXTS: readonly LocalizedStringHit[] = [];
 
@@ -86,18 +69,13 @@ const rewriteStageFields = (
 
 /**
  * The protocol's languages, on the stage where participants choose between
- * them. The host draws the list and makes the changes, as on its Languages
- * page.
+ * them, with the controls of the Languages page.
  *
  * The stage open here is the one stage whose text is not all in the protocol,
  * so its unsaved text counts when a removal is checked, and a removal or a
  * change of language rewrites it as it rewrites the protocol.
  */
-export default function StageLanguagesSection({
-  renderLanguages,
-}: Readonly<{
-  renderLanguages: (draft: StageLanguagesDraft) => ReactNode;
-}>) {
+export default function StageLanguagesSection() {
   const intl = useAppIntl();
   const { identity, mapDocuments } = useStageEditorForm();
   const languageCount = useEditorProtocol(
@@ -132,7 +110,7 @@ export default function StageLanguagesSection({
     [identity, mapDocuments],
   );
 
-  const draft = useMemo<StageLanguagesDraft>(
+  const draft = useMemo<OpenStageDraft>(
     () => ({
       texts,
       ...(stage === undefined ? {} : { stage: { index: stageIndex, stage } }),
@@ -149,7 +127,7 @@ export default function StageLanguagesSection({
         count: languageCount,
       })}
     >
-      {renderLanguages(draft)}
+      <ProtocolLanguages draft={draft} />
     </BuilderSection>
   );
 }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import Surface from '@codaco/fresco-ui/layout/Surface';
@@ -95,6 +95,7 @@ export const Validation: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Technical details (English)' }),
     );
-    await expect(await canvas.findByText(/^stages\[1\]/)).toBeVisible();
+    const details = await canvas.findByText(/^stages\[1\]/);
+    await waitFor(() => expect(details).toBeVisible());
   },
 };

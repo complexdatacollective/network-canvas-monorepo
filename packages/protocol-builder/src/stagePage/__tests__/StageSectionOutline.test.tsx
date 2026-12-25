@@ -50,6 +50,7 @@ const section = (
   title,
   status,
   problems,
+  fields: [],
 });
 
 /** The sections themselves, as the editor renders them: focusable regions. */

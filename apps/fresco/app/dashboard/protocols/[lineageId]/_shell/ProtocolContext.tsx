@@ -55,6 +55,12 @@ const messages = defineMessages({
     description:
       'Reason why the draft of a protocol cannot be edited: the person has stopped editing, for example after a long time without activity. A button named “Start editing” is below this sentence.',
   },
+  deleted: {
+    id: 'fresco.ProtocolContext.deleted',
+    defaultMessage: 'This protocol was deleted.',
+    description:
+      'Reason why the draft of a protocol cannot be edited: a person has deleted the protocol while it was open.',
+  },
   version: {
     id: 'fresco.ProtocolContext.version',
     defaultMessage: 'A published version cannot be changed.',
@@ -95,6 +101,8 @@ const useReason = (lease: LeaseView, source: SourceId): string | null => {
           });
     case 'free':
       return intl.formatMessage(messages.free);
+    case 'deleted':
+      return intl.formatMessage(messages.deleted);
     case 'version':
       return intl.formatMessage(messages.version);
     case 'connecting':

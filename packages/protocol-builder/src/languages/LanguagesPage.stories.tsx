@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Redacted } from 'effect';
 import { useState } from 'react';
-import { expect, screen, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { EditorAccess } from '../host/editorHost.ts';
@@ -42,6 +43,8 @@ type ExampleProps = Readonly<{
   access: EditorAccess;
   /** The server cannot be reached, so no change is saved. */
   offline?: boolean;
+  /** Takes over each save, which waits until `finish` is called. */
+  onSaving?: (finish: () => void) => void;
   /** The page was opened by a link to the translation table. */
   tableOpen?: boolean;
 }>;
@@ -49,6 +52,7 @@ type ExampleProps = Readonly<{
 function LanguagesPageExample({
   access,
   offline = false,
+  onSaving,
   tableOpen = false,
 }: ExampleProps) {
   const [host] = useState(() => {
@@ -56,13 +60,23 @@ function LanguagesPageExample({
     if (tableOpen) {
       memory.links.navigate({ page: 'translations', missing: { kind: 'all' } });
     }
-    return offline
-      ? {
-          ...memory,
-          edit: () =>
-            Promise.resolve({ status: 'failed', retryable: true } as const),
-        }
-      : memory;
+    if (offline) {
+      return {
+        ...memory,
+        edit: () =>
+          Promise.resolve({ status: 'failed', retryable: true } as const),
+      };
+    }
+    if (onSaving) {
+      return {
+        ...memory,
+        edit: async (operation: ProtocolOperation) => {
+          await new Promise<void>((resolve) => onSaving(resolve));
+          return memory.edit(operation);
+        },
+      };
+    }
+    return memory;
   });
   return (
     <EditorHostProvider host={host}>
@@ -99,16 +113,32 @@ const openTable = async ({
   );
 };
 
-const typeSpanishWelcome = async (
+/**
+ * `name` allows for the isolating characters that surround each part of a
+ * cell's name when the page is read from right to left.
+ */
+const typeWelcome = async (
   table: Awaited<ReturnType<typeof openTable>>,
   userEvent: PlayContext['userEvent'],
+  name: RegExp,
+  translation: string,
 ) => {
-  const name = /^Stage 1 .*\bConfigure content Spanish$/;
   await userEvent.click(await table.findByRole('button', { name }));
   const editor = await table.findByRole('textbox', { name });
   await waitFor(() => expect(editor).toHaveFocus());
-  await userEvent.type(editor, 'Gracias por participar.');
+  await userEvent.type(editor, translation);
 };
+
+const typeSpanishWelcome = (
+  table: Awaited<ReturnType<typeof openTable>>,
+  userEvent: PlayContext['userEvent'],
+) =>
+  typeWelcome(
+    table,
+    userEvent,
+    /Stage 1\b.*\bConfigure content\b.* Spanish$/,
+    'Gracias por participar.',
+  );
 
 export const Languages: Story = {
   play: async ({ canvas }) => {
@@ -167,6 +197,34 @@ export const SavingTranslations: Story = {
   },
 };
 
+const onSaving = fn<(finish: () => void) => void>();
+
+/** A translation written during a save is not in it, so the table stays open. */
+export const TranslationsChangedDuringSave: Story = {
+  args: { onSaving },
+  play: async ({ canvas, userEvent }) => {
+    const table = await openTable({ canvas, userEvent });
+    await typeSpanishWelcome(table, userEvent);
+    await userEvent.click(table.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSaving).toHaveBeenCalledOnce());
+
+    await typeWelcome(
+      table,
+      userEvent,
+      /Stage 1\b.*\bConfigure content\b.* Arabic$/,
+      'شكرا لمشاركتك.',
+    );
+    onSaving.mock.lastCall?.[0]();
+
+    await expect(
+      await table.findByText(
+        /The changes that you have made since then are not saved yet/,
+      ),
+    ).toBeVisible();
+    await expect(table.getByRole('button', { name: 'Save' })).toBeEnabled();
+  },
+};
+
 /** What was typed stays in the table when it cannot be saved. */
 export const TranslationsNotSaved: Story = {
   args: { offline: true },
@@ -192,7 +250,16 @@ export const LanguagesNotChanged: Story = {
       await screen.findByRole('button', { name: 'Remove language' }),
     );
     await expect(
-      await screen.findByRole('button', { name: 'Remove language' }),
+      await screen.findByText(
+        'Nothing was saved, because something went wrong. Try again.',
+      ),
+    ).toBeVisible();
+    await expect(
+      screen.getByRole('button', { name: 'Remove language' }),
     ).toBeEnabled();
+    // The dialog hides the page behind it from assistive technology.
+    await expect(
+      canvas.getByRole('button', { name: 'Remove Arabic', hidden: true }),
+    ).toBeInTheDocument();
   },
 };

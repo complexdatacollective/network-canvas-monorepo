@@ -33,7 +33,6 @@ import {
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
-import { architectStageEditors } from '~/components/StageEditor/architectStageEditors';
 import StageEditorChrome, {
   StageEditorHeader,
 } from '~/components/StageEditor/StageEditorChrome';
@@ -111,7 +110,6 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
           formId={FORM_ID}
           actions={chrome}
           header={header}
-          registry={architectStageEditors}
         />
       </ProtocolBuilder>
     );

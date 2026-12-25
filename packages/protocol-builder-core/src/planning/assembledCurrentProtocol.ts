@@ -1,7 +1,10 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { SectionDoc } from '../sections/apply.ts';
-import { assembleProtocolSections } from '../sections/protocolDocument.ts';
+import {
+  type AssemblyOptions,
+  assembleProtocolSections,
+} from '../sections/protocolDocument.ts';
 
 const isCurrentProtocol = (
   value: Record<string, unknown>,
@@ -11,8 +14,9 @@ const isCurrentProtocol = (
 /** The protocol that a host's sections make. A host stores no older schema. */
 export function assembledCurrentProtocol(
   documents: Readonly<Record<string, SectionDoc>>,
+  options?: AssemblyOptions,
 ): Record<string, unknown> & CurrentProtocol {
-  const protocol = assembleProtocolSections(documents);
+  const protocol = assembleProtocolSections(documents, options);
   if (!isCurrentProtocol(protocol)) {
     throw new Error('Only a protocol of the current schema can be edited');
   }

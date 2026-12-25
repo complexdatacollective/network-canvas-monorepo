@@ -48,10 +48,10 @@ export type ProtocolListItem = Readonly<{
 export type ProtocolSummary = ProtocolListItem &
   Readonly<{ versions: readonly VersionSummary[] }>;
 
-/** Who may edit the draft, as this tab shows it. */
 /** Another person, or another tab, that asks to edit the draft. */
 export type LeaseRequest = Readonly<{ person: Person; requestedAt: string }>;
 
+/** Who may edit the draft, as this tab shows it. */
 export type LeaseView =
   | Readonly<{ status: 'connecting' }>
   | Readonly<{
@@ -68,6 +68,11 @@ export type LeaseView =
       requested: boolean;
     }>
   | Readonly<{ status: 'free' }>
+  /**
+   * The protocol was deleted while it was open. `host('draft')` keeps the last
+   * draft that this tab received, so that the person can download it.
+   */
+  | Readonly<{ status: 'deleted' }>
   /** A published version, which nobody can edit. */
   | Readonly<{ status: 'version' }>;
 

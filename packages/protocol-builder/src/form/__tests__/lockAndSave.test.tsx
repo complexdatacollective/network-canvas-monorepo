@@ -23,6 +23,7 @@ import {
   useCodebookSectionWrite,
 } from '../../codebook/writes.ts';
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
+import type { EditorAccess } from '../../host/editorHost.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
   ResourceClientProvider,
@@ -30,7 +31,12 @@ import {
   useStagedResources,
 } from '../../resources/client.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
-import { StageEditSession } from '../../stageEdit.tsx';
+import {
+  StageEditSession,
+  type StageEditTarget,
+  useStageEdit,
+  writeRefusalOf,
+} from '../../stageEdit.tsx';
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import {
   createInMemoryHost,
@@ -221,6 +227,38 @@ describe('a stage that the host opens read-only for a reason', () => {
   });
 });
 
+const editorOf =
+  (host: InMemoryHost, target: StageEditTarget) =>
+  (hostAccess: EditorAccess) => (
+    <ProtocolBuilder
+      adapter={host.adapter}
+      protocolId={host.protocolId}
+      access={hostAccess}
+    >
+      <ResourceClientProvider>
+        <StageEditSession target={target}>
+          <RefusedWrite />
+          <StageEditorShell
+            actions={({ access }) => <p data-testid="access">{access}</p>}
+          >
+            <Field
+              name="label"
+              label="Name of the stage"
+              component={InputField}
+            />
+          </StageEditorShell>
+        </StageEditSession>
+      </ResourceClientProvider>
+    </ProtocolBuilder>
+  );
+
+/** What a control in the form says when it may not write. */
+function RefusedWrite() {
+  return (
+    <p data-testid="refusal">{readMessage(writeRefusalOf(useStageEdit()))}</p>
+  );
+}
+
 describe('a stage that is open when the host takes the right to edit away', () => {
   const lost: ReadOnlyReason = {
     kind: 'leaseLost',
@@ -235,36 +273,16 @@ describe('a stage that is open when the host takes the right to edit away', () =
     'can be read, and keeps its changes: %s',
     async (_, target) => {
       const host = createInMemoryHost({ sections: fixtureProtocolSections() });
-      const editor = (readOnlyReason?: ReadOnlyReason) => (
-        <ProtocolBuilder
-          adapter={host.adapter}
-          protocolId={host.protocolId}
-          readOnlyReason={readOnlyReason}
-        >
-          <ResourceClientProvider>
-            <StageEditSession target={target}>
-              <StageEditorShell
-                actions={({ access }) => <p data-testid="access">{access}</p>}
-              >
-                <Field
-                  name="label"
-                  label="Name of the stage"
-                  component={InputField}
-                />
-              </StageEditorShell>
-            </StageEditSession>
-          </ResourceClientProvider>
-        </ProtocolBuilder>
-      );
+      const editor = editorOf(host, target);
       const user = userEvent.setup();
-      const { rerender } = render(editor());
+      const { rerender } = render(editor({ state: 'editing' }));
       const field = () =>
         screen.findByRole('textbox', { name: 'Name of the stage' });
       await waitFor(async () => expect(await field()).toBeEnabled());
       await user.clear(await field());
       await user.type(await field(), 'Unsaved words');
 
-      rerender(editor(lost));
+      rerender(editor({ state: 'readOnly', reason: lost }));
 
       expect(
         await screen.findByText(
@@ -275,12 +293,54 @@ describe('a stage that is open when the host takes the right to edit away', () =
       expect(await field()).toHaveValue('Unsaved words');
       expect(screen.getByTestId('access')).toHaveTextContent('readOnly');
 
-      rerender(editor());
+      rerender(editor({ state: 'editing' }));
 
       await waitFor(async () => expect(await field()).toBeEnabled());
       expect(await field()).toHaveValue('Unsaved words');
     },
   );
+});
+
+describe('a stage that is removed while it is open', () => {
+  it('is read-only, and gives that reason before the reason of the host', async () => {
+    const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+    const editor = editorOf(host, { stageId: STAGE_ID });
+    const user = userEvent.setup();
+    const { rerender } = render(editor({ state: 'editing' }));
+    const field = () =>
+      screen.findByRole('textbox', { name: 'Name of the stage' });
+    await waitFor(async () => expect(await field()).toBeEnabled());
+    await user.clear(await field());
+    await user.type(await field(), 'Unsaved words');
+
+    const following: EditorAccess = {
+      state: 'readOnly',
+      reason: { kind: 'person', displayName: Redacted.make('Ada') },
+    };
+    rerender(editor(following));
+    await screen.findByText(/Ada is editing this stage/);
+    // The page of a host is drawn again with each change of the protocol.
+    await act(async () => {
+      host.store.applyAsCollaborator(STAGE_SECTION, undefined);
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+    });
+    rerender(editor(following));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('refusal')).toHaveTextContent(
+        'The protocol no longer contains this stage.',
+      ),
+    );
+    expect(
+      screen.queryByText(/so you can read (it|this stage) but not change it/),
+    ).not.toBeInTheDocument();
+    rerender(editor({ state: 'editing' }));
+    expect(screen.getByTestId('access')).toHaveTextContent('readOnly');
+    expect(await field()).toBeDisabled();
+    expect(await field()).toHaveValue('Unsaved words');
+  });
 });
 
 describe('a stage the protocol has not answered for yet', () => {

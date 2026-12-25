@@ -9,9 +9,9 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Pattern } from '@codaco/art';
 import NavDrawer from '@codaco/fresco-ui/navigation/NavDrawer';
 
+import FollowerNote from '../_together/FollowerNote';
 import { useProtocol } from './ProtocolContext';
 import ProtocolMenu, { type ProtocolMenuProps } from './ProtocolMenu';
-import ReadOnlyNotice from './ReadOnlyNotice';
 import SaveStatus from './SaveStatus';
 import { placeOf } from './sections';
 import { useSourceName } from './useSourceName';
@@ -38,7 +38,10 @@ const messages = defineMessages({
 });
 
 /** On a narrow screen: a bar with the name, which opens the menu as a drawer. */
-export default function ProtocolMenuDrawer(props: ProtocolMenuProps) {
+export default function ProtocolMenuDrawer({
+  issues,
+  ...props
+}: ProtocolMenuProps) {
   const intl = useAppIntl();
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -51,9 +54,9 @@ export default function ProtocolMenuDrawer(props: ProtocolMenuProps) {
     <>
       <div
         data-protocol-bar
-        className="tablet-landscape:hidden tablet-portrait:px-6 sticky top-(--top-bar-height) z-40 px-4 pt-2 print:hidden"
+        className="tablet-landscape:hidden tablet-portrait:px-6 sticky top-(--top-bar-height) z-40 flex items-stretch gap-2 px-4 pt-2 print:hidden"
       >
-        <div className="bg-surface text-text flex min-h-12 items-center gap-2 rounded-sm shadow-md">
+        <div className="bg-surface text-text flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-sm shadow-md">
           <button
             type="button"
             id="protocol-menu"
@@ -89,6 +92,7 @@ export default function ProtocolMenuDrawer(props: ProtocolMenuProps) {
             <SaveStatus isStageOpen={isStageOpen} />
           </div>
         </div>
+        {issues}
         <NavDrawer
           open={open}
           onOpenChange={setOpen}
@@ -97,12 +101,12 @@ export default function ProtocolMenuDrawer(props: ProtocolMenuProps) {
           closeLabel={intl.formatMessage(messages.close)}
         >
           <div className="flex min-h-full flex-col">
-            <ProtocolMenu {...props} drawer />
+            <ProtocolMenu {...props} issues={null} drawer />
           </div>
         </NavDrawer>
       </div>
       <div className="tablet-landscape:hidden tablet-portrait:px-6 px-4 print:hidden">
-        <ReadOnlyNotice />
+        <FollowerNote />
       </div>
     </>
   );

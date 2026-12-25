@@ -8,13 +8,15 @@ import type {
 } from '@codaco/protocol-builder-core/contract/schemas';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import type { EditorAccess } from '../host/editorHost.ts';
+
 export type ProtocolBuilderAdapter = RpcAdapter<ProtocolBuilderRpcs>;
 
 export type ProtocolBuilderContextValue = Readonly<{
   adapter: ProtocolBuilderAdapter;
   protocolId: string;
-  /** Why no stage may be changed at present, whatever its own lock says. */
-  readOnlyReason?: ReadOnlyReason;
+  /** What the host lets this person do, whatever a stage's own lock says. */
+  access?: EditorAccess;
 }>;
 
 const ProtocolBuilderContext = createContext<

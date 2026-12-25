@@ -41,8 +41,8 @@ type FakeClient = Omit<ProtocolEditingClient, 'host'> &
     /** What the server would report, such as that another person edits. */
     setLease: (lease: LeaseView) => void;
     setSaves: (saves: SaveState) => void;
-    /** Replaces the draft, as when another person saves a change. */
-    setDraft: (protocol: CurrentProtocol) => void;
+    /** What another person has saved in the draft. */
+    setProtocol: (protocol: CurrentProtocol) => void;
   }>;
 
 const DONE: Outcome<null> = { data: null, error: null };
@@ -94,7 +94,7 @@ export function createFakeClient({
     lease.set(next);
   };
 
-  const setDraft = (next: CurrentProtocol) => {
+  const setProtocol = (next: CurrentProtocol) => {
     const current = lease.readable.getSnapshot();
     draftHost = createDraftHost(next, accessFor(current));
     lease.set({ ...current });
@@ -210,7 +210,7 @@ export function createFakeClient({
       discard: () => Promise.resolve({ data: 'discarded', error: null }),
     },
     setLease,
-    setDraft,
     setSaves: saves.set,
+    setProtocol,
   };
 }

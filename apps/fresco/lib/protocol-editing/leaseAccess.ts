@@ -23,6 +23,7 @@ export const accessFor = (lease: LeaseView): EditorAccess => {
               },
       };
     case 'free':
+    case 'deleted':
     case 'version':
     default:
       return { state: 'readOnly', reason: { kind: 'unavailable' } };

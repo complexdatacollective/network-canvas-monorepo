@@ -41,12 +41,14 @@ const messages = defineMessages({
 });
 
 /** Leaving waits for a change that is being saved, and asks if that fails. */
-export function useSaveCheck({ saves }: ProtocolEditingClient): void {
+export function useSaveCheck({ saves, lease }: ProtocolEditingClient): void {
   const intl = useAppIntl();
   const { openDialog } = useDialog();
 
   useLeaveCheck({
-    hasUnsaved: () => saves.getSnapshot() !== 'saved',
+    hasUnsaved: () =>
+      lease.getSnapshot().status !== 'deleted' &&
+      saves.getSnapshot() !== 'saved',
     ask: async () => {
       while (!(await saves.settled())) {
         // The change is lost. A message on the page says so.

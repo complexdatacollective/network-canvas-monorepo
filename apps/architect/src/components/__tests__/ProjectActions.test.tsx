@@ -14,7 +14,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
 import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
-import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { renderQueuedMessage } from '~/test/renderQueuedMessage';
 
@@ -147,7 +146,7 @@ const createTestStore = ({
 
 type TestStore = ReturnType<typeof createTestStore>;
 
-const editorHost = createMemoryEditorHost({ protocol: fixtureProtocol() });
+const editorHost = createMemoryEditorHost({ protocol });
 
 const wrap = (store: TestStore) => {
   return ({ children }: { children: ReactNode }) => (

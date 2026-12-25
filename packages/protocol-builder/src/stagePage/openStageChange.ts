@@ -45,6 +45,12 @@ const idOf = (member: unknown): string | null => {
     : null;
 };
 
+/**
+ * Which copy is written where both changed the same place, and there is
+ * nothing smaller in it to compare.
+ */
+type Winner = 'change' | 'draft';
+
 const byId = (members: readonly unknown[]) =>
   new Map(members.map((member) => [idOf(member), member]));
 
@@ -56,12 +62,14 @@ const byId = (members: readonly unknown[]) =>
  * A change that leaves the members and their order alone is made member by
  * member, in the draft's own order. One that adds, removes or reorders
  * members sets the order: its members first, as it left them, without any the
- * draft has deleted; then the members only the draft holds.
+ * draft has deleted; then the members only the draft holds. When the draft
+ * wins, a member the change deleted and the draft has edited is one of those.
  */
 const carriedMembers = (
   before: readonly unknown[],
   after: readonly unknown[],
   held: readonly unknown[],
+  winner: Winner,
 ): unknown[] => {
   const was = byId(before);
   const now = byId(after);
@@ -69,7 +77,7 @@ const carriedMembers = (
     return held.map((member) => {
       const id = idOf(member);
       return was.has(id) && now.has(id)
-        ? carried(was.get(id), now.get(id), member)
+        ? carried(was.get(id), now.get(id), member, winner)
         : member;
     });
   }
@@ -77,11 +85,16 @@ const carriedMembers = (
   const changed = after.flatMap((member) => {
     const id = idOf(member);
     if (!was.has(id)) return [member];
-    return mine.has(id) ? [carried(was.get(id), member, mine.get(id))] : [];
+    return mine.has(id)
+      ? [carried(was.get(id), member, mine.get(id), winner)]
+      : [];
   });
   const onlyInDraft = held.filter((member) => {
     const id = idOf(member);
-    return !was.has(id) && !now.has(id);
+    if (now.has(id)) return false;
+    return (
+      !was.has(id) || (winner === 'draft' && !isEqual(was.get(id), member))
+    );
   });
   return [...changed, ...onlyInDraft];
 };
@@ -95,25 +108,32 @@ const allHaveIds = (members: readonly unknown[]) => {
  * `held` with the change from `before` to `after` made to it, and nothing
  * else: whatever the change did not touch stays as `held` has it, so an edit
  * the researcher has not saved survives beside the change. Where both wrote
- * the same place, the change wins: it is the newer of the two, and the one
- * the researcher has just asked for.
+ * the same place, `winner` says which is written.
  */
-function carried(before: unknown, after: unknown, held: unknown): unknown {
+function carried(
+  before: unknown,
+  after: unknown,
+  held: unknown,
+  winner: Winner,
+): unknown {
   if (isEqual(before, after)) return held;
+  if (isEqual(before, held)) return after;
   if (isRecord(before) && isRecord(after) && isRecord(held)) {
     const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
     const changed = [...keys].filter(
       (key) => !isEqual(before[key], after[key]),
     );
     const kept = Object.entries(held).filter(([key]) => !changed.includes(key));
-    const written = changed
-      .filter((key) => after[key] !== undefined)
-      .map((key): [string, unknown] => [
-        key,
-        Object.hasOwn(held, key)
-          ? carried(before[key], after[key], held[key])
-          : after[key],
-      ]);
+    const written = changed.flatMap((key): [string, unknown][] => {
+      const isHeld = Object.hasOwn(held, key);
+      // One of the two removed the key, and the draft wins if it wrote there.
+      if (after[key] === undefined || !isHeld) {
+        const isDrafts = winner === 'draft' && !isEqual(before[key], held[key]);
+        const value = isDrafts ? held[key] : after[key];
+        return value === undefined ? [] : [[key, value]];
+      }
+      return [[key, carried(before[key], after[key], held[key], winner)]];
+    });
     // In the draft's own key order, with what the change added at the end.
     const order = [
       ...Object.keys(held),
@@ -132,28 +152,38 @@ function carried(before: unknown, after: unknown, held: unknown): unknown {
     Array.isArray(held) &&
     [before, after, held].every(allHaveIds)
   ) {
-    return carriedMembers(before, after, held);
+    return carriedMembers(before, after, held, winner);
   }
   // Nothing left to match by: the change is taken only where the draft has
   // not changed the same list. Otherwise the draft's own list is kept, so
   // unsaved work is never lost; the fix then shows as not made, and can be
   // made again once the stage is saved.
-  if (Array.isArray(after) && Array.isArray(held) && !isEqual(before, held)) {
-    return held;
-  }
-  return after;
+  if (Array.isArray(after) && Array.isArray(held)) return held;
+  return winner === 'change' ? after : held;
 }
+
+const rewriteWhere =
+  (winner: Winner) =>
+  (before: StageFields, after: StageFields) =>
+  (fields: StageFields): StageFields => {
+    const next = carried(before, after, fields, winner);
+    return isRecord(next) ? next : fields;
+  };
 
 /**
  * The change from `before` to `after`, as a rewrite of any copy of the
  * stage's fields (see `mapDocuments`): pure, and the same for every copy.
+ * Where the draft wrote the same place, the change wins: it is the newer of
+ * the two, and the one the researcher has just asked for.
  */
-export const stageChangeRewrite =
-  (before: StageFields, after: StageFields) =>
-  (fields: StageFields): StageFields => {
-    const next = carried(before, after, fields);
-    return isRecord(next) ? next : fields;
-  };
+export const stageChangeRewrite = rewriteWhere('change');
+
+/**
+ * The same for a change that somebody else saved while the draft was put
+ * aside, when the researcher asks for the draft back: what only the change
+ * wrote is taken in, and where both wrote the same place the draft wins.
+ */
+export const stageRestoreRewrite = rewriteWhere('draft');
 
 const fieldsOf = (protocol: CurrentProtocol, stageId: string) => {
   const stage = protocol.stages.find((candidate) => candidate.id === stageId);

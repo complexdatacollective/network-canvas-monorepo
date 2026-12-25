@@ -7,12 +7,12 @@ import {
   DownloadRefusedError,
   UnresolvedAssetsError,
 } from '@codaco/protocol-builder-core/download/bundleProtocol';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { posthog } from '~/analytics';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
-} from '~/components/DefaultLanguageTextAlert';
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { posthog } from '~/analytics';
 
 import { beginExport } from './criticalOperation';
 import { preparingTheFileFailedMessage } from './downloadActiveProtocol';

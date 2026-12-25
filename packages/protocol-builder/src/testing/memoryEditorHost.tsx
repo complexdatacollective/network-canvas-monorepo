@@ -35,7 +35,10 @@ import type {
   ResourceImportOutcome,
 } from '../host/editorHost.ts';
 import type { ReviewBrowserSettings } from '../review/reviewSession.ts';
-import { createInMemoryHost } from './host/createInMemoryHost.ts';
+import {
+  createInMemoryHost,
+  type InMemoryHost,
+} from './host/createInMemoryHost.ts';
 
 export type MemoryEditorHostOptions = Readonly<{
   protocol: CurrentProtocol;
@@ -131,7 +134,35 @@ export function createMemoryEditorHost({
       }),
     ),
   });
+  return createEditorHostOver(host, { protocol: initial, access });
+}
+
+/**
+ * A `ProtocolEditorHost` over a section host that exists already, so that a
+ * stage editor and the pages around it change the same protocol.
+ */
+export function createEditorHostOver(
+  host: InMemoryHost,
+  {
+    protocol: madeFrom,
+    access = EDITING,
+  }: Readonly<{
+    /** The protocol that the sections were made from, when there is one. */
+    protocol?: CurrentProtocol;
+    access?: EditorAccess;
+  }> = {},
+): MemoryEditorHost {
   const { store, protocolId } = host;
+
+  // A test can write a stage as a collaborator before the stage order names it.
+  const assembled = (): CurrentProtocol =>
+    assembledCurrentProtocol(
+      Object.fromEntries(
+        store.sectionIds().map((id) => [id, store.read(id).document]),
+      ),
+      { tolerateStageOrder: true },
+    );
+  const initial = madeFrom ?? assembled();
 
   const places: EditorPlace[] = [];
   const operations: ProtocolOperation[] = [];
@@ -160,13 +191,6 @@ export function createMemoryEditorHost({
   let inKnownStep = false;
 
   const currentProtocol = () => snapshot.readable.getSnapshot().protocol;
-
-  const assembled = (): CurrentProtocol =>
-    assembledCurrentProtocol(
-      Object.fromEntries(
-        store.sectionIds().map((id) => [id, store.read(id).document]),
-      ),
-    );
 
   store.subscribe(() => {
     const protocol = writing ?? assembled();

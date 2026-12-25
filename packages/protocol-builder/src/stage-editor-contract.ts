@@ -60,6 +60,11 @@ export type StageSection = Readonly<{
    * that unlocks the rest.
    */
   problems: readonly string[];
+  /**
+   * The fields on the page in this section, as a host names them: where the
+   * value is in the stage (`prompts`, `behaviours.minNodes`), and the label.
+   */
+  fields: readonly Readonly<{ name: string; label: string }>[];
 }>;
 
 /**

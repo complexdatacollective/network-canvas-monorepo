@@ -47,8 +47,8 @@ export const getMapboxTokenId = (value: string): string | null => {
 // itself appears nowhere in the repository: GitHub push protection blocks
 // Mapbox-shaped literals, and `scripts/buildtime/check-mapbox-tokens.mjs` allows only
 // TESTING_MAPBOX_TOKEN. Kept only so a host can warn about protocols
-// that still carry one — `getUsesRetiredMapboxToken` drives the revoked-token
-// banner — because Mapbox answers those tokens with 401 and every Geospatial
+// that still carry one — `apiKeyOriginsOf` calls such a key retired, which
+// drives the revoked-token note — because Mapbox answers those tokens with 401 and every Geospatial
 // map in such a protocol is broken until the researcher replaces it. A
 // retired token must never be used for anything.
 export const RETIRED_MAPBOX_TOKEN_IDS = ['cm6fh2tq7055i2kol6aqrgxma'] as const;

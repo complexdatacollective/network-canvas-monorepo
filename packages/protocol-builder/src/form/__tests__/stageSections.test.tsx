@@ -127,6 +127,21 @@ const titlesOf = (store: StageSectionsStore): string[] =>
   store.getSnapshot().map((section) => section.title);
 
 describe('the sections a stage editor publishes to its host', () => {
+  it('lists the fields of each section with their labels', async () => {
+    const { probe } = renderEditor(twoSections);
+    await waitFor(() =>
+      expect(
+        probe
+          .store()
+          .getSnapshot()
+          .map(({ fields }) => fields),
+      ).toEqual([
+        [{ name: 'content', label: 'Page heading' }],
+        [{ name: 'interviewScript', label: 'Script' }],
+      ]),
+    );
+  });
+
   it('hands the host the same store however often the editor re-renders', async () => {
     const { harness, probe } = renderEditor(twoSections);
     await waitFor(() => expect(probe.store().getSnapshot()).toHaveLength(2));

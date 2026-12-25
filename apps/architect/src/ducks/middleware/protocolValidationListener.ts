@@ -7,13 +7,13 @@ import {
 import { v4 as uuid } from 'uuid';
 import { navigate } from 'wouter/use-browser-location';
 
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { ensureError } from '@codaco/shared-consts';
 import { getProtocol, getTimelineLocus } from '~/selectors/protocol';
 import { disarmInMemoryUnloadGuard } from '~/utils/beforeUnloadGuard';
 import { beginProtocolCommit } from '~/utils/criticalOperation';
 import { enqueueProtocolValidationDialogEvent } from '~/utils/protocolValidationDialogQueue';
-import type { ProtocolValidationFailure } from '~/utils/protocolValidationFailure';
 
 import {
   clearActiveProtocol,

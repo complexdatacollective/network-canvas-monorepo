@@ -32,7 +32,6 @@ import StageEditorNav, {
   StageEditorOpeningToolbar,
 } from '~/components/ProjectNav/StageEditorNav';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
-import { architectStageEditors } from '~/components/StageEditor/architectStageEditors';
 import StageDraftConflictDialog from '~/components/StageEditor/StageDraftConflictDialog';
 import StageEditorChrome, {
   StageEditorHeader,
@@ -462,7 +461,6 @@ const StageEditorRoute = () => {
                       actions={renderChrome}
                       header={renderHeader}
                       onSaved={handleSaved}
-                      registry={architectStageEditors}
                     />
                   </EnclosingHeadingLevel>
                 </SectionHeaderActionContext>

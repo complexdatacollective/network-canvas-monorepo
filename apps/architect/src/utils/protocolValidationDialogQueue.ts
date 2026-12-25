@@ -1,4 +1,4 @@
-import type { ProtocolValidationFailure } from './protocolValidationFailure';
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
 
 type InvalidProtocolDialogOpenEvent = {
   type: 'open';

@@ -10,9 +10,14 @@ import type {
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
+import ProtocolValidationFailedDetails, {
+  protocolValidationFailedContentClass,
+  protocolValidationFailedTitle,
+} from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
 import { ProtocolFailureDetails } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
 import MigrationNotes from '@codaco/protocol-builder/protocolFile/MigrationNotes';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
+import { posthog } from '~/analytics';
 import type { ProtocolOpenResult } from '~/ducks/modules/userActions/userActions';
 import {
   getBundledLegacyArchitect,
@@ -20,10 +25,6 @@ import {
 } from '~/utils/legacyArchitect';
 
 import { legacyProtocolMessages } from './legacyProtocolMessages';
-import ProtocolValidationFailedDetails, {
-  protocolValidationFailedContentClass,
-  protocolValidationFailedTitle,
-} from './ProtocolValidationFailedDetails';
 
 const additionalMessages = defineMessages({
   resourcesMissingTitle: {
@@ -309,6 +310,8 @@ export const showProtocolOpenResultDialog = async ({
           failure={result.failure}
           technicalDetails={result.message}
           context="opening"
+          appName="Architect"
+          onCopyError={(error) => posthog.captureException(error)}
         />
       ),
       actions: {

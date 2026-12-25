@@ -61,11 +61,11 @@ export function StagedCodebookProvider({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const storeApi = useContext(FormStoreContext);
-  const { access, holder, readOnlyReason } = useStageEdit();
+  const edit = useStageEdit();
   const { adapter, protocolId } = useProtocolBuilderContext();
   const queryClient = useQueryClient();
-  const writable = access === 'editing';
-  const writeRefusal = writeRefusalOf({ access, holder, readOnlyReason });
+  const writable = edit.access === 'editing';
+  const writeRefusal = writeRefusalOf(edit);
 
   const store = useMemo<StagedCodebookStore | undefined>(() => {
     if (storeApi === undefined) return undefined;

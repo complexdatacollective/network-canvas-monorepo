@@ -11,8 +11,11 @@ import {
   useState,
 } from 'react';
 
+import type { useStageIssues } from '@codaco/protocol-builder/issues/useStageIssues';
 import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+
+import type { ChangedSetting } from '../_stage/changedSettings';
 
 export type StageToolbarSlot = Readonly<{
   history: StageHistoryStore;
@@ -22,6 +25,8 @@ export type StageToolbarSlot = Readonly<{
     disabled: boolean;
     pending: boolean;
     formId: string;
+    /** Saves the changes and leaves the stage open. Null without changes. */
+    save: (() => Promise<boolean>) | null;
   }> | null;
   onCancel: () => void;
 }>;
@@ -33,7 +38,25 @@ export type PreviewSource = Readonly<{
   read: () => Promise<CurrentProtocol | Readonly<{ blocked: string }>>;
 }>;
 
+/** The issues of the open stage, for the list of issues in the menu. */
+export type StageIssuesSlot = ReturnType<typeof useStageIssues>;
+
+/** The work in the open stage, as it is when `read` is called. */
+export type StageWorkSlot = Readonly<{
+  stageId: string;
+  read: (protocol: CurrentProtocol) => StageWork;
+}>;
+
+export type StageWork = Readonly<{
+  hasChanges: boolean;
+  /** The protocol with the changes, which may not be complete yet. */
+  protocol: Readonly<Record<string, unknown>>;
+  changes: readonly ChangedSetting[];
+}>;
+
 type Setters = Readonly<{
+  setStageIssues: Dispatch<SetStateAction<StageIssuesSlot | null>>;
+  setStageWork: Dispatch<SetStateAction<StageWorkSlot | null>>;
   setStageToolbar: Dispatch<SetStateAction<StageToolbarSlot | null>>;
   setPreviewSource: Dispatch<SetStateAction<PreviewSource | null>>;
 }>;
@@ -41,6 +64,8 @@ type Setters = Readonly<{
 const SettersContext = createContext<Setters | null>(null);
 const StageToolbarContext = createContext<StageToolbarSlot | null>(null);
 const PreviewSourceContext = createContext<PreviewSource | null>(null);
+const StageIssuesContext = createContext<StageIssuesSlot | null>(null);
+const StageWorkContext = createContext<StageWorkSlot | null>(null);
 
 /** Lets a page put its own actions in the shell around it. */
 export function PageSlotsProvider({
@@ -52,12 +77,26 @@ export function PageSlotsProvider({
   const [previewSource, setPreviewSource] = useState<PreviewSource | null>(
     null,
   );
-  const setters = useMemo(() => ({ setStageToolbar, setPreviewSource }), []);
+  const [stageIssues, setStageIssues] = useState<StageIssuesSlot | null>(null);
+  const [stageWork, setStageWork] = useState<StageWorkSlot | null>(null);
+  const setters = useMemo(
+    () => ({
+      setStageToolbar,
+      setPreviewSource,
+      setStageIssues,
+      setStageWork,
+    }),
+    [],
+  );
   return (
     <SettersContext.Provider value={setters}>
       <StageToolbarContext.Provider value={stageToolbar}>
         <PreviewSourceContext.Provider value={previewSource}>
-          {children}
+          <StageIssuesContext.Provider value={stageIssues}>
+            <StageWorkContext.Provider value={stageWork}>
+              {children}
+            </StageWorkContext.Provider>
+          </StageIssuesContext.Provider>
         </PreviewSourceContext.Provider>
       </StageToolbarContext.Provider>
     </SettersContext.Provider>
@@ -93,5 +132,15 @@ export const useStageToolbar = (slot: StageToolbarSlot | null): void =>
 export const usePreviewSource = (source: PreviewSource | null): void =>
   useSlot(useSetters().setPreviewSource, source);
 
+/** The issues of the open stage. Memoize the slot. */
+export const usePublishedStageIssues = (slot: StageIssuesSlot | null): void =>
+  useSlot(useSetters().setStageIssues, slot);
+
+/** The work in the open stage, if it has to be rescued. Memoize the slot. */
+export const usePublishedStageWork = (slot: StageWorkSlot | null): void =>
+  useSlot(useSetters().setStageWork, slot);
+
+export const useStageIssuesSlot = () => useContext(StageIssuesContext);
+export const useStageWorkSlot = () => useContext(StageWorkContext);
 export const useStageToolbarSlot = () => useContext(StageToolbarContext);
 export const usePreviewSourceSlot = () => useContext(PreviewSourceContext);

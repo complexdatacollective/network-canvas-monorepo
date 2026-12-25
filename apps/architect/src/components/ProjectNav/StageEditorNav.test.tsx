@@ -18,7 +18,6 @@ import type {
 } from '@codaco/protocol-builder/stage-editor-contract';
 import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
 import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
-import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 
 import { ActionToolbarProvider } from './ActionToolbar';
 import { StageEditorToolbar } from './StageEditorNav';
@@ -38,7 +37,16 @@ vi.mock('~/hooks/useProtocolAccessMode', () => ({
   useProtocolAccessMode: () => 'editable',
 }));
 
-const editorHost = createMemoryEditorHost({ protocol: fixtureProtocol() });
+const editorHost = createMemoryEditorHost({
+  // With no issue of its own, so that each test counts the stage's alone.
+  protocol: {
+    name: 'Test protocol',
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
+    codebook: {},
+    stages: [],
+  },
+});
 
 const NO_PROBLEMS: readonly string[] = Object.freeze([]);
 const NO_SECTIONS: readonly StageSection[] = Object.freeze([]);

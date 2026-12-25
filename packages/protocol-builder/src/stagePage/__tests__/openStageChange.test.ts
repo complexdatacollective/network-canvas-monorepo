@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 
-import { stageChangeRewrite } from '../openStageChange.ts';
+import { stageChangeRewrite, stageRestoreRewrite } from '../openStageChange.ts';
 
 const P1 = ProtocolObjectIdSchema.parse('0c1d2e3f-4a5b-4c6d-8e7f-000000000001');
 const P2 = ProtocolObjectIdSchema.parse('0c1d2e3f-4a5b-4c6d-8e7f-000000000002');
@@ -229,5 +229,119 @@ describe('stageChangeRewrite', () => {
       fields: [{ id: FIELD_A, variable: 'a' }],
       title: 'Kept',
     });
+  });
+});
+
+describe('stageRestoreRewrite', () => {
+  const base = () => ({
+    label: { en: 'Names', es: 'Nombres' },
+    behaviours: { minNodes: 1 },
+    prompts: [
+      { id: P1, text: { en: 'Name people' } },
+      { id: P2, text: { en: 'Name more' } },
+    ],
+    items: [{ text: 'one' }],
+  });
+
+  it('keeps what the draft wrote and takes in what only they wrote', () => {
+    const theirs = {
+      ...base(),
+      label: { en: 'Theirs', es: 'Suyos' },
+      behaviours: { minNodes: 3 },
+      prompts: [
+        { id: P1, text: { en: 'Their prompt' } },
+        { id: P2, text: { en: 'Their second prompt' } },
+      ],
+      items: [{ text: 'theirs' }],
+    };
+    const draft = {
+      ...base(),
+      label: { en: 'Mine', es: 'Nombres' },
+      prompts: [
+        { id: P1, text: { en: 'My prompt' } },
+        { id: P2, text: { en: 'Name more' } },
+      ],
+      items: [{ text: 'mine' }],
+    };
+    expect(stageRestoreRewrite(base(), theirs)(draft)).toEqual({
+      label: { en: 'Mine', es: 'Suyos' },
+      behaviours: { minNodes: 3 },
+      prompts: [
+        { id: P1, text: { en: 'My prompt' } },
+        { id: P2, text: { en: 'Their second prompt' } },
+      ],
+      items: [{ text: 'mine' }],
+    });
+  });
+
+  it('makes the stored copy theirs', () => {
+    const theirs = {
+      ...base(),
+      label: { en: 'Theirs', es: 'Nombres' },
+      prompts: [{ id: P2, text: { en: 'Name more' } }],
+    };
+    expect(stageRestoreRewrite(base(), theirs)(base())).toEqual(theirs);
+  });
+
+  it('keeps a member that they deleted only when the draft changed it', () => {
+    const theirs = { ...base(), prompts: [] };
+    const draft = {
+      ...base(),
+      prompts: [
+        { id: P1, text: { en: 'My prompt' } },
+        { id: P2, text: { en: 'Name more' } },
+      ],
+    };
+    expect(stageRestoreRewrite(base(), theirs)(draft).prompts).toEqual([
+      { id: P1, text: { en: 'My prompt' } },
+    ]);
+    expect(stageChangeRewrite(base(), theirs)(draft).prompts).toEqual([]);
+  });
+
+  it('keeps a setting that they emptied only when the draft changed it', () => {
+    const before = {
+      ...base(),
+      interviewScript: { en: 'Read this' },
+      form: { title: { en: 'About', es: 'Sobre' }, note: 'Note' },
+    };
+    const { interviewScript: _script, ...theirs } = {
+      ...before,
+      form: { title: { en: 'About' } },
+    };
+    const draft = {
+      ...before,
+      interviewScript: { en: 'My script' },
+      form: { title: { en: 'About', es: 'Mío' }, note: 'Note' },
+    };
+    expect(stageRestoreRewrite(before, theirs)(draft)).toEqual({
+      ...theirs,
+      interviewScript: { en: 'My script' },
+      form: { title: { en: 'About', es: 'Mío' } },
+    });
+    expect(stageRestoreRewrite(before, theirs)(before)).toEqual(theirs);
+    expect(stageChangeRewrite(before, theirs)(draft)).toEqual(theirs);
+  });
+
+  it('keeps a setting empty that the draft emptied and they changed', () => {
+    const before = {
+      ...base(),
+      interviewScript: { en: 'Read this' },
+      form: { title: { en: 'About', es: 'Sobre' } },
+    };
+    const theirs = {
+      ...before,
+      interviewScript: { en: 'Their script' },
+      form: { title: { en: 'About', es: 'Suyo' } },
+      added: 'Theirs',
+    };
+    const { interviewScript: _script, ...draft } = {
+      ...before,
+      form: { title: { en: 'About' } },
+    };
+    expect(stageRestoreRewrite(before, theirs)(draft)).toEqual({
+      ...draft,
+      added: 'Theirs',
+    });
+    expect(stageChangeRewrite(before, theirs)(draft)).toEqual(theirs);
   });
 });

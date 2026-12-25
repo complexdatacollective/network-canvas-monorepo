@@ -589,12 +589,18 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
   2. `edit-and-publish`: add, move, duplicate and delete stages by pointer and by keyboard; publish; the participant link opens version 2; an interview that was in progress resumes on version 1.
   3. `leave`: link, Back, reload and sign out with an unsaved stage. Run this spec in Chromium, Firefox and WebKit. Task 1.11 did not prove Back in Firefox; the plan lists the cases under "Checks that are still open".
   4. `undo`: undo after a reload; not after hand-over.
-  5. `two-people`: follow, request, hand over, expiry, second tab. It also contains the cases of `proof-editor.md` task 6:
+  5. `two-people`: follow, request, hand over, expiry, second tab. Tasks 3.2 and 5.5 were done at the same time, so the pages of 5.5 have been tested only with the fake client. This spec tests Review Focus 1 and 2 of the main plan with the real client and the database:
+     - Expiry: the first person types in a stage and goes offline, the lease expires, and the second person starts editing and saves the same stage. When the first person is online again, the stage is read only, the saved stage is unchanged, and the unsaved text can be copied, downloaded and discarded. After the second person stops editing and the first person starts again, "Restore my changes" puts the text back.
+     - Deleted protocol: the second person deletes the protocol while the first has unsaved text in a stage. The first person sees "This protocol was deleted" and no error page, and the downloaded copy contains the text.
+     - Removed stage: the second person removes the stage in which the first has unsaved text. The text stays on the page and in the downloaded copy, also after the second person undoes the removal.
+
+     It also contains the cases of `proof-editor.md` task 6:
      - An edit is saved and is still there after a reload.
      - The follower's list of stages and open stage both change after the editor saves.
      - The follower sends no polling request after leaving the protocol, and polls again on return.
      - A change that was made while the follower was offline arrives when the follower is online again.
      - The same journey passes on the standalone server (`.next/standalone`), which is what the Docker image runs.
+
   6. `upgrade`: schema 8 to a draft, and one refusal of each form.
   7. `import-export`: match, resemblance, missing files, archive with `protocols.csv`.
   8. `versions`: read only, compare, use for new interviews, delete with counts.
