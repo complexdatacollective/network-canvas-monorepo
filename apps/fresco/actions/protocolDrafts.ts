@@ -5,19 +5,12 @@ import { getServerIntl } from '~/i18n/server';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
-import { copyLiveVersion } from '~/lib/protocol-draft/copyLiveVersion';
 import { editFromVersion } from '~/lib/protocol-draft/editFromVersion';
-import { copyDraft, discardDraft } from '~/lib/protocol-draft/openDraft';
+import { discardDraft } from '~/lib/protocol-draft/openDraft';
 import { sweepAfterResponse } from '~/lib/storage/unreferencedFiles';
 import { getProtocolSummary } from '~/queries/protocolSummary';
 
 const messages = defineMessages({
-  copyName: {
-    id: 'fresco.actions.protocolDrafts.copyName',
-    defaultMessage: '{name} (copy)',
-    description:
-      'Name that is given to a protocol that is a duplicate of another protocol. name is the name of the other protocol.',
-  },
   savedCopyName: {
     id: 'fresco.actions.protocolDrafts.savedCopyName',
     defaultMessage: '{name} (saved copy)',
@@ -97,29 +90,6 @@ export async function discardProtocolDraft({
     default:
       return { status: outcome.status };
   }
-}
-
-/** Copies the draft of a protocol, or its live version, to a new protocol. */
-export async function duplicateAsNewProtocol(
-  lineageId: string,
-): Promise<
-  | { status: 'created'; lineageId: string; name: string }
-  | { status: 'needsUpgrade' | 'notFound' }
-> {
-  const { user } = await requireApiAuth();
-  const summary = await getProtocolSummary(lineageId);
-  if (!summary) return { status: 'notFound' };
-  const intl = await getServerIntl();
-  const name = intl.formatMessage(messages.copyName, { name: summary.name });
-
-  const fromDraft = await copyDraft({ lineageId, name });
-  const copy =
-    fromDraft.status === 'copied'
-      ? fromDraft
-      : await copyLiveVersion({ lineageId, name });
-  if (copy.status !== 'copied') return { status: copy.status };
-  recordCreation(user.username, name);
-  return { status: 'created', lineageId: copy.lineageId, name };
 }
 
 /**

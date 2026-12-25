@@ -3,9 +3,9 @@ import { createId } from '@paralleldrive/cuid2';
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning/assembledCurrentProtocol';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { duplicateProtocol } from '~/actions/createProtocol';
 import {
   discardProtocolDraft,
-  duplicateAsNewProtocol,
   editProtocolFromVersion,
 } from '~/actions/protocolDrafts';
 import { readVersionForEditor } from '~/actions/protocolEditing';
@@ -168,7 +168,7 @@ export function createVersionActions({
         'duplicateProtocol',
         async () => {
           if (!(await settled())) return refused('notSaved');
-          const outcome = await duplicateAsNewProtocol(lineageId);
+          const outcome = await duplicateProtocol(lineageId);
           if (outcome.status === 'created') {
             return { data: { lineageId: outcome.lineageId }, error: null };
           }

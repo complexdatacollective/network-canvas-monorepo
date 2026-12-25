@@ -8,9 +8,9 @@ import { getServerIntl } from '~/i18n/server';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { safeUpdateTag } from '~/lib/cache';
+import { copyLiveVersion } from '~/lib/protocol-draft/copyLiveVersion';
 import {
   copyDraft,
-  copyLiveVersion,
   createProtocol,
   openDraft,
 } from '~/lib/protocol-draft/openDraft';
@@ -97,14 +97,12 @@ export async function duplicateProtocol(
   const intl = await getServerIntl();
   const name = intl.formatMessage(messages.copyName, { name: summary.name });
 
-  let copy: Awaited<
-    ReturnType<typeof copyDraft> | ReturnType<typeof copyLiveVersion>
-  > = await copyDraft({ lineageId, name });
-  if (copy.status === 'noDraft') {
-    if (summary.live?.schemaVersion === 8) return { status: 'needsUpgrade' };
-    copy = await copyLiveVersion({ lineageId, name });
-  }
-  if (copy.status !== 'copied') return { status: 'notFound' };
+  const fromDraft = await copyDraft({ lineageId, name });
+  const copy =
+    fromDraft.status === 'copied'
+      ? fromDraft
+      : await copyLiveVersion({ lineageId, name });
+  if (copy.status !== 'copied') return { status: copy.status };
   record(user.username, name);
   return { status: 'created', lineageId: copy.lineageId, name };
 }

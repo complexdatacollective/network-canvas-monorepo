@@ -10,20 +10,20 @@ const {
   readVersionForEditor,
   makeVersionLive,
   discardProtocolDraft,
-  duplicateAsNewProtocol,
+  duplicateProtocol,
   editProtocolFromVersion,
 } = vi.hoisted(() => ({
   readVersionForEditor: vi.fn(),
   makeVersionLive: vi.fn(),
   discardProtocolDraft: vi.fn(),
-  duplicateAsNewProtocol: vi.fn(),
+  duplicateProtocol: vi.fn(),
   editProtocolFromVersion: vi.fn(),
 }));
 vi.mock('~/actions/protocolEditing', () => ({ readVersionForEditor }));
 vi.mock('~/actions/protocolVersions', () => ({ makeVersionLive }));
+vi.mock('~/actions/createProtocol', () => ({ duplicateProtocol }));
 vi.mock('~/actions/protocolDrafts', () => ({
   discardProtocolDraft,
-  duplicateAsNewProtocol,
   editProtocolFromVersion,
 }));
 
@@ -138,7 +138,7 @@ describe('discarding the draft', () => {
 });
 
 it('says that a protocol of an older schema cannot be duplicated', async () => {
-  duplicateAsNewProtocol.mockResolvedValue({ status: 'needsUpgrade' });
+  duplicateProtocol.mockResolvedValue({ status: 'needsUpgrade' });
   expect((await connect().duplicate()).error).toMatch(/older schema/u);
 });
 

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import {
   discardProtocolDraft,
-  duplicateAsNewProtocol,
   editProtocolFromVersion,
 } from '~/actions/protocolDrafts';
 import { publishProtocol } from '~/actions/protocolVersions';
@@ -253,35 +252,6 @@ describe('discarding a draft', () => {
   });
 });
 
-describe('duplicating a protocol', () => {
-  it('copies the draft with its changes', async () => {
-    const lineageId = await createStudy();
-    await rename(lineageId, 'Third');
-    const copy = await duplicateAsNewProtocol(lineageId);
-    if (copy.status !== 'created') throw new Error(copy.status);
-    expect(copy.lineageId).not.toBe(lineageId);
-    expect((await draftOf(copy.lineageId)).baseVersionId).toBeNull();
-    expect((await readDraft(copy.lineageId))?.name).toBe(copy.name);
-    expect(addEvent).toHaveBeenCalledOnce();
-  });
-
-  it('copies the live version when there is no draft', async () => {
-    const lineageId = await createStudy();
-    await prisma.protocolDraft.deleteMany();
-    const copy = await duplicateAsNewProtocol(lineageId);
-    expect(copy).toMatchObject({ status: 'created', name: 'Second (copy)' });
-    expect(await readDraft(lineageId)).toBeNull();
-
-    await prisma.protocol.updateMany({ data: { schemaVersion: 8 } });
-    expect(await duplicateAsNewProtocol(lineageId)).toEqual({
-      status: 'needsUpgrade',
-    });
-    expect(await duplicateAsNewProtocol('nothing')).toEqual({
-      status: 'notFound',
-    });
-  });
-});
-
 it('refuses a visitor who is not signed in', async () => {
   const lineageId = await createStudy();
   await rename(lineageId, 'Third');
@@ -290,9 +260,6 @@ it('refuses a visitor who is not signed in', async () => {
   const request = { lineageId, tabId, requestId: 'request' };
 
   await expect(discardProtocolDraft({ ...request, fence })).rejects.toThrow(
-    'Unauthorized',
-  );
-  await expect(duplicateAsNewProtocol(lineageId)).rejects.toThrow(
     'Unauthorized',
   );
   await expect(

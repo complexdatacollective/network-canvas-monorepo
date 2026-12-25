@@ -188,6 +188,40 @@ describe('a protocol from a template', () => {
   });
 });
 
+const createLiveVersion = (
+  lineageId: string,
+  assetManifest: Record<string, Record<string, string>> = {},
+) =>
+  prisma.protocol.create({
+    data: {
+      id: lineageId,
+      lineageId,
+      versionNumber: 1,
+      name: 'Friends',
+      ownName: 'Friends',
+      hash: 'hash',
+      schemaVersion: 9,
+      lastModified: new Date(),
+      liveSince: new Date(),
+      originalFileKey: 'file',
+      originalFileUrl: '',
+      stages: [
+        {
+          id: '6c662896-1336-467b-ab94-c203ab5069be',
+          type: 'FinishSession',
+          label: 'Finish',
+          outcome: 'completed',
+          mode: 'confirmation',
+          content: { en: 'The end' },
+          finishedContent: { en: 'Thank you' },
+        },
+      ],
+      assetManifest,
+      codebook: { node: {}, edge: {}, ego: {} },
+      localization: { defaultLocale: 'en', locales: ['en'] },
+    },
+  });
+
 describe('a duplicate', () => {
   it('is a new protocol with the contents of the draft', async () => {
     const first = await createProtocolFromTemplate({
@@ -217,35 +251,7 @@ describe('a duplicate', () => {
   it('is a copy of the live version when there is no draft', async () => {
     const { lineageId } = await createBlankProtocol(blank);
     await prisma.protocolDraft.deleteMany();
-    await prisma.protocol.create({
-      data: {
-        id: lineageId,
-        lineageId,
-        versionNumber: 1,
-        name: 'Friends',
-        ownName: 'Friends',
-        hash: 'hash',
-        schemaVersion: 9,
-        lastModified: new Date(),
-        liveSince: new Date(),
-        originalFileKey: 'file',
-        originalFileUrl: '',
-        stages: [
-          {
-            id: '6c662896-1336-467b-ab94-c203ab5069be',
-            type: 'FinishSession',
-            label: 'Finish',
-            outcome: 'completed',
-            mode: 'confirmation',
-            content: { en: 'The end' },
-            finishedContent: { en: 'Thank you' },
-          },
-        ],
-        assetManifest: {},
-        codebook: { node: {}, edge: {}, ego: {} },
-        localization: { defaultLocale: 'en', locales: ['en'] },
-      },
-    });
+    await createLiveVersion(lineageId);
 
     const outcome = await duplicateProtocol(lineageId);
 
@@ -261,6 +267,54 @@ describe('a duplicate', () => {
 
     expect(await startDraft(lineageId)).toEqual({ status: 'open' });
     expect(await readDraft(lineageId)).toMatchObject({ name: 'Friends' });
+  });
+
+  it('is a copy of the draft when there is also a live version', async () => {
+    const { lineageId } = await createBlankProtocol(blank);
+    await createLiveVersion(lineageId);
+    vi.mocked(addEvent).mockClear();
+
+    const outcome = await duplicateProtocol(lineageId);
+
+    if (outcome.status !== 'created') throw new Error(outcome.status);
+    const copy = await readDraft(outcome.lineageId);
+    expect(copy).toMatchObject({ name: 'Friends (copy)', baseVersionId: null });
+    // The default language of the live version is English.
+    expect(JSON.stringify(copy?.sections)).toContain('"defaultLocale":"es"');
+    expect(addEvent).toHaveBeenCalledExactlyOnceWith(
+      'Protocol Created',
+      expect.any(String),
+      {
+        kind: 'protocolCreated',
+        values: { username: 'ada', protocol: 'Friends (copy)' },
+      },
+    );
+  });
+
+  it('does not get a resource that the live version lacks from another protocol', async () => {
+    await createLiveVersion('study', {
+      photo: { type: 'image', name: 'Photo', source: 'photo.png' },
+      map: { type: 'image', name: 'Map', source: 'map.png' },
+    });
+    const image = { type: 'image', url: '', size: 1 };
+    await prisma.asset.create({
+      data: {
+        ...image,
+        key: 'own-key',
+        assetId: 'map',
+        name: 'map.png',
+        protocols: { connect: { id: 'study' } },
+      },
+    });
+    await prisma.asset.create({
+      data: { ...image, key: 'other-key', assetId: 'photo', name: 'photo.png' },
+    });
+
+    const outcome = await duplicateProtocol('study');
+
+    if (outcome.status !== 'created') throw new Error(outcome.status);
+    const copy = await readDraft(outcome.lineageId);
+    expect(copy?.assets.map(({ key }) => key)).toEqual(['own-key']);
   });
 
   it('does not upgrade a schema 8 protocol', async () => {

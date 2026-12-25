@@ -28,6 +28,7 @@ vi.mock('~/actions/importProtocol', () => ({}));
 vi.mock('~/actions/protocols', () => ({}));
 vi.mock('~/actions/draftSummary', () => ({ readDraftSummary: vi.fn() }));
 vi.mock('~/actions/protocolVersions', () => ({}));
+vi.mock('~/actions/createProtocol', () => ({}));
 vi.mock('~/actions/protocolDrafts', () => ({}));
 vi.mock('~/actions/protocolEditing', () => ({
   isProtocolDeleted: vi.fn(),
