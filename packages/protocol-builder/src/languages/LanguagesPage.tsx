@@ -32,7 +32,12 @@ const LanguagesPage = () => {
   return (
     <div className="phone-landscape:px-7 tablet-landscape:px-29 px-5">
       <div className="mx-auto flex w-full max-w-4xl flex-col">
-        <Heading level="h1" ref={headingRef} {...routeFocusTargetProps}>
+        <Heading
+          level="h1"
+          margin="none"
+          ref={headingRef}
+          {...routeFocusTargetProps}
+        >
           {intl.formatMessage(messages.title)}
         </Heading>
         <Paragraph intent="lead" emphasis="muted" margin="none">

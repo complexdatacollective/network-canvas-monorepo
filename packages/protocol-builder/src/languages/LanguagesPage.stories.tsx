@@ -144,6 +144,31 @@ export const Languages: Story = {
   },
 };
 
+const box = (element: Element) => element.getBoundingClientRect();
+
+/** The description is close to its heading, and the list is below the field. */
+export const Spacing: Story = {
+  play: async ({ canvas }) => {
+    const heading = await canvas.findByRole('heading', { level: 1 });
+    const description = canvas.getByText(
+      /^Choose the languages participants can take the interview in/,
+    );
+    await expect(box(description).top).toBeCloseTo(box(heading).bottom, 0);
+
+    const defaultLanguage = canvas.getByRole('combobox', {
+      name: 'Default language',
+    });
+    const firstLanguage = canvas
+      .getAllByRole('listitem')
+      .find((item) => within(item).queryByText('Default'));
+    const languages = firstLanguage?.parentElement;
+    if (!languages) throw new Error('The list of languages was not found.');
+    await expect(
+      box(languages).top - box(defaultLanguage).bottom,
+    ).toBeGreaterThanOrEqual(32);
+  },
+};
+
 /** Another person has the protocol open, so its languages cannot change. */
 export const ReadOnly: Story = {
   args: {
