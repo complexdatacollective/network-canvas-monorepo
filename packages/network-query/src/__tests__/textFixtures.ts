@@ -3,11 +3,13 @@ import {
   deterministicProtocolObjectId,
   deterministicVariableId,
   type LocalizedString,
+  type ProtocolObjectId,
   type ValuesOwner,
 } from '@codaco/protocol-validation';
+import { functionName } from '@codaco/protocol-validation/testing';
 
 import type { DynamicValueFormatters, ValueFormat } from '../entityText.ts';
-import type { LogicSources } from '../sources.ts';
+import type { DynamicValueReading, LogicSources } from '../sources.ts';
 
 /** A protocol object id a test can name: the same UUID for the same label. */
 export const testId = deterministicProtocolObjectId(
@@ -23,6 +25,32 @@ export const testTypeId = deterministicEntityTypeId(
 export const testVariableId = deterministicVariableId(
   'a2c4e6f8-1b3d-4f5a-9c7e-8d6b4a2c0e1f',
 );
+
+/** A parameter or a dynamic attribute that takes the value `name`. */
+export const named = (name: string) => ({ value: name });
+
+/** What a reading gives, or undefined where it is missing. */
+export const valueOf = (reading: DynamicValueReading): unknown =>
+  reading.missing ? undefined : reading.value;
+
+/** The function of `countingOwner`. */
+export const COUNT: ProtocolObjectId = testId('function count');
+
+/** The dynamic attribute of `countingOwner`. */
+export const SIZE: ProtocolObjectId = testId('dynamic size');
+
+/** An owner whose dynamic attribute `SIZE` is how many nodes are of `nodeType`. */
+export const countingOwner = (nodeType: string) =>
+  ({
+    functions: { [COUNT]: { function: 'numberOfNodes', nodeType } },
+    dynamicAttributes: {
+      [SIZE]: {
+        name: 'size',
+        type: 'number',
+        value: named(functionName(COUNT)),
+      },
+    },
+  }) satisfies ValuesOwner;
 
 const DESCRIBED_TYPE = testTypeId('described');
 

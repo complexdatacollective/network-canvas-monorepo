@@ -24,9 +24,17 @@ import { networkPanelNodes } from '../panelNodes.ts';
 import getQuery from '../query.ts';
 import { dynamicAttributeReading, type RuleSubject } from '../ruleValues.ts';
 import { isStageSkipped } from '../skipLogic.ts';
-import type { DynamicValueReading } from '../sources.ts';
-import { holds, readsOf } from './helpers.ts';
-import { testId, testTypeId, testVariableId } from './textFixtures.ts';
+import { holds, readsOf, stageSourcesOf } from './helpers.ts';
+import {
+  COUNT,
+  countingOwner,
+  named,
+  SIZE,
+  testId,
+  testTypeId,
+  testVariableId,
+  valueOf,
+} from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -48,20 +56,18 @@ const SECRET_COPY = testId('dynamic secret copy');
 const YEARS = testId('dynamic years');
 const WELL_KNOWN = testId('dynamic well known');
 const EGO_NEXT = testId('dynamic ego next');
-const SIZE = testId('dynamic size');
 const SIZE_GROUP = testId('dynamic size group');
 const SMALL = testId('option small');
 const LARGE = testId('option large');
 
-const named = (value: string) => ({ value });
-
 const FIRST_THREE = testId('function first three');
 const AGE_AND_SIZE = testId('function age and size');
 const NEXT_YEAR = testId('function next year');
-const PEOPLE = testId('function people');
 const IS_ADULT = testId('condition is an adult');
 const KNOWS_TWO = testId('condition knows two');
 const IS_LARGE = testId('condition is large');
+
+const counting = countingOwner(PERSON);
 
 const codebook: ValuesCodebook = {
   node: {
@@ -170,7 +176,7 @@ const codebook: ValuesCodebook = {
     },
   },
   interview: {
-    functions: { [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON } },
+    functions: counting.functions,
     conditions: {
       [IS_LARGE]: {
         rules: [
@@ -178,7 +184,7 @@ const codebook: ValuesCodebook = {
             type: 'function',
             id: testId('rule large'),
             options: {
-              function: PEOPLE,
+              function: COUNT,
               operator: 'GREATER_THAN',
               value: 2,
             },
@@ -187,11 +193,7 @@ const codebook: ValuesCodebook = {
       },
     },
     dynamicAttributes: {
-      [SIZE]: {
-        name: 'size',
-        type: 'number',
-        value: named(functionName(PEOPLE)),
-      },
+      ...counting.dynamicAttributes,
       [SIZE_GROUP]: {
         name: 'size group',
         type: 'categorical',
@@ -309,9 +311,6 @@ const met = (
   from: RuleReads = reads,
 ) => getQuery({ rules, join })(from);
 
-const valueOf = (reading: DynamicValueReading) =>
-  reading.missing ? undefined : reading.value;
-
 describe('a filter with rules about dynamic attributes', () => {
   it('keeps the nodes and the edges whose dynamic attribute matches', () => {
     expect(kept([entityRule('node', NICKNAME, 'EXACTLY', 'Ben')])).toEqual({
@@ -388,7 +387,7 @@ describe('rules about functions', () => {
   const OLDER_THAN_EGO = testId('stage older than the participant');
   const NESTED = testId('stage node number doubled');
   const SINCE_NEXT = testId('stage since next');
-  const COUNT = testId('stage people');
+  const STAGE_COUNT = testId('stage people');
   const EGO_YEARS = testId('stage years of the participant');
   const functions: Functions = {
     [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
@@ -405,7 +404,7 @@ describe('rules about functions', () => {
       function: 'add',
       values: [named(attributeName('edge', SINCE)), { number: 1 }],
     },
-    [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+    [STAGE_COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
     [EGO_YEARS]: {
       function: 'yearsSince',
       date: named(attributeName('ego', EGO_BORN)),
@@ -453,16 +452,16 @@ describe('rules about functions', () => {
 
   it('keep or drop the whole network where the function reads no node and no edge', () => {
     expect(
-      kept([functionRule(COUNT, 'EXACTLY', 3)], 'OR', withFunctions),
+      kept([functionRule(STAGE_COUNT, 'EXACTLY', 3)], 'OR', withFunctions),
     ).toEqual(EVERYTHING);
     expect(
-      kept([functionRule(COUNT, 'EXACTLY', 4)], 'OR', withFunctions),
+      kept([functionRule(STAGE_COUNT, 'EXACTLY', 4)], 'OR', withFunctions),
     ).toEqual(NOTHING);
   });
 
   it('match nothing but "has no answer" where the stage does not declare the function', () => {
-    expect(met([functionRule(COUNT, 'EXACTLY', 3)])).toBe(false);
-    expect(met([functionRule(COUNT, 'NOT_EXISTS')])).toBe(true);
+    expect(met([functionRule(STAGE_COUNT, 'EXACTLY', 3)])).toBe(false);
+    expect(met([functionRule(STAGE_COUNT, 'NOT_EXISTS')])).toBe(true);
   });
 
   it('are asked once in skip logic, by the date that the interview gives', () => {
@@ -561,17 +560,11 @@ describe('a rule about text that has no value', () => {
     expect(met(contains, 'OR', alone)).toBe(false);
     expect(met(doesNotContain, 'OR', alone)).toBe(true);
 
-    const { networkIndex, connectivity, today } = from.interview;
-    const sources = {
+    const sources = stageSourcesOf(from, {
       attributes: { node: dee.attributes },
-      entityIds: { node: 'dee' },
+      ids: { node: 'dee' },
       types: { node: PERSON },
-      networkIndex,
-      connectivity,
-      codebook,
-      functions,
-      today,
-    };
+    });
     expect(holds({ about: 'node', rules: contains }, sources)).toBe(false);
     expect(holds({ about: 'node', rules: doesNotContain }, sources)).toBe(true);
   });
@@ -726,19 +719,16 @@ describe('the value of a dynamic attribute', () => {
       ).toEqual(value);
 
       // As a stage reads it, for its text and its conditions.
-      const { networkIndex, connectivity, today } = from.interview;
-      const sources = {
-        attributes: {
-          ego: network.ego.attributes,
-          ...(subject.entity === 'node' && { node: subject.of.attributes }),
-          ...(subject.entity === 'edge' && { edge: subject.of.attributes }),
-        },
-        types: { node: PERSON, edge: KNOWS },
-        networkIndex,
-        connectivity,
-        codebook,
-        today,
-      };
+      const sources = stageSourcesOf(
+        from,
+        subject.entity === 'node' || subject.entity === 'edge'
+          ? {
+              attributes: { [subject.entity]: subject.of.attributes },
+              ids: { [subject.entity]: subject.of._uid },
+              types: { [subject.entity]: subject.of.type },
+            }
+          : {},
+      );
       expect(valueOf(readDynamicValue(path, sources))).toEqual(value);
       for (const locale of ['en', 'es']) {
         expect(

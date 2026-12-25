@@ -14,6 +14,12 @@ import {
 import { createInterviewReads, type RuleReads } from '../interviewReads.ts';
 import { conditionMet, readDynamicValue } from '../logicInputs.ts';
 import type { DynamicValueReading, LogicSources } from '../sources.ts';
+import {
+  type LogicEntities,
+  stageLogicSources,
+  type StageLogicSources,
+  withLogicEntities,
+} from '../stageSources.ts';
 import { testId } from './textFixtures.ts';
 
 export const getEntityGenerator = () => {
@@ -53,6 +59,37 @@ export const readsOf = (
   interview: createInterviewReads({ network, codebook, today }),
   functions,
 });
+
+/**
+ * What the text and logic of a stage read with `entities` on screen, where its
+ * rules read `reads`.
+ */
+export const stageSourcesOf = (
+  { interview, functions }: RuleReads,
+  entities: LogicEntities,
+): StageLogicSources => {
+  const { network, codebook, networkIndex, connectivity, today } = interview;
+  return withLogicEntities(
+    stageLogicSources(
+      {
+        id: testId('stage'),
+        type: 'Information',
+        label: 'Information',
+        content: { en: 'Hello' },
+        functions,
+      },
+      {
+        codebook,
+        egoAttributes: network.ego[entityAttributesProperty],
+        intrinsics: {},
+        networkIndex,
+        connectivity,
+        today,
+      },
+    ),
+    entities,
+  );
+};
 
 const TESTED_CONDITION = testId('condition under test');
 const TESTED_FUNCTION = testId('function under test');

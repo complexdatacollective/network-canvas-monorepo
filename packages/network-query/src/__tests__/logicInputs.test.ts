@@ -7,6 +7,11 @@ import {
   ProtocolObjectIdSchema,
   type Variable,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import { conditionMet, logicInputsFor } from '../logicInputs.ts';
 import type { LogicSources } from '../sources.ts';
@@ -63,25 +68,10 @@ const sources = (ego: Record<string, unknown>): LogicSources => ({
   }),
 });
 
-const egoAge = dynamicValueNameFor({
-  kind: 'attribute',
-  role: 'ego',
-  variableId: AGE,
-});
-const nodeKind = dynamicValueNameFor({
-  kind: 'attribute',
-  role: 'node',
-  variableId: KIND,
-});
-const dynamicAttribute = dynamicValueNameFor({
-  kind: 'dynamicAttribute',
-  role: 'node',
-  id: DYNAMIC_ATTRIBUTE,
-});
-const undeclaredCondition = dynamicValueNameFor({
-  kind: 'condition',
-  conditionId: UNDECLARED,
-});
+const egoAge = attributeName('ego', AGE);
+const nodeKind = attributeName('node', KIND);
+const dynamicAttribute = dynamicAttributeName('node', DYNAMIC_ATTRIBUTE);
+const undeclaredCondition = conditionName(UNDECLARED);
 
 describe('logicInputsFor', () => {
   it('reads an attribute of an entity on screen, with the variable whose options logic chooses by', () => {
@@ -104,15 +94,9 @@ describe('logicInputsFor', () => {
     const inputs = logicInputsFor(sources({ [AGE]: 0 }), 'en');
     // 0 is an answer.
     expect(inputs.valueOf(egoAge)).toEqual({ missing: false, value: 0 });
-    expect(
-      inputs.valueOf(
-        dynamicValueNameFor({
-          kind: 'attribute',
-          role: 'edge',
-          variableId: AGE,
-        }),
-      ),
-    ).toEqual({ missing: true });
+    expect(inputs.valueOf(attributeName('edge', AGE))).toEqual({
+      missing: true,
+    });
     // The name parses, so this reads the dynamic attribute, not a name that
     // stands for nothing.
     expect(parseDynamicValueName(dynamicAttribute)).toEqual({
@@ -205,11 +189,10 @@ describe('logicInputsFor', () => {
 
     const inputs = logicInputsFor(sources({ [AGE]: 30 }), 'en');
     expect(inputs.conditionMet(ADULT)).toBe(true);
-    expect(
-      inputs.valueOf(
-        dynamicValueNameFor({ kind: 'condition', conditionId: ADULT }),
-      ),
-    ).toEqual({ missing: false, value: true });
+    expect(inputs.valueOf(conditionName(ADULT))).toEqual({
+      missing: false,
+      value: true,
+    });
     expect(parseDynamicValueName(undeclaredCondition)).toEqual({
       kind: 'condition',
       conditionId: UNDECLARED,
@@ -261,11 +244,7 @@ describe('a rule about whether an attribute has an answer', () => {
       ],
     },
   } as unknown as Conditions;
-  const egoName = dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'ego',
-    variableId: NAME,
-  });
+  const egoName = attributeName('ego', NAME);
 
   it.each([
     ['nothing', undefined],

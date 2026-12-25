@@ -22,14 +22,18 @@ import { buildConnectivityIndex } from '../connectivity.ts';
 import { resolveTextParts } from '../entityText.ts';
 import { logicInputsFor, readDynamicValue } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
-import type { DynamicValueReading, LogicSources } from '../sources.ts';
+import type { LogicSources } from '../sources.ts';
 import { createValueCache } from '../valueCache.ts';
 import { functionReading, holds } from './helpers.ts';
 import {
+  countingOwner,
   formattersIn,
+  named,
+  SIZE,
   testId,
   testTypeId,
   testVariableId,
+  valueOf,
 } from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
@@ -111,9 +115,6 @@ const onScreen = (
   ...extra,
 });
 
-const valueOf = (reading: DynamicValueReading) =>
-  reading.missing ? undefined : reading.value;
-
 /** The value of `definition`, a dynamic attribute of node `a`. */
 const valueIn = (
   definition: CodebookDynamicAttribute,
@@ -127,7 +128,6 @@ const valueIn = (
     ),
   );
 
-const named = (value: DynamicValueName) => ({ value });
 const nodeName = named(attributeName('node', NAME));
 const nodeNickname = named(attributeName('node', NICKNAME));
 const nodeAge = named(attributeName('node', AGE));
@@ -296,21 +296,8 @@ describe('the value of a dynamic attribute', () => {
 });
 
 describe('what a dynamic attribute can read', () => {
-  const COUNT = testId('function count');
   const TOTAL = testId('function total');
-  const NETWORK_SIZE = testId('dynamic network size');
-  const interview: ValuesOwner = {
-    functions: {
-      [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
-    },
-    dynamicAttributes: {
-      [NETWORK_SIZE]: {
-        name: 'network size',
-        type: 'number',
-        value: named(functionName(COUNT)),
-      },
-    },
-  };
+  const interview = countingOwner(PERSON);
 
   it('is the interview’s dynamic attributes, through its own functions', () => {
     const codebook = codebookWith(
@@ -325,10 +312,7 @@ describe('what a dynamic attribute can read', () => {
         functions: {
           [TOTAL]: {
             function: 'add',
-            values: [
-              named(interviewDynamicAttributeName(NETWORK_SIZE)),
-              nodeAge,
-            ],
+            values: [named(interviewDynamicAttributeName(SIZE)), nodeAge],
           },
         },
       },
@@ -346,7 +330,7 @@ describe('what a dynamic attribute can read', () => {
     expect(
       valueOf(
         readDynamicValue(
-          { kind: 'interviewDynamicAttribute', id: NETWORK_SIZE },
+          { kind: 'interviewDynamicAttribute', id: SIZE },
           {
             attributes: {},
             codebook,
@@ -507,7 +491,6 @@ describe('rules about dynamic attributes', () => {
   const YEARS = testId('dynamic years');
   const EGO_ADULT = testId('dynamic ego adult');
   const EGO_NAMED = testId('condition ego has a name');
-  const SIZE = testId('dynamic size');
   const HAS_AGE = testId('condition has an adult age');
 
   const codebook: ValuesCodebook = {
@@ -798,8 +781,6 @@ describe('dynamic attributes that read themselves', () => {
 });
 
 describe('working out a value once', () => {
-  const COUNT = testId('function count');
-  const SIZE = testId('dynamic size');
   const codebook = codebookWith(
     {
       [RESULT]: {
@@ -810,18 +791,7 @@ describe('working out a value once', () => {
       [OTHER]: { name: 'name', type: 'text', value: nodeName },
     },
     {},
-    {
-      interview: {
-        functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
-        dynamicAttributes: {
-          [SIZE]: {
-            name: 'size',
-            type: 'number',
-            value: named(functionName(COUNT)),
-          },
-        },
-      },
-    },
+    { interview: countingOwner(PERSON) },
   );
   const read = (id: string, sources: LogicSources) =>
     valueOf(
@@ -976,7 +946,6 @@ describe('a dynamic attribute in text and in logic', () => {
   const SMALL = testId('option small');
   const LARGE = testId('option large');
   const LETTERS = testId('function letters');
-  const SIZE = testId('dynamic size');
   const codebook = codebookWith(
     {
       [RESULT]: {

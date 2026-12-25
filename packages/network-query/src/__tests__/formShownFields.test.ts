@@ -7,6 +7,10 @@ import {
   type ParsedDynamicValuePath,
   printContentDocument,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 
 import { formDocumentReading, formShownFields } from '../formShownFields.ts';
 import { testId, testTypeId, testVariableId } from './textFixtures.ts';
@@ -124,7 +128,7 @@ describe('formShownFields reads dynamic attributes from the form’s own answers
         kind: 'logic',
         logic: {
           kind: 'answers',
-          value: dynamicValueNameFor({ kind: 'function', id: YEARS }),
+          value: functionName(YEARS),
           missing: [],
           versions: [],
           other: [{ kind: 'field', fieldId: 'field-name' }],
@@ -169,11 +173,7 @@ describe('formShownFields reads dynamic attributes from the form’s own answers
                     name: 'called',
                     type: 'text',
                     value: {
-                      value: dynamicValueNameFor({
-                        kind: 'attribute',
-                        role: 'node',
-                        variableId: NAME,
-                      }),
+                      value: attributeName('node', NAME),
                     },
                   },
                 },

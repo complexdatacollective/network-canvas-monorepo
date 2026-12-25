@@ -13,6 +13,7 @@ import {
 } from '@codaco/protocol-validation';
 import {
   attributeName,
+  conditionName,
   dynamicAttributeName,
   functionName,
 } from '@codaco/protocol-validation/testing';
@@ -361,7 +362,7 @@ describe('resolveTextParts', () => {
 
   it('chooses a version by a condition', () => {
     const id = testId('condition has a name');
-    const met = dynamicValueNameFor({ kind: 'condition', conditionId: id });
+    const met = conditionName(id);
     const message = `{${met}, select, true {Met} false {Not met} other {?}}`;
     const conditions = {
       [id]: {
@@ -588,16 +589,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   });
 
   it('shows the dynamic attributes of the participant and of an edge', () => {
-    const greeting = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'ego',
-      id: GREETING_ID,
-    });
-    const tie = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'edge',
-      id: TIE_ID,
-    });
+    const greeting = dynamicAttributeName('ego', GREETING_ID);
+    const tie = dynamicAttributeName('edge', TIE_ID);
     expect(shown(`Dear {${greeting}}, known for {${tie}} years`)).toBe(
       'Dear Ada, known for 3 years',
     );
@@ -707,11 +700,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   });
 
   it('shows nothing where a dynamic attribute reads itself', () => {
-    const loop = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'dyadSource',
-      id: LOOP_ID,
-    });
+    const loop = dynamicAttributeName('dyadSource', LOOP_ID);
     expect(shown(`[{${loop}}]`)).toBe('[]');
   });
 

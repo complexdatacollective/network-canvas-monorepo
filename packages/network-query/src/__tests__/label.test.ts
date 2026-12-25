@@ -31,7 +31,10 @@ import {
 import { createNetworkIndex } from '../networkIndex.ts';
 import { createValueCache } from '../valueCache.ts';
 import {
+  COUNT,
+  countingOwner,
   formattersIn,
+  SIZE,
   testId,
   testTypeId,
   testVariableId,
@@ -417,9 +420,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   it('shows the dynamic attributes of its node type and of the interview, and nothing of one that reads itself', () => {
     const SHORT = testId('dynamic short');
     const LOOP = testId('dynamic loop');
-    const SIZE = testId('dynamic size');
     const LETTERS = testId('function letters');
-    const COUNT = testId('function count');
     const definition = customType(
       {
         en: `**{${dynamicAttributeName('node', SHORT)}}**{${dynamicAttributeName('node', LOOP)}} of {${interviewDynamicAttributeName(SIZE)}}`,
@@ -448,16 +449,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     );
     const codebook = {
       ...codebookWith(definition),
-      interview: {
-        functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
-        dynamicAttributes: {
-          [SIZE]: {
-            name: 'size',
-            type: 'number',
-            value: { value: functionName(COUNT) },
-          },
-        },
-      },
+      interview: countingOwner(PERSON),
     } as Codebook;
     expect(labelOf({ [ALIAS]: 'Ace' }, definition, { codebook }).text).toBe(
       'Ac of 2',
@@ -465,23 +457,12 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   });
 
   it('works out a value of the interview once for all the Labels that share a cache', () => {
-    const SIZE = testId('dynamic size');
-    const COUNT = testId('function count');
     const definition = customType({
       en: `{${interviewDynamicAttributeName(SIZE)}}`,
     });
     const codebook: ValuesCodebook = {
       ...codebookWith(definition),
-      interview: {
-        functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
-        dynamicAttributes: {
-          [SIZE]: {
-            name: 'size',
-            type: 'number',
-            value: { value: functionName(COUNT) },
-          },
-        },
-      },
+      interview: countingOwner(PERSON),
     };
     const index = createNetworkIndex(nodes);
     const countOf = vi.fn(index.countOf);
@@ -514,18 +495,6 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
 });
 
 describe('labelPlan', () => {
-  const COUNT = testId('count');
-  const SIZE = testId('dynamic size');
-  const countPlaces = {
-    functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PLACE } },
-    dynamicAttributes: {
-      [SIZE]: {
-        name: 'size',
-        type: 'number',
-        value: { value: functionName(COUNT) },
-      },
-    },
-  } satisfies ValuesOwner;
   /** The plan of the Label of `definition`, in a codebook with `others`. */
   const planOf = (
     definition: ValuesOwner,
@@ -586,7 +555,7 @@ describe('labelPlan', () => {
     expect(
       planOf(definition, {
         interview: {
-          functions: countPlaces.functions,
+          functions: countingOwner(PLACE).functions,
           conditions: {
             [LARGE]: {
               rules: [
@@ -628,11 +597,11 @@ describe('labelPlan', () => {
             en: `{${conditionName(CHOSEN)}, select, true {One} other {Other}}`,
           },
           {
-            ...countPlaces,
+            ...countingOwner(PLACE),
             conditions: { [CHOSEN]: { about: 'node', rules: [rule] } },
           },
         ),
-        { edge: { [KNOWS]: countPlaces } },
+        { edge: { [KNOWS]: countingOwner(PLACE) } },
       );
     const options = {
       attribute: asEntityAttributeReference(SIZE),

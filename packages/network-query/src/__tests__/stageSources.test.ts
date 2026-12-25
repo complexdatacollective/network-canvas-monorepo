@@ -15,12 +15,18 @@ import { readDynamicValue } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import { stageLogicSources, stageNetworkReads } from '../stageSources.ts';
 import { createValueCache } from '../valueCache.ts';
-import { testId, testTypeId, testVariableId } from './textFixtures.ts';
+import {
+  COUNT,
+  countingOwner,
+  SIZE,
+  testId,
+  testTypeId,
+  testVariableId,
+} from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
 const REGARDING = testId('dynamic regarding');
 const FRIENDS = testId('dynamic friends');
-const COUNT = testId('function count');
 const HAS_FRIEND = testId('condition has friend');
 
 const STAGE: Stage = {
@@ -66,20 +72,7 @@ describe('stageNetworkReads', () => {
   it('reads the number of nodes that a dynamic attribute of the interview counts', () => {
     const codebook: ValuesCodebook = {
       ...personWith({}),
-      interview: {
-        functions: {
-          [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
-        },
-        dynamicAttributes: {
-          [REGARDING]: {
-            name: 'Network size',
-            type: 'number',
-            value: {
-              value: functionName(COUNT),
-            },
-          },
-        },
-      },
+      interview: countingOwner(PERSON),
     };
     expect(stageNetworkReads(STAGE, codebook)).toEqual({
       edges: false,
@@ -88,20 +81,7 @@ describe('stageNetworkReads', () => {
   });
 
   it('reads only what the interview’s dynamic attributes read outside a stage', () => {
-    const counting: ValuesOwner = {
-      functions: {
-        [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
-      },
-      dynamicAttributes: {
-        [REGARDING]: {
-          name: 'Network size',
-          type: 'number',
-          value: {
-            value: functionName(COUNT),
-          },
-        },
-      },
-    };
+    const counting = countingOwner(PERSON);
     expect(stageNetworkReads(undefined, personWith(counting)).nodes).toBe(
       false,
     );
@@ -199,18 +179,7 @@ describe('stageLogicSources', () => {
           },
         },
       },
-      interview: {
-        functions: {
-          [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
-        },
-        dynamicAttributes: {
-          [REGARDING]: {
-            name: 'size',
-            type: 'number',
-            value: { value: functionName(COUNT) },
-          },
-        },
-      },
+      interview: countingOwner(PERSON),
     };
     const values = createValueCache();
     const sources = stageLogicSources(STAGE, {
@@ -232,11 +201,11 @@ describe('stageLogicSources', () => {
     ).toMatchObject({ value: 35 });
     expect(
       readDynamicValue(
-        { kind: 'interviewDynamicAttribute', id: REGARDING },
+        { kind: 'interviewDynamicAttribute', id: SIZE },
         sources,
       ),
     ).toMatchObject({ value: 1 });
     // The value is kept in the cache that the caller gives.
-    expect(values.interview.get(REGARDING)).toMatchObject({ value: 1 });
+    expect(values.interview.get(SIZE)).toMatchObject({ value: 1 });
   });
 });
