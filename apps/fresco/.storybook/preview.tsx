@@ -67,7 +67,7 @@ export default definePreview({
           // nobody has to scroll that page before the dialog closes.
           {
             id: 'scrollable-region-focusable',
-            selector: ':not([data-base-ui-inert] *)',
+            selector: '*:not(select, textarea, [data-base-ui-inert] *)',
           },
         ],
       },
