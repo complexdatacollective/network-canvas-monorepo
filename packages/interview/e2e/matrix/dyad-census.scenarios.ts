@@ -556,7 +556,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'conditions-about-a-node-of-the-pair',
-      covers: ['conditions'],
+      covers: ['conditions', 'functions'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -567,6 +567,10 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         // edges the first person has.
         const secondIsSam = createConditionId();
         const firstIsConnected = createConditionId();
+        const edgesOfFirst = createFunctionId();
+        stage.stageEntry.functions = {
+          [edgesOfFirst]: { function: 'numberOfEdges', about: 'dyadSource' },
+        };
         stage.stageEntry.conditions = {
           [secondIsSam]: {
             about: 'dyadTarget',
@@ -584,12 +588,15 @@ export const dyadCensusScenarios: InterfaceScenarios = {
             ],
           },
           [firstIsConnected]: {
-            about: 'dyadSource',
             rules: [
               {
                 id: createProtocolObjectId(),
-                type: 'edge',
-                options: { count: 'GREATER_THAN', value: 0 },
+                type: 'function',
+                options: {
+                  function: edgesOfFirst,
+                  operator: 'GREATER_THAN',
+                  value: 0,
+                },
               },
             ],
           },
@@ -614,12 +621,23 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         synth.addManualNode(stage.id, nodeType.id, 'n1', {
           [personName.id]: 'Sam',
         });
+        synth.addManualNode(stage.id, nodeType.id, 'n2', {
+          [personName.id]: 'Kim',
+        });
         return synth;
       },
       run: async ({ page }) => {
+        const census = new DyadCensusFixture(page);
         // The first pair is Alex and Sam, and nobody has an edge yet.
         await expect(
           page.getByText(/Second is Sam\. First has no ties\./),
+        ).toBeVisible();
+
+        // Alex keeps the edge to Sam when the next pair, Alex and Kim, is shown.
+        await census.selectYes();
+        await census.waitForPairChange(['Alex', 'Sam']);
+        await expect(
+          page.getByText(/Second is someone else\. First has ties\./),
         ).toBeVisible();
       },
     },

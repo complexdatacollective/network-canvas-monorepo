@@ -3,12 +3,21 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
-import type { SortRule, Variable } from '@codaco/protocol-validation';
+import {
+  dynamicAttributeReading,
+  functionReading,
+  type RuleReads,
+} from '@codaco/network-query';
+import type {
+  CodebookDynamicAttributes,
+  SortRule,
+  ValuesCodebook,
+  Variable,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
-  type VariableValue,
 } from '@codaco/shared-consts';
 
 import {
@@ -26,10 +35,12 @@ import {
   getAllVariableUUIDsByEntity,
   makeGetCodebookVariablesForNodeType,
 } from '../selectors/protocol';
+import { getStageRuleReads } from '../selectors/session';
 import createSorter, {
   type ProcessedSortRule,
   processProtocolSortRule,
 } from '../utils/createSorter';
+import { useStageSelector } from './useStageSelector';
 
 type VariablesForType = (type: string) => Record<string, Variable>;
 
@@ -37,7 +48,9 @@ type VariablesForType = (type: string) => Record<string, Variable>;
 // property can read it.
 const POSITION = Symbol('position');
 
-const ruleAttribute = ({ property }: ProcessedSortRule) =>
+/** The attribute that a rule compares as the nodes store it, if it is by one. */
+const ruleAttribute = ({ property, workedOut }: ProcessedSortRule) =>
+  workedOut === undefined &&
   Array.isArray(property) &&
   property.length === 2 &&
   property[0] === entityAttributesProperty
@@ -47,6 +60,37 @@ const ruleAttribute = ({ property }: ProcessedSortRule) =>
 // A rule limited to one node type compares only that type's nodes.
 const ruleCompares = ({ nodeType }: ProcessedSortRule, node: NcNode) =>
   nodeType === undefined || node.type === nodeType;
+
+/**
+ * `reads`, where any of `rules` sorts by a dynamic attribute or a function,
+ * whose value is worked out from it. Undefined where none does, so that such a
+ * list is not sorted again each time that anything in the interview changes.
+ */
+export const readsForSorting = (
+  rules: readonly ProcessedSortRule[],
+  reads: RuleReads,
+): RuleReads | undefined =>
+  rules.some(({ workedOut }) => workedOut !== undefined) ? reads : undefined;
+
+/**
+ * The value on `node` of the dynamic attribute or function that a rule sorts
+ * by. Undefined where it has none, and where it comes from an encrypted
+ * answer, by which no valid protocol sorts.
+ */
+const workedOutValue = (
+  node: NcNode,
+  { kind, id }: NonNullable<ProcessedSortRule['workedOut']>,
+  reads: RuleReads,
+): unknown => {
+  const subject = { entity: 'node', of: node } as const;
+  const reading =
+    kind === 'function'
+      ? functionReading(id, subject, reads)
+      : dynamicAttributeReading(subject, id, reads.interview);
+  return reading.missing || reading.encrypted !== undefined
+    ? undefined
+    : reading.value;
+};
 
 /**
  * The plaintext of `attribute` on each node `rule` compares that stores it
@@ -117,6 +161,9 @@ export function comparedEncryptedValues(
  * give them and that order says nothing about the hidden answers. The nodes
  * are returned as stored; their plaintext is only read for the comparison.
  * Text is ordered for `locale`, as `createSorter` orders it.
+ *
+ * A rule by a dynamic attribute or a function compares the value that `reads`
+ * gives, worked out once for each node.
  */
 export function sortNodes<T extends NcNode>(
   nodes: T[],
@@ -124,13 +171,24 @@ export function sortNodes<T extends NcNode>(
   variablesForType: VariablesForType,
   outcomeOf: OutcomeOf,
   locale: string,
+  reads: RuleReads | undefined,
 ): T[] {
   if (rules.length === 0) return nodes;
 
-  const attributes = nodes.map((node): Record<string, VariableValue> => ({
+  const attributes = nodes.map((node): Record<string, unknown> => ({
     ...node[entityAttributesProperty],
   }));
   const applied = rules.filter((rule) => {
+    const { workedOut } = rule;
+    if (workedOut !== undefined) {
+      if (reads === undefined) return false;
+      for (const [index, node] of nodes.entries()) {
+        const nodeAttributes = attributes[index];
+        if (nodeAttributes === undefined || !ruleCompares(rule, node)) continue;
+        nodeAttributes[workedOut.id] = workedOutValue(node, workedOut, reads);
+      }
+      return true;
+    }
     const attribute = ruleAttribute(rule);
     if (attribute === undefined) return true;
     const plaintext = readablePlaintext(
@@ -162,6 +220,23 @@ export function sortNodes<T extends NcNode>(
   });
 }
 
+/**
+ * The dynamic attributes that a rule over nodes can name: those of the node
+ * type `type`, or of every node type where the rule names none. Their ids are
+ * unique across the codebook.
+ */
+export const nodeDynamicAttributes = (
+  codebook: ValuesCodebook | undefined,
+  type?: string,
+): CodebookDynamicAttributes =>
+  Object.fromEntries(
+    Object.entries(codebook?.node ?? {}).flatMap(([nodeType, definition]) =>
+      type === undefined || type === nodeType
+        ? Object.entries(definition.dynamicAttributes ?? {})
+        : [],
+    ),
+  );
+
 type NodeSorter = <T extends NcNode>(subset: T[]) => T[];
 
 /**
@@ -181,11 +256,21 @@ function useSorter(
   const codebookVariables = useSelector(getAllVariableUUIDsByEntity);
   const variablesForType = useSelector(makeGetCodebookVariablesForNodeType);
   const locale = useContentLocale();
+  const stageReads = useStageSelector(getStageRuleReads);
+  const { functions, interview } = stageReads;
+  const { codebook } = interview;
 
   const rules = useMemo(
-    () => (sortRules ?? []).map(processProtocolSortRule(codebookVariables)),
-    [sortRules, codebookVariables],
+    () =>
+      (sortRules ?? []).map(
+        processProtocolSortRule(codebookVariables, {
+          dynamicAttributes: nodeDynamicAttributes(codebook),
+          functions,
+        }),
+      ),
+    [sortRules, codebookVariables, codebook, functions],
   );
+  const reads = readsForSorting(rules, stageReads);
   const values = useMemo(
     () => comparedEncryptedValues(nodes, rules, variablesForType),
     [nodes, rules, variablesForType],
@@ -197,8 +282,15 @@ function useSorter(
   // than kept here, so the order stops reflecting it as soon as the key goes.
   const sort = useCallback(
     <T extends NcNode>(subset: T[]) =>
-      sortNodes(subset, rules, variablesForType, outcomesIn(scope), locale),
-    [rules, variablesForType, scope, locale],
+      sortNodes(
+        subset,
+        rules,
+        variablesForType,
+        outcomesIn(scope),
+        locale,
+        reads,
+      ),
+    [rules, variablesForType, scope, locale, reads],
   );
   return { sort, settling: keyInForce && scope === undefined };
 }

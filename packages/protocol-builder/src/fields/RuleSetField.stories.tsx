@@ -687,3 +687,53 @@ export const RulesOnDynamicAttributesAndFunctions: Story = {
     }
   },
 };
+
+/**
+ * A filter by the number of edges of a node, which is a function: it counts the
+ * edges of any type until an edge type is chosen in it, and its result can also
+ * be compared with the results of the other nodes of the same type. That
+ * comparison takes no value.
+ */
+export const AFilterByTheNumberOfEdges: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Filter network',
+    children: <StageFilterRules />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Add new filter rule' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Construct a Rule',
+    });
+    await userEvent.click(
+      within(dialog).getByRole('radio', { name: /^Function/ }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('option', { name: /^Number of edges/ }),
+    );
+    const types = await screen.findByRole('listbox', {
+      name: 'Choose a value',
+    });
+    await userEvent.click(within(types).getByRole('option', { name: 'knows' }));
+    await userEvent.selectOptions(
+      await within(dialog).findByRole('combobox', { name: /Operator/ }),
+      'is the highest among nodes of its type',
+    );
+    await expect(within(dialog).getByText(/Nodes that tie/)).toBeVisible();
+    await expect(within(dialog).queryByRole('spinbutton')).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Finish and Close' }),
+    );
+    await expect(
+      await canvas.findByRole('button', {
+        name: /^Edit rule: Number of edges \(knows\) is the highest among nodes of its type/,
+      }),
+    ).toBeVisible();
+    await expect(canvasElement.querySelector('[data-rule-problem]')).toBeNull();
+  },
+};

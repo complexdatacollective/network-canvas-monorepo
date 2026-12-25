@@ -117,7 +117,7 @@ export type FunctionParameterSource = Readonly<{
 }>;
 
 /**
- * What rules need to compare a function's result: the uses of functions of
+ * What rules need to compare a function's result, or to sort by it: the uses of functions of
  * their owner (a stage, or an entity type of the codebook), and how to add some
  * (absent where they cannot be written).
  */

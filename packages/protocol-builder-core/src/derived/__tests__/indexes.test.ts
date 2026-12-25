@@ -293,12 +293,6 @@ describe('indexes', () => {
         '0ff25001-a2b8-46de-82a9-53143aa00d10',
       );
     });
-
-    it('does not index the nomination-order sort key as a variable', () => {
-      const index = variableIndexOf(DEVELOPMENT);
-
-      expect(Object.values(index)).not.toContain('*');
-    });
   });
 
   describe('variableUsageHitsOf()', () => {

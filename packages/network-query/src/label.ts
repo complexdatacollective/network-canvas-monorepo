@@ -98,13 +98,13 @@ const nodeSources = ({
  * closed up; one that comes out blank shows nothing, so `text` is empty.
  *
  * `networkIndex` gives Node number and Number of nodes, `connectivity` the edges
- * that rules ask about, `nodeNumber` the number of a node that is not in the
- * network yet, and `readAttribute` how an attribute that may be encrypted is
- * read. `values` keeps the values of the dynamic attributes that it shows, for
- * a caller that reads many Labels of one network (see `ValueCache`). A Label
- * never knows whether its node is the participant: protocol validation refuses
- * the rule "is the participant" in every codebook entity type's conditions, so
- * no Label or dynamic attribute uses it.
+ * that rules ask about and Number of edges counts, `nodeNumber` the number of a
+ * node that is not in the network yet, and `readAttribute` how an attribute that
+ * may be encrypted is read. `values` keeps the values of the dynamic attributes
+ * that it shows, for a caller that reads many Labels of one network (see
+ * `ValueCache`). A Label never knows whether its node is the participant:
+ * protocol validation refuses the rule "is the participant" in every codebook
+ * entity type's conditions, so no Label or dynamic attribute uses it.
  */
 export const evaluateNodeLabel = ({
   locale,
@@ -165,7 +165,12 @@ export type LabelPlan = Readonly<{
    * edge type.
    */
   countedTypes: readonly string[];
-  /** Whether a condition that it reads asks about edges. */
+  /**
+   * The edge types whose number of edges it reads of a node, each once.
+   * Undefined stands for the edges of every type.
+   */
+  countedEdgeTypes: readonly (string | undefined)[];
+  /** Whether a condition or a function that it reads asks about edges. */
   readsEdges: boolean;
   /**
    * Whether it reads a node's position among the nodes of its type, through
@@ -177,6 +182,7 @@ export type LabelPlan = Readonly<{
 const READS_NOTHING: LabelPlan = {
   conditions: [],
   countedTypes: [],
+  countedEdgeTypes: [],
   readsEdges: false,
   readsNodeOrder: false,
 };
@@ -194,7 +200,8 @@ const planOf = (codebook: ValuesCodebook, type: string): LabelPlan => {
     ],
     codebook,
   );
-  const { edges, nodeOrder, countedTypes } = networkReadThrough(reads);
+  const { edges, nodeOrder, countedTypes, countedEdgeTypes } =
+    networkReadThrough(reads);
   return {
     conditions: reads.flatMap(({ parsed, conditions }) =>
       parsed.kind === 'condition' &&
@@ -204,6 +211,7 @@ const planOf = (codebook: ValuesCodebook, type: string): LabelPlan => {
         : [],
     ),
     countedTypes,
+    countedEdgeTypes,
     readsEdges: edges,
     readsNodeOrder: nodeOrder,
   };

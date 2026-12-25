@@ -284,13 +284,13 @@ export function useEditorEnvironment({
         // settings.
         [...context.roles].map((role) => context.dynamicAttributesFor?.(role)),
         context.interviewDynamicAttributes,
-        Object.keys(context.functions ?? {}).map((id) =>
+        Object.keys(functions).map((id) =>
           presentationalTextValue(
             naming.recordedLabel(dynamicValueNameFor({ kind: 'function', id })),
           ),
         ),
       ]),
-    [locale, intl.locale, appDirection, choices, naming, context],
+    [locale, intl.locale, appDirection, choices, naming, context, functions],
   );
 
   return {

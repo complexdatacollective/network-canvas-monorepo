@@ -702,7 +702,7 @@ describe('the attributes a passphrase protects', () => {
 
       expect(
         await screen.findByText(
-          '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+          '"name" cannot be encrypted while a rule in "Name Generator" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.',
         ),
       ).toBeInTheDocument();
       expect(attributeCheckbox('person', 'name')).not.toBeChecked();
@@ -729,7 +729,7 @@ describe('the attributes a passphrase protects', () => {
       await harness.user.click(attributeCheckbox('person', 'name'));
 
       const refusal = await screen.findByText(
-        '"name" cannot be encrypted while 2 rules in "Name Generator" and "Sociogram" compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
+        '"name" cannot be encrypted while 2 rules in "Name Generator" and "Sociogram" use its answers. Rules are applied without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules or change them. A rule that only checks whether the attribute is answered can stay.',
       );
       // A notice rather than an alert: nothing is wrong with the protocol, and
       // the tick is fine once the rules are gone.
@@ -767,7 +767,7 @@ describe('the attributes a passphrase protects', () => {
         },
       };
       const refusal =
-        '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.';
+        '"name" cannot be encrypted while a rule in "Name Generator" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.';
 
       const tickName = async (stageFields: SectionDoc) => {
         const harness = renderAnonymisation({
@@ -1011,7 +1011,7 @@ describe('the attributes a passphrase protects', () => {
 
       expect(
         await screen.findByText(
-          '"name" cannot be encrypted while a rule in "Narrative" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+          '"name" cannot be encrypted while a rule in "Narrative" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.',
         ),
       ).toBeInTheDocument();
       expect(attributeCheckbox('person', 'name')).not.toBeChecked();
@@ -1058,7 +1058,7 @@ describe('the attributes a passphrase protects', () => {
       await switchOnType(harness, 'person');
 
       const refusal = (attribute: string) =>
-        `"${attribute}" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.`;
+        `"${attribute}" cannot be encrypted while a rule in "Name Generator" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.`;
       await harness.user.click(attributeCheckbox('person', 'name'));
       expect(await screen.findByText(refusal('name'))).toBeInTheDocument();
 

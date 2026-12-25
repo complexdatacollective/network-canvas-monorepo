@@ -5,6 +5,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
+  type Codebook,
   type ColorReference,
   EdgeColorSequence,
 } from '@codaco/protocol-validation';
@@ -69,6 +70,20 @@ const edgeTypeMessages = defineMessages({
 export const asEdgeColor = (color: string | undefined): ColorReference =>
   EdgeColorSequence.find((candidate) => candidate === color) ??
   DEFAULT_EDGE_COLOR;
+
+/**
+ * The colour of the edge type `type` in `codebook`, as CSS, or undefined for a
+ * type that the codebook does not have.
+ */
+export const edgeTypeColor = (
+  codebook: Readonly<Codebook> | undefined,
+  type: string,
+): string | undefined => {
+  const definition = codebook?.edge?.[type];
+  return definition === undefined
+    ? undefined
+    : protocolColor(asEdgeColor(definition.color));
+};
 
 /** Custom properties the edge glyphs tint themselves through. */
 type EdgeColorStyle = CSSProperties & { '--edge-color'?: string };

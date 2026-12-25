@@ -37,6 +37,22 @@ export const AllOperators = z.enum([
 
 export type FilterOperator = z.infer<typeof AllOperators>;
 
+/**
+ * The operators of a rule that compares the result of a function: those of any
+ * rule, and `MOST` and `FEWEST`, which compare the result for a node with the
+ * results for all the nodes of its type in the interview, and take no value.
+ * Nodes that tie for the highest result, or for the lowest, all match, and no
+ * node matches when the result is the same for every node of the type. Which
+ * of them a function has is `functionRuleOperators`.
+ */
+export const FunctionRuleOperators = z.enum([
+  ...AllOperators.options,
+  'MOST',
+  'FEWEST',
+]);
+
+export type FunctionRuleOperator = z.infer<typeof FunctionRuleOperators>;
+
 // Operator sets by variable type (used in logic validation)
 export const BaseOperators = [
   'EXISTS',
@@ -122,8 +138,9 @@ export const filterValueSchema = z
 /**
  * What kind of value each operator compares against.
  *
- * - `none` — the operator asks only whether something is there, so a value
- *   beside it is not part of the comparison.
+ * - `none` — the operator asks only whether something is there, or compares a
+ *   node with the other nodes of its type, so a value beside it is not part of
+ *   the comparison.
  * - `number` / `integer` — the operator resolves both sides to a point on a
  *   scale, or counts selected options, so the value has to be one.
  * - `string` — the operator reads the value as a regular expression.
@@ -144,7 +161,7 @@ export type FilterOperandKind =
   | 'attribute';
 
 export const FilterOperandKinds: Readonly<
-  Record<FilterOperator, FilterOperandKind>
+  Record<FunctionRuleOperator, FilterOperandKind>
 > = Object.freeze({
   EXISTS: 'none',
   NOT_EXISTS: 'none',
@@ -162,6 +179,8 @@ export const FilterOperandKinds: Readonly<
   OPTIONS_NOT_EQUALS: 'integer',
   CONTAINS: 'string',
   DOES_NOT_CONTAIN: 'string',
+  MOST: 'none',
+  FEWEST: 'none',
 });
 
 // Options schema for type-level rules (no attribute - checking entity existence)
@@ -176,7 +195,10 @@ const typeLevelOptionsSchema = z.strictObject({
 // Options schema for attribute-level rules (attribute specified - checking variable value)
 const attributeLevelOptionsSchema = z.strictObject({
   type: entityTypeReference({ entity: 'filterRule' }).optional(),
-  attribute: entityAttributeReference({ subject: 'filterRule' }),
+  attribute: entityAttributeReference({
+    subject: 'filterRule',
+    dynamicAttributes: true,
+  }),
   operator: AllOperators,
   value: filterValueSchema,
 });
@@ -218,9 +240,10 @@ export type InterviewRule = z.infer<typeof InterviewRuleSchema>;
 /**
  * A rule that compares the result of a use of a function (a key of the
  * `functions` of the stage or of the codebook owner that contains the rule,
- * see `functions.ts`), with the operators of the function's result type: "Find
- * attribute (name) has an answer", "Node number is greater than 3". The
- * function says itself which node or edge it is read on.
+ * see `functions.ts`), with the operators of the function
+ * (`functionRuleOperators`): "Find attribute (name) has an answer", "Node
+ * number is greater than 3". The function says itself which node or edge it is
+ * read on.
  *
  * Its id is not marked as a protocol object's (`protocolObjectId`), because it
  * need not be unique in the protocol: every node type that has the starting
@@ -232,7 +255,7 @@ export const FunctionRuleSchema = z.strictObject({
   options: z.strictObject({
     /** The id of a use of a function of the owner (its `functions`). */
     function: z.uuid(),
-    operator: AllOperators,
+    operator: FunctionRuleOperators,
     value: filterValueSchema,
   }),
 });
@@ -271,7 +294,7 @@ const operandTypeName = (value: unknown): string =>
 
 /** Why this operand is refused, in the terms the operator itself sets. */
 const operandMessage = (
-  operator: FilterOperator,
+  operator: FunctionRuleOperator,
   kind: FilterOperandKind,
   value: unknown,
 ): string => {
@@ -321,7 +344,7 @@ export const filterRuleSchema = z
     // the schema leaves `value` optional for the operators that need none.
     if (value === undefined) return;
 
-    const operator: FilterOperator = rule.options.operator;
+    const operator: FunctionRuleOperator = rule.options.operator;
     const kind = FilterOperandKinds[operator];
     if (OPERAND_SCHEMAS[kind].safeParse(value).success) return;
 

@@ -5,6 +5,10 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { expect } from '../fixtures/matrix-test.js';
 import { titledDialog } from '../helpers/dialogs.js';
+import {
+  EXISTING_ORDER,
+  EXISTING_ORDER_FUNCTIONS,
+} from '../helpers/existing-order.js';
 import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
 
 const LONG_CATEGORY_LABEL =
@@ -751,7 +755,10 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
     {
       id: 'bucket-sort-order-drawer',
-      covers: ['prompts[].bucketSortOrder', 'prompts[].bucketSortOrder=*'],
+      covers: [
+        'prompts[].bucketSortOrder',
+        'prompts[].bucketSortOrder=existingOrder',
+      ],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -773,16 +780,17 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           label: 'Categorise',
           subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
+          functions: EXISTING_ORDER_FUNCTIONS,
         });
         // Two prompts on the SAME variable: prompt 1 sorts the drawer by name
-        // ascending; prompt 2 by creation order (magic '*') descending.
+        // ascending; prompt 2 by Existing order, descending.
         stage.addPrompt({
           variable: categoryVar.id,
           bucketSortOrder: [{ property: personName.id, direction: 'asc' }],
         });
         stage.addPrompt({
           variable: categoryVar.id,
-          bucketSortOrder: [{ property: '*', direction: 'desc' }],
+          bucketSortOrder: [{ function: EXISTING_ORDER, direction: 'desc' }],
         });
 
         // Creation order: Carol(0), Alice(1), Bob(2).
@@ -810,9 +818,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         await interview.nextButton.click();
 
-        // Prompt 2: '*' + desc => reverse creation order (Carol,Alice,Bob) ->
-        // Bob, Alice, Carol. (Pins observed behaviour; the plan's draft order
-        // "Carol, Bob, Alice" does not match createSorter's _createdIndex.)
+        // Prompt 2: the reverse of the order in which the nodes were added,
+        // which was Carol, Alice, Bob.
         await expect
           .poll(async () => (await ariaLabelsInOrder(drawerNodes)).join(','))
           .toBe('Bob,Alice,Carol');

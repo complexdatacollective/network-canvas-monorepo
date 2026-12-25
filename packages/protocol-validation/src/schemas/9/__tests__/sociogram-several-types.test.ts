@@ -4,13 +4,12 @@ import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../__tests__/testIds.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
-import {
-  NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
-} from '../filters/sort.ts';
+import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
 type Fields = Record<string, unknown>;
+
+const EXISTING_ORDER = testId('existing order');
 
 // The base protocol, whose second stage is a Sociogram, showing people and
 // colleagues, each with a boolean attribute (venues are not shown), with the Sociogram's prompts and
@@ -53,6 +52,9 @@ const issuesOf = (prompts: Fields[], knows: Fields = {}) => {
       {
         ...stage,
         subject: { entity: 'node', types: ['person', 'colleague'] },
+        functions: {
+          [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+        },
         prompts: prompts.map((fields, index) => ({
           id: testId(`prompt ${index}`),
           text: localized(`Prompt ${index}`),
@@ -98,8 +100,8 @@ describe('a Sociogram showing several node types', () => {
               order: ['Research', 'Sales'],
             },
             {
-              id: testId('sort nomination'),
-              property: NOMINATION_ORDER_SORT_KEY,
+              id: testId('sort existing order'),
+              function: EXISTING_ORDER,
               direction: 'desc',
             },
           ],
@@ -216,30 +218,20 @@ describe('a Sociogram showing several node types', () => {
     });
   });
 
-  it('rejects a rule by nomination order or by node type that names a node type', () => {
-    expect(
-      issuesOf([
-        { sortOrder: [sortRule('person', NOMINATION_ORDER_SORT_KEY)] },
-      ]),
-    ).toContainEqual({
-      path: 'stages.1.prompts.0.sortOrder.0.type',
-      code: 'custom',
-      message:
-        'A sort rule by nomination order or by node type applies to every node, so it cannot name a node type.',
-    });
-    expect(
-      issuesOf([
+  it('rejects a rule by node type that names a node type', () => {
+    for (const rule of [
+      { ...nodeTypeRule(['person']), type: 'person' },
+      sortRule('person', NODE_TYPE_SORT_KEY),
+    ]) {
+      expect(issuesOf([{ sortOrder: [rule] }])).toEqual([
         {
-          sortOrder: [
-            {
-              id: testId('sort nomination'),
-              property: NOMINATION_ORDER_SORT_KEY,
-              order: ['person'],
-            },
-          ],
+          path: 'stages.1.prompts.0.sortOrder.0.type',
+          code: 'custom',
+          message:
+            'A sort rule by node type applies to every node, so it cannot name a node type.',
         },
-      ]).map(({ path }) => path),
-    ).toContain('stages.1.prompts.0.sortOrder.0');
+      ]);
+    }
   });
 
   it('rejects a prompt whose created edge type allows no pair among the stage types', () => {

@@ -13,6 +13,8 @@ import {
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
+import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
+import EdgeTypeName from '../EdgeTypeName.tsx';
 import NodeTypeName from '../NodeTypeName.tsx';
 import { DROPDOWN_COLLISIONS } from '../popupCollisions.ts';
 import VariablePickerList, {
@@ -25,6 +27,7 @@ import {
   isAlwaysTyped,
   type LiteralKind,
   literalOf,
+  typedEntityOf,
   typedLiterals,
 } from './functionDraft.ts';
 import type { SlotChoice } from './functionPill.ts';
@@ -35,6 +38,12 @@ const messages = defineMessages({
     defaultMessage: 'Node types',
     description:
       'Heading of the list of node types in the menu of the parameter of the function Number of nodes, which counts the nodes of one type.',
+  },
+  edgeTypes: {
+    id: 'protocolBuilder.functions.edgeTypes',
+    defaultMessage: 'Edge types',
+    description:
+      'Heading of the list of edge types in the menu of the parameter of the function Number of edges, which counts the edges of one type, or of any type. An edge is a relationship between two nodes.',
   },
   searchPlaceholder: {
     id: 'protocolBuilder.functions.findValue',
@@ -49,6 +58,16 @@ const messages = defineMessages({
       'Shown in place of the list of values for a parameter of a function, when nothing in context has the type of value that the parameter takes.',
   },
 });
+
+/** The choice, for the edge type of Number of edges, of no type in particular. */
+const anyEdgeTypeMessage = defineMessages({
+  anyEdgeType: {
+    id: 'protocolBuilder.functions.anyEdgeType',
+    defaultMessage: 'any type',
+    description:
+      'First choice in the list of edge types for the function Number of edges: edges of every type are counted together. The same words are shown in the name of the function, as in “Number of edges (any type)”, so they start with a small letter.',
+  },
+}).anyEdgeType;
 
 /** The heading, in every list of values, of the kinds of value to type. */
 export const typedGroupMessages = defineMessages({
@@ -100,9 +119,61 @@ const MENU_LABEL = 'Choose a value';
 /** The accessible name of its search box: English. */
 const SEARCH_LABEL = 'Find a value';
 
-// The rows that are not values: a literal kind, or a node type.
+// The rows that are not values: a literal kind, or a node type or edge type.
 export const LITERAL_ROW = 'literal:';
-const NODE_TYPE_ROW = 'nodeType:';
+const TYPE_ROWS = {
+  node: 'nodeType:',
+  edge: 'edgeType:',
+} as const satisfies Record<RuleEntityTarget, string>;
+
+/** The row of the type `type` of `entity`, or, without one, of any type. */
+export const typeRow = (
+  entity: RuleEntityTarget,
+  type: string | undefined,
+): string => `${TYPE_ROWS[entity]}${type ?? ''}`;
+
+/** The entity, and the type or none, of the row of a type (`typeRow`). */
+const parseTypeRow = (
+  row: string,
+):
+  | Readonly<{ entity: RuleEntityTarget; type: string | undefined }>
+  | undefined => {
+  for (const entity of ['node', 'edge'] as const) {
+    if (!row.startsWith(TYPE_ROWS[entity])) continue;
+    const type = row.slice(TYPE_ROWS[entity].length);
+    return { entity, type: type === '' ? undefined : type };
+  }
+  return undefined;
+};
+
+/**
+ * The rows of the edge types that Number of edges can count: any type first,
+ * then the types by name, as other lists sort theirs.
+ */
+export const edgeTypeRows = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+): readonly Readonly<{
+  value: string;
+  label: string;
+  /** Undefined for any type. */
+  type: string | undefined;
+}>[] => [
+  {
+    value: typeRow('edge', undefined),
+    label: intl.formatMessage(anyEdgeTypeMessage),
+    type: undefined,
+  },
+  ...Object.keys(source.codebook?.edge ?? {})
+    .map((type) => ({
+      value: typeRow('edge', type),
+      label: source.naming.edgeTypeName(type),
+      type,
+    }))
+    .toSorted((first, second) =>
+      first.label.localeCompare(second.label, intl.locale),
+    ),
+];
 
 /** What narrows the values that a parameter can take. */
 export type ParameterLimits = Readonly<{
@@ -139,9 +210,10 @@ export const parameterValueGroups = (
 
 /**
  * The groups of a parameter's menu: how it is typed (where it can be typed
- * in more than one way, or it has a value now), then the node types (for
- * Number of nodes), then the values and functions of its type
- * (`parameterValueGroups`).
+ * in more than one way, or it has a value now), then the values and functions of
+ * its type (`parameterValueGroups`). For a parameter that is a type of the
+ * codebook, its types instead: the node types for Number of nodes, and for
+ * Number of edges any type, then the edge types.
  */
 export const parameterMenuGroups = (
   intl: IntlShape,
@@ -150,15 +222,28 @@ export const parameterMenuGroups = (
   value: FunctionParameterDraft | undefined,
   limits: ParameterLimits,
 ): VariablePickerGroup[] => {
-  if (parameter.literals.includes('nodeType')) {
-    const types = Object.keys(source.codebook?.node ?? {});
+  const entity = typedEntityOf(parameter);
+  if (entity === 'node') {
     return [
       {
         id: 'node-types',
         label: intl.formatMessage(messages.nodeTypes),
-        options: types.map((type) => ({
-          value: `${NODE_TYPE_ROW}${type}`,
+        options: Object.keys(source.codebook?.node ?? {}).map((type) => ({
+          value: typeRow(entity, type),
           label: source.naming.nodeTypeName(type),
+        })),
+      },
+    ];
+  }
+  if (entity === 'edge') {
+    return [
+      {
+        id: 'edge-types',
+        label: intl.formatMessage(messages.edgeTypes),
+        ordered: true,
+        options: edgeTypeRows(intl, source).map(({ value: row, label }) => ({
+          value: row,
+          label,
         })),
       },
     ];
@@ -190,8 +275,9 @@ export const choiceOfRow = (row: string): SlotChoice | undefined => {
     );
     return literal === undefined ? undefined : { kind: 'literal', literal };
   }
-  if (row.startsWith(NODE_TYPE_ROW)) {
-    return { kind: 'nodeType', type: row.slice(NODE_TYPE_ROW.length) };
+  const typeInRow = parseTypeRow(row);
+  if (typeInRow !== undefined) {
+    return { kind: 'entityType', type: typeInRow.type };
   }
   const functionRow = parseFunctionRow(row);
   if (functionRow !== undefined) {
@@ -206,10 +292,18 @@ export const choiceOfRow = (row: string): SlotChoice | undefined => {
 
 /** The row that marks the parameter's value now, for its check. */
 const currentRow = (
+  parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
 ): string | undefined => {
-  if (value === undefined) return undefined;
-  if (typeof value === 'string') return `${NODE_TYPE_ROW}${value}`;
+  const entity = typedEntityOf(parameter);
+  if (entity !== undefined) {
+    const type = typeof value === 'string' && value !== '' ? value : undefined;
+    // Without a type, the choice of an optional parameter is any type.
+    return type === undefined && parameter.optional !== true
+      ? undefined
+      : typeRow(entity, type);
+  }
+  if (value === undefined || typeof value === 'string') return undefined;
   if ('value' in value) return value.value === '' ? undefined : value.value;
   const literal = literalOf(value);
   return literal === undefined ? undefined : `${LITERAL_ROW}${literal}`;
@@ -246,7 +340,7 @@ export function FunctionParameterMenu({
 }> &
   ParameterLimits) {
   const intl = useAppIntl();
-  const current = currentRow(value);
+  const current = currentRow(parameter, value);
   if (isAlwaysTyped(parameter)) {
     return (
       <DropdownMenu
@@ -306,14 +400,14 @@ export function FunctionParameterMenu({
           aria-label={MENU_LABEL}
           groups={groups}
           {...(initialQuery !== undefined && { initialQuery })}
-          renderOption={(option) =>
-            option.value.startsWith(NODE_TYPE_ROW) ? (
-              <NodeTypeName
-                codebook={source.codebook}
-                typeId={option.value.slice(NODE_TYPE_ROW.length)}
-              />
-            ) : undefined
-          }
+          renderOption={(option) => {
+            const row = parseTypeRow(option.value);
+            if (row === undefined) return undefined;
+            if (row.type === undefined) return option.label;
+            const TypeName =
+              row.entity === 'node' ? NodeTypeName : EdgeTypeName;
+            return <TypeName codebook={source.codebook} typeId={row.type} />;
+          }}
           optionPill={(option) =>
             option.value.startsWith(LITERAL_ROW)
               ? { name: option.label, kind: 'text' }

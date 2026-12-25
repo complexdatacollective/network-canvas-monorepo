@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
+import { functionRowValue } from '../../../../fields/dynamicText/entityGroups.ts';
 import {
   attributeField,
   chooseAttribute,
@@ -58,7 +59,10 @@ const editPrompt = async (harness: Harness, position = 0) => {
   await harness.user.click(button);
 };
 
-const twoTypeStage = (prompt: Record<string, unknown>) => ({
+const twoTypeStage = (
+  prompt: Record<string, unknown>,
+  fields: Record<string, unknown> = {},
+) => ({
   stage: {
     id: testId('OneToManyDyadCensus-two-types'),
     type: 'OneToManyDyadCensus' as const,
@@ -74,6 +78,7 @@ const twoTypeStage = (prompt: Record<string, unknown>) => ({
           ...prompt,
         },
       ],
+      ...fields,
     },
   },
   sections: <OneToManyDyadCensusPromptsSection />,
@@ -160,9 +165,9 @@ describe('the questions a one-to-many dyad census asks', () => {
 
     const offered = await offeredAttributes(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
     );
-    expect(offered).toContain('*');
+    expect(offered).toContain(functionRowValue('existingOrder', 'node'));
     expect(offered).toContain(JSON.stringify([PERSON, NAME]));
   });
 
@@ -179,7 +184,7 @@ describe('the questions a one-to-many dyad census asks', () => {
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
       'name',
     );
     await harness.user.selectOptions(
@@ -776,7 +781,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       );
       await chooseAttributeById(
         harness.user,
-        attributeField('Attribute', group),
+        attributeField('Sort by', group),
         '@type',
       );
       within(within(group).getByRole('list', { name: 'Order of node types' }))
@@ -852,6 +857,56 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     expect(await saveAndClose(harness)).not.toHaveProperty('bucketSortOrder');
   });
 
+  it('keeps a rule by a function when a type leaves an end, and removes the rule about that type', async () => {
+    const used = testId('existing-order');
+    const functions = {
+      [used]: { function: 'existingOrder', about: 'node' },
+    };
+    const functionRule = {
+      id: testId('sort-existing-order'),
+      function: used,
+      direction: 'desc',
+    };
+    const harness = renderStageEditor(
+      twoTypeStage(
+        {
+          bucketSortOrder: [
+            {
+              id: testId('sort-family-member'),
+              type: FAMILY_MEMBER,
+              property: FAMILY_MEMBER_NAME,
+              direction: 'asc',
+            },
+            functionRule,
+          ],
+        },
+        { functions },
+      ),
+    );
+    await editPrompt(harness);
+    const group = await screen.findByRole('region', { name: FOCAL_ORDER });
+    expect(
+      within(group).getAllByRole('combobox', { name: /^Sort by/ }),
+    ).toHaveLength(2);
+
+    await harness.user.click(
+      typesAt(FOCAL_TYPES).getByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(group).getAllByRole('combobox', { name: /^Sort by/ }),
+      ).toHaveLength(1),
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const stage = (await harness.submit())?.stageDocument ?? {};
+    expect(prompts(stage)[0]?.bucketSortOrder).toEqual([functionRule]);
+    expect(stage.functions).toEqual(functions);
+  });
+
   it('saves a rule about the second node type in the order of the list', async () => {
     const harness = renderStageEditor(twoTypeStage({}));
     await editPrompt(harness);
@@ -865,7 +920,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
       'fm_name',
     );
     await harness.user.selectOptions(

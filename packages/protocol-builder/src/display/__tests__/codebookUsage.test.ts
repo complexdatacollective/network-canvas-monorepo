@@ -7,6 +7,8 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
 import {
+  type Codebook,
+  collectEntityTypeUses,
   type CurrentProtocol,
   CurrentProtocolSchema,
 } from '@codaco/protocol-validation';
@@ -14,6 +16,7 @@ import {
   attributeName,
   conditionName,
   functionName,
+  nodeTypeFixture,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
 import development from '@codaco/protocols/development';
@@ -497,6 +500,58 @@ describe('Used In names the label or dynamic attribute that uses an attribute', 
     expect(usageOf({ entity: 'node', type: PERSON }, NICKNAME)).toEqual([
       'Used in the dynamic attribute “Initial” of “Person”',
     ]);
+  });
+
+  it('names a stage and a dynamic attribute that count the edges of an edge type', () => {
+    const KNOWS = testTypeId('knows');
+    const TIES = testId('dynamic attribute/ties');
+    const EDGES = testId('function/edges');
+    const countingCodebook: Codebook = {
+      node: {
+        [PERSON]: nodeTypeFixture({
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          functions: {
+            [EDGES]: {
+              function: 'numberOfEdges',
+              about: 'node',
+              edgeType: KNOWS,
+            },
+          },
+          dynamicAttributes: {
+            [TIES]: {
+              name: 'Ties',
+              type: 'number',
+              value: { value: functionName(EDGES) },
+            },
+          },
+        }),
+      },
+      edge: { [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' } },
+    };
+    const hits = collectEntityTypeUses({
+      codebook: countingCodebook,
+      stages: [
+        {
+          functions: {
+            [EDGES]: {
+              function: 'numberOfEdges',
+              about: 'node',
+              edgeType: KNOWS,
+            },
+          },
+        },
+      ],
+    }).filter(({ typeId }) => typeId === KNOWS);
+    expect(
+      getUsageAsStageMeta(
+        [{ label: 'Names', id: STAGE }],
+        {},
+        hits,
+        countingCodebook,
+      ).map(({ label }) => label),
+    ).toEqual(['Names', 'Used in the dynamic attribute “Ties” of “Person”']);
   });
 
   it('names both a stage and the label when both use the attribute', () => {

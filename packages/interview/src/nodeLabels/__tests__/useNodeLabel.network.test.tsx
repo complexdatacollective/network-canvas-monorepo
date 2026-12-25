@@ -13,6 +13,7 @@ import {
 } from '@codaco/protocol-validation';
 import {
   conditionName,
+  dynamicAttributeName,
   formOf,
   functionName,
   nodeTypeFixture,
@@ -32,7 +33,12 @@ import {
   useNodeLabel,
   useNodeLabeller,
 } from '../../interfaces/Anonymisation/useNodeLabel';
-import { addEdge, addNode, deleteNode } from '../../store/modules/session';
+import {
+  addEdge,
+  addNode,
+  deleteEdge,
+  deleteNode,
+} from '../../store/modules/session';
 import { store as createStore } from '../../store/store';
 
 const PLACE = testTypeId('place');
@@ -165,6 +171,8 @@ const edgeRule = (id: string, options: Record<string, unknown>) => ({
   rules: [{ type: 'edge' as const, id: testId(id), options }],
 });
 
+const EDGES = testId('function edges');
+
 /**
  * A Label that marks a place with an edge with 🔗, and a place with an edge
  * of the near type with 📍, before its name.
@@ -173,11 +181,17 @@ const CONNECTED_LABEL = {
   label: {
     en: `{${conditionName(conditionId('near'))}, select, true {📍 {${NAME}}} other {{${conditionName(conditionId('linked'))}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
   } satisfies Label,
+  functions: { [EDGES]: { function: 'numberOfEdges', about: 'node' } },
   conditions: {
-    [conditionId('linked')]: edgeRule('r1', {
-      count: 'GREATER_THAN',
-      value: 0,
-    }),
+    [conditionId('linked')]: {
+      rules: [
+        {
+          type: 'function',
+          id: testId('r1'),
+          options: { function: EDGES, operator: 'GREATER_THAN', value: 0 },
+        },
+      ],
+    },
     [conditionId('near')]: edgeRule('r2', { type: NEAR, operator: 'EXISTS' }),
   },
 } as unknown as Partial<NodeDefinition>;
@@ -364,5 +378,75 @@ describe('a label that follows how its node is connected', () => {
       'D',
       'Node 1',
     ]);
+  });
+});
+
+describe('a label that shows how many edges its node has', () => {
+  const TIES = testId('dynamic ties');
+  const NEAR_EDGES = testId('function near edges');
+  const a = place('a', { [NAME_VAR]: 'A' });
+  const b = place('b', { [NAME_VAR]: 'B' });
+  const c = place('c', { [NAME_VAR]: 'C' });
+
+  /** A place type that counts edges of the near type and of any type. */
+  const counting = (label: string): Partial<NodeDefinition> => ({
+    label: { en: label },
+    functions: {
+      [EDGES]: { function: 'numberOfEdges', about: 'node' },
+      [NEAR_EDGES]: {
+        function: 'numberOfEdges',
+        about: 'node',
+        edgeType: NEAR,
+      },
+    },
+    dynamicAttributes: {
+      [TIES]: {
+        name: 'ties',
+        type: 'number',
+        value: { value: functionName(NEAR_EDGES) },
+      },
+    },
+  });
+  const join = (store: TestStore, from: string, to: string, type: string) =>
+    act(async () => {
+      await store.dispatch(addEdge({ from, to, type, currentStep: 0 }));
+    });
+
+  it.each([
+    ['itself', `{${functionName(NEAR_EDGES)}}`],
+    ['through a dynamic attribute', `{${dynamicAttributeName('node', TIES)}}`],
+  ])(
+    'follows the edges that it counts, and is not redrawn for any other: %s',
+    async (_how, shown) => {
+      const store = storeWith(counting(`{${NAME}} ${shown}`), [a, b, c]);
+      const labelOfA = renderLabel(store, a);
+      expect(labelOfA.result.current).toBe('A 0');
+
+      const before = labelOfA.renders();
+      await join(store, 'b', 'c', NEAR);
+      await join(store, 'a', 'c', FAR);
+      expect(labelOfA.renders()).toBe(before);
+
+      await join(store, 'b', 'a', NEAR);
+      expect(labelOfA.result.current).toBe('A 1');
+    },
+  );
+
+  it('follows an edge that is deleted, and one of any type', () => {
+    const store = storeWith(
+      counting(`{${functionName(EDGES)}} {${functionName(NEAR_EDGES)}}`),
+      [a, b, c],
+      [edge('1', 'a', 'b', FAR), edge('2', 'c', 'a', NEAR)],
+    );
+    const labelOfA = renderLabel(store, a);
+    expect(labelOfA.result.current).toBe('2 1');
+    act(() => {
+      store.dispatch(deleteEdge('1'));
+    });
+    expect(labelOfA.result.current).toBe('1 1');
+    act(() => {
+      store.dispatch(deleteEdge('2'));
+    });
+    expect(labelOfA.result.current).toBe('0 0');
   });
 });

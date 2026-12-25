@@ -5,17 +5,40 @@ import {
   variablePillKindOf,
 } from '../../fields/VariablePill.tsx';
 import DualLink from './DualLink.tsx';
-import { getVariableMeta, getVariableName } from './helpers.tsx';
+import {
+  getVariableMeta,
+  getVariableName,
+  nodeDynamicAttribute,
+} from './helpers.tsx';
 import SummaryContext from './SummaryContext.tsx';
 
 type VariableProps = {
   id: string;
 };
 
+/**
+ * An attribute or a dynamic attribute, by its id, as a link to where the
+ * summary describes it.
+ */
 const Variable = ({ id }: VariableProps) => {
-  const { index } = useContext(SummaryContext);
+  const { index, protocol } = useContext(SummaryContext);
 
   if (!id) return null;
+
+  const dynamic = nodeDynamicAttribute(protocol.codebook, id);
+  if (dynamic !== undefined) {
+    return (
+      <DualLink to={`#dynamic-attribute-${id}`}>
+        <VariablePill
+          className="max-w-[7cm]"
+          name={dynamic.name}
+          kind={dynamic.type}
+          dynamic
+          describeKind
+        />
+      </DualLink>
+    );
+  }
 
   const meta = getVariableMeta(index, id);
   const name = getVariableName(index, id);

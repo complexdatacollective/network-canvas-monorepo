@@ -9,6 +9,7 @@ import {
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
 import { entityTypeReference } from './entity-type-reference.ts';
+import type { FilterOperator, FunctionRuleOperator } from './filters/filter.ts';
 import {
   createProtocolObjectId,
   type ProtocolObjectId,
@@ -18,8 +19,8 @@ import type { VariableType } from './variables/types.ts';
 
 /**
  * Functions: calculations that Network Canvas provides, which text shows,
- * rules compare, dynamic attributes take as their value, and other functions
- * take as a parameter. A function returns data, never words. The list of
+ * rules compare, sort rules sort by, dynamic attributes take as their value, and
+ * other functions take as a parameter. A function returns data, never words. The list of
  * functions belongs to the schema version, as interface text does: a protocol
  * that uses one needs an interview that knows it.
  *
@@ -35,6 +36,7 @@ export const FUNCTION_KINDS = [
   'findAttribute',
   'nodeNumber',
   'numberOfNodes',
+  'numberOfEdges',
   'firstLetters',
   'initials',
   'add',
@@ -44,6 +46,7 @@ export const FUNCTION_KINDS = [
   'average',
   'yearsSince',
   'today',
+  'existingOrder',
 ] as const;
 
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
@@ -76,7 +79,8 @@ export type FunctionParameterLiteralKind =
   | 'pattern'
   | 'number'
   | 'date'
-  | 'nodeType';
+  | 'nodeType'
+  | 'edgeType';
 
 /**
  * A function's result, and the type of the value that a parameter may read:
@@ -103,8 +107,8 @@ export const valueTypeFits = (
  * A parameter's value, as a use stores it: literal text, a regular
  * expression's source (without slashes or flags), a number, a date
  * (`YYYY-MM-DD`), or the name of a value whose answer it reads
- * (`dynamicValueNameReference`). The node type that Number of nodes counts is
- * stored bare, as a node type's key.
+ * (`dynamicValueNameReference`). The type that Number of nodes or Number of
+ * edges counts is stored bare, as the key of the node type or edge type.
  */
 export type FunctionParameterValue =
   | Readonly<{ text: string }>
@@ -127,9 +131,14 @@ export type FunctionParameterDefinition = Readonly<{
    * group of the Attribute menu lists the function, and an encrypted
    * attribute may be its source. `control`: decides what the function reads
    * or how much it keeps (Find attribute's search, First letters' count,
-   * Number of nodes' node type).
+   * Number of nodes' node type, Number of edges' edge type).
    */
   effect: 'subject' | 'control';
+  /**
+   * A use can leave the parameter out, and then does not store its key. Number
+   * of edges without an edge type counts the edges of every type.
+   */
+  optional?: true;
   /**
    * The parameter is a list of values, stored as an array, with at least `min`
    * of them. Each is checked as the value of any other parameter is.
@@ -154,11 +163,22 @@ export type FunctionDefinition = Readonly<{
   /** Whether a use is read on a node in context, stored as `about`. */
   about: boolean;
   /**
-   * What it returns. A rule compares it with the operators of its type, and
-   * only a number can choose a case by its plural.
+   * What it returns. A rule compares it with the operators of its type and
+   * those of `comparisons` (`functionRuleOperators`), and only a number can
+   * choose a case by its plural.
    */
   result: FunctionValueType;
+  /**
+   * The operators, besides those of its type, with which a rule compares its
+   * result for one node with its results for the other nodes of that type.
+   */
+  comparisons?: readonly Exclude<FunctionRuleOperator, FilterOperator>[];
   parameters: readonly FunctionParameterDefinition[];
+  /**
+   * Whether only a sort rule can use it: not text, a condition, a filter or
+   * skip logic, a definition of the codebook, or a parameter of a function.
+   */
+  sortOnly?: true;
 }>;
 
 /** The numbers that Add, Multiply and Average calculate with. */
@@ -182,6 +202,9 @@ const NUMBERS = {
  *   type, in the order they were added (1, 2, 3…);
  * - `numberOfNodes`: how many nodes of the type `nodeType` the network
  *   contains;
+ * - `numberOfEdges`: how many edges of the type `edgeType`, or of every type
+ *   where there is none, the node `about` has, in either direction. An edge
+ *   from a node to itself is one edge;
  * - `firstLetters`: the first `count` characters of the answer of `from`;
  * - `initials`: the first letter of each word of the answer of `from`;
  * - `add`, `multiply` and `average`: the sum, the product and the mean of
@@ -189,7 +212,10 @@ const NUMBERS = {
  * - `subtract`: `from` minus `subtract`;
  * - `divide`: `dividend` divided by `divisor`;
  * - `yearsSince`: how many complete years have passed since `date`;
- * - `today`: today's date.
+ * - `today`: today's date;
+ * - `existingOrder`: where the node `about` already is among all nodes of the
+ *   network, of every type, in the order in which they were added (1, 2, 3…),
+ *   or where a row is in its data file. Only a sort rule can use it.
  *
  * A function that calculates with a missing value has no result, and nor has
  * a division by 0. The text that First letters and Initials read cannot be
@@ -228,6 +254,21 @@ export const FUNCTION_DEFINITIONS = {
         label: 'Node type',
         literals: ['nodeType'],
         effect: 'control',
+      },
+    ],
+  },
+  numberOfEdges: {
+    name: 'Number of edges',
+    about: true,
+    result: 'number',
+    comparisons: ['MOST', 'FEWEST'],
+    parameters: [
+      {
+        key: 'edgeType',
+        label: 'Edge type',
+        literals: ['edgeType'],
+        effect: 'control',
+        optional: true,
       },
     ],
   },
@@ -349,6 +390,13 @@ export const FUNCTION_DEFINITIONS = {
     result: 'datetime',
     parameters: [],
   },
+  existingOrder: {
+    name: 'Existing order',
+    about: true,
+    result: 'number',
+    parameters: [],
+    sortOnly: true,
+  },
 } as const satisfies Readonly<Record<FunctionKind, FunctionDefinition>>;
 
 type Definitions = typeof FUNCTION_DEFINITIONS;
@@ -360,6 +408,7 @@ type LiteralValues = {
   number: { number: number };
   date: { date: string };
   nodeType: string;
+  edgeType: string;
 };
 
 /** One value of a parameter: one of its literals, or a value's name. */
@@ -376,14 +425,23 @@ type ParameterValueOf<P extends FunctionParameterDefinition> = P extends {
 
 type Simplify<T> = { [K in keyof T]: T[K] };
 
+type ParametersOf<K extends FunctionKind> =
+  Definitions[K]['parameters'][number];
+
+type OptionalParameter = Readonly<{ optional: true }>;
+
 /** A use of the function `K`, with its parameters, as the table declares them. */
 type FunctionUseOf<K extends FunctionKind> = Simplify<
   { function: K } & (Definitions[K]['about'] extends true
     ? { about: FunctionNodeRole }
     : unknown) & {
       [
-        P in Definitions[K]['parameters'][number] as P['key']
+        P in Exclude<ParametersOf<K>, OptionalParameter> as P['key']
       ]: ParameterValueOf<P>;
+    } & {
+      [
+        P in Extract<ParametersOf<K>, OptionalParameter> as P['key']
+      ]?: ParameterValueOf<P>;
     }
 >;
 
@@ -592,16 +650,32 @@ const parameterValueSchema = (
     });
 
 /**
- * The schema of a parameter: Number of nodes' node type, a node type's key;
- * otherwise one strict object for each kind that it accepts, in the order of
- * `STORED_KINDS`; or, for a parameter that is a list, an array of them.
+ * The schema of a parameter (`parameterValuesSchemaOf`), which a use can leave
+ * out where the parameter is optional.
  */
 const parameterSchemaOf = (
   kind: FunctionKind,
   parameter: FunctionParameterDefinition,
 ): z.ZodType => {
+  const schema = parameterValuesSchemaOf(kind, parameter);
+  return parameter.optional === true ? schema.optional() : schema;
+};
+
+/**
+ * The schema of what a parameter stores: the key of a node type or an edge type
+ * for a parameter that is one; otherwise one strict object for each kind that
+ * it accepts, in the order of `STORED_KINDS`; or, for a parameter that is a
+ * list, an array of them.
+ */
+const parameterValuesSchemaOf = (
+  kind: FunctionKind,
+  parameter: FunctionParameterDefinition,
+): z.ZodType => {
   if (parameter.literals.includes('nodeType')) {
     return entityTypeReference({ entity: 'node' });
+  }
+  if (parameter.literals.includes('edgeType')) {
+    return entityTypeReference({ entity: 'edge' });
   }
   const { repeated } = parameter;
   const single = singleValueSchemaOf(kind, parameter);
@@ -610,7 +684,7 @@ const parameterSchemaOf = (
   return z.array(single, { error: () => tooFew }).min(repeated.min, tooFew);
 };
 
-/** The schema of one value of a parameter (see `parameterSchemaOf`). */
+/** The schema of one value of a parameter (see `parameterValuesSchemaOf`). */
 const singleValueSchemaOf = (
   kind: FunctionKind,
   parameter: FunctionParameterDefinition,
@@ -662,6 +736,7 @@ const FUNCTION_USE_SCHEMA = z.discriminatedUnion('function', [
   functionUseSchemaOf('findAttribute'),
   functionUseSchemaOf('nodeNumber'),
   functionUseSchemaOf('numberOfNodes'),
+  functionUseSchemaOf('numberOfEdges'),
   functionUseSchemaOf('firstLetters'),
   functionUseSchemaOf('initials'),
   functionUseSchemaOf('add'),
@@ -671,6 +746,7 @@ const FUNCTION_USE_SCHEMA = z.discriminatedUnion('function', [
   functionUseSchemaOf('average'),
   functionUseSchemaOf('yearsSince'),
   functionUseSchemaOf('today'),
+  functionUseSchemaOf('existingOrder'),
 ]);
 
 /**
@@ -706,6 +782,12 @@ export const createFunctionId = (): ProtocolObjectId =>
 /** The function, as a problem names it: `the "Initials" function`. */
 export const describeFunction = (use: FunctionUse): string =>
   describeKind(use.function);
+
+/** Whether only a sort rule can use the function that `use` is a use of. */
+export const isSortOnly = (use: FunctionUse): boolean => {
+  const definition: FunctionDefinition = FUNCTION_DEFINITIONS[use.function];
+  return definition.sortOnly === true;
+};
 
 /** The function, at the start of a sentence: `The "Initials" function`. */
 export const functionNamed = (use: FunctionUse): string =>

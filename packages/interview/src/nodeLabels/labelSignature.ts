@@ -17,8 +17,9 @@ const labelReadsNetwork = (plan: LabelPlan): boolean =>
  * are equal readings, so a subscriber that compares them hears of a change
  * to the network only when it changes this node's Label. It has the node's
  * Node number where the Label reads node order, the number of nodes of each
- * type that it counts, and, where it reads edges, whether each condition it
- * reads is met (`1` or `0`). Empty where the Label reads none of these.
+ * type that it counts, the number of the node's edges of each type that it
+ * counts, and, where it reads edges, whether each condition it reads is met
+ * (`1` or `0`). Empty where the Label reads none of these.
  * What it reads through a dynamic attribute of any owner is included
  * (`labelPlan`).
  *
@@ -50,6 +51,9 @@ export const networkSignature = ({
   }
   for (const type of plan.countedTypes) {
     signature += `+${networkIndex?.countOf(type) ?? 0}`;
+  }
+  for (const type of plan.countedEdgeTypes) {
+    signature += `~${connectivity?.degree(id, type) ?? 0}`;
   }
   if (plan.readsEdges) {
     signature += '|';

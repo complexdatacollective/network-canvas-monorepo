@@ -191,9 +191,9 @@
     "defaultMessage": "{entity, select, edge {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the \"{typeName}\" edge type compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the \"{typeName}\" edge type compare its answers.}}} ego {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the ego compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the ego compare its answers.}}} other {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the interview compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the interview compare its answers.}}}} Rules are checked without the participant’s passphrase, so they cannot read encrypted answers. {ruleCount, plural, one {Remove the rule, or change it to check only whether the attribute is answered.} other {Remove those rules, or change them to check only whether the attribute is answered.}}",
     "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares in a dynamic attribute of an edge type, of the participant or of the interview, and the tick is refused. A dynamic attribute is an attribute whose value is calculated from other values. entity is edge, ego (the participant) or interview; ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the edge type."
   },
-  "protocolBuilder.anonymisation.attributeUsedByRule": {
-    "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in {stageNames} compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in {stageNames} compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
-    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel or of a preset, or conditional text — and the tick is refused. The rule may compare them through a dynamic attribute or a function that uses them. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
+  "protocolBuilder.anonymisation.attributeUsedByStageRule": {
+    "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in {stageNames} uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.} other {\"{attributeName}\" cannot be encrypted while # rules in {stageNames} use its answers. Rules are applied without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules or change them. A rule that only checks whether the attribute is answered can stay.}}",
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule in a stage already uses, and the tick is refused. The rule either compares them (for example, \"the name is Alice\"), in a stage’s skip logic, a stage’s filter, the filter of a side panel or of a preset, or conditional text, or it sorts nodes by a dynamic attribute or a function that is calculated from them. A comparing rule may also read them through a dynamic attribute or a function. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many of these rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
   },
   "protocolBuilder.anonymisation.attributeUsedByTypeRule": {
     "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the label or dynamic attributes of the \"{typeName}\" node type compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in the label or dynamic attributes of the \"{typeName}\" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
@@ -557,7 +557,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -577,7 +577,7 @@
   },
   "protocolBuilder.attributeMenu.searchPlaceholder": {
     "defaultMessage": "Find an attribute or function…",
-    "description": "Placeholder in the search box at the top of the list of what can be inserted into text: attributes, dynamic attributes, interview attributes and functions."
+    "description": "Placeholder in the search box at the top of the list of what can be inserted into text (attributes, dynamic attributes, interview attributes and functions), and of the list of what a sort rule can sort by (attributes, dynamic attributes and functions)."
   },
   "protocolBuilder.attributeMenu.switchHasNoLabels": {
     "defaultMessage": "A Toggle has no labels for its answers. Use conditional text to show different words for each answer instead.",
@@ -767,6 +767,10 @@
     "defaultMessage": "Bin order",
     "description": "Heading of the optional group holding the rules that order the people already dragged into a bin."
   },
+  "protocolBuilder.censusPrompts.binRulesHint": {
+    "defaultMessage": "Add one or more rules to set the order of the nodes in a bin. To use the order in which the nodes were added, choose Existing order.",
+    "description": "Hint under the list of sort rules for the nodes that the participant has placed in a bin. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
+  },
   "protocolBuilder.censusPrompts.bucketOrderAddLabel": {
     "defaultMessage": "Add new bucket sort rule",
     "description": "Button that appends one sort rule to the list ordering the people a bin stage has not been asked about yet."
@@ -786,6 +790,10 @@
   "protocolBuilder.censusPrompts.bucketOrderTitle": {
     "defaultMessage": "Bucket order",
     "description": "Heading of the optional group holding the rules that order the people a bin stage has not been asked about yet."
+  },
+  "protocolBuilder.censusPrompts.bucketRulesHint": {
+    "defaultMessage": "Add one or more rules to set the order of the nodes in the bucket before they are placed. To use the order in which the nodes were added, choose Existing order.",
+    "description": "Hint under the list of sort rules for the nodes in the bucket, which contains the nodes that the participant has not placed in a bin yet. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
   },
   "protocolBuilder.censusPrompts.categoricalBinBinsDescription": {
     "defaultMessage": "Choose the categorical attribute and configure the option values shown as bins.",
@@ -1039,10 +1047,6 @@
     "defaultMessage": "Set the order in which the focal nodes are shown.",
     "description": "Description of the optional group that contains the rules for the order in which the focal nodes of a One-to-Many Dyad Census prompt are shown."
   },
-  "protocolBuilder.censusPrompts.oneToManyFocalOrderHint": {
-    "defaultMessage": "Add one or more rules to set the order in which the focal nodes are shown. The asterisk property sorts nodes by the order in which they were created.",
-    "description": "Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker."
-  },
   "protocolBuilder.censusPrompts.oneToManyFocalOrderLabel": {
     "defaultMessage": "Sort rules for focal nodes",
     "description": "Label of the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt."
@@ -1050,6 +1054,10 @@
   "protocolBuilder.censusPrompts.oneToManyFocalOrderTitle": {
     "defaultMessage": "Order of focal nodes",
     "description": "Heading of the optional group in the One-to-Many Dyad Census prompt dialog that contains the rules for the order in which the focal nodes are shown."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalRulesHint": {
+    "defaultMessage": "Add one or more rules to set the order in which the focal nodes are shown. To use the order in which the nodes were added, choose Existing order.",
+    "description": "Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalTypesHint": {
     "defaultMessage": "{count, plural, one {Nodes of this type are shown one at a time.} other {Nodes of these types are shown one at a time.}}",
@@ -1071,10 +1079,6 @@
     "defaultMessage": "Set the order of the nodes in the list that the participant selects from.",
     "description": "Description of the optional group that contains the rules for the order of the listed nodes of a One-to-Many Dyad Census prompt."
   },
-  "protocolBuilder.censusPrompts.oneToManyListOrderHint": {
-    "defaultMessage": "Add one or more rules to set the order of the nodes in the list. The asterisk property sorts nodes by the order in which they were created.",
-    "description": "Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker."
-  },
   "protocolBuilder.censusPrompts.oneToManyListOrderLabel": {
     "defaultMessage": "Sort rules for the list",
     "description": "Label of the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt."
@@ -1082,6 +1086,10 @@
   "protocolBuilder.censusPrompts.oneToManyListOrderTitle": {
     "defaultMessage": "Order of the list",
     "description": "Heading of the optional group in the One-to-Many Dyad Census prompt dialog that contains the rules for the order of the nodes in the list that the participant selects from."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListRulesHint": {
+    "defaultMessage": "Add one or more rules to set the order of the nodes in the list. To use the order in which the nodes were added, choose Existing order.",
+    "description": "Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
   },
   "protocolBuilder.censusPrompts.oneToManyListedTypesHint": {
     "defaultMessage": "{count, plural, one {The participant selects nodes of this type from a list.} other {The participant selects nodes of these types from a list.}}",
@@ -1214,14 +1222,6 @@
   "protocolBuilder.censusPrompts.scaleTitle": {
     "defaultMessage": "Ordinal response",
     "description": "Heading of the group that picks the attribute whose ordered values the participant answers on — the points running from least to most."
-  },
-  "protocolBuilder.censusPrompts.sortRulesAddedHint": {
-    "defaultMessage": "Add one or more rules to determine the order in which nodes are displayed in the bucket before they are placed. Use the asterisk property to sort by the order that nodes were created.",
-    "description": "Guidance under a list of sort rules whose fallback is the order the people were added to the network. The asterisk is the wildcard option offered in the rule’s own property picker."
-  },
-  "protocolBuilder.censusPrompts.sortRulesDroppedHint": {
-    "defaultMessage": "Add one or more rules to determine the order in which nodes are displayed in the bin after they have been placed. Use the asterisk property to sort by the order that nodes were placed.",
-    "description": "The same guidance as `sortRulesAddedHint` for a list of sort rules inside a bin, where the fallback is the order the participant dragged people into that bin. The asterisk is the wildcard option offered in the rule’s own property picker."
   },
   "protocolBuilder.censusPrompts.tieStrengthDeclineDescription": {
     "defaultMessage": "Set the option participants use to decline edge creation.",
@@ -3133,15 +3133,23 @@
   },
   "protocolBuilder.dynamicAttribute.dropParametersConfirm": {
     "defaultMessage": "Delete values",
-    "description": "Button that confirms a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function."
+    "description": "Button that confirms a change to the value of a dynamic attribute, or to the function that a sort rule sorts by, that deletes values chosen for the parameters of a function."
   },
   "protocolBuilder.dynamicAttribute.dropParametersDescription": {
     "defaultMessage": "This change deletes values that you have already set.",
-    "description": "Explanation in the dialog that asks a researcher to confirm a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function."
+    "description": "Explanation in the dialog that asks a researcher to confirm a change to the value of a dynamic attribute, or to the function that a sort rule sorts by, that deletes values chosen for the parameters of a function."
   },
   "protocolBuilder.dynamicAttribute.dropParametersTitle": {
     "defaultMessage": "Delete values?",
-    "description": "Title of the dialog that asks a researcher to confirm a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function."
+    "description": "Title of the dialog that asks a researcher to confirm a change to the value of a dynamic attribute, or to the function that a sort rule sorts by, that deletes values chosen for the parameters of a function."
+  },
+  "protocolBuilder.dynamicAttribute.edgesOfAnyTypePhrase": {
+    "defaultMessage": "the node’s number of edges",
+    "description": "The value of a dynamic attribute in words: the result of the function Number of edges, where it counts the edges (relationships) of every type that join the node to other nodes. It can also be the subject of a comparison, such as “the node’s number of edges is greater than 2”."
+  },
+  "protocolBuilder.dynamicAttribute.edgesOfTypePhrase": {
+    "defaultMessage": "the node’s number of {type} edges",
+    "description": "The value of a dynamic attribute in words, such as “the node’s number of Friend edges”: the result of the function Number of edges, which counts the edges (relationships) that join the node to other nodes. type is the name of an edge type. It can also be the subject of a comparison, such as “the node’s number of Friend edges is greater than 2”."
   },
   "protocolBuilder.dynamicAttribute.findPhrase": {
     "defaultMessage": "the answer to the Text attribute with “{text}” in its name",
@@ -3453,7 +3461,7 @@
   },
   "protocolBuilder.dynamicText.deletedFunction": {
     "defaultMessage": "Deleted function",
-    "description": "Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number."
+    "description": "Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has."
   },
   "protocolBuilder.dynamicText.deletedOption": {
     "defaultMessage": "Deleted option",
@@ -3641,7 +3649,7 @@
   },
   "protocolBuilder.entityGroups.attributes": {
     "defaultMessage": "Attributes",
-    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
   },
   "protocolBuilder.entityGroups.choosesVersion": {
     "defaultMessage": "Use conditional text to show different words for each case",
@@ -3669,7 +3677,7 @@
   },
   "protocolBuilder.entityGroups.functions": {
     "defaultMessage": "Functions",
-    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes. A function is a calculation that Network Canvas provides."
+    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Existing order. A function is a calculation that Network Canvas provides."
   },
   "protocolBuilder.entityGroups.interview": {
     "defaultMessage": "Interview",
@@ -4411,6 +4419,10 @@
     "defaultMessage": "Add a value",
     "description": "Button under the values of a function that takes several, such as the numbers that the function Add adds. It adds a field for one more value."
   },
+  "protocolBuilder.functions.anyEdgeType": {
+    "defaultMessage": "any type",
+    "description": "First choice in the list of edge types for the function Number of edges: edges of every type are counted together. The same words are shown in the name of the function, as in “Number of edges (any type)”, so they start with a small letter."
+  },
   "protocolBuilder.functions.averageDescription": {
     "defaultMessage": "Gives the average (mean) of two or more numbers.",
     "description": "Explains the function Average above its parameters, and under its name in lists of attributes and functions."
@@ -4431,6 +4443,10 @@
     "defaultMessage": "Divides one number by another.",
     "description": "Explains the function Divide above its parameters, and under its name in lists of attributes and functions."
   },
+  "protocolBuilder.functions.edgeTypes": {
+    "defaultMessage": "Edge types",
+    "description": "Heading of the list of edge types in the menu of the parameter of the function Number of edges, which counts the edges of one type, or of any type. An edge is a relationship between two nodes."
+  },
   "protocolBuilder.functions.example": {
     "defaultMessage": "For example, <b>{example}</b> becomes <b>{result}</b>.",
     "description": "An example of what the function First letters or Initials does to an answer, under its parameters. example is a name, such as “Alice Smith”; result is what the function makes of it, such as “AS”. The b tags make both bold."
@@ -4442,6 +4458,10 @@
   "protocolBuilder.functions.exampleName": {
     "defaultMessage": "Alice",
     "description": "A first name used in an example of what the function First letters does, such as “Alice becomes A”. Use a common first name in your language."
+  },
+  "protocolBuilder.functions.existingOrderDescription": {
+    "defaultMessage": "The order in which the nodes were added to the interview.",
+    "description": "Says what the function Existing order gives, under its name in the list of what a sort rule can sort by. Only a sort rule can use this function. The nodes of every type are counted together."
   },
   "protocolBuilder.functions.findAttributeAnswer": {
     "defaultMessage": "The answer to a Text attribute of the node, which is found by its name.",
@@ -4530,6 +4550,10 @@
   "protocolBuilder.functions.nodeTypes": {
     "defaultMessage": "Node types",
     "description": "Heading of the list of node types in the menu of the parameter of the function Number of nodes, which counts the nodes of one type."
+  },
+  "protocolBuilder.functions.numberOfEdgesDescription": {
+    "defaultMessage": "How many edges the node has, of the chosen type or of any type.",
+    "description": "Explains the function Number of edges above its parameter, and under its name in lists of attributes and functions. An edge is a relationship between two nodes. The function counts the edges of one type, or of every type where the researcher chooses no type."
   },
   "protocolBuilder.functions.numberOfNodesDescription": {
     "defaultMessage": "How many nodes of the chosen type the network contains.",
@@ -7645,7 +7669,7 @@
   },
   "protocolBuilder.networkCanvas.promptSortLabel": {
     "defaultMessage": "Sort rules",
-    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, the order of nomination or the node type."
+    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, a dynamic attribute, a function such as Existing order, or the node type."
   },
   "protocolBuilder.networkCanvas.promptSortTitle": {
     "defaultMessage": "Sort unplaced nodes",
@@ -8039,6 +8063,10 @@
     "defaultMessage": "exists",
     "description": "Researcher-facing name for the rule operator that matches when the thing being asked about is there at all: a node or edge type that is present in the interview network, or an attribute that has an answer (\"Age exists\"). Compares no value."
   },
+  "protocolBuilder.operators.fewest": {
+    "defaultMessage": "is the lowest among nodes of its type",
+    "description": "Researcher-facing name for the rule operator that matches when the result of a function, such as Number of edges, is lower for the node than for the other nodes of the same node type. Nodes that tie for the lowest all match. Read as a whole phrase after the function, as in “Number of edges (Friend) is the lowest among nodes of its type”. Compares no value."
+  },
   "protocolBuilder.operators.greaterThan": {
     "defaultMessage": "is greater than",
     "description": "Researcher-facing name for the rule operator that matches an attribute answered with a number above this value. Read as a whole phrase before the value being compared against."
@@ -8058,6 +8086,10 @@
   "protocolBuilder.operators.lessThanOrEqual": {
     "defaultMessage": "is less than or exactly",
     "description": "Researcher-facing name for the rule operator that matches an attribute answered with a number below this value or equal to it. Read as a whole phrase before the value being compared against."
+  },
+  "protocolBuilder.operators.most": {
+    "defaultMessage": "is the highest among nodes of its type",
+    "description": "Researcher-facing name for the rule operator that matches when the result of a function, such as Number of edges, is higher for the node than for the other nodes of the same node type. Nodes that tie for the highest all match. Read as a whole phrase after the function, as in “Number of edges (Friend) is the highest among nodes of its type”. Compares no value."
   },
   "protocolBuilder.operators.not": {
     "defaultMessage": "is not",
@@ -11397,7 +11429,7 @@
   },
   "protocolBuilder.rosterColumns.unmappedAttributeReason": {
     "defaultMessage": "No column of the data file is mapped to this attribute.",
-    "description": "Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown after the name of such an attribute beside its checkbox in the roster search settings."
+    "description": "Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown in the “Sort by” control of the rule that sets the starting order of the roster, under such an attribute. Also shown after the name of such an attribute beside its checkbox in the roster search settings."
   },
   "protocolBuilder.rosterColumns.unmappedAttributeRefusal": {
     "defaultMessage": "No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.",
@@ -11523,10 +11555,6 @@
     "defaultMessage": "has selected options not equal to",
     "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
   },
-  "protocolBuilder.ruleDescription.anyEdgeType": {
-    "defaultMessage": "Edges of any type",
-    "description": "Choice in the list of edge types (kinds of relationship between network members) a rule can count, above the protocol’s own edge types: edges of every type are counted together."
-  },
   "protocolBuilder.ruleDescription.dateResolutionFull": {
     "defaultMessage": "a full date",
     "description": "Noun phrase naming the precision a date attribute records answers at: a day, a month and a year together. Interpolated into a sentence about a rule that compares against a date, so it reads as the object of \"answered with\"."
@@ -11538,70 +11566,6 @@
   "protocolBuilder.ruleDescription.dateResolutionYear": {
     "defaultMessage": "a year",
     "description": "Noun phrase naming the precision a date attribute records answers at: a year alone. Interpolated into a sentence about a rule that compares against a date, so it reads as the object of \"answered with\"."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceExactly": {
-    "defaultMessage": "Is exactly",
-    "description": "Choice in the list of ways to compare the number of edges (relationships) a node has with a number the researcher types: the number of edges is exactly that number."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceFewest": {
-    "defaultMessage": "Is the lowest among nodes of its type",
-    "description": "Choice in the list of ways to compare the number of edges a node has. It takes no number: the node has fewer edges than any other node of the same node type."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceGreaterThan": {
-    "defaultMessage": "Is more than",
-    "description": "Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is greater than that number."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceGreaterThanOrEqual": {
-    "defaultMessage": "Is at least",
-    "description": "Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is that number or more."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceLessThan": {
-    "defaultMessage": "Is less than",
-    "description": "Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is smaller than that number."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceLessThanOrEqual": {
-    "defaultMessage": "Is at most",
-    "description": "Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is that number or fewer."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceMost": {
-    "defaultMessage": "Is the highest among nodes of its type",
-    "description": "Choice in the list of ways to compare the number of edges a node has. It takes no number: the node has more edges than any other node of the same node type."
-  },
-  "protocolBuilder.ruleDescription.edgeCountChoiceNot": {
-    "defaultMessage": "Is not",
-    "description": "Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is anything but that number."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceExactly": {
-    "defaultMessage": "{scope, select, any {Number of edges of any type is exactly {count, number}} other {Number of “{edgeType}” edges is exactly {count, number}}}",
-    "description": "Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, as the researcher wrote it, such as “Friend”. count is the number compared with."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceFewest": {
-    "defaultMessage": "{scope, select, any {Has the lowest number of edges of any type among nodes of its type} other {Has the lowest number of “{edgeType}” edges among nodes of its type}}",
-    "description": "Describes a rule that a node meets when no other node of the same node type has fewer edges (relationships) than it has; nodes that tie for the lowest all meet it, but no node meets it when every node of that type has the same number. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. “its type” is the node type of the node the rule is about."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceGreaterThan": {
-    "defaultMessage": "{scope, select, any {Number of edges of any type is more than {count, number}} other {Number of “{edgeType}” edges is more than {count, number}}}",
-    "description": "Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceGreaterThanOrEqual": {
-    "defaultMessage": "{scope, select, any {Number of edges of any type is at least {count, number}} other {Number of “{edgeType}” edges is at least {count, number}}}",
-    "description": "Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceLessThan": {
-    "defaultMessage": "{scope, select, any {Number of edges of any type is less than {count, number}} other {Number of “{edgeType}” edges is less than {count, number}}}",
-    "description": "Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceLessThanOrEqual": {
-    "defaultMessage": "{scope, select, any {Number of edges of any type is at most {count, number}} other {Number of “{edgeType}” edges is at most {count, number}}}",
-    "description": "Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceMost": {
-    "defaultMessage": "{scope, select, any {Has the highest number of edges of any type among nodes of its type} other {Has the highest number of “{edgeType}” edges among nodes of its type}}",
-    "description": "Describes a rule that a node meets when no other node of the same node type has more edges (relationships) than it has; nodes that tie for the highest all meet it, but no node meets it when every node of that type has the same number. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. “its type” is the node type of the node the rule is about."
-  },
-  "protocolBuilder.ruleDescription.edgeCountSentenceNot": {
-    "defaultMessage": "{scope, select, any {Number of edges of any type is not {count, number}} other {Number of “{edgeType}” edges is not {count, number}}}",
-    "description": "Describes a rule about how many edges (relationships) join a node to other nodes: the number is anything but count. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”."
   },
   "protocolBuilder.ruleDescription.egoContains": {
     "defaultMessage": "that contains",
@@ -11867,6 +11831,10 @@
     "defaultMessage": "Change function",
     "description": "Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Node number."
   },
+  "protocolBuilder.ruleEditor.comparedNodesHint": {
+    "defaultMessage": "“Is the highest” and “Is the lowest” compare the node with all the nodes of its type in the interview. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of that type has the same number.",
+    "description": "Guidance under the comparison control, for a rule about a function, such as Number of edges, whose result for the node can also be compared with its results for the other nodes of the same node type. “Is the highest” and “Is the lowest” are the first words of two of the choices of that control (“is the highest among nodes of its type” and “is the lowest among nodes of its type”), and must match their translations."
+  },
   "protocolBuilder.ruleEditor.description": {
     "defaultMessage": "Rules are used to filter the data in your study. You can use them to show or hide nodes and edges based on their attributes. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic> and <networkFiltering>network filtering</networkFiltering>.",
     "description": "Opening paragraph of the rule editor. Nodes are the members of an interview network and edges the relationships between them. The two tags wrap the link text for documentation articles: skip logic decides whether a stage is shown to a participant, network filtering narrows what a stage works on."
@@ -11878,22 +11846,6 @@
   "protocolBuilder.ruleEditor.edgeAttributeLabel": {
     "defaultMessage": "Edge attribute",
     "description": "Label of the control where a researcher chooses which attribute of an edge — a relationship between network members — a rule asks about."
-  },
-  "protocolBuilder.ruleEditor.edgeCountHint": {
-    "defaultMessage": "“Is the highest” and “Is the lowest” compare the node’s number of edges with those of the other nodes of its type. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of that type has the same number of edges.",
-    "description": "Guidance under the control where a researcher chooses how a count of edges is compared."
-  },
-  "protocolBuilder.ruleEditor.edgeCountLabel": {
-    "defaultMessage": "Comparison",
-    "description": "Label of the control where a researcher chooses how the number of edges joining a node to others is compared: exactly, more than, the most, and so on."
-  },
-  "protocolBuilder.ruleEditor.edgeCountSection": {
-    "defaultMessage": "Number of edges",
-    "description": "Heading of the part of the rule editor where a researcher says how a count of edges (relationships) is compared."
-  },
-  "protocolBuilder.ruleEditor.edgeCountValueLabel": {
-    "defaultMessage": "Number of edges",
-    "description": "Label of the control where a researcher types the number a count of edges is compared with."
   },
   "protocolBuilder.ruleEditor.edgeTypeHint": {
     "defaultMessage": "Choose an edge type to base your rule on. Remember you can add multiple rules if you need to cover different types.",
@@ -12049,7 +12001,7 @@
   },
   "protocolBuilder.ruleEditor.refuseMissingAttribute": {
     "defaultMessage": "This rule is about \"{attributeId}\", which is no longer in the codebook. Choose another attribute.",
-    "description": "Refusal shown on the attribute control when the attribute the rule asks about has been deleted. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule."
+    "description": "Refusal shown on the attribute control when the attribute the rule asks about has been deleted, or under a function when one of its parameters reads the deleted attribute. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule."
   },
   "protocolBuilder.ruleEditor.refuseMissingAttributeUnnamed": {
     "defaultMessage": "This rule is about an attribute that is no longer in the codebook. Choose another one.",
@@ -12061,7 +12013,7 @@
   },
   "protocolBuilder.ruleEditor.refuseMissingEntityType": {
     "defaultMessage": "This rule is pointed at \"{typeId}\", which is no longer in the codebook. Choose another type.",
-    "description": "Refusal shown on the type control when the node or edge type the rule names has been deleted. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records."
+    "description": "Refusal shown on the type control when the node or edge type the rule names has been deleted, or under a function when one of its parameters names the deleted type. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records."
   },
   "protocolBuilder.ruleEditor.refuseMissingEntityTypeUnnamed": {
     "defaultMessage": "This rule is pointed at a type that is no longer in the codebook. Choose another one.",
@@ -12106,14 +12058,6 @@
   "protocolBuilder.ruleEditor.ruleKindAttribute": {
     "defaultMessage": "Attribute",
     "description": "One of two choices for what a rule is based on: one of the entity’s attributes — the variables a study records about it."
-  },
-  "protocolBuilder.ruleEditor.ruleKindCount": {
-    "defaultMessage": "Number of edges",
-    "description": "One of the choices for what a rule about edges (relationships between network members) is based on: how many edges join the node to others."
-  },
-  "protocolBuilder.ruleEditor.ruleKindCountHint": {
-    "defaultMessage": "Based on how many edges join the node to other nodes, or on whether it has more or fewer of them than the other nodes of its type.",
-    "description": "Explains the \"Number of edges\" choice for a rule about edges — relationships between network members."
   },
   "protocolBuilder.ruleEditor.ruleKindEdgeAttributeHint": {
     "defaultMessage": "Rule based on the value of this edge type's attributes.",
@@ -12223,13 +12167,13 @@
     "defaultMessage": "Add new skip logic rule",
     "description": "Action that adds a rule to the set deciding whether a stage is shown to a participant at all. A stage is one step of an interview. Named for its own rule set because a stage editor commonly shows two rule builders at once."
   },
-  "protocolBuilder.ruleSet.conditionTargetEdge": {
-    "defaultMessage": "Edges - whether the node has an edge, how many it has, or an attribute of one.",
-    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes."
-  },
   "protocolBuilder.ruleSet.conditionTargetNode": {
     "defaultMessage": "Node - compare one of the attributes of the node.",
     "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute of the node (network member) that the text refers to."
+  },
+  "protocolBuilder.ruleSet.conditionTargetNodeEdges": {
+    "defaultMessage": "Edges - whether the node has an edge, or an attribute of one.",
+    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes."
   },
   "protocolBuilder.ruleSet.conditionTargetOwnEdge": {
     "defaultMessage": "Edge - compare one of the attributes of the edge.",
@@ -12591,6 +12535,10 @@
     "defaultMessage": "{attribute} is {value}",
     "description": "One rule, written briefly, such as “employed is Yes”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
   },
+  "protocolBuilder.shortRule.fewest": {
+    "defaultMessage": "{attribute} is the lowest among nodes of its type",
+    "description": "One rule, written briefly, such as “Number of edges (Friend) is the lowest among nodes of its type”: the result of a function is lower for the node than for the other nodes of the same node type. attribute is a function in words."
+  },
   "protocolBuilder.shortRule.greaterThan": {
     "defaultMessage": "{attribute} is greater than {value}",
     "description": "One rule, written briefly, such as “age is greater than 18”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
@@ -12606,6 +12554,10 @@
   "protocolBuilder.shortRule.lessThan": {
     "defaultMessage": "{attribute} is less than {value}",
     "description": "One rule, written briefly, such as “age is less than 18”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+  },
+  "protocolBuilder.shortRule.most": {
+    "defaultMessage": "{attribute} is the highest among nodes of its type",
+    "description": "One rule, written briefly, such as “Number of edges (Friend) is the highest among nodes of its type”: the result of a function is higher for the node than for the other nodes of the same node type. attribute is a function in words."
   },
   "protocolBuilder.shortRule.not": {
     "defaultMessage": "{attribute} is not {value}",
@@ -12797,7 +12749,7 @@
   },
   "protocolBuilder.sortOptions.attributeColumn": {
     "defaultMessage": "Attribute",
-    "description": "Heading of the column of either roster-order list holding which attribute of the data file a row is about."
+    "description": "Heading of the column of the list of sortable attributes that contains the attribute that a row is about."
   },
   "protocolBuilder.sortOptions.clearConfirm": {
     "defaultMessage": "Clear sorting",
@@ -12814,10 +12766,6 @@
   "protocolBuilder.sortOptions.description": {
     "defaultMessage": "Configure the initial card order and the attributes participants can sort by.",
     "description": "Description of the roster-order section. An attribute is one field the data file records about a person."
-  },
-  "protocolBuilder.sortOptions.directionColumn": {
-    "defaultMessage": "Direction",
-    "description": "Heading of the column of the starting-order rule holding whether the roster is sorted upwards or downwards by the chosen attribute."
   },
   "protocolBuilder.sortOptions.labelColumn": {
     "defaultMessage": "Label",
@@ -12863,10 +12811,6 @@
     "defaultMessage": "Ascending",
     "description": "Direction offered for one sort rule: lowest or earliest first."
   },
-  "protocolBuilder.sortOrder.attributeLabel": {
-    "defaultMessage": "Attribute",
-    "description": "Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute of a node type, the order of nomination, or the node type."
-  },
   "protocolBuilder.sortOrder.descending": {
     "defaultMessage": "Descending",
     "description": "Direction offered for one sort rule: highest or latest first."
@@ -12875,17 +12819,37 @@
     "defaultMessage": "Direction",
     "description": "Visible text and accessible name of the column of a sort rule that chooses whether it sorts ascending or descending."
   },
-  "protocolBuilder.sortOrder.incompleteRule": {
-    "defaultMessage": "Choose an attribute and a direction for every sort rule.",
-    "description": "Shown above a list of sort rules when the researcher tries to save with a rule that has no attribute, or that sorts in a direction and has no direction chosen."
+  "protocolBuilder.sortOrder.encryptedValue": {
+    "defaultMessage": "This value uses an encrypted answer, so it cannot be used to sort.",
+    "description": "Shown in the “Sort by” list of a sort rule, under a dynamic attribute that cannot be chosen, and under a function that a rule sorts by, because its value comes from the answer to an encrypted attribute. The answers to an encrypted attribute can be read only with the passphrase that the participant chose, and nodes are sorted without it."
   },
-  "protocolBuilder.sortOrder.missingProperty": {
-    "defaultMessage": "{property} — this attribute is no longer in the codebook",
-    "description": "Label of the only choice left standing for a sort rule that names an attribute a collaborator has since deleted. property is the attribute’s stored record id, which the researcher never chose and which is all that is left of it. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label."
+  "protocolBuilder.sortOrder.existingOrderOfRows": {
+    "defaultMessage": "The order of the rows in the data file.",
+    "description": "Says what the function Existing order gives, under its name in the “Sort by” list of a roster stage’s starting order. A roster is a list of people imported from a data file."
+  },
+  "protocolBuilder.sortOrder.functionWithoutNode": {
+    "defaultMessage": "The result of this function is the same for every node, so it cannot be used to sort. Choose a value of the node for one of its parameters.",
+    "description": "Shown under a function that a sort rule sorts by, such as Add, when none of the values chosen for its parameters belongs to the node that is sorted."
+  },
+  "protocolBuilder.sortOrder.incompleteFunction": {
+    "defaultMessage": "Complete the function in every sort rule.",
+    "description": "Shown above a list of sort rules when the researcher tries to save with a rule whose function has a parameter with no value, or with a value that is not allowed. The parameter itself says what is wrong."
+  },
+  "protocolBuilder.sortOrder.incompleteSortRule": {
+    "defaultMessage": "Choose what to sort by, and a direction, for every sort rule.",
+    "description": "Shown above a list of sort rules when the researcher tries to save with a rule that has nothing chosen in its “Sort by” control, or that sorts in a direction and has no direction chosen."
+  },
+  "protocolBuilder.sortOrder.missingFunction": {
+    "defaultMessage": "The function that this rule sorts by is no longer in the protocol. Choose another one or delete the rule.",
+    "description": "Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that has been deleted from the stage. A function is a calculation that Network Canvas provides, such as Existing order."
+  },
+  "protocolBuilder.sortOrder.missingFunctionType": {
+    "defaultMessage": "The function that this rule sorts by uses a node type or an edge type that is no longer in the codebook. Choose another type or delete the rule.",
+    "description": "Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that counts the nodes or the edges of one type, such as Number of edges, and that type has been deleted from the codebook. The codebook is the protocol’s definition of the node types, edge types and attributes that a study records."
   },
   "protocolBuilder.sortOrder.missingPropertyRefusal": {
     "defaultMessage": "This rule points at an attribute no longer in the codebook. Choose another or delete the rule.",
-    "description": "Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Names both ways out, because the rule looks complete and is not."
+    "description": "Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Also shown when the rule sorts by a function and one of the function’s parameters reads a deleted attribute. Names both ways out, because the rule looks complete and is not."
   },
   "protocolBuilder.sortOrder.noValues": {
     "defaultMessage": "This attribute has no options to put in order.",
@@ -12893,43 +12857,35 @@
   },
   "protocolBuilder.sortOrder.nodeType": {
     "defaultMessage": "Node type",
-    "description": "A choice in the Attribute control of a sort rule, offered on a stage that shows several node types. It sorts nodes by their node type, in an order that the researcher chooses."
+    "description": "A choice in the “Sort by” control of a sort rule, offered on a stage that shows several node types. It sorts nodes by their node type, in an order that the researcher chooses."
   },
   "protocolBuilder.sortOrder.nodeTypeOrderLabel": {
     "defaultMessage": "Order of node types",
     "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the node types of a stage in order. Nodes of the first type in the list come first."
   },
   "protocolBuilder.sortOrder.nodeTypeRuleHint": {
-    "defaultMessage": "Rules apply in the order that they are listed. A rule about an attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.",
-    "description": "Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the Attribute picker that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol."
+    "defaultMessage": "Rules apply in the order that they are listed. A rule about an attribute or a dynamic attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.",
+    "description": "Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the “Sort by” list that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol."
   },
-  "protocolBuilder.sortOrder.nominationOrder": {
-    "defaultMessage": "Order of nomination",
-    "description": "A choice in the Attribute control of a sort rule. It sorts nodes by the order in which the participant added them, rather than by an attribute."
-  },
-  "protocolBuilder.sortOrder.originalOrder": {
-    "defaultMessage": "*",
-    "description": "The choice a sort rule offers for \"leave these in the order they already have\" — the order network members were placed in, or the order a data file lists them in. Written as an asterisk because that is the value the protocol stores and the shorthand researchers already read in Architect; a language that has a better one-character shorthand may use it."
-  },
-  "protocolBuilder.sortOrder.originalOrderDescription": {
-    "defaultMessage": "The order in which the data file lists the people",
-    "description": "Shown under the asterisk choice in the Attribute picker of a roster stage’s starting sort order, saying what that choice means: the people are left in the order of the rows of the data file that the roster is imported from."
+  "protocolBuilder.sortOrder.placeholder": {
+    "defaultMessage": "Select an attribute or function",
+    "description": "Shown in the “Sort by” control of a sort rule while nothing has been chosen. Pressing the control opens a list of attributes, dynamic attributes and functions."
   },
   "protocolBuilder.sortOrder.reorderValue": {
     "defaultMessage": "Reorder “{value}” ({position} of {count})",
     "description": "Accessible name of the drag handle beside one entry of the reorderable list in a sort rule. value is the option label or node type name of the entry. position and count are numbers."
   },
-  "protocolBuilder.sortOrder.usedByAnotherRow": {
-    "defaultMessage": "Another row in this list already sorts by this.",
-    "description": "Shown in the Attribute picker of one row of a roster stage’s sort order, under a choice that cannot be made because another row in the same list already sorts by it."
+  "protocolBuilder.sortOrder.sortByLabel": {
+    "defaultMessage": "Sort by",
+    "description": "Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute, a dynamic attribute, a function such as Existing order, or the node type."
   },
   "protocolBuilder.sortOrder.usedByAnotherRule": {
     "defaultMessage": "Another sort rule in this list already sorts by this.",
-    "description": "Shown in the Attribute picker of one sort rule, under a choice that cannot be made because another rule in the same list already sorts by it. The choice can be an attribute, the order of nomination or the node type."
+    "description": "Shown in the “Sort by” list of one sort rule, under a choice that cannot be made because another rule in the same list already sorts by it. The choice can be an attribute, a dynamic attribute, a function such as Existing order, or the node type."
   },
   "protocolBuilder.sortOrder.valueOrderLabel": {
     "defaultMessage": "Order of values",
-    "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the options of a categorical or ordinal attribute in order. Nodes with the first option in the list come first."
+    "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the options of a categorical or ordinal attribute, or of a categorical dynamic attribute, in order. Nodes with the first option in the list come first."
   },
   "protocolBuilder.stageCheck.placeCodebookEgo": {
     "defaultMessage": "The ego in the codebook",
@@ -13181,7 +13137,7 @@
   },
   "protocolBuilder.stageFunctionRules.ofNodeType": {
     "defaultMessage": "Node type: {type}",
-    "description": "Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type."
+    "description": "Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types, or is a sort rule that sorts nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type."
   },
   "protocolBuilder.stageGuards.finishStage.cannotMoveStage": {
     "defaultMessage": "Cannot move stage",
@@ -13722,10 +13678,6 @@
   "protocolBuilder.summary.prompt.nodeTypeSortProperty": {
     "defaultMessage": "Node type",
     "description": "Item in the sort order list of a prompt in the printable protocol summary, on a stage that shows several node types, followed by \"in this order\" in brackets and a numbered list of node types: the nodes are sorted by their node type, in the order of that list."
-  },
-  "protocolBuilder.summary.prompt.nominationOrder": {
-    "defaultMessage": "Order of nomination",
-    "description": "Item in the sort order list of a prompt in the printable protocol summary, followed by \"ascending\" or \"descending\" in brackets: the nodes are sorted by the order in which they were added to the network during the interview."
   },
   "protocolBuilder.summary.prompt.otherattribute": {
     "defaultMessage": "Other attribute",

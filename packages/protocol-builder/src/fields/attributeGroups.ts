@@ -36,7 +36,7 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading in the lists of what can be inserted into text and of what a rule can compare, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown.',
+      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown.',
   },
 });
 
@@ -92,13 +92,13 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.attributes',
     defaultMessage: 'Attributes',
     description:
-      'Heading in the lists of what can be inserted into text and of what a rule can compare, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview.',
+      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview.',
   },
   functions: {
     id: 'protocolBuilder.entityGroups.functions',
     defaultMessage: 'Functions',
     description:
-      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes. A function is a calculation that Network Canvas provides.',
+      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Existing order. A function is a calculation that Network Canvas provides.',
   },
   interview: {
     id: 'protocolBuilder.entityGroups.interview',

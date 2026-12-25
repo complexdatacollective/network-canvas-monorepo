@@ -12,6 +12,8 @@ import {
   isLabelledDynamicValueRole,
   RULE_SITES,
   type RuleSite,
+  type SortSite,
+  sortSiteAllowsFunction,
   valueTypeFits,
   ownerDefinitionOf,
 } from '@codaco/protocol-validation';
@@ -22,6 +24,7 @@ import type {
   AttributeSubject,
   CodebookSubject,
 } from '../../protocol-context.ts';
+import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import {
   attributeGroupMessages,
   entityGroupMessages,
@@ -51,6 +54,7 @@ import {
   functionParameters,
   functionReading,
   functionResult,
+  SORT_ONLY_FUNCTIONS,
 } from './functionCatalog.ts';
 import { entityRank } from './useEditorEnvironment.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
@@ -283,14 +287,29 @@ const readableBySubject = (choice: DynamicValueChoice): boolean =>
   choice.kind === 'dynamicAttribute' ||
   choice.kind === 'function';
 
-/** The functions read on an entity that the menu offers for it. */
+/** Whether the codebook has a type of `entity`. */
+const hasTypes = (
+  { codebook }: FunctionParameterSource,
+  entity: RuleEntityTarget,
+): boolean => Object.keys(codebook?.[entity] ?? {}).length > 0;
+
+/**
+ * The functions read on an entity that the menu offers for it. Number of edges
+ * only where the codebook has an edge type, as Number of nodes only where it
+ * has a node type.
+ */
 const entityFunctions = (
   source: FunctionParameterSource,
   entity: EditorEntity,
 ): FunctionKind[] =>
   ENTITY_FUNCTIONS.filter((kind) => {
     const reads = functionReading(kind);
-    if (reads === 'node') return entity.entity === 'node';
+    if (reads === 'node') {
+      return (
+        entity.entity === 'node' &&
+        (kind !== 'numberOfEdges' || hasTypes(source, 'edge'))
+      );
+    }
     // First letters and Initials, where there is some text on the entity that
     // they can read. The ends of an edge can be of any type, so none of their
     // attributes is offered, and nor are these functions.
@@ -301,6 +320,13 @@ const entityFunctions = (
         readableBySubject(choice),
     );
   });
+
+/**
+ * Whether some parameter of the function `kind` can read a value, so that its
+ * result can be about an entity although it is listed under none (Add).
+ */
+const canReadValues = (kind: FunctionKind): boolean =>
+  functionParameters(kind).some(({ values }) => values !== undefined);
 
 /**
  * Whether a rule at `site` could compare the result of the function `kind`,
@@ -316,9 +342,45 @@ const canBeCompared = (
 ): boolean =>
   site === undefined ||
   RULE_SITES[site].function !== 'entity' ||
-  (role === undefined
-    ? functionParameters(kind).some(({ values }) => values !== undefined)
-    : role !== 'ego');
+  (role === undefined ? canReadValues(kind) : role !== 'ego');
+
+/**
+ * The functions that a sort rule at `site` can sort by, in one group: those
+ * that only a sort rule can use (Existing order), those read on the node that is
+ * sorted, and those that a parameter can make read it (Add). Never one whose
+ * result is the same for every node (Number of nodes, Today's date). What the
+ * chosen parameters read is checked with the rule. One with parameters is
+ * `repeatable`: each rule can give it others.
+ */
+export const sortFunctionOptions = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+  site: SortSite,
+): readonly Readonly<{
+  option: VariablePickerOption;
+  repeatable: boolean;
+}>[] => {
+  const node = source.entities.find(({ role }) => role === 'node');
+  if (node === undefined) return [];
+  return [
+    ...SORT_ONLY_FUNCTIONS,
+    ...entityFunctions(source, node),
+    ...CONTEXT_FREE_FUNCTIONS,
+  ].flatMap((kind) => {
+    const role = functionReading(kind) === 'none' ? undefined : node.role;
+    const reads: ReadonlySet<DynamicValueRole> = new Set(
+      role !== undefined || canReadValues(kind) ? [node.role] : [],
+    );
+    return sortSiteAllowsFunction(site, kind, reads)
+      ? [
+          {
+            option: functionOption(intl, kind, role),
+            repeatable: functionParameters(kind).length > 0,
+          },
+        ]
+      : [];
+  });
+};
 
 /**
  * For the value menu of a function's parameter
@@ -563,7 +625,6 @@ export const entityGroups = (
         : [];
     });
   if (accepts?.role !== undefined) return ofEntities.filter(hasRows);
-  const hasNodeTypes = Object.keys(source.codebook?.node ?? {}).length > 0;
   return [
     // In a function's parameter, only the contextual values of the type that
     // it accepts (`choicesOf`): never a Boolean or categorical one.
@@ -606,7 +667,7 @@ export const entityGroups = (
       'interview-functions',
       functionOptionsOf(
         CONTEXT_FREE_FUNCTIONS.filter(
-          (kind) => kind !== 'numberOfNodes' || hasNodeTypes,
+          (kind) => kind !== 'numberOfNodes' || hasTypes(source, 'node'),
         ),
         undefined,
       ),

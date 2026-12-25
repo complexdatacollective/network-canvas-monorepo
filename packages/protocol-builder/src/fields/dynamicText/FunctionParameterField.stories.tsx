@@ -21,6 +21,7 @@ import { newPill } from './functionPill.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const PERSON = testTypeId('person');
+const FRIEND = testTypeId('friend');
 const NODE_VARIABLES = {
   [testVariableId('first-name')]: { name: 'First name', type: 'text' },
   [testVariableId('name')]: { name: 'Name', type: 'text' },
@@ -29,6 +30,14 @@ const NODE_VARIABLES = {
 const CODEBOOK: Codebook = {
   node: {
     [PERSON]: nodeTypeFixture({ name: 'Person', variables: NODE_VARIABLES }),
+  },
+  edge: {
+    [FRIEND]: { name: 'Friend', color: 'edge-color-seq-1' },
+    [testTypeId('advises')]: {
+      name: 'Asks for advice',
+      color: 'edge-color-seq-3',
+      directed: true,
+    },
   },
 };
 
@@ -247,6 +256,37 @@ export const ADate: Story = {
       expect(canvas.getByTestId('parameters')).toHaveTextContent(
         '{"date":{"date":"1990-12-31"}}',
       ),
+    );
+  },
+};
+
+/**
+ * Number of edges counts the edges of any type until an edge type is chosen,
+ * so it is complete from the start.
+ */
+export const AnEdgeType: Story = {
+  args: { kind: 'numberOfEdges' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const box = await canvas.findByRole('combobox', { name: /^Edge type/ });
+    await expect(box).toHaveTextContent('any type');
+    await expect(canvas.getByTestId('parameters')).toHaveTextContent('{}');
+    const choose = async (name: string) => {
+      await userEvent.click(
+        canvas.getByRole('combobox', { name: /^Edge type/ }),
+      );
+      await userEvent.click(await body.findByRole('option', { name }));
+    };
+    await choose('Friend');
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(
+        `{"edgeType":"${FRIEND}"}`,
+      ),
+    );
+    await choose('any type');
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(/^\{\}$/),
     );
   },
 };

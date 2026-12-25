@@ -67,6 +67,8 @@ const ADULT = id(29);
 const PEOPLE = id(30);
 const PLACES = id(31);
 const DAY = id(32);
+const FRIENDS = id(33);
+const WELL_KNOWN = id(34);
 
 const has = (attribute: string) => ({
   about: 'node',
@@ -133,6 +135,13 @@ const codebook = {
           type: 'boolean',
           conditionId: id(43),
         },
+        [FRIENDS]: { name: 'friends', type: 'number', value: result(id(57)) },
+        // Compares that number with the other people's.
+        [WELL_KNOWN]: {
+          name: 'well_known',
+          type: 'boolean',
+          conditionId: id(46),
+        },
       },
       conditions: {
         [id(41)]: has(PHONE),
@@ -147,6 +156,15 @@ const codebook = {
             },
           ],
         },
+        [id(46)]: {
+          rules: [
+            {
+              type: 'function',
+              id: id(904),
+              options: { function: id(57), operator: 'MOST' },
+            },
+          ],
+        },
       },
       functions: {
         [id(51)]: {
@@ -156,6 +174,7 @@ const codebook = {
         },
         [id(52)]: { function: 'yearsSince', date: nodeAttribute(BORN) },
         [id(53)]: { function: 'nodeNumber', about: 'node' },
+        [id(57)]: { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
       },
     },
     [PLACE]: {
@@ -251,6 +270,8 @@ const everything = {
     'age',
     'position',
     'knows_someone',
+    'friends',
+    'well_known',
   ],
   ego: ['age', 'adult'],
   interview: ['people', 'places', 'day'],
@@ -274,7 +295,16 @@ test('a withheld attribute is left out with each dynamic attribute that reads it
   );
   assert.deepEqual(namesIn(kept), {
     ...everything,
-    person: ['name', 'born', 'shown_name', 'age', 'position', 'knows_someone'],
+    person: [
+      'name',
+      'born',
+      'shown_name',
+      'age',
+      'position',
+      'knows_someone',
+      'friends',
+      'well_known',
+    ],
   });
   assert.deepEqual(withheld, [
     'Person.phone',
@@ -304,6 +334,8 @@ test('dynamic attributes that count nodes or ask about edges are left out when t
   });
   assert.deepEqual(places.withheld, [
     'Person.knows_someone',
+    'Person.friends',
+    'Person.well_known',
     'Interview.places',
   ]);
   const people = withoutWithheldAttributes(codebook, plan.entities, {
@@ -313,6 +345,8 @@ test('dynamic attributes that count nodes or ask about edges are left out when t
   assert.deepEqual(people.withheld, [
     'Person.position',
     'Person.knows_someone',
+    'Person.friends',
+    'Person.well_known',
     'Interview.people',
   ]);
 });
@@ -323,7 +357,11 @@ test('a withheld edge type leaves out only the dynamic attributes that ask about
       removedFields: [],
       withheldInstruments: [entityOf(edgeType).instrument],
     }).withheld;
-  assert.deepEqual(withheldWith(codebook, KNOWS), ['Person.knows_someone']);
+  assert.deepEqual(withheldWith(codebook, KNOWS), [
+    'Person.knows_someone',
+    'Person.friends',
+    'Person.well_known',
+  ]);
   assert.deepEqual(withheldWith(codebook, LIVES_WITH), []);
 
   // A rule about edges of any type.
@@ -332,6 +370,16 @@ test('a withheld edge type leaves out only the dynamic attributes that ask about
   if (rule?.type !== 'edge') throw new Error('No rule about edges');
   rule.options = { operator: 'EXISTS' };
   assert.deepEqual(withheldWith(anyEdge, LIVES_WITH), ['Person.knows_someone']);
+
+  // A function that counts edges of any type.
+  const countsAny = structuredClone(codebook);
+  const functions = countsAny.node?.[PERSON]?.functions;
+  if (functions === undefined) throw new Error('No functions');
+  functions[id(57)] = { function: 'numberOfEdges', about: 'node' };
+  assert.deepEqual(withheldWith(countsAny, LIVES_WITH), [
+    'Person.friends',
+    'Person.well_known',
+  ]);
 });
 
 test("dynamic attributes that read today's date are left out when dates are withheld", () => {
@@ -399,6 +447,9 @@ test("a Label shows nothing in place of a value that reads today's date when dat
 
 test('a Label shows nothing in place of an answer or a count that is withheld', () => {
   const showsPlaces = shown({ kind: 'interviewDynamicAttribute', id: PLACES });
+  // The number of edges itself, and conditional text that compares it.
+  const showsEdges = shown({ kind: 'function', id: id(57) });
+  const comparesEdges = cases(id(46), 'well known', 'not well known');
   const message = [
     showsName,
     showsPhone,
@@ -406,6 +457,8 @@ test('a Label shows nothing in place of an answer or a count that is withheld', 
     cases(id(41), 'has a phone', 'has no phone'),
     // Tests a dynamic attribute that is itself left out.
     cases(id(42), 'reachable', 'not reachable'),
+    showsEdges,
+    comparesEdges,
     showsPlaces,
   ].join(' / ');
   const labelWith = (
@@ -424,14 +477,24 @@ test('a Label shows nothing in place of an answer or a count that is withheld', 
       removedFields: [fieldOf(PERSON, PHONE)],
       withheldInstruments: [],
     }),
-    `${showsName} /  /  /  /  / ${showsPlaces}`,
+    `${showsName} /  /  /  /  / ${showsEdges} / ${comparesEdges} / ${showsPlaces}`,
   );
   assert.equal(
     labelWith({
       removedFields: [],
       withheldInstruments: [entityOf(PLACE).instrument],
     }),
-    message.slice(0, -showsPlaces.length),
+    message.replace(
+      `${showsEdges} / ${comparesEdges} / ${showsPlaces}`,
+      ' /  / ',
+    ),
+  );
+  assert.equal(
+    labelWith({
+      removedFields: [],
+      withheldInstruments: [entityOf(KNOWS).instrument],
+    }),
+    message.replace(`${showsEdges} / ${comparesEdges}`, ' / '),
   );
 });
 
@@ -616,6 +679,8 @@ test('without the network file, what reads an encrypted answer is left out', () 
       'age',
       'position',
       'knows_someone',
+      'friends',
+      'well_known',
     ],
   });
   assert.deepEqual(

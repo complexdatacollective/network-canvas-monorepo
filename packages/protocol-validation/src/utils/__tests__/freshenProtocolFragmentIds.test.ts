@@ -204,6 +204,78 @@ describe('freshenProtocolFragmentIds and every place that names a function', () 
     },
   );
 
+  it.each([
+    ...['sortOrder', 'bucketSortOrder', 'binSortOrder'].map((key) => ({
+      where: `the ${key} of a prompt`,
+      settings: (sort: unknown) => ({
+        prompts: [{ id: testId('prompt'), [key]: sort }],
+      }),
+      path: ['prompts', 0, key],
+    })),
+    {
+      where: 'the order in which a roster starts',
+      settings: (sort: unknown) => ({ sortOptions: { sortOrder: sort } }),
+      path: ['sortOptions', 'sortOrder'],
+    },
+  ])(
+    'gives the function that $where sorts by its new key',
+    ({ settings, path }) => {
+      const stage = {
+        id: testId('stage/any'),
+        type: 'Information',
+        label: 'Welcome',
+        functions: { [USED]: { function: 'existingOrder', about: 'node' } },
+        content: { en: 'Hello' },
+        ...settings([
+          { id: testId('by name'), property: 'name', direction: 'asc' },
+          { id: testId('by order'), function: USED, direction: 'desc' },
+        ]),
+      };
+      const { fragment } = freshenProtocolFragmentIds(stage as unknown, [USED]);
+      const [key] = Object.keys((fragment as Stage).functions);
+      expect(key).not.toBe(USED);
+      expect(valueAt(fragment, path)).toMatchObject([
+        { property: 'name', direction: 'asc' },
+        { function: key, direction: 'desc' },
+      ]);
+    },
+  );
+
+  it('keeps the edge type that a copied function counts', () => {
+    const edges = {
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: testTypeId('knows'),
+    };
+    const stage = {
+      id: testId('stage/any'),
+      type: 'Information',
+      label: 'Welcome',
+      functions: { [USED]: edges },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('comparing rule'),
+            options: { function: USED, operator: 'MOST' },
+          },
+        ],
+      },
+    };
+    const { fragment } = freshenProtocolFragmentIds(stage as unknown, [
+      USED,
+      edges.edgeType,
+    ]);
+    const { functions } = fragment as Stage;
+    const [key] = Object.keys(functions);
+    expect(key).not.toBe(USED);
+    expect(Object.values(functions)).toEqual([edges]);
+    expect(valueAt(fragment, ['filter', 'rules', 0, 'options'])).toEqual({
+      function: key,
+      operator: 'MOST',
+    });
+  });
+
   it('gives the function that the second value of another reads its new key', () => {
     const stage = {
       id: testId('stage/any'),

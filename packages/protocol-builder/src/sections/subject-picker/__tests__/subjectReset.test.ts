@@ -181,6 +181,21 @@ describe('fitting prompts to the node types a stage shows', () => {
     ).toEqual([{ id: 'prompt-1', sortOrder: [byAttribute(A)] }]);
   });
 
+  it('keeps a rule by a function, which names no node type', () => {
+    const byFunction = {
+      id: 'rule-function',
+      function: 'existing-order',
+      direction: 'desc',
+    };
+    expect(
+      fitPromptsToNodeTypes(
+        [{ id: 'prompt-1', sortOrder: [byAttribute(B), byFunction] }],
+        [B],
+        [A],
+      ),
+    ).toEqual([{ id: 'prompt-1', sortOrder: [byFunction] }]);
+  });
+
   it('removes a list that is left empty', () => {
     expect(
       fitPromptsToNodeTypes(

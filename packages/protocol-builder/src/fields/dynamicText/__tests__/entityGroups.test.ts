@@ -22,6 +22,7 @@ import {
   entityGroups,
   functionRowValue,
   parseFunctionRow,
+  sortFunctionOptions,
 } from '../entityGroups.ts';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
 import { namingFor } from '../valueNaming.ts';
@@ -70,6 +71,10 @@ const sourceAtContext = (
     [TODAY]: { name: 'Interview date', type: 'datetime' },
   },
 });
+
+const EDGE_TYPES = {
+  [testTypeId('friend')]: { name: 'Friend', color: 'edge-color-seq-1' },
+} as const satisfies Codebook['edge'];
 
 const sourceAt = (
   roles: readonly DynamicValueRole[] = ['node', 'ego'],
@@ -530,6 +535,106 @@ describe('the values that a parameter of a function can read', () => {
     expect(of('text')).toContain('Nickname');
     expect(of('text')).not.toContain('Adult');
     expect(of('datetime')).toEqual(['Interview date']);
+  });
+});
+
+describe('Number of edges', () => {
+  const NUMBER_OF_EDGES = 'Number of edges (any type)';
+  const labelsOf = (
+    source: FunctionParameterSource,
+    accepts?: Parameters<typeof entityGroups>[2]['accepts'],
+  ) =>
+    entityGroups(enIntl, source, {
+      values: true,
+      functions: true,
+      ...(accepts !== undefined && { accepts }),
+    }).map(({ id, options }) => [id, options.map(({ label }) => label)]);
+  const withEdges = (
+    roles?: readonly DynamicValueRole[],
+  ): FunctionParameterSource => ({
+    ...sourceAt(roles),
+    codebook: { ...CODEBOOK, edge: EDGE_TYPES },
+  });
+
+  it('is listed after Node number for each node, and never for the ego or the interview', () => {
+    const groups = Object.fromEntries(
+      labelsOf(withEdges(['dyadSource', 'dyadTarget', 'ego'])),
+    ) as Record<string, string[]>;
+    expect(groups['dyadSource-functions']?.slice(0, 2)).toEqual([
+      'Node number',
+      NUMBER_OF_EDGES,
+    ]);
+    expect(groups['dyadTarget-functions']).toContain(NUMBER_OF_EDGES);
+    expect(groups['ego-functions']).not.toContain(NUMBER_OF_EDGES);
+    expect(groups['interview-functions']).not.toContain(NUMBER_OF_EDGES);
+  });
+
+  it('is offered where a number is, and not where text is', () => {
+    const offered = (type: 'number' | 'text') =>
+      labelsOf(withEdges(), { type }).flat(2);
+    expect(offered('number')).toContain(NUMBER_OF_EDGES);
+    expect(offered('text')).not.toContain(NUMBER_OF_EDGES);
+  });
+
+  it('is hidden while the codebook has no edge type', () => {
+    expect(labelsOf(sourceAt()).flat(2)).toContain('Node number');
+    expect(labelsOf(sourceAt()).flat(2)).not.toContain(NUMBER_OF_EDGES);
+  });
+
+  it('can be sorted by, in several rules, each for its own edge type', () => {
+    const sorted = (source: FunctionParameterSource) =>
+      sortFunctionOptions(enIntl, source, 'nodes').map(
+        ({ option, repeatable }) => [option.label, repeatable],
+      );
+    expect(sorted(withEdges())).toContainEqual([NUMBER_OF_EDGES, true]);
+    expect(sorted(sourceAt())).not.toContainEqual([NUMBER_OF_EDGES, true]);
+    expect(
+      sortFunctionOptions(enIntl, withEdges(), 'dataFile').map(
+        ({ option }) => option.label,
+      ),
+    ).toEqual(['Existing order']);
+  });
+});
+
+describe('the functions that a sort rule can sort by', () => {
+  const offeredTo = (site: 'nodes' | 'dataFile') =>
+    sortFunctionOptions(enIntl, sourceAt(), site).map(
+      ({ option, repeatable }) => [option.label, repeatable],
+    );
+
+  it('are Existing order first, then those that can read the node, each with whether several rules can use it', () => {
+    expect(offeredTo('nodes')).toEqual([
+      ['Existing order', false],
+      ['Node number', false],
+      ['Find attribute (text to look for)', true],
+      ['First letters (text, how many)', true],
+      ['Initials (text)', true],
+      ['Add (value, value)', true],
+      ['Subtract (subtract from, value to subtract)', true],
+      ['Multiply (value, value)', true],
+      ['Divide (value to divide, divide by)', true],
+      ['Average (value, value)', true],
+      ['Years since (date)', true],
+    ]);
+  });
+
+  it('are Existing order alone for the rows of a data file', () => {
+    expect(offeredTo('dataFile')).toEqual([['Existing order', false]]);
+  });
+
+  it.each([
+    ['the Insert menu', { values: true, functions: true }],
+    ['a rule of a filter', { values: false, functions: true }],
+    [
+      'a parameter or the value of a dynamic attribute',
+      { values: true, functions: true, accepts: { type: 'number' } },
+    ],
+  ] as const)('leave Existing order out of %s', (_place, options) => {
+    const labels = entityGroups(enIntl, sourceAt(), options).flatMap((group) =>
+      group.options.map((option) => option.label),
+    );
+    expect(labels).toContain('Node number');
+    expect(labels).not.toContain('Existing order');
   });
 });
 

@@ -43,6 +43,8 @@ import {
   validateConditions,
   validateRules,
 } from './rule-validation.ts';
+import { stageSortRulesOf } from './sort-sites.ts';
+import { validateSortRules } from './sort-validation.ts';
 
 // Re-export all the split schemas
 export * from './assets/index.ts';
@@ -788,7 +790,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   // The rules of the stages: those of the conditions that text chooses its
   // wording by, which are asked of the stage's subject, of the participant and
   // of the interview, and only about a role that some text on the stage refers
-  // to; and those of its skip logic and filters (`RULE_SITES`).
+  // to; and those of its skip logic and filters (`RULE_SITES`). Then its sort
+  // rules (`SORT_SITES`).
   protocol.stages.forEach((stage, stageIndex) => {
     validateConditions(stage.conditions, {
       codebook: protocol.codebook,
@@ -801,6 +804,16 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       validateRules(rules, {
         codebook: protocol.codebook,
         site,
+        functions: stage.functions,
+        path: ['stages', stageIndex, ...path],
+        addIssue: reportIssue,
+      });
+    }
+    for (const { site, path, rules } of stageSortRulesOf(stage)) {
+      validateSortRules(rules, {
+        codebook: protocol.codebook,
+        site,
+        nodeTypes: getStageNodeTypes(stage),
         functions: stage.functions,
         path: ['stages', stageIndex, ...path],
         addIssue: reportIssue,

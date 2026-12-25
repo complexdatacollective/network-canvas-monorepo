@@ -46,6 +46,7 @@ import {
 } from './functionProblems.ts';
 import { ParameterValueField } from './ParameterValueField.tsx';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
+import { listControlIn } from './useConfirmChange.ts';
 
 const messages = defineMessages({
   findAttributeDescription: {
@@ -240,6 +241,7 @@ const descriptionOf = (
           });
     }
     case 'numberOfNodes':
+    case 'numberOfEdges':
     case 'firstLetters':
     case 'initials':
     case 'add':
@@ -249,6 +251,7 @@ const descriptionOf = (
     case 'average':
     case 'yearsSince':
     case 'today':
+    case 'existingOrder':
     default:
       return functionDescription(intl, use.function);
   }
@@ -440,6 +443,7 @@ function FunctionParameterField({
   }>) {
   const intl = useAppIntl();
   const id = useId();
+  const row = useRef<HTMLDivElement>(null);
   const {
     rootId,
     ofUse,
@@ -481,6 +485,7 @@ function FunctionParameterField({
     // container query when one inside it changes.
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/prefer-tag-over-role -- see above; the blur bubbles up from the controls inside
     <div
+      ref={row}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
       role="group"
       aria-labelledby={labelId}
@@ -523,7 +528,7 @@ function FunctionParameterField({
                 onFieldBlur?.();
               };
               if (confirmChange === undefined) choose();
-              else confirmChange(draft, next, choose);
+              else confirmChange(draft, next, choose, listControlIn(row));
             }}
           />
         </div>

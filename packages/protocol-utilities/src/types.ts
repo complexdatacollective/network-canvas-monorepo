@@ -5,15 +5,14 @@ import type {
   ComponentType,
   ConditionRole,
   EdgeColorReference,
-  EdgeCountComparison,
   EndpointRule,
   FilterOperator,
   FinishMode,
   FinishOutcome,
+  FunctionRuleOperator,
   LocaleTag,
   LocalizedString,
   NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
   NodeColorReference,
   FramingSetting,
   Functions,
@@ -51,8 +50,8 @@ export type LocalizationInput = {
   fallbackLocale?: LocaleTag;
 };
 
-type RuleComparisonInput = {
-  operator: FilterOperator;
+type RuleComparisonInput<Operator = FilterOperator> = {
+  operator: Operator;
   value?: string | number | boolean | unknown[];
 };
 
@@ -79,7 +78,9 @@ export type FilterRuleInput =
       /** A rule about a use of a function, by its key in `functions`. */
       id: string;
       type: 'function';
-      options: RuleComparisonInput & { function: string };
+      options: RuleComparisonInput<FunctionRuleOperator> & {
+        function: string;
+      };
     };
 
 export type FilterInput = {
@@ -94,18 +95,7 @@ export type FilterInput = {
 export type ConditionInput = {
   about?: ConditionRole;
   join?: 'AND' | 'OR';
-  rules: (
-    | FilterRuleInput
-    | {
-        type: 'edge';
-        id: string;
-        options: {
-          type?: string;
-          count: EdgeCountComparison;
-          value?: number;
-        };
-      }
-  )[];
+  rules: FilterRuleInput[];
 };
 
 /**
@@ -249,28 +239,41 @@ export type SociogramPromptEntry = {
   allowPositioning?: false;
 };
 
-// A Name Generator Roster's sort rule, by a column of its data source.
+// A sort rule by an attribute or a dynamic attribute, in a direction.
 type DirectionSortRule = {
   property: string;
   direction: 'asc' | 'desc';
 };
 
-// A sort rule by an attribute: in a direction, or by an order of its values.
-type SortRule =
+// A sort rule by the result of a function: the id of one of the stage's
+// `functions`, such as a use of Existing order.
+type FunctionSortRule = {
+  function: string;
+  direction: 'asc' | 'desc';
+};
+
+// A sort rule by an attribute or a dynamic attribute: in a direction, or by an
+// order of its values.
+type PropertySortRule =
   | DirectionSortRule
   | { property: string; order: (string | number)[] };
 
-// A sort rule on a stage that shows several node types: by an attribute of
-// one node type, by nomination order, or by an order of node types.
+type SortRule = PropertySortRule | FunctionSortRule;
+
+// A sort rule on a stage that shows several node types: by an attribute or a
+// dynamic attribute of one node type, by a function, or by an order of node
+// types.
 export type NodeTypeSortRuleEntry =
-  | (SortRule & { type: string })
-  | { property: typeof NOMINATION_ORDER_SORT_KEY; direction: 'asc' | 'desc' }
+  | (PropertySortRule & { type: string })
+  | FunctionSortRule
   | { property: typeof NODE_TYPE_SORT_KEY; order: string[] };
 
 // A rule that names no node type sorts the stage's first node type, unless it
-// sorts by nomination order or by node type (`NOMINATION_ORDER_SORT_KEY`,
-// `NODE_TYPE_SORT_KEY`), which apply to every node.
-export type NodeTypeSortRuleInput = SortRule & { type?: string };
+// sorts by a function or by node type (`NODE_TYPE_SORT_KEY`), which apply to
+// every node.
+export type NodeTypeSortRuleInput =
+  | (PropertySortRule & { type?: string })
+  | FunctionSortRule;
 
 export type DyadCensusPromptEntry = {
   id: string;
@@ -473,7 +476,10 @@ export type StageEntry = {
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
-  /** The uses of functions that the stage's text shows and tests, by id. */
+  /**
+   * The uses of functions that the stage's text shows and tests, and that its
+   * sort rules sort by, by id.
+   */
   functions?: Functions;
   subject?: StageSubjectInput;
   form?: FormEntry;
@@ -505,7 +511,7 @@ export type StageEntry = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder: DirectionSortRule[];
+    sortOrder: (DirectionSortRule | FunctionSortRule)[];
     sortableProperties: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
@@ -727,7 +733,10 @@ export type AddStageInput = {
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
-  /** The uses of functions that the stage's text shows and tests, by id. */
+  /**
+   * The uses of functions that the stage's text shows and tests, and that its
+   * sort rules sort by, by id.
+   */
   functions?: Functions;
   subject?: StageSubjectInput;
   initialNodes?: InitialNodesSpec;
@@ -771,7 +780,7 @@ export type AddStageInput = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder?: DirectionSortRule[];
+    sortOrder?: (DirectionSortRule | FunctionSortRule)[];
     sortableProperties?: { variable: string; label: TextInput }[];
   };
   searchOptions?: {

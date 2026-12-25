@@ -14,7 +14,7 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { resultMatches } from './conditions.ts';
+import { functionRuleHolds, resultMatches } from './conditions.ts';
 import { isStoredEncrypted } from './encrypted.ts';
 import type { InterviewReads, RuleReads } from './interviewReads.ts';
 import { readDynamicValue } from './logicInputs.ts';
@@ -98,8 +98,8 @@ const sourcesOfSubject = (
 };
 
 /**
- * The value of the dynamic attribute `id` of `subject`: what rules compare and
- * exports write, which is what text shows too (`readDynamicValue`).
+ * The value of the dynamic attribute `id` of `subject`: what rules compare,
+ * what sort rules sort by and what exports write, which is what text shows too (`readDynamicValue`).
  */
 export const dynamicAttributeReading = (
   subject: RuleSubject,
@@ -112,6 +112,25 @@ export const dynamicAttributeReading = (
       : { kind: 'dynamicAttribute', role: subject.entity, id };
   return readDynamicValue(path, sourcesOfSubject(subject, interview));
 };
+
+/** What a function of the stage is read from, on `subject`. */
+const functionSourcesOf = (
+  subject: RuleSubject,
+  { interview, functions }: RuleReads,
+): LogicSources => ({ ...sourcesOfSubject(subject, interview), functions });
+
+/**
+ * The result of the function that the stage's use `id` names, read on
+ * `subject`: a function that reads a node is asked of a node, and one that
+ * reads neither a node nor an edge gives the same whatever it is asked of. It
+ * is what rules compare and what sort rules sort by.
+ */
+export const functionReading = (
+  id: string,
+  subject: RuleSubject,
+  reads: RuleReads,
+): DynamicValueReading =>
+  readDynamicValue({ kind: 'function', id }, functionSourcesOf(subject, reads));
 
 /**
  * Whether `subject` matches a rule that compares an attribute, with the
@@ -148,19 +167,12 @@ export const attributeMatcher = (
 
 /**
  * Whether the result of the function that a rule names matches the rule, read
- * on `subject`: a function that reads a node is asked of a node, and one that
- * reads neither a node nor an edge gives the same whatever it is asked of.
+ * on `subject`: the comparison that a condition makes (`functionRuleHolds`),
+ * also with every other node of the interview, whatever the filter leaves out.
  */
 export const functionMatches = (
-  { options }: FunctionRule,
+  rule: FunctionRule,
   subject: RuleSubject,
-  { interview, functions }: RuleReads,
+  reads: RuleReads,
 ): boolean =>
-  resultMatches(
-    readDynamicValue(
-      { kind: 'function', id: options.function },
-      { ...sourcesOfSubject(subject, interview), functions },
-    ),
-    options.operator,
-    options.value,
-  );
+  functionRuleHolds(rule, functionSourcesOf(subject, reads), readDynamicValue);

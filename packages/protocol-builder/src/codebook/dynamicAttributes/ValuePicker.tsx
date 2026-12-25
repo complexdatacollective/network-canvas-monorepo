@@ -23,11 +23,13 @@ import {
 } from '../../fields/dynamicText/functionDraft.ts';
 import {
   choiceOfRow,
+  edgeTypeRows,
   LITERAL_ROW,
   literalMessages,
   type ParameterLimits,
   parameterValueGroups,
   typedGroupMessages,
+  typeRow,
 } from '../../fields/dynamicText/FunctionParameterMenu.tsx';
 import {
   chosenValue,
@@ -37,6 +39,7 @@ import {
   subjectRoleOf,
   typedValue,
 } from '../../fields/dynamicText/functionPill.ts';
+import { EdgeTypeGlyph } from '../../fields/EdgeTypeName.tsx';
 import EntityTypePickerField from '../../fields/EntityTypePickerField.tsx';
 import VariablePickerField from '../../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../../fields/VariablePickerList.tsx';
@@ -128,6 +131,9 @@ export const noValueMessage = defineMessages({
   },
 }).noValue;
 
+/** Said by a list of attributes and functions in which nothing matches. */
+export const nothingMatchesMessage = messages.noMatches;
+
 const WORDING = {
   placeholder: messages.placeholder,
   searchOnlyPlaceholder: messages.search,
@@ -206,7 +212,7 @@ const rowOf = (
         : (rows.find((each) => parseFunctionRow(each)?.kind === use.function) ??
             row);
     }
-    case 'nodeType':
+    case 'entityType':
     default:
       return undefined;
   }
@@ -243,9 +249,10 @@ export type ValuePickerProps = Readonly<{
  * attributes, the functions that give a value of the type, the interview's
  * dynamic attributes, and last a value that the researcher types, whose box is
  * then beside the list. A value that can only be typed (Find attribute's
- * search) has a list of the ways to type it, and the node type that Number of
- * nodes counts has a list of the node types. What a chosen function needs is
- * not drawn here (`FunctionParameterField`).
+ * search) has a list of the ways to type it, the node type that Number of nodes
+ * counts has a list of the node types, and the edge type that Number of edges
+ * counts has a list of any type and the edge types. What a chosen function
+ * needs is not drawn here (`FunctionParameterField`).
  */
 export function ValuePicker({
   id: controlId,
@@ -304,7 +311,37 @@ export function ValuePicker({
   const shape = slotShapeOf(parameter, draft.value, draft);
   const invalidTarget = invalid && { 'data-field-focus-target': 'invalid' };
 
-  if (shape.kind === 'nodeType') {
+  if (shape.kind === 'entityType' && shape.entity === 'edge') {
+    return (
+      <SelectField
+        {...labelled}
+        {...invalidTarget}
+        id={controlId}
+        name={`${id}-edgeType`}
+        aria-invalid={invalid}
+        disabled={disabled}
+        readOnly={readOnly}
+        value={typeRow('edge', shape.type)}
+        options={edgeTypeRows(intl, source).map(({ value, label, type }) => ({
+          value,
+          label,
+          ...(type !== undefined && {
+            glyph: <EdgeTypeGlyph codebook={source.codebook} typeId={type} />,
+          }),
+        }))}
+        onChange={(next) => {
+          if (typeof next !== 'string') return;
+          const choice = choiceOfRow(next);
+          if (choice?.kind !== 'entityType' || choice.type === shape.type) {
+            return;
+          }
+          onChange(chosenValue(parameter, draft, choice, []), 'chosen');
+        }}
+      />
+    );
+  }
+
+  if (shape.kind === 'entityType') {
     const field = {
       ...labelled,
       'id': controlId,
@@ -318,7 +355,7 @@ export function ValuePicker({
           return;
         }
         onChange(
-          chosenValue(parameter, draft, { kind: 'nodeType', type: next }, []),
+          chosenValue(parameter, draft, { kind: 'entityType', type: next }, []),
           'chosen',
         );
       },

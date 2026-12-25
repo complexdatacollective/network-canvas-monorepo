@@ -147,6 +147,10 @@ export const holdsFocus = (node: Node | null | undefined): node is Element =>
  * Delete) would otherwise hand focus back to that control, and focus would be
  * left on `<body>` instead of moving to the row that takes its place.
  *
+ * Nor is an element inside a `hidden` subtree. The popup of a combobox stays in the
+ * document, `hidden`, once it has been opened: a dialog opened by a choice from
+ * its list would otherwise hand focus back to the popup's search box.
+ *
  * Exported because EVERY path that names a target explicitly needs it: an
  * explicit `finalFocus` bypasses Base UI's own connectivity check, so a target
  * that has since been removed is strictly worse than answering "no opinion".
@@ -154,7 +158,7 @@ export const holdsFocus = (node: Node | null | undefined): node is Element =>
 export const isUsableFinalFocusTarget = (
   element: HTMLElement | null | undefined,
 ): element is HTMLElement =>
-  holdsFocus(element) && element.closest('[inert]') === null;
+  holdsFocus(element) && element.closest('[inert], [hidden]') === null;
 
 /**
  * Narrows an arbitrary node — in practice `document.activeElement`, which is

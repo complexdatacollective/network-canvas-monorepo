@@ -155,10 +155,10 @@ export type LogicEntities = Readonly<{
    */
   labels?: RoleValues<string>;
   /**
-   * The id of each entity that is in the network, by which a condition that
-   * asks about a node's edges finds them. One that is not saved yet (a node
-   * that a form is adding) has none, and so no edges, unless the stage draws it
-   * already.
+   * The id of each entity that is in the network, by which a condition or a
+   * function that asks about a node's edges finds them. One that is not saved
+   * yet (a node that a form is adding) has none, and so no edges, unless the
+   * stage draws it already.
    */
   ids?: RoleValues<string>;
   /**
@@ -226,9 +226,9 @@ export const withLogicEntities = <S extends LogicSources>(
 
 /**
  * What the text and logic on `stage` can read of the network besides its
- * entities' answers (`textReads`): whether a condition asks about edges
- * (`edges`), and whether a function reads the order or number of the nodes
- * (`nodes`). Its logic may read any of its conditions and functions, and its
+ * entities' answers (`textReads`): whether a condition or a function asks about
+ * edges (`edges`), and whether a function reads the order or number of the
+ * nodes (`nodes`). Its logic may read any of its conditions and functions, and its
  * text may show any dynamic attribute of any entity type that is on screen or
  * of the interview, so the walk starts from all of them. The label of each
  * node on screen is given where the stage's own text shows it, so that is not

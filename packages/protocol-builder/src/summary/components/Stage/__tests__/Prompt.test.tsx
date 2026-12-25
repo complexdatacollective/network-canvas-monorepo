@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  testId,
   testOptionId,
   testTypeId,
   testVariableId,
@@ -10,9 +11,15 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   defaultNodeLabel,
   englishNodeLabelWording,
+  stageDynamicValueContext,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  dynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
 import SummaryContext from '../../SummaryContext.tsx';
+import { SummaryDynamicValuesContext } from '../../SummaryText.tsx';
 import Prompt from '../Prompt.tsx';
 
 const renderPrompt = (sortOrder: unknown) =>
@@ -21,7 +28,7 @@ const renderPrompt = (sortOrder: unknown) =>
 describe('Protocol Summary prompt sort order', () => {
   it('prints each sort rule of the prompt', () => {
     renderPrompt([
-      { property: '*', direction: 'desc' },
+      { property: 'age', direction: 'desc' },
       { property: 'name', direction: 'asc' },
     ]);
 
@@ -69,6 +76,10 @@ const CLOSE = testVariableId('close');
 const KIN = testVariableId('kin');
 const PLACE = testTypeId('place');
 const VISITED = testVariableId('visited');
+/** Dynamic attributes of a person. */
+const ALIAS = testId('alias');
+const CIRCLE = testId('circle');
+const IS_CLOSE = testId('is close');
 
 const protocol: CurrentProtocol = {
   schemaVersion: 9,
@@ -100,6 +111,38 @@ const protocol: CurrentProtocol = {
             ],
           },
         },
+        dynamicAttributes: {
+          [ALIAS]: {
+            name: 'alias',
+            type: 'text',
+            value: { value: attributeName('node', KIN) },
+          },
+          [CIRCLE]: {
+            name: 'circle',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId(CIRCLE, 'inner'),
+                value: 'inner',
+                label: { en: 'Inner' },
+              },
+              {
+                id: testOptionId(CIRCLE, 'outer'),
+                value: 'outer',
+                label: { en: 'Outer' },
+              },
+            ],
+            value: {
+              cases: [
+                {
+                  conditionId: IS_CLOSE,
+                  when: 'met',
+                  value: { option: testOptionId(CIRCLE, 'inner') },
+                },
+              ],
+            },
+          },
+        },
       },
       [PLACE]: {
         name: 'Place',
@@ -112,6 +155,18 @@ const protocol: CurrentProtocol = {
   },
   assetManifest: {},
   stages: [],
+};
+
+/** The functions that the stage's sort rules use. */
+const EXISTING_ORDER = testId('existing order');
+const NAME_LETTERS = testId('name letters');
+const FUNCTIONS = {
+  [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+  [NAME_LETTERS]: {
+    function: 'firstLetters',
+    from: { value: dynamicAttributeName('node', ALIAS) },
+    count: { number: 2 },
+  },
 };
 
 const index = [
@@ -213,7 +268,20 @@ const renderInSummary = (prompt: Record<string, unknown>) =>
     <SummaryContext.Provider
       value={{ protocol, protocolName: protocol.name, index }}
     >
-      <Prompt text={{ en: 'Place everyone' }} {...prompt} />
+      <SummaryDynamicValuesContext
+        value={{
+          context: stageDynamicValueContext({
+            codebook: protocol.codebook,
+            stage: {
+              type: 'Sociogram',
+              subject: { entity: 'node', types: [PERSON, PLACE] },
+              functions: FUNCTIONS,
+            },
+          }),
+        }}
+      >
+        <Prompt text={{ en: 'Place everyone' }} {...prompt} />
+      </SummaryDynamicValuesContext>
     </SummaryContext.Provider>,
   );
 
@@ -240,12 +308,13 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
         { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
         { id: 's2', property: '@type', order: [PLACE, PERSON] },
         { id: 's3', type: PLACE, property: VISITED, direction: 'desc' },
-        { id: 's4', property: '*', direction: 'desc' },
+        { id: 's4', function: EXISTING_ORDER, direction: 'desc' },
+        { id: 's5', function: NAME_LETTERS, direction: 'asc' },
       ],
     });
 
     const rules = sortRules('Sort by property');
-    expect(rules).toHaveLength(4);
+    expect(rules).toHaveLength(5);
     // Each attribute pill also tells assistive technology its type.
     expect(rules[0]).toHaveTextContent(
       'Personclose (attribute type: Boolean) (ascending)',
@@ -255,7 +324,13 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
     expect(rules[2]).toHaveTextContent(
       'Placevisited (attribute type: Boolean) (descending)',
     );
-    expect(rules[3]).toHaveTextContent('Order of nomination (descending)');
+    expect(rules[3]).toHaveTextContent(
+      'Existing order (function) (descending)',
+    );
+    // With its parameters, as the stage's text names it.
+    expect(rules[4]).toHaveTextContent(
+      'First letters (alias, 2) (function) (ascending)',
+    );
     expect(screen.queryByText('Order of node types')).not.toBeInTheDocument();
   });
 
@@ -278,6 +353,41 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
     // A value that is not one of the attribute's options prints as it is
     // stored.
     expect(orderedItems(rule)).toEqual(['Friend', 'neighbour', 'Family']);
+  });
+});
+
+describe('Protocol Summary sort rules by a function', () => {
+  it('prints no list for a rule without a direction', () => {
+    renderInSummary({
+      stageType: 'Sociogram',
+      sortOrder: [{ id: 's1', function: EXISTING_ORDER }],
+    });
+    expect(screen.queryByText(/Existing order/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Protocol Summary sort rules by a dynamic attribute', () => {
+  it('prints it as a link to its description, with the labels of the options of one of type Categorical', () => {
+    renderInSummary({
+      stageType: 'OrdinalBin',
+      binSortOrder: [
+        { id: 's1', property: ALIAS, direction: 'asc' },
+        { id: 's2', property: CIRCLE, order: ['outer', 'inner'] },
+      ],
+    });
+
+    const [byAlias, byCircle] = sortRules('Bin sort order');
+    expect(byAlias).toHaveTextContent(
+      'alias (dynamic attribute, type: Text) (ascending)',
+    );
+    expect(within(byAlias!).getByRole('link')).toHaveAttribute(
+      'href',
+      `#dynamic-attribute-${ALIAS}`,
+    );
+    expect(byCircle).toHaveTextContent(
+      /^circle \(dynamic attribute, type: Categorical\) \(in this order\)/,
+    );
+    expect(orderedItems(byCircle)).toEqual(['Outer', 'Inner']);
   });
 });
 

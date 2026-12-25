@@ -20,6 +20,7 @@ import {
   functionsOf,
   functionPieces,
   functionUseText,
+  SORT_ONLY_FUNCTIONS,
   initialsOf,
 } from '../functionCatalog.ts';
 import { draftOfUse } from '../functionDraft.ts';
@@ -66,6 +67,7 @@ describe('a use of a function', () => {
     const names = {
       valueName: () => 'Nickname',
       nodeTypeName: () => 'Person',
+      edgeTypeName: () => 'Friend',
     };
     expect(
       functionUseText(
@@ -114,6 +116,25 @@ describe('a use of a function', () => {
         names,
       ),
     ).toBe('Number of nodes (Person)');
+    expect(
+      functionUseText(
+        enIntl,
+        draftOfUse({
+          function: 'numberOfEdges',
+          about: 'node',
+          edgeType: 'friend',
+        }),
+        names,
+      ),
+    ).toBe('Number of edges (Friend)');
+    // Without a type, the edges of every type are counted.
+    expect(
+      functionUseText(
+        enIntl,
+        draftOfUse({ function: 'numberOfEdges', about: 'node' }),
+        names,
+      ),
+    ).toBe('Number of edges (any type)');
     expect(functionUseText(enIntl, draftOfUse(nodeNumber), names)).toBe(
       'Node number',
     );
@@ -133,6 +154,7 @@ describe('a use of a function', () => {
         {
           valueName: (name) => (name === 'node_name' ? 'Nombre' : count),
           nodeTypeName: () => 'Persona',
+          edgeTypeName: () => 'Friend',
         },
       );
 
@@ -153,7 +175,11 @@ describe('a use of a function', () => {
   });
 
   it('is named with every value of a list, and with a decimal and a date', () => {
-    const names = { valueName: () => 'Age', nodeTypeName: () => 'Person' };
+    const names = {
+      valueName: () => 'Age',
+      nodeTypeName: () => 'Person',
+      edgeTypeName: () => 'Friend',
+    };
     const text = (kind: FunctionUse['function'], parameters: object) =>
       functionUseText(
         enIntl,
@@ -176,9 +202,13 @@ describe('a use of a function', () => {
 
 describe('the functions', () => {
   it('are each in one group of the menu, by what they are read on', () => {
-    expect([...ENTITY_FUNCTIONS, ...CONTEXT_FREE_FUNCTIONS].toSorted()).toEqual(
-      [...FUNCTION_KINDS].toSorted(),
+    const inMenu = FUNCTION_KINDS.filter(
+      (kind) => !SORT_ONLY_FUNCTIONS.includes(kind),
     );
+    expect([...ENTITY_FUNCTIONS, ...CONTEXT_FREE_FUNCTIONS].toSorted()).toEqual(
+      inMenu.toSorted(),
+    );
+    expect(SORT_ONLY_FUNCTIONS).toEqual(['existingOrder']);
     expect(
       FUNCTION_KINDS.filter(
         (kind) => functionReading(kind) === 'none',
@@ -201,6 +231,7 @@ describe('the parameters of a function in a sentence of another direction', () =
   const names = {
     valueName: (name: string) => name,
     nodeTypeName: () => 'Person',
+    edgeTypeName: () => 'Friend',
   };
   const search = (text: string) =>
     draftOfUse({ function: 'findAttribute', about: 'node', search: { text } });

@@ -26,6 +26,8 @@ const PERSON = testTypeId('person');
 /** What the function is about. */
 const SUBJECT: DynamicValueRole = 'node';
 const PLACE = testTypeId('place');
+const FRIEND = testTypeId('friend');
+const ADVISES = testTypeId('advises');
 const NODE_VARIABLES = {
   [testVariableId('first-name')]: { name: 'First name', type: 'text' },
   [testVariableId('name')]: { name: 'Name', type: 'text' },
@@ -35,6 +37,14 @@ const CODEBOOK: Codebook = {
   node: {
     [PERSON]: nodeTypeFixture({ name: 'Person', variables: NODE_VARIABLES }),
     [PLACE]: nodeTypeFixture({ name: 'Place', variables: {} }),
+  },
+  edge: {
+    [FRIEND]: { name: 'Friend', color: 'edge-color-seq-1' },
+    [ADVISES]: {
+      name: 'Asks for advice',
+      color: 'edge-color-seq-3',
+      directed: true,
+    },
   },
 };
 
@@ -194,7 +204,40 @@ export const ChooseANodeType: Story = {
     await userEvent.click(place);
     await waitFor(() =>
       expect(canvas.getByTestId('events')).toHaveTextContent(
-        `{"kind":"nodeType","type":"${PLACE}"}`,
+        `{"kind":"entityType","type":"${PLACE}"}`,
+      ),
+    );
+  },
+};
+
+/**
+ * The edge type that Number of edges counts. “any type” is first, and is marked
+ * as chosen while no type is; then the edge types, each drawn in its colour,
+ * with an arrow where it is directed.
+ */
+export const ChooseAnEdgeType: Story = {
+  args: { kind: 'numberOfEdges', parameterKey: 'edgeType' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open the menu' }),
+    );
+    const menu = within(
+      await body.findByRole('listbox', { name: 'Choose a value' }),
+    );
+    await expect(
+      menu.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['any type', 'Asks for advice', 'Friend']);
+    await expect(
+      menu.getByRole('option', { name: 'any type' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    const friend = menu.getByRole('option', { name: 'Friend' });
+    await expect(friend.querySelector('[data-edge-type]')).not.toBeNull();
+    await userEvent.click(friend);
+    await waitFor(() =>
+      expect(canvas.getByTestId('events')).toHaveTextContent(
+        `{"kind":"entityType","type":"${FRIEND}"}`,
       ),
     );
   },

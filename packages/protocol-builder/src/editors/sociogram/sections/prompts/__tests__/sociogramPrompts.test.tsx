@@ -8,6 +8,10 @@ import {
 } from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
+import {
+  functionRowValue,
+  parseFunctionRow,
+} from '../../../../../fields/dynamicText/entityGroups.ts';
 import { validatedElsewhereMessage } from '../../../../../form/arrayFields/crossClassPick.ts';
 import {
   attributeField,
@@ -45,9 +49,9 @@ const personVariable = (name: string) =>
   fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
 const HIGHLIGHTED = personVariable('highlighted');
 
-/** Each sort rule's attribute picker, named by its label and its choice. */
+/** Each sort rule's “Sort by” picker, named by its label and its choice. */
 const sortAttributePickers = (prompt: ReturnType<typeof within>) =>
-  prompt.getAllByRole('combobox', { name: /^Attribute/u });
+  prompt.getAllByRole('combobox', { name: /^Sort by/u });
 
 /** Chooses the task that a prompt sets. */
 const chooseTask = async (
@@ -1077,7 +1081,7 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
     await prompt.findByRole('button', { name: 'Add new sort rule' });
     expect(
       prompt.queryByText(
-        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+        /A rule about an attribute or a dynamic attribute puts nodes of its node type before nodes of every other type/,
       ),
     ).not.toBeInTheDocument();
   });
@@ -1097,7 +1101,7 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
         name: 'Add new sort rule',
       }),
     );
-    await chooseAttribute(harness.user, attributeField('Attribute'), 'age');
+    await chooseAttribute(harness.user, attributeField('Sort by'), 'age');
     await harness.user.selectOptions(
       prompt.getByRole('combobox', { name: 'Direction' }),
       'desc',
@@ -1179,10 +1183,14 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
 
     const prompt = await openPrompt(harness);
 
-    // The order of nomination and nothing else: no codebook to draw from, and
-    // no orphan option manufactured out of the rule's own id.
-    const field = attributeField('Attribute');
-    expect(await offeredAttributes(harness.user, field)).toEqual(['*']);
+    // Functions and nothing else: no node type to draw attributes from, and no
+    // orphan option manufactured out of the rule's own id.
+    const field = attributeField('Sort by');
+    const offered = await offeredAttributes(harness.user, field);
+    expect(offered[0]).toBe(functionRowValue('existingOrder', 'node'));
+    expect(
+      offered.filter((value) => parseFunctionRow(value) === undefined),
+    ).toEqual([]);
     expect(await unavailableAttributes(harness.user, field)).toEqual([]);
 
     // And the save is not refused for it. This is what a list of `[]` would
@@ -1379,9 +1387,9 @@ describe('a sociogram that shows several node types', () => {
     ).toBeChecked();
     expect(sortAttributePickers(prompt)).toHaveLength(3);
     const [byName, byFamilyName, byType] = sortAttributePickers(prompt);
-    expect(byName).toHaveAccessibleName('Attribute name');
-    expect(byFamilyName).toHaveAccessibleName('Attribute fm_name');
-    expect(byType).toHaveAccessibleName('Attribute Node type');
+    expect(byName).toHaveAccessibleName('Sort by name');
+    expect(byFamilyName).toHaveAccessibleName('Sort by fm_name');
+    expect(byType).toHaveAccessibleName('Sort by Node type');
     await saveDialog(harness, prompt);
 
     const saved = await harness.submit();
@@ -1398,11 +1406,17 @@ describe('a sociogram that shows several node types', () => {
     }
     const popup = await openAttributePicker(harness.user, field);
     expect(
-      within(popup).getByRole('group', { name: 'person' }),
-    ).toBeInTheDocument();
-    expect(
-      within(popup).getByRole('group', { name: 'family member' }),
-    ).toBeInTheDocument();
+      within(popup)
+        .getAllByRole('group')
+        .map((group) => group.getAttribute('aria-labelledby'))
+        .flatMap((id) => (id === null ? [] : [id]))
+        .map((id) => document.getElementById(id)?.textContent),
+    ).toEqual([
+      'Functions',
+      'Attributes',
+      'person, Attributes',
+      'family member, Attributes',
+    ]);
     await closeAttributePicker(harness.user);
     // The other two rules already sort by these. Each is listed where it
     // belongs, so the order is the list's, not this test's.
@@ -1448,7 +1462,7 @@ describe('a sociogram that shows several node types', () => {
     );
     await chooseAttribute(
       harness.user,
-      await waitFor(() => attributeField('Attribute')),
+      await waitFor(() => attributeField('Sort by')),
       'genderIdentity',
     );
     expect(
@@ -1519,7 +1533,7 @@ describe('a sociogram that shows several node types', () => {
     );
     expect(
       await prompt.findByText(
-        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+        /A rule about an attribute or a dynamic attribute puts nodes of its node type before nodes of every other type/,
       ),
     ).toBeInTheDocument();
   });
@@ -1536,7 +1550,7 @@ describe('a sociogram that shows several node types', () => {
     );
     await chooseAttribute(
       harness.user,
-      await waitFor(() => attributeField('Attribute')),
+      await waitFor(() => attributeField('Sort by')),
       'fm_name',
     );
     await harness.user.selectOptions(

@@ -535,10 +535,14 @@ describe('a rule that compares the result of a function', () => {
   } as const satisfies ConditionScope;
 
   let owned: Functions = {};
+  const STORED = testId('function/stored');
 
   /** The control inside an owner whose uses of functions it can add to. */
-  function OwnedHarness() {
-    const [functions, setFunctions] = useState<Functions>({});
+  function OwnedHarness({
+    stored = {},
+    condition,
+  }: Readonly<{ stored?: Functions; condition?: ConditionDraft }>) {
+    const [functions, setFunctions] = useState<Functions>(stored);
     owned = functions;
     const context: DynamicValueSiteContext = {
       roles: new Set<DynamicValueRole>(['node']),
@@ -557,11 +561,19 @@ describe('a rule that compares the result of a function', () => {
       functions,
       add: (uses) => setFunctions((current) => ({ ...current, ...uses })),
     };
-    return <Harness scope={{ ...NODE_SCOPE, functionRules }} />;
+    return (
+      <Harness
+        scope={{ ...NODE_SCOPE, functionRules }}
+        {...(condition !== undefined && { condition })}
+      />
+    );
   }
 
-  /** Opens the rule editor and chooses the function Node number. */
-  const chooseNodeNumber = async (user: ReturnType<typeof userEvent.setup>) => {
+  /** Opens the rule editor and chooses the function that `name` matches. */
+  const openWithFunction = async (
+    user: ReturnType<typeof userEvent.setup>,
+    name: RegExp,
+  ) => {
     latest = { rules: [] };
     render(
       <RuleEditorHost sections={ruleSections()}>
@@ -570,10 +582,12 @@ describe('a rule that compares the result of a function', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
     const dialog = await findRuleEditor();
-    await chooseFunction(user, dialog, /Node number/);
+    await chooseFunction(user, dialog, name);
     await within(dialog).findByRole('button', { name: 'Change function' });
     return dialog;
   };
+  const chooseNodeNumber = (user: ReturnType<typeof userEvent.setup>) =>
+    openWithFunction(user, /Node number/);
 
   it('is built by choosing the function, then the comparison and the value', async () => {
     const user = userEvent.setup();
@@ -600,6 +614,151 @@ describe('a rule that compares the result of a function', () => {
     ]);
     // The condition is about the node only through its other rules.
     expect(latest).not.toHaveProperty('about');
+  });
+
+  it('compares the nodes of a type only by a function that can', async () => {
+    const user = userEvent.setup();
+    const dialog = await chooseNodeNumber(user);
+    expect(await offeredOperators()).not.toContain('MOST');
+    expect(within(dialog).queryByText(/nodes that tie/i)).toBeNull();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Change function' }),
+    );
+    await user.click(
+      await within(dialog).findByRole('option', { name: /^Number of edges/ }),
+    );
+    await waitFor(async () =>
+      expect(await offeredOperators()).toEqual(
+        expect.arrayContaining(['GREATER_THAN', 'MOST', 'FEWEST']),
+      ),
+    );
+    expect(within(dialog).getByText(/Nodes that tie/)).toBeVisible();
+    expect(
+      within(dialog).getByRole('option', {
+        name: 'is the highest among nodes of its type',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('stores Number of edges with no edge type, compared with no number', async () => {
+    const user = userEvent.setup();
+    const dialog = await openWithFunction(user, /^Number of edges/);
+    const operator = await screen.findByRole('combobox', { name: /Operator/ });
+    // A number typed for another comparison is asked for no more, and is not
+    // stored.
+    await user.selectOptions(operator, 'GREATER_THAN');
+    await user.type(await within(dialog).findByRole('spinbutton'), '2');
+    await user.selectOptions(operator, 'MOST');
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('spinbutton')).toBeNull(),
+    );
+    await saveRule(user);
+    const [id = ''] = Object.keys(owned);
+    expect(owned).toStrictEqual({
+      [id]: { function: 'numberOfEdges', about: 'node' },
+    });
+    expect(latest.rules.map((rule) => rule.options)).toStrictEqual([
+      { function: id, operator: 'MOST' },
+    ]);
+    expect(
+      await screen.findByRole('button', {
+        name: 'Number of edges (any type) is the highest among nodes of its type',
+      }),
+    ).toBeVisible();
+  });
+
+  /** Opens the one rule of a condition, which compares `use` as stored. */
+  const openStored = async (
+    user: ReturnType<typeof userEvent.setup>,
+    use: Functions[string],
+    comparison: Readonly<{ operator: string; value?: unknown }>,
+  ) => {
+    const stored: ConditionDraft = {
+      rules: [
+        {
+          id: testId('rule/stored'),
+          type: 'function',
+          options: { function: STORED, ...comparison },
+        },
+      ],
+    };
+    latest = stored;
+    render(
+      <RuleEditorHost sections={ruleSections()}>
+        <OwnedHarness stored={{ [STORED]: use }} condition={stored} />
+      </RuleEditorHost>,
+    );
+    const row = screen.getByRole('button', { name: / nodes of its type$/ });
+    const sentence = row.textContent;
+    await user.click(row);
+    const dialog = await findRuleEditor();
+    const operator = await within(dialog).findByRole('combobox', {
+      name: /Operator/,
+    });
+    return { dialog, operator, sentence };
+  };
+
+  it('drops a number that is stored beside a comparison that has none', async () => {
+    const user = userEvent.setup();
+    const { dialog, sentence } = await openStored(
+      user,
+      {
+        function: 'numberOfEdges',
+        about: 'node',
+        edgeType: testTypeId('friend'),
+      },
+      { operator: 'FEWEST', value: 4 },
+    );
+    expect(sentence).toBe(
+      'Number of edges (Friend) is the lowest among nodes of its type',
+    );
+    expect(within(dialog).queryByRole('spinbutton')).toBeNull();
+    await saveRule(user);
+    expect(latest.rules.map((rule) => rule.options)).toStrictEqual([
+      { function: STORED, operator: 'FEWEST' },
+    ]);
+  });
+
+  it('refuses a stored comparison that the function does not have, at its control', async () => {
+    const user = userEvent.setup();
+    const { operator } = await openStored(
+      user,
+      { function: 'nodeNumber', about: 'node' },
+      { operator: 'MOST' },
+    );
+    await pressFinishAndClose(user);
+    await waitFor(() =>
+      expect(operator).toHaveAccessibleDescription(
+        /This operator is not valid for/,
+      ),
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('refuses a function that counts an edge type that has left the codebook, until another is chosen', async () => {
+    const user = userEvent.setup();
+    const gone = testTypeId('gone');
+    const { dialog } = await openStored(
+      user,
+      { function: 'numberOfEdges', about: 'node', edgeType: gone },
+      { operator: 'MOST' },
+    );
+    const refusal = `This rule is pointed at "${gone}", which is no longer in the codebook. Choose another type.`;
+    expect(within(dialog).queryByText(refusal)).toBeNull();
+    await pressFinishAndClose(user);
+    expect(await within(dialog).findByText(refusal)).toBeVisible();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: new RegExp(gone) }),
+    );
+    await user.click(await screen.findByRole('option', { name: /^Friend/ }));
+    await saveRule(user);
+    expect(owned[STORED]).toStrictEqual({
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: testTypeId('friend'),
+    });
   });
 
   it('adds the chosen function to the owner only when the rule is saved, and nothing when it is cancelled', async () => {
@@ -716,5 +875,29 @@ describe('the rules of a condition asked of a census pair', () => {
     expect(
       await within(dialog).findByRole('radio', { name: NODE_RULE }),
     ).toBeInTheDocument();
+  });
+
+  it('asks only whether a node has an edge, or about an attribute of one, in a rule about edges', async () => {
+    const user = userEvent.setup();
+    const dialog = await openRuleTypes({ entity: 'node', type: PERSON });
+    await user.click(
+      await within(dialog).findByRole('radio', {
+        name: 'Edges - whether the node has an edge, or an attribute of one.',
+      }),
+    );
+    // The number of edges is a function, so neither it nor an edge of any type
+    // is offered here. The only edge type is chosen already.
+    const types = await within(dialog).findByRole<HTMLSelectElement>(
+      'combobox',
+      { name: /^Edge type/ },
+    );
+    expect([...types.options].map((option) => option.text)).toEqual(['Knows']);
+    const kinds = within(
+      await within(dialog).findByRole('listbox', { name: /^Rule type/ }),
+    ).getAllByRole('option');
+    expect(kinds).toHaveLength(2);
+    expect(kinds.map((kind) => kind.textContent).join(' ')).not.toContain(
+      'Number of edges',
+    );
   });
 });

@@ -42,10 +42,7 @@ import {
 } from '../../testing/attributePicker.ts';
 import type { DataFileRowAttributes } from '../dataFileRuleAttributes.ts';
 import type { RuleDraft } from '../rule.ts';
-import {
-  DataFileRowAttributesProvider,
-  EdgeCountRulesProvider,
-} from '../ruleCodebookSource.ts';
+import { DataFileRowAttributesProvider } from '../ruleCodebookSource.ts';
 import {
   describeRule,
   type FunctionRuleReading,
@@ -727,38 +724,6 @@ describe('the operand a rule compares against', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('spinbutton', { name: /Selected option count/ }),
-      ).toHaveAccessibleDescription(/greater than or equal to 0\./),
-    );
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it('refuses a negative number of edges', async () => {
-    const user = userEvent.setup();
-    const onSave = vi.fn<(rule: RuleDraft) => void>();
-    render(
-      <EdgeCountRulesProvider value>
-        <SpiedEditor
-          seed={{
-            type: 'edge',
-            options: { type: FRIEND, count: 'GREATER_THAN', value: 2 },
-          }}
-          onSave={onSave}
-          onCancel={() => undefined}
-        />
-      </EdgeCountRulesProvider>,
-    );
-
-    // The control's own `min` refuses nothing with native validation off, and
-    // the protocol schema has no negative count of edges.
-    const edges = await screen.findByRole('spinbutton', {
-      name: /Number of edges/,
-    });
-    fireEvent.change(edges, { target: { value: '-1' } });
-    await pressFinishAndClose(user);
-
-    await waitFor(() =>
-      expect(
-        screen.getByRole('spinbutton', { name: /Number of edges/ }),
       ).toHaveAccessibleDescription(/greater than or equal to 0\./),
     );
     expect(onSave).not.toHaveBeenCalled();
@@ -1623,7 +1588,7 @@ describe('a rule the codebook has moved out from under', () => {
     /** The uses of functions that the rules are read with: none. */
     const FILTER_FUNCTIONS: FunctionRuleReading = {
       label: (id) => (id === 'notAllowed' ? 'Number of nodes' : undefined),
-      resultType: (id) => (id === 'notAllowed' ? 'number' : undefined),
+      kind: (id) => (id === 'notAllowed' ? 'numberOfNodes' : undefined),
       refusedBy: (id) => (id === 'notAllowed' ? 'entity' : undefined),
     };
 
@@ -1648,6 +1613,31 @@ describe('a rule the codebook has moved out from under', () => {
       expect(DIALOG_FIELDS.has(field)).toBe(true);
       expect(message).toEqual(expect.stringMatching(/\S/));
     });
+
+    it.each(['nodeType', 'edgeType', 'attribute'] as const)(
+      'refuses a function that names a deleted %s at the function, naming what was deleted',
+      (kind) => {
+        const refusal = ruleDraftRefusal(
+          {
+            id: testId('rule-1'),
+            type: 'function',
+            options: { function: 'counts', operator: 'EXISTS' },
+          },
+          testCodebook,
+          FILTER_TARGETS,
+          {
+            functions: {
+              label: () => 'Number of edges',
+              kind: () => 'numberOfEdges',
+              missing: () => ({ kind, id: GHOST }),
+            },
+          },
+        );
+        expect(refusal?.fieldErrors).toEqual({
+          'options.function': expect.stringContaining(GHOST),
+        });
+      },
+    );
   });
 });
 

@@ -6,6 +6,11 @@ import {
   FilterOperandKinds,
   type FilterOperator,
   filterValueSchema,
+  FUNCTION_DEFINITIONS,
+  type FunctionKind,
+  functionRuleOperators,
+  type FunctionRuleOperator,
+  FunctionRuleOperators,
   LAYOUT_RULE_OPERATORS,
   OperatorsByVariableType,
   TypeLevelOperators,
@@ -127,6 +132,30 @@ const OPERATOR_LABELS = defineMessages({
 }) satisfies Record<FilterOperator, MessageDescriptor>;
 
 /**
+ * The operators that only a rule about a function has, which compare its result
+ * for a node with its results for the other nodes of the same type
+ * (`FunctionRuleOperators`). They have a table of their own because no rule
+ * about an attribute or an entity can use them.
+ */
+const COMPARISON_LABELS = defineMessages({
+  MOST: {
+    id: 'protocolBuilder.operators.most',
+    defaultMessage: 'is the highest among nodes of its type',
+    description:
+      'Researcher-facing name for the rule operator that matches when the result of a function, such as Number of edges, is higher for the node than for the other nodes of the same node type. Nodes that tie for the highest all match. Read as a whole phrase after the function, as in “Number of edges (Friend) is the highest among nodes of its type”. Compares no value.',
+  },
+  FEWEST: {
+    id: 'protocolBuilder.operators.fewest',
+    defaultMessage: 'is the lowest among nodes of its type',
+    description:
+      'Researcher-facing name for the rule operator that matches when the result of a function, such as Number of edges, is lower for the node than for the other nodes of the same node type. Nodes that tie for the lowest all match. Read as a whole phrase after the function, as in “Number of edges (Friend) is the lowest among nodes of its type”. Compares no value.',
+  },
+}) satisfies Record<
+  Exclude<FunctionRuleOperator, FilterOperator>,
+  MessageDescriptor
+>;
+
+/**
  * The formatter used when a caller has none of its own.
  *
  * Every display surface threads the reader's own `intl` in. This is the
@@ -137,7 +166,7 @@ const OPERATOR_LABELS = defineMessages({
 const englishIntl = createAppIntl({ locale: 'en' });
 
 export type RuleOperatorOption = Readonly<{
-  value: FilterOperator;
+  value: FunctionRuleOperator;
   label: string;
   /** Shown so a stored operator is visible, but not offered as a choice. */
   disabled?: boolean;
@@ -146,15 +175,15 @@ export type RuleOperatorOption = Readonly<{
 /**
  * Every operator, in the schema's own order.
  *
- * Enumerated from `AllOperators` rather than from the label table's key order,
+ * Enumerated from `FunctionRuleOperators` rather than from the label table's key order,
  * so the list is exactly as long as the schema's and cannot be shortened by an
  * editing slip here.
  */
 export const operatorsAsOptions = (
   intl: IntlShape = englishIntl,
 ): readonly RuleOperatorOption[] =>
-  AllOperators.options.map((value) =>
-    Object.freeze({ value, label: intl.formatMessage(OPERATOR_LABELS[value]) }),
+  FunctionRuleOperators.options.map((value) =>
+    Object.freeze({ value, label: operatorLabel(value, intl) }),
   );
 
 /**
@@ -165,20 +194,38 @@ export const operatorsAsOptions = (
  * as the token the protocol files it under.
  */
 export const operatorLabel = (
-  operator: FilterOperator,
+  operator: FunctionRuleOperator,
   intl: IntlShape = englishIntl,
-): string => intl.formatMessage(OPERATOR_LABELS[operator]);
+): string =>
+  intl.formatMessage(
+    isFilterOperator(operator)
+      ? OPERATOR_LABELS[operator]
+      : COMPARISON_LABELS[operator],
+  );
 
 const OPERATOR_NAMES: ReadonlySet<string> = new Set(AllOperators.options);
 
 export const isFilterOperator = (value: unknown): value is FilterOperator =>
   typeof value === 'string' && OPERATOR_NAMES.has(value);
 
+const FUNCTION_OPERATOR_NAMES: ReadonlySet<string> = new Set(
+  FunctionRuleOperators.options,
+);
+
+/**
+ * Whether `value` is an operator of a rule about a function: that of any rule,
+ * or one that compares a node with the other nodes of its type.
+ */
+export const isFunctionRuleOperator = (
+  value: unknown,
+): value is FunctionRuleOperator =>
+  typeof value === 'string' && FUNCTION_OPERATOR_NAMES.has(value);
+
 /**
  * The operators that ask only whether something is there.
  *
  * The schema's own type-level set: exactly the operators a rule with no
- * attribute may use, and the only ones that compare no operand at all.
+ * attribute may use.
  */
 const PRESENCE_OPERATORS: ReadonlySet<FilterOperator> = new Set(
   TypeLevelOperators.options,
@@ -248,8 +295,8 @@ export const operatorsWithOptionCount: ReadonlySet<FilterOperator> =
  * well as what counts as a valid one: the set is the operand, whatever shape a
  * single ANSWER has.
  */
-const MEMBERSHIP_OPERATORS: ReadonlySet<FilterOperator> =
-  new Set<FilterOperator>(['INCLUDES', 'EXCLUDES']);
+const MEMBERSHIP_OPERATORS: ReadonlySet<FunctionRuleOperator> =
+  new Set<FunctionRuleOperator>(['INCLUDES', 'EXCLUDES']);
 
 /**
  * The SHAPE an attribute of each type is answered with, which is the shape an
@@ -376,7 +423,10 @@ export type OperandValue =
  * type came to be given a text box for an operand the schema refuses.
  */
 export type OperandRequirement =
-  /** A presence operator: there is no operand to enter. */
+  /**
+   * There is no operand to enter: a presence operator, or one that compares a
+   * node with the other nodes of its type.
+   */
   | Readonly<{ kind: 'none' }>
   | Readonly<{
       kind: 'value';
@@ -391,7 +441,7 @@ export type OperandRequirement =
       holds: (value: unknown) => boolean;
     }>;
 
-const PRESENCE_REQUIREMENT: OperandRequirement = Object.freeze({
+const NO_OPERAND: OperandRequirement = Object.freeze({
   kind: 'none' as const,
 });
 
@@ -506,7 +556,7 @@ const OPERAND_CONTROLS: Readonly<
 const valueRequirement = (
   control: OperandControl,
   operandKind: FilterOperandKind,
-  operator: FilterOperator,
+  operator: FunctionRuleOperator,
 ): OperandRequirement =>
   Object.freeze({
     kind: 'value' as const,
@@ -538,9 +588,9 @@ export const operandRequirement = (
   variableType: RuleAttributeType | undefined,
   operator: unknown,
 ): OperandRequirement | undefined => {
-  if (!isFilterOperator(operator)) return undefined;
+  if (!isFunctionRuleOperator(operator)) return undefined;
   const operandKind = FilterOperandKinds[operator];
-  if (operandKind === 'none') return PRESENCE_REQUIREMENT;
+  if (operandKind === 'none') return NO_OPERAND;
   if (operandKind === 'integer') {
     return valueRequirement('wholeNumber', operandKind, operator);
   }
@@ -584,7 +634,7 @@ export const operandRequirement = (
  */
 const operandShape = (
   shape: AnswerShape,
-  operator: FilterOperator,
+  operator: FunctionRuleOperator,
 ): AnswerShape =>
   MEMBERSHIP_OPERATORS.has(operator) && shape === 'option'
     ? 'optionList'
@@ -825,19 +875,42 @@ const offeredOperators = (
 };
 
 /**
- * What a rule's operator list is chosen for: an attribute of a given type, or
- * — before any attribute has been chosen — the entity itself.
+ * What a rule's operator list is chosen for: an attribute of a given type, the
+ * result of a function, or — before any attribute has been chosen — the entity
+ * itself.
  *
  * `encrypted` is an encrypted attribute. Rules are checked without the
  * participant's passphrase, so whether the attribute was answered is all that
  * they can read, and the presence operators are the whole list.
  */
-export type RuleOperatorSubject = RuleAttributeType | 'exists' | 'encrypted';
+export type RuleOperatorSubject =
+  | RuleAttributeType
+  | 'exists'
+  | 'encrypted'
+  | Readonly<{ function: FunctionKind }>;
+
+/**
+ * The operators offered for the result of the function `kind`: those that the
+ * schema accepts (`functionRuleOperators`), less those that the protocol has no
+ * operand for, as for an attribute.
+ */
+const offeredFunctionOperators = (
+  kind: FunctionKind,
+): ReadonlySet<FunctionRuleOperator> =>
+  new Set(
+    functionRuleOperators(kind).filter(
+      (operator) =>
+        operandRequirement(FUNCTION_DEFINITIONS[kind].result, operator) !==
+        undefined,
+    ),
+  );
+
+type NamedSubject = Extract<RuleOperatorSubject, string>;
 
 const OFFERED_OPERATORS: ReadonlyMap<
-  RuleOperatorSubject,
+  NamedSubject,
   ReadonlySet<FilterOperator>
-> = new Map<RuleOperatorSubject, ReadonlySet<FilterOperator>>([
+> = new Map<NamedSubject, ReadonlySet<FilterOperator>>([
   ...VariableTypesKeys.map((type) => [type, offeredOperators(type)] as const),
   ['layout', offeredOperators('layout')],
   ['exists', PRESENCE_OPERATORS],
@@ -846,10 +919,20 @@ const OFFERED_OPERATORS: ReadonlyMap<
 
 const NO_OPERATORS: ReadonlySet<FilterOperator> = new Set<FilterOperator>();
 
-export const operatorsForSubject = (
+/** The operators that the editor offers for `subject`. */
+export function operatorsForSubject(
+  subject: NamedSubject,
+): ReadonlySet<FilterOperator>;
+export function operatorsForSubject(
   subject: RuleOperatorSubject,
-): ReadonlySet<FilterOperator> =>
-  OFFERED_OPERATORS.get(subject) ?? NO_OPERATORS;
+): ReadonlySet<FunctionRuleOperator>;
+export function operatorsForSubject(
+  subject: RuleOperatorSubject,
+): ReadonlySet<FunctionRuleOperator> {
+  return typeof subject === 'object'
+    ? offeredFunctionOperators(subject.function)
+    : (OFFERED_OPERATORS.get(subject) ?? NO_OPERATORS);
+}
 
 /**
  * Whether the chosen operator needs an operand entered beside it.
@@ -859,7 +942,7 @@ export const operatorsForSubject = (
  * by the operator, and only its shape by the attribute.
  */
 export const operatorNeedsOperand = (operator: unknown): boolean =>
-  isFilterOperator(operator) && FilterOperandKinds[operator] !== 'none';
+  isFunctionRuleOperator(operator) && FilterOperandKinds[operator] !== 'none';
 
 /**
  * The attribute types a rule may be built against.

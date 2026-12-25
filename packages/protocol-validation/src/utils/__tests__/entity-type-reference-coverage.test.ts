@@ -47,12 +47,12 @@ const countTagged = (
 //  prompt's node type element; a One-to-Many prompt's focal node type
 //  element and listed node type element; Narrative preset edges.display element;
 //  FamilyPedigree relationship.type; filter rule options.type
-//  on the type-level and attribute-level rule branches; a condition's
-//  edge-count rule options.type; an edge type's endpoint rule sourceType
-//  and targetType; a typed sort rule's node type and a node type order's
+//  on the type-level and attribute-level rule branches; an edge type's
+//  endpoint rule sourceType and targetType; a typed sort rule's node type and a node type order's
 //  element, on Sociogram prompts; a Narrative highlight attribute's node
 //  type, a separate instance because `highlightAttributeSchema` builds one
-//  per call; the Number of nodes function's nodeType.)
+//  per call; the Number of nodes function's nodeType; the Number of edges
+//  function's edgeType.)
 const EXPECTED_TAGGED_FIELD_COUNT = 23;
 
 describe('entity-type reference coverage', () => {

@@ -300,7 +300,7 @@ export const createSlottedContent = (
   ): HTMLElement => {
     const frame = document.createElement('span');
     frame.setAttribute(SLOT_ATTRIBUTE, slot.key);
-    frame.className = 'inline-flex items-baseline';
+    frame.className = 'inline-flex max-w-full items-baseline';
     describedIds += 1;
     const described = document.createElement('span');
     described.id = `inline-slot-${describedIds}`;

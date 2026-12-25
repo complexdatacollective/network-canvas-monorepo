@@ -193,6 +193,8 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
   const CLOSE_TO_SOMEONE = testObjectId('condition close to someone');
   const TWO_EDGES = testObjectId('condition two edges');
   const MOST_EDGES = testObjectId('condition most edges');
+  const PEOPLE_KNOWN = testObjectId('function people known');
+  const EDGES = testObjectId('function edges');
   const select = (conditionId: string, yes: string, no: string) =>
     `{${conditionName(conditionId)}, select, true {${yes}} other {${no}}}`;
   const condition = (
@@ -209,6 +211,19 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
     ],
   });
 
+  const functionCondition = (
+    id: string,
+    ruleOptions: Record<string, string | number>,
+  ) => ({
+    rules: [
+      {
+        type: 'function' as const,
+        id: testObjectId(`rule of ${id}`),
+        options: ruleOptions,
+      },
+    ],
+  });
+
   const edgeCodebook = {
     node: {
       [PERSON]: {
@@ -219,7 +234,16 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
             select(CLOSE_TO_SOMEONE, 'close', 'not close'),
             select(TWO_EDGES, 'two', 'not two'),
             select(MOST_EDGES, 'most', 'not most'),
+            `{${functionName(EDGES)}}`,
           ].join(', '),
+        },
+        functions: {
+          [PEOPLE_KNOWN]: {
+            function: 'numberOfEdges',
+            about: 'node',
+            edgeType: KNOWS,
+          },
+          [EDGES]: { function: 'numberOfEdges', about: 'node' },
         },
         conditions: {
           [CONNECTED]: condition(CONNECTED, {
@@ -232,12 +256,15 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
             operator: 'EXACTLY',
             value: true,
           }),
-          [TWO_EDGES]: condition(TWO_EDGES, {
-            type: KNOWS,
-            count: 'EXACTLY',
+          [TWO_EDGES]: functionCondition(TWO_EDGES, {
+            function: PEOPLE_KNOWN,
+            operator: 'EXACTLY',
             value: 2,
           }),
-          [MOST_EDGES]: condition(MOST_EDGES, { count: 'MOST' }),
+          [MOST_EDGES]: functionCondition(MOST_EDGES, {
+            function: EDGES,
+            operator: 'MOST',
+          }),
         },
       },
     },
@@ -280,10 +307,10 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
   it('is read with the edges that join the node to others in the interview', async () => {
     expect(await exportedLabels({ codebook: edgeCodebook }, connected)).toEqual(
       {
-        'person-1': 'Connected, close, two, most',
-        'person-2': 'Connected, close, not two, not most',
-        'person-3': 'Connected, not close, not two, not most',
-        'person-4': 'Isolated, not close, not two, not most',
+        'person-1': 'Connected, close, two, most, 2',
+        'person-2': 'Connected, close, not two, not most, 1',
+        'person-3': 'Connected, not close, not two, not most, 1',
+        'person-4': 'Isolated, not close, not two, not most, 0',
       },
     );
   });

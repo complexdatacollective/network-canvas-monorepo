@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import {
@@ -30,6 +31,7 @@ import {
   type Functions,
   functionUseSchemaOf,
   FunctionsSchema,
+  isSortOnly,
   valueReadsFunction,
   valueTypeFits,
 } from '../functions.ts';
@@ -53,6 +55,11 @@ const USES: Readonly<Record<FunctionUse['function'], FunctionUse>> = {
   },
   nodeNumber: { function: 'nodeNumber', about: 'dyadSource' },
   numberOfNodes: { function: 'numberOfNodes', nodeType: testTypeId('person') },
+  numberOfEdges: {
+    function: 'numberOfEdges',
+    about: 'focal',
+    edgeType: testTypeId('knows'),
+  },
   firstLetters: {
     function: 'firstLetters',
     from: { value: NAME },
@@ -77,6 +84,7 @@ const USES: Readonly<Record<FunctionUse['function'], FunctionUse>> = {
   average: { function: 'average', values: [{ number: 1 }, { number: 2 }] },
   yearsSince: { function: 'yearsSince', date: { date: '2024-02-29' } },
   today: { function: 'today' },
+  existingOrder: { function: 'existingOrder', about: 'node' },
 };
 
 describe('a use of a function', () => {
@@ -296,7 +304,13 @@ describe('a use of a function', () => {
         value: { value: NAME },
       } as const;
       for (const parameter of definition.parameters) {
-        if (parameter.literals.includes('nodeType')) continue;
+        // A type is stored as its bare id (tested below).
+        if (
+          parameter.literals.includes('nodeType') ||
+          parameter.literals.includes('edgeType')
+        ) {
+          continue;
+        }
         for (const [accepted, sample] of Object.entries(samples)) {
           const takes =
             accepted === 'value'
@@ -416,17 +430,54 @@ describe('a use of a function', () => {
     });
   });
 
-  it('marks the node type of Number of nodes, so the walkers find it', () => {
-    const { shape } = functionUseSchemaOf('numberOfNodes');
-    const nodeType = Object.entries(shape).find(
-      ([key]) => key === 'nodeType',
-    )?.[1];
-    expect(
-      nodeType === undefined
-        ? undefined
-        : getEntityTypeReferenceDescriptor(nodeType),
-    ).toEqual({ entity: 'node' });
+  it('counts the edges of one type, or of every type where it names none', () => {
+    const { edgeType: _edgeType, ...everyType } = {
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: testTypeId('knows'),
+    };
+    // No key is added for the type that is left out.
+    expect(Object.keys(FunctionUseSchema.parse(everyType))).toEqual([
+      'function',
+      'about',
+    ]);
+    for (const edgeType of [null, 3, { value: NAME }, { text: 'knows' }]) {
+      expect(
+        parseIssues(FunctionUseSchema.safeParse({ ...everyType, edgeType })),
+      ).toEqual([{ path: 'edgeType', code: 'invalid_type' }]);
+    }
   });
+
+  it('counts the edges of a node on screen, never of an edge or of the ego', () => {
+    const about = (role: string | undefined) =>
+      FunctionUseSchema.safeParse({
+        function: 'numberOfEdges',
+        ...(role !== undefined && { about: role }),
+      }).success;
+    expect(about('edgeTo')).toBe(true);
+    for (const role of ['edge', 'ego', undefined]) {
+      expect(about(role)).toBe(false);
+    }
+  });
+
+  it.each([
+    ['numberOfNodes', 'nodeType', 'node'],
+    ['numberOfEdges', 'edgeType', 'edge'],
+  ] as const)(
+    'marks the type that %s counts, so the walkers find it',
+    (kind, key, entity) => {
+      const shape: Readonly<Record<string, unknown>> =
+        functionUseSchemaOf(kind).shape;
+      const parameter = shape[key];
+      const type =
+        parameter instanceof z.ZodOptional ? parameter.unwrap() : parameter;
+      expect(
+        type instanceof z.ZodType
+          ? getEntityTypeReferenceDescriptor(type)
+          : undefined,
+      ).toEqual({ entity });
+    },
+  );
 
   it('lists the values that each use reads by name, with the effect of each parameter', () => {
     const from = {
@@ -482,9 +533,10 @@ describe('a use of a function', () => {
     expect(functionInputs(USES.findAttribute)).toEqual([]);
     expect(functionInputs(USES.nodeNumber)).toEqual([]);
     expect(functionInputs(USES.numberOfNodes)).toEqual([]);
+    expect(functionInputs(USES.numberOfEdges)).toEqual([]);
   });
 
-  it('gives text from a search or an answer, a number from counting or arithmetic, and a date for today', () => {
+  it('gives text from a search or an answer, a number from counting or arithmetic, a date for today, and a position from the existing order', () => {
     const results = Object.fromEntries(
       Object.entries(FUNCTION_DEFINITIONS).map(([kind, { result }]) => [
         kind,
@@ -495,6 +547,7 @@ describe('a use of a function', () => {
       findAttribute: 'text',
       nodeNumber: 'number',
       numberOfNodes: 'number',
+      numberOfEdges: 'number',
       firstLetters: 'text',
       initials: 'text',
       add: 'number',
@@ -504,7 +557,14 @@ describe('a use of a function', () => {
       average: 'number',
       yearsSince: 'number',
       today: 'datetime',
+      existingOrder: 'number',
     });
+  });
+
+  it('keeps Existing order, and no other function, for sort rules', () => {
+    expect(FUNCTION_KINDS.filter((kind) => isSortOnly(USES[kind]))).toEqual([
+      'existingOrder',
+    ]);
   });
 });
 
@@ -737,6 +797,7 @@ describe('functionRolesRead', () => {
   const COUNTED = testId('roles-counted');
   const NUMBER = testId('roles-number');
   const OTHER = testId('roles-other');
+  const EDGES = testId('roles-edges');
   const result = (id: string) => ({
     value: functionName(id),
   });
@@ -757,6 +818,7 @@ describe('functionRolesRead', () => {
     },
     [NUMBER]: { function: 'nodeNumber', about: 'node' },
     [COUNTED]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
+    [EDGES]: { function: 'numberOfEdges', about: 'dyadTarget' },
     [OTHER]: {
       function: 'multiply',
       values: [
@@ -772,6 +834,7 @@ describe('functionRolesRead', () => {
   it('gives the role of each value that a use reads, through nested functions', () => {
     expect(rolesOf(ADD)).toEqual(['ego']);
     expect(rolesOf(LETTERS_OF).toSorted()).toEqual(['edge', 'node']);
+    expect(rolesOf(EDGES)).toEqual(['dyadTarget']);
   });
 
   it('gives no role for a count, a value of the interview or a function that does not exist', () => {

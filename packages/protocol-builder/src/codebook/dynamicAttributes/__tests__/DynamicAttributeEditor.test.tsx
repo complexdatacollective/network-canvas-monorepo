@@ -3,9 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
-import type { Codebook, Condition } from '@codaco/protocol-validation';
+import type {
+  Codebook,
+  CodebookDynamicAttribute,
+  Condition,
+} from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../../../protocol-context.ts';
+import {
+  chooseFunction,
+  findRuleEditor,
+  saveRule,
+} from '../../../rules/__tests__/ruleEditorSteps.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import {
   AGE,
@@ -20,6 +29,7 @@ import {
   interviewRule,
   interviewValue,
   informationStage,
+  KNOWS,
   KNOWS_OWNER,
   NAME,
   NICKNAME,
@@ -407,6 +417,56 @@ describe('deleting what a dynamic attribute depends on', () => {
     );
   });
 
+  it('gives the keyboard back to the control of a value after it asks about another choice', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        interview: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'total',
+              type: 'number',
+              value: functionValue(FUNCTION),
+            },
+          },
+          functions: {
+            [FUNCTION]: {
+              function: 'add',
+              values: [{ number: 1 }, functionValue(NESTED)],
+            },
+            [NESTED]: {
+              function: 'subtract',
+              from: { number: 9 },
+              subtract: { number: 5 },
+            },
+          },
+        },
+      },
+      INTERVIEW_OWNER,
+    );
+    const parameter = within(
+      dialog.getByRole('group', { name: 'Value 2' }),
+    ).getByRole('combobox', { name: /^Value 2/ });
+    const [value] = dialog.getAllByRole('combobox', { name: /^Value/ });
+    if (value === undefined) throw new Error('There is no value.');
+    // First a parameter, then the value of the attribute itself.
+    for (const control of [parameter, value]) {
+      for (const answer of ['Cancel', 'Delete values']) {
+        await user.click(control);
+        await user.click(
+          await screen.findByRole('option', { name: /^household size/ }),
+        );
+        const question = await screen.findByRole('dialog', {
+          name: 'Delete values?',
+        });
+        await user.click(
+          within(question).getByRole('button', { name: answer }),
+        );
+        await waitFor(() => expect(question).not.toBeInTheDocument());
+        await waitFor(() => expect(control).toHaveFocus());
+      }
+    }
+  });
+
   it('keeps a value that is not complete when the attribute begins to depend on rules', async () => {
     const { user, dialog } = await renderEditor(
       {
@@ -580,5 +640,108 @@ describe('the rules of a dynamic attribute', () => {
     expect(
       screen.getByRole('option', { name: /^closeness/ }),
     ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  const mostRule = {
+    id: testId('rule'),
+    type: 'function',
+    options: { function: FUNCTION, operator: 'MOST' },
+  } as Condition['rules'][number];
+  it.each<[string, CodebookDynamicAttribute]>([
+    [
+      'a Boolean',
+      { name: 'most friends', type: 'boolean', conditionId: ADULT },
+    ],
+    [
+      'the cases of a Number',
+      {
+        name: 'score',
+        type: 'number',
+        value: {
+          cases: [{ conditionId: ADULT, when: 'met', value: { number: 1 } }],
+        },
+      },
+    ],
+  ])(
+    'name the function that a stored rule compares, for %s',
+    async (_name, attribute) => {
+      const { dialog } = await renderEditor(
+        {
+          friend: {
+            dynamicAttributes: { [EDITED]: attribute },
+            functions: {
+              [FUNCTION]: {
+                function: 'numberOfEdges',
+                about: 'node',
+                edgeType: KNOWS,
+              },
+            },
+            conditions: { [ADULT]: { rules: [mostRule] } },
+          },
+        },
+        FRIEND_OWNER,
+      );
+      expect(
+        dialog.getByRole('button', {
+          name: 'Number of edges (Knows) is the highest among nodes of its type',
+        }),
+      ).toBeVisible();
+    },
+  );
+
+  it('name a function that is not saved yet, with its parameters as they are now', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        friend: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'most friends',
+              type: 'boolean',
+              conditionId: ADULT,
+            },
+          },
+          functions: {
+            [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
+          },
+          conditions: { [ADULT]: { rules: [mostRule] } },
+        },
+      },
+      FRIEND_OWNER,
+    );
+    // The stored rule, with another edge type.
+    const rule = await openRule(
+      user,
+      dialog,
+      /^Number of edges \(any type\) is the highest/,
+    );
+    await user.click(rule.getByRole('button', { name: /any type/ }));
+    await user.click(await screen.findByRole('option', { name: /^Knows/ }));
+    await saveRule(user);
+    expect(
+      await dialog.findByRole('button', {
+        name: 'Number of edges (Knows) is the highest among nodes of its type',
+      }),
+    ).toBeVisible();
+
+    // A new rule.
+    await user.click(dialog.getByRole('button', { name: /^Add another rule/ }));
+    const added = await findRuleEditor();
+    await chooseFunction(user, added, /^Node number/);
+    await user.selectOptions(
+      await within(added).findByRole('combobox', { name: /Operator/ }),
+      'EXISTS',
+    );
+    await saveRule(user);
+    expect(
+      await dialog.findByRole('button', { name: 'Node number has an answer' }),
+    ).toBeVisible();
+    expect(
+      dialog
+        .getAllByRole('button', { name: /^Remove rule: / })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Remove rule: Number of edges (Knows) is the highest among nodes of its type',
+      'Remove rule: Node number has an answer',
+    ]);
   });
 });

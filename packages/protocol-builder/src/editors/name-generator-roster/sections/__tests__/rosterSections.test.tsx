@@ -10,6 +10,7 @@ import {
 } from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 
+import { functionRowValue } from '../../../../fields/dynamicText/entityGroups.ts';
 import NameGeneratorPromptsSection from '../../../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
 import { changeSubjectTo } from '../../../../sections/subject-picker/__tests__/changeSubject.ts';
 import SubjectSection from '../../../../sections/subject-picker/SubjectSection.tsx';
@@ -231,12 +232,13 @@ const UNMAPPED_REASON =
   'No column of the data file is mapped to this attribute.';
 
 /**
- * The one attribute picker inside a named list, for the section that shows two
- * lists and labels every picker "Attribute".
+ * The one picker inside a named list, for the section that shows two lists: the
+ * picker of a sortable attribute is labelled "Attribute", and that of the
+ * starting order "Sort by".
  */
 const attributeCellIn = (listLabel: RegExp) =>
   within(screen.getByRole('list', { name: listLabel })).getByRole('combobox', {
-    name: /Attribute/,
+    name: /^(?:Attribute|Sort by)/,
   });
 
 /**
@@ -264,7 +266,9 @@ const removeTheOnlyRow = async (
 ) => {
   const list = await screen.findByRole('list', { name: listLabel });
   await harness.user.click(
-    within(list).getByRole('button', { name: 'Remove item' }),
+    within(list).getByRole('button', {
+      name: /^(?:Remove item|Delete sort rule)$/,
+    }),
   );
   await harness.user.click(
     within(await screen.findByRole('dialog')).getByRole('button', {
@@ -1544,7 +1548,7 @@ describe("what a roster's cards show", () => {
 });
 
 describe('how a roster is ordered', () => {
-  it('offers the mapped attributes and the file’s own order', async () => {
+  it('offers the mapped attributes, and Existing order as the only function', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
         ...ROSTER_DATA,
@@ -1566,7 +1570,81 @@ describe('how a roster is ordered', () => {
     );
     expect(
       await offeredAttributes(harness.user, attributePickerIn(/Sort rule/)),
-    ).toEqual(expect.arrayContaining([AGE, '*']));
+    ).toEqual([functionRowValue('existingOrder', 'node'), AGE, NAME]);
+  });
+
+  /**
+   * The order of the rows in the file, which is what the function gives here. A
+   * roster has one rule, so its choice says nothing of another.
+   */
+  it('stores a starting order by Existing order, with the function in the stage', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        ...ROSTER_DATA,
+        sortOptions: {
+          sortOrder: [
+            { id: testId('sort-age'), property: AGE, direction: 'asc' },
+          ],
+        },
+      }),
+      sections: <SortOptionsSection />,
+    });
+
+    await waitFor(() =>
+      expect(attributeCellIn(/Sort rule/)).not.toHaveAttribute('aria-disabled'),
+    );
+    await harness.user.click(attributeCellIn(/Sort rule/));
+    const existingOrder = await screen.findByRole('option', {
+      name: 'Existing order',
+    });
+    expect(existingOrder).toHaveAccessibleDescription(
+      'The order of the rows in the data file.',
+    );
+    await harness.user.click(existingOrder);
+    await harness.user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Direction' }),
+      'desc',
+    );
+
+    const saved = (await harness.submit())?.stageDocument;
+    const functions = Object.entries(Object(saved?.functions));
+    expect(functions).toEqual([
+      [expect.any(String), { function: 'existingOrder', about: 'node' }],
+    ]);
+    expect(saved?.sortOptions).toEqual({
+      sortOrder: [
+        {
+          id: testId('sort-age'),
+          function: functions[0]?.[0],
+          direction: 'desc',
+        },
+      ],
+    });
+    // Only one rule: there is no button to add another.
+    expect(
+      screen.queryByRole('button', { name: 'Add new sort rule' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('moves focus to the button that adds a rule once the rule is deleted', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        ...ROSTER_DATA,
+        sortOptions: {
+          sortOrder: [
+            { id: testId('sort-age'), property: AGE, direction: 'asc' },
+          ],
+        },
+      }),
+      sections: <SortOptionsSection />,
+    });
+
+    await removeTheOnlyRow(harness, /Sort rule/);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Add new sort rule' }),
+      ).toHaveFocus(),
+    );
   });
 
   /**
@@ -1586,7 +1664,9 @@ describe('how a roster is ordered', () => {
 
     expect(await harness.submit()).toBeNull();
     expect(
-      screen.getByText('Every row needs a value in each column.'),
+      screen.getByText(
+        'Choose what to sort by, and a direction, for every sort rule.',
+      ),
     ).toBeInTheDocument();
   });
 

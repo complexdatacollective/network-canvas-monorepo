@@ -438,7 +438,7 @@ describe('findColumnMappingProblems', () => {
             },
             sortOptions: {
               sortOrder: [
-                { property: '*', direction: 'asc' },
+                { function: testId('order'), direction: 'asc' },
                 { property: NAME, direction: 'asc' },
               ],
               sortableProperties: [
@@ -703,11 +703,13 @@ describe('findColumnMappingProblems', () => {
     ]);
   });
 
-  it('leaves a setting that names an attribute that does not exist, or the nomination order outside the sort order, to reference validation', () => {
+  it('leaves a setting that names an attribute that does not exist, and a function of a sort rule, to reference validation', () => {
     const stages = [
       roster({
-        sortOptions: { sortOrder: [{ property: '*', direction: 'asc' }] },
-        searchOptions: { fuzziness: 0.5, matchProperties: ['missing-id', '*'] },
+        sortOptions: {
+          sortOrder: [{ function: testId('order'), direction: 'asc' }],
+        },
+        searchOptions: { fuzziness: 0.5, matchProperties: ['missing-id'] },
       }),
     ];
 
@@ -716,10 +718,7 @@ describe('findColumnMappingProblems', () => {
       validateEntityAttributeReferences(asProtocol(stages)).map((issue) =>
         issue.path.join('.'),
       ),
-    ).toEqual([
-      'stages.0.searchOptions.matchProperties.0',
-      'stages.0.searchOptions.matchProperties.1',
-    ]);
+    ).toEqual(['stages.0.searchOptions.matchProperties.0']);
   });
 
   it('reports a setting that names an attribute that does not exist once, as a missing attribute', () => {

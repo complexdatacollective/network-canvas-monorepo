@@ -5,19 +5,28 @@ import {
   type Codebook,
   dynamicValueNameFor,
   functionRolesRead,
+  type Functions,
+  networkReadThrough,
   RULE_SITES,
   ruleSiteAllowsFunction,
   type Stage,
   type TextReadPlace,
   encryptedAnswerReadBy,
+  textReads,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
-import { functionResult } from '../fields/dynamicText/functionCatalog.ts';
+import {
+  codebookVariable,
+  storedDynamicAttribute,
+} from '../fields/dynamicText/valueNaming.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
-import type { FunctionRuleReading } from './ruleDescription.ts';
+import type {
+  FunctionRuleReading,
+  MissingReference,
+} from './ruleDescription.ts';
 
 const RuleCodebookContext = createContext<Readonly<Codebook> | undefined>(
   undefined,
@@ -76,19 +85,6 @@ export function useHasGivenRuleCodebook(): boolean {
   return useContext(RuleCodebookContext) !== undefined;
 }
 
-const EdgeCountRulesContext = createContext(false);
-
-/**
- * Lets the rule editors beneath build rules that count the edges joining a
- * node to others. Only a condition holds one: a filter keeps or drops
- * entities and has no one node to count for.
- */
-export const EdgeCountRulesProvider = EdgeCountRulesContext.Provider;
-
-export function useOffersEdgeCountRules(): boolean {
-  return useContext(EdgeCountRulesContext);
-}
-
 const DataFileRowAttributesContext = createContext<
   DataFileRowAttributes | undefined
 >(undefined);
@@ -124,11 +120,63 @@ export function useFunctionRules(): FunctionRuleSource | undefined {
 }
 
 /**
- * How the rule descriptions read the uses of functions of `source`. With
- * the codebook and the entities in context, it also knows which uses read an
- * encrypted attribute, directly or through a dynamic attribute
- * (`encryptedAnswerReadBy`), whose result a rule can only check for an answer. An
- * entity whose type is not known, such as an end of an edge, can be of any
+ * What the use `id` of `functions`, or a use that its parameters read, names and
+ * `codebook` no longer has: a node type or an edge type that is counted, or an
+ * attribute or a dynamic attribute that is read. Undefined where it has them
+ * all. The protocol's validation refuses such a function
+ * (`function-validation.ts`), without naming the rule that uses it.
+ */
+export const missingReferenceOf = (
+  id: string,
+  functions: Functions,
+  codebook: Readonly<Codebook>,
+): MissingReference | undefined => {
+  // Without the codebook, the walk stops at the names that the functions
+  // write. What a dynamic attribute reads is a problem of its own definition.
+  const reads = textReads(
+    [
+      {
+        name: dynamicValueNameFor({ kind: 'function', id }),
+        place: { kind: 'stage', functions },
+      },
+    ],
+    undefined,
+  );
+  const { countedTypes, countedEdgeTypes } = networkReadThrough(reads);
+  const nodeType = countedTypes.find(
+    (type) => readOwnProperty(codebook.node, type) === undefined,
+  );
+  if (nodeType !== undefined) return { kind: 'nodeType', id: nodeType };
+  const edgeType = countedEdgeTypes.find(
+    (type) =>
+      type !== undefined && readOwnProperty(codebook.edge, type) === undefined,
+  );
+  if (edgeType !== undefined) return { kind: 'edgeType', id: edgeType };
+  for (const { parsed } of reads) {
+    if (
+      parsed.kind === 'attribute' &&
+      codebookVariable(codebook, parsed.variableId) === undefined
+    ) {
+      return { kind: 'attribute', id: parsed.variableId };
+    }
+    if (
+      (parsed.kind === 'dynamicAttribute' ||
+        parsed.kind === 'interviewDynamicAttribute') &&
+      storedDynamicAttribute(codebook, parsed.id) === undefined
+    ) {
+      return { kind: 'attribute', id: parsed.id };
+    }
+  }
+  return undefined;
+};
+
+/**
+ * How the rule descriptions read the uses of functions of `source`. With the
+ * codebook, it knows which uses name something that the codebook no longer has
+ * (`missingReferenceOf`). With the entities in context too, it knows which uses
+ * read an encrypted attribute, directly or through a dynamic attribute
+ * (`encryptedAnswerReadBy`), whose result a rule can only check for an answer.
+ * An entity whose type is not known, such as an end of an edge, can be of any
  * type. With the site of the rules, it also knows which uses a rule there
  * cannot compare.
  */
@@ -136,6 +184,7 @@ export const functionRuleReadingOf = (
   source: Pick<FunctionRuleSource, 'functions' | 'naming' | 'site'> &
     Partial<Pick<FunctionRuleSource, 'codebook' | 'entities'>>,
 ): FunctionRuleReading => {
+  const { codebook } = source;
   const functionUseOf = (id: string) => readOwnProperty(source.functions, id);
   const place: TextReadPlace = {
     kind: 'stage',
@@ -150,7 +199,7 @@ export const functionRuleReadingOf = (
       encryptedAnswerReadBy(
         dynamicValueNameFor({ kind: 'function', id }),
         place,
-        source.codebook,
+        codebook,
       ) !== undefined,
     label: (id) =>
       functionUseOf(id) === undefined
@@ -160,10 +209,7 @@ export const functionRuleReadingOf = (
               dynamicValueNameFor({ kind: 'function', id }),
             ),
           ),
-    resultType: (id) => {
-      const use = functionUseOf(id);
-      return use === undefined ? undefined : functionResult(use.function);
-    },
+    kind: (id) => functionUseOf(id)?.function,
     refusedBy: (id) => {
       const { site } = source;
       if (site === undefined) return undefined;
@@ -173,5 +219,9 @@ export const functionRuleReadingOf = (
         ? undefined
         : limit;
     },
+    missing: (id) =>
+      codebook === undefined
+        ? undefined
+        : missingReferenceOf(id, source.functions, codebook),
   };
 };

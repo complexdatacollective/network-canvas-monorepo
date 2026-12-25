@@ -41,6 +41,7 @@ import { pillLeaving } from '../functionProblems.ts';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
+const FRIEND = testTypeId('friend');
 const NAME = dynamicValueNameFor({
   kind: 'attribute',
   role: 'node',
@@ -53,13 +54,18 @@ const LETTERS = testId('function/letters');
 const names = {
   valueName: (name: string) => (name === NAME ? 'Name' : name),
   nodeTypeName: (type: string) => (type === PERSON ? 'Person' : type),
+  edgeTypeName: (type: string) => (type === FRIEND ? 'Friend' : type),
 };
 
 const drawing: PillDrawing = {
   intl: enIntl,
   names,
   valueSpec: (name) => ['span', {}, names.valueName(name)],
-  nodeTypeSpec: (type) => ['span', {}, names.nodeTypeName(type)],
+  entityTypeSpec: (entity, type) => [
+    'span',
+    { 'data-entity': entity },
+    entity === 'node' ? names.nodeTypeName(type) : names.edgeTypeName(type),
+  ],
   nestedFrame: () => ['span', {}, 0],
   ofEntity: (role, text) =>
     role === 'edgeFrom' ? `First node: ${text}` : text,
@@ -187,6 +193,57 @@ describe('a slot of a function’s pill', () => {
     expect(pillSlots(id, data, drawing)[0]?.problem).toBe(
       'Enter the text to look for.',
     );
+  });
+});
+
+describe('the edge type of Number of edges, which can be left out', () => {
+  const edges = () => newPill('numberOfEdges', 'node', [PERSON]);
+  const slotOf = (id: string) => slotKeyOf(id, 'edgeType');
+
+  it('starts as any type, which is complete and is stored without a key', () => {
+    const { id, data } = edges();
+    expect(rootOf(id, data)).toEqual({
+      function: 'numberOfEdges',
+      about: 'node',
+      parameters: {},
+    });
+    const [slot] = pillSlots(id, data, drawing);
+    expect(slot).not.toHaveProperty('problem');
+    expect(slot?.label).toBe(
+      'Edge type, Number of edges: any type. Press Enter or Alt+Down Arrow to change it.',
+    );
+    expect(slot?.entry).toMatchObject({ display: null });
+    expect(pillLeaving(id, data, {})).toEqual({ outcome: 'keep' });
+    // `toStrictEqual`, so that a key that is `undefined` is a difference.
+    expect(pillUses(id, data)).toStrictEqual({
+      [id]: { function: 'numberOfEdges', about: 'node' },
+    });
+  });
+
+  it('is an edge type once one is chosen, and any type again once it is not', () => {
+    const { id, data } = edges();
+    const choose = (from: FunctionPillData, type: string | undefined) =>
+      chosenInSlot(id, from, slotOf(id), { kind: 'entityType', type }, []).data;
+    const chosen = choose(data, FRIEND);
+    expect(pillUses(id, chosen)).toStrictEqual({
+      [id]: { function: 'numberOfEdges', about: 'node', edgeType: FRIEND },
+    });
+    const [slot] = pillSlots(id, chosen, drawing);
+    expect(slot?.label).toBe(
+      'Edge type, Number of edges: Friend. Press Enter or Alt+Down Arrow to change it, or Delete to clear it.',
+    );
+    // Drawn as an edge type, though a node type's key is a string as well.
+    expect(slot?.entry).toMatchObject({
+      display: ['span', { 'data-entity': 'edge' }, 'Friend'],
+    });
+
+    const any = { [id]: { function: 'numberOfEdges', about: 'node' } };
+    expect(pillUses(id, choose(chosen, undefined))).toStrictEqual(any);
+    expect(pillUses(id, clearedSlot(id, chosen, slotOf(id)))).toStrictEqual(
+      any,
+    );
+    // Nor is a key that is empty ever stored.
+    expect(pillUses(id, choose(chosen, ''))).toStrictEqual(any);
   });
 });
 

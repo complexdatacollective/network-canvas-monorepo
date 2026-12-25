@@ -3,10 +3,11 @@ import React, { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import { functionReadingAtSite } from '../../rules/functionReadingAtSite.ts';
+import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
 import Rule from './Rule.tsx';
 import SummaryContext from './SummaryContext.tsx';
 import { SummaryDynamicValuesContext } from './SummaryText.tsx';
+import { useStageNaming } from './useStageNaming.ts';
 
 const messages = defineMessages({
   join: {
@@ -49,15 +50,20 @@ type RulesProps = {
 
 /** The functions of the stage being summarized, as its rules name them. */
 const useStageFunctions = () => {
-  const intl = useAppIntl();
   const { protocol } = useContext(SummaryContext);
   const site = useContext(SummaryDynamicValuesContext);
+  const naming = useStageNaming();
+  const { codebook } = protocol;
   return useMemo(
     () =>
-      site === undefined
+      site === undefined || naming === undefined
         ? undefined
-        : functionReadingAtSite(site, protocol, intl),
-    [intl, protocol, site],
+        : functionRuleReadingOf({
+            functions: site.context.functions ?? {},
+            codebook,
+            naming,
+          }),
+    [codebook, naming, site],
   );
 };
 

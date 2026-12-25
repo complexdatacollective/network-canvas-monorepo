@@ -50,7 +50,10 @@ export type LogicSources = Readonly<{
   >;
   /** The id of each entity on screen that is saved in the network. */
   entityIds?: Readonly<Partial<Record<DynamicValueRole, string>>> | undefined;
-  /** How the network's nodes are connected: what rules about edges ask. */
+  /**
+   * How the network's nodes are connected: what rules about edges ask and
+   * Number of edges counts.
+   */
   connectivity?: ConnectivityIndex | undefined;
   intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
   /**
@@ -88,7 +91,10 @@ export type LogicSources = Readonly<{
    * each reading works them out anew (`withValueCache`).
    */
   values?: ValueCache | undefined;
-  /** The network's nodes in order: what Node number and Number of nodes read. */
+  /**
+   * The network's nodes in order: what Existing order, Node number and Number
+   * of nodes read.
+   */
   networkIndex?: NetworkIndex | undefined;
   /**
    * The Node number of a node that is not in the network yet (a roster

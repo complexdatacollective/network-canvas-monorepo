@@ -198,6 +198,35 @@ describe('collectEntityTypeUses', () => {
     },
   );
 
+  // A stage that only counts the edges of a type is found, so the type cannot
+  // be deleted, which would leave a count of the edges of every type.
+  it('finds an edge type that only Number of edges names', () => {
+    const FRIENDS = testId('friends');
+    const EVERY = testId('every edge');
+    const counting = {
+      [FRIENDS]: { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
+      [EVERY]: { function: 'numberOfEdges', about: 'node' },
+    };
+    const protocol = protocolWithDefinitions({
+      person: { functions: counting },
+      stages: [{ ...nameGenerator, functions: counting }],
+    });
+    expect(problemsOf(protocol)).toEqual([]);
+    expect(usesOf(protocol, { entity: 'edge', typeId: KNOWS })).toEqual([
+      `codebook.node.${PERSON}.functions.${FRIENDS}.edgeType`,
+      `stages.0.functions.${FRIENDS}.edgeType`,
+    ]);
+
+    const types: Record<string, unknown> = protocol.codebook.edge;
+    delete types[KNOWS];
+    expect(problemsOf(protocol).map(({ path }) => path)).toEqual(
+      expect.arrayContaining([
+        `codebook.node.${PERSON}.functions.${FRIENDS}.edgeType`,
+        `stages.0.functions.${FRIENDS}.edgeType`,
+      ]),
+    );
+  });
+
   it('leaves out what a type’s own Label and definitions read', () => {
     const NAME = testVariableId('name');
     const protocol = protocolWithDefinitions({

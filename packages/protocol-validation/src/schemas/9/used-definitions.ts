@@ -3,6 +3,7 @@ import { isRecord } from '@codaco/shared-consts';
 import { functionIdsInRules } from './conditions.ts';
 import { dynamicValueNameFor } from './dynamic-value-names.ts';
 import { functionInputs, FunctionUseSchema } from './functions.ts';
+import { isStoredFunctionSortRule } from './sort-sites.ts';
 
 /** The conditions and functions of an owner, by id. */
 export type UsedDefinitions = Readonly<{
@@ -15,6 +16,17 @@ export const functionNamesInRules = (rules: unknown): string[] =>
   functionIdsInRules(rules).map((id) =>
     dynamicValueNameFor({ kind: 'function', id }),
   );
+
+/**
+ * The names of the functions by whose results `rules` sort, read leniently
+ * (`isStoredFunctionSortRule`).
+ */
+export const functionNamesInSortRules = (rules: unknown): string[] =>
+  (Array.isArray(rules) ? rules : [])
+    .filter(isStoredFunctionSortRule)
+    .map((rule) =>
+      dynamicValueNameFor({ kind: 'function', id: rule.function }),
+    );
 
 /** The definitions in `record`, each by the name by which text names it. */
 const byName = (record: unknown, kind: 'condition' | 'function') =>

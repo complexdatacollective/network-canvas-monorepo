@@ -146,7 +146,7 @@ const ofRules = (
 
 const FUNCTION_SUMMARIES: Record<
   (typeof FUNCTION_KINDS)[number],
-  readonly [string | undefined, string]
+  readonly [string | undefined, string | undefined]
 > = {
   add: [
     ofFunction({
@@ -197,6 +197,14 @@ const FUNCTION_SUMMARIES: Record<
     ofFunction({ function: 'numberOfNodes', nodeType: PERSON }),
     'the number of Person nodes',
   ],
+  numberOfEdges: [
+    ofFunction({
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: FRIENDS,
+    }),
+    'the node’s number of Friends edges',
+  ],
   nodeNumber: [
     ofFunction({ function: 'nodeNumber', about: 'node' }),
     'the position of the node among the nodes of its type, in the order in which they were added',
@@ -226,6 +234,11 @@ const FUNCTION_SUMMARIES: Record<
     ),
     'the answer to the Text attribute with “name” in its name',
   ],
+  // Only a sort rule can use it, so a dynamic attribute never does.
+  existingOrder: [
+    ofFunction({ function: 'existingOrder', about: 'node' }),
+    undefined,
+  ],
 };
 
 describe('the summary of a dynamic attribute', () => {
@@ -233,6 +246,43 @@ describe('the summary of a dynamic attribute', () => {
     const [described, expected] = FUNCTION_SUMMARIES[kind];
     expect(described).toBe(expected);
   });
+
+  it('describes Number of edges of any type', () => {
+    expect(ofFunction({ function: 'numberOfEdges', about: 'node' })).toBe(
+      'the node’s number of edges',
+    );
+  });
+
+  it.each([
+    ['MOST', 'highest'],
+    ['FEWEST', 'lowest'],
+  ] as const)(
+    'describes a rule that compares the node with the others of its type: %s',
+    (operator, words) => {
+      expect(
+        ofRules(
+          {
+            rules: [
+              {
+                id: testId('function-rule'),
+                type: 'function',
+                options: { function: FUNCTION, operator },
+              },
+            ],
+          },
+          {
+            [FUNCTION]: {
+              function: 'numberOfEdges',
+              about: 'node',
+              edgeType: FRIENDS,
+            },
+          },
+        ),
+      ).toBe(
+        `True when the node’s number of Friends edges is the ${words} among nodes of its type`,
+      );
+    },
+  );
 
   it('describes a value of each type', () => {
     expect(

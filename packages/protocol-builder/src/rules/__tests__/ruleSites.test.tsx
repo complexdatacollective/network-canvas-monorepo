@@ -85,12 +85,18 @@ const OF_TODAY = testId('function of today');
 const OF_EGO = testId('function of the ego');
 const OF_NODE = testId('function of a node');
 const OF_EDGE = testId('function of an edge');
+const EDGES_OF_NODE = testId('number of edges of a node');
 
 const FUNCTIONS: SectionDoc = {
   [OF_TODAY]: { function: 'today' },
   [OF_EGO]: firstLetters(attributeName('ego', EGO_NAME)),
   [OF_NODE]: firstLetters(attributeName('node', NAME)),
   [OF_EDGE]: firstLetters(attributeName('edge', NOTES)),
+  [EDGES_OF_NODE]: {
+    function: 'numberOfEdges',
+    about: 'node',
+    edgeType: KNOWS,
+  },
 };
 
 const rule = (type: string, options: Record<string, unknown>): RuleDraft => ({
@@ -111,6 +117,16 @@ const RULES = {
   'function of the ego': rule('function', { function: OF_EGO }),
   'function of a node': rule('function', { function: OF_NODE }),
   'function of an edge': rule('function', { function: OF_EDGE }),
+  // “Is the highest among nodes of its type”, for a function that has it and
+  // for one that does not.
+  'most edges': {
+    ...rule('function', {}),
+    options: { function: EDGES_OF_NODE, operator: 'MOST' },
+  },
+  'highest of a function without it': {
+    ...rule('function', {}),
+    options: { function: OF_NODE, operator: 'MOST' },
+  },
 } as const satisfies Record<string, RuleDraft>;
 
 type RuleKind = keyof typeof RULES;
@@ -342,6 +358,7 @@ describe('the rules of a stage', () => {
     expect(functions).toEqual(
       expect.arrayContaining([
         expect.stringContaining('nodeNumber'),
+        expect.stringContaining('numberOfEdges'),
         expect.stringContaining('firstLetters'),
         expect.stringContaining('add'),
       ]),
@@ -359,7 +376,7 @@ describe('the rules of a stage', () => {
       ]),
     );
     expect(functions.join(' ')).toContain('ego');
-    expect(functions.join(' ')).not.toContain('nodeNumber');
+    expect(functions.join(' ')).not.toMatch(/nodeNumber|numberOfEdges/);
   });
 
   it('ask only for a node type to count the nodes, with no filter for them', async () => {

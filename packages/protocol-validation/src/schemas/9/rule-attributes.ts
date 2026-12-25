@@ -9,13 +9,41 @@ import type {
   ValuesCodebook,
   ValuesOption,
 } from './codebook/values-codebook.ts';
-import { type ConditionRule, isEdgeCountRule } from './conditions.ts';
-import { type FilterRule, isPresenceOperator } from './filters/filter.ts';
+import {
+  type FilterRule,
+  type FunctionRuleOperator,
+  FunctionRuleOperators,
+  isPresenceOperator,
+  OperatorsByVariableType,
+} from './filters/filter.ts';
+import {
+  FUNCTION_DEFINITIONS,
+  type FunctionDefinition,
+  type FunctionKind,
+} from './functions.ts';
 import type { VariableType } from './variables/types.ts';
 
 // What the attribute that a rule names is. `definition-graph.ts` imports this
 // module, so this module must not import that one: whether the attribute can be
 // compared because it is encrypted is `ruleAttributeEncrypted`, there.
+
+/**
+ * The operators with which a rule can compare the result of the function
+ * `kind`: those of the type of its result, and its own `comparisons`.
+ */
+export const functionRuleOperators = (
+  kind: FunctionKind,
+): readonly FunctionRuleOperator[] => {
+  const { result, comparisons = [] }: FunctionDefinition =
+    FUNCTION_DEFINITIONS[kind];
+  const accepted = new Set<string>([
+    ...(OperatorsByVariableType[result] ?? []),
+    ...comparisons,
+  ]);
+  return FunctionRuleOperators.options.filter((operator) =>
+    accepted.has(operator),
+  );
+};
 
 /** The attribute, layout or dynamic attribute that a rule compares. */
 type RuleAttribute = Readonly<{
@@ -85,7 +113,6 @@ export const namesDynamicAttribute = (
 
 /**
  * What one rule compares, for the walks of what values read:
- * - `edgeCount`, how many edges a node has;
  * - `function`, the result of a function of the owner of the rule itself;
  * - `dynamicAttribute`, one of `owner`;
  * - `attribute`, an attribute of `owner`, or a layout. It may not exist, and
@@ -97,7 +124,6 @@ export const namesDynamicAttribute = (
  */
 export type RuleTarget = Readonly<{ presenceOnly: boolean }> &
   (
-    | Readonly<{ kind: 'edgeCount' }>
     | Readonly<{ kind: 'entity' }>
     | Readonly<{ kind: 'function'; id: string }>
     | Readonly<{ kind: 'dynamicAttribute'; owner: DefinitionOwner; id: string }>
@@ -116,9 +142,8 @@ export type RuleTarget = Readonly<{ presenceOnly: boolean }> &
  */
 export const ruleTargetOf = (
   codebook: ValuesCodebook | undefined,
-  rule: ConditionRule,
+  rule: FilterRule,
 ): RuleTarget => {
-  if (isEdgeCountRule(rule)) return { kind: 'edgeCount', presenceOnly: false };
   const presenceOnly = isPresenceOperator(rule.options.operator);
   if (rule.type === 'function') {
     return { kind: 'function', id: rule.options.function, presenceOnly };

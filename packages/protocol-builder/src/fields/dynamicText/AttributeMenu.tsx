@@ -32,7 +32,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.attributeMenu.searchPlaceholder',
     defaultMessage: 'Find an attribute or function…',
     description:
-      'Placeholder in the search box at the top of the list of what can be inserted into text: attributes, dynamic attributes, interview attributes and functions.',
+      'Placeholder in the search box at the top of the list of what can be inserted into text (attributes, dynamic attributes, interview attributes and functions), and of the list of what a sort rule can sort by (attributes, dynamic attributes and functions).',
   },
 });
 
@@ -101,8 +101,11 @@ export function AttributeMenu({
   );
 }
 
+/** The search box's placeholder, for any list of attributes and functions. */
+export const attributeOrFunctionSearch = messages.placeholder;
+
 /** The search box's name, as a screen reader says it: English. */
-const SEARCH_LABEL = 'Find an attribute or function';
+export const ATTRIBUTE_SEARCH_LABEL = 'Find an attribute or function';
 
 /** The list of the Attribute menu, drawn in its popover. */
 function AttributeList({
@@ -153,7 +156,7 @@ function AttributeList({
       groups={groups}
       optionPill={(option) => rowPill(environment.naming, option)}
       searchPlaceholder={intl.formatMessage(messages.placeholder)}
-      searchLabel={SEARCH_LABEL}
+      searchLabel={ATTRIBUTE_SEARCH_LABEL}
       fillsHeight
       onSelect={onSelect}
       onOpenChange={(next) => {

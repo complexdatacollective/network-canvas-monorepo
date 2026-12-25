@@ -22,7 +22,11 @@ import type { RuleReads } from '../interviewReads.ts';
 import { logicInputsFor, readDynamicValue } from '../logicInputs.ts';
 import { networkPanelNodes } from '../panelNodes.ts';
 import getQuery from '../query.ts';
-import { dynamicAttributeReading, type RuleSubject } from '../ruleValues.ts';
+import {
+  dynamicAttributeReading,
+  functionReading,
+  type RuleSubject,
+} from '../ruleValues.ts';
 import { isStageSkipped } from '../skipLogic.ts';
 import { holds, readsOf, stageSourcesOf } from './helpers.ts';
 import {
@@ -63,6 +67,7 @@ const LARGE = testId('option large');
 const FIRST_THREE = testId('function first three');
 const AGE_AND_SIZE = testId('function age and size');
 const NEXT_YEAR = testId('function next year');
+const PEOPLE_KNOWN = testId('function people known');
 const IS_ADULT = testId('condition is an adult');
 const KNOWS_TWO = testId('condition knows two');
 const IS_LARGE = testId('condition is large');
@@ -90,15 +95,23 @@ const codebook: ValuesCodebook = {
             named(interviewDynamicAttributeName(SIZE)),
           ],
         },
+        [PEOPLE_KNOWN]: {
+          function: 'numberOfEdges',
+          about: 'node',
+          edgeType: KNOWS,
+        },
       },
       conditions: {
         [KNOWS_TWO]: {
-          about: 'node',
           rules: [
             {
-              type: 'edge',
+              type: 'function',
               id: testId('rule knows two'),
-              options: { type: KNOWS, count: 'EXACTLY', value: 2 },
+              options: {
+                function: PEOPLE_KNOWN,
+                operator: 'EXACTLY',
+                value: 2,
+              },
             },
           ],
         },
@@ -462,6 +475,38 @@ describe('rules about functions', () => {
   it('match nothing but "has no answer" where the stage does not declare the function', () => {
     expect(met([functionRule(STAGE_COUNT, 'EXACTLY', 3)])).toBe(false);
     expect(met([functionRule(STAGE_COUNT, 'NOT_EXISTS')])).toBe(true);
+  });
+
+  it('give a node its place in the whole network, whatever order a filter returns the nodes in', () => {
+    const EXISTING_ORDER = testId('stage existing order');
+    const withOrder = readsOf(network, codebook, {
+      ...functions,
+      [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+    });
+    // The first rule finds the people added later, so they come first.
+    const { nodes } = filter(
+      {
+        join: 'OR',
+        rules: [
+          functionRule(NODE_NUMBER, 'GREATER_THAN', 1),
+          functionRule(NODE_NUMBER, 'EXACTLY', 1),
+        ],
+      },
+      withOrder,
+    )(network);
+    const placeOf = (of: NcNode) => {
+      const reading = functionReading(
+        EXISTING_ORDER,
+        { entity: 'node', of },
+        withOrder,
+      );
+      return reading.missing ? undefined : reading.value;
+    };
+    const inNetwork = network.nodes.map(({ _uid }) => _uid);
+    expect(nodes.map(({ _uid }) => _uid)).not.toEqual(inNetwork);
+    expect(nodes.map(placeOf)).toEqual(
+      nodes.map(({ _uid }) => inNetwork.indexOf(_uid) + 1),
+    );
   });
 
   it('are asked once in skip logic, by the date that the interview gives', () => {

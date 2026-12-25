@@ -49,7 +49,7 @@ const comparisons = defineMessages({
 });
 
 /** The comparisons that need no value. */
-const answers = defineMessages({
+const withoutValue = defineMessages({
   EXISTS: {
     id: 'protocolBuilder.shortRule.hasAnswer',
     defaultMessage: '{attribute} has an answer',
@@ -62,10 +62,24 @@ const answers = defineMessages({
     description:
       'One rule, written briefly, such as “nickname has no answer”. attribute is the name of an attribute, or a function in words.',
   },
+  MOST: {
+    id: 'protocolBuilder.shortRule.most',
+    defaultMessage: '{attribute} is the highest among nodes of its type',
+    description:
+      'One rule, written briefly, such as “Number of edges (Friend) is the highest among nodes of its type”: the result of a function is higher for the node than for the other nodes of the same node type. attribute is a function in words.',
+  },
+  FEWEST: {
+    id: 'protocolBuilder.shortRule.fewest',
+    defaultMessage: '{attribute} is the lowest among nodes of its type',
+    description:
+      'One rule, written briefly, such as “Number of edges (Friend) is the lowest among nodes of its type”: the result of a function is lower for the node than for the other nodes of the same node type. attribute is a function in words.',
+  },
 });
 
-const isAboutAnswer = (operator: unknown): operator is keyof typeof answers =>
-  typeof operator === 'string' && Object.hasOwn(answers, operator);
+const needsNoValue = (
+  operator: unknown,
+): operator is keyof typeof withoutValue =>
+  typeof operator === 'string' && Object.hasOwn(withoutValue, operator);
 
 const isShort = (operator: unknown): operator is keyof typeof comparisons =>
   typeof operator === 'string' && Object.hasOwn(comparisons, operator);
@@ -110,8 +124,10 @@ export const shortRuleSentence = (
         ? undefined
         : attribute?.label;
   if (compared === undefined) return text;
-  if (isAboutAnswer(operator.id)) {
-    return intl.formatMessage(answers[operator.id], { attribute: compared });
+  if (needsNoValue(operator.id)) {
+    return intl.formatMessage(withoutValue[operator.id], {
+      attribute: compared,
+    });
   }
   if (operand === undefined || !isShort(operator.id)) return text;
   const value = rule.options?.value;

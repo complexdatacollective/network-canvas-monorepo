@@ -6,6 +6,7 @@ import {
   ConditionsSchema,
   createProtocolObjectId,
   dynamicValueNameFor,
+  type Functions,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -53,6 +54,11 @@ const IDS = {
   gone: testId('condition gone'),
 };
 
+const EDGES = testId('function edges');
+const FUNCTIONS: Functions = {
+  [EDGES]: { function: 'numberOfEdges', about: 'node' },
+};
+
 const CONDITIONS: Conditions = ConditionsSchema.parse({
   [IDS.adult]: {
     rules: [
@@ -68,12 +74,11 @@ const CONDITIONS: Conditions = ConditionsSchema.parse({
     ],
   },
   [IDS.popular]: {
-    about: 'node',
     rules: [
       {
-        type: 'edge',
+        type: 'function',
         id: createProtocolObjectId(),
-        options: { count: 'MOST' },
+        options: { function: EDGES, operator: 'MOST' },
       },
     ],
   },
@@ -108,6 +113,7 @@ describe('stage text that chooses its wording by a condition', () => {
         intrinsics: {},
         attributes: {},
         conditions: CONDITIONS,
+        functions: FUNCTIONS,
         connectivity,
         ...extra,
       },

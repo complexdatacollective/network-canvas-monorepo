@@ -28,11 +28,17 @@ const PERSON = fixtureTypeId('node', 'person');
 const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON });
 const STAGE = fixtureStageId('name-generator-1');
 const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE });
+const SORTING_SECTION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('sociogram-1'),
+});
 
 /** Shown by a stage's prompt, and by nothing in the codebook. */
 const MOOD = testId('dynamic attribute/mood');
 /** Shown by Greeting, only through a use of First letters. */
 const TITLE = testId('dynamic attribute/title');
+/** Used only by a sort rule of a stage. */
+const RANK = testId('dynamic attribute/rank');
 /** Shown by nothing. */
 const SPARE = testId('dynamic attribute/spare');
 const GREETING = testId('dynamic attribute/greeting');
@@ -59,6 +65,7 @@ const sections = (): Record<string, SectionDoc> => {
   const all = fixtureProtocolSections();
   const person = all[PERSON_SECTION] ?? {};
   const stage = all[STAGE_SECTION] ?? {};
+  const sorting = all[SORTING_SECTION] ?? {};
   const prompts = Array.isArray(stage.prompts) ? stage.prompts : [];
   const [first, ...rest] = prompts as Record<string, unknown>[];
   return {
@@ -69,6 +76,7 @@ const sections = (): Record<string, SectionDoc> => {
         [MOOD]: textAttribute('Mood', label),
         [TITLE]: textAttribute('Title', label),
         [SPARE]: textAttribute('Spare', label),
+        [RANK]: textAttribute('Rank', label),
         [SURNAME]: textAttribute('Surname', label),
         [MONOGRAM]: textAttribute('Monogram', functionName(SURNAME_INITIALS)),
         [GREETING]: textAttribute('Greeting', functionName(FIRST_LETTERS)),
@@ -91,6 +99,23 @@ const sections = (): Record<string, SectionDoc> => {
           },
         },
       },
+    },
+    [SORTING_SECTION]: {
+      ...sorting,
+      prompts: [
+        {
+          id: testId('sorting prompt'),
+          text: { 'en-US': 'Place everyone.' },
+          sortOrder: [
+            {
+              id: testId('sort by rank'),
+              type: PERSON,
+              property: RANK,
+              direction: 'asc',
+            },
+          ],
+        },
+      ],
     },
     [STAGE_SECTION]: {
       ...stage,
@@ -148,6 +173,15 @@ describe('deleting a dynamic attribute', () => {
     // In the colour of every other problem.
     expect(screen.getByRole('alert')).toHaveClass('text-destructive-ink');
     expect(screen.getByText('Mood')).toBeInTheDocument();
+  });
+
+  it('is refused while only a sort rule of a stage uses it', async () => {
+    const user = renderSection();
+    await remove(user, 'Rank');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '“Rank” cannot be deleted, because it is used by the stage “Sociogram”. Remove it from there first.',
+    );
+    expect(screen.getByText('Rank')).toBeInTheDocument();
   });
 
   it('is refused while another dynamic attribute shows it through a function', async () => {

@@ -416,17 +416,18 @@ describe('what a dynamic attribute can read', () => {
 
   it('compares a node that is not in the network yet with the nodes of its type', () => {
     const FEWEST = testId('condition has the fewest ties');
+    const TIES = testId('function ties');
     const codebook = codebookWith(
       { [RESULT]: { name: 'x', type: 'boolean', conditionId: FEWEST } },
       {
+        functions: { [TIES]: { function: 'numberOfEdges', about: 'node' } },
         conditions: {
           [FEWEST]: {
-            about: 'node',
             rules: [
               {
-                type: 'edge',
+                type: 'function',
                 id: testId('rule fewest'),
-                options: { count: 'FEWEST' },
+                options: { function: TIES, operator: 'FEWEST' },
               },
             ],
           },

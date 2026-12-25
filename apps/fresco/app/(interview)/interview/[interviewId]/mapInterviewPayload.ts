@@ -140,8 +140,8 @@ export function mapInterviewForViewer(
  * only the attributes and dynamic attributes of the participant, the dynamic
  * attributes of the interview, and functions. A rule about a node's edges is
  * about a node or an edge on screen, and validation refuses one on a finish
- * stage, which shows neither; nor can a finish stage read Node number, which
- * is about a node on screen.
+ * stage, which shows neither; nor can a finish stage read Node number or Number
+ * of edges, which are about a node on screen.
  */
 function finishedScreenNetwork(payload: InterviewPayload): NcNetwork {
   const { finishStageId, network } = payload.session;

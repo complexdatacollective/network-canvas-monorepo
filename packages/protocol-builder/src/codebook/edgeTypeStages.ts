@@ -25,13 +25,15 @@ export type StageUsingEdgeType = Readonly<{
 type NameStage = (stage: Readonly<{ id: string; label: string }>) => string;
 
 /**
- * Filter and skip logic rules, and the rules of a stage's text conditions,
- * read no direction, so a change leaves them.
+ * Filter and skip logic rules, the rules of a stage's conditions, and its
+ * functions, such as Number of edges, read no direction, so a change leaves
+ * them.
  */
 const readsDirection = (path: readonly (string | number)[]): boolean =>
   !path.includes('skipLogic') &&
   !path.includes('filter') &&
-  !path.includes('conditions');
+  !path.includes('conditions') &&
+  !path.includes('functions');
 
 /**
  * The stages that create, show or edit edges of `edgeTypeId`, in stage order:

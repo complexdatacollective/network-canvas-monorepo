@@ -5,7 +5,8 @@ import type { FilterRule } from './filters/filter.ts';
 import type { Stage } from './stages/index.ts';
 
 /**
- * The places outside a condition that contain rules:
+ * The places outside a condition that contain rules. Sort rules compare
+ * nothing, and have a table of their own (`sort-sites.ts`):
  * - `skipLogic`, the skip logic of a stage;
  * - `stageFilter`, the filter of the nodes and edges of a stage;
  * - `presetFilter`, the filter of a preset of a Narrative;

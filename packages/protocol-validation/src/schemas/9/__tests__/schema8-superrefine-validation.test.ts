@@ -1637,7 +1637,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const operatorError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'in a way that a number attribute cannot be compared',
+            'uses a comparison that is not available for the answer to a number attribute',
           ),
         );
         expect(operatorError).toBeDefined();
@@ -1684,7 +1684,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const operatorError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'in a way that a text attribute cannot be compared',
+            'uses a comparison that is not available for the answer to a text attribute',
           ),
         );
         expect(operatorError).toBeDefined();

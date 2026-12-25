@@ -1260,18 +1260,39 @@ describe('mapInterviewForViewer', () => {
   // about the network (a node's edges, say) must be about a node or edge on
   // screen, and a finish stage shows none: validation refuses it. Should
   // that change, the server must judge such conditions on the stored network.
+  const EDGES = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c53';
   it.each([
     {
-      about: 'node',
-      rule: { type: 'edge', options: { count: 'GREATER_THAN', value: 0 } },
+      reads: 'the edges of a node',
+      about: { about: 'node' },
+      functions: {},
+      rule: { type: 'edge', options: { operator: 'EXISTS' } },
+      problem:
+        'This condition is about a node, but the wording that uses it does not refer to a node.',
     },
     {
-      about: 'edge',
+      reads: 'an answer of an edge',
+      about: { about: 'edge' },
+      functions: {},
       rule: { type: 'edge', options: { attribute: 'x', operator: 'EXISTS' } },
+      problem:
+        'This condition is about an edge, but the wording that uses it does not refer to an edge.',
+    },
+    {
+      reads: 'how many edges a node has',
+      // The function names the node, not the condition.
+      about: {},
+      functions: { [EDGES]: { function: 'numberOfEdges', about: 'node' } },
+      rule: {
+        type: 'function',
+        options: { function: EDGES, operator: 'GREATER_THAN', value: 0 },
+      },
+      problem:
+        'This wording has conditional text whose rules use a function that is about the node this stage is about, which this wording does not refer to.',
     },
   ])(
-    'relies on a finish stage holding no condition about the network ($about)',
-    async ({ about, rule }) => {
+    'relies on a finish stage having no condition that reads $reads',
+    async ({ about, functions, rule, problem }) => {
       const condition = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c51';
       const result = await validateProtocol(
         {
@@ -1293,9 +1314,10 @@ describe('mapInterviewForViewer', () => {
               finishConfirmation: { en: 'Finish this interview?' },
               finishFailed: { en: 'The interview could not be finished.' },
               outcome: 'completed',
+              functions,
               conditions: {
                 [condition]: {
-                  about,
+                  ...about,
                   rules: [
                     { id: '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c52', ...rule },
                   ],
@@ -1310,9 +1332,7 @@ describe('mapInterviewForViewer', () => {
       expect(result.success).toBe(false);
       expect(
         result.success ? [] : result.error.issues.map(({ message }) => message),
-      ).toContain(
-        `This condition is about ${about === 'node' ? 'a node' : 'an edge'}, but the wording that uses it does not refer to ${about === 'node' ? 'a node' : 'an edge'}.`,
-      );
+      ).toContain(problem);
     },
   );
 

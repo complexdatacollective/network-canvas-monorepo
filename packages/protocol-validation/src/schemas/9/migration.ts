@@ -28,6 +28,7 @@ import { codebookOwnersIn } from '../../utils/textOwners.ts';
 import {
   type DataFileColumns,
   mapDataFileColumns,
+  SCHEMA_8_EXISTING_ORDER,
   type Schema8Names,
 } from './data-file-column-migration.ts';
 import {
@@ -39,9 +40,9 @@ import {
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
 import { isPresenceOperator } from './filters/filter.ts';
-import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
 import { convertFormsToDocuments } from './form-document-migration.ts';
+import { createFunctionId, type FunctionUse } from './functions.ts';
 import { combineInformationContent } from './information-content-migration.ts';
 import {
   moveLayoutVariablesToLayouts,
@@ -711,6 +712,15 @@ const removeCodebookDefinitions = (codebook: unknown) => {
   }
 };
 
+// Schema 8 stages accepted any key, and schema 8 had no functions, so a key by
+// which a schema 9 stage declares them is not one, and it is removed.
+const removeStageFunctions = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  for (const stage of Array.isArray(stages) ? stages : []) {
+    if (isRecord(stage)) delete stage.functions;
+  }
+};
+
 /**
  * A schema 9 Network Composer keeps its node types only in its node entries.
  * The schema 8 stage's node type, quick-add attribute and node form become
@@ -842,17 +852,66 @@ const sociogramPromptInteractions = (protocol: unknown) => {
   }
 };
 
+const EXISTING_ORDER: FunctionUse = {
+  function: 'existingOrder',
+  about: 'node',
+};
+
+/**
+ * In schema 9 the order in which items already are is the function "Existing
+ * order", and a sort rule names a use of it that its stage declares. So each
+ * sort rule by the schema 8 key for that order names a use of its own, and
+ * keeps its direction. Runs after the columns of data files are mapped, which
+ * reads the key, and after a Sociogram is split, so that each part declares only
+ * the functions that its own rules use.
+ */
+const existingOrderSortRules = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage)) continue;
+    const functions: Record<string, FunctionUse> = {};
+    const convert = (container: unknown, key: string) => {
+      if (!isRecord(container)) return;
+      const rules = container[key];
+      if (!Array.isArray(rules)) return;
+      container[key] = rules.map((rule: unknown) => {
+        if (!isRecord(rule) || rule.property !== SCHEMA_8_EXISTING_ORDER) {
+          return rule;
+        }
+        const { property: _property, ...rest } = rule;
+        const id = createFunctionId();
+        functions[id] = { ...EXISTING_ORDER };
+        return { ...rest, function: id };
+      });
+    };
+    for (const prompt of Array.isArray(stage.prompts) ? stage.prompts : []) {
+      if (stage.type === 'Sociogram') convert(prompt, 'sortOrder');
+      if (
+        stage.type === 'OrdinalBin' ||
+        stage.type === 'CategoricalBin' ||
+        stage.type === 'OneToManyDyadCensus'
+      ) {
+        convert(prompt, 'bucketSortOrder');
+        convert(prompt, 'binSortOrder');
+      }
+    }
+    if (stage.type === 'NameGeneratorRoster') {
+      convert(stage.sortOptions, 'sortOrder');
+    }
+    if (Object.keys(functions).length > 0) stage.functions = functions;
+  }
+};
+
 /**
  * A schema 9 sort rule about an attribute names the node type that the
  * attribute belongs to, which is the schema 8 stage's one node type. A rule
- * by nomination order applies to every node, so it names no type.
+ * by a function applies to every node, so it names no type.
  */
 const withSortRuleNodeType = (rule: unknown, nodeType: string): unknown => {
   if (!isRecord(rule)) return rule;
   const id = createProtocolObjectId();
-  return rule.property === NOMINATION_ORDER_SORT_KEY
-    ? { ...rule, id }
-    : { ...rule, id, type: nodeType };
+  return 'function' in rule ? { ...rule, id } : { ...rule, id, type: nodeType };
 };
 
 /**
@@ -1592,6 +1651,7 @@ const migrateDocument = (
   if (!encryptionWasOn(experiments)) removeEncryptedMarks(migrated.codebook);
   removeEdgeDirection(migrated.codebook);
   removeCodebookDefinitions(migrated.codebook);
+  removeStageFunctions(migrated);
   removeContradictoryPassphraseRules(migrated);
   moveAnonymisationTitlesIntoText(migrated, written);
   removeEncryptedAttributeComparisons(migrated);
@@ -1632,6 +1692,8 @@ const migrateDocument = (
   moveLayoutVariablesToLayouts(migrated, schema8Names);
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptInteractions(migrated);
+  // After `mapDataFileColumns` and `splitSociogramsByLayout`.
+  existingOrderSortRules(migrated);
   sociogramSortRulesGainNodeType(migrated);
   censusPromptsGainNodeTypes(migrated);
   oneToManyRemovalMovesToPrompts(migrated);

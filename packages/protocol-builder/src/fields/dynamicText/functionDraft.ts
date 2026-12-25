@@ -16,6 +16,8 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
+import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
+
 /**
  * A function's parameters in the editor. A use's parameters are stored with
  * its owner (`Functions`), but while they are written they are part of the
@@ -27,9 +29,9 @@ import { isRecord, readOwnProperty } from '@codaco/shared-consts';
  */
 
 /**
- * A parameter's value while it is written: a stored value, a node type's key,
- * or a number as far as it is typed, where that is not yet how the number is
- * written (`-`, `1.`, `1.50`).
+ * A parameter's value while it is written: a stored value, the key of a node
+ * type or an edge type, or a number as far as it is typed, where that is not
+ * yet how the number is written (`-`, `1.`, `1.50`).
  */
 export type FunctionParameterDraft =
   | FunctionParameterValue
@@ -107,10 +109,36 @@ const asParameterDraft = (
   return undefined;
 };
 
+/** The literals that are not typed but are a type of the codebook, chosen. */
+const TYPE_LITERALS = {
+  nodeType: 'node',
+  edgeType: 'edge',
+} as const satisfies Partial<
+  Record<FunctionParameterDefinition['literals'][number], RuleEntityTarget>
+>;
+
+type TypeLiteral = keyof typeof TYPE_LITERALS;
+
+const isTypeLiteral = (literal: string): literal is TypeLiteral =>
+  Object.hasOwn(TYPE_LITERALS, literal);
+
+/**
+ * The entity whose types `parameter` chooses from: a node for the node type of
+ * Number of nodes, an edge for the edge type of Number of edges. Undefined for
+ * any other parameter. The value of either is a type's key, which does not say
+ * which of the two it is the key of, so the definition is always asked.
+ */
+export const typedEntityOf = (
+  parameter: FunctionParameterDefinition,
+): RuleEntityTarget | undefined => {
+  const literal = parameter.literals.find(isTypeLiteral);
+  return literal === undefined ? undefined : TYPE_LITERALS[literal];
+};
+
 /** A literal that a parameter is written as. */
 export type LiteralKind = Exclude<
   FunctionParameterDefinition['literals'][number],
-  'nodeType'
+  TypeLiteral
 >;
 
 /** The literals that a parameter can be typed as. */
@@ -118,7 +146,7 @@ export const typedLiterals = (
   parameter: FunctionParameterDefinition,
 ): readonly LiteralKind[] =>
   parameter.literals.flatMap((literal): LiteralKind[] =>
-    literal === 'nodeType' ? [] : [literal],
+    isTypeLiteral(literal) ? [] : [literal],
   );
 
 /**
@@ -363,20 +391,32 @@ export const storedParameterValue = (
   return value === undefined ? undefined : { number: value };
 };
 
-/** The use that a draft describes, or undefined while it is not valid. */
+/** Whether a parameter has no value: none, or the key of no type. */
+export const isEmptyDraft = (value: ParameterDrafts | undefined): boolean =>
+  value === undefined || value === '';
+
+/**
+ * The use that a draft describes, or undefined while it is not valid. A
+ * parameter without a value has no key in it, as the protocol stores an
+ * optional parameter that is left out.
+ */
 const storedUseOf = (draft: FunctionUseDraft): FunctionUse | undefined => {
   const parsed = FunctionUseSchema.safeParse({
     function: draft.function,
     ...(draft.about !== undefined && { about: draft.about }),
     ...Object.fromEntries(
-      Object.entries(draft.parameters).map(([key, given]) => [
-        key,
-        given === undefined
-          ? undefined
-          : isDraftList(given)
-            ? given.map(storedParameterValue)
-            : storedParameterValue(given),
-      ]),
+      Object.entries(draft.parameters).flatMap(([key, given]) =>
+        given === undefined || isEmptyDraft(given)
+          ? []
+          : [
+              [
+                key,
+                isDraftList(given)
+                  ? given.map(storedParameterValue)
+                  : storedParameterValue(given),
+              ],
+            ],
+      ),
     ),
   });
   return parsed.success ? parsed.data : undefined;

@@ -267,11 +267,10 @@ export const Nested: Story = {
     await expect(first.control.left).toBeGreaterThan(first.label.right);
     await expect(second.control.left).toBe(first.control.left);
     // What a change of the function would delete is asked about first.
-    await chooseOption(
-      canvasElement,
-      dialog.getAllByRole('combobox', { name: /^Value/ })[0] as HTMLElement,
-      /^Years since/,
-    );
+    const value = dialog.getAllByRole('combobox', {
+      name: /^Value/,
+    })[0] as HTMLElement;
+    await chooseOption(canvasElement, value, /^Years since/);
     const question = within(
       await body(canvasElement).findByRole('dialog', {
         name: 'Delete values?',
@@ -279,6 +278,8 @@ export const Nested: Story = {
     );
     await userEvent.click(question.getByRole('button', { name: 'Cancel' }));
     await expect(sentenceOf(dialog)).toHaveTextContent('divided by 2.');
+    // The keyboard goes back to the control whose list was used.
+    await waitFor(() => expect(value).toHaveFocus());
   },
 };
 

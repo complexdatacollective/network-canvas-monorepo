@@ -1,10 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 
-import { commonMessages } from '@codaco/app-i18n/common';
-import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import type { ConfirmOptions } from '@codaco/fresco-ui/dialogs/DialogProvider';
-import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 
 import { readsDynamicAttribute } from '../../fields/dynamicText/definitionReads.ts';
@@ -17,11 +13,14 @@ import {
   type ValueDraft,
 } from '../../fields/dynamicText/functionDraft.ts';
 import { NestedParameters } from '../../fields/dynamicText/FunctionParameterField.tsx';
-import { losesValues } from '../../fields/dynamicText/functionPill.ts';
 import {
   parameterProblemOf,
   parameterProblemText,
 } from '../../fields/dynamicText/functionProblems.ts';
+import {
+  listControlIn,
+  useConfirmChange,
+} from '../../fields/dynamicText/useConfirmChange.ts';
 import {
   isNoValue,
   UNCHOSEN,
@@ -31,57 +30,6 @@ import {
 } from './attributeForm.ts';
 import type { EditedAttribute } from './ownerValues.ts';
 import { ValuePicker } from './ValuePicker.tsx';
-
-const messages = defineMessages({
-  dropTitle: {
-    id: 'protocolBuilder.dynamicAttribute.dropParametersTitle',
-    defaultMessage: 'Delete values?',
-    description:
-      'Title of the dialog that asks a researcher to confirm a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function.',
-  },
-  dropDescription: {
-    id: 'protocolBuilder.dynamicAttribute.dropParametersDescription',
-    defaultMessage: 'This change deletes values that you have already set.',
-    description:
-      'Explanation in the dialog that asks a researcher to confirm a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function.',
-  },
-  dropConfirm: {
-    id: 'protocolBuilder.dynamicAttribute.dropParametersConfirm',
-    defaultMessage: 'Delete values',
-    description:
-      'Button that confirms a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function.',
-  },
-});
-
-/**
- * Asks before a change to a value deletes what has been set in the parameters
- * of a function, and makes the change once that is confirmed, or at once where
- * nothing is lost.
- */
-const useConfirmChange = () => {
-  const intl = useAppIntl();
-  const { confirm } = useDialog();
-  return (
-    before: ValueDraft,
-    after: ValueDraft,
-    change: () => void,
-    finalFocus?: ConfirmOptions['finalFocus'],
-  ) => {
-    if (!losesValues(before, after)) {
-      change();
-      return;
-    }
-    void confirm({
-      title: intl.formatMessage(messages.dropTitle),
-      description: intl.formatMessage(messages.dropDescription),
-      confirmLabel: intl.formatMessage(messages.dropConfirm),
-      cancelLabel: intl.formatMessage(commonMessages.cancel),
-      intent: 'destructive',
-      ...(finalFocus !== undefined && { finalFocus }),
-      onConfirm: change,
-    });
-  };
-};
 
 type ValueRowsProps = Readonly<{
   /** The value, or what a case gives, while nothing has been chosen for it. */
@@ -126,6 +74,7 @@ export function ValueRows({
   const environment = useDynamicTextEnvironment();
   const source = parameterSourceOf(environment);
   const confirmChange = useConfirmChange();
+  const rows = useRef<HTMLDivElement>(null);
   const { codebook, owner, id } = edited;
   const refuses = useMemo(
     () => readsDynamicAttribute(codebook, owner, id),
@@ -140,7 +89,7 @@ export function ValueRows({
       ? parameterProblemOf(parameter, draft.value)
       : undefined;
   return (
-    <div className="min-w-0">
+    <div ref={rows} className="min-w-0">
       <ValuePicker
         parameter={parameter}
         draft={draft}
@@ -152,7 +101,12 @@ export function ValueRows({
           noValue: {
             chosen: none,
             choose: () =>
-              confirmChange(draft, UNCHOSEN, () => onChange({ none: true })),
+              confirmChange(
+                draft,
+                UNCHOSEN,
+                () => onChange({ none: true }),
+                listControlIn(rows),
+              ),
           },
         })}
         invalid={problem !== undefined}
@@ -165,7 +119,14 @@ export function ValueRows({
         }
         onChange={(next, how) => {
           if (how === 'typed') onChange(next);
-          else confirmChange(draft, next, () => onChange(next));
+          else {
+            confirmChange(
+              draft,
+              next,
+              () => onChange(next),
+              listControlIn(rows),
+            );
+          }
         }}
       />
       {problemId !== undefined && (

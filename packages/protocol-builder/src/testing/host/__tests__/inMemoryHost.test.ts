@@ -441,7 +441,7 @@ describe('the in-memory host', () => {
           sortOrder: [
             {
               id: sortRule,
-              property: '*',
+              property: testId('sorted-attribute'),
               direction: 'sideways',
             },
           ],

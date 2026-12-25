@@ -219,6 +219,26 @@ describe('where a dynamic attribute is used', () => {
       },
     ],
     [
+      'a sort rule of a prompt',
+      NODE,
+      {
+        prompts: [
+          {
+            id: testId('p'),
+            text: { en: 'Place them.' },
+            sortOrder: [
+              {
+                id: testId('sort'),
+                type: PERSON,
+                property: NODE,
+                direction: 'asc',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    [
       'a rule that only tests whether it has an answer',
       NODE,
       { filter: filterOf(nodeRule('EXISTS')) },

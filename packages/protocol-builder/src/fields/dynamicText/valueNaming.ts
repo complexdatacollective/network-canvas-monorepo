@@ -12,12 +12,14 @@ import {
   type Codebook,
   type ContextualBindingEntry,
   CONTEXTUAL_VALUES,
+  definitionOwnersOf,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   FALSE_CASE,
   type FunctionUse,
   type IntrinsicDynamicValue,
   optionIdFromCaseKey,
+  ownerDefinitionOf,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   TRUE_CASE,
@@ -60,7 +62,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.deletedFunction',
     defaultMessage: 'Deleted function',
     description:
-      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number.',
+      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has.',
   },
   firstNodeValue: {
     id: 'protocolBuilder.dynamicText.dyadSourceValue',
@@ -123,7 +125,7 @@ export const valueNamingMessages = defineMessages({
  * the participant, or on a node or edge type. Variable ids are unique across
  * the codebook.
  */
-const codebookVariable = (
+export const codebookVariable = (
   codebook: Readonly<Codebook> | undefined,
   variableId: string,
 ): Record<string, unknown> | undefined => {
@@ -140,6 +142,26 @@ const codebookVariable = (
   }
   return undefined;
 };
+
+/**
+ * The dynamic attribute with this id, whichever owner in the codebook it
+ * belongs to: a place about nodes of several types offers those of none, but a
+ * rule there can name one.
+ */
+export const storedDynamicAttribute = (
+  codebook: Readonly<Codebook> | undefined,
+  id: string,
+) =>
+  codebook === undefined
+    ? undefined
+    : definitionOwnersOf(codebook)
+        .map((owner) =>
+          readOwnProperty(
+            ownerDefinitionOf(codebook, owner)?.dynamicAttributes,
+            id,
+          ),
+        )
+        .find((definition) => definition !== undefined);
 
 /** A translatable string as it is read, with its language where known. */
 type LabelTranslation = Readonly<{
@@ -208,6 +230,8 @@ export type ValueNaming = Readonly<{
   ) => PresentationalText;
   /** What a node type is called: its name, or its key where it has none. */
   nodeTypeName: (type: string) => string;
+  /** What an edge type is called: its name, or its key where it has none. */
+  edgeTypeName: (type: string) => string;
 }>;
 
 /** What each value that the interview knows is called. */
@@ -259,7 +283,10 @@ export const namingFor = (
       parsed.kind === 'dynamicAttribute'
         ? sources.context.dynamicAttributesFor?.(parsed.role)
         : sources.context.interviewDynamicAttributes;
-    return readOwnProperty(definitions, parsed.id);
+    return (
+      readOwnProperty(definitions, parsed.id) ??
+      storedDynamicAttribute(sources.codebook, parsed.id)
+    );
   };
   const variableOfParsed = (
     parsed: ParsedDynamicValuePath | undefined,
@@ -275,12 +302,16 @@ export const namingFor = (
   /** The options of the attribute or the dynamic attribute that `name` names. */
   const optionsOf = (name: string): readonly unknown[] => {
     const parsed = parseDynamicValueName(name);
-    const options =
+    const definition =
       parsed?.kind === 'dynamicAttribute' ||
       parsed?.kind === 'interviewDynamicAttribute'
-        ? codebookDynamicAttribute(parsed)?.options
-        : variableOfParsed(parsed)?.options;
-    return Array.isArray(options) ? options : [];
+        ? codebookDynamicAttribute(parsed)
+        : variableOfParsed(parsed);
+    return definition !== undefined &&
+      'options' in definition &&
+      Array.isArray(definition.options)
+      ? definition.options
+      : [];
   };
   // An option's label as the protocol words it, in the language that it is
   // read in, or the researcher's own words where nobody recorded one.
@@ -306,6 +337,8 @@ export const namingFor = (
   };
   const nodeTypeName = (type: string): string =>
     codebookLabel(sources.codebook?.node?.[type]?.name, type);
+  const edgeTypeName = (type: string): string =>
+    codebookLabel(sources.codebook?.edge?.[type]?.name, type);
   // A use of a function, with its parameters, said of the node that it is
   // read on where that is one of two nodes. The values that it reads are
   // named as they are anywhere else, so each says whose it is.
@@ -328,6 +361,7 @@ export const namingFor = (
         );
       },
       nodeTypeName,
+      edgeTypeName,
     });
     return 'about' in use ? ofEntity(use.about, text) : text;
   };
@@ -510,5 +544,6 @@ export const namingFor = (
     pillFor,
     ofEntity,
     nodeTypeName,
+    edgeTypeName,
   };
 };

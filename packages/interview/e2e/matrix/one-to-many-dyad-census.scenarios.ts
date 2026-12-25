@@ -3,6 +3,10 @@ import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { expect } from '../fixtures/matrix-test.js';
 import { OneToManyDyadCensusFixture } from '../fixtures/one-to-many-dyad-census-fixture.js';
+import {
+  EXISTING_ORDER,
+  EXISTING_ORDER_FUNCTIONS,
+} from '../helpers/existing-order.js';
 import type { InterfaceScenarios } from './types.js';
 
 /** Build a node type with a real "name" text variable id. */
@@ -401,14 +405,16 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
     },
 
     {
-      id: 'creation-order-sort-rule-asterisk',
+      id: 'sort-rule-existing-order',
       covers: ['prompts[].bucketSortOrder'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
         const { nt: person, nameVarId } = addPersonType(synth);
         const friendship = synth.addEdgeType({ name: 'Friendship' });
-        const stage = synth.addStage('OneToManyDyadCensus');
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          functions: EXISTING_ORDER_FUNCTIONS,
+        });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
         });
@@ -420,15 +426,14 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         });
         stage.addPrompt({
           createEdge: friendship.id,
-          bucketSortOrder: [{ property: '*', direction: 'desc' }],
+          bucketSortOrder: [{ function: EXISTING_ORDER, direction: 'desc' }],
         });
         return synth;
       },
       run: async ({ page }) => {
         const census = new OneToManyDyadCensusFixture(page);
-        // Bob is the LAST-created node: '*' sorts by creation index and
-        // direction:'desc' reverses insertion order — proving the magic '*'
-        // property key is a resolvable sort rule, not an implicit fallback.
+        // Bob was added last, so he comes first when Existing order is
+        // descending. Without the rule, Carol would.
         await expect.poll(() => census.getSourceLabel()).toBe('Bob');
       },
     },

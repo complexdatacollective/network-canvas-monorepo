@@ -217,6 +217,58 @@ describe('what keeps an attribute from being encrypted', () => {
     );
   });
 
+  const sortedBy = (rule: Part, more: Part = {}) =>
+    stageWith({
+      type: 'OrdinalBin',
+      prompts: [
+        {
+          id: testId('prompt'),
+          text: { en: 'How often?' },
+          binSortOrder: [
+            { id: testId('sort rule'), direction: 'asc', ...rule },
+          ],
+        },
+      ],
+      ...more,
+    });
+
+  it('is a sort rule by a dynamic attribute or a function that reads its answers', () => {
+    const codebook = codebookWith({
+      person: { dynamicAttributes: { [WRITTEN]: WRITTEN_ATTRIBUTE } },
+    });
+    const byDynamicAttribute = sortedBy({ property: WRITTEN });
+    expect(blockersOf({ stage: byDynamicAttribute, codebook })).toEqual({
+      ...NOTHING,
+      stageRules: [{ stage: byDynamicAttribute, count: 1 }],
+    });
+    const byFunction = sortedBy(
+      { function: FUNCTION },
+      { functions: INITIALS },
+    );
+    expect(blockersOf({ stage: byFunction })).toEqual({
+      ...NOTHING,
+      stageRules: [{ stage: byFunction, count: 1 }],
+    });
+  });
+
+  it('is not a sort rule by the attribute itself, or by a function that does not read it', () => {
+    expect(blockersOf({ stage: sortedBy({ property: SECRET }) })).toEqual(
+      NOTHING,
+    );
+    expect(
+      blockersOf({
+        stage: sortedBy(
+          { function: FUNCTION },
+          {
+            functions: {
+              [FUNCTION]: { function: 'existingOrder', about: 'node' },
+            },
+          },
+        ),
+      }),
+    ).toEqual(NOTHING);
+  });
+
   it('counts every rule of a stage', () => {
     const stage = stageWith({
       filter: { join: 'OR', rules: [nodeRule(), nodeRule(AMOUNT)] },
@@ -368,6 +420,21 @@ describe('what keeps an attribute from being encrypted', () => {
     const RESULT = { [FUNCTION]: findSecret };
     const filterOf = (rule: unknown) => ({ filter: { rules: [rule] } });
 
+    const LAYOUT = testVariableId('layout');
+    /** A Sociogram with a sort rule. */
+    const sortStage = (rule: Part): Part => ({
+      type: 'Sociogram',
+      layout: LAYOUT,
+      background: { concentricCircles: 4, skewedTowardCenter: true },
+      prompts: [
+        {
+          id: testId('prompt'),
+          text: { en: 'Place them.' },
+          sortOrder: [{ id: testId('sort rule'), direction: 'asc', ...rule }],
+        },
+      ],
+    });
+
     const protocolOf = (stage: Part, person: Part) => {
       const { node, ...codebook } = codebookWith({ person });
       return {
@@ -376,6 +443,7 @@ describe('what keeps an attribute from being encrypted', () => {
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           ...codebook,
+          layouts: { [LAYOUT]: { name: 'Layout' } },
           node: {
             ...node,
             [PLACE]: {
@@ -394,16 +462,18 @@ describe('what keeps an attribute from being encrypted', () => {
           },
           {
             id: testId('about them'),
-            type: 'AlterForm',
             label: 'About them',
             subject: { entity: 'node', types: [PERSON] },
-            form: formOf([
-              {
-                id: testId('field'),
-                variable: OTHER,
-                prompt: { en: 'Other?' },
-              },
-            ]),
+            ...(stage.type === undefined && {
+              type: 'AlterForm',
+              form: formOf([
+                {
+                  id: testId('field'),
+                  variable: OTHER,
+                  prompt: { en: 'Other?' },
+                },
+              ]),
+            }),
             ...stage,
           },
           {
@@ -471,6 +541,29 @@ describe('what keeps an attribute from being encrypted', () => {
         true,
         {
           stage: { conditions: conditionOf(functionRule()), functions: RESULT },
+        },
+      ],
+      [
+        'a sort rule by it',
+        false,
+        { stage: sortStage({ property: SECRET, type: PERSON }) },
+      ],
+      [
+        'a sort rule by a dynamic attribute with it',
+        true,
+        {
+          stage: sortStage({ property: WRITTEN, type: PERSON }),
+          person: { dynamicAttributes: { [WRITTEN]: WRITTEN_ATTRIBUTE } },
+        },
+      ],
+      [
+        'a sort rule by a function of it',
+        true,
+        {
+          stage: {
+            ...sortStage({ function: FUNCTION }),
+            functions: INITIALS,
+          },
         },
       ],
       // The stage is about people, so its text and conditions are never about

@@ -8,6 +8,7 @@ import {
   interviewDynamicAttributeName,
 } from '../../../testing/fixtures.ts';
 import type { ValuesCodebook } from '../codebook/values-codebook.ts';
+import type { Conditions } from '../conditions.ts';
 import {
   DEFAULT_NODE_LABEL,
   withDefaultNodeLabel,
@@ -347,6 +348,7 @@ describe('networkReadThrough', () => {
       edges: false,
       nodeOrder: false,
       countedTypes: [PERSON],
+      countedEdgeTypes: [],
     });
   });
 
@@ -355,12 +357,98 @@ describe('networkReadThrough', () => {
       edges: false,
       nodeOrder: true,
       countedTypes: [],
+      countedEdgeTypes: [],
     });
   });
 
   it('says that a rule about the edges of a node reads edges, and one about an edge on screen does not', () => {
     expect(readBy([conditionName(ADULT)]).edges).toBe(true);
     expect(readBy([conditionName(ADULT)], 'edge').edges).toBe(false);
+  });
+});
+
+describe('networkReadThrough of Number of edges', () => {
+  const KNOWS = 'knows';
+  const KNOWN = testId('known');
+  const EVERY = testId('every');
+  const KNOWN_AGAIN = testId('known again');
+  const functions: Functions = {
+    [KNOWN]: { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
+    [KNOWN_AGAIN]: {
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: KNOWS,
+    },
+    [EVERY]: { function: 'numberOfEdges', about: 'node' },
+    [AGE_OF]: {
+      function: 'add',
+      values: [{ number: 1 }, { value: functionName(KNOWN) }],
+    },
+  };
+  const conditions: Conditions = {
+    [ADULT]: {
+      rules: [
+        {
+          type: 'function',
+          id: testId('rule'),
+          options: { function: KNOWN, operator: 'MOST' },
+        },
+      ],
+    },
+  };
+  const readsOf = (
+    names: readonly string[],
+    place: TextReadPlace,
+    codebook?: ValuesCodebook,
+  ) =>
+    networkReadThrough(
+      textReads(
+        names.map((name) => ({ name, place })),
+        codebook,
+      ),
+    );
+  const stage: TextReadPlace = { kind: 'stage', functions, conditions };
+  const counting = {
+    edges: true,
+    nodeOrder: false,
+    countedTypes: [],
+    countedEdgeTypes: [KNOWS],
+  };
+
+  it.each([
+    ['a string', functionName(KNOWN)],
+    ['a parameter of another function', functionName(AGE_OF)],
+    ['a rule', conditionName(ADULT)],
+  ])('says that edges are read through %s', (_, name) => {
+    expect(readsOf([name], stage)).toEqual(counting);
+  });
+
+  it('says that edges are read through a dynamic attribute and a Label', () => {
+    const codebook = codebookWith({
+      label: { en: `{${dynamicAttributeName('node', TITLE)}}` },
+      dynamicAttributes: {
+        [TITLE]: {
+          name: 'Friends',
+          type: 'number',
+          value: { value: functionName(KNOWN) },
+        },
+        [PRONOUN]: { name: 'Popular', type: 'boolean', conditionId: ADULT },
+      },
+      functions,
+      conditions,
+    });
+    expect(readsOf([nodeLabel], PERSON_TEXT, codebook)).toEqual(counting);
+    for (const id of [TITLE, PRONOUN]) {
+      expect(
+        readsOf([dynamicAttributeName('node', id)], STAGE, codebook),
+      ).toEqual(counting);
+    }
+  });
+
+  it('lists each edge type that is counted once, and a count of every type as undefined', () => {
+    expect(
+      readsOf([KNOWN, EVERY, KNOWN_AGAIN].map(functionName), stage),
+    ).toEqual({ ...counting, countedEdgeTypes: [KNOWS, undefined] });
   });
 });
 

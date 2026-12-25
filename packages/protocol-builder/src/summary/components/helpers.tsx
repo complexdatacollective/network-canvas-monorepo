@@ -1,5 +1,7 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import type { Codebook } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import { controlLabel } from '../../sections/collectableTypes.ts';
 import type { IndexEntry } from './SummaryContext.tsx';
@@ -62,3 +64,15 @@ export const getVariableMeta = (
     }
   );
 };
+
+/**
+ * The dynamic attribute of a node type with this id, which is what a sort rule
+ * can name. Ids are unique across the codebook.
+ */
+export const nodeDynamicAttribute = (
+  codebook: Codebook | undefined,
+  id: string,
+) =>
+  Object.values(codebook?.node ?? {})
+    .map((nodeType) => readOwnProperty(nodeType.dynamicAttributes, id))
+    .find((definition) => definition !== undefined);

@@ -50,6 +50,12 @@ The **Data file columns** table, in the **Roster configuration** section of the 
 
 When using a small roster that contains less than 100 nodes, cards representing all members of the roster will be displayed on the interface according to the display and sort options that you have configured. You can define both the default sort order of the cards and the properties that participants can use to sort the list themselves. Participants can scan the list displayed and select the appropriate card(s) to add to their network.
 
+<AppOnly app="current">
+
+To set the default sort order, add a **Sort rule** in the **Sort behavior** section of the stage editor. The rule can sort the cards by an attribute that a column is mapped to, or by the function [**Existing order**](/en/design-protocols/key-concepts/dynamic-attributes#existing-order), which is the order of the rows in the data file. Without a sort rule, the cards keep the order of the data file.
+
+</AppOnly>
+
 When using a large roster that contains more than 100 nodes, participants must use the search function before any cards are shown. Nominating an alter from a large roster uses the following process:
 
 1. The participant types into the search box to search for roster members, based on the search options that you have configured.

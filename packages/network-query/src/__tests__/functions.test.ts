@@ -152,6 +152,45 @@ describe('Node number and Number of nodes', () => {
   });
 });
 
+describe('Existing order', () => {
+  // The two types were added alternately.
+  const networkIndex = createNetworkIndex([
+    { _uid: 'ada', type: 'person', attributes: {} },
+    { _uid: 'park', type: 'place', attributes: {} },
+    { _uid: 'ben', type: 'person', attributes: {} },
+    { _uid: 'cafe', type: 'place', attributes: {} },
+  ]);
+  const positionsBy = (use: FunctionUse) =>
+    ['ada', 'park', 'ben', 'cafe'].map((id) =>
+      valueOf(use, node({}, { entityIds: { node: id }, networkIndex })),
+    );
+
+  it('numbers the nodes of every type together, where Node number numbers each type', () => {
+    expect(positionsBy({ function: 'existingOrder', about: 'node' })).toEqual([
+      1, 2, 3, 4,
+    ]);
+    expect(positionsBy({ function: 'nodeNumber', about: 'node' })).toEqual([
+      1, 1, 2, 2,
+    ]);
+  });
+
+  it('has no result for a node that is not in the network', () => {
+    const existingOrder: FunctionUse = {
+      function: 'existingOrder',
+      about: 'node',
+    };
+    expect(
+      functionReading(
+        existingOrder,
+        node({}, { entityIds: { node: 'gone' }, networkIndex }),
+      ).missing,
+    ).toBe(true);
+    expect(
+      functionReading(existingOrder, node({}, { networkIndex })).missing,
+    ).toBe(true);
+  });
+});
+
 describe('First letters and Initials', () => {
   const FIND = testId('find name');
   const functions = { [FIND]: find('name') };

@@ -19,6 +19,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
+import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { createInitialNetwork } from '../../contract/network';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
@@ -100,7 +101,14 @@ const createTypedStore = (nodes: NcNode[], protocolLocale = 'en') =>
             }),
           },
         },
-        stages: [],
+        stages: [
+          {
+            id: testId('stage'),
+            type: 'Information',
+            label: 'Information',
+            content: { en: 'Hello' },
+          },
+        ],
       },
     },
     { onSync: () => Promise.resolve() },
@@ -207,7 +215,9 @@ function renderSorted(
 ) {
   const seen: string[][] = [];
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <Provider store={store}>{children}</Provider>
+    <Provider store={store}>
+      <CurrentStepProvider>{children}</CurrentStepProvider>
+    </Provider>
   );
   const rendered = renderHook(
     () => {
@@ -373,7 +383,7 @@ describe('useNodeTypeSortedList collation', () => {
               locales: [protocolLocale],
             }}
           >
-            {children}
+            <CurrentStepProvider>{children}</CurrentStepProvider>
           </TestProtocolLocalization>
         </InterviewI18nProvider>
       </Provider>

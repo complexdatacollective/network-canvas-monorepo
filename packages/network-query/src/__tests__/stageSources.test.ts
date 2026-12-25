@@ -155,6 +155,18 @@ describe('stageNetworkReads', () => {
       ).nodes,
     ).toBe(true);
   });
+
+  it('reads the edges that a function of the stage counts', () => {
+    expect(
+      stageNetworkReads(
+        {
+          ...STAGE,
+          functions: { [COUNT]: { function: 'numberOfEdges', about: 'node' } },
+        },
+        personWith({}),
+      ),
+    ).toEqual({ edges: true, nodes: false });
+  });
 });
 
 describe('stageLogicSources', () => {

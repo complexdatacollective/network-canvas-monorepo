@@ -6,6 +6,7 @@ import {
 } from '@codaco/app-i18n/messages';
 import {
   FUNCTION_DEFINITIONS,
+  FUNCTION_KINDS,
   type FunctionDefinition,
   type FunctionKind,
   type FunctionParameterDefinition,
@@ -25,13 +26,14 @@ import {
   type FunctionParameterDraft,
   type FunctionUseDraft,
   parameterValuesOf,
+  typedEntityOf,
 } from './functionDraft.ts';
 
 /**
  * What a function is read on, which decides where the Insert attribute menu
  * lists it, derived from its definition (`FUNCTION_DEFINITIONS`):
  * - `node`: a node in context, which the use names as its `about` (Find
- *   attribute, Node number), listed in that node's group;
+ *   attribute, Node number, Number of edges, Existing order), listed in that node's group;
  * - `value`: a value of an entity in context, which its `subject` parameter
  *   has to read, because it takes no literal (First letters, Initials), listed
  *   in that entity's group;
@@ -51,6 +53,15 @@ export const functionReading = (kind: FunctionKind): FunctionReading => {
     : 'none';
 };
 
+/**
+ * Whether a rule can compare the function's result for a node with its results
+ * for the other nodes of the same type (`comparisons`).
+ */
+export const comparesNodes = (kind: FunctionKind): boolean => {
+  const definition: FunctionDefinition = FUNCTION_DEFINITIONS[kind];
+  return definition.comparisons !== undefined;
+};
+
 /** The parameters of a function, in order. */
 export const functionParameters = (
   kind: FunctionKind,
@@ -63,11 +74,13 @@ export const functionResult = (kind: FunctionKind): FunctionValueType =>
 
 /**
  * The functions read on an entity, in the order in which an entity's group
- * lists them (mockup 04): Node number, Find attribute, First letters,
- * Initials.
+ * lists them (mockup 04): Node number, Number of edges, Find attribute, First
+ * letters, Initials. "Existing order" is not among them, because only a sort rule can
+ * use it (`isSortOnly`).
  */
 export const ENTITY_FUNCTIONS: readonly FunctionKind[] = [
   'nodeNumber',
+  'numberOfEdges',
   'findAttribute',
   'firstLetters',
   'initials',
@@ -87,6 +100,13 @@ export const CONTEXT_FREE_FUNCTIONS: readonly FunctionKind[] = [
   'yearsSince',
   'today',
 ];
+
+/** The functions that only a sort rule can use. */
+export const SORT_ONLY_FUNCTIONS: readonly FunctionKind[] =
+  FUNCTION_KINDS.filter((kind) => {
+    const definition: FunctionDefinition = FUNCTION_DEFINITIONS[kind];
+    return definition.sortOnly === true;
+  });
 
 const functionDescriptionMessages = defineMessages({
   nodeNumber: {
@@ -108,6 +128,13 @@ const functionDescriptionMessages = defineMessages({
     defaultMessage: 'How many nodes of the chosen type the network contains.',
     description:
       'Explains the function Number of nodes above its parameters, and under its name in lists of attributes and functions.',
+  },
+  numberOfEdges: {
+    id: 'protocolBuilder.functions.numberOfEdgesDescription',
+    defaultMessage:
+      'How many edges the node has, of the chosen type or of any type.',
+    description:
+      'Explains the function Number of edges above its parameter, and under its name in lists of attributes and functions. An edge is a relationship between two nodes. The function counts the edges of one type, or of every type where the researcher chooses no type.',
   },
   firstLetters: {
     id: 'protocolBuilder.functions.firstLettersOfText',
@@ -165,6 +192,12 @@ const functionDescriptionMessages = defineMessages({
     defaultMessage: 'The date on which the interview takes place.',
     description:
       'Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes.',
+  },
+  existingOrder: {
+    id: 'protocolBuilder.functions.existingOrderDescription',
+    defaultMessage: 'The order in which the nodes were added to the interview.',
+    description:
+      'Says what the function Existing order gives, under its name in the list of what a sort rule can sort by. Only a sort rule can use this function. The nodes of every type are counted together.',
   },
 }) satisfies Record<FunctionKind, unknown>;
 
@@ -279,18 +312,21 @@ export const functionMenuLabel = (
  */
 type FunctionUseWords = Pick<FunctionUseDraft, 'function' | 'parameters'>;
 
-/** What the values and node types that a function reads are called. */
+/** What the values, node types and edge types that a function reads are called. */
 export type FunctionValueNames = Readonly<{
   /** What a value that a parameter reads is called. */
   valueName: (name: string) => string;
   /** What a node type is called. */
   nodeTypeName: (type: string) => string;
+  /** What an edge type is called. */
+  edgeTypeName: (type: string) => string;
 }>;
 
 /** Names for a use whose parameters have no values, which asks for none. */
 const NO_VALUE_NAMES: FunctionValueNames = {
   valueName: (name) => name,
   nodeTypeName: (type) => type,
+  edgeTypeName: (type) => type,
 };
 
 /**
@@ -304,16 +340,22 @@ export const dateText = (intl: IntlShape, date: string): string =>
 
 /**
  * A parameter's value in words: its text, a regular expression between
- * slashes, a number, a date, a value's name, or a node type's name. Empty for a
- * parameter without a value, which shows its placeholder instead.
+ * slashes, a number, a date, a value's name, or the name of a node type or an
+ * edge type. Empty for a parameter without a value, which shows its placeholder
+ * instead.
  */
 export const parameterValueText = (
   intl: IntlShape,
+  parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
   names: FunctionValueNames,
 ): string => {
-  if (value === undefined) return '';
-  if (typeof value === 'string') return names.nodeTypeName(value);
+  if (value === undefined || value === '') return '';
+  if (typeof value === 'string') {
+    return typedEntityOf(parameter) === 'edge'
+      ? names.edgeTypeName(value)
+      : names.nodeTypeName(value);
+  }
   if ('text' in value) return value.text;
   if ('pattern' in value) return `/${value.pattern}/`;
   if ('numberText' in value) return value.numberText;
@@ -357,7 +399,7 @@ export const functionUseWords = (
       parameter.key,
     )?.placeholder;
     return parameterValuesOf(use, parameter).map((value) => {
-      const text = parameterValueText(intl, value, names);
+      const text = parameterValueText(intl, parameter, value, names);
       if (text !== '') return text;
       return placeholder === undefined ? '' : intl.formatMessage(placeholder);
     });

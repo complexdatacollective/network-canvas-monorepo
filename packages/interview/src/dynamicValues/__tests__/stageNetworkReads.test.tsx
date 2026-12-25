@@ -11,10 +11,11 @@ import {
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  type NcEdge,
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { testId, testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
 import {
   alterFormStages,
@@ -22,7 +23,7 @@ import {
   NODE_TYPE,
 } from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
-import { deleteNode } from '../../store/modules/session';
+import { addEdge, deleteNode } from '../../store/modules/session';
 import { DynamicValueEntity, StageDynamicValues } from '../DynamicValueScope';
 
 const AGE = testVariableId('age');
@@ -108,6 +109,105 @@ describe('the network a stage’s text is given', () => {
     renderOnNode(`Number {${placeInList}}`);
     expect(screen.getByTestId('text')).toHaveTextContent(/^Number 1$/);
   });
+});
+
+describe('the edges that text on a stage counts', () => {
+  const KNOWS = testTypeId('knows');
+  const EDGES = testId('function edges');
+  const FRIENDS = testId('dynamic attribute friends');
+  const counting = {
+    [EDGES]: { function: 'numberOfEdges', about: 'node' },
+  } as const;
+  const showing = (name: string) => `{${name}}`;
+
+  it.each([
+    [
+      'a function of the stage',
+      showing(dynamicValueNameFor({ kind: 'function', id: EDGES })),
+      { stage: counting, personType: {} },
+    ],
+    [
+      'a dynamic attribute of the node type',
+      showing(
+        dynamicValueNameFor({
+          kind: 'dynamicAttribute',
+          role: 'node',
+          id: FRIENDS,
+        }),
+      ),
+      {
+        stage: undefined,
+        personType: {
+          functions: counting,
+          dynamicAttributes: {
+            [FRIENDS]: {
+              name: 'friends',
+              type: 'number' as const,
+              value: {
+                value: dynamicValueNameFor({ kind: 'function', id: EDGES }),
+              },
+            },
+          },
+        },
+      },
+    ],
+  ])(
+    'are followed as the network changes, through %s',
+    async (_how, shown, { stage: functions, personType }) => {
+      const id = NODE[entityPrimaryKeyProperty];
+      const other: NcNode = {
+        ...NODE,
+        [entityPrimaryKeyProperty]: testId('other node'),
+      };
+      const known: NcEdge = {
+        [entityPrimaryKeyProperty]: testId('edge'),
+        [entityAttributesProperty]: {},
+        type: KNOWS,
+        from: other[entityPrimaryKeyProperty],
+        to: id,
+      };
+      const [alterForm] = alterFormStages;
+      if (alterForm === undefined) throw new Error('No Alter Form');
+      const store = createEncryptionStore(
+        [NODE, other],
+        [{ ...alterForm, ...(functions && { functions }) }],
+        VARIABLES,
+        {
+          edges: [known],
+          personType,
+          edgeTypes: { [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' } },
+        },
+      );
+      render(
+        <Provider store={store}>
+          <TestProtocolLocalization>
+            <StageDynamicValues stage={store.getState().protocol.stages[0]}>
+              <DynamicValueEntity
+                attributes={{ node: NODE[entityAttributesProperty] }}
+                ids={{ node: id }}
+                types={{ node: NODE_TYPE }}
+              >
+                <Text value={{ en: `Edges: ${shown}` }} />
+              </DynamicValueEntity>
+            </StageDynamicValues>
+          </TestProtocolLocalization>
+        </Provider>,
+      );
+      expect(screen.getByTestId('text')).toHaveTextContent(/^Edges: 1$/);
+
+      await act(async () => {
+        await store.dispatch(
+          addEdge({
+            from: id,
+            to: other[entityPrimaryKeyProperty],
+            type: KNOWS,
+            currentStep: 0,
+          }),
+        );
+      });
+      expect(screen.getByTestId('text')).toHaveTextContent(/^Edges: 2$/);
+    },
+  );
 });
 
 describe('the network that text outside a stage is given', () => {

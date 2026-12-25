@@ -385,9 +385,12 @@ export {
   ownerPath,
 } from './schemas/9/codebook/owners.ts';
 // The names that one definition writes, and those of the functions that rules
-// compare.
+// compare and that sort rules sort by.
 export { valueNamesIn } from './schemas/9/definition-names.ts';
-export { functionNamesInRules } from './schemas/9/used-definitions.ts';
+export {
+  functionNamesInRules,
+  functionNamesInSortRules,
+} from './schemas/9/used-definitions.ts';
 // What the codebook's definitions read, with the path of each read, and what
 // depends on a definition. The walk of what text and rules read, by role, is
 // `text-reads.ts`.
@@ -412,7 +415,10 @@ export {
 } from './schemas/9/dynamic-attribute-checks.ts';
 // Whether a rule names a dynamic attribute, and which rules each place that
 // contains them can have.
-export { namesDynamicAttribute } from './schemas/9/rule-attributes.ts';
+export {
+  functionRuleOperators,
+  namesDynamicAttribute,
+} from './schemas/9/rule-attributes.ts';
 export {
   RULE_SITES,
   type RuleSite,
@@ -421,6 +427,16 @@ export {
   type StageRules,
   stageRulesOf,
 } from './schemas/9/rule-sites.ts';
+// What the sort rules of each place that contains them can sort by.
+export {
+  isStoredFunctionSortRule,
+  SORT_SITES,
+  type SortSite,
+  sortSiteAllowsFunction,
+  type SortSiteDefinition,
+  type StageSortRules,
+  stageSortRulesOf,
+} from './schemas/9/sort-sites.ts';
 // The attributes that are written to one export file. Also its own subpath,
 // `./exported-attributes`.
 export {
@@ -477,6 +493,7 @@ export {
   type FunctionUse,
   FunctionUseSchema,
   isFunctionKind,
+  isSortOnly,
   valueReadsFunction,
   valueTypeFits,
 } from './schemas/9/functions.ts';
@@ -511,17 +528,11 @@ export {
   type Condition,
   CONDITION_ROLES,
   type ConditionRole,
-  type ConditionRule,
   type Conditions,
   ConditionSchema,
   ConditionsSchema,
   createConditionId,
-  type EdgeCountComparison,
-  EdgeCountComparisons,
   isConditionRole,
-  edgeCountNeedsValue,
-  type EdgeCountRule,
-  isEdgeCountRule,
 } from './schemas/9/conditions.ts';
 export {
   dynamicValueContextFor,

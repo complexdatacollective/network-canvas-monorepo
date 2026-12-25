@@ -10,6 +10,8 @@ import {
   type Functions,
   RULE_SITES,
   type RuleSite,
+  SORT_SITES,
+  type SortSite,
 } from '@codaco/protocol-validation';
 
 import {
@@ -36,7 +38,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.stageFunctionRules.ofNodeType',
     defaultMessage: 'Node type: {type}',
     description:
-      'Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type.',
+      'Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types, or is a sort rule that sorts nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type.',
   },
   ofEdgeType: {
     id: 'protocolBuilder.stageFunctionRules.ofEdgeType',
@@ -46,12 +48,16 @@ const messages = defineMessages({
   },
 });
 
+const isSortSite = (site: RuleSite | SortSite): site is SortSite =>
+  Object.hasOwn(SORT_SITES, site);
+
 /**
  * The entities that the functions at a site can read: the ego alone where the
  * rules are not asked of one node or edge, and otherwise the node or the edge
- * that is filtered too.
+ * that is filtered, or the node that is sorted, too.
  */
-const rolesAt = (site: RuleSite): ReadonlySet<DynamicValueRole> => {
+const rolesAt = (site: RuleSite | SortSite): ReadonlySet<DynamicValueRole> => {
+  if (isSortSite(site)) return new Set<DynamicValueRole>(['node', 'ego']);
   const allowed = RULE_SITES[site].function;
   switch (allowed) {
     case 'none':
@@ -100,7 +106,7 @@ const asOneType = (
  * read by rules.
  */
 const siteContext = (
-  site: RuleSite,
+  site: RuleSite | SortSite,
   codebook: Readonly<Codebook>,
   functions: Functions,
 ): DynamicValueSiteContext => {
@@ -157,20 +163,45 @@ const withItsType = (
   };
 };
 
+/** `codebook` with only the node types in `nodeTypes`. */
+const withNodeTypes = (
+  codebook: Readonly<Codebook>,
+  nodeTypes: readonly string[],
+): Readonly<Codebook> => ({
+  ...codebook,
+  node: Object.fromEntries(
+    Object.entries(codebook.node ?? {}).filter(([type]) =>
+      nodeTypes.includes(type),
+    ),
+  ),
+});
+
 /**
- * What the rules at `site` need to compare a function's result, from the
- * functions that `owner` declares: the stage, for every site there is.
+ * What the rules at `site` need to compare a function's result, or to sort by
+ * it, from the functions that `owner` declares: the stage, for every site there
+ * is. Where `nodeTypes` is given, as for sort rules, the node is of one of
+ * those types, so the parameters offer only their attributes. A value of
+ * another type that a parameter already reads keeps its name.
  */
 const stageFunctionRules = (
-  site: RuleSite,
+  site: RuleSite | SortSite,
+  nodeTypes: readonly string[] | undefined,
   owner: Pick<EditorOwner, 'definitions' | 'writeDefinitions'>,
   codebook: Readonly<Codebook>,
   intl: IntlShape,
   direction: 'ltr' | 'rtl',
 ): FunctionRuleSource | undefined => {
-  if (RULE_SITES[site].function === 'none') return undefined;
+  if (!isSortSite(site) && RULE_SITES[site].function === 'none') {
+    return undefined;
+  }
   const functions = functionsOf(owner.definitions.functions);
   const context = siteContext(site, codebook, functions);
+  const offeredCodebook =
+    nodeTypes === undefined ? codebook : withNodeTypes(codebook, nodeTypes);
+  const offered =
+    nodeTypes === undefined
+      ? context
+      : siteContext(site, offeredCodebook, functions);
   const { writeDefinitions } = owner;
   return {
     naming: namingFor(intl, {
@@ -178,13 +209,13 @@ const stageFunctionRules = (
       codebook,
       interfaceLanguage: { lang: intl.locale, dir: direction },
     }),
-    choices: dynamicValueChoices(context).map((choice) =>
-      withItsType(choice, codebook, intl),
+    choices: dynamicValueChoices(offered).map((choice) =>
+      withItsType(choice, offeredCodebook, intl),
     ),
-    entities: entitiesInContext(context),
+    entities: entitiesInContext(offered),
     codebook,
     functions,
-    site,
+    ...(!isSortSite(site) && { site }),
     ...(writeDefinitions !== undefined && {
       add: (uses: Functions) =>
         writeDefinitions((current) => ({
@@ -200,7 +231,8 @@ const stageFunctionRules = (
  * where no function can be compared, or where nothing owns the rules.
  */
 export function useStageFunctionRules(
-  site: RuleSite,
+  site: RuleSite | SortSite,
+  nodeTypes?: readonly string[],
 ): FunctionRuleSource | undefined {
   const owner = useContext(EditorOwnerContext);
   const codebook = useRuleCodebook();
@@ -210,8 +242,8 @@ export function useStageFunctionRules(
     () =>
       owner === null
         ? undefined
-        : stageFunctionRules(site, owner, codebook, intl, direction),
-    [site, owner, codebook, intl, direction],
+        : stageFunctionRules(site, nodeTypes, owner, codebook, intl, direction),
+    [site, nodeTypes, owner, codebook, intl, direction],
   );
 }
 

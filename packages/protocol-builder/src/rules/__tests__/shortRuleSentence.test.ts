@@ -166,7 +166,7 @@ describe('shortConditionSentence', () => {
         codebook: {},
         functions: {
           label: (id) => (id === INITIALS ? 'Initials' : undefined),
-          resultType: (id) => (id === INITIALS ? 'text' : undefined),
+          kind: (id) => (id === INITIALS ? 'initials' : undefined),
         },
       },
     );
@@ -184,8 +184,8 @@ describe('shortConditionSentence', () => {
     });
     const functions = {
       label: (id: string) => (id === NODE_NUMBER ? 'رقم العقدة' : undefined),
-      resultType: (id: string) =>
-        id === NODE_NUMBER ? ('number' as const) : undefined,
+      kind: (id: string) =>
+        id === NODE_NUMBER ? ('nodeNumber' as const) : undefined,
     };
     const existsRule = {
       id: testId('rule/person'),

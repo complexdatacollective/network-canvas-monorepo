@@ -43,6 +43,9 @@ const messages = defineMessages({
   },
 });
 
+/** Said by a list with no rows, whose caller has no words of its own for it. */
+export const emptyListMessage = messages.emptyState;
+
 // Row background reads `--rule-bg` so callers
 // can flip it without re-defining the row layout.
 //

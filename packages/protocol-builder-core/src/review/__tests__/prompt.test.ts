@@ -46,7 +46,7 @@ it('is, byte for byte, the prompt that is on record', () => {
     createHash('sha256')
       .update(`${REVIEW_SYSTEM_PROMPT}\n${message}`)
       .digest('hex'),
-  ).toBe('6868c220cdf30890091fc937d9d486b7cf3dde70afa141a32c3a91e56e2a7577');
+  ).toBe('49628818032030ce89490a67128ee75b77b94bc0a3a5410e138eefc4143d0765');
 });
 
 describe('the system prompt', () => {
@@ -128,6 +128,35 @@ describe('the protocol reference', () => {
   // stored on the nodes it creates (common/data-file-columns.ts).
   it('forbids changing a data file’s column mapping', () => {
     expect(PROTOCOL_REFERENCE).toContain('Never change a columnMapping');
+  });
+
+  // packages/protocol-validation/src/schemas/9/filters/sort.ts: the order in
+  // which the nodes were added is the function "Existing order", which a sort
+  // rule names by its id in the stage's functions, and `"*"` is refused.
+  it('describes a sort rule by a function, and no longer the property "*"', () => {
+    expect(PROTOCOL_REFERENCE).not.toContain('"property": "*"');
+    expect(PROTOCOL_REFERENCE).not.toContain('nomination order');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '{ "id", "function": <id in the stage\'s "functions">, "direction" }',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      '{ "function": "existingOrder", "about": "node" }',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/filters/filter.ts: `MOST` and
+  // `FEWEST` take no value, and only a rule about the function "Number of edges"
+  // can have them. The model must not report such a rule as unfinished.
+  it('describes the operators MOST and FEWEST of a rule about Number of edges', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'The function numberOfEdges counts the edges of a node',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'the operator MOST or FEWEST, which takes no value',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'Nodes that tie for the highest, or for the lowest, all match, and no node matches when every node of the type has the same number.',
+    );
   });
 
   // Stage dynamic attributes and `node_isParticipant` were removed from
@@ -324,9 +353,9 @@ describe('the protocol reference', () => {
     );
   });
 
-  it('is version 12', () => {
+  it('is version 14', () => {
     expect(PROTOCOL_REFERENCE).toMatch(
-      /^# Protocol reference \(schema 9\), v12\n/u,
+      /^# Protocol reference \(schema 9\), v14\n/u,
     );
   });
 });

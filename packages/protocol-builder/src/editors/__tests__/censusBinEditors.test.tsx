@@ -73,8 +73,17 @@ const BUCKET_SORT_ORDER = [
     direction: 'asc',
   },
 ];
+/** The stage's use of Existing order, which its bin order sorts by. */
+const EXISTING_ORDER = testId('existing-order');
+const EXISTING_ORDER_FUNCTIONS = {
+  [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+};
 const BIN_SORT_ORDER = [
-  { id: testId('bin-sort-rule-1'), property: '*', direction: 'desc' },
+  {
+    id: testId('bin-sort-rule-1'),
+    function: EXISTING_ORDER,
+    direction: 'desc',
+  },
 ];
 
 const FILTER = {
@@ -210,7 +219,7 @@ type EditorCase = Readonly<{
 /** The two controls one open sort-order group offers, inside that group. */
 const sortRuleControls = (group: string): readonly Control[] => [
   { role: 'switch', name: group, checked: true },
-  { role: 'attribute', name: 'Attribute', within: group },
+  { role: 'attribute', name: 'Sort by', within: group },
   { role: 'combobox', name: 'Direction', within: group },
 ];
 
@@ -269,7 +278,11 @@ const ONE_TO_MANY_PROMPT = {
       ),
       order: ['man', 'woman'],
     },
-    { id: testId('bin-sort-rule-2'), property: '*', direction: 'desc' },
+    {
+      id: testId('bin-sort-rule-2'),
+      function: EXISTING_ORDER,
+      direction: 'desc',
+    },
   ],
 };
 
@@ -485,6 +498,7 @@ const CASES: readonly EditorCase[] = [
       ...CENSUS_COMMON,
       label: 'Full one-to-many dyad census',
       prompts: [ONE_TO_MANY_PROMPT],
+      functions: EXISTING_ORDER_FUNCTIONS,
     },
     codebook: {
       edge: {
@@ -574,6 +588,7 @@ const CASES: readonly EditorCase[] = [
       behaviours: { interactionMode: 'select', requireCompletePlacement: true },
       unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [ORDINAL_BIN_PROMPT],
+      functions: EXISTING_ORDER_FUNCTIONS,
     },
     prompt: ORDINAL_BIN_PROMPT,
     authoredBy: {
@@ -627,6 +642,7 @@ const CASES: readonly EditorCase[] = [
       behaviours: { interactionMode: 'select', requireCompletePlacement: true },
       unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [CATEGORICAL_BIN_PROMPT],
+      functions: EXISTING_ORDER_FUNCTIONS,
     },
     prompt: CATEGORICAL_BIN_PROMPT,
     authoredBy: {

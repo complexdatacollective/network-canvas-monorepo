@@ -95,11 +95,6 @@
     "es": "Reglas de orden del contenedor",
     "from": "74a07e626 architect.sections.binSortOrderSection.binSortRules"
   },
-  "protocolBuilder.censusPrompts.sortRulesDroppedHint": {
-    "en": "Add one or more rules to determine the order in which nodes are displayed in the bin after they have been placed. Use the asterisk property to sort by the order that nodes were placed.",
-    "es": "Añade una o varias reglas para determinar el orden de los nodos en el contenedor después de colocarlos. Usa la propiedad asterisco para ordenar por el momento en que se colocaron.",
-    "from": "74a07e626 architect.sections.binSortOrderSection.addOneOrMoreRulesTo"
-  },
   "protocolBuilder.censusPrompts.binOrderAddLabel": {
     "en": "Add new bin sort rule",
     "es": "Añadir nueva regla de orden del contenedor",
@@ -125,11 +120,6 @@
     "en": "Bucket sort rules",
     "es": "Reglas de orden de la reserva",
     "from": "74a07e626 architect.sections.bucketSortOrderSection.bucketSortRules"
-  },
-  "protocolBuilder.censusPrompts.sortRulesAddedHint": {
-    "en": "Add one or more rules to determine the order in which nodes are displayed in the bucket before they are placed. Use the asterisk property to sort by the order that nodes were created.",
-    "es": "Añade una o varias reglas para determinar el orden de los nodos en la reserva antes de colocarlos. Usa la propiedad asterisco para ordenar por el momento en que se crearon.",
-    "from": "74a07e626 architect.sections.bucketSortOrderSection.addOneOrMoreRulesTo"
   },
   "protocolBuilder.censusPrompts.bucketOrderAddLabel": {
     "en": "Add new bucket sort rule",

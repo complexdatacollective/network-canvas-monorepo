@@ -14,28 +14,33 @@ import {
 } from '@codaco/fresco-ui/typography/UnorderedList';
 import {
   type CurrentProtocol,
+  isStoredFunctionSortRule,
   type LocalizedString,
+  dynamicValueNameFor,
   NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
 } from '@codaco/protocol-validation';
 import {
   getCensusTypePairs,
   isDirectedEdgeType,
   oneToManyRepeatsPairs,
 } from '@codaco/protocol-validation/edge-type-rules';
+import { isRecord } from '@codaco/shared-consts';
 
 import {
   type DrawnPair,
   drawnPair,
 } from '../../../editors/dyad-census/sections/drawnCensusPairs.ts';
 import { removeAfterConsiderationMessages } from '../../../editors/one-to-many-dyad-census/sections/removeAfterConsiderationMessages.ts';
+import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { summaryMessages } from '../../summaryMessages.ts';
 import EntityBadge from '../EntityBadge.tsx';
 import { SummaryValue } from '../helpers.tsx';
 import MiniTable from '../MiniTable.tsx';
 import SummaryContext from '../SummaryContext.tsx';
 import { SummaryMarkdown } from '../SummaryText.tsx';
+import { useStageNaming } from '../useStageNaming.ts';
 import Variable from '../Variable.tsx';
+
 const extraMessages = defineMessages({
   sortOrder: {
     id: 'protocolBuilder.presentation.sortOrder',
@@ -61,12 +66,6 @@ const extraMessages = defineMessages({
     defaultMessage: 'in this order',
     description:
       'Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after "Node type". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes.',
-  },
-  nominationOrder: {
-    id: 'protocolBuilder.summary.prompt.nominationOrder',
-    defaultMessage: 'Order of nomination',
-    description:
-      'Item in the sort order list of a prompt in the printable protocol summary, followed by "ascending" or "descending" in brackets: the nodes are sorted by the order in which they were added to the network during the interview.',
   },
   nodeTypeSortProperty: {
     id: 'protocolBuilder.summary.prompt.nodeTypeSortProperty',
@@ -261,7 +260,13 @@ const isLocalizedString = (value: unknown): value is LocalizedString =>
 const renderLocalizedText = (text: unknown) =>
   isLocalizedString(text) ? <SummaryMarkdown value={text} /> : null;
 
-type SortRule = {
+type FunctionSortRule = {
+  /** The id of the stage's use of the function that the rule sorts by. */
+  function: string;
+  direction?: string;
+};
+
+type PropertySortRule = {
   property: string;
   direction?: string;
   /**
@@ -276,18 +281,18 @@ type SortRule = {
   type?: unknown;
 };
 
+type SortRule = FunctionSortRule | PropertySortRule;
+
 const isSortValue = (value: unknown): value is string | number =>
   typeof value === 'string' || typeof value === 'number';
 
 const isSortRule = (rule: unknown): rule is SortRule =>
-  typeof rule === 'object' &&
-  rule !== null &&
-  'property' in rule &&
-  typeof rule.property === 'string' &&
-  (('direction' in rule && typeof rule.direction === 'string') ||
-    ('order' in rule &&
-      Array.isArray(rule.order) &&
-      rule.order.every(isSortValue)));
+  isStoredFunctionSortRule(rule)
+    ? typeof rule.direction === 'string'
+    : isRecord(rule) &&
+      typeof rule.property === 'string' &&
+      (typeof rule.direction === 'string' ||
+        (Array.isArray(rule.order) && rule.order.every(isSortValue)));
 
 // Variable ids are unique across the codebook, so a bin stage's rule, which
 // names no node type, is found by searching every node type.
@@ -301,14 +306,44 @@ const optionsOf = (
       ? [codebook.node?.[type]]
       : Object.values(codebook.node ?? {});
   const variable = nodeTypes
-    .map((nodeType) => nodeType?.variables?.[property])
+    .map(
+      (nodeType) =>
+        nodeType?.variables?.[property] ??
+        nodeType?.dynamicAttributes?.[property],
+    )
     .find((definition) => definition !== undefined);
   return variable?.type === 'categorical' || variable?.type === 'ordinal'
     ? variable.options
     : [];
 };
 
-const SortRuleItem = ({ rule }: { rule: SortRule }) => {
+/** A rule by a function, named with its parameters as the stage's text is. */
+const FunctionSortRuleItem = ({ rule }: { rule: FunctionSortRule }) => {
+  const intl = useAppIntl();
+  const naming = useStageNaming();
+  if (naming === undefined) return null;
+  const pill = naming.pillFor(
+    dynamicValueNameFor({ kind: 'function', id: rule.function }),
+  );
+  return (
+    <li>
+      {intl.formatMessage(extraMessages.sortOrder, {
+        property: renderProperty(
+          <VariablePill
+            {...pill}
+            size="lg"
+            className="max-w-[7cm]"
+            describeKind
+          />,
+        ),
+        direction: renderSmall,
+        directionLabel: directionLabel(rule.direction, intl),
+      })}
+    </li>
+  );
+};
+
+const PropertySortRuleItem = ({ rule }: { rule: PropertySortRule }) => {
   const intl = useAppIntl();
   const {
     protocol: { codebook },
@@ -317,8 +352,6 @@ const SortRuleItem = ({ rule }: { rule: SortRule }) => {
   const byNodeType = property === NODE_TYPE_SORT_KEY;
   const propertyLabel = byNodeType ? (
     intl.formatMessage(extraMessages.nodeTypeSortProperty)
-  ) : property === NOMINATION_ORDER_SORT_KEY ? (
-    intl.formatMessage(extraMessages.nominationOrder)
   ) : (
     <Variable id={property} />
   );
@@ -368,14 +401,18 @@ const SortRuleItem = ({ rule }: { rule: SortRule }) => {
 const renderSortOrder = (rules: unknown) =>
   Array.isArray(rules) && rules.every(isSortRule) ? (
     <UnorderedList>
-      {rules.map((rule, index) => (
+      {rules.map((rule, index) =>
         // Two rules can sort the same property of the same node type, so the
         // index keeps their keys apart.
-        <SortRuleItem
-          key={`${index}-${String(rule.type)}-${rule.property}`}
-          rule={rule}
-        />
-      ))}
+        'function' in rule ? (
+          <FunctionSortRuleItem key={`${index}-${rule.function}`} rule={rule} />
+        ) : (
+          <PropertySortRuleItem
+            key={`${index}-${String(rule.type)}-${rule.property}`}
+            rule={rule}
+          />
+        ),
+      )}
     </UnorderedList>
   ) : null;
 
@@ -422,8 +459,6 @@ const attributes: Array<
   ],
   ['otherOptionLabel', extraMessages.otheroptionlabel, renderLocalizedText],
 ];
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** One row for each node type a highlight prompt marks, with its attribute. */
 const highlightRows = (highlight: unknown, intl: IntlShape): ReactNode[][] =>

@@ -531,7 +531,7 @@ describe('rules that compare a function', () => {
       {
         path: `${RULE}.operator`,
         message:
-          'This rule compares the result of the "Find attribute" function, which is text, in a way that text cannot be compared. Choose another comparison.',
+          'This rule uses a comparison that is not available for the result of the "Find attribute" function, which is text. Choose another comparison.',
       },
     ]);
   });

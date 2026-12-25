@@ -9,7 +9,6 @@ import {
 } from './codebook/owners.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import type { ResolvedSubject } from './common/subjects.ts';
-import type { ConditionRule } from './conditions.ts';
 import { writtenNames } from './definition-names.ts';
 import {
   dynamicValueNameFor,
@@ -88,7 +87,7 @@ const functionRef = (owner: DefinitionOwner, id: string): DefinitionRef => ({
 const ruleReads = (
   codebook: ValuesCodebook,
   owner: DefinitionOwner,
-  rule: ConditionRule,
+  rule: FilterRule,
   path: Path,
 ): DefinitionRead[] => {
   const target = ruleTargetOf(codebook, rule);
@@ -100,8 +99,7 @@ const ruleReads = (
   // An edge type's own rules compare the edge itself; any other rule about an
   // edge first looks for the edges of a node.
   const edges: DefinitionRead[] =
-    rule.type === 'edge' &&
-    (target.kind === 'edgeCount' || owner.entity !== 'edge')
+    rule.type === 'edge' && owner.entity !== 'edge'
       ? [
           {
             kind: 'edges',
@@ -250,6 +248,16 @@ const functionReads = (
     case 'numberOfNodes':
       reads.push({ ...read, kind: 'nodeCount', type: use.nodeType });
       break;
+    case 'numberOfEdges':
+      if (nodeType !== undefined) {
+        const { edgeType } = use;
+        reads.push({
+          ...read,
+          kind: 'edges',
+          ...(edgeType !== undefined && { type: edgeType }),
+        });
+      }
+      break;
     case 'today':
     case 'yearsSince':
       reads.push({ ...read, kind: 'today' });
@@ -261,6 +269,8 @@ const functionReads = (
     case 'multiply':
     case 'divide':
     case 'average':
+    // No definition of the codebook can use it (`sortOnly`).
+    case 'existingOrder':
       break;
   }
   return reads;

@@ -2,12 +2,7 @@ import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { DefinitionOwner } from './codebook/owners.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
-import {
-  type ConditionRole,
-  type ConditionRule,
-  type Conditions,
-  isEdgeCountRule,
-} from './conditions.ts';
+import type { ConditionRole, Conditions } from './conditions.ts';
 import { ruleAttributeEncrypted } from './definition-graph.ts';
 import {
   type DynamicValueRole,
@@ -29,6 +24,7 @@ import {
   type Functions,
 } from './functions.ts';
 import {
+  functionRuleOperators,
   namesDynamicAttribute,
   resolveRuleAttribute,
 } from './rule-attributes.ts';
@@ -66,11 +62,11 @@ const CHECKED_WITHOUT_PASSPHRASE =
 
 /**
  * The problems with a rule that compares the result of a function (see
- * `FunctionRuleSchema`): the function is one of the owner's, the operator
- * compares a result of its type, and the value is one that the operator
- * compares with. A function whose result may come from an encrypted answer can
- * only be checked for whether it gives a result, as a rule on the attribute
- * itself can only check whether it is answered.
+ * `FunctionRuleSchema`): the function is one of the owner's, the operator is
+ * one that the function has (`functionRuleOperators`), and the value is one
+ * that the operator compares with. A function whose result may come from an
+ * encrypted answer can only be checked for whether it gives a result, as a rule
+ * on the attribute itself can only check whether it is answered.
  */
 const checkFunctionRule = (
   rule: FunctionRule,
@@ -89,10 +85,9 @@ const checkFunctionRule = (
   }
   const resultType = FUNCTION_DEFINITIONS[use.function].result;
   const resultName = VALUE_TYPE_NAMES[resultType];
-  const validOperators = OperatorsByVariableType[resultType] ?? [];
-  if (!validOperators.includes(operator)) {
+  if (!functionRuleOperators(use.function).includes(operator)) {
     addIssue({
-      message: `This rule compares the result of ${describeFunction(use)}, which is ${resultName}, in a way that ${resultName} cannot be compared. Choose another comparison.`,
+      message: `This rule uses a comparison that is not available for the result of ${describeFunction(use)}, which is ${resultName}. Choose another comparison.`,
       path: [...optionsPath, 'operator'],
     });
     return;
@@ -225,7 +220,7 @@ const checkRule = (
   const validOperators = OperatorsByVariableType[attribute.type];
   if (validOperators !== undefined && !validOperators.includes(operator)) {
     addIssue({
-      message: `This rule compares the ${attribute.kind === 'dynamicAttribute' ? 'value' : 'answer'} in a way that ${attributeOfType(attribute.type)} cannot be compared. Choose another comparison.`,
+      message: `This rule uses a comparison that is not available for the ${attribute.kind === 'dynamicAttribute' ? 'value of' : 'answer to'} ${attributeOfType(attribute.type)}. Choose another comparison.`,
       path: [...rulePath, 'options', 'operator'],
     });
   }
@@ -420,7 +415,7 @@ const subjectOf = (owner: ConditionsOwner): ConditionsSubject => {
  * cannot test, or undefined when it is not.
  */
 const codebookOwnerProblem = (
-  rule: ConditionRule,
+  rule: FilterRule,
   { entity }: DefinitionOwner,
 ): string | undefined => {
   const foreign =
@@ -441,9 +436,9 @@ const codebookOwnerProblem = (
  * the entity that their node and edge rules are asked of, and the owner's
  * `functions`. A node rule is about a node of the subject's type; an edge rule
  * asks about that node's edges, or, where the subject is an edge, about that
- * edge itself; a rule that counts edges needs a node to count for. An interview
- * rule compares a dynamic attribute of the interview, and a function rule one
- * of the owner's functions.
+ * edge itself. An interview rule compares a dynamic attribute of the interview,
+ * and a function rule one of the owner's functions, which says itself which
+ * node it is about.
  *
  * No condition of a codebook owner can check a layout. Deleting a layout looks
  * for the rules that name it in stages only, and schema 8 had no codebook
@@ -528,27 +523,6 @@ export const validateConditions = (
           : undefined;
       if (refused !== undefined) {
         addIssue({ message: refused, path: [...rulePath, 'type'] });
-        return;
-      }
-      if (isEdgeCountRule(rule)) {
-        if (aboutEdge) {
-          addIssue({
-            message:
-              'Edges are counted for a node, so a condition about an edge cannot count them.',
-            path: [...rulePath, 'options', 'count'],
-          });
-        }
-        const edgeType = rule.options.type;
-        if (
-          edgeType !== undefined &&
-          !Object.hasOwn(codebook.edge ?? {}, edgeType)
-        ) {
-          addIssue({
-            message:
-              'This rule counts the edges of a type that is not in the codebook.',
-            path: [...rulePath, 'options', 'type'],
-          });
-        }
         return;
       }
       if (rule.type === 'node') {

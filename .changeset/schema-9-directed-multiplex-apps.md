@@ -40,9 +40,9 @@ and stages with several node types.
   **Edges** section sets the edges to display and the edge type to create.
   The **Sort unplaced nodes** section of a Sociogram prompt, and the sort
   sections of the census and bin editors, contain a single list of sort rules
-  that covers every node type. A rule can sort by node type, and a rule about
-  a categorical or ordinal attribute can put the attribute's values in a
-  custom order. In a One-to-Many Dyad Census prompt, **Focal node types**
+  that covers every node type. A rule can sort by an attribute, a dynamic
+  attribute, a function or the node type, and a rule about a categorical or
+  ordinal attribute can put the attribute's values in a custom order. In a One-to-Many Dyad Census prompt, **Focal node types**
   sets which node types take turns as the focal node on a stage with several
   node types. **Edges created on this prompt** sets the direction of the
   edges, and is shown only when the edge type's allowed connections let a

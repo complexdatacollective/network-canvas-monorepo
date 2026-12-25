@@ -369,7 +369,7 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
  */
 const FILTER_FUNCTIONS: FunctionRuleReading = {
   label: (id) => (id === 'notAllowed' ? 'Number of nodes' : undefined),
-  resultType: (id) => (id === 'notAllowed' ? 'number' : undefined),
+  kind: (id) => (id === 'notAllowed' ? 'numberOfNodes' : undefined),
   refusedBy: (id) => (id === 'notAllowed' ? 'entity' : undefined),
 };
 

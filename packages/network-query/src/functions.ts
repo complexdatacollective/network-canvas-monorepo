@@ -13,6 +13,7 @@ import {
 } from '@codaco/protocol-validation/label-reading';
 import { isUnanswered } from '@codaco/shared-consts';
 
+import { EMPTY_CONNECTIVITY } from './connectivity.ts';
 import { type CalendarDay, calendarDayOf, completedYears } from './dates.ts';
 import { variablesIn } from './owners.ts';
 import {
@@ -37,6 +38,23 @@ export const nodeNumberOf = (
   if (given !== undefined) return given;
   const id = sources.entityIds?.[role];
   return id === undefined ? undefined : sources.networkIndex?.positionOf(id);
+};
+
+/**
+ * How many edges the node in `role` has, in either direction: those of
+ * `edgeType`, or all of them where there is none. A node that is not saved yet
+ * has none. Undefined where no node is on screen in the role.
+ */
+export const numberOfEdgesOf = (
+  sources: LogicSources,
+  role: DynamicValueRole,
+  edgeType: string | undefined,
+): number | undefined => {
+  if (sources.attributes[role] === undefined) return undefined;
+  const id = sources.entityIds?.[role];
+  return id === undefined
+    ? 0
+    : (sources.connectivity ?? EMPTY_CONNECTIVITY).degree(id, edgeType);
 };
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -169,6 +187,8 @@ const resultOf = (
       return present(nodeNumberOf(sources, use.about));
     case 'numberOfNodes':
       return present(sources.networkIndex?.countOf(use.nodeType));
+    case 'numberOfEdges':
+      return present(numberOfEdgesOf(sources, use.about, use.edgeType));
     case 'firstLetters': {
       const count = countOf(use.count, read);
       if (count === undefined) return MISSING;
@@ -211,6 +231,14 @@ const resultOf = (
     }
     case 'today':
       return present(sources.today);
+    case 'existingOrder': {
+      const id = sources.entityIds?.[use.about];
+      return present(
+        id === undefined
+          ? undefined
+          : sources.networkIndex?.overallPositionOf(id),
+      );
+    }
     default: {
       const unhandled: never = use;
       throw new Error('Unhandled function', { cause: unhandled });
@@ -229,13 +257,17 @@ const resultOf = (
  *   decrypted;
  * - Node number: the node's number (`nodeNumberOf`);
  * - Number of nodes: how many nodes of the type the network contains;
+ * - Number of edges: how many edges of the type, or of any type, the node has
+ *   (`numberOfEdgesOf`);
  * - First letters: the first `count` characters of the answer of `from`;
  * - Initials: the first character of each word of the answer of `from`;
  * - Add, Subtract, Multiply, Divide and Average: the result of the calculation
  *   (`calculated`);
  * - Years since: how many whole years are completed from the date to today,
  *   and nothing for a date after today (`completedYears`);
- * - Today's date: the date that `sources` gives.
+ * - Today's date: the date that `sources` gives;
+ * - Existing order: the node's position among all the nodes of the network,
+ *   whatever their type, so that no two nodes have the same one.
  */
 export const functionResult = (
   use: FunctionUse,

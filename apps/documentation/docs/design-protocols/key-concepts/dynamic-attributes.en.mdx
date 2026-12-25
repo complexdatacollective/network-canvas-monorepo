@@ -24,7 +24,7 @@ Dynamic attributes and functions require [schema 9](/en/get-started/protocol-sch
 | **Dynamic attribute** | A named value of one type, which you define in the [codebook](/en/design-protocols/key-concepts/codebook). It is worked out during the interview. | `age`, the number of whole years since `date_of_birth` |
 | **Function**          | A calculation that is built in to Network Canvas. You set its parameters, and you cannot change what it does.                                     | **Years since**                                        |
 
-All three are data, so their values are the same in every language of the protocol. Rules can test all three, and strings that accept [piped text](/en/design-protocols/key-concepts/piped-text) can show them.
+All three are data, so their values are the same in every language of the protocol. Rules can test all three, strings that accept [piped text](/en/design-protocols/key-concepts/piped-text) can show them, and sort rules can sort nodes by them. The function **Existing order** is an exception, because only sort rules can use it.
 
 Use a dynamic attribute when several parts of the protocol need the same value, when a rule needs a value that no single question records, or when the value should be a column in your exported data.
 
@@ -110,7 +110,7 @@ To change a dynamic attribute, choose its row on the **Codebook** page, or selec
 
 While anything uses the dynamic attribute, its type cannot be changed, and Architect lists the places that use it. If you remove an option from a Categorical dynamic attribute, the cases of conditional text and conditional sections that were written for that option are deleted too.
 
-A dynamic attribute can be deleted only when nothing uses it. Uses include strings, Labels, skip logic, filters and other rules, functions, and other dynamic attributes. Until then, Architect says where the dynamic attribute is used.
+A dynamic attribute can be deleted only when nothing uses it. Uses include strings, Labels, skip logic, filters and other rules, sort rules, functions, and other dynamic attributes. Until then, Architect says where the dynamic attribute is used.
 
 ## Functions
 
@@ -123,6 +123,7 @@ A function gives a value of one type. Most functions have parameters, which are 
 | **Initials**        | Text   | **Text**                                 | The first letter of each word of the text. For example, Alice Smith becomes AS.                                                                                                                                                                                       |
 | **Node number**     | Number | None                                     | The node's position among the nodes of its type, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again. A roster card that has not been added yet is numbered by its position in the roster's list. |
 | **Number of nodes** | Number | **Node type**                            | How many nodes of the type the network contains.                                                                                                                                                                                                                      |
+| **Number of edges** | Number | **Edge type**, or any type               | How many edges the node has, of the chosen edge type or of any type. See [Number of edges](#number-of-edges).                                                                                                                                                         |
 | **Add**             | Number | Two or more values                       | The sum of the values.                                                                                                                                                                                                                                                |
 | **Subtract**        | Number | **Subtract from**, **Value to subtract** | The first value minus the second.                                                                                                                                                                                                                                     |
 | **Multiply**        | Number | Two or more values                       | The product of the values.                                                                                                                                                                                                                                            |
@@ -130,6 +131,7 @@ A function gives a value of one type. Most functions have parameters, which are 
 | **Average**         | Number | Two or more values                       | The average (mean) of the values.                                                                                                                                                                                                                                     |
 | **Years since**     | Number | **Date**                                 | The number of whole years from the date to today's date, such as an age from a date of birth. A date that has only a year, or only a year and a month, counts from its first day. It has no value when the date is after today's date.                                |
 | **Today’s date**    | Date   | None                                     | The date on which the value is read. In an interview that has finished, it is the date on which the interview finished. See [Today's date](#todays-date).                                                                                                             |
+| **Existing order**  | Number | None                                     | The node's position among all the nodes in the interview, in the order in which they were added. For a row of a data file, it is the position of the row in the file. Only sort rules can use it. See [Existing order](#existing-order).                              |
 
 Each parameter of a function takes a value of one type. A parameter can be:
 
@@ -166,28 +168,61 @@ The parameters are the same in every language: a change in one language changes 
 
 Nothing needs to change when you create, rename or delete attributes, but renaming an attribute can change what the function finds.
 
+### Number of edges
+
+**Number of edges** counts the edges that connect a node to other nodes. Choose an **Edge type** to count only the edges of that type, or leave it as **any type** to count the edges of every type. For a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type, the function counts both the edges that start at the node and the edges that end at it. A node with no edges has the number 0. Architect offers the function only when the codebook has an edge type.
+
+A rule can compare the result with a number that you give. It can also compare the node with the other nodes of the same type:
+
+- **is the highest among nodes of its type** matches when no node of the type has a higher number;
+- **is the lowest among nodes of its type** matches when no node of the type has a lower number.
+
+These two comparisons include every node of that type in the interview, and not only the nodes that the stage shows. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number.
+
+For example, a node type can have a Boolean dynamic attribute called `most_friends`, which is true when **Number of edges** for the Friend edge type is the highest among nodes of its type.
+
 ### Today's date
 
 **Today’s date** is the date on which the interview takes place, on the participant's device. If an interview is resumed on a later day, it is that later date. The date is read again each time the participant moves to another stage, and it does not change while they are on a stage.
 
 After an interview has finished, **Today’s date** is the date on which it finished. An export uses the date in UTC (Coordinated Universal Time) and not in the device's time zone, so an exported date, or a number of years that is counted to it, can differ by one day from what the participant saw. See [Dynamic attributes in exported data](/en/analyze-data/data-export#dynamic-attributes).
 
+### Existing order
+
+**Existing order** sorts a list by the order in which its items already are. For nodes, this is the order in which they were added to the interview. For the rows of a data file, it is the order of the rows in the file. Choose the direction **Ascending** to keep that order, or **Descending** to reverse it.
+
+**Existing order** and **Node number** count nodes in different ways. **Node number** counts the nodes of each type separately, so the first person and the first place both have the number 1. **Existing order** counts the nodes of every type together, so no two nodes have the same position.
+
+Only [sort rules](#sort-rules) can use **Existing order**. It cannot be shown in a string, tested by a rule or used in a dynamic attribute, and it cannot be a parameter of another function.
+
 ## Where dynamic attributes and functions can be used
 
 - **In strings.** A string that accepts [piped text](/en/design-protocols/key-concepts/piped-text) can show the dynamic attributes of the ego, of the interview, and of any node or edge that the string refers to. A Boolean dynamic attribute has no labels for its answers, so a string cannot show it. Use [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text) to show different words for each answer instead.
 - **In rules.** The rules of [skip logic](/en/design-protocols/key-concepts/skip-logic#dynamic-attributes-and-functions), [filters](/en/design-protocols/key-concepts/network-filtering#dynamic-attributes-and-functions), [conditional text and conditional sections](/en/design-protocols/key-concepts/piped-text#rules) can test a dynamic attribute with the same operators as an ordinary attribute of its type.
+- **In sort rules.** The sort rules of a [Sociogram](/en/design-protocols/interface-documentation/sociogram), a [One-To-Many Dyad Census](/en/design-protocols/interface-documentation/one-to-many-dyad-census), an [Ordinal Bin](/en/design-protocols/interface-documentation/ordinal-bin) and a [Categorical Bin](/en/design-protocols/interface-documentation/categorical-bin) can use a dynamic attribute of the node type, or a function that reads a value of the node. See [Sort rules](#sort-rules).
 
 A dynamic attribute of the interview can be tested wherever a rule about the ego can. It is not offered in the filter of a stage, because its value is the same for every node.
 
-The filter of a side panel that lists the rows of a data file cannot test a dynamic attribute or a function, because its rules can test only what the file contains.
+The filter of a side panel that lists the rows of a data file cannot test a dynamic attribute or a function, because its rules can test only what the file contains. For the same reason, the cards of a [Name Generator for Roster Data](/en/design-protocols/interface-documentation/name-generator-roster) can be sorted only by an attribute that a column of the file is mapped to, or by the function **Existing order**.
 
 Attributes that the participant answers, or that a stage records, are always ordinary attributes. For this reason, a dynamic attribute is not offered for a form field, a quick add box, a bin, a highlight or the columns of a data file.
+
+### Sort rules
+
+In Architect, each sort rule has a **Sort by** picker, which lists the functions, and the attributes and dynamic attributes of each node type that the rules can sort.
+
+- A dynamic attribute can be used in the same way as an ordinary attribute of its type. For a Categorical dynamic attribute, put the options in the order in which you want the nodes to be sorted.
+- A function is shown with its parameters below the picker. At least one parameter must be a value of the node that is sorted, unless the function reads the node itself, as **Find attribute**, **Node number**, **Number of edges** and **Existing order** do. **Number of nodes** and **Today’s date** have the same value for every node, so nodes cannot be sorted by them.
+
+A node for which the dynamic attribute or function has no value is placed after the nodes that have one, in both directions. If several nodes have no value, the next sort rule decides their order.
 
 ### Encrypted attributes
 
 A Text dynamic attribute can use an [encrypted attribute](/en/design-protocols/key-concepts/variables#encrypted-variables). During the interview, its value is shown once the participant has entered their passphrase. Rules are tested without the passphrase, so a rule can test only whether such a dynamic attribute has an answer.
 
-A dynamic attribute of any type can have a rule that tests only whether an encrypted attribute has an answer. For example, a Boolean `has_phone_number` can be true when the encrypted `phone_number` has an answer. This does not read the answer itself, so rules can test the dynamic attribute normally, and it is exported normally.
+A dynamic attribute of any type can have a rule that tests only whether an encrypted attribute has an answer. For example, a Boolean `has_phone_number` can be true when the encrypted `phone_number` has an answer. This does not read the answer itself, so rules can test the dynamic attribute normally, sort rules can use it, and it is exported normally.
+
+A sort rule cannot use a dynamic attribute or a function that reads the answer to an encrypted attribute, because the value would be worked out without the passphrase. A sort rule can use the encrypted attribute itself. See [Encrypted attributes in skip logic, filters and sorting](/en/design-protocols/interface-documentation/anonymisation#encrypted-attributes-in-skip-logic-filters-and-sorting).
 
 ## When a value is worked out
 

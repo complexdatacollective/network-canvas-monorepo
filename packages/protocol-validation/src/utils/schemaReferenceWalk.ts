@@ -78,7 +78,7 @@ export type EntityAttributeReferenceHit = {
 };
 
 /**
- * A use of a dynamic attribute: in a rule, as a value of text, or as a value
+ * A use of a dynamic attribute: in a rule or a sort rule, as a value of text, or as a value
  * that a function or another dynamic attribute reads. It is a kind of its own
  * because a dynamic attribute is not among the attributes of its owner, so
  * nothing that looks an attribute up there may be given one.
@@ -159,7 +159,7 @@ type WalkContext = {
   // fragment rather than a whole protocol.
   stages: readonly unknown[];
   // The owner of each dynamic attribute of the protocol's codebook, by id: a
-  // rule names one in the same way as it names an attribute.
+  // rule and a sort rule name one in the same way as they name an attribute.
   dynamicAttributeOwners: ReadonlyMap<string, DefinitionOwner>;
   // The node and edge types that have each attribute of the protocol's
   // codebook, by the attribute's id. Undefined when the walk was entered on a
@@ -552,12 +552,12 @@ const walkString = (
   if (typeof value !== 'string') return [];
   const attributeDescriptor = plan.attribute;
   if (attributeDescriptor) {
-    // A magic key (the `'*'` nomination-order sort property) occupies a
+    // A magic key (the `'@type'` sort property) occupies a
     // reference site without being one. Emitting a hit would put it in every
     // usage index as a variable id that no codebook can ever contain.
     if (attributeDescriptor.ignoreValues?.includes(value)) return [];
     if (
-      attributeDescriptor.subject === 'filterRule' &&
+      attributeDescriptor.dynamicAttributes === true &&
       ctx.dynamicAttributeOwners.has(value)
     ) {
       return [dynamicAttributeHit(value, path, ctx)];

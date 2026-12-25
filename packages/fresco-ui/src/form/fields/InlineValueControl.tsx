@@ -78,5 +78,12 @@ export default function InlineValueControl({
     };
   }, []);
 
-  return <span ref={frame} data-inline-value={valueId} />;
+  // No wider than the place it is in, so that a long value wraps inside it.
+  return (
+    <span
+      ref={frame}
+      data-inline-value={valueId}
+      className="max-w-full min-w-0"
+    />
+  );
 }

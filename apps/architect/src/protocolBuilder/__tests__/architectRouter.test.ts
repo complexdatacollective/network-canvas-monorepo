@@ -403,7 +403,7 @@ describe("Architect's in-process protocol-builder host", () => {
               sortOrder: [
                 {
                   id: sortRule,
-                  property: '*',
+                  property: createProtocolObjectId(),
                   direction: 'sideways',
                 },
               ],

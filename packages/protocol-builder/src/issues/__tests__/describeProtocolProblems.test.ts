@@ -87,6 +87,28 @@ describe('describeProtocolProblems', () => {
     ]);
   });
 
+  it.each(['sortOrder', 'bucketSortOrder', 'binSortOrder'])(
+    'names the sort rules of a prompt: %s',
+    (key) => {
+      expect(
+        describeIssues({
+          code: 'custom',
+          path: ['stages', 1, 'prompts', 0, key, 0, 'function'],
+          message: 'This sort rule uses a function that no longer exists.',
+        }),
+      ).toEqual([
+        {
+          name: 'Stage 2',
+          problems: [
+            expect.stringMatching(
+              /^Prompt 1 \| Sorting \| .*This sort rule uses a function that no longer exists\.$/,
+            ),
+          ],
+        },
+      ]);
+    },
+  );
+
   it('lists a problem with the whole stage before those with its parts', () => {
     expect(
       describeIssues(
@@ -245,6 +267,52 @@ describe('describeProtocolProblems', () => {
           ['Rules', 'Rule 1'],
         ],
       },
+    ]);
+  });
+
+  it('names no id for a problem of a function', () => {
+    const EDGES = '5b0a9c0e-6a3b-4f53-8a4e-0f4b3b1f7c11';
+    const withFunction = {
+      ...protocol,
+      stages: [
+        {
+          id: 'welcome',
+          label: 'Welcome',
+          functions: {
+            [EDGES]: { function: 'numberOfEdges', about: 'node', edgeType: 3 },
+          },
+        },
+      ],
+    };
+    const path = ['stages', 0, 'functions', EDGES, 'edgeType'];
+    expect(
+      describeProtocolProblems(
+        withFunction,
+        [
+          {
+            code: 'custom',
+            path,
+            message: 'This function uses an edge type that no longer exists.',
+          },
+          {
+            code: 'invalid_type',
+            path,
+            message: 'Invalid input: expected string, received number',
+          },
+        ],
+        intl,
+        languageName,
+        'Architect',
+      )[0]?.problems.map(({ steps, sentence }) => [...steps, sentence]),
+    ).toEqual([
+      [
+        'A function without a name',
+        'This function uses an edge type that no longer exists.',
+      ],
+      [
+        'A function without a name',
+        'The setting “edgeType” has a value that is not allowed.',
+      ],
     ]);
   });
 

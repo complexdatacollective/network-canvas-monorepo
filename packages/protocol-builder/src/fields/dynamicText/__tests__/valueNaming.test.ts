@@ -97,6 +97,30 @@ describe('the names of a node’s label and dynamic attributes', () => {
   });
 });
 
+describe('the names of a dynamic attribute that the place does not offer', () => {
+  it('names one that a node type in the codebook has by its name', () => {
+    const named = namingFor(enIntl, {
+      context,
+      codebook: {
+        node: {
+          [testId('type/person')]: nodeTypeFixture({
+            name: 'Person',
+            dynamicAttributes: {
+              [GONE]: {
+                name: 'Age',
+                type: 'number',
+                value: { value: functionName(testId('function/age')) },
+              },
+            },
+          }),
+        },
+      },
+    }).pillFor(dynamicAttributeName('node', GONE));
+    expect(named).toMatchObject({ name: 'Age', kind: 'number', dynamic: true });
+    expect(named).not.toHaveProperty('missing');
+  });
+});
+
 describe('the names of the uses of functions', () => {
   const NUMBER = testId('function/number');
   const LETTERS = testId('function/letters');
@@ -156,6 +180,26 @@ describe('the names of the uses of functions', () => {
       kind: 'text',
     });
   });
+});
+
+it('names an edge type by its id where it has no name', () => {
+  const { edgeTypeName } = namingFor(enIntl, {
+    context,
+    codebook: {
+      edge: {
+        friend: { name: 'Friend', color: 'edge-color-seq-1' },
+        unnamed: { name: '', color: 'edge-color-seq-1' },
+      },
+      // A node type's key is never read as an edge type's.
+      node: { person: nodeTypeFixture({ name: 'Person' }) },
+    },
+  });
+  expect(['friend', 'unnamed', 'gone', 'person'].map(edgeTypeName)).toEqual([
+    'Friend',
+    'unnamed',
+    'gone',
+    'person',
+  ]);
 });
 
 // The schema accepts an empty name, which would leave a gap in a sentence.
