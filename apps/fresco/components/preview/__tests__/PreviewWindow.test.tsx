@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
+import roster from '@codaco/protocols/e2e/all-interfaces/assets/roster.json?raw';
 import { frescoLocales } from '~/i18n/locales';
 
 import type { FrescoPreviewPayload } from '../frescoPreviewPayload';
@@ -32,14 +33,14 @@ vi.mock('@codaco/interview', async (importOriginal) => ({
 const mapKey = createProtocolObjectId();
 const photo = createProtocolObjectId();
 const opener = { postMessage: vi.fn() };
-const fetchMock = vi.fn((_url: string) =>
+const answer = (_url: string) =>
   Promise.resolve(
     Response.json({
       files: { [photo]: '/api/assets/photo.png' },
       keys: { [mapKey]: 'real-value' },
     }),
-  ),
-);
+  );
+const fetchMock = vi.fn(answer);
 
 const withResources = (): FrescoPreviewPayload => {
   const payload = launchPayload();
@@ -52,6 +53,19 @@ const withResources = (): FrescoPreviewPayload => {
         [mapKey]: { type: 'apikey', name: 'Map', value: 'placeholder' },
         [photo]: { type: 'image', name: 'Photo', source: 'photo.png' },
       },
+    },
+  };
+};
+
+/** Example data for a protocol that has only the stage with a roster. */
+const rosterPayload = (): FrescoPreviewPayload => {
+  const payload = launchPayload({ useSyntheticData: true });
+  const { stages } = payload.protocol;
+  return {
+    ...payload,
+    protocol: {
+      ...payload.protocol,
+      stages: stages.filter(({ type }) => type === 'NameGeneratorRoster'),
     },
   };
 };
@@ -91,6 +105,7 @@ const interview = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fetchMock.mockImplementation(answer);
   window.sessionStorage.clear();
   vi.stubGlobal('fetch', fetchMock);
   setOpener(opener);
@@ -114,6 +129,44 @@ describe('the preview window', () => {
     expect(fetchMock.mock.calls).toEqual([
       ['/api/protocol-preview/study/draft'],
     ]);
+  });
+
+  it('uses the people in the stored file of a roster as example data', async () => {
+    const stored = 'https://files.example/roster.json';
+    const files: Record<string, () => Response> = {
+      '/api/protocol-preview/study/draft': () =>
+        Response.json({ files: { roster_data: stored }, keys: {} }),
+      [stored]: () => new Response(roster),
+      'blob:roster': () => new Response(roster),
+    };
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(files[url]?.() ?? new Response(null, { status: 404 })),
+    );
+    // jsdom does not have these.
+    const createObjectURL = vi.fn(() => 'blob:roster');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    open();
+    deliver(rosterPayload());
+    const { payload } = await interview();
+    const names = payload.session.network.nodes.flatMap((node) =>
+      Object.values(node.attributes).filter(
+        (value) => typeof value === 'string',
+      ),
+    );
+    expect(names.length).toBeGreaterThan(0);
+    expect(['Amara', 'Beto', 'Chidi']).toEqual(expect.arrayContaining(names));
+  });
+
+  it('makes people up when the file of a roster is missing, without an error', async () => {
+    const logged = vi.spyOn(console, 'error');
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(Response.json({ files: {}, keys: {} })),
+    );
+    open();
+    deliver(rosterPayload());
+    const { payload } = await interview();
+    expect(payload.session.network.nodes.length).toBeGreaterThan(0);
+    expect(logged).not.toHaveBeenCalled();
   });
 
   it('says what is previewed, and that nothing is saved', async () => {

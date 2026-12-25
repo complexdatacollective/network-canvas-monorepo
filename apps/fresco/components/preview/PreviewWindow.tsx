@@ -115,13 +115,12 @@ export default function PreviewWindow() {
     return url;
   }, []);
 
-  const readBlob = useCallback(
-    async (id: string) => {
-      const response = await fetch(await assetUrl(id));
-      return response.ok ? response.blob() : null;
-    },
-    [assetUrl],
-  );
+  const readBlob = useCallback(async (id: string) => {
+    const url = (await resources.current()).files[id];
+    if (!url) return null;
+    const response = await fetch(url);
+    return response.ok ? response.blob() : null;
+  }, []);
 
   return (
     <PreviewSession
