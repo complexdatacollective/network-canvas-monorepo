@@ -1,6 +1,7 @@
 /* Protocol summary print scaffolding. What remains here cannot be expressed
  * as Tailwind utilities on JSX:
- *   - @page targets the printed paper itself, not a DOM element
+ *   - @page targets the printed paper itself, not a DOM element. It has a name,
+ *     so that the other pages of an app keep the margins of the browser
  *   - .summary-view (on <html>) and .summary-view body target elements that
  *     live outside React (index.html), so no className can attach to them
  *   - the screen-only scroll margin on every in-page link target of the
@@ -29,7 +30,7 @@
   font-size: var(--theme-root-size);
 }
 
-@page {
+@page protocol-summary {
   margin: var(--margin);
 }
 
@@ -44,6 +45,7 @@
      re-base type alone.) The app chrome is `print:hidden`, so this only
      affects the printed page. */
   .summary-view {
+    page: protocol-summary;
     --theme-root-size: 12px;
     overflow: visible;
     height: auto;
