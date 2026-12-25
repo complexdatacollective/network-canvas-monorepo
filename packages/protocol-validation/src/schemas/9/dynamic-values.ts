@@ -1,4 +1,4 @@
-import { readOwnProperty } from '@codaco/shared-consts';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import {
   type DynamicValueArgument,
@@ -1208,17 +1208,12 @@ export const dynamicValueArgumentsAt = (
     }),
   );
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** The entry `key` of the record `value`, read as an own property. */
 const entryOf = (value: unknown, key: string | undefined): unknown =>
-  isRecord(value) && key !== undefined && Object.hasOwn(value, key)
-    ? value[key]
-    : undefined;
+  isRecord(value) ? readOwnProperty(value, key) : undefined;
 
-/** An entity type's variables, read leniently: each with a string `type`. */
-const variablesIn = (
+/** An entity's variables, read leniently: each with a string `type`. */
+export const variablesIn = (
   definition: unknown,
 ): Readonly<Record<string, DynamicValueVariable>> => {
   const variables = entryOf(definition, 'variables');

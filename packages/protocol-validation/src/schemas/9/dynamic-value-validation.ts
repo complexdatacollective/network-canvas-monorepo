@@ -1,3 +1,5 @@
+import { isRecord, valueAtPath } from '@codaco/shared-consts';
+
 import { findContentDocumentTextProblem } from '../../localization/contentDocumentProblems.ts';
 import {
   type DynamicValueLookup,
@@ -33,26 +35,13 @@ import {
   labelValueContext,
   parseDynamicValueName,
   namedDefinitionsIn,
+  variablesIn,
 } from './dynamic-values.ts';
 import type { Functions } from './functions.ts';
 
 type Path = (string | number)[];
 
 export type DynamicValueProblem = Readonly<{ path: Path; message: string }>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const valueAt = (value: unknown, path: readonly (string | number)[]) =>
-  path.reduce<unknown>(
-    (current, step) =>
-      Array.isArray(current) && typeof step === 'number'
-        ? current[step]
-        : isRecord(current) && typeof step === 'string'
-          ? current[step]
-          : undefined,
-    value,
-  );
 
 /** What of a stage decides which values its text can show. */
 const dynamicValueStageOf = (stage: unknown): DynamicValueStage => ({
@@ -109,38 +98,26 @@ const censusNodeTypesAt = (
   return [...new Set(sitePrompts.flatMap(censusPromptNodeTypesOf))];
 };
 
+/** What the codebook has of the entity type `subject`, or of the participant. */
+const definitionOf = (codebook: unknown, subject: ResolvedSubject): unknown =>
+  valueAtPath(
+    codebook,
+    subject.entity === 'ego' ? ['ego'] : [subject.entity, subject.type],
+  );
+
+/** The variables of a codebook entity type, by id, read leniently. */
 const variablesOf = (
   codebook: unknown,
   subject: ResolvedSubject | undefined,
-): Readonly<Record<string, DynamicValueVariable>> | undefined => {
-  if (subject === undefined) return undefined;
-  const variables =
-    subject.entity === 'ego'
-      ? valueAt(codebook, ['ego', 'variables'])
-      : valueAt(codebook, [subject.entity, subject.type, 'variables']);
-  if (!isRecord(variables)) return {};
-  return Object.fromEntries(
-    Object.entries(variables).flatMap(([id, variable]) =>
-      isRecord(variable) && typeof variable.type === 'string'
-        ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the codebook is raw here; only a record with a string `type` is kept, and the rest of a variable is read defensively
-          [[id, variable as DynamicValueVariable]]
-        : [],
-    ),
-  );
-};
+): Readonly<Record<string, DynamicValueVariable>> | undefined =>
+  subject && variablesIn(definitionOf(codebook, subject));
 
 /** The dynamic attributes of a codebook entity type, by id, read leniently. */
 const dynamicAttributesOf = (
   codebook: unknown,
   subject: ResolvedSubject | undefined,
 ): ReturnType<typeof namedDefinitionsIn> | undefined =>
-  subject === undefined
-    ? undefined
-    : namedDefinitionsIn(
-        subject.entity === 'ego'
-          ? valueAt(codebook, ['ego'])
-          : valueAt(codebook, [subject.entity, subject.type]),
-      );
+  subject && namedDefinitionsIn(definitionOf(codebook, subject));
 
 /**
  * The codebook entity that a role's value is read on, on a stage whose
@@ -178,7 +155,7 @@ const formOf = (
 ): (DynamicValueForm & { subject: ResolvedSubject }) | undefined => {
   for (let length = sitePath.length - 1; length > 0; length -= 1) {
     const own = resolveSubjectValue(
-      valueAt(stage, [...sitePath.slice(0, length), 'subject']),
+      valueAtPath(stage, [...sitePath.slice(0, length), 'subject']),
     );
     if (own !== undefined) {
       return { entity: own.entity, isStageSubject: false, subject: own };
