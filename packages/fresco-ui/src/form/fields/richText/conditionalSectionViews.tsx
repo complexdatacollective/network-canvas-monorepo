@@ -30,7 +30,7 @@ import { useConditionalSectionOpen } from './conditionalSectionOpen';
 import { ConditionalSectionsContext } from './conditionalSectionsContext';
 import { HoldStill } from './conditionalSectionSettings';
 import { dispatchRemoval, takeBackInsertion } from './insertionTakeBack';
-import { SplitIcon } from './SplitIcon';
+import { LogicIcon } from './LogicIcon';
 
 /*
  * The node views of a conditional section and of its cases. This module exports
@@ -277,7 +277,7 @@ export function ConditionalSectionCaseView({
                   aria-hidden
                   className="bg-info text-info-contrast absolute inset-s-0 top-1.25 flex size-6 items-center justify-center rounded-full"
                 >
-                  <SplitIcon
+                  <LogicIcon
                     byWeight
                     className="block size-3.5 shrink-0 rotate-90 rtl:-rotate-90"
                   />

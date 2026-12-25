@@ -1,8 +1,9 @@
 import { cx } from '../../../utils/cva';
 
 /**
- * One stem that splits into two arms: the mark of logic, in a sentence and as
- * a block. An edited copy of Lucide's Split (ISC licence), whose second arm is
+ * One stem that splits into two arms: the mark of logic, wherever it is shown
+ * or put in: the Insert menu's Conditional text item, the mark of its pill, and
+ * the first case of a conditional section. An edited copy of Lucide's Split (ISC licence), whose second arm is
  * cut off from its stem and whose shape is not centred. Here the arms mirror
  * each other about the stem, and the shape is centred in the box both ways, so
  * that it sits in the middle of whatever it is drawn in.
@@ -14,7 +15,7 @@ import { cx } from '../../../utils/cva';
  *
  * Decorative: what it marks is named beside it.
  */
-export const SplitIcon = ({
+export const LogicIcon = ({
   className,
   byWeight = false,
 }: {

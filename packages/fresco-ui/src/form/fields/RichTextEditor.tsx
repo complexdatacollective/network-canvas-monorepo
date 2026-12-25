@@ -515,6 +515,7 @@ export { RichTextVersionField } from './richText/versionsNode';
 export type { RichTextVersionsSettings } from './richText/versionsSettings';
 export { VERSIONS_NODE, VERSIONS_SETTINGS };
 export { useInlineSettingsOpen } from './richText/inlineFocus';
+export { LogicIcon } from './richText/LogicIcon';
 export {
   ConditionalTextNothing,
   ConditionalTextPillMark,
@@ -522,7 +523,6 @@ export {
   ConditionalTextPillSeparator,
   ConditionalTextTogetherRun,
   ConditionalSectionIcon,
-  LogicIcon,
   shownVersions,
 } from './richText/versionsPill';
 

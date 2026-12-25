@@ -18,7 +18,7 @@ import {
   presentationalTextValue,
 } from '../../../PresentationalText';
 import { cx } from '../../../utils/cva';
-import { SplitIcon } from './SplitIcon';
+import { LogicIcon } from './LogicIcon';
 
 export const conditionalTextMessages = defineMessages({
   nothing: {
@@ -53,9 +53,8 @@ export const conditionalTextPillLookClasses = (className?: string) =>
 
 /**
  * The classes of the pill that conditional text is drawn as in an editor (a set
- * of versions whose settings the consumer opens: `RichTextVersionsOptions`,
- * mode `'settings'`): its look, and how it shows that it can be activated
- * and has focus. It has the focus ring while it is selected, and while its
+ * of versions whose settings the consumer opens: `RichTextVersionsOptions`):
+ * its look, and how it shows that it can be activated and has focus. It has the focus ring while it is selected, and while its
  * settings are open (`useInlineSettingsOpen`). The ring stays inside the
  * pill's margin (no offset, as wide as the margin), so it never covers the
  * characters on either side.
@@ -72,16 +71,6 @@ export const conditionalTextPillClasses = (className?: string) =>
       className,
     ),
   );
-
-/**
- * The icon of logic within a sentence, wherever it is shown or put in: the
- * Insert menu's Conditional text item, the heading of its settings and the
- * mark of its pill. Always upright, so that every one of them looks the same.
- * Decorative: what it marks is named beside it.
- */
-export const LogicIcon = ({ className }: { className?: string }) => (
-  <SplitIcon className={className} />
-);
 
 /** The icon of a conditional section: in the Insert menu, and in its heading. */
 export const ConditionalSectionIcon = ({
