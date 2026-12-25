@@ -12,6 +12,7 @@ import {
   createNetworkIndex,
   createValueCache,
   EMPTY_CONNECTIVITY,
+  isStoredEncrypted,
   stageLogicSources,
   stageNetworkReads,
   withLogicEntities,
@@ -113,7 +114,7 @@ const storedAttributeReader =
             (candidate) => candidate[entityPrimaryKeyProperty] === id,
           );
     if (node === undefined) {
-      return variables[variableId]?.encrypted === true
+      return isStoredEncrypted(value, readOwnProperty(variables, variableId))
         ? { kind: 'encrypted' }
         : { kind: 'value', value };
     }
