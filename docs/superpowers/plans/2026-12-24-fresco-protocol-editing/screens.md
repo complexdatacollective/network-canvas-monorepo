@@ -531,7 +531,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
 **4.2 Codebook, Resources, Details**
 
 - Create: `[source]/{codebook,resources,details}/page.tsx`, `_pages/{CodebookPage,ResourcesPage,DetailsPage}.tsx`.
-- Tests: read only hides add, edit and delete but allows opening; deleting a type that is used lists the places; a file upload sends no bytes to the RPC route; without storage, "Add" is disabled with the reason; an API key value is not in the document that the page receives; the name accepts 100 graphemes and refuses an empty value; the experimental features switch saves as one change.
+- Tests: in read only, the controls that add, edit or delete stay visible and focusable but are disabled with the reason, and opening still works; deleting a type that is used lists the places; a file upload sends no bytes to the RPC route; without storage, "Add" is disabled with the reason; an API key value is not in the document that the page receives; the name accepts 100 graphemes and refuses an empty value; the experimental features switch saves as one change.
 
 **4.3 Languages and Summary**
 
