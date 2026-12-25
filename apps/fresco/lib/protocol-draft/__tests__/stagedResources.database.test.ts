@@ -26,6 +26,7 @@ const { storageConfig } = vi.hoisted(() => ({
   storageConfig: vi.fn<() => Promise<{ provider: string }>>(),
 }));
 const files = new Map<string, Uint8Array>();
+const afterCopy = vi.fn<(from: string) => void>();
 
 vi.mock('server-only', () => ({}));
 vi.mock('~/lib/storage/fileUrl', () => ({
@@ -46,6 +47,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
             );
           }
           files.set(to, contents);
+          afterCopy(from);
           return Effect.void;
         },
         confirmAsset: () => Effect.die('not used'),
@@ -115,6 +117,7 @@ const makeStagedOld = () =>
 
 beforeEach(async () => {
   files.clear();
+  afterCopy.mockReset();
   storageConfig.mockResolvedValue({ provider: 'uploadthing' });
   await prisma.unreferencedFile.deleteMany();
   await clearDrafts();
@@ -173,6 +176,24 @@ describe('stageUpload', () => {
     expect(asset).toMatchObject({ sha256: PICTURE_SHA });
     expect(asset?.key).not.toBe('file-1');
     expect(files.get(asset?.key ?? '')).toEqual(PICTURE);
+  });
+
+  it('describes its own copy when a browser sends another file to S3 meanwhile', async () => {
+    storageConfig.mockResolvedValue({ provider: 's3' });
+    await upload('file-1');
+    afterCopy.mockImplementation((from) => {
+      files.set(from, new Uint8Array([1]));
+    });
+
+    expect(await stagePicture('file-1')).toMatchObject({
+      status: 'staged',
+      resource: {
+        source: `${PICTURE_SHA}.png`,
+        sha256: PICTURE_SHA,
+        size: PICTURE.byteLength,
+      },
+    });
+    expect(files.get('file-1')).toEqual(new Uint8Array([1]));
   });
 
   it.each(['s3', 'uploadthing'])(
