@@ -20,9 +20,8 @@ const { send, generateSignedURL, uploadFiles } = vi.hoisted(() => ({
 }));
 
 vi.mock('~/lib/storage/layers/S3Client', () => ({
-  getS3ServerClient: () => Promise.resolve({ send }),
-  getS3PublicClient: vi.fn(),
-  getS3Bucket: () => Promise.resolve('assets'),
+  getS3Server: () => Promise.resolve({ client: { send }, bucket: 'assets' }),
+  getS3Public: vi.fn(),
 }));
 vi.mock('~/lib/uploadthing/server-helpers', () => ({
   getUTApi: () => Promise.resolve({ generateSignedURL, uploadFiles }),

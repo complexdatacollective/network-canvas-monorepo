@@ -8,8 +8,7 @@ vi.mock('@aws-sdk/s3-request-presigner', () => ({
   getSignedUrl: () => Promise.resolve('https://storage.test/signed'),
 }));
 vi.mock('~/lib/storage/layers/S3Client', () => ({
-  getS3PublicClient: () => Promise.resolve({}),
-  getS3Bucket: () => Promise.resolve('assets'),
+  getS3Public: () => Promise.resolve({ client: {}, bucket: 'assets' }),
 }));
 vi.mock('~/lib/auth/guards', () => ({
   getAdmittedSession: () => Promise.resolve(null),

@@ -1,5 +1,3 @@
-import { type S3Client } from '@aws-sdk/client-s3';
-
 import { getStorageConfig } from '~/lib/storage/config';
 import { type S3StorageConfig } from '~/lib/storage/resolveStorageConfig';
 import { createS3Client } from '~/lib/storage/s3';
@@ -13,21 +11,22 @@ async function getS3Config(): Promise<S3StorageConfig> {
 }
 
 /** Sends requests to the (possibly internal) S3 endpoint. */
-export async function getS3ServerClient(): Promise<S3Client> {
+export async function getS3Server() {
   const config = await getS3Config();
-  return createS3Client(config.endpoint, config);
+  return {
+    client: createS3Client(config.endpoint, config),
+    bucket: config.bucket,
+  };
 }
 
 /**
  * Never sends requests — used only to SIGN browser-facing presigned URLs.
  * SigV4 binds host and path, so signing must happen against the public URL.
  */
-export async function getS3PublicClient(): Promise<S3Client> {
+export async function getS3Public() {
   const config = await getS3Config();
-  return createS3Client(config.publicUrl, config);
-}
-
-export async function getS3Bucket(): Promise<string> {
-  const config = await getS3Config();
-  return config.bucket;
+  return {
+    client: createS3Client(config.publicUrl, config),
+    bucket: config.bucket,
+  };
 }
