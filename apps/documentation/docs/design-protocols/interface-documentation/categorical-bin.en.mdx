@@ -35,6 +35,8 @@ Additionally an _other_ variable can be specified for custom responses that don'
 
 <AppOnly app="current">
 
+In the prompt dialog, **Bucket order** sets the order of the nodes that have not been placed yet, and **Bin order** sets the order of the nodes in each bin. Each contains a list of sort rules, which can sort the nodes by an attribute, a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes) or a [function](/en/design-protocols/key-concepts/dynamic-attributes#functions). To sort the nodes by the order in which they were added, choose the function **Existing order**.
+
 ### Customize built-in wording
 
 When **Require every node to be placed** is switched on in the stage's **Placing nodes** section, participants cannot continue until every node is in a bin. The notice they see when they try is under **Nodes not yet placed** in the **Customize built-in wording** section of the stage editor. Network Canvas fills in starting wording, in every language it has wording for, and you can change and translate it like any other translatable string (see [Words supplied by Network Canvas](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). The notice can show the name of the stage's node type. This name is the notice's [contextual attribute](/en/design-protocols/key-concepts/piped-text#contextual-attributes) **Node type**. To insert it, open the field's [**Insert** menu](/en/design-protocols/key-concepts/piped-text#the-insert-menu) and choose **Attribute**, or type `{`. The list that opens shows the notice's contextual attributes at the top, under **Contextual attributes**.
