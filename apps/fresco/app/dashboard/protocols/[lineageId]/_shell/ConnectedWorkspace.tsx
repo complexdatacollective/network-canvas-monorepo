@@ -42,14 +42,11 @@ export default function ConnectedWorkspace({
     parseAsStringLiteral(['upgrade']),
   );
   const { lineageId, name, versions, draft } = summary;
-  const upgradable =
-    draft === null
-      ? versions.find(
-          ({ versionNumber, schemaVersion }) =>
-            source === `v${versionNumber}` &&
-            schemaVersion < CURRENT_SCHEMA_VERSION,
-        )
-      : undefined;
+  const older = versions.find(
+    ({ versionNumber, schemaVersion }) =>
+      source === `v${versionNumber}` && schemaVersion < CURRENT_SCHEMA_VERSION,
+  );
+  const canUpgrade = older !== undefined && draft === null;
 
   return (
     <>
@@ -57,16 +54,19 @@ export default function ConnectedWorkspace({
         summary={summary}
         source={source}
         client={client}
-        onEditFromVersion={upgradable && (() => void setDialog('upgrade'))}
+        onEditFromVersion={
+          canUpgrade ? () => void setDialog('upgrade') : undefined
+        }
       >
         {children}
       </ProtocolWorkspace>
-      {upgradable && (
+      {/* Also when there is a draft, which an import in the dialog can make. */}
+      {older && (
         <UpgradeDialog
           lineageId={lineageId}
           name={name}
-          fromVersion={upgradable}
-          open={dialog === 'upgrade'}
+          fromVersion={older}
+          open={canUpgrade && dialog === 'upgrade'}
           onOpenChange={(open) => void setDialog(open ? 'upgrade' : null)}
           // The address of the dialog would lead to this draft again.
           onCreated={() =>

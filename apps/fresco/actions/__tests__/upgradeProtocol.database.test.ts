@@ -237,8 +237,11 @@ describe('the data files of a version', () => {
 });
 
 describe('an upgrade', () => {
-  it('names the stages and the option values that it changes, and writes nothing before it is confirmed', async () => {
+  it('names the stages, the option values and the data files that it changes, and writes nothing before it is confirmed', async () => {
     const version = await storeStudy();
+    readFromStorage.mockResolvedValue(
+      new TextEncoder().encode('name,site\nAnna,North\n'),
+    );
     const before = await storedText();
     expect(await previewUpgrade(version)).toEqual({
       status: 'needsMigration',
@@ -254,6 +257,9 @@ describe('an upgrade', () => {
             from: 'money ',
             to: 'money',
           },
+        ],
+        dataFileAttributes: [
+          { file: 'People in the clinic', type: 'Person', columns: ['site'] },
         ],
       },
     });
@@ -272,32 +278,61 @@ describe('an upgrade', () => {
     expect(await storedText()).toEqual(before);
   });
 
-  it('is refused without a draft, and says in words why', async () => {
-    const version = await storeStudy({
-      codebook: {
-        node: {
-          person: {
-            ...person,
-            variables: {
-              ...person.variables,
-              other: { name: 'support', type: 'text', component: 'Text' },
-            },
-          },
+  const codebookWith = (type: object) => ({
+    codebook: { node: { person: { ...person, ...type } } },
+  });
+  it.each([
+    {
+      cause: 'two attributes with one name',
+      data: codebookWith({
+        variables: {
+          ...person.variables,
+          other: { name: 'support', type: 'text', component: 'Text' },
         },
-      },
-    });
-    const refused = {
-      status: 'refused',
+      }),
       refusal: {
         kind: 'other',
         message: expect.stringContaining('support'),
         reason: expect.any(String),
       },
-    };
+    },
+    {
+      cause: 'content that the upgrade may not invent',
+      data: codebookWith({ name: ' ' }),
+      refusal: {
+        kind: 'content',
+        problems: [
+          expect.objectContaining({
+            place: expect.any(String),
+            message: expect.any(String),
+          }),
+        ],
+      },
+    },
+    {
+      cause: 'a data file that Fresco does not have',
+      data: { assets: { connect: [{ assetId: 'photo' }] } },
+      refusal: {
+        kind: 'file',
+        problem: expect.objectContaining({
+          kind: 'missing',
+          file: 'People in the clinic',
+        }),
+        message: expect.stringContaining('People in the clinic'),
+      },
+    },
+  ])('is refused for $cause, and changes nothing', async (example) => {
+    const version = await storeStudy(example.data);
+    const before = await storedText();
+    const refused = { status: 'refused', refusal: example.refusal };
+    // The dialog goes on to the refusal, because each listed file is readable.
+    const listed = await listDataFiles(version);
+    expect(listed.status).toBe('ok');
     expect(await previewUpgrade(version)).toMatchObject(refused);
     expect(
       await createUpgradedDraft({ ...version, authoringLocale: 'es' }),
     ).toMatchObject(refused);
     expect(await prisma.protocolDraft.count()).toBe(0);
+    expect(await storedText()).toEqual(before);
   });
 });

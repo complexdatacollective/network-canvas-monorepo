@@ -75,7 +75,8 @@ type UpgradeDialogProps = Readonly<{
 /**
  * Upgrades a schema 8 version for editing. It reads the data files that the
  * upgrade needs, says what will change, and makes the draft only after the
- * person confirmed that.
+ * person confirmed that. Keep it mounted while it is closed, because it can
+ * still be importing a corrected file.
  */
 export default function UpgradeDialog(props: UpgradeDialogProps) {
   return (
@@ -205,10 +206,14 @@ function UpgradeSteps({
     }
   };
 
+  // The dialogs of an import must stay when this one is closed, so they are
+  // not inside it. Only one of them is shown at a time.
+  const isShown = open && dialogs === null;
+
   return (
     <>
       <UpgradeProgress
-        open={open && step.kind === 'checking'}
+        open={isShown && step.kind === 'checking'}
         name={name}
         files={step.kind === 'checking' ? step.files : []}
         hasStopped={step.kind === 'checking' && step.hasStopped}
@@ -218,7 +223,7 @@ function UpgradeSteps({
       />
       {step.kind === 'confirm' && (
         <ConfirmUpgradeDialog
-          open={open}
+          open={isShown}
           onCancel={close}
           title={intl.formatMessage(messages.title, { name })}
           introduction={
@@ -237,17 +242,18 @@ function UpgradeSteps({
       )}
       {step.kind === 'refused' && (
         <UpgradeRefused
-          open={open}
+          open={isShown}
           name={name}
           version={fromVersion}
           refusal={step.refusal}
-          onDownload={() => downloadVersion(versionId)}
+          onDownload={() =>
+            downloadVersion(versionId, { withoutMissingFiles: true })
+          }
           onLoad={(files) => importProtocols(files, { lineageId, name })}
           onClose={close}
-        >
-          {dialogs}
-        </UpgradeRefused>
+        />
       )}
+      {dialogs}
     </>
   );
 }

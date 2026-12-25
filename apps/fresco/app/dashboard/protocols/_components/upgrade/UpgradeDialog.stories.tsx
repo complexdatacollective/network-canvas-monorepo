@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import JSZip from 'jszip';
 import { useState } from 'react';
 import {
   expect,
@@ -12,6 +13,7 @@ import {
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { Button } from '@codaco/fresco-ui/Button';
+import { importNextVersion, inspectImport } from '~/actions/importProtocol';
 import {
   checkDataFile,
   createUpgradedDraft,
@@ -113,6 +115,18 @@ const meta = {
             to: 'Weekly',
           },
           { owner: null, attribute: 'region', from: ' North', to: 'North' },
+        ],
+        dataFileAttributes: [
+          {
+            file: 'Neighbourhoods',
+            type: 'Place',
+            columns: ['district'],
+          },
+          {
+            file: 'People in the clinic',
+            type: 'Person',
+            columns: ['site', 'age', 'preferred language at home'],
+          },
         ],
       },
     });
@@ -222,10 +236,12 @@ export const CheckStopped: Story = {
   },
 };
 
+const refuse = (refusal: MigrationRefusal) => {
+  mocked(previewUpgrade).mockResolvedValue({ status: 'refused', refusal });
+};
+
 const refused = (refusal: MigrationRefusal): Story => ({
-  beforeEach: () => {
-    mocked(previewUpgrade).mockResolvedValue({ status: 'refused', refusal });
-  },
+  beforeEach: () => refuse(refusal),
   play: async () => {
     const dialog = await openDialog(/cannot be upgraded yet$/);
     await expect(
@@ -269,8 +285,93 @@ export const RefusedForFile = refused({
   message: createMessageError(example.file),
 });
 
-export const RefusedForOtherReason = refused({
+const otherReason: MigrationRefusal = {
   kind: 'other',
   message: createMessageError(example.other),
   reason: 'Duplicate attribute name "support" at codebook.node.person',
-});
+};
+
+export const RefusedForOtherReason = refused(otherReason);
+
+const correctedProtocol = {
+  schemaVersion: 8,
+  name: 'Health Study 2024',
+  lastModified: '2026-09-05T00:00:00.000Z',
+  assetManifest: {},
+  codebook: { node: {}, edge: {}, ego: {} },
+  stages: [
+    {
+      id: 'welcome',
+      type: 'Information',
+      label: 'Welcome',
+      title: 'Welcome',
+      items: [{ id: 'item', type: 'text', content: 'Hello' }],
+    },
+  ],
+};
+
+/** The question of the import replaces the refusal until it is answered. */
+export const CorrectedFileNeedsLanguage: Story = {
+  beforeEach: () => {
+    refuse(otherReason);
+    mocked(inspectImport).mockResolvedValue({
+      status: 'new',
+      filesToUpload: [],
+    });
+    mocked(importNextVersion).mockResolvedValue({
+      status: 'needsMigration',
+      preview: {
+        stageChanges: [],
+        optionValueChanges: [],
+        dataFileAttributes: [],
+      },
+    });
+  },
+  play: async () => {
+    const refusal = await openDialog(/cannot be upgraded yet$/);
+    const chooser = refusal.querySelector<HTMLInputElement>('[type="file"]');
+    if (!chooser) throw new Error('No input');
+    const zip = new JSZip();
+    zip.file('protocol.json', JSON.stringify(correctedProtocol));
+    await userEvent.upload(
+      chooser,
+      new File(
+        [await zip.generateAsync({ type: 'arraybuffer' })],
+        'health-study-corrected.netcanvas',
+      ),
+    );
+    const question = await screen.findByRole(
+      'dialog',
+      { name: 'Upgrade “health-study-corrected.netcanvas”' },
+      { timeout: 10_000 },
+    );
+    await waitFor(() => expect(refusal).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(question).toContainElement(
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null,
+      ),
+    );
+  },
+};
+
+export const CorrectedFileCancelled: Story = {
+  ...CorrectedFileNeedsLanguage,
+  play: async (context) => {
+    await CorrectedFileNeedsLanguage.play?.(context);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const refusal = await screen.findByRole('dialog', {
+      name: /cannot be upgraded yet$/,
+    });
+    const [close] = within(refusal).getAllByRole('button', { name: 'Close' });
+    if (!close) throw new Error('No button');
+    await userEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Edit from this version' }),
+      ).toHaveFocus(),
+    );
+  },
+};

@@ -10,7 +10,7 @@ import {
 import MigrationDialog from '@codaco/protocol-builder/protocolFile/MigrationDialog';
 import type { MigrationPreview } from '~/lib/protocol-draft/migrateForEditing';
 
-import OptionValueChanges from './OptionValueChanges';
+import DataChanges from './DataChanges';
 import ParticipantChanges from './ParticipantChanges';
 
 const messages = defineMessages({
@@ -74,7 +74,10 @@ export default function ConfirmUpgradeDialog({
         <>
           {introduction}
           <ParticipantChanges changes={preview.stageChanges} />
-          <OptionValueChanges changes={preview.optionValueChanges} />
+          <DataChanges
+            optionValues={preview.optionValueChanges}
+            dataFiles={preview.dataFileAttributes}
+          />
         </>
       }
       changes={notes}

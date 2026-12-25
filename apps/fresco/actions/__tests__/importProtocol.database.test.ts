@@ -1137,7 +1137,11 @@ describe('importing the next version', () => {
 
     expect(await importProtocol({ ...request, target })).toEqual({
       status: 'needsMigration',
-      preview: { stageChanges: [], optionValueChanges: [] },
+      preview: {
+        stageChanges: [],
+        optionValueChanges: [],
+        dataFileAttributes: [],
+      },
     });
     expect(await readDraft(lineageId)).toEqual(before);
 

@@ -365,6 +365,7 @@ describe('opening a schema 8 protocol', () => {
             to: 'money',
           },
         ],
+        dataFileAttributes: [],
       },
     });
     expect(await prisma.protocolDraft.count()).toBe(0);

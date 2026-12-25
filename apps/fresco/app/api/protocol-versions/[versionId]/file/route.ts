@@ -3,7 +3,7 @@ import { captureException, flushPostHog } from '~/lib/posthog-server';
 import { readVersionFile } from '~/lib/protocol/versionFile';
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ versionId: string }> },
 ) {
   try {
@@ -13,9 +13,13 @@ export async function GET(
   }
 
   const { versionId } = await params;
+  const withoutMissingFiles =
+    new URL(request.url).searchParams.get('withoutMissingFiles') === 'true';
 
   try {
-    const file = await readVersionFile(versionId);
+    const file = await readVersionFile(versionId, {
+      withoutMissingFiles,
+    });
     if (file.status === 'missing') {
       return Response.json({ error: 'Protocol not found' }, { status: 404 });
     }

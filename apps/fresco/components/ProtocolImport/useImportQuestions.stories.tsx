@@ -31,6 +31,7 @@ function UpgradeQuestion({
               to: 'money',
             },
           ],
+          dataFileAttributes: [],
         },
       },
     }).then(onAnswer);

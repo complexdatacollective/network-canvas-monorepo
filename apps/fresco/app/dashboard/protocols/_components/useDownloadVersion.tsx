@@ -34,16 +34,27 @@ export function useDownloadVersion(name: string) {
   const { promise } = useToast();
   const download = useDownload();
 
-  const readFile = async (versionId: string) => {
-    const response = await fetch(`/api/protocol-versions/${versionId}/file`);
+  const readFile = async (versionId: string, search: string) => {
+    const response = await fetch(
+      `/api/protocol-versions/${versionId}/file${search}`,
+    );
     if (!response.ok) throw new Error('The file could not be read');
     const url = URL.createObjectURL(await response.blob());
     download(url, fileNameOf(name));
     URL.revokeObjectURL(url);
   };
 
-  return (versionId: string) => {
-    void promise(readFile(versionId), {
+  return (
+    versionId: string,
+    {
+      withoutMissingFiles = false,
+    }: {
+      /** Also downloads a protocol that lacks files, so it can be corrected. */
+      withoutMissingFiles?: boolean;
+    } = {},
+  ) => {
+    const search = withoutMissingFiles ? '?withoutMissingFiles=true' : '';
+    void promise(readFile(versionId, search), {
       loading: { description: <AppMessage message={messages.downloading} /> },
       success: { description: <AppMessage message={messages.downloaded} /> },
       error: { description: <AppMessage message={messages.notDownloaded} /> },

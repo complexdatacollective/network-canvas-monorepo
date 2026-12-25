@@ -16,6 +16,10 @@ import type { Asset } from '~/lib/db/generated/client';
 import { readStoredFile } from '~/lib/protocol/versionFile';
 import { hasFile } from '~/lib/storage/storedFile';
 
+import {
+  type DataFileAttributes,
+  dataFileAttributes,
+} from './dataFileAttributes';
 import { type StageChange, stageChanges } from './stageChanges';
 
 export type MigrationRefusal =
@@ -42,6 +46,7 @@ export type MigrationRefusal =
 export type MigrationPreview = Readonly<{
   stageChanges: StageChange[];
   optionValueChanges: OptionValueChange[];
+  dataFileAttributes: DataFileAttributes[];
 }>;
 
 type Migrated =
@@ -109,6 +114,7 @@ export async function migrateForEditing(
   authoringLocale: string,
 ): Promise<Migrated> {
   let migrated: CurrentProtocol;
+  let newAttributes: DataFileAttributes[];
   try {
     const resources = await collectMigrationResources(
       document,
@@ -116,6 +122,7 @@ export async function migrateForEditing(
       assets.filter(hasFile).map(({ assetId }) => assetId),
     );
     migrated = migrateProtocol(document, 9, resources);
+    newAttributes = dataFileAttributes(document, migrated, resources);
   } catch (error) {
     return { status: 'refused', refusal: refusalOf(error, document) };
   }
@@ -138,6 +145,7 @@ export async function migrateForEditing(
     preview: {
       stageChanges: stageChanges(document),
       optionValueChanges: optionValueChanges(document),
+      dataFileAttributes: newAttributes,
     },
   };
 }

@@ -153,8 +153,8 @@ const exportOptions: FrescoExportOptions = {
   },
 };
 
-const readFile = (versionId: string) =>
-  GET(new Request('http://localhost/'), {
+const readFile = (versionId: string, search = '') =>
+  GET(new Request(`http://localhost/${search}`), {
     params: Promise.resolve({ versionId }),
   });
 
@@ -427,6 +427,38 @@ describe('the file of a version', () => {
     });
 
     expect((await readFile('published')).status).toBe(500);
+  });
+
+  it('lacks a missing file when that was asked for, and still names it', async () => {
+    await storeAsset('two');
+    // An API key has no file, and its key can equal the name of any object.
+    await storeAsset('one', 'apikey');
+    storedFiles.set('key-one', utf8.encode('not for this protocol'));
+    storedFiles.set('key-two', utf8.encode('second picture'));
+    await createVersion('published', {
+      assetManifest: {
+        one: { type: 'image', name: 'First', source: 'map.png' },
+        two: { type: 'image', name: 'Second', source: 'map.png' },
+        three: { type: 'image', name: 'Third', source: 'map.png' },
+      },
+      assets: { connect: [{ assetId: 'one' }, { assetId: 'two' }] },
+    });
+
+    const response = await readFile('published', '?withoutMissingFiles=true');
+
+    expect(response.status).toBe(200);
+    const reader = createNetcanvasReader(
+      await loadNetcanvasArchive(new Uint8Array(await response.arrayBuffer())),
+    );
+    const { assets, missingAssets } = await reader.readAssets();
+    expect(assets.map(({ id }) => id)).toEqual(['two']);
+    expect(missingAssets.map(({ name }) => name)).toEqual(['First', 'Third']);
+  });
+
+  it('is refused when a stored file cannot be read, also without its missing files', async () => {
+    await createVersionWithResources();
+    const response = await readFile('published', '?withoutMissingFiles=true');
+    expect(response.status).toBe(500);
   });
 
   it('is not found for a version that does not exist', async () => {

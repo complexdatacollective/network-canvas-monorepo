@@ -1,5 +1,5 @@
 import { Download, FileInput } from 'lucide-react';
-import { type ReactNode, useRef } from 'react';
+import { useRef } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -89,7 +89,6 @@ export default function UpgradeRefused({
   onDownload,
   onLoad,
   onClose,
-  children,
 }: Readonly<{
   open: boolean;
   name: string;
@@ -98,8 +97,6 @@ export default function UpgradeRefused({
   onDownload: () => void;
   onLoad: (files: File[]) => void;
   onClose: () => void;
-  /** Dialogs that open above this one. */
-  children?: ReactNode;
 }>) {
   const intl = useAppIntl();
   const chooser = useRef<HTMLInputElement>(null);
@@ -160,7 +157,6 @@ export default function UpgradeRefused({
         message={version.isLive ? messages.stillLive : messages.unchanged}
         version={version}
       />
-      {children}
     </Dialog>
   );
 }

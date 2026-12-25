@@ -642,7 +642,11 @@ describe('importing a protocol with files', () => {
     importNextVersion
       .mockResolvedValueOnce({
         status: 'needsMigration',
-        preview: { stageChanges: [], optionValueChanges: [] },
+        preview: {
+          stageChanges: [],
+          optionValueChanges: [],
+          dataFileAttributes: [],
+        },
       })
       .mockResolvedValueOnce({
         status: 'draftReplaced',

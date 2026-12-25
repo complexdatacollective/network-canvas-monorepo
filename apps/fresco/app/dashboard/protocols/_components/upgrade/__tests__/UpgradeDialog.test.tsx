@@ -104,6 +104,10 @@ beforeEach(() => {
           to: 'Weekly',
         },
       ],
+      dataFileAttributes: [
+        { file: 'Clinic', type: 'Person', columns: ['site', 'age'] },
+        { file: 'Towns', type: 'Place', columns: ['district'] },
+      ],
     },
   });
   createUpgradedDraft.mockResolvedValue({ status: 'open' });
@@ -132,6 +136,13 @@ describe('the confirmation of an upgrade', () => {
     expect(
       within(values).getByText('“Weekly”', { normalizer: String }),
     ).toBeVisible();
+    const [, clinic, towns] = within(values).getAllByRole('listitem');
+    expect(clinic).toHaveTextContent(
+      'ClinicIts columns “site” and “age” become attributes of “Person”.',
+    );
+    expect(towns).toHaveTextContent(
+      'TownsIts column “district” becomes an attribute of “Place”.',
+    );
   });
 
   it('requires a language, proposes none, and creates nothing before that', async () => {
@@ -296,7 +307,7 @@ describe('a refused upgrade', () => {
         ),
       );
       expect(fetchFile).toHaveBeenCalledWith(
-        '/api/protocol-versions/row-1/file',
+        '/api/protocol-versions/row-1/file?withoutMissingFiles=true',
       );
 
       const chooser = document.querySelector('input[type="file"]');
