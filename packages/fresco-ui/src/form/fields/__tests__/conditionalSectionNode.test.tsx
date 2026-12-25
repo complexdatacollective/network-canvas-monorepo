@@ -19,6 +19,14 @@ import {
 } from './sectionEditor';
 
 const IF_ELSE = { kind: 'conditions' };
+/** A section with two cases, each with a paragraph. */
+const TWO_CASES = doc(
+  conditionalSection(
+    IF_ELSE,
+    sectionCase('if', paragraph(text('Shown if'))),
+    sectionCase('otherwise', paragraph(text('Shown otherwise'))),
+  ),
+);
 
 /** Where `words` start in the text of `editor`. */
 const positionOf = (editor: Editor, words: string): number => {
@@ -191,15 +199,7 @@ describe('a conditional section', () => {
   });
 
   it('changes its cases in one undoable edit, keeping the content of those it keeps', async () => {
-    const view = renderSections({
-      value: doc(
-        conditionalSection(
-          IF_ELSE,
-          sectionCase('if', paragraph(text('Shown if'))),
-          sectionCase('otherwise', paragraph(text('Shown otherwise'))),
-        ),
-      ),
-    });
+    const view = renderSections({ value: TWO_CASES });
     const editor = await view.editor();
 
     act(() => {
@@ -221,15 +221,7 @@ describe('a conditional section', () => {
     act(() => {
       editor.commands.undo();
     });
-    expect(json(editor)).toEqual(
-      doc(
-        conditionalSection(
-          IF_ELSE,
-          sectionCase('if', paragraph(text('Shown if'))),
-          sectionCase('otherwise', paragraph(text('Shown otherwise'))),
-        ),
-      ),
-    );
+    expect(json(editor)).toEqual(TWO_CASES);
   });
 
   it('gives a case the content of the case that it is changed from, once', async () => {
@@ -276,15 +268,7 @@ describe('a conditional section', () => {
   });
 
   it('keeps the caret in the content that it is in as its cases change, and selects the block when that goes', async () => {
-    const view = renderSections({
-      value: doc(
-        conditionalSection(
-          IF_ELSE,
-          sectionCase('if', paragraph(text('Shown if'))),
-          sectionCase('otherwise', paragraph(text('Shown otherwise'))),
-        ),
-      ),
-    });
+    const view = renderSections({ value: TWO_CASES });
     const editor = await view.editor();
     act(() => {
       editor.commands.setTextSelection({
