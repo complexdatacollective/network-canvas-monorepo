@@ -581,7 +581,7 @@ export const DynamicAttributes: Story = {
     // With a description or without one, the value is beside the pill.
     for (const item of within(list).getAllByRole('listitem')) {
       const pill = item.querySelector('[data-variable-pill-size]');
-      const value = item.querySelector('[id$="-summary"]');
+      const value = item.querySelector('span[title]');
       await expectLevel(pill, value);
       await expect(
         (value?.getBoundingClientRect().left ?? 0) -
