@@ -46,8 +46,8 @@ import RichTextEditorField, {
   type RichTextInsertTools,
   type RichTextConditionalSections,
   type RichTextConditionalSectionViewProps,
-  type RichTextLogicBranchLabelProps,
-  type RichTextLogicBranchSettingsProps,
+  type RichTextConditionalSectionCaseLabelProps,
+  type RichTextConditionalSectionCaseSettingsProps,
 } from './RichTextEditor';
 
 /**
@@ -148,7 +148,7 @@ function StoryFieldView({
 }
 
 type StoryLogicMeta = Readonly<{ option: string }>;
-type StoryBranchMeta = Readonly<{ label: string }>;
+type StoryCaseMeta = Readonly<{ label: string }>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -202,20 +202,24 @@ function StoryLogicView({
 }
 
 /** A stand-in for the settings of a case: a button that opens its rules. */
-function StoryBranchSettings({ branch }: RichTextLogicBranchSettingsProps) {
+function StoryCaseSettings({
+  sectionCase,
+}: RichTextConditionalSectionCaseSettingsProps) {
   return (
-    <ConditionalSectionSettingsRow place="branch" name="Case settings">
+    <ConditionalSectionSettingsRow place="case" name="Case settings">
       <button type="button" className="min-h-10 text-sm font-bold">
-        {textAt(branch.meta, 'label') || branch.key}
+        {textAt(sectionCase.meta, 'label') || sectionCase.key}
       </button>
     </ConditionalSectionSettingsRow>
   );
 }
 
-function StoryBranchLabel({ branch }: RichTextLogicBranchLabelProps) {
+function StoryCaseLabel({
+  sectionCase,
+}: RichTextConditionalSectionCaseLabelProps) {
   return (
     <span className="bg-info/10 text-info inline-block rounded-sm px-3.5 py-1 text-sm font-bold">
-      {textAt(branch.meta, 'label') || branch.key}
+      {textAt(sectionCase.meta, 'label') || sectionCase.key}
     </span>
   );
 }
@@ -297,16 +301,16 @@ function StoryAssetView({
 
 const ifElse = (option = 'If … else') => ({
   meta: { option } satisfies StoryLogicMeta,
-  branches: [
+  cases: [
     {
       key: 'if',
       meta: {
         label: 'If: employment_status includes Employed or Self-employed',
-      } satisfies StoryBranchMeta,
+      } satisfies StoryCaseMeta,
     },
     {
       key: 'otherwise',
-      meta: { label: 'Otherwise' } satisfies StoryBranchMeta,
+      meta: { label: 'Otherwise' } satisfies StoryCaseMeta,
     },
   ],
 });
@@ -410,7 +414,7 @@ const insertToolsFor = (withField: boolean): RichTextInsertTools => ({
       disabled: !canInsertConditionalSections,
       onSelect: () => {
         const logic = ifElse();
-        commands.insertConditionalSection(logic.meta, logic.branches);
+        commands.insertConditionalSection(logic.meta, logic.cases);
       },
     });
     return items;
@@ -470,8 +474,8 @@ const aboutYou: JSONContent = {
       attrs: { meta: ifElse().meta },
       content: [
         {
-          type: 'logicBranch',
-          attrs: ifElse().branches[0],
+          type: 'conditionalSectionCase',
+          attrs: ifElse().cases[0],
           content: [
             {
               type: 'heading',
@@ -487,8 +491,8 @@ const aboutYou: JSONContent = {
           ],
         },
         {
-          type: 'logicBranch',
-          attrs: ifElse().branches[1],
+          type: 'conditionalSectionCase',
+          attrs: ifElse().cases[1],
           content: [paragraph()],
         },
       ],
@@ -521,9 +525,9 @@ const storyFieldBlocks = (
 
 const storyConditionalSections: RichTextConditionalSections = {
   View: StoryLogicView,
-  BranchLabel: StoryBranchLabel,
-  BranchSettings: StoryBranchSettings,
-  emptyBranchText: 'Nothing is shown',
+  CaseLabel: StoryCaseLabel,
+  CaseSettings: StoryCaseSettings,
+  emptyCaseText: 'Nothing is shown',
 };
 
 /** A form editor as wide as Architect's, showing the document it holds. */
@@ -615,7 +619,7 @@ const press = (
 
 /**
  * A form as one document: its text, its fields (each a block whose question
- * and hint are typed in place) and a conditional section whose branch holds a field.
+ * and hint are typed in place) and a conditional section whose case holds a field.
  * Enter moves from a field's question to its hint and on to a new line;
  * Escape selects the whole field; Mod-Shift-F puts in a new field at the
  * caret, indeterminate until its attribute is chosen.
@@ -718,10 +722,10 @@ export const ConditionalSections: Story = {
       return found;
     });
     await waitFor(() => expect(block).toHaveAttribute('data-selected'));
-    const branches = block.querySelectorAll('[data-logic-branch-view]');
-    await expect(branches).toHaveLength(2);
-    // An empty branch says that nothing is shown.
-    const empty = branches[1]?.querySelector('p');
+    const cases = block.querySelectorAll('[data-section-case-view]');
+    await expect(cases).toHaveLength(2);
+    // An empty case says that nothing is shown.
+    const empty = cases[1]?.querySelector('p');
     if (!(empty instanceof HTMLElement)) throw new Error('No empty line');
     await expect(getComputedStyle(empty, '::before').content).toBe(
       '"Nothing is shown"',
@@ -1053,7 +1057,7 @@ const dragByHandle = async (
  * A field or conditional section is moved by its handle, or with Mod-Shift-ArrowUp
  * and Mod-Shift-ArrowDown while it is selected (or while the caret is in a
  * field's question or hint): down past the text, into a conditional section's
- * branch, and out again.
+ * case, and out again.
  */
 export const DragSectionBlock: Story = {
   // Not centred: the editor stays where it is as the drag changes its height.
@@ -1072,11 +1076,11 @@ export const DragSectionBlock: Story = {
     caretIn(label, 'end');
     press(editor, 'Escape', 27);
 
-    // Down: into the conditional section's first branch, at its start.
+    // Down: into the conditional section's first case, at its start.
     await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
     await waitFor(() => {
-      const branch = documentIn(canvasElement).content?.[3]?.content?.[0];
-      expect(branch?.content?.[0]?.attrs?.fieldId).toBe('f2');
+      const sectionCase = documentIn(canvasElement).content?.[3]?.content?.[0];
+      expect(sectionCase?.content?.[0]?.attrs?.fieldId).toBe('f2');
     });
     await expect(blockTypes(documentIn(canvasElement))).toEqual([
       'heading',
@@ -1094,7 +1098,7 @@ export const DragSectionBlock: Story = {
 
     // Every handle can be reached by the pointer, the whole of it: a
     // paragraph's, a field's, a conditional section's, and that of a field inside a
-    // conditional section's branch.
+    // conditional section's case.
     const para = sectionIn(editor, ':scope > p');
     const field = sectionIn(editor, '[data-field-id="f1"]');
     const block = sectionIn(editor, '[data-conditional-section-view]');
@@ -1103,14 +1107,14 @@ export const DragSectionBlock: Story = {
       ['paragraph', para, 'middle'],
       ['field', field, 'middle'],
       ['conditional section', block, 'top'],
-      ['field in a branch', nested, 'middle'],
+      ['field in a case', nested, 'middle'],
     ] as const) {
       const handle = await handleOf(editor, section, where);
       await expect(unreachedPointsOf(handle), name).toEqual([]);
     }
 
     // Dragged by its handle from where the pointer reaches it: the conditional
-    // section to the top of the form, then the field in its branch out of it.
+    // section to the top of the form, then the field in its case out of it.
     const heading = () => {
       const found = editor.querySelector(':scope > h1');
       if (found === null) throw new Error('No heading');
@@ -1148,10 +1152,10 @@ export const DragSectionBlock: Story = {
   },
 };
 
-/** The box that a conditional section's branch is written in. */
-const branchBoxOf = (branch: Element): HTMLElement => {
-  const box = branch.querySelector('[data-logic-branch-content]');
-  if (!(box instanceof HTMLElement)) throw new Error('No branch box');
+/** The box that a conditional section's case is written in. */
+const caseBoxOf = (sectionCase: Element): HTMLElement => {
+  const box = sectionCase.querySelector('[data-section-case-content]');
+  if (!(box instanceof HTMLElement)) throw new Error('No case box');
   return box;
 };
 
@@ -1190,7 +1194,7 @@ const clickAt = (element: Element, inset = 20) => {
  * in the text of a case puts the caret there, so that the browser cannot pick
  * the section up from inside one of its cases.
  */
-export const LogicBranchesAreNotBlocks: Story = {
+export const CasesAreNotBlocks: Story = {
   // Not centred: the editor stays where it is as the selection changes.
   parameters: { layout: 'padded' },
   render: () => <FormEditor initial={aboutYou} />,
@@ -1199,48 +1203,48 @@ export const LogicBranchesAreNotBlocks: Story = {
     const editor = await canvas.findByRole('textbox', { name: 'Form' });
     await editor.ownerDocument.fonts.ready;
     const block = sectionIn(editor, '[data-conditional-section-view]');
-    const branches = Array.from(
-      block.querySelectorAll('[data-logic-branch-view]'),
+    const cases = Array.from(
+      block.querySelectorAll('[data-section-case-view]'),
     );
-    await expect(branches).toHaveLength(2);
-    const [written, empty] = branches;
+    await expect(cases).toHaveLength(2);
+    const [written, empty] = cases;
     if (written === undefined || empty === undefined) {
-      throw new Error('No branches');
+      throw new Error('No cases');
     }
 
     // Neither box nor frame at rest: a line down the start of what is shown.
-    const labelOf = (branch: Element) => {
-      const label = branch.querySelector(
+    const labelOf = (sectionCase: Element) => {
+      const label = sectionCase.querySelector(
         '[data-logic-caption] > span:last-child',
       );
       if (label === null) throw new Error('No label');
       return label.getBoundingClientRect();
     };
-    for (const branch of branches) {
-      await expect(getComputedStyle(branchBoxOf(branch)).borderTopWidth).toBe(
-        '0px',
-      );
+    for (const sectionCase of cases) {
+      await expect(
+        getComputedStyle(caseBoxOf(sectionCase)).borderTopWidth,
+      ).toBe('0px');
     }
-    const shown = branchBoxOf(written).getBoundingClientRect();
+    const shown = caseBoxOf(written).getBoundingClientRect();
     await expect(Math.round(shown.left - labelOf(written).left)).toBe(0);
     await expect(labelOf(written).bottom).toBeLessThanOrEqual(shown.top);
-    const nothing = branchBoxOf(empty).getBoundingClientRect();
+    const nothing = caseBoxOf(empty).getBoundingClientRect();
     await expect(nothing.left).toBeGreaterThan(labelOf(empty).right);
     await expect(nothing.top).toBeLessThan(labelOf(empty).bottom);
 
-    // A block in a branch has its own handle, inside the section.
+    // A block in a case has its own handle, inside the section.
     const nested = sectionIn(editor, '[data-field-id="f3"]');
     const nestedGrip = (await handleOf(editor, nested)).getBoundingClientRect();
     await expect(nestedGrip.left).toBeGreaterThan(
       block.getBoundingClientRect().left - 20,
     );
 
-    // Over the branch that shows nothing: the section's own handle, clear of
-    // its frame and level with its first label, and none for the branch.
-    pointAt(branchBoxOf(empty));
+    // Over the case that shows nothing: the section's own handle, clear of
+    // its frame and level with its first label, and none for the case.
+    pointAt(caseBoxOf(empty));
     await waitFor(() => {
       const grip = visibleHandle(editor).getBoundingClientRect();
-      // Read again: the pointer scrolled the branch into the window.
+      // Read again: the pointer scrolled the case into the window.
       const now = block.getBoundingClientRect();
       expect(Math.round(now.left - grip.left)).toBe(48);
       const label = labelOf(written);
@@ -1252,7 +1256,7 @@ export const LogicBranchesAreNotBlocks: Story = {
     // Its empty line, selected, has no handle either.
     const host = editor.closest('[data-block-frames-host]');
     if (host === null) throw new Error('No frames host');
-    const line = branchBoxOf(empty).querySelector('p');
+    const line = caseBoxOf(empty).querySelector('p');
     if (line === null) throw new Error('No empty line');
     host.dispatchEvent(new PointerEvent('pointerleave'));
     await userEvent.click(line);
@@ -1282,7 +1286,7 @@ export const LogicBranchesAreNotBlocks: Story = {
       expect(conditionalSection()).toHaveAttribute('data-selected'),
     );
 
-    // A press in a branch's text puts the caret there. ProseMirror makes
+    // A press in a case's text puts the caret there. ProseMirror makes
     // what a press would drag draggable; nothing is.
     const title = conditionalSection().querySelector('h2');
     if (title === null) throw new Error('No title');
@@ -1346,7 +1350,7 @@ function LanguageSwitchingEditor() {
 /**
  * Each language's form is its own document. Copying the whole English form
  * and pasting it into the empty Spanish one carries every block: text, values,
- * fields with their ids, the conditional section with its branches, and the file.
+ * fields with their ids, the conditional section with its cases, and the file.
  */
 export const CopyBetweenLanguages: Story = {
   render: () => <LanguageSwitchingEditor />,
@@ -1539,13 +1543,13 @@ const everyBlock: JSONContent = {
       attrs: { meta: ifElse().meta },
       content: [
         {
-          type: 'logicBranch',
-          attrs: ifElse().branches[0],
+          type: 'conditionalSectionCase',
+          attrs: ifElse().cases[0],
           content: [paragraph(words('Thank you for working with us.'))],
         },
         {
-          type: 'logicBranch',
-          attrs: ifElse().branches[1],
+          type: 'conditionalSectionCase',
+          attrs: ifElse().cases[1],
           content: [paragraph()],
         },
       ],
@@ -2782,8 +2786,8 @@ const chromeCases = (direction: 'ltr' | 'rtl'): JSONContent => {
         attrs: { meta: ifElse().meta },
         content: [
           {
-            type: 'logicBranch',
-            attrs: ifElse().branches[0],
+            type: 'conditionalSectionCase',
+            attrs: ifElse().cases[0],
             content: [
               paragraph(words(text.thanks)),
               fieldBlock('f2', 'employer', text.employer),
@@ -2791,8 +2795,8 @@ const chromeCases = (direction: 'ltr' | 'rtl'): JSONContent => {
             ],
           },
           {
-            type: 'logicBranch',
-            attrs: ifElse().branches[1],
+            type: 'conditionalSectionCase',
+            attrs: ifElse().cases[1],
             content: [paragraph(words(text.week))],
           },
         ],
@@ -2883,8 +2887,8 @@ const chromeNeverCovers: Story['play'] = async ({ canvasElement }) => {
 /**
  * No block's tab, shelf, handle or picture corner covers what the text
  * shows: another block's line, the block's own words or pictures, or the
- * edge of the branch or the text that the block is in. Short audio at the
- * end of a branch or of the text has its tab moved up beside it.
+ * edge of the case or the text that the block is in. Short audio at the
+ * end of a case or of the text has its tab moved up beside it.
  */
 export const BlockChromeNeverCoversContent: Story = {
   render: () => <FormEditor initial={chromeCases('ltr')} />,

@@ -53,7 +53,7 @@ const inlineValuesIn = (
       return;
     }
     if (Array.isArray(node.content)) visit(node.content);
-    // The versions of conditional text, and the branches of a conditional section.
+    // The versions of conditional text, and the cases of a conditional section.
     if (attrs !== undefined) {
       for (const value of Object.values(attrs)) {
         if (Array.isArray(value)) visit(value);

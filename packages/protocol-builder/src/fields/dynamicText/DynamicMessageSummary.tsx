@@ -37,7 +37,7 @@ import {
 } from '@codaco/shared-consts';
 
 import {
-  branchesOfLogic,
+  casesOfLogic,
   editableContentDocument,
   inlineContentNodes,
   conditionalTextVersions,
@@ -540,34 +540,34 @@ export function MessageNodesSummary({
 }
 
 /**
- * Whether a branch of a conditional section shows nothing: no content, or only lines
- * with no words, as an empty branch is drawn in its editor (one empty
- * paragraph, `emptyBranchText`).
+ * Whether a case of a conditional section shows nothing: no content, or only lines
+ * with no words, as an empty case is drawn in its editor (one empty
+ * paragraph, `emptyCaseText`).
  */
 const isEmptyContent = (content: ContentNodes): boolean =>
   content.every(
     (node) => node.kind === 'markdown' && isBlankStructure(node.nodes),
   );
 
-/** The key of a branch, under the keys of the branches it is inside. */
-const branchPath = (within: string, key: string) =>
+/** The key of a case, under the keys of the cases it is inside. */
+const casePath = (within: string, key: string) =>
   within === '' ? key : `${within}/${key}`;
 
 /**
- * The branches of the conditional sections of `nodes` that show something, by
- * `branchPath`.
+ * The cases of the conditional sections of `nodes` that show something, by
+ * `casePath`.
  */
-const filledBranches = (
+const filledCases = (
   nodes: ContentNodes,
   within = '',
   into = new Set<string>(),
 ): ReadonlySet<string> => {
   for (const node of nodes) {
     if (node.kind !== 'logic') continue;
-    for (const branch of branchesOfLogic(node.logic)) {
-      const path = branchPath(within, branch.key);
-      if (!isEmptyContent(branch.content)) into.add(path);
-      filledBranches(branch.content, path, into);
+    for (const sectionCase of casesOfLogic(node.logic)) {
+      const path = casePath(within, sectionCase.key);
+      if (!isEmptyContent(sectionCase.content)) into.add(path);
+      filledCases(sectionCase.content, path, into);
     }
   }
   return into;
@@ -578,8 +578,8 @@ const filledBranches = (
  * text rather than editing it (a cell of the translation table): its words,
  * with each value as a pill (a function's, a label's and a dynamic
  * attribute's as their editor draws them), each piece of conditional text as
- * the pill of its versions, and each conditional section as its branches, each
- * labelled with the case in which it is shown.
+ * the pill of its versions, and each conditional section as its cases, each
+ * under a label that says when it is shown.
  */
 export function DynamicMessageSummary({
   message,
@@ -665,7 +665,7 @@ export function DynamicMessageSummary({
       ? undefined
       : editableContentDocument(source);
   const filledInSource =
-    sourceDocument === undefined ? undefined : filledBranches(sourceDocument);
+    sourceDocument === undefined ? undefined : filledCases(sourceDocument);
 
   // A version that shows nothing says so, as its editor does, or, where the
   // text it translates shows something there, that it waits for its
@@ -681,7 +681,7 @@ export function DynamicMessageSummary({
         data-empty-version=""
         className="text-current/60 italic"
       >
-        {intl.formatMessage(logicMessages.emptyBranch)}
+        {intl.formatMessage(logicMessages.emptyCase)}
       </span>
     );
 
@@ -718,12 +718,12 @@ export function DynamicMessageSummary({
                   <VariablePill {...valuePill(meta.value)} size="inline" />
                 )}
               </span>
-              {branchesOfLogic(node.logic).map((branch) => {
-                if (branch.meta !== null) rowIndex += 1;
+              {casesOfLogic(node.logic).map((sectionCase) => {
+                if (sectionCase.meta !== null) rowIndex += 1;
                 return (
                   <div
-                    key={branch.key}
-                    data-branch-summary={branch.key}
+                    key={sectionCase.key}
+                    data-case-summary={sectionCase.key}
                     className="flex flex-col"
                   >
                     <CaseLabel
@@ -736,18 +736,18 @@ export function DynamicMessageSummary({
                           conditions: conditionValues,
                         },
                         meta,
-                        branch.key,
-                        branch.meta ?? undefined,
+                        sectionCase.key,
+                        sectionCase.meta ?? undefined,
                         Math.max(rowIndex, 0),
                       )}
                       className="text-info text-xs font-semibold"
                     />
                     <div className="min-w-0">
-                      {isEmptyContent(branch.content)
-                        ? emptyVersion(branchPath(within, branch.key))
+                      {isEmptyContent(sectionCase.content)
+                        ? emptyVersion(casePath(within, sectionCase.key))
                         : renderNodes(
-                            branch.content,
-                            branchPath(within, branch.key),
+                            sectionCase.content,
+                            casePath(within, sectionCase.key),
                           )}
                     </div>
                   </div>

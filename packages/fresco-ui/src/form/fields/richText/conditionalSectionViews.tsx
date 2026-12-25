@@ -18,9 +18,9 @@ import {
 import { useSelectionInBlock } from './blockShelf';
 import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
 import {
-  branchesOf,
-  branchesWithContent,
-  branchOf,
+  casesOf,
+  casesWithContent,
+  caseOf,
   conditionalSectionFieldScope,
   NO_FIELD_SCOPE,
   type RichTextConditionalSectionActions,
@@ -33,7 +33,7 @@ import { dispatchRemoval, takeBackInsertion } from './insertionTakeBack';
 import { SplitIcon } from './SplitIcon';
 
 /*
- * The node views of a conditional section and of its branches. This module exports
+ * The node views of a conditional section and of its cases. This module exports
  * React components only, so that React Fast Refresh can update them in
  * place while the editor stays mounted.
  */
@@ -85,17 +85,17 @@ const caseContentClass = ({ configured, empty }: CaseState) => {
 };
 
 /**
- * What a conditional section's view, and the settings of each of its branches, can
+ * What a conditional section's view, and the settings of each of its cases, can
  * do with the block and ask of it.
  */
 const conditionalSectionActions = (
   { editor, getPos }: BlockChrome,
   editable: boolean,
 ): RichTextConditionalSectionActions => ({
-  update: (meta, branches) => {
+  update: (meta, cases) => {
     const position = getPos();
     if (!editable || position === undefined) return;
-    setConditionalSection(editor, position, meta, branches);
+    setConditionalSection(editor, position, meta, cases);
   },
   fieldScope: () => {
     const position = getPos();
@@ -103,11 +103,11 @@ const conditionalSectionActions = (
       ? NO_FIELD_SCOPE
       : conditionalSectionFieldScope(editor.state.doc, position);
   },
-  branchesWithContent: () => {
+  casesWithContent: () => {
     const position = getPos();
     const block =
       position === undefined ? null : editor.state.doc.nodeAt(position);
-    return block === null ? [] : branchesWithContent(block);
+    return block === null ? [] : casesWithContent(block);
   },
 });
 
@@ -128,7 +128,7 @@ export function ConditionalSectionView({
   const open = useConditionalSectionOpen(chrome) && editable;
   const content = (
     <NodeViewContent
-      data-logic-branches=""
+      data-section-cases=""
       className={open ? cx('-my-2', LOGIC_BLEED) : '-ms-3'}
     />
   );
@@ -146,7 +146,7 @@ export function ConditionalSectionView({
         <BlockChromeContext value={chrome}>
           <blocks.View
             meta={node.attrs.meta as unknown}
-            branches={branchesOf(node)}
+            cases={casesOf(node)}
             content={content}
             open={open}
             {...conditionalSectionActions(chrome, editable)}
@@ -189,23 +189,27 @@ export function ConditionalSectionView({
 }
 
 /**
- * One branch of a conditional section: its label, and what it shows, joined to it.
- * While the block is being worked in, the settings of the branch
- * (`BranchSettings`) stand in the place of its label, and are stronger while
- * the caret is in it. At rest, a branch that shows nothing says so beside its
- * label (`emptyBranchText`).
+ * One case of a conditional section: its label, and what it shows, joined to it.
+ * While the block is being worked in, the settings of the case
+ * (`CaseSettings`) stand in the place of its label, and are stronger while
+ * the caret is in it. At rest, a case that shows nothing says so beside its
+ * label (`emptyCaseText`).
  */
-export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
+export function ConditionalSectionCaseView({
+  node,
+  editor,
+  getPos,
+}: ReactNodeViewProps) {
   const { blocks, editable } = useContext(ConditionalSectionsContext);
   const position = getPos();
-  const $branch =
+  const $case =
     position === undefined ? null : editor.state.doc.resolve(position);
-  const block = $branch?.parent;
-  const index = $branch?.index() ?? 0;
+  const block = $case?.parent;
+  const index = $case?.index() ?? 0;
   const empty = isOneEmptyLine(node);
-  const branch = branchOf(node);
+  const sectionCase = caseOf(node);
 
-  const branchChrome = useMemo<BlockChrome>(
+  const caseChrome = useMemo<BlockChrome>(
     () => ({ editor, getPos }),
     [editor, getPos],
   );
@@ -221,7 +225,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
     }),
     [editor, getPos],
   );
-  const selectionInBranch = useSelectionInBlock(branchChrome);
+  const selectionInCase = useSelectionInBlock(caseChrome);
   const configured = useConditionalSectionOpen(blockChrome) && editable;
   const state: CaseState = { first: index === 0, configured, empty };
 
@@ -237,14 +241,14 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
 
   return (
     <NodeViewWrapper
-      data-logic-branch-view=""
-      data-key={branch.key}
+      data-section-case-view=""
+      data-key={sectionCase.key}
       data-empty={empty || undefined}
-      data-active-case={(selectionInBranch && configured) || undefined}
+      data-active-case={(selectionInCase && configured) || undefined}
       className={cx('group/case relative flow-root', caseClass(state))}
     >
       {blocks !== null && (
-        // The label says its own language (`RichTextConditionalSections.BranchLabel`).
+        // The label says its own language (`RichTextConditionalSections.CaseLabel`).
         // The keyboard selects the block with Escape.
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
         <div
@@ -257,11 +261,11 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
         >
           {configured ? (
             <BlockChromeContext value={blockChrome}>
-              <blocks.BranchSettings
-                key={branch.key}
+              <blocks.CaseSettings
+                key={sectionCase.key}
                 blockMeta={block?.attrs.meta as unknown}
-                branches={block === undefined ? [] : branchesOf(block)}
-                branch={branch}
+                cases={block === undefined ? [] : casesOf(block)}
+                sectionCase={sectionCase}
                 index={index}
                 {...conditionalSectionActions(blockChrome, editable)}
               />
@@ -279,9 +283,9 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
                   />
                 </span>
               )}
-              <blocks.BranchLabel
+              <blocks.CaseLabel
                 blockMeta={block?.attrs.meta as unknown}
-                branch={branch}
+                sectionCase={sectionCase}
                 index={index}
               />
             </>
@@ -289,7 +293,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
         </div>
       )}
       <NodeViewContent
-        data-logic-branch-content=""
+        data-section-case-content=""
         className={caseContentClass(state)}
       />
     </NodeViewWrapper>

@@ -489,16 +489,16 @@ const ANSWERS_BLOCK = [
 ].join('\n');
 
 describe('a conditional section', () => {
-  it('labels each branch with the case in which it is shown', async () => {
+  it('labels each case with when it is shown', async () => {
     renderHost({ message: ANSWERS_BLOCK, multiLine: true });
     const editor = await screen.findByRole('textbox');
     await waitFor(() =>
-      expect(editor.querySelectorAll('[data-logic-branch-view]')).toHaveLength(
+      expect(editor.querySelectorAll('[data-section-case-view]')).toHaveLength(
         3,
       ),
     );
-    const labels = [...editor.querySelectorAll('[data-logic-branch-view]')].map(
-      (branch) => branch.getAttribute('data-key'),
+    const labels = [...editor.querySelectorAll('[data-section-case-view]')].map(
+      (sectionCase) => sectionCase.getAttribute('data-key'),
     );
     expect(labels).toEqual([HAPPY_KEY, 'otherwise', 'missing']);
     expect(editor).toHaveTextContent('Not known');
@@ -613,10 +613,11 @@ describe('a conditional section', () => {
     /** What the section shows in each of its cases, by the case's key. */
     const contentByCase = (editor: HTMLElement) =>
       Object.fromEntries(
-        [...editor.querySelectorAll('[data-logic-branch-view]')].map(
-          (branch) => [
-            branch.getAttribute('data-key'),
-            branch.querySelector('[data-logic-branch-content]')?.textContent,
+        [...editor.querySelectorAll('[data-section-case-view]')].map(
+          (sectionCase) => [
+            sectionCase.getAttribute('data-key'),
+            sectionCase.querySelector('[data-section-case-content]')
+              ?.textContent,
           ],
         ),
       );
@@ -706,7 +707,7 @@ describe('a conditional section', () => {
         ),
       );
       expect(screen.queryByRole('button', DELETE)).toBeNull();
-      expect(editor.querySelector('[data-logic-branches]')).not.toBeVisible();
+      expect(editor.querySelector('[data-section-cases]')).not.toBeVisible();
 
       await user.keyboard('{ArrowDown}{ArrowDown}');
       expect(choices[2]).toHaveFocus();
@@ -718,7 +719,7 @@ describe('a conditional section', () => {
       });
       expect(kind).toHaveTextContent('A number');
       await waitFor(() => expect(kind).toHaveFocus());
-      expect(editor.querySelector('[data-logic-branches]')).toBeVisible();
+      expect(editor.querySelector('[data-section-cases]')).toBeVisible();
       expect(screen.getByRole('button', DELETE)).toBeVisible();
     });
 
@@ -927,8 +928,8 @@ describe('a conditional section for singular or plural numbers', () => {
 
     await waitFor(() =>
       expect(
-        [...editor.querySelectorAll('[data-logic-branch-view]')].map((branch) =>
-          branch.getAttribute('data-key'),
+        [...editor.querySelectorAll('[data-section-case-view]')].map(
+          (sectionCase) => sectionCase.getAttribute('data-key'),
         ),
       ).toEqual(['zero', 'one', 'two', 'few', 'many', 'other', 'missing']),
     );
@@ -947,7 +948,7 @@ describe('a conditional section for singular or plural numbers', () => {
     await screen.findByRole('button', { name: 'Delete conditional section' });
     await waitFor(() =>
       expect(
-        document.querySelectorAll('[data-logic-branch-view]'),
+        document.querySelectorAll('[data-section-case-view]'),
       ).toHaveLength(3),
     );
     expect(

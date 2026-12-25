@@ -132,7 +132,7 @@ type BlockShelfState = Readonly<{
 const BlockShelfContext = createContext<BlockShelfState | null>(null);
 
 /**
- * Whether the selection is in, or on, the block (or the branch of a conditional
+ * Whether the selection is in, or on, the block (or the case of a conditional
  * section) that `chrome` draws.
  */
 export const useSelectionInBlock = (chrome: BlockChrome | null): boolean => {

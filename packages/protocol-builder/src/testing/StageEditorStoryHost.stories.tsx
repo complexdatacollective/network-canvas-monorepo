@@ -351,9 +351,9 @@ const CHROME_FORM = {
 /**
  * No block's tab, shelf, handle or picture corner covers what the form
  * shows: another block's line, the block's own question, file or heading,
- * or the edge of the branch or the text that the block is in. Each block
+ * or the edge of the case or the text that the block is in. Each block
  * is pointed at, and then has its settings opened in its shelf, where it has
- * any. Audio at the end of a branch or of the form has its tab moved up
+ * any. Audio at the end of a case or of the form has its tab moved up
  * beside it.
  */
 export const BlockChromeNeverCoversContent: Story = {

@@ -551,10 +551,10 @@ export const LongNameRightToLeft: Story = {
 };
 
 /**
- * A field in a branch of a conditional section shows its tab on its top edge, as any
+ * A field in a case of a conditional section shows its tab on its top edge, as any
  * field does, and opens its settings under it.
  */
-export const FieldInsideALogicBranch: Story = {
+export const FieldInsideACase: Story = {
   args: {
     stage: {
       ...LONG_FORM,
@@ -577,8 +577,8 @@ export const FieldInsideALogicBranch: Story = {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
-    const branch = block.closest('[data-logic-branch-content]');
-    await expect(branch).not.toBeNull();
+    const sectionCase = block.closest('[data-section-case-content]');
+    await expect(sectionCase).not.toBeNull();
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
     await expectTabOnTheTopEdge(block);

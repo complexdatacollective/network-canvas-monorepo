@@ -480,11 +480,11 @@ export function DynamicMessageEditor({
   const insertConditionalSection = () => {
     if (logicKind === undefined) return;
     const { state, written } = newLogicOfKind(logicKind, choices);
-    const { meta, branches } = conditionalSectionOf(state, locale);
+    const { meta, cases } = conditionalSectionOf(state, locale);
     // Said first, as the section is drawn while it is put in.
     newSections.begin(meta);
     const element =
-      commands.current?.insertConditionalSection(meta, branches) ?? null;
+      commands.current?.insertConditionalSection(meta, cases) ?? null;
     if (element === null) {
       newSections.end(meta);
       return;

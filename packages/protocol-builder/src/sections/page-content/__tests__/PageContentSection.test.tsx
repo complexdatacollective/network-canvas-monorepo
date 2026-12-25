@@ -59,7 +59,7 @@ describe('a page of content rather than a task', () => {
     await harness.roundTrip();
   });
 
-  it('shows a conditional section of the page as its branches, and saves it unchanged', async () => {
+  it('shows a conditional section of the page as its cases, and saves it unchanged', async () => {
     const returning = dynamicValueNameFor({
       kind: 'condition',
       conditionId: SHORT,
@@ -92,7 +92,7 @@ describe('a page of content rather than a task', () => {
       name: 'Create or edit content',
     });
     await waitFor(() =>
-      expect(editor.querySelectorAll('[data-logic-branch-view]')).toHaveLength(
+      expect(editor.querySelectorAll('[data-section-case-view]')).toHaveLength(
         2,
       ),
     );

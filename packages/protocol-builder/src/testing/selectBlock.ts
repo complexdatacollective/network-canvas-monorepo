@@ -52,7 +52,7 @@ export const writeInCase = (
   const starts: number[] = [];
   editor.state.doc.descendants((node, position) => {
     // Inside the case, and inside its first line.
-    if (node.type.name === 'logicBranch' && node.attrs.key === key) {
+    if (node.type.name === 'conditionalSectionCase' && node.attrs.key === key) {
       starts.push(position + 2);
     }
   });

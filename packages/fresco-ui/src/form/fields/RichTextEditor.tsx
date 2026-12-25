@@ -418,15 +418,15 @@ export type {
   RichTextConditionalSectionContent,
   RichTextConditionalSectionFieldScope,
   RichTextConditionalSectionViewProps,
-  RichTextLogicBranch,
-  RichTextLogicBranchChange,
-  RichTextLogicBranchContent,
-  RichTextLogicBranchLabelProps,
-  RichTextLogicBranchSettingsProps,
+  RichTextConditionalSectionCase,
+  RichTextConditionalSectionCaseChange,
+  RichTextConditionalSectionCaseContent,
+  RichTextConditionalSectionCaseLabelProps,
+  RichTextConditionalSectionCaseSettingsProps,
 } from './richText/conditionalSectionNode';
 export {
   CONDITIONAL_SECTION_NODE,
-  LOGIC_BRANCH_NODE,
+  CONDITIONAL_SECTION_CASE_NODE,
 } from './richText/conditionalSectionNode';
 export { useLeavingConditionalSection } from './richText/conditionalSectionOpen';
 export { ConditionalSectionSettingsRow } from './richText/conditionalSectionSettings';
@@ -2007,10 +2007,10 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      */
     'fieldBlocks'?: RichTextFieldBlocks;
     /**
-     * Lets the text hold conditional sections: content shown only in some cases, one
-     * branch for each, drawn by the consumer (see `RichTextConditionalSections`). The
-     * value holds one as `{ type: 'conditionalSection', attrs: { meta }, content:
-     * [logicBranch…] }`. Not for a single-line field.
+     * Lets the text hold conditional sections: content shown only in some cases,
+     * drawn by the consumer (see `RichTextConditionalSections`). The value
+     * holds one as `{ type: 'conditionalSection', attrs: { meta }, content:
+     * [conditionalSectionCase…] }`. Not for a single-line field.
      */
     'conditionalSections'?: RichTextConditionalSections;
     /**
@@ -3223,10 +3223,10 @@ export default function RichTextEditorField({
           insertFieldBlockInto(into, attrs, fieldBlockText),
         );
       },
-      insertConditionalSection: (meta, branches) => {
+      insertConditionalSection: (meta, cases) => {
         const into = writingIn();
         if (into === null || !offersConditionalSections) return null;
-        return elementAt(into, insertConditionalSection(into, meta, branches));
+        return elementAt(into, insertConditionalSection(into, meta, cases));
       },
       insertVersions: (insert) => {
         const into = writingIn();
@@ -3297,8 +3297,8 @@ export default function RichTextEditorField({
     insertContent: (content) => drawnCommands.current?.insertContent(content),
     insertFieldBlock: (attrs) =>
       drawnCommands.current?.insertFieldBlock(attrs) ?? null,
-    insertConditionalSection: (meta, branches) =>
-      drawnCommands.current?.insertConditionalSection(meta, branches) ?? null,
+    insertConditionalSection: (meta, cases) =>
+      drawnCommands.current?.insertConditionalSection(meta, cases) ?? null,
     insertVersions: (insert) =>
       drawnCommands.current?.insertVersions(insert) ?? null,
     removeInlineValues: (valueId) =>

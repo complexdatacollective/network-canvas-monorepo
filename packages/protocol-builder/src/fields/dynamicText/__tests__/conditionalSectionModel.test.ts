@@ -4,7 +4,7 @@ import { attributeName } from '@codaco/protocol-validation/testing';
 
 import {
   conditionalSectionOf,
-  numberBranchesIn,
+  numberCasesIn,
 } from '../conditionalSectionModel.ts';
 import type { LogicState } from '../logicModel.ts';
 
@@ -13,7 +13,7 @@ const AGE = attributeName('node', '44444444-4444-4444-8444-444444444444');
 
 describe('the order of the cases', () => {
   const keysOf = (state: LogicState, locale: string) =>
-    conditionalSectionOf(state, locale).branches.map(({ key }) => key);
+    conditionalSectionOf(state, locale).cases.map(({ key }) => key);
 
   it('is the answers, any other answer, then not known', () => {
     expect(
@@ -49,12 +49,15 @@ describe('the order of the cases', () => {
   });
 
   it('puts a form that the language does not use before any other number', () => {
-    const branches = ['zero', 'one', 'other'].map((key) => ({
+    const cases = ['zero', 'one', 'other'].map((key) => ({
       key,
       meta: null,
     }));
-    expect(numberBranchesIn(AGE, branches, 'en').map(({ key }) => key)).toEqual(
-      ['one', 'zero', 'other', 'missing'],
-    );
+    expect(numberCasesIn(AGE, cases, 'en').map(({ key }) => key)).toEqual([
+      'one',
+      'zero',
+      'other',
+      'missing',
+    ]);
   });
 });

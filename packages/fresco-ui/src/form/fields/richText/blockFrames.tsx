@@ -37,8 +37,8 @@ import {
   blockAtSelection,
   type BlockMove,
   blockMoveOf,
-  branchedSectionAround,
-  holdsBranches,
+  conditionalSectionAround,
+  holdsCases,
   holdsSections,
   moveBlockTo,
   selectedBlockOf,
@@ -48,7 +48,7 @@ import {
  * Block frames: what the editor draws round and beside its blocks, so that a
  * researcher sees what a block is, can move it, and can reach its own
  * buttons. A block is one of the document's own blocks or one in a conditional
- * section's branch: a paragraph, a heading, a whole list, a rule, a field, a
+ * section's case: a paragraph, a heading, a whole list, a rule, a field, a
  * conditional section or a file. The items of a list are not blocks.
  *
  * Nothing here is ever drawn over a block's content. The frame of the
@@ -70,11 +70,11 @@ type DrawnBlock = Readonly<{
 }>;
 
 /**
- * Whether `block` is the one empty line of a conditional section's branch that shows
- * nothing. It is where the branch's content is written, not a block that the
+ * Whether `block` is the one empty line of a conditional section's case that shows
+ * nothing. It is where the case's content is written, not a block that the
  * researcher made: it has no handle, and is not moved.
  */
-const isEmptyBranchLine = (view: EditorView, block: DrawnBlock): boolean => {
+const isEmptyCaseLine = (view: EditorView, block: DrawnBlock): boolean => {
   if (!block.node.isTextblock || block.node.content.size !== 0) return false;
   const $block = view.state.doc.resolve(block.pos);
   return (
@@ -93,7 +93,7 @@ const drawnChildren = (
   container.forEach((node, offset) => {
     const pos = start + offset;
     const dom = view.nodeDOM(pos);
-    // A block in the branches of a conditional section that does not show them yet
+    // A block in the cases of a conditional section that does not show them yet
     // (while its kind is being chosen) is not drawn.
     if (dom instanceof HTMLElement && dom.closest('[hidden]') === null) {
       blocks.push({ pos, node, dom });
@@ -120,9 +120,9 @@ const nearestTo = (blocks: readonly DrawnBlock[], y: number) => {
  * The innermost block level with `y` in the window. Every point level with a
  * block counts as over it, its gutter included, and a point in the space
  * between two blocks counts as over the nearer. A point level with a conditional
- * section is over the block in its branch at that height, or over the conditional
- * section itself where its branches show no block (a branch's caption, a
- * branch that shows nothing).
+ * section is over the block in its case at that height, or over the conditional
+ * section itself where its cases show no block (a case's caption, a
+ * case that shows nothing).
  */
 export const blockAtPoint = (
   view: EditorView,
@@ -130,27 +130,28 @@ export const blockAtPoint = (
 ): DrawnBlock | null => {
   let current =
     nearestTo(drawnChildren(view, view.state.doc, 0), y)?.block ?? null;
-  while (current !== null && holdsBranches(current.node)) {
+  while (current !== null && holdsCases(current.node)) {
     const box = current.dom.getBoundingClientRect();
     if (y < box.top || y > box.bottom) {
       return current;
     }
     let inner: DrawnBlock | null = null;
     const block = current;
-    block.node.forEach((branch, offset) => {
-      const branchPos = block.pos + 1 + offset;
-      const branchDom = view.nodeDOM(branchPos);
-      if (!(branchDom instanceof HTMLElement)) return;
+    block.node.forEach((sectionCase, offset) => {
+      const casePos = block.pos + 1 + offset;
+      const caseDom = view.nodeDOM(casePos);
+      if (!(caseDom instanceof HTMLElement)) return;
       const shown =
-        branchDom.querySelector('[data-node-view-content]') ?? branchDom;
+        caseDom.querySelector('[data-node-view-content]') ?? caseDom;
       const shownBox = shown.getBoundingClientRect();
       if (y < shownBox.top || y > shownBox.bottom) return;
       const nearest =
-        nearestTo(drawnChildren(view, branch, branchPos + 1), y)?.block ?? null;
-      // A branch that shows nothing has no block of its own in it: the
+        nearestTo(drawnChildren(view, sectionCase, casePos + 1), y)?.block ??
+        null;
+      // A case that shows nothing has no block of its own in it: the
       // pointer there is over the conditional section.
       inner =
-        nearest === null || isEmptyBranchLine(view, nearest) ? null : nearest;
+        nearest === null || isEmptyCaseLine(view, nearest) ? null : nearest;
     });
     if (inner === null) return current;
     current = inner;
@@ -164,9 +165,9 @@ const drawnBlocks = (view: EditorView): DrawnBlock[] => {
   const visit = (container: ProseMirrorNode, start: number) => {
     for (const block of drawnChildren(view, container, start)) {
       all.push(block);
-      if (!holdsBranches(block.node)) continue;
-      block.node.forEach((branch, offset) =>
-        visit(branch, block.pos + 1 + offset + 1),
+      if (!holdsCases(block.node)) continue;
+      block.node.forEach((sectionCase, offset) =>
+        visit(sectionCase, block.pos + 1 + offset + 1),
       );
     }
   };
@@ -557,7 +558,7 @@ const TAB_HANDLE_CLEARANCE = 4;
  * line: every value is a distance down from the top of the line. The column
  * starts level with the top of the block's frame and reaches its bottom, or
  * as far as the tab needs where the block is shorter than the tab. It never
- * reaches past the bottom of what the block is in (the editor, or a branch
+ * reaches past the bottom of what the block is in (the editor, or a case
  * of a conditional section: `containerTop`, `containerBottom`) or to within 4 pixels
  * of the resize handle (`handleTop`; `Infinity` where there is none). A
  * column that would is first cut short, down to the tab's height, and then
@@ -901,7 +902,7 @@ const boxOf = (block: DrawnBlock): HTMLElement => {
  * frame that follows its corners while its frame goes round its shelf too.
  */
 const shapeOf = (block: DrawnBlock, box: HTMLElement): FrameShape => {
-  if (holdsBranches(block.node)) return FRAME_SHAPES.logic;
+  if (holdsCases(block.node)) return FRAME_SHAPES.logic;
   if ((fileOf(block) ?? box).hasAttribute('data-block-boxed')) {
     return FRAME_SHAPES.boxed;
   }
@@ -922,7 +923,7 @@ const firstLineOf = (
       found = block.pos + 1 + offset + 1;
       return false;
     }
-    return !holdsBranches(node);
+    return !holdsCases(node);
   });
   return found === null ? null : view.coordsAtPos(found);
 };
@@ -944,8 +945,8 @@ type DrawnFrame = Placed &
 type DrawnHandle = Placed &
   Readonly<{
     position: number;
-    /** Whether its block is in a branch of a conditional section. */
-    inBranch: boolean;
+    /** Whether its block is in a case of a conditional section. */
+    inCase: boolean;
   }>;
 
 type Drawing = Readonly<{
@@ -992,16 +993,14 @@ const handleOf = (
   // block's handle stands in the same gutter, a file's too, however narrow
   // the file is drawn.
   const line = lineOf(block).getBoundingClientRect();
-  const before = holdsBranches(block.node)
-    ? LOGIC_HANDLE_BEFORE
-    : HANDLE.before;
+  const before = holdsCases(block.node) ? LOGIC_HANDLE_BEFORE : HANDLE.before;
   const left = isRightToLeft(block.dom)
     ? line.right + before - HANDLE.width
     : line.left - before;
   // Level with the top of a boxed block; centred on the first line of text,
   // on the first caption of a conditional section, or, while the block shows its
   // settings, on the first line of those.
-  const caption = holdsBranches(block.node)
+  const caption = holdsCases(block.node)
     ? block.dom.querySelector('[data-logic-settings], [data-logic-caption]')
     : null;
   const captionBox = caption?.getBoundingClientRect();
@@ -1022,7 +1021,7 @@ const handleOf = (
     left: left - origin.left,
     top: middle - HANDLE.height / 2 - origin.top,
     position: block.pos,
-    inBranch: view.state.doc.resolve(block.pos).depth > 0,
+    inCase: view.state.doc.resolve(block.pos).depth > 0,
   };
 };
 
@@ -1043,7 +1042,7 @@ const sameDrawing = (one: Drawing, other: Drawing) =>
   one.handle?.left === other.handle?.left &&
   one.handle?.top === other.handle?.top &&
   one.handle?.position === other.handle?.position &&
-  one.handle?.inBranch === other.handle?.inBranch;
+  one.handle?.inCase === other.handle?.inCase;
 
 const frameStyle = (frame: DrawnFrame): CSSProperties => ({
   left: frame.left,
@@ -1064,14 +1063,14 @@ type MeasuredBlock = Readonly<{
   bottom: number;
   left: number;
   right: number;
-  /** A conditional section's branches, each a place blocks can go. */
-  branches: readonly MeasuredBranch[];
+  /** A conditional section's cases, each a place blocks can go. */
+  cases: readonly MeasuredCase[];
 }>;
 
-type MeasuredBranch = Readonly<{
+type MeasuredCase = Readonly<{
   top: number;
   bottom: number;
-  /** The position at the end of the branch's blocks. */
+  /** The position at the end of the case's blocks. */
   end: number;
   blocks: readonly MeasuredBlock[];
 }>;
@@ -1084,20 +1083,20 @@ const measureBlocks = (
 ): MeasuredBlock[] =>
   drawnChildren(view, container, start).map((block) => {
     const box = block.dom.getBoundingClientRect();
-    const branches: MeasuredBranch[] = [];
-    if (holdsBranches(block.node)) {
-      block.node.forEach((branch, offset) => {
-        const branchPos = block.pos + 1 + offset;
-        const branchDom = view.nodeDOM(branchPos);
-        if (!(branchDom instanceof HTMLElement)) return;
+    const cases: MeasuredCase[] = [];
+    if (holdsCases(block.node)) {
+      block.node.forEach((sectionCase, offset) => {
+        const casePos = block.pos + 1 + offset;
+        const caseDom = view.nodeDOM(casePos);
+        if (!(caseDom instanceof HTMLElement)) return;
         const shown = (
-          branchDom.querySelector('[data-node-view-content]') ?? branchDom
+          caseDom.querySelector('[data-node-view-content]') ?? caseDom
         ).getBoundingClientRect();
-        branches.push({
+        cases.push({
           top: shown.top - origin.top,
           bottom: shown.bottom - origin.top,
-          end: branchPos + branch.nodeSize - 1,
-          blocks: measureBlocks(view, branch, branchPos + 1, origin),
+          end: casePos + sectionCase.nodeSize - 1,
+          blocks: measureBlocks(view, sectionCase, casePos + 1, origin),
         });
       });
     }
@@ -1107,15 +1106,15 @@ const measureBlocks = (
       bottom: box.bottom - origin.top,
       left: box.left - origin.left,
       right: box.right - origin.left,
-      branches,
+      cases,
     };
   });
 
 /**
  * Where the block at `dragged` goes if it is dropped at (`x`, `y`): before
  * the first block (other than itself) whose middle is below the point, or
- * at `end`. A point inside a conditional section, level with one of its branches,
- * is a place in that branch; the gutter beside a conditional section is not, so a
+ * at `end`. A point inside a conditional section, level with one of its cases,
+ * is a place in that case; the gutter beside a conditional section is not, so a
  * block dragged straight up or down by its handle goes past it whole. For a
  * block dragged from inside the conditional section the gutter is one, since that is
  * where its own handle is.
@@ -1128,16 +1127,16 @@ const dropTargetIn = (
   y: number,
 ): number => {
   for (const block of blocks) {
-    if (block.pos === dragged || block.branches.length === 0) continue;
+    if (block.pos === dragged || block.cases.length === 0) continue;
     const within =
-      dragged > block.pos && dragged < (block.branches.at(-1)?.end ?? 0);
+      dragged > block.pos && dragged < (block.cases.at(-1)?.end ?? 0);
     if (!within && (x < block.left || x > block.right)) continue;
     if (y < block.top || y > block.bottom) continue;
-    const branch = block.branches.find(
+    const sectionCase = block.cases.find(
       (each) => y >= each.top && y <= each.bottom,
     );
-    if (branch !== undefined) {
-      return dropTargetIn(branch.blocks, branch.end, dragged, x, y);
+    if (sectionCase !== undefined) {
+      return dropTargetIn(sectionCase.blocks, sectionCase.end, dragged, x, y);
     }
   }
   const before = blocks.find(
@@ -1301,13 +1300,15 @@ const columnOf = (view: EditorView, block: DrawnBlock): TabColumn | null => {
     ? { block: OWN_FRAME_OFFSET }
     : shapeOf(block, box);
   const drawn = box.getBoundingClientRect();
-  const branch = block.dom.parentElement?.closest<HTMLElement>(
-    '[data-logic-branch-content]',
+  const sectionCase = block.dom.parentElement?.closest<HTMLElement>(
+    '[data-section-case-content]',
   );
   const content = view.dom.parentElement;
   const holder =
-    branch !== null && branch !== undefined && view.dom.contains(branch)
-      ? branch
+    sectionCase !== null &&
+    sectionCase !== undefined &&
+    view.dom.contains(sectionCase)
+      ? sectionCase
       : content;
   const within =
     holder === null
@@ -1463,7 +1464,7 @@ export function BlockFrameLayer({
       chosenBlock !== undefined &&
       (latestActive.current ||
         store.openSettings() === chosenBlock.dom ||
-        (showsSettings && holdsBranches(chosenBlock.node)))
+        (showsSettings && holdsCases(chosenBlock.node)))
         ? chosenBlock
         : undefined;
     // Published first, so that the chrome below is worked out from it.
@@ -1478,7 +1479,7 @@ export function BlockFrameLayer({
         ? undefined
         : blocks.find((block) => block.dom === chromedDom);
     const forHandle =
-      chromed === undefined || isEmptyBranchLine(view, chromed)
+      chromed === undefined || isEmptyCaseLine(view, chromed)
         ? undefined
         : chromed;
     const openDom = store.openSettings();
@@ -1511,18 +1512,18 @@ export function BlockFrameLayer({
     // is itself framed is not framed twice.
     // Its frame stays while its settings are shown: a question about them can
     // have the keyboard, outside the field.
-    const enclosing = branchedSectionAround(view.state);
+    const enclosing = conditionalSectionAround(view.state);
     const around =
       enclosing !== null &&
       (latestActive.current || open !== undefined || showsSettings) &&
-      (framed === undefined || !holdsBranches(framed.node))
+      (framed === undefined || !holdsCases(framed.node))
         ? blocks.find((block) => block.pos === enclosing.pos)
         : undefined;
     const next: Drawing = {
       around: around === undefined ? null : frameOf(around, origin),
       hovered:
         chromed === undefined ||
-        !holdsBranches(chromed.node) ||
+        !holdsCases(chromed.node) ||
         chromed === framed ||
         chromed === around
           ? null
@@ -1931,8 +1932,8 @@ export function BlockFrameLayer({
             // conditional section's frame.
             'group/handle bg-input pointer-events-auto absolute z-15 flex h-8.5 w-6.5 cursor-grab touch-none rounded-xs active:cursor-grabbing',
             // It reaches as far as its block's text, over the border of the
-            // branch, so that the pointer gets to it from the text.
-            handle.inBranch &&
+            // case, so that the pointer gets to it from the text.
+            handle.inCase &&
               'before:absolute before:inset-y-0 before:inset-s-full before:w-3.5',
           )}
           style={{ left: handle.left, top: handle.top }}

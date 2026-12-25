@@ -10,7 +10,7 @@ import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
 import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
 import { fieldBlockInsertion } from '../richText/fieldBlockNode';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
   json,
@@ -33,7 +33,7 @@ import { menuOffers } from './toolbarMenus';
 const FIELD = field('f1', 'age', 'How old?', 'In years');
 const LOGIC = conditionalSection(
   { kind: 'conditions' },
-  branch('if', paragraph(text('Shown'))),
+  sectionCase('if', paragraph(text('Shown'))),
 );
 const FORM = doc(
   paragraph(text('Intro')),
@@ -198,7 +198,7 @@ const CARETS: readonly Readonly<{
     pastedField: false,
   },
   {
-    where: 'in a branch of a conditional section',
+    where: 'in a case of a conditional section',
     caret: caretIn('Shown', 2),
     expected: {
       field: true,
@@ -646,10 +646,10 @@ describe('what can be put in or changed at the caret', () => {
   });
 
   it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a conditional section', async () => {
-    const listInBranch = doc(
+    const listInCase = doc(
       conditionalSection(
         { kind: 'conditions' },
-        branch('if', {
+        sectionCase('if', {
           type: 'bulletList',
           content: [{ type: 'listItem', content: [paragraph(text('One'))] }],
         }),
@@ -657,7 +657,7 @@ describe('what can be put in or changed at the caret', () => {
       paragraph(text('End')),
     );
     const view = renderSections({
-      value: listInBranch,
+      value: listInCase,
       toolbarOptions: { headings: true, lists: true },
     });
     const editor = await view.editor();
@@ -673,7 +673,7 @@ describe('what can be put in or changed at the caret', () => {
     };
     expect(json(editor)).toEqual(
       doc(
-        conditionalSection({ kind: 'conditions' }, branch('if', heading)),
+        conditionalSection({ kind: 'conditions' }, sectionCase('if', heading)),
         paragraph(text('End')),
       ),
     );
@@ -681,6 +681,6 @@ describe('what can be put in or changed at the caret', () => {
     act(() => {
       editor.chain().focus().toggleBulletList().run();
     });
-    expect(json(editor)).toEqual(listInBranch);
+    expect(json(editor)).toEqual(listInCase);
   });
 });

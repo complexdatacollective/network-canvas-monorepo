@@ -36,7 +36,7 @@ import { oneLineContentOf } from './oneLine';
 import { VERSIONS_NODE } from './versionsNodeName';
 
 /**
- * Whether `node` (a conditional section's branch, or a document) contains nothing but
+ * Whether `node` (a conditional section's case, or a document) contains nothing but
  * one empty line: the place where its content is written.
  */
 export const isOneEmptyLine = (node: ProseMirrorNode): boolean =>
@@ -198,7 +198,7 @@ const inListItem = (selection: Selection, item: NodeType): boolean =>
 /**
  * Lifts the list items at the selection out of every list they are in, to
  * stand where the outermost list stands (in the text, or in a conditional section's
- * branch): what a list item's first line needs before it can become a
+ * case): what a list item's first line needs before it can become a
  * heading. Null where the selection is not in a list item, or its items
  * cannot be lifted. Never lifts anything out of a field or a conditional section.
  */

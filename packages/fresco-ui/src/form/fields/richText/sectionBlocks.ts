@@ -20,7 +20,7 @@ import { firstSettingsControlIn } from './settingsControls';
 /**
  * The schema group of the blocks that stand as whole sections of a document
  * (a form's fields, conditional sections): allowed among the document's own blocks
- * and inside a conditional section's branches, never inside a list item, a heading or
+ * and inside a conditional section's cases, never inside a list item, a heading or
  * a paragraph.
  */
 export const SECTION_GROUP = 'section';
@@ -38,12 +38,12 @@ export const holdsSections = (type: NodeType): boolean =>
   sectionTypesOf(type).some((section) => type.contentMatch.matchType(section));
 
 /** Whether `node` is a block whose own children contain blocks: a conditional section. */
-export const holdsBranches = (node: ProseMirrorNode): boolean => {
+export const holdsCases = (node: ProseMirrorNode): boolean => {
   const first = node.firstChild;
   return first !== null && !node.isTextblock && holdsSections(first.type);
 };
 
-/** Whether the children of `node`, at `depth`, are blocks: the document, or a branch. */
+/** Whether the children of `node`, at `depth`, are blocks: the document, or a case. */
 const isBlockContainer = (node: ProseMirrorNode, depth: number): boolean =>
   depth === 0 || holdsSections(node.type);
 
@@ -84,32 +84,32 @@ export const blockAtSelection = (state: EditorState): FoundBlock | null => {
 };
 
 /**
- * The innermost conditional section whose branches contain the whole selection: the
+ * The innermost conditional section whose cases contain the whole selection: the
  * one round the caret, or round the block that is selected.
  */
-export const branchedSectionAround = (
+export const conditionalSectionAround = (
   state: Pick<EditorState, 'selection'>,
 ): FoundBlock | null => {
   const { $from, to } = state.selection;
   for (let depth = $from.sharedDepth(to); depth > 0; depth -= 1) {
     const node = $from.node(depth);
-    if (holdsBranches(node)) return { pos: $from.before(depth), node };
+    if (holdsCases(node)) return { pos: $from.before(depth), node };
   }
   return null;
 };
 
 /**
  * The conditional section that is being worked in: the one selected, or else the
- * innermost whose branches contain the selection. It is the one that shows
+ * innermost whose cases contain the selection. It is the one that shows
  * its settings.
  */
-export const branchedSectionAt = (
+export const conditionalSectionAt = (
   state: Pick<EditorState, 'selection'>,
 ): FoundBlock | null => {
   const selected = selectedBlockOf(state);
-  return selected !== null && holdsBranches(selected.node)
+  return selected !== null && holdsCases(selected.node)
     ? selected
-    : branchedSectionAround(state);
+    : conditionalSectionAround(state);
 };
 
 /**
@@ -139,7 +139,7 @@ const settingsControlOf = (
   view: EditorView,
   block: FoundBlock,
 ): HTMLElement | null => {
-  if (!holdsBranches(block.node)) return null;
+  if (!holdsCases(block.node)) return null;
   const dom = view.nodeDOM(block.pos);
   const settings =
     dom instanceof HTMLElement
@@ -150,7 +150,7 @@ const settingsControlOf = (
 
 /**
  * The tab of `block` (`BlockTab`), where it has one now: its own, and not
- * the tab of a block inside it (a conditional section's branches hold blocks of
+ * the tab of a block inside it (a conditional section's cases hold blocks of
  * their own). A tab belongs to the block whose line (the element that its
  * view draws, `data-node-view-wrapper`) is the nearest round it.
  */
@@ -202,8 +202,8 @@ const enterableAt = (
 
 /**
  * Where a block moved one step up or down goes: past the block beside it,
- * into the nearest branch of a conditional section beside it, or out of the branch it
- * is in, into the branch beside that or past the conditional section.
+ * into the nearest case of a conditional section beside it, or out of the case it
+ * is in, into the case beside that or past the conditional section.
  * Null at the very top or bottom of the document.
  */
 const moveTarget = (
@@ -219,14 +219,14 @@ const moveTarget = (
     const before = index > 0 ? parent.child(index - 1) : null;
     if (before !== null) {
       const start = position - before.nodeSize;
-      // The end of the last branch: inside the block and inside the branch.
+      // The end of the last case: inside the block and inside the case.
       return enterableAt(before, 'last') ? start + before.nodeSize - 2 : start;
     }
     if ($pos.depth < 2 || !isSection($pos.node($pos.depth - 1))) return null;
-    const branchIndex = $pos.index($pos.depth - 1);
-    const branchStart = $pos.before($pos.depth);
-    // The end of the branch before, or before the whole conditional section.
-    return branchIndex > 0 ? branchStart - 1 : $pos.before($pos.depth - 1);
+    const caseIndex = $pos.index($pos.depth - 1);
+    const caseStart = $pos.before($pos.depth);
+    // The end of the case before, or before the whole conditional section.
+    return caseIndex > 0 ? caseStart - 1 : $pos.before($pos.depth - 1);
   }
   const end = position + size;
   const after = index < parent.childCount - 1 ? parent.child(index + 1) : null;
@@ -235,10 +235,10 @@ const moveTarget = (
   }
   if ($pos.depth < 2 || !isSection($pos.node($pos.depth - 1))) return null;
   const block = $pos.node($pos.depth - 1);
-  const branchIndex = $pos.index($pos.depth - 1);
-  const branchEnd = $pos.after($pos.depth);
-  return branchIndex < block.childCount - 1
-    ? branchEnd + 1
+  const caseIndex = $pos.index($pos.depth - 1);
+  const caseEnd = $pos.after($pos.depth);
+  return caseIndex < block.childCount - 1
+    ? caseEnd + 1
     : $pos.after($pos.depth - 1);
 };
 
@@ -247,8 +247,8 @@ const moveTarget = (
  * in the document as it is before the move), in `tr`, and selects it there:
  * the whole block, or the text at `offset` inside it. `bias` says which way
  * `target` leans when the block is taken out right beside it. Taking the
- * last block out of a branch leaves it an empty paragraph, and a block put
- * in a branch that shows nothing takes the place of that paragraph, as one
+ * last block out of a case leaves it an empty paragraph, and a block put
+ * in a case that shows nothing takes the place of that paragraph, as one
  * put in with the caret there does (`placeBlocks`). Returns where the block
  * went, or null (with `tr` left unusable) where it cannot go there.
  */
@@ -318,7 +318,7 @@ export const blockMoveOf = (tr: Transaction): BlockMove | null => {
 
 /**
  * Moves the block at `position` to `target`, a position between two blocks
- * (in the document or in a conditional section's branch), as one edit that is undone
+ * (in the document or in a conditional section's case), as one edit that is undone
  * on its own, and selects it there: what a block dropped by its handle does
  * (see `BlockFrameLayer`). The drag ends with it. Returns whether it moved.
  */
@@ -497,10 +497,10 @@ const oneLevelOutwards = (
   state: EditorState,
 ): Readonly<{ selection: Selection; spent: boolean }> | null => {
   const { doc, selection } = state;
-  const around = branchedSectionAround(state);
+  const around = conditionalSectionAround(state);
   const selected = selectedBlockOf(state);
   if (selected !== null) {
-    if (holdsBranches(selected.node)) {
+    if (holdsCases(selected.node)) {
       return { selection: caretAfter(doc, selected.pos), spent: true };
     }
     return around === null
@@ -544,7 +544,7 @@ const oneLevelOutwards = (
  * - A click on a section's frame, or on what its view draws that is not
  *   text, selects the whole section.
  * - A block is moved only by its handle, never by the browser's own drag: a
- *   press in the text of a selected block (a branch of a conditional section, a
+ *   press in the text of a selected block (a case of a conditional section, a
  *   field's question) puts the caret there, as the click would, so that
  *   moving the pointer selects text rather than picking the block up.
  * - While a block is dragged by its handle, the document shows what dropping
@@ -604,7 +604,7 @@ export const DocumentBlocks = Extension.create({
           handleDOMEvents: {
             // ProseMirror lets the browser drag a selected node from any
             // press inside it, which would carry the whole block (a conditional
-            // section, from a press in one of its branches).
+            // section, from a press in one of its cases).
             mousedown: (view, event) => {
               if (event.button !== 0 || event.shiftKey) return false;
               const selected = selectedBlockOf(view.state);
@@ -641,7 +641,7 @@ export const DocumentBlocks = Extension.create({
             return true;
           },
           // A click on a section's frame, or on what its view draws that is
-          // not text (a field's control, a conditional section's heading, a branch's
+          // not text (a field's control, a conditional section's heading, a case's
           // label), selects the whole section.
           handleClickOn: (
             view,
@@ -656,8 +656,8 @@ export const DocumentBlocks = Extension.create({
             if (isSection(node)) {
               at = nodePosition;
             } else if (holdsSections(node.type) && nodePosition > 0) {
-              const $branch = view.state.doc.resolve(nodePosition);
-              if (isSection($branch.parent)) at = $branch.before();
+              const $case = view.state.doc.resolve(nodePosition);
+              if (isSection($case.parent)) at = $case.before();
             }
             if (at === null) return false;
             view.dispatch(

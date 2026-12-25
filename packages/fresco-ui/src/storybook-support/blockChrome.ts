@@ -29,11 +29,11 @@ const CHROME_MARKERS = [
 
 /**
  * What a block shows of its own: a field's question, hint and drawn input
- * control, a file, and a conditional section's heading and branches. Its chrome must
+ * control, a file, and a conditional section's heading and cases. Its chrome must
  * leave all of it clear.
  */
 export const BLOCK_OWN_CONTENT =
-  '[data-field-label], [data-field-hint], [data-field-control], [data-block-box], [data-conditional-section-heading], [data-logic-branch-content]';
+  '[data-field-label], [data-field-hint], [data-field-control], [data-block-box], [data-conditional-section-heading], [data-section-case-content]';
 
 /** Whether two boxes share more than a hair of their area. */
 const overlaps = (one: DOMRect, other: DOMRect) =>
@@ -80,7 +80,7 @@ export const settledAt = async (element: Element): Promise<DOMRect> => {
 /**
  * Moves the pointer over `element`, as the editor hears a mouse: the middle
  * of its own content where it has any (a conditional section's heading, rather than
- * a block in one of its branches), or of the element.
+ * a block in one of its cases), or of the element.
  */
 export const pointAtBlock = (block: Element) => {
   const own =
@@ -212,7 +212,7 @@ export const pickUpHandle = (
 /**
  * What the chrome drawn for `block` covers that it must not, one line for
  * each: another block's line, the block's own content (`BLOCK_OWN_CONTENT`),
- * anything outside the branch or the text that the block is in, from top
+ * anything outside the case or the text that the block is in, from top
  * to bottom (its tab, outside their content; the rest, outside their
  * border), or anything outside the editor's frame, from side to side.
  *
@@ -234,7 +234,7 @@ export const blockChromeProblems = (
   const name = (block.textContent ?? '').slice(0, 32);
   const lines = [
     ...editor.querySelectorAll<HTMLElement>(
-      ':scope > *, [data-logic-branch-content] > *',
+      ':scope > *, [data-section-case-content] > *',
     ),
   ];
   // Only the block's own content: not that of a block inside it, nor its
@@ -251,7 +251,7 @@ export const blockChromeProblems = (
   const others = lines
     .filter((line) => !line.contains(block) && !block.contains(line))
     .map((line) => ({ line, box: line.getBoundingClientRect() }));
-  // The innermost line that the block is in: that of the branch, for a block
+  // The innermost line that the block is in: that of the case, for a block
   // in a conditional section.
   const before = lines.findLast((line) =>
     line.contains(block),
@@ -259,9 +259,13 @@ export const blockChromeProblems = (
   const isField = block.matches('[data-field-block-view]');
   const mayCover = (marker: string, line: HTMLElement) =>
     isField && marker === 'data-block-tab' && line === before;
-  const branch = block.parentElement?.closest('[data-logic-branch-content]');
-  const inBranch =
-    branch instanceof HTMLElement && editor.contains(branch) ? branch : null;
+  const sectionCase = block.parentElement?.closest(
+    '[data-section-case-content]',
+  );
+  const inCase =
+    sectionCase instanceof HTMLElement && editor.contains(sectionCase)
+      ? sectionCase
+      : null;
   const frame = host.getBoundingClientRect();
   const text = editor.parentElement ?? editor;
   // The block's own chrome, and the handle drawn over the editor for it.
@@ -287,19 +291,19 @@ export const blockChromeProblems = (
     if (own.some((box) => overlaps(drawn, box))) {
       problems.push(`${what} covers its block`);
     }
-    // The tab stays where the branch's content is; the rest, within the
-    // branch's border.
+    // The tab stays where the case's content is; the rest, within the
+    // case's border.
     const bounds =
-      inBranch === null
+      inCase === null
         ? null
         : marker === 'data-block-tab'
-          ? writtenIn(inBranch)
-          : inBranch.getBoundingClientRect();
+          ? writtenIn(inCase)
+          : inCase.getBoundingClientRect();
     if (
       bounds !== null &&
       (drawn.top < bounds.top - 0.5 || drawn.bottom > bounds.bottom + 0.5)
     ) {
-      problems.push(`${what} is outside its branch`);
+      problems.push(`${what} is outside its case`);
     }
     const inText =
       marker === 'data-block-tab'

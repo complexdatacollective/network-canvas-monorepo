@@ -13,7 +13,7 @@ const CASE_ROW = '[data-logic-case]';
  */
 const SECTION = '[data-conditional-section-view]';
 const SECTION_ROW = '[data-logic-settings]';
-const SECTION_CASE_ROW = '[data-logic-settings="branch"]';
+const SECTION_CASE_ROW = '[data-logic-settings="case"]';
 
 /** The elements that `next` leads to from `start`, the nearest first. */
 const siblingsFrom = (

@@ -141,7 +141,7 @@ const FIELD_BLOCK = 'fieldBlock';
 const FIELD_LABEL = 'fieldLabel';
 const FIELD_HINT = 'fieldHint';
 const CONDITIONAL_SECTION = 'conditionalSection';
-const LOGIC_BRANCH = 'logicBranch';
+const SECTION_CASE = 'conditionalSectionCase';
 
 const inlineValue = (id: string, reading: Reading): RichTextContent => {
   const data = reading.options.inlineValueData?.(id);
@@ -157,7 +157,7 @@ const inlineValue = (id: string, reading: Reading): RichTextContent => {
 
 /**
  * What a conditional section's node records about its logic (its `meta`). The condition
- * versions of a `conditions` block are its branches (`ConditionVersionMeta`);
+ * versions of a `conditions` block are its cases (`ConditionVersionMeta`);
  * the value an `answers` or `number` block reads is here.
  */
 export type ConditionalSectionMeta =
@@ -166,7 +166,7 @@ export type ConditionalSectionMeta =
   | Readonly<{ kind: 'number'; value: string }>;
 
 /**
- * What a branch of a `conditions` block records: the condition of its
+ * What a case of a `conditions` block records: the condition of its
  * condition version.
  */
 export type ConditionVersionMeta = Readonly<{
@@ -175,29 +175,29 @@ export type ConditionVersionMeta = Readonly<{
 }>;
 
 /**
- * One branch of a conditional section: its key, and, for a `conditions` block, its
+ * One case of a conditional section: its key, and, for a `conditions` block, its
  * condition version.
  */
-export type LogicBranch = Readonly<{
+export type SectionCase = Readonly<{
   key: string;
   meta: ConditionVersionMeta | null;
 }>;
 
 /**
- * The key of the last branch of a conditional section: the one shown when no condition
+ * The key of the last case of a conditional section: the one shown when no condition
  * version of a `conditions` block applies, or when an `answers` block's answer
- * has no branch. One key for both, so a block whose logic changes between
+ * has no case. One key for both, so a block whose logic changes between
  * “If” and “Different content for each answer” keeps the content of its last
- * branch.
+ * case.
  */
 export const OTHERWISE_VERSION = 'otherwise';
-/** The key of the branch shown when the value is not known. */
+/** The key of the case shown when the value is not known. */
 export const MISSING_VERSION = MISSING_CASE;
 
 const CONDITION_VERSION_KEY_PREFIX = 'row:';
 
 /**
- * The key of the branch for a condition version of a `conditions` block, and
+ * The key of the case for a condition version of a `conditions` block, and
  * of the version of conditional text for it.
  */
 export const conditionVersionKey = (conditionId: string): string =>
@@ -222,8 +222,8 @@ export const conditionalSectionMetaOf = (
 };
 
 /**
- * The condition version a branch's `meta` records, or undefined for any other
- * branch.
+ * The condition version a case's `meta` records, or undefined for any other
+ * case.
  */
 export const conditionVersionMetaOf = (
   meta: unknown,
@@ -234,10 +234,10 @@ export const conditionVersionMetaOf = (
     ? { conditionId: meta.conditionId, when: meta.when }
     : undefined;
 
-/** The branches of a `conditions` block with these condition versions. */
-export const conditionBranches = (
+/** The cases of a `conditions` block with these condition versions. */
+export const conditionCases = (
   conditionVersions: readonly ConditionVersionMeta[],
-): LogicBranch[] => [
+): SectionCase[] => [
   ...conditionVersions.map((conditionVersion) => ({
     key: conditionVersionKey(conditionVersion.conditionId),
     meta: conditionVersion,
@@ -253,36 +253,36 @@ export const conditionBranches = (
 const hasMissingVersion = (value: string): boolean =>
   parseDynamicValueName(value)?.kind !== 'contextual';
 
-/** The “Not known” branch of new logic on `value`, where it has one. */
-const missingBranches = (value: string): LogicBranch[] =>
+/** The “Not known” case of new logic on `value`, where it has one. */
+const missingCases = (value: string): SectionCase[] =>
   hasMissingVersion(value) ? [{ key: MISSING_VERSION, meta: null }] : [];
 
 /**
- * The branches of an `answers` block on `value` giving a branch to each of
+ * The cases of an `answers` block on `value` giving a case to each of
  * `caseKeys`, then to any other answer, then to an answer that is not known.
  */
-export const answerBranches = (
+export const answerCases = (
   value: string,
   caseKeys: readonly string[],
-): LogicBranch[] => [
+): SectionCase[] => [
   ...caseKeys.map((key) => ({ key, meta: null })),
   { key: OTHERWISE_VERSION, meta: null },
-  ...missingBranches(value),
+  ...missingCases(value),
 ];
 
 /**
- * The branches of a `number` block on `value`: one per plural category,
+ * The cases of a `number` block on `value`: one per plural category,
  * `other` last of them, then one for a number that is not known.
  */
-export const numberBranches = (
+export const numberCases = (
   value: string,
   categories: readonly PluralCategory[],
-): LogicBranch[] => [
+): SectionCase[] => [
   ...categories
     .filter((category) => category !== 'other')
     .map((key) => ({ key, meta: null })),
   { key: 'other', meta: null },
-  ...missingBranches(value),
+  ...missingCases(value),
 ];
 
 /**
@@ -304,18 +304,18 @@ export const metaOfLogic = (logic: ContentLogic): ConditionalSectionMeta => {
 };
 
 /**
- * The “Not known” branch, which logic on a contextual value does not have:
+ * The “Not known” case, which logic on a contextual value does not have:
  * the place that shows the wording always knows the value.
  */
-const missingBranch = (content: ContentNodes | undefined) =>
+const missingCase = (content: ContentNodes | undefined) =>
   content === undefined
     ? []
     : [{ key: MISSING_VERSION, meta: null, content } as const];
 
-/** Each branch of `logic`, with the content it shows. */
-export const branchesOfLogic = (
+/** Each case of `logic`, with the content it shows. */
+export const casesOfLogic = (
   logic: ContentLogic,
-): readonly (LogicBranch & Readonly<{ content: ContentNodes }>)[] => {
+): readonly (SectionCase & Readonly<{ content: ContentNodes }>)[] => {
   if (logic.kind === 'conditions') {
     return [
       ...logic.versions.map(({ conditionId, when, content }) => ({
@@ -334,7 +334,7 @@ export const branchesOfLogic = (
         content,
       })),
       { key: OTHERWISE_VERSION, meta: null, content: logic.other },
-      ...missingBranch(logic.missing),
+      ...missingCase(logic.missing),
     ];
   }
   return [
@@ -344,35 +344,37 @@ export const branchesOfLogic = (
       content,
     })),
     { key: 'other', meta: null, content: logic.counted.other },
-    ...missingBranch(logic.missing),
+    ...missingCase(logic.missing),
   ];
 };
 
-type BranchContent = Readonly<{
+type CaseContent = Readonly<{
   key: string;
   meta: unknown;
   content: ContentNodes;
 }>;
 
-/** The logic a block of `meta` with these branches is. */
-const logicOfBranches = (
+/** The logic a block of `meta` with these cases is. */
+const logicOfCases = (
   meta: ConditionalSectionMeta,
-  branches: readonly BranchContent[],
+  cases: readonly CaseContent[],
 ): ContentLogic => {
   const contentOf = (key: string): ContentNodes =>
-    branches.find((branch) => branch.key === key)?.content ?? [];
-  const missing = branches.some((branch) => branch.key === MISSING_VERSION)
+    cases.find((sectionCase) => sectionCase.key === key)?.content ?? [];
+  const missing = cases.some(
+    (sectionCase) => sectionCase.key === MISSING_VERSION,
+  )
     ? { missing: contentOf(MISSING_VERSION) }
     : {};
   switch (meta.kind) {
     case 'conditions':
       return {
         kind: 'conditions',
-        versions: branches.flatMap((branch) => {
-          const conditionVersion = conditionVersionMetaOf(branch.meta);
+        versions: cases.flatMap((sectionCase) => {
+          const conditionVersion = conditionVersionMetaOf(sectionCase.meta);
           return conditionVersion === undefined
             ? []
-            : [{ ...conditionVersion, content: branch.content }];
+            : [{ ...conditionVersion, content: sectionCase.content }];
         }),
         otherwise: contentOf(OTHERWISE_VERSION),
       };
@@ -381,7 +383,7 @@ const logicOfBranches = (
         kind: 'answers',
         value: meta.value,
         ...missing,
-        versions: branches
+        versions: cases
           .filter(
             ({ key }) =>
               key !== MISSING_VERSION &&
@@ -398,7 +400,7 @@ const logicOfBranches = (
         value: meta.value,
         ...missing,
         counted: {
-          versions: branches.flatMap(({ key, content }) =>
+          versions: cases.flatMap(({ key, content }) =>
             isPluralCategory(key) && key !== 'other'
               ? [{ category: key, content }]
               : [],
@@ -417,7 +419,7 @@ const logicOfBranches = (
  * What a versions element of conditional text records about its logic (its
  * `meta`): the condition versions of an “If”, in order, or the value that
  * an answers or number element reads. Its versions are keyed as a conditional
- * section's branches are (see `conditionalTextKeys`).
+ * section's cases are (see `conditionalTextKeys`).
  */
 export type ConditionalTextMeta =
   | Readonly<{
@@ -987,8 +989,8 @@ const blocksOf = (nodes: ContentNodes, reading: Reading): RichTextContent[] =>
     return [conditionalSectionOf(node.logic, reading)];
   });
 
-/** A branch's blocks; one empty paragraph for a branch that shows nothing. */
-const branchBlocks = (blocks: RichTextContent[]): RichTextContent[] =>
+/** A case's blocks; one empty paragraph for a case that shows nothing. */
+const caseBlocks = (blocks: RichTextContent[]): RichTextContent[] =>
   blocks.length === 0 ? [{ type: 'paragraph' }] : blocks;
 
 const conditionalSectionOf = (
@@ -997,10 +999,10 @@ const conditionalSectionOf = (
 ): RichTextContent => ({
   type: CONDITIONAL_SECTION,
   attrs: { meta: metaOfLogic(logic) },
-  content: branchesOfLogic(logic).map((branch) => ({
-    type: LOGIC_BRANCH,
-    attrs: { key: branch.key, meta: branch.meta },
-    content: branchBlocks(blocksOf(branch.content, reading)),
+  content: casesOfLogic(logic).map((sectionCase) => ({
+    type: SECTION_CASE,
+    attrs: { key: sectionCase.key, meta: sectionCase.meta },
+    content: caseBlocks(blocksOf(sectionCase.content, reading)),
   })),
 });
 
@@ -1244,8 +1246,8 @@ const contentOfBlocks = (
       (block) => blankLineMarkdown(block) === undefined,
     );
     const after = run.slice(last + 1);
-    // In a branch of a number block, the number is written as the value the
-    // block is on, which reads the same in every branch.
+    // In a case of a number block, the number is written as the value the
+    // block is on, which reads the same in every case.
     const written = messageNodesOf(
       { type: 'doc', content: run },
       writing.format,
@@ -1286,9 +1288,9 @@ const contentLogicOf = (
 ): ContentLogic | undefined => {
   const meta = conditionalSectionMetaOf(block.attrs?.meta);
   if (meta === undefined) return undefined;
-  const branches = (block.content ?? [])
-    .filter((child) => child.type === LOGIC_BRANCH)
-    .map((child): BranchContent => {
+  const cases = (block.content ?? [])
+    .filter((child) => child.type === SECTION_CASE)
+    .map((child): CaseContent => {
       const key = typeof child.attrs?.key === 'string' ? child.attrs.key : '';
       return {
         key,
@@ -1296,7 +1298,7 @@ const contentLogicOf = (
         content: contentOfBlocks(child.content ?? [], writing),
       };
     });
-  return logicOfBranches(meta, branches);
+  return logicOfCases(meta, cases);
 };
 
 /**

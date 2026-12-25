@@ -115,7 +115,7 @@ describe('a file written where the editor holds no block', () => {
     ['a sentence', 'See ![A](asset:one) here'],
     ['an item of a list', '- one\n- ![A](asset:one)'],
     [
-      'a branch of a conditional section',
+      'a case of a conditional section',
       '{condition_11111111_1111_4111_8111_111111111111, select, true {![A](asset:one)} other {![B](asset:two)}}',
     ],
     [

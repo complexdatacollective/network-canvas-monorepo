@@ -55,7 +55,7 @@ export const ABlockOfThePage: Story = {
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await waitFor(async () => {
       await expect(
-        editor.querySelectorAll('[data-logic-branch-view]'),
+        editor.querySelectorAll('[data-section-case-view]'),
       ).toHaveLength(2);
     });
     const frame = editor.querySelector<HTMLElement>(
@@ -295,8 +295,8 @@ export const RulesInTheInterfaceLanguage: Story = {
     await expect(editor.closest('[dir]')).toHaveAttribute('dir', 'rtl');
     const label = await waitFor(() => {
       const found = Array.from(
-        editor.querySelectorAll('[data-logic-branch-view]'),
-        (branch) => branch.querySelector('[contenteditable="false"]'),
+        editor.querySelectorAll('[data-section-case-view]'),
+        (sectionCase) => sectionCase.querySelector('[contenteditable="false"]'),
       ).find((candidate) => candidate?.textContent?.startsWith('If '));
       // Until the protocol is read, the rule names the attribute by its id.
       if (found?.textContent?.includes('contact') !== true) {

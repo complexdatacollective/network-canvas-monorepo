@@ -177,7 +177,7 @@ export const CaretInACase: Story = {
     );
     await within(canvasElement).findByRole('group', SETTINGS);
     const bands = Array.from(
-      canvasElement.querySelectorAll('[data-logic-settings="branch"]'),
+      canvasElement.querySelectorAll('[data-logic-settings="case"]'),
       (band) => getComputedStyle(band).backgroundColor,
     );
     await expect(bands).toHaveLength(2);
@@ -311,7 +311,7 @@ export const JustPutIn: Story = {
     );
     await expect(canvas.queryByRole('button', DELETE)).toBeNull();
     await expect(
-      canvasElement.querySelector('[data-logic-branches]'),
+      canvasElement.querySelector('[data-section-cases]'),
     ).not.toBeVisible();
   },
 };

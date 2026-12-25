@@ -637,7 +637,7 @@ export const ChooseInputControlBeforeAttribute: Story = {
  * asked only in that case. A field moves by its handle, or by Mod-Shift-ArrowDown
  * while it is selected, which is what this drives.
  */
-export const MoveFieldIntoLogicBranch: Story = {
+export const MoveFieldIntoACase: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const body = within(canvasElement.ownerDocument.body);
@@ -675,7 +675,7 @@ export const MoveFieldIntoLogicBranch: Story = {
 
     await waitFor(() =>
       expect(
-        fieldFrame(editor, RELATIONSHIP_FIELD).closest('[data-logic-branches]'),
+        fieldFrame(editor, RELATIONSHIP_FIELD).closest('[data-section-cases]'),
       ).not.toBeNull(),
     );
   },
@@ -857,7 +857,7 @@ export const SectionByADynamicAttribute: Story = {
     );
     await waitFor(() =>
       expect(
-        editor.querySelector('[data-logic-branches]')?.parentElement,
+        editor.querySelector('[data-section-cases]')?.parentElement,
       ).toHaveTextContent(KNOWN_FOR_YEARS),
     );
     await userEvent.click(within(editor).getByText(KNOWN_FOR_YEARS));

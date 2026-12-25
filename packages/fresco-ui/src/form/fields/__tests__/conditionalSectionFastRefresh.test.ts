@@ -44,7 +44,7 @@ describe('the node views of a conditional section', () => {
     expect(after).not.toBe(before);
     expect(Object.keys(after)).toEqual([
       'ConditionalSectionView',
-      'LogicBranchView',
+      'ConditionalSectionCaseView',
     ]);
     expect(check('conditionalSectionViews', before, after)).toBeUndefined();
   });

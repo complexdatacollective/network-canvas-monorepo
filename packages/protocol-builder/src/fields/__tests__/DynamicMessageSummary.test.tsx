@@ -267,7 +267,7 @@ describe('DynamicMessageSummary of a value the place does not offer', () => {
 });
 
 describe('DynamicMessageSummary of a page with a conditional section', () => {
-  it('lists each branch under the case in which it is shown', () => {
+  it('lists each case under a label that says when it is shown', () => {
     const { getByTestId } = renderSummary(
       `Before\n\n{${TEAM}, select, missing {Nobody yet.} other {Thanks, {${TEAM}}.}}\n\nAfter`,
       true,
@@ -275,8 +275,8 @@ describe('DynamicMessageSummary of a page with a conditional section', () => {
     );
     const summary = getByTestId('summary');
 
-    const branches = summary.querySelectorAll('[data-branch-summary]');
-    expect([...branches].map((branch) => branch.textContent)).toEqual([
+    const cases = summary.querySelectorAll('[data-case-summary]');
+    expect([...cases].map((sectionCase) => sectionCase.textContent)).toEqual([
       'Any other answerThanks, Deleted attribute.',
       'Not knownNobody yet.',
     ]);
@@ -339,29 +339,29 @@ describe('DynamicMessageSummary of a page with a conditional section', () => {
     );
     // An edge rule is then about the edges of the node, and names their type.
     expect(
-      getByTestId('summary').querySelector('[data-branch-summary]'),
+      getByTestId('summary').querySelector('[data-case-summary]'),
     ).toHaveTextContent(/^If Friend/);
   });
 
-  it('says that a branch with no content shows nothing, as the editor does', () => {
+  it('says that a case with no content shows nothing, as the editor does', () => {
     const { getByTestId } = renderSummary(
       `Before\n\n{${TEAM}, select, missing {} other {Thanks.}}\n\nAfter`,
       true,
       true,
     );
-    const branches = getByTestId('summary').querySelectorAll(
-      '[data-branch-summary]',
+    const cases = getByTestId('summary').querySelectorAll(
+      '[data-case-summary]',
     );
-    expect([...branches].map((branch) => branch.textContent)).toEqual([
+    expect([...cases].map((sectionCase) => sectionCase.textContent)).toEqual([
       'Any other answerThanks.',
       'Not knownNothing is shown',
     ]);
     // In the interface's language, and marked as no text of the protocol's.
-    const empty = branches[1]?.querySelector('[data-empty-version]');
+    const empty = cases[1]?.querySelector('[data-empty-version]');
     expect(empty).toHaveClass('italic');
   });
 
-  it('draws a branch that has words in the text it translates as waiting for its translation', () => {
+  it('draws a case that has words in the text it translates as waiting for its translation', () => {
     const { getByTestId } = render(
       <ProtocolLocalizationProvider localization={ENGLISH}>
         <div data-testid="summary">
@@ -377,11 +377,11 @@ describe('DynamicMessageSummary of a page with a conditional section', () => {
         </div>
       </ProtocolLocalizationProvider>,
     );
-    const branches = getByTestId('summary').querySelectorAll(
-      '[data-branch-summary]',
+    const cases = getByTestId('summary').querySelectorAll(
+      '[data-case-summary]',
     );
     // Empty in the source too: nothing is shown, in any language.
-    expect([...branches].map((branch) => branch.textContent)).toEqual([
+    expect([...cases].map((sectionCase) => sectionCase.textContent)).toEqual([
       'Any other answerNot translated yet.',
       'Not knownNothing is shown',
     ]);
@@ -395,11 +395,11 @@ describe('DynamicMessageSummary of a page with a conditional section', () => {
     );
     const summary = getByTestId('summary');
 
-    const branches = summary.querySelectorAll('[data-branch-summary]');
-    expect(branches).toHaveLength(3);
-    for (const branch of [...branches].slice(0, 2)) {
+    const cases = summary.querySelectorAll('[data-case-summary]');
+    expect(cases).toHaveLength(3);
+    for (const sectionCase of [...cases].slice(0, 2)) {
       expect(
-        branch.querySelector('data[data-variable-pill-size]'),
+        sectionCase.querySelector('data[data-variable-pill-size]'),
       ).toBeTruthy();
     }
     expect(summary.textContent).not.toContain('#');

@@ -172,12 +172,12 @@ describe('researcher text of several lines', () => {
       `{${AGE}, select, missing {No age} other {{${AGE}, plural, one {One year} other {{${AGE}} years}}}}`,
     ],
     [
-      'a conditional section nested in a branch',
+      'a conditional section nested in a case',
       `{${CONDITION_A}, select, true {Outer\n\n{${CONDITION_B}, select, true {You} other {Them}}} other {}}`,
     ],
-    ['empty branches', `{${CONDITION_A}, select, true {} other {}}\n\nAfter`],
+    ['empty cases', `{${CONDITION_A}, select, true {} other {}}\n\nAfter`],
     [
-      'blank lines beside a conditional section and in a branch',
+      'blank lines beside a conditional section and in a case',
       `Before\n\n&nbsp;\n\n{${CONDITION_A}, select, true {One\n\n&nbsp;\n\nTwo} other {}}\n\n&nbsp;\n\n&nbsp;\n\nAfter`,
     ],
     [
@@ -185,7 +185,7 @@ describe('researcher text of several lines', () => {
       `${fieldBlockMarkdown(FIELD_1)}\n\n&nbsp;\n\n&nbsp;\n\n${fieldBlockMarkdown(FIELD_2)}`,
     ],
     [
-      'an asset block in a branch',
+      'an asset block in a case',
       `{${CONDITION_A}, select, true {![A map](asset:a1)} other {Words}}`,
     ],
   ])('keeps %s', (_name, message) => {
@@ -227,7 +227,7 @@ describe('researcher text of several lines', () => {
     ).toBeUndefined();
   });
 
-  it('reads a conditional section as a block with a branch for each version', () => {
+  it('reads a conditional section as a block with a node for each case', () => {
     const document = messageToDocument(
       `{${CONDITION_A}, select, true {Met} other {{${CONDITION_B}, select, false {Not B} other {}}}}`,
       DOCUMENT,
@@ -238,7 +238,7 @@ describe('researcher text of several lines', () => {
         attrs: { meta: { kind: 'conditions' } },
         content: [
           {
-            type: 'logicBranch',
+            type: 'conditionalSectionCase',
             attrs: {
               key: `row:${COND_A}`,
               meta: { conditionId: COND_A, when: 'met' },
@@ -248,7 +248,7 @@ describe('researcher text of several lines', () => {
             ],
           },
           {
-            type: 'logicBranch',
+            type: 'conditionalSectionCase',
             attrs: {
               key: `row:${COND_B}`,
               meta: { conditionId: COND_B, when: 'notMet' },
@@ -261,7 +261,7 @@ describe('researcher text of several lines', () => {
             ],
           },
           {
-            type: 'logicBranch',
+            type: 'conditionalSectionCase',
             attrs: { key: 'otherwise', meta: null },
             content: [{ type: 'paragraph' }],
           },
@@ -270,7 +270,7 @@ describe('researcher text of several lines', () => {
     ]);
   });
 
-  it('keeps a literal # in a number branch, as text', () => {
+  it('keeps a literal # in a number case, as text', () => {
     const message = `{${AGE}, select, missing {} other {{${AGE}, plural, one {'#' Heading} other {Many}}}}`;
     const { message: written } = roundTrip(message, DOCUMENT);
     expect(written).toBe(message);
@@ -278,13 +278,13 @@ describe('researcher text of several lines', () => {
     expect(reading.problems).toEqual([]);
   });
 
-  it('shows the count of a number branch as the value it is on', () => {
+  it('shows the count of a number case as the value it is on', () => {
     const document = messageToDocument(
       `{${AGE}, select, missing {} other {{${AGE}, plural, other {# years}}}}`,
       DOCUMENT,
     );
-    const branch = document.content?.[0]?.content?.[0];
-    expect(branch?.content?.[0]?.content?.[0]).toEqual({
+    const sectionCase = document.content?.[0]?.content?.[0];
+    expect(sectionCase?.content?.[0]?.content?.[0]).toEqual({
       type: 'inlineValue',
       attrs: { id: AGE },
     });

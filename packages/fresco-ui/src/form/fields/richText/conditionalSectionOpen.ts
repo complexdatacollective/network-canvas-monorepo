@@ -13,11 +13,11 @@ import {
 
 import { type BlockChrome, BlockChromeContext } from './blockFrames';
 import { isFocusGuard, isInPopup } from './popups';
-import { branchedSectionAt } from './sectionBlocks';
+import { conditionalSectionAt } from './sectionBlocks';
 
 /*
  * When a conditional section shows its settings: exactly while it is selected, or the
- * selection is in one of its branches, and the researcher is working in the
+ * selection is in one of its cases, and the researcher is working in the
  * editor. Of conditional sections in each other, only the innermost does. It needs no
  * button: selecting something else is what puts the settings away.
  */
@@ -148,7 +148,7 @@ export const pressedOnIn = (editor: Editor): Element | null =>
 const isWorkedIn = ({ editor, getPos }: BlockChrome): boolean =>
   !editor.isDestroyed &&
   attentionOf(editor).engaged() &&
-  branchedSectionAt(editor.state)?.pos === getPos();
+  conditionalSectionAt(editor.state)?.pos === getPos();
 
 /** Hears of everything that can change `isWorkedIn`. */
 const subscribeToWork = (editor: Editor, listener: () => void) => {
@@ -189,7 +189,7 @@ export function useConditionalSectionOpen(chrome: BlockChrome): boolean {
 const isSectionWorkedIn = (editor: Editor, meta: unknown): boolean =>
   !editor.isDestroyed &&
   attentionOf(editor).engaged() &&
-  branchedSectionAt(editor.state)?.node.attrs.meta === meta;
+  conditionalSectionAt(editor.state)?.node.attrs.meta === meta;
 
 /**
  * Calls `left` once as the researcher leaves the conditional section whose view this

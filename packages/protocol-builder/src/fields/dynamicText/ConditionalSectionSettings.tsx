@@ -2,8 +2,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import {
   ConditionalSectionSettingsRow,
   type RichTextConditionalSectionActions,
-  type RichTextLogicBranch,
-  type RichTextLogicBranchSettingsProps,
+  type RichTextConditionalSectionCase,
+  type RichTextConditionalSectionCaseSettingsProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
@@ -49,17 +49,17 @@ export const sectionMessages = defineMessages({
 
 /**
  * Deletes the section, asking first when any of its cases contains content
- * (`branchesWithContent`, fresco-ui's), as a change that removes cases with
+ * (`casesWithContent`, fresco-ui's), as a change that removes cases with
  * content does.
  */
 export const useConditionalSectionRemoval = (
   remove: () => void,
-  branchesWithContent: () => readonly string[],
+  casesWithContent: () => readonly string[],
 ): (() => Promise<void>) => {
   const ask = useLogicDeletionQuestion();
   return async () => {
     if (
-      branchesWithContent().length > 0 &&
+      casesWithContent().length > 0 &&
       !(await ask({
         title: sectionMessages.removeTitle,
         description: sectionMessages.removeDescription,
@@ -98,27 +98,23 @@ type ConditionalSectionSettings = Readonly<{
  */
 export const useConditionalSectionSettings = (
   meta: unknown,
-  branches: readonly RichTextLogicBranch[],
-  {
-    update,
-    branchesWithContent,
-    fieldScope,
-  }: RichTextConditionalSectionActions,
+  cases: readonly RichTextConditionalSectionCase[],
+  { update, casesWithContent, fieldScope }: RichTextConditionalSectionActions,
 ): ConditionalSectionSettings => {
   const confirmDrop = useVersionDropConfirmation('content');
   const environment = useDynamicTextEnvironment();
   const { locale, formFieldVariable, newSections } = environment;
-  const state = conditionalSectionStateOf(meta, branches);
+  const state = conditionalSectionStateOf(meta, cases);
   return {
     state,
     change: async (next, written = {}) => {
       const changed = conditionalSectionOf(next, locale);
-      const filled = new Set(branchesWithContent());
+      const filled = new Set(casesWithContent());
       const { from, dropped } = contentAfterChange(
         state,
         next,
-        branches.map(({ key }) => ({ key, filled: filled.has(key) })),
-        changed.branches.map(({ key }) => key),
+        cases.map(({ key }) => ({ key, filled: filled.has(key) })),
+        changed.cases.map(({ key }) => key),
       );
       if (!(await confirmDrop(dropped))) return false;
       newSections.replace(meta, changed.meta);
@@ -126,9 +122,11 @@ export const useConditionalSectionSettings = (
       // the editor its own document back only while it writes the message.
       update(
         changed.meta,
-        changed.branches.map((branch) => {
-          const source = from.get(branch.key);
-          return source === undefined ? branch : { ...branch, from: source };
+        changed.cases.map((sectionCase) => {
+          const source = from.get(sectionCase.key);
+          return source === undefined
+            ? sectionCase
+            : { ...sectionCase, from: source };
         }),
       );
       writeConditionsTo(environment, written);
@@ -148,20 +146,20 @@ export const useConditionalSectionSettings = (
  */
 export function ConditionalSectionCaseSettings({
   blockMeta,
-  branches,
-  branch,
+  cases,
+  sectionCase,
   index,
   ...actions
-}: RichTextLogicBranchSettingsProps) {
+}: RichTextConditionalSectionCaseSettingsProps) {
   const { casesAtOpening } = useDynamicTextEnvironment();
   const { state, change, formScope } = useConditionalSectionSettings(
     blockMeta,
-    branches,
+    cases,
     actions,
   );
   return (
     <ConditionalSectionSettingsRow
-      place="branch"
+      place="case"
       // Read only by a screen reader, so English.
       name={`Case ${index + 1} settings`}
     >
@@ -170,8 +168,8 @@ export function ConditionalSectionCaseSettings({
           name="conditional-section"
           state={state}
           apply={(next, written) => void change(next, written)}
-          caseKey={branch.key}
-          hadAtOpening={casesAtOpening.has(branch.key)}
+          caseKey={sectionCase.key}
+          hadAtOpening={casesAtOpening.has(sectionCase.key)}
         />
       </FormAnswerScopeProvider>
     </ConditionalSectionSettingsRow>

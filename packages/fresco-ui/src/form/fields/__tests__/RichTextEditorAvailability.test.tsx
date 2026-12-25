@@ -25,7 +25,7 @@ import {
 import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
 import { fieldBlockInsertion } from '../richText/fieldBlockNode';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
   conditionalSection,
@@ -61,7 +61,7 @@ import { menuOffers, pressMenuItem } from './toolbarMenus';
 const FIELD = field('f1', 'age', 'How old?', 'In years');
 const LOGIC = conditionalSection(
   { kind: 'conditions' },
-  branch('if', paragraph(text('Shown'))),
+  sectionCase('if', paragraph(text('Shown'))),
 );
 const VERSIONS: JSONContent = {
   type: 'versions',
@@ -255,7 +255,7 @@ const POSITIONS: readonly Position[] = [
     onlyFromControl: BLOCK_CONTROLS,
   },
   {
-    where: 'in a branch of a conditional section',
+    where: 'in a case of a conditional section',
     kind: 'text',
     place: onMain(caretIn('Shown', 2)),
     lineStart: caretIn('Shown', 0),
@@ -419,8 +419,8 @@ const expectWhole = (main: Editor, action: string) => {
   const [ownLogic] = conditions;
   expect({
     action,
-    branches: (ownLogic?.content ?? []).map((part) => part.attrs?.key),
-  }).toEqual({ action, branches: ['if'] });
+    cases: (ownLogic?.content ?? []).map((part) => part.attrs?.key),
+  }).toEqual({ action, cases: ['if'] });
   expect({ action, words: textOf(ownLogic ?? {}) }).toEqual({
     action,
     words: expect.stringMatching(/Sh[\s\S]*own/),
@@ -949,7 +949,7 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
           main,
           conditionalSection(
             { kind: 'pasted' },
-            branch('if', paragraph(text('Pasted'))),
+            sectionCase('if', paragraph(text('Pasted'))),
           ),
         ),
       count: (target) => countOf(target, 'conditionalSection'),

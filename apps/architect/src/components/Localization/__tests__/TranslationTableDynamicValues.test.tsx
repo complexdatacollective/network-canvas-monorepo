@@ -918,8 +918,8 @@ const questionCell = (field: number, language: string): HTMLElement => {
 /** The text that the cell at `opener` shows, written out by version. */
 const versionsIn = (opener: HTMLElement) =>
   Array.from(
-    opener.closest('td')?.querySelectorAll('[data-branch-summary]') ?? [],
-    (branch) => branch.textContent,
+    opener.closest('td')?.querySelectorAll('[data-case-summary]') ?? [],
+    (sectionCase) => sectionCase.textContent,
   );
 
 /** The row of the cell at `opener`. */

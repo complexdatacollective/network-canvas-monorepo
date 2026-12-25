@@ -4,7 +4,7 @@ import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it } from 'vitest';
 
 import {
-  branch,
+  sectionCase,
   copyAll,
   doc,
   field,
@@ -35,7 +35,7 @@ const englishForm = doc(
   conditionalSection(
     { kind: 'conditions', rows: [{ condition: 'c1', when: 'met' }] },
     {
-      type: 'logicBranch',
+      type: 'conditionalSectionCase',
       attrs: { key: 'c1', meta: { condition: 'c1', when: 'met' } },
       content: [
         {
@@ -46,7 +46,7 @@ const englishForm = doc(
         field('f3', 'employer', 'Who is your employer?'),
       ],
     },
-    branch('otherwise'),
+    sectionCase('otherwise'),
   ),
   {
     type: 'assetBlock',
@@ -77,7 +77,7 @@ const copyIntoEmpty = async (from: JSONContent, into: JSONContent) => {
 };
 
 describe('copying between editors (one language’s document to another’s)', () => {
-  it('carries every block: fields with their ids, conditional sections with their branches, values and files', async () => {
+  it('carries every block: fields with their ids, conditional sections with their cases, values and files', async () => {
     const { editor } = await copyIntoEmpty(englishForm, doc(paragraph()));
 
     expect(json(editor)).toEqual(englishForm);

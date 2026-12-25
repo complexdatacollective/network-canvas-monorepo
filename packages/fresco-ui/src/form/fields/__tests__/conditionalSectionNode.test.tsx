@@ -8,7 +8,7 @@ import { setConditionalSection } from '../richText/conditionalSectionNode';
 import { ConditionalSectionSettingsRow } from '../richText/conditionalSectionSettings';
 import RichTextEditorField from '../RichTextEditor';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
   json,
@@ -33,7 +33,7 @@ const positionOf = (editor: Editor, words: string): number => {
 };
 
 describe('a conditional section', () => {
-  it('is put in by the insert tools with one empty branch for each case, selected', async () => {
+  it('is put in by the insert tools with its cases empty, selected', async () => {
     const view = renderSections({ value: doc(paragraph(text('Intro'))) });
     const editor = await view.editor();
     act(() => {
@@ -57,11 +57,11 @@ describe('a conditional section', () => {
         conditionalSection(
           IF_ELSE,
           {
-            type: 'logicBranch',
+            type: 'conditionalSectionCase',
             attrs: { key: 'if', meta: { condition: 'c1' } },
             content: [paragraph()],
           },
-          branch('otherwise'),
+          sectionCase('otherwise'),
         ),
         paragraph(),
       ),
@@ -132,24 +132,24 @@ describe('a conditional section', () => {
     expect(await screen.findAllByTestId('logic')).toHaveLength(1);
   });
 
-  it('draws its branches with the consumer’s labels, and says what an empty branch shows', async () => {
+  it('draws its cases with the consumer’s labels, and says what an empty case shows', async () => {
     const view = renderSections({
       value: doc(
         conditionalSection(
           IF_ELSE,
-          branch('if', paragraph(text('Your work'))),
-          branch('otherwise'),
+          sectionCase('if', paragraph(text('Your work'))),
+          sectionCase('otherwise'),
         ),
       ),
     });
     const textbox = await view.textbox();
 
     const labels = [
-      ...textbox.querySelectorAll('[data-testid="branch-label"]'),
+      ...textbox.querySelectorAll('[data-testid="case-label"]'),
     ].map((label) => label.textContent);
     expect(labels).toEqual(['if', 'otherwise']);
     const empty = textbox.querySelector(
-      '[data-logic-branch-view][data-key="otherwise"]',
+      '[data-section-case-view][data-key="otherwise"]',
     );
     expect(empty).toHaveAttribute('data-empty');
     expect(empty?.querySelector('p')).toHaveAttribute(
@@ -158,16 +158,16 @@ describe('a conditional section', () => {
     );
     expect(
       textbox
-        .querySelector('[data-logic-branch-view][data-key="if"] p')
+        .querySelector('[data-section-case-view][data-key="if"] p')
         ?.hasAttribute('data-placeholder'),
     ).toBe(false);
   });
 
-  it('holds any blocks in its branches, fields and other conditional sections included', async () => {
+  it('holds any blocks in its cases, fields and other conditional sections included', async () => {
     const nested = doc(
       conditionalSection(
         IF_ELSE,
-        branch(
+        sectionCase(
           'if',
           {
             type: 'heading',
@@ -177,11 +177,11 @@ describe('a conditional section', () => {
           field('f1', 'employer', 'Who is your employer?'),
           conditionalSection(
             { kind: 'answers' },
-            branch('missing'),
-            branch('other', field('f2', 'hours', 'How many hours?')),
+            sectionCase('missing'),
+            sectionCase('other', field('f2', 'hours', 'How many hours?')),
           ),
         ),
-        branch('otherwise', paragraph(text('Thank you.'))),
+        sectionCase('otherwise', paragraph(text('Thank you.'))),
       ),
     );
     const view = renderSections({ value: nested });
@@ -190,13 +190,13 @@ describe('a conditional section', () => {
     expect(json(editor)).toEqual(nested);
   });
 
-  it('changes its branches in one undoable edit, keeping the content of those it keeps', async () => {
+  it('changes its cases in one undoable edit, keeping the content of those it keeps', async () => {
     const view = renderSections({
       value: doc(
         conditionalSection(
           IF_ELSE,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise', paragraph(text('Shown otherwise'))),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise', paragraph(text('Shown otherwise'))),
         ),
       ),
     });
@@ -210,8 +210,8 @@ describe('a conditional section', () => {
     });
     expect(json(editor)).toEqual(
       doc(
-        conditionalSection({ kind: 'answers' }, branch('missing'), {
-          type: 'logicBranch',
+        conditionalSection({ kind: 'answers' }, sectionCase('missing'), {
+          type: 'conditionalSectionCase',
           attrs: { key: 'if', meta: { renamed: true } },
           content: [paragraph(text('Shown if'))],
         }),
@@ -225,20 +225,24 @@ describe('a conditional section', () => {
       doc(
         conditionalSection(
           IF_ELSE,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise', paragraph(text('Shown otherwise'))),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise', paragraph(text('Shown otherwise'))),
         ),
       ),
     );
   });
 
-  it('gives a branch the content of the branch that it is changed from, once', async () => {
+  it('gives a case the content of the case that it is changed from, once', async () => {
     const view = renderSections({
       value: doc(
         conditionalSection(
           IF_ELSE,
-          branch('if', field('f1', 'employer'), paragraph(text('Shown if'))),
-          branch('otherwise', paragraph(text('Shown otherwise'))),
+          sectionCase(
+            'if',
+            field('f1', 'employer'),
+            paragraph(text('Shown if')),
+          ),
+          sectionCase('otherwise', paragraph(text('Shown otherwise'))),
         ),
       ),
     });
@@ -258,22 +262,26 @@ describe('a conditional section', () => {
       doc(
         conditionalSection(
           { kind: 'number' },
-          branch('one', field('f1', 'employer'), paragraph(text('Shown if'))),
-          branch('few'),
-          branch('other', paragraph(text('Shown otherwise'))),
-          branch('missing'),
+          sectionCase(
+            'one',
+            field('f1', 'employer'),
+            paragraph(text('Shown if')),
+          ),
+          sectionCase('few'),
+          sectionCase('other', paragraph(text('Shown otherwise'))),
+          sectionCase('missing'),
         ),
       ),
     );
   });
 
-  it('keeps the caret in the content that it is in as its branches change, and selects the block when that goes', async () => {
+  it('keeps the caret in the content that it is in as its cases change, and selects the block when that goes', async () => {
     const view = renderSections({
       value: doc(
         conditionalSection(
           IF_ELSE,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise', paragraph(text('Shown otherwise'))),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise', paragraph(text('Shown otherwise'))),
         ),
       ),
     });
@@ -319,29 +327,29 @@ describe('a conditional section', () => {
       expect(match?.matchType(blockType) ?? null, container).toBe(null);
       expect(match?.matchType(fieldType) ?? null, container).toBe(null);
     }
-    expect(nodes.logicBranch?.contentMatch.matchType(fieldType)).not.toBe(null);
+    expect(nodes.logicCase?.contentMatch.matchType(fieldType)).not.toBe(null);
     expect(
       editor.schema.topNodeType.contentMatch.matchType(blockType),
     ).not.toBe(null);
   });
 });
 
-describe('the branches of a conditional section that show something', () => {
+describe('the cases of a conditional section that show something', () => {
   it('are read from the document as it is now', async () => {
     const view = renderSections({
       value: doc(
         conditionalSection(
           IF_ELSE,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise'),
-          branch('missing', field('in', 'a')),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise'),
+          sectionCase('missing', field('in', 'a')),
         ),
       ),
     });
     const editor = await view.editor();
     const withContent = () =>
       JSON.parse(
-        screen.getByTestId('logic').dataset.branchesWithContent ?? 'null',
+        screen.getByTestId('logic').dataset.casesWithContent ?? 'null',
       ) as unknown;
 
     await waitFor(() => expect(withContent()).toEqual(['if', 'missing']));
@@ -357,16 +365,16 @@ describe('the branches of a conditional section that show something', () => {
 });
 
 describe('the fields that a conditional section sees', () => {
-  it('are told apart by whether they are inside the block, in another version of a block around it, or elsewhere', async () => {
+  it('are told apart by whether they are inside the block, in another case of a block around it, or elsewhere', async () => {
     const inner = conditionalSection(
       { kind: 'inner' },
-      branch('if', field('in1', 'a')),
-      branch(
+      sectionCase('if', field('in1', 'a')),
+      sectionCase(
         'otherwise',
         paragraph(),
         conditionalSection(
           { kind: 'deepest' },
-          branch('if', field('in2', 'b')),
+          sectionCase('if', field('in2', 'b')),
         ),
       ),
     );
@@ -375,8 +383,8 @@ describe('the fields that a conditional section sees', () => {
         field('before', 'c'),
         conditionalSection(
           { kind: 'outer' },
-          branch('if', paragraph(text('Shown')), inner),
-          branch('otherwise', field('other', 'd')),
+          sectionCase('if', paragraph(text('Shown')), inner),
+          sectionCase('otherwise', field('other', 'd')),
         ),
         field('after', 'e'),
       ),
@@ -393,18 +401,18 @@ describe('the fields that a conditional section sees', () => {
     };
     expect(scopeOf('outer')).toEqual({
       inside: ['in1', 'in2', 'other'],
-      otherVersions: [],
+      otherCases: [],
       outside: ['before', 'after'],
     });
     expect(scopeOf('inner')).toEqual({
       inside: ['in1', 'in2'],
-      otherVersions: ['other'],
+      otherCases: ['other'],
       outside: ['before', 'after'],
     });
-    // The nearest block's other version first, then the outer block's.
+    // The nearest block's other case first, then the outer block's.
     expect(scopeOf('deepest')).toEqual({
       inside: ['in2'],
-      otherVersions: ['in1', 'other'],
+      otherCases: ['in1', 'other'],
       outside: ['before', 'after'],
     });
   });
@@ -415,16 +423,16 @@ describe('the settings of a conditional section', () => {
     paragraph(text('Before')),
     conditionalSection(
       { kind: 'outer' },
-      branch(
+      sectionCase(
         'if',
         paragraph(text('In outer')),
         conditionalSection(
           { kind: 'inner' },
-          branch('a', field('f1', 'employer', 'Employer?')),
-          branch('b', paragraph(text('In inner'))),
+          sectionCase('a', field('f1', 'employer', 'Employer?')),
+          sectionCase('b', paragraph(text('In inner'))),
         ),
       ),
-      branch('otherwise'),
+      sectionCase('otherwise'),
     ),
     paragraph(text('After')),
   );
@@ -499,11 +507,11 @@ describe('the settings of a conditional section', () => {
     expect(selectionOf(editor)).toBe('fieldBlock');
     expect(pressEscape(dom)).toBe(false);
     expect(selectionOf(editor)).toBe('inner');
-    // Past the inner block, in the branch of the outer one.
+    // Past the inner block, in the case of the outer one.
     expect(pressEscape(dom)).toBe(false);
     expect(editor.state.selection).toBeInstanceOf(GapCursor);
     await waitFor(() => expect(shownBy()).toBe('outer'));
-    // From text in a branch: its own block first.
+    // From text in a case: its own block first.
     act(() => {
       editor.commands.setTextSelection(positionOf(editor, 'In outer'));
     });
@@ -554,8 +562,8 @@ describe('the settings of a conditional section', () => {
     const view = renderSections({
       value: NESTED,
       conditionalSections: {
-        BranchSettings: ({ branch: { key } }) => (
-          <ConditionalSectionSettingsRow place="branch" name="Case settings">
+        CaseSettings: ({ sectionCase: { key } }) => (
+          <ConditionalSectionSettingsRow place="case" name="Case settings">
             <RichTextEditorField aria-label={`Words of ${key}`} singleLine />
           </ConditionalSectionSettingsRow>
         ),

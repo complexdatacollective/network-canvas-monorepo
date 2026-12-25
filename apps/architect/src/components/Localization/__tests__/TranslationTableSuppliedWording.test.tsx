@@ -201,7 +201,7 @@ describe('a text Network Canvas words, in the translation table', () => {
     // translation.
     expect(
       Array.from(
-        starting.querySelectorAll('[data-branch-summary]'),
+        starting.querySelectorAll('[data-case-summary]'),
         (version) => version.textContent,
       ),
     ).toEqual([

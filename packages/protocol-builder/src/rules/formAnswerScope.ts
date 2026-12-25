@@ -87,7 +87,7 @@ export const formAnswerScopeOf = (
     outside,
     inside,
     elsewhere: new Set(
-      [...variablesOf(scope.otherVersions)].filter(
+      [...variablesOf(scope.otherCases)].filter(
         (variable) => !outside.has(variable) && !inside.has(variable),
       ),
     ),

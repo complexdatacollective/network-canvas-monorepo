@@ -14,7 +14,7 @@ import {
 } from '../richText/versionsPill';
 import RichTextEditorField from '../RichTextEditor';
 import {
-  branch,
+  sectionCase,
   doc,
   field as fieldBlock,
   conditionalSection,
@@ -814,7 +814,7 @@ describe('insertVersions', () => {
   it('wraps the first line of the text, not one inside a section, after Mod-a', async () => {
     const CONDITIONAL_SECTION = conditionalSection(
       { condition: 'c2' },
-      branch('true', paragraph(text('Shown'))),
+      sectionCase('true', paragraph(text('Shown'))),
     );
     const view = renderSections({
       value: doc(

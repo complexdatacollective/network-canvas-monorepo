@@ -221,7 +221,7 @@ describe('formAnswerScopeOf', () => {
    */
   const innerSectionScope = {
     inside: ['flag-field'],
-    otherVersions: ['note-field'],
+    otherCases: ['note-field'],
     outside: ['age-field'],
   };
   const variables: Record<string, string> = {
@@ -277,7 +277,7 @@ describe('formAnswerScopeOf', () => {
     const scope = formAnswerScopeOf(
       {
         inside: ['age-again', 'flag-field', 'unnamed'],
-        otherVersions: ['flag-again', 'note-field'],
+        otherCases: ['flag-again', 'note-field'],
         outside: ['age-field'],
       },
       (id) =>

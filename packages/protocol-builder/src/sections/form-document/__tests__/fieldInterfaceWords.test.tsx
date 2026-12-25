@@ -176,11 +176,11 @@ describe('an answer’s label in a form written in another language', () => {
     });
     await harness.opened();
     const editor = await formEditor();
-    const branchLabel = (key: string) => {
-      const branch = editor.querySelector(
-        `[data-logic-branch-view][data-key="${key}"]`,
+    const caseLabel = (key: string) => {
+      const sectionCase = editor.querySelector(
+        `[data-section-case-view][data-key="${key}"]`,
       );
-      const label = branch?.querySelector('[data-logic-caption] > [lang]');
+      const label = sectionCase?.querySelector('[data-logic-caption] > [lang]');
       if (label === null || label === undefined) {
         throw new Error(`The section has no case "${key}".`);
       }
@@ -188,7 +188,7 @@ describe('an answer’s label in a form written in another language', () => {
     };
 
     const answer = await waitFor(() => {
-      const label = branchLabel(optionCaseKey(IN_PERSON));
+      const label = caseLabel(optionCaseKey(IN_PERSON));
       expect(label).toHaveTextContent(IN_PERSON_LABEL);
       return label;
     });
@@ -196,7 +196,7 @@ describe('an answer’s label in a form written in another language', () => {
     // In the direction of its own words, inside the English ones.
     expect(answer.textContent).toContain(`\u2068${IN_PERSON_LABEL}\u2069`);
     // The interface's words beside it stay in the interface's language.
-    const other = branchLabel(OTHERWISE_VERSION);
+    const other = caseLabel(OTHERWISE_VERSION);
     expect(other).toHaveTextContent('Any other answer');
     expect(languageOf(other)).toEqual(ENGLISH);
   });

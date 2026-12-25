@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
 import {
-  conditionBranches,
-  type LogicBranch,
+  conditionCases,
+  type SectionCase,
 } from '../../localization/messageDocument.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { casesByRules, PERSON_SCOPE } from '../../testing/logicStories.tsx';
@@ -11,9 +11,7 @@ import { TextEnvironment } from '../../testing/textEnvironment.tsx';
 import { LogicCaption } from './LogicCaption.tsx';
 
 const { state, conditions } = casesByRules(3);
-const BRANCHES: readonly LogicBranch[] = conditionBranches(
-  state.conditionVersions,
-);
+const CASES: readonly SectionCase[] = conditionCases(state.conditionVersions);
 
 /** The caption of each case of a conditional section, one under the other. */
 function Harness({ width }: Readonly<{ width: number }>) {
@@ -26,11 +24,11 @@ function Harness({ width }: Readonly<{ width: number }>) {
           className="flex max-w-full flex-col items-start gap-3 p-4"
           style={{ width: `${width}rem` }}
         >
-          {BRANCHES.map((branch, index) => (
-            <div key={branch.key} data-caption="">
+          {CASES.map((sectionCase, index) => (
+            <div key={sectionCase.key} data-caption="">
               <LogicCaption
                 blockMeta={{ kind: 'conditions' }}
-                branch={branch}
+                sectionCase={sectionCase}
                 index={index}
               />
             </div>

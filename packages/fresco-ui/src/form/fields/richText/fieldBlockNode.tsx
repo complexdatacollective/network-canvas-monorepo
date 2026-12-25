@@ -97,7 +97,7 @@ export type RichTextFieldBlockText = 'editable' | 'none';
 
 /**
  * A field as the document stores it: a block of its own among the document's
- * blocks (or inside a conditional section's branch). With editable text it contains
+ * blocks (or inside a conditional section's case). With editable text it contains
  * the field's label (the question) and hint as one line of text each; with
  * no text (`RichTextFieldBlocks.text`) it has no content.
  */
@@ -1079,7 +1079,7 @@ export const createFieldBlockNodes = (
       // find it the last, as the only thing in that element.
       return withBlockChrome(
         ReactNodeViewRenderer(FieldBlockView, {
-          // The first and the last block of a document or a branch have no
+          // The first and the last block of a document or a case have no
           // space beside them for what a field draws outside itself: its tab
           // above it, and its ring all round. A cell of Architect's
           // translation table spaces its fields in the same way at rest.

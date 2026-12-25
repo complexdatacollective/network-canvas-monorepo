@@ -23,83 +23,84 @@ import { revealInserted } from './revealInserted';
  */
 
 export const CONDITIONAL_SECTION_NODE = 'conditionalSection';
-export const LOGIC_BRANCH_NODE = 'logicBranch';
+export const CONDITIONAL_SECTION_CASE_NODE = 'conditionalSectionCase';
 
 /**
- * One branch of a conditional section, as its consumer names it. "Branch" is this
- * node's word for what Network Canvas calls a version of a conditional section
- * elsewhere: "versions" already names the inline node of `versionsNode`.
+ * One case of a conditional section, as its consumer names it.
  *
- * `key` is what the consumer records the branch as ("If", an answer,
+ * `key` is what the consumer records the case as ("If", an answer,
  * "Otherwise"…), and `meta` whatever else it needs (a condition id, say).
  * Both are opaque here.
  */
-export type RichTextLogicBranch = Readonly<{ key: string; meta: unknown }>;
+export type RichTextConditionalSectionCase = Readonly<{
+  key: string;
+  meta: unknown;
+}>;
 
 /**
- * A branch as a change of its block makes it. It takes the content of the
- * branch that `from` names, among those that the block has before the
- * change; without `from`, that of the branch with its own key.
+ * A case as a change of its block makes it. It takes the content of the
+ * case that `from` names, among those that the block has before the
+ * change; without `from`, that of the case with its own key.
  */
-export type RichTextLogicBranchChange = RichTextLogicBranch &
-  Readonly<{ from?: string }>;
+export type RichTextConditionalSectionCaseChange =
+  RichTextConditionalSectionCase & Readonly<{ from?: string }>;
 
-/** A branch as the document holds it: its name and the blocks it shows. */
-export type RichTextLogicBranchContent = Readonly<{
-  type: typeof LOGIC_BRANCH_NODE;
-  attrs: RichTextLogicBranch;
+/** A case as the document holds it: its name and the blocks it shows. */
+export type RichTextConditionalSectionCaseContent = Readonly<{
+  type: typeof CONDITIONAL_SECTION_CASE_NODE;
+  attrs: RichTextConditionalSectionCase;
   content: readonly JSONContent[];
 }>;
 
 /**
  * Content shown only in some cases, as the document holds it: a block of its
- * own among the document's blocks (or inside another conditional section's branch),
- * with one branch for each case. A branch holds any blocks, fields included.
+ * own among the document's blocks (or inside another conditional section's case),
+ * with a node for each case. A case holds any blocks, fields included.
  * `meta` is the consumer's (which logic, which value it reads).
  */
 export type RichTextConditionalSectionContent = Readonly<{
   type: typeof CONDITIONAL_SECTION_NODE;
   attrs: Readonly<{ meta: unknown }>;
-  content: readonly RichTextLogicBranchContent[];
+  content: readonly RichTextConditionalSectionCaseContent[];
 }>;
 
 /**
  * The form's fields as one conditional section sees them, by field id: those inside
- * the block (at any depth); those in another version of a conditional section that
+ * the block (at any depth); those in another case of a conditional section that
  * contains it, which are never shown with it; and the rest of the document's
  * fields.
  */
 export type RichTextConditionalSectionFieldScope = Readonly<{
   inside: readonly string[];
-  otherVersions: readonly string[];
+  otherCases: readonly string[];
   outside: readonly string[];
 }>;
 
 /** What settings can do with their conditional section, and ask of it. */
 export type RichTextConditionalSectionActions = Readonly<{
   /**
-   * Changes the block's logic and its branches, as one undoable edit: each
-   * branch keeps its content, or takes that of another (see `setConditionalSection`).
+   * Changes the block's logic and its cases, as one undoable edit: each
+   * case keeps its content, or takes that of another (see `setConditionalSection`).
    */
   update: (
     meta: unknown,
-    branches: readonly RichTextLogicBranchChange[],
+    cases: readonly RichTextConditionalSectionCaseChange[],
   ) => void;
   /** Where the document's field blocks are, seen from this block, now. */
   fieldScope: () => RichTextConditionalSectionFieldScope;
-  /** The keys of the block's branches that show something, now. */
-  branchesWithContent: () => readonly string[];
+  /** The keys of the block's cases that show something, now. */
+  casesWithContent: () => readonly string[];
 }>;
 
 /** What a conditional section's view is given to draw the block. */
 export type RichTextConditionalSectionViewProps = Readonly<{
   meta: unknown;
-  branches: readonly RichTextLogicBranch[];
-  /** The branches, as editable content. The view places it, exactly once. */
+  cases: readonly RichTextConditionalSectionCase[];
+  /** The cases, as editable content. The view places it, exactly once. */
   content: ReactNode;
   /**
    * Whether the block shows its settings: while it is selected, or the caret
-   * is in one of its branches (see `useConditionalSectionOpen`). The view draws them
+   * is in one of its cases (see `useConditionalSectionOpen`). The view draws them
    * above and below `content` (`ConditionalSectionSettingsRow`).
    */
   open: boolean;
@@ -117,23 +118,23 @@ export type RichTextConditionalSectionViewProps = Readonly<{
 }> &
   RichTextConditionalSectionActions;
 
-/** What the label at the top of a branch is given. */
-export type RichTextLogicBranchLabelProps = Readonly<{
-  /** The `meta` of the conditional section the branch belongs to. */
+/** What the label at the top of a case is given. */
+export type RichTextConditionalSectionCaseLabelProps = Readonly<{
+  /** The `meta` of the conditional section the case belongs to. */
   blockMeta: unknown;
-  branch: RichTextLogicBranch;
-  /** The branch's place among the block's branches, from 0. */
+  sectionCase: RichTextConditionalSectionCase;
+  /** The case's place among the block's cases, from 0. */
   index: number;
 }>;
 
-/** What the settings of one branch are given. */
-export type RichTextLogicBranchSettingsProps = Readonly<{
-  /** The `meta` of the conditional section the branch belongs to. */
+/** What the settings of one case are given. */
+export type RichTextConditionalSectionCaseSettingsProps = Readonly<{
+  /** The `meta` of the conditional section the case belongs to. */
   blockMeta: unknown;
-  /** All of the block's branches, this one included. */
-  branches: readonly RichTextLogicBranch[];
-  branch: RichTextLogicBranch;
-  /** The branch's place among the block's branches, from 0. */
+  /** All of the block's cases, this one included. */
+  cases: readonly RichTextConditionalSectionCase[];
+  sectionCase: RichTextConditionalSectionCase;
+  /** The case's place among the block's cases, from 0. */
   index: number;
 }> &
   RichTextConditionalSectionActions;
@@ -143,25 +144,25 @@ export type RichTextLogicBranchSettingsProps = Readonly<{
  * what the logic means.
  */
 export type RichTextConditionalSections = Readonly<{
-  /** Draws a conditional section: everything in it other than its branches. */
+  /** Draws a conditional section: everything in it other than its cases. */
   View: ComponentType<RichTextConditionalSectionViewProps>;
   /**
-   * The label at the top of each branch ("If: …", "Otherwise"). It is drawn
+   * The label at the top of each case ("If: …", "Otherwise"). It is drawn
    * in the text, so it says its own language and direction: the interface's
    * for the interface's words, or that of words from the protocol, such as
    * an answer's label (`interfaceLanguage`).
    */
-  BranchLabel: ComponentType<RichTextLogicBranchLabelProps>;
+  CaseLabel: ComponentType<RichTextConditionalSectionCaseLabelProps>;
   /**
-   * The settings of each branch, in the place of its label while the block
+   * The settings of each case, in the place of its label while the block
    * shows its settings (a `ConditionalSectionSettingsRow`).
    */
-  BranchSettings: ComponentType<RichTextLogicBranchSettingsProps>;
+  CaseSettings: ComponentType<RichTextConditionalSectionCaseSettingsProps>;
   /**
-   * The placeholder of the empty line of a branch that shows nothing, such as
-   * “Nothing is shown”. It is beside the branch's label, or under its settings.
+   * The placeholder of the empty line of a case that shows nothing, such as
+   * “Nothing is shown”. It is beside the case's label, or under its settings.
    */
-  emptyBranchText: string;
+  emptyCaseText: string;
 }>;
 
 /** Where the extensions read their consumer from (see `InlineValuesSource`). */
@@ -169,36 +170,40 @@ export type ConditionalSectionsSource = Readonly<{
   current: () => RichTextConditionalSections | undefined;
 }>;
 
-export const branchOf = (node: ProseMirrorNode): RichTextLogicBranch => ({
+export const caseOf = (
+  node: ProseMirrorNode,
+): RichTextConditionalSectionCase => ({
   key: typeof node.attrs.key === 'string' ? node.attrs.key : '',
   meta: node.attrs.meta as unknown,
 });
 
-export const branchesOf = (node: ProseMirrorNode): RichTextLogicBranch[] => {
-  const branches: RichTextLogicBranch[] = [];
-  node.forEach((child) => branches.push(branchOf(child)));
-  return branches;
+export const casesOf = (
+  node: ProseMirrorNode,
+): RichTextConditionalSectionCase[] => {
+  const cases: RichTextConditionalSectionCase[] = [];
+  node.forEach((child) => cases.push(caseOf(child)));
+  return cases;
 };
 
-/** The keys of the branches of `block` that show something. */
-export const branchesWithContent = (block: ProseMirrorNode): string[] => {
+/** The keys of the cases of `block` that show something. */
+export const casesWithContent = (block: ProseMirrorNode): string[] => {
   const keys: string[] = [];
-  block.forEach((branch) => {
-    if (!isOneEmptyLine(branch)) keys.push(branchOf(branch).key);
+  block.forEach((sectionCase) => {
+    if (!isOneEmptyLine(sectionCase)) keys.push(caseOf(sectionCase).key);
   });
   return keys;
 };
 
-/** A new conditional section, each branch holding one empty paragraph. */
+/** A new conditional section, each case holding one empty paragraph. */
 const conditionalSectionContent = (
   meta: unknown,
-  branches: readonly RichTextLogicBranch[],
+  cases: readonly RichTextConditionalSectionCase[],
 ): RichTextConditionalSectionContent => ({
   type: CONDITIONAL_SECTION_NODE,
   attrs: { meta },
-  content: branches.map(({ key, meta: branchMeta }) => ({
-    type: LOGIC_BRANCH_NODE,
-    attrs: { key, meta: branchMeta },
+  content: cases.map(({ key, meta: caseMeta }) => ({
+    type: CONDITIONAL_SECTION_CASE_NODE,
+    attrs: { key, meta: caseMeta },
     content: [{ type: 'paragraph' }],
   })),
 });
@@ -211,13 +216,13 @@ const conditionalSectionContent = (
  */
 export const conditionalSectionInsertion = (
   meta: unknown,
-  branches: readonly RichTextLogicBranch[],
+  cases: readonly RichTextConditionalSectionCase[],
 ): Command =>
   insertBlockCommand(
     (schema) =>
-      branches.length === 0
+      cases.length === 0
         ? null
-        : schema.nodeFromJSON(conditionalSectionContent(meta, branches)),
+        : schema.nodeFromJSON(conditionalSectionContent(meta, cases)),
     'node',
   );
 
@@ -230,13 +235,13 @@ export const conditionalSectionInsertion = (
 export const insertConditionalSection = (
   editor: Editor,
   meta: unknown,
-  branches: readonly RichTextLogicBranch[],
+  cases: readonly RichTextConditionalSectionCase[],
 ): number | null => {
   if (!editor.isEditable) return null;
   const before = editor.state;
   if (
     !editor.commands.command(
-      asOwnUndoStep(conditionalSectionInsertion(meta, branches)),
+      asOwnUndoStep(conditionalSectionInsertion(meta, cases)),
     )
   ) {
     return null;
@@ -249,10 +254,10 @@ export const insertConditionalSection = (
 };
 
 /**
- * The place, among the branches of the block at `position`, of the one that
+ * The place, among the cases of the block at `position`, of the one that
  * contains the whole selection of `state`, or null.
  */
-const branchOfSelection = (
+const caseOfSelection = (
   state: EditorState,
   position: number,
 ): number | null => {
@@ -270,8 +275,8 @@ const branchOfSelection = (
   return $from.index(depth);
 };
 
-/** Where the branch at `index` of `block`, which is at `position`, starts. */
-const branchStart = (
+/** Where the case at `index` of `block`, which is at `position`, starts. */
+const caseStart = (
   block: ProseMirrorNode,
   position: number,
   index: number,
@@ -284,41 +289,41 @@ const branchStart = (
 };
 
 /**
- * Rewrites the conditional section at `position` with new logic and branches, as one
- * edit. A branch takes the content of the branch that the block has under
+ * Rewrites the conditional section at `position` with new logic and cases, as one
+ * edit. A case takes the content of the case that the block has under
  * `from`, or else under its own key, and its new `meta`; one that finds none
- * starts empty. Content is never taken twice (the first branch to name it has
- * it), so the ids of its fields stay unique. Branches that no new branch takes
+ * starts empty. Content is never taken twice (the first case to name it has
+ * it), so the ids of its fields stay unique. Cases that no new case takes
  * from are removed with what they contain.
  *
- * What was selected in a branch stays selected where its content goes. When
+ * What was selected in a case stays selected where its content goes. When
  * its content goes from the block, the block is selected.
  */
 export const setConditionalSection = (
   editor: Editor,
   position: number,
   meta: unknown,
-  branches: readonly RichTextLogicBranchChange[],
+  cases: readonly RichTextConditionalSectionCaseChange[],
 ): boolean => {
   const { state } = editor;
   const node = state.doc.nodeAt(position);
   const { schema } = state;
   const blockType = schema.nodes[CONDITIONAL_SECTION_NODE];
-  const branchType = schema.nodes[LOGIC_BRANCH_NODE];
+  const caseType = schema.nodes[CONDITIONAL_SECTION_CASE_NODE];
   const paragraph = schema.nodes.paragraph;
   if (
     node === null ||
     node.type !== blockType ||
-    branchType === undefined ||
+    caseType === undefined ||
     paragraph === undefined ||
-    branches.length === 0
+    cases.length === 0
   ) {
     return false;
   }
-  const before = branchesOf(node).map(({ key }) => key);
-  // Which branch each new one takes its content from, by its place before.
+  const before = casesOf(node).map(({ key }) => key);
+  // Which case each new one takes its content from, by its place before.
   const taken = new Set<number>();
-  const sources = branches.map(({ key, from }) => {
+  const sources = cases.map(({ key, from }) => {
     const source = before.indexOf(from ?? key);
     if (source === -1 || taken.has(source)) return null;
     taken.add(source);
@@ -326,10 +331,10 @@ export const setConditionalSection = (
   });
   const rebuilt = blockType.create(
     { ...node.attrs, meta },
-    branches.map(({ key, meta: branchMeta }, index) => {
+    cases.map(({ key, meta: caseMeta }, index) => {
       const source = sources[index] ?? null;
-      return branchType.create(
-        { key, meta: branchMeta },
+      return caseType.create(
+        { key, meta: caseMeta },
         source === null ? paragraph.create() : node.child(source).content,
       );
     }),
@@ -337,7 +342,7 @@ export const setConditionalSection = (
   const tr = keepingNodeSelected(state.tr, position, (change) =>
     change.replaceWith(position, position + node.nodeSize, rebuilt),
   );
-  const selectedIn = branchOfSelection(state, position);
+  const selectedIn = caseOfSelection(state, position);
   if (selectedIn !== null) {
     const goesTo = sources.indexOf(selectedIn);
     tr.setSelection(
@@ -346,8 +351,8 @@ export const setConditionalSection = (
         : state.selection.map(
             tr.doc,
             StepMap.offset(
-              branchStart(rebuilt, position, goesTo) -
-                branchStart(node, position, selectedIn),
+              caseStart(rebuilt, position, goesTo) -
+                caseStart(node, position, selectedIn),
             ),
           ),
     );
@@ -370,15 +375,15 @@ const fieldIdsIn = (node: ProseMirrorNode): string[] => {
 
 export const NO_FIELD_SCOPE: RichTextConditionalSectionFieldScope = {
   inside: [],
-  otherVersions: [],
+  otherCases: [],
   outside: [],
 };
 
 /**
  * The field scope (`RichTextConditionalSectionFieldScope`) of the conditional section at
  * `position` in `doc`: for each conditional section that contains it, from the
- * nearest outwards, the fields of its branches other than the one that the
- * block is in are its other versions.
+ * nearest outwards, the fields of its cases other than the one that the
+ * block is in are those of its other cases.
  */
 export const conditionalSectionFieldScope = (
   doc: ProseMirrorNode,
@@ -387,19 +392,20 @@ export const conditionalSectionFieldScope = (
   const block = doc.nodeAt(position);
   if (block?.type.name !== CONDITIONAL_SECTION_NODE) return NO_FIELD_SCOPE;
   const inside = fieldIdsIn(block);
-  const otherVersions: string[] = [];
+  const otherCases: string[] = [];
   const $position = doc.resolve(position);
   for (let depth = $position.depth; depth > 0; depth -= 1) {
-    if ($position.node(depth).type.name !== LOGIC_BRANCH_NODE) continue;
-    const branchIndex = $position.index(depth - 1);
-    $position.node(depth - 1).forEach((branch, _offset, index) => {
-      if (index !== branchIndex) otherVersions.push(...fieldIdsIn(branch));
+    if ($position.node(depth).type.name !== CONDITIONAL_SECTION_CASE_NODE)
+      continue;
+    const caseIndex = $position.index(depth - 1);
+    $position.node(depth - 1).forEach((sectionCase, _offset, index) => {
+      if (index !== caseIndex) otherCases.push(...fieldIdsIn(sectionCase));
     });
   }
-  const seen = new Set([...inside, ...otherVersions]);
+  const seen = new Set([...inside, ...otherCases]);
   return {
     inside,
-    otherVersions,
+    otherCases,
     outside: fieldIdsIn(doc).filter((id) => !seen.has(id)),
   };
 };

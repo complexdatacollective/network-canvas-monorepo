@@ -13,12 +13,12 @@ import { isOneEmptyLine } from './allowedHere';
 import { withBlockChrome } from './blockFrames';
 import {
   CONDITIONAL_SECTION_NODE,
-  LOGIC_BRANCH_NODE,
+  CONDITIONAL_SECTION_CASE_NODE,
   type ConditionalSectionsSource,
 } from './conditionalSectionNode';
 import {
   ConditionalSectionView,
-  LogicBranchView,
+  ConditionalSectionCaseView,
 } from './conditionalSectionViews';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
 import { SECTION_GROUP } from './sectionBlocks';
@@ -45,21 +45,21 @@ const metaAttribute = {
       : { [META_ATTRIBUTE]: JSON.stringify(attributes.meta) },
 };
 
-const EMPTY_BRANCHES = new PluginKey('conditionalSectionEmptyBranches');
+const EMPTY_CASES = new PluginKey('conditionalSectionEmptyCases');
 
 /**
- * Conditional sections and their branches, drawn by the consumer's views
+ * Conditional sections and their cases, drawn by the consumer's views
  * (`RichTextConditionalSections`). A block is moved by its handle (see
  * `BlockFrameLayer`) or with Mod-Shift-ArrowUp and Mod-Shift-ArrowDown
  * (`DocumentBlocks`), and copied and pasted whole,
- * between editors too: its logic travels as data attributes. A branch that
- * shows nothing says so (`emptyBranchText`).
+ * between editors too: its logic travels as data attributes. A case that
+ * shows nothing says so (`emptyCaseText`).
  */
 export const createConditionalSectionNodes = (
   source: ConditionalSectionsSource,
 ): AnyExtension[] => {
-  const LogicBranch = TiptapNode.create({
-    name: LOGIC_BRANCH_NODE,
+  const ConditionalSectionCase = TiptapNode.create({
+    name: CONDITIONAL_SECTION_CASE_NODE,
     content: `(block | ${SECTION_GROUP})+`,
     isolating: true,
     defining: true,
@@ -77,26 +77,26 @@ export const createConditionalSectionNodes = (
     },
 
     parseHTML() {
-      return [{ tag: 'div[data-logic-branch]', priority: 60 }];
+      return [{ tag: 'div[data-section-case]', priority: 60 }];
     },
 
     renderHTML({ HTMLAttributes }) {
       return [
         'div',
-        mergeAttributes({ 'data-logic-branch': '' }, HTMLAttributes),
+        mergeAttributes({ 'data-section-case': '' }, HTMLAttributes),
         0,
       ];
     },
 
     addNodeView() {
-      return withBlockChrome(ReactNodeViewRenderer(LogicBranchView));
+      return withBlockChrome(ReactNodeViewRenderer(ConditionalSectionCaseView));
     },
   });
 
   const ConditionalSection = TiptapNode.create({
     name: CONDITIONAL_SECTION_NODE,
     group: SECTION_GROUP,
-    content: `${LOGIC_BRANCH_NODE}+`,
+    content: `${CONDITIONAL_SECTION_CASE_NODE}+`,
     isolating: true,
     selectable: true,
     // Moved by the handle its frame shows (see `BlockFrameLayer`).
@@ -121,14 +121,15 @@ export const createConditionalSectionNodes = (
     addProseMirrorPlugins() {
       return [
         new Plugin({
-          key: EMPTY_BRANCHES,
+          key: EMPTY_CASES,
           props: {
             decorations: (state) => {
-              const text = source.current()?.emptyBranchText;
+              const text = source.current()?.emptyCaseText;
               if (text === undefined || text === '') return DecorationSet.empty;
               const decorations: Decoration[] = [];
               state.doc.descendants((node, position) => {
-                if (node.type.name !== LOGIC_BRANCH_NODE) return true;
+                if (node.type.name !== CONDITIONAL_SECTION_CASE_NODE)
+                  return true;
                 if (isOneEmptyLine(node)) {
                   const start = position + 1;
                   decorations.push(
@@ -157,13 +158,13 @@ export const createConditionalSectionNodes = (
       return withBlockChrome(
         ReactNodeViewRenderer(ConditionalSectionView, {
           // One inside another is indented at both ends, so that its frame
-          // stands clear of the border of the branch that it is in.
+          // stands clear of the border of the case that it is in.
           className:
-            'not-first:mt-8 not-last:mb-8 in-data-logic-branch-content:ms-6 in-data-logic-branch-content:me-5',
+            'not-first:mt-8 not-last:mb-8 in-data-section-case-content:ms-6 in-data-section-case-content:me-5',
         }),
       );
     },
   });
 
-  return [ConditionalSection, LogicBranch];
+  return [ConditionalSection, ConditionalSectionCase];
 };

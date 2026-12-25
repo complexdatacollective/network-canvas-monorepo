@@ -40,11 +40,11 @@ const keepFocus = (event: ReactMouseEvent<HTMLDivElement>) => {
 
 /**
  * A row of a conditional section's settings, drawn in place while the block is
- * selected or the caret is in it: above its branches (`start`), in the place
- * of a branch's label (`branch`), or below its branches (`end`). It is on the
+ * selected or the caret is in it: above its cases (`start`), in the place
+ * of a case's label (`case`), or below its cases (`end`). It is on the
  * surface that a block's shelf (`BlockShelf`) is on, as wide as the block's
- * frame; for a branch, it is a tinted band of that width, stronger while the
- * caret is in the branch. Its controls start where the text does. It is not
+ * frame; for a case, it is a tinted band of that width, stronger while the
+ * caret is in the case. Its controls start where the text does. It is not
  * part of the document: its keys and presses are not the text's.
  *
  * Escape in it selects the block and gives the text the keyboard, unless
@@ -56,7 +56,7 @@ export function ConditionalSectionSettingsRow({
   onEscape,
   children,
 }: Readonly<{
-  place: 'start' | 'branch' | 'end';
+  place: 'start' | 'case' | 'end';
   /** What the row is called. Read only by a screen reader, so English. */
   name: string;
   onEscape?: () => void;
@@ -91,14 +91,14 @@ export function ConditionalSectionSettingsRow({
         LOGIC_INSET,
         // The editor's own text styles do not reach the settings.
         'font-body cursor-auto text-base whitespace-normal select-none',
-        place === 'branch'
+        place === 'case'
           ? 'bg-info/10 group-data-active-case/case:bg-info/25 py-1.5'
           : cx(
               LOGIC_BLEED,
               'bg-surface-1 text-surface-1-contrast publish-colors border-outline py-3',
             ),
         // To the inside of the frame, above and below the block too. With the
-        // branches hidden, it is the whole of what the frame is round.
+        // cases hidden, it is the whole of what the frame is round.
         place === 'start' &&
           '-mt-2 mb-2 border-b has-[+[hidden]]:-mb-2 has-[+[hidden]]:border-b-0',
         place === 'end' && 'mt-2 -mb-2 border-t',

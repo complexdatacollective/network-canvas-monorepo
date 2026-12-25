@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import type { ReactNode, RefObject } from 'react';
 
 import type { PresentationalText } from '../../../PresentationalText';
-import type { RichTextLogicBranch } from './conditionalSectionNode';
+import type { RichTextConditionalSectionCase } from './conditionalSectionNode';
 import type { CaretAt } from './followCaret';
 import type { RichTextVersionPlace } from './versionsNode';
 
@@ -60,7 +60,7 @@ export type RichTextCommands = Readonly<{
    */
   insertConditionalSection: (
     meta: unknown,
-    branches: readonly RichTextLogicBranch[],
+    cases: readonly RichTextConditionalSectionCase[],
   ) => HTMLElement | null;
   /**
    * Puts in a set of versions (`RichTextVersionsAttributes`), selected, at

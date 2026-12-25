@@ -146,7 +146,7 @@ export type FunctionRuleSource = FunctionParameterSource &
   }>;
 
 /**
- * What the views inside a text's editor (conditional sections and their branches)
+ * What the views inside a text's editor (conditional sections and their cases)
  * know about where the text is, read through a context: a node view is
  * given only its own node.
  */

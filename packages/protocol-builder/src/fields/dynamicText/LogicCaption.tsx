@@ -1,5 +1,5 @@
 import { useAppIntl } from '@codaco/app-i18n/react';
-import type { RichTextLogicBranchLabelProps } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import type { RichTextConditionalSectionCaseLabelProps } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
 import {
   conditionVersionMetaOf,
@@ -15,9 +15,9 @@ import { logicCaseCaption } from './versionLabels.ts';
  */
 export function LogicCaption({
   blockMeta,
-  branch,
+  sectionCase,
   index,
-}: RichTextLogicBranchLabelProps) {
+}: RichTextConditionalSectionCaseLabelProps) {
   const intl = useAppIntl();
   const { naming, locale, conditionSentence, conditions } =
     useDynamicTextEnvironment();
@@ -30,8 +30,8 @@ export function LogicCaption({
       conditions: conditions.values,
     },
     conditionalSectionMetaOf(blockMeta) ?? { kind: 'conditions' },
-    branch.key,
-    conditionVersionMetaOf(branch.meta),
+    sectionCase.key,
+    conditionVersionMetaOf(sectionCase.meta),
     index,
   );
   return (

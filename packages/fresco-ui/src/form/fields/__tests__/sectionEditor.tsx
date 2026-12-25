@@ -16,8 +16,8 @@ import { blockActionProps, BlockTab } from '../richText/blockFrames';
 import type {
   RichTextConditionalSections,
   RichTextConditionalSectionViewProps,
-  RichTextLogicBranchLabelProps,
-  RichTextLogicBranchSettingsProps,
+  RichTextConditionalSectionCaseLabelProps,
+  RichTextConditionalSectionCaseSettingsProps,
 } from '../richText/conditionalSectionNode';
 import { ConditionalSectionSettingsRow } from '../richText/conditionalSectionSettings';
 import type {
@@ -70,22 +70,19 @@ export const field = (
   ],
 });
 
-export const branch = (
+export const sectionCase = (
   key: string,
   ...content: JSONContent[]
 ): JSONContent => ({
-  type: 'logicBranch',
+  type: 'conditionalSectionCase',
   attrs: { key, meta: null },
   content: content.length === 0 ? [paragraph()] : content,
 });
 
-export const conditionalSection = (
-  meta: unknown,
-  ...branches: JSONContent[]
-) => ({
+export const conditionalSection = (meta: unknown, ...cases: JSONContent[]) => ({
   type: 'conditionalSection',
   attrs: { meta },
-  content: branches,
+  content: cases,
 });
 
 export const value = (id: string): JSONContent => ({
@@ -143,7 +140,7 @@ function LogicView({
   meta,
   open,
   fieldScope,
-  branchesWithContent,
+  casesWithContent,
   takeBack,
 }: RichTextConditionalSectionViewProps) {
   return (
@@ -151,7 +148,7 @@ function LogicView({
       data-testid="logic"
       data-meta={JSON.stringify(meta)}
       data-field-scope={JSON.stringify(fieldScope())}
-      data-branches-with-content={JSON.stringify(branchesWithContent())}
+      data-cases-with-content={JSON.stringify(casesWithContent())}
     >
       {open && (
         <ConditionalSectionSettingsRow place="start" name="Section settings">
@@ -175,13 +172,17 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
   return <div data-testid="asset">{attributes.assetId}</div>;
 }
 
-function BranchLabel({ branch: { key } }: RichTextLogicBranchLabelProps) {
-  return <span data-testid="branch-label">{key}</span>;
+function CaseLabel({
+  sectionCase: { key },
+}: RichTextConditionalSectionCaseLabelProps) {
+  return <span data-testid="case-label">{key}</span>;
 }
 
-function BranchSettings({ branch: { key } }: RichTextLogicBranchSettingsProps) {
+function CaseSettings({
+  sectionCase: { key },
+}: RichTextConditionalSectionCaseSettingsProps) {
   return (
-    <ConditionalSectionSettingsRow place="branch" name="Case settings">
+    <ConditionalSectionSettingsRow place="case" name="Case settings">
       <button type="button">Rules of {key}</button>
     </ConditionalSectionSettingsRow>
   );
@@ -238,9 +239,9 @@ export const renderSections = ({
       ? undefined
       : {
           View: LogicView,
-          BranchLabel,
-          BranchSettings,
-          emptyBranchText: 'Nothing is shown.',
+          CaseLabel,
+          CaseSettings,
+          emptyCaseText: 'Nothing is shown.',
           ...conditionalSectionsProp,
         };
   const element = (changed: Partial<FieldProps> = {}) => (

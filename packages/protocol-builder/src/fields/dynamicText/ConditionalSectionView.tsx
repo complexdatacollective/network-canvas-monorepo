@@ -24,7 +24,7 @@ import {
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
 import {
   missingNumberCategories,
-  numberBranchesIn,
+  numberCasesIn,
 } from './conditionalSectionModel.ts';
 import {
   ConditionalSectionCaseSettings,
@@ -72,14 +72,14 @@ const messages = defineMessages({
  */
 function ConditionalSectionView({
   meta,
-  branches,
+  cases,
   content,
   open,
   update,
   remove,
   takeBack,
   fieldScope,
-  branchesWithContent,
+  casesWithContent,
 }: RichTextConditionalSectionViewProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
@@ -87,17 +87,14 @@ function ConditionalSectionView({
   const { name: languageName } = useLanguageNaming();
   const { state, change, formScope } = useConditionalSectionSettings(
     meta,
-    branches,
+    cases,
     {
       update,
       fieldScope,
-      branchesWithContent,
+      casesWithContent,
     },
   );
-  const removeSection = useConditionalSectionRemoval(
-    remove,
-    branchesWithContent,
-  );
+  const removeSection = useConditionalSectionRemoval(remove, casesWithContent);
   const root = useRef<HTMLDivElement>(null);
   const phase = useSyncExternalStore(
     newSections.subscribe,
@@ -111,7 +108,7 @@ function ConditionalSectionView({
   useFinishStageStep(choosing || (phase === 'settings' && withoutRules));
   useLeavingConditionalSection(meta, phase !== null, () => {
     newSections.end(meta);
-    if (choosing || (withoutRules && branchesWithContent().length === 0)) {
+    if (choosing || (withoutRules && casesWithContent().length === 0)) {
       // The keyboard stays where the researcher moved it.
       join(() => takeBack({ focus: false }));
     }
@@ -120,7 +117,7 @@ function ConditionalSectionView({
   // The cases that it has as its settings open.
   const latestKeys = useRef<readonly string[]>([]);
   useLayoutEffect(() => {
-    latestKeys.current = branches.map(({ key }) => key);
+    latestKeys.current = cases.map(({ key }) => key);
   });
   const isNew = phase !== null;
   useLayoutEffect(() => {
@@ -153,7 +150,7 @@ function ConditionalSectionView({
   // has that language's number forms.
   const missingNumbers =
     state.kind === 'number'
-      ? missingNumberCategories(branches, environment.locale)
+      ? missingNumberCategories(cases, environment.locale)
       : [];
 
   return (
@@ -209,9 +206,9 @@ function ConditionalSectionView({
                     onClick={() =>
                       update(
                         meta,
-                        numberBranchesIn(
+                        numberCasesIn(
                           state.value ?? '',
-                          branches,
+                          cases,
                           environment.locale,
                         ),
                       )
@@ -247,8 +244,8 @@ export const useConditionalSections = (): RichTextConditionalSections => {
   const intl = useAppIntl();
   return {
     View: ConditionalSectionView,
-    BranchLabel: LogicCaption,
-    BranchSettings: ConditionalSectionCaseSettings,
-    emptyBranchText: intl.formatMessage(logicMessages.emptyBranch),
+    CaseLabel: LogicCaption,
+    CaseSettings: ConditionalSectionCaseSettings,
+    emptyCaseText: intl.formatMessage(logicMessages.emptyCase),
   };
 };

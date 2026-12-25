@@ -101,7 +101,7 @@ export const logicMessages = defineMessages({
     description:
       'Why “A number” cannot be chosen in the “Cases depend on” control: no number attribute is available where the text is shown.',
   },
-  emptyBranch: {
+  emptyCase: {
     id: 'protocolBuilder.logicBlock.emptyBranch',
     defaultMessage: 'Nothing is shown',
     description:
