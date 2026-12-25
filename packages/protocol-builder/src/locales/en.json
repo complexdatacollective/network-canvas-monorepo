@@ -2423,10 +2423,6 @@
     "defaultMessage": "Rules can test this attribute, and it is included in exported data.",
     "description": "Shown under the settings of a dynamic attribute: what it can be used for."
   },
-  "protocolBuilder.dynamicAttribute.usedByOther": {
-    "defaultMessage": "the dynamic attribute “{name}”",
-    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed: another dynamic attribute. name is its name."
-  },
   "protocolBuilder.dynamicAttribute.usedByOwnerFunction": {
     "defaultMessage": "{entity, select, node {a function in the label or a dynamic attribute of the node type “{type}”} edge {a function in a dynamic attribute of the edge type “{type}”} ego {a function in a dynamic attribute of the ego} other {a function in a dynamic attribute of the interview}}",
     "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type."
@@ -2537,7 +2533,7 @@
   },
   "protocolBuilder.dynamicAttributesSection.inDynamicAttribute": {
     "defaultMessage": "the dynamic attribute “{name}”",
-    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same node type, edge type, participant or interview. name is that dynamic attribute’s name."
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted, or why its type or its value cannot be changed: another dynamic attribute. name is that dynamic attribute’s name."
   },
   "protocolBuilder.dynamicAttributesSection.inInterfaceText": {
     "defaultMessage": "the built-in wording of the protocol",

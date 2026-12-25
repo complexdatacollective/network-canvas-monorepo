@@ -51,7 +51,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.dynamicAttributesSection.inDynamicAttribute',
     defaultMessage: 'the dynamic attribute “{name}”',
     description:
-      'One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same node type, edge type, participant or interview. name is that dynamic attribute’s name.',
+      'One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted, or why its type or its value cannot be changed: another dynamic attribute. name is that dynamic attribute’s name.',
   },
   inOtherDynamicAttribute: {
     id: 'protocolBuilder.dynamicAttributesSection.inOtherDynamicAttribute',
@@ -61,6 +61,10 @@ const messages = defineMessages({
       'One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: a dynamic attribute of something else in the codebook. entity is node, edge, ego (the participant) or interview. name is that dynamic attribute’s name; type is the name of the node or edge type.',
   },
 });
+
+/** The dynamic attribute `name`, as one of the places that use another. */
+export const dynamicAttributeText = (intl: IntlShape, name: string): string =>
+  intl.formatMessage(messages.inDynamicAttribute, { name });
 
 /** One place that uses a dynamic attribute of `owner`, in words. */
 const placeText = (
@@ -82,7 +86,7 @@ const placeText = (
         : intl.formatMessage(messages.inOtherLabel, { type: use.name });
     case 'dynamicAttribute':
       return isSameOwner(owner, use.owner)
-        ? intl.formatMessage(messages.inDynamicAttribute, { name: use.name })
+        ? dynamicAttributeText(intl, use.name)
         : intl.formatMessage(messages.inOtherDynamicAttribute, {
             entity: use.owner.entity,
             name: use.name,

@@ -56,7 +56,7 @@ import {
   VALUE_PARAMETERS,
   type ValueType,
 } from './attributeForm.ts';
-import { ownerTypeName } from './attributePlaces.ts';
+import { dynamicAttributeText, ownerTypeName } from './attributePlaces.ts';
 import type { EditedAttribute } from './ownerValues.ts';
 
 const messages = defineMessages({
@@ -148,12 +148,6 @@ const messages = defineMessages({
       '{entity, select, node {a function in the label or a dynamic attribute of the node type “{type}”} edge {a function in a dynamic attribute of the edge type “{type}”} ego {a function in a dynamic attribute of the ego} other {a function in a dynamic attribute of the interview}}',
     description:
       'One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type.',
-  },
-  otherAttribute: {
-    id: 'protocolBuilder.dynamicAttribute.usedByOther',
-    defaultMessage: 'the dynamic attribute “{name}”',
-    description:
-      'One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed: another dynamic attribute. name is its name.',
   },
 });
 
@@ -370,7 +364,7 @@ export const encryptedUseProblem = (
       places.add(intl.formatMessage(messages.ownerFunction, ownerValues(each)));
     }
     for (const name of blockers.dynamicAttributes) {
-      places.add(intl.formatMessage(messages.otherAttribute, { name }));
+      places.add(dynamicAttributeText(intl, name));
     }
   }
   return places.size === 0
