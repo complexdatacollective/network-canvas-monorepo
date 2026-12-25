@@ -54,6 +54,22 @@ describe('the changes between two versions of a protocol', () => {
     expect(changesAfter(() => undefined)).toEqual([]);
   });
 
+  it('are none when the draft leaves out what a published version has as a default', () => {
+    const pedigree = 'showAtRiskStatuses';
+    const from = fixtureProtocol();
+    const stages = from.stages.map((stage) =>
+      stage.type === 'NarrativePedigree'
+        ? { ...stage, [pedigree]: false }
+        : stage,
+    );
+    const to = fixtureProtocol();
+    for (const stage of to.stages) Reflect.deleteProperty(stage, pedigree);
+    expect(stages).not.toEqual(to.stages);
+    expect(compareProtocols({ from: { ...from, stages }, to, intl })).toEqual(
+      [],
+    );
+  });
+
   it('match a stage by its id, and show that it moved apart from its edits', () => {
     const changes = changesAfter((protocol) => {
       const moved = stageOf(protocol, sociogram);

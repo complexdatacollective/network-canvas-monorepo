@@ -141,9 +141,8 @@ export function useDownloadFile(): Readonly<{
         title: <AppMessage message={messages.downloading} />,
         timeout: 0,
       });
-      const outcome = await downloadProtocol(url, protocolName)
-        .catch(() => ({ status: 'failed' }) as const)
-        .finally(() => setIsDownloading(false));
+      const outcome = await downloadProtocol(url, protocolName);
+      setIsDownloading(false);
       if (outcome.status === 'downloaded') {
         update(toast, {
           variant: 'success',

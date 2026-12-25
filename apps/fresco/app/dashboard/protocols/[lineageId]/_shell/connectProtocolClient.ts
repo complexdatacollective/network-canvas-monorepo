@@ -32,7 +32,10 @@ import { createLeaseClient } from '~/lib/protocol-editing/leaseClient';
 import { noAnswer } from '~/lib/protocol-editing/noAnswer';
 import { createPublisher } from '~/lib/protocol-editing/publisher';
 import { createRemoteAdapter } from '~/lib/protocol-editing/remoteAdapter';
-import { connectRemote } from '~/lib/protocol-editing/remoteConnection';
+import {
+  connectRemote,
+  isDefect,
+} from '~/lib/protocol-editing/remoteConnection';
 import { tabId } from '~/lib/protocol-editing/tabId';
 import { createVersionActions } from '~/lib/protocol-editing/versionActions';
 import { createVersionHost } from '~/lib/protocol-editing/versionHost';
@@ -195,6 +198,8 @@ function connectDraft({
       );
       return sectionIds;
     },
+    isDefect,
+    onDefect: (error) => reportError(error, 'watch'),
     onMissing: async () => {
       // This tab leaves the protocol by itself when it deleted it.
       if (isDiscarding) throw new Error('The draft is being discarded');

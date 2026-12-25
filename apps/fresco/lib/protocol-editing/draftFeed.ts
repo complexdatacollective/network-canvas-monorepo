@@ -21,6 +21,10 @@ type DraftFeedOptions = Readonly<{
    * the draft again if this fails.
    */
   onMissing: () => Promise<void>;
+  /** Whether an error is more than a lost connection or a missing sign-in. */
+  isDefect: (error: unknown) => boolean;
+  /** Called once when the server fails several times one after another. */
+  onDefect: (error: unknown) => void;
   intervalMs: number;
 }>;
 
@@ -36,6 +40,9 @@ const presenceKey = (present: readonly Presence[]) =>
     ]),
   );
 
+/** How often the server may fail in succession before the feed reports it. */
+const MAX_DEFECTS = 5;
+
 /**
  * The stored draft, as this page knows it. It asks the server for changes once
  * in every interval, and applies an answer only when all of it has arrived.
@@ -44,6 +51,8 @@ export function createDraftFeed({
   watch,
   listSections,
   onMissing,
+  isDefect,
+  onDefect,
   intervalMs,
 }: DraftFeedOptions) {
   const listeners = new Set<(events: readonly ProtocolEvent[]) => void>();
@@ -53,6 +62,7 @@ export function createDraftFeed({
   let cursor: string | undefined;
   let connections = 0;
   let ended = false;
+  let defects = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<boolean> | undefined;
   const loaded = Promise.withResolvers<void>();
@@ -114,9 +124,20 @@ export function createDraftFeed({
       const events = await watch(cursor);
       apply([...(await removedInGap(events)), ...events]);
       loaded.resolve();
+      defects = 0;
       return true;
     } catch (error) {
-      if (!(error instanceof ProtocolNotFound)) return false;
+      if (!(error instanceof ProtocolNotFound)) {
+        if (!isDefect(error)) return false;
+        defects += 1;
+        if (defects !== MAX_DEFECTS) return false;
+        onDefect(error);
+        if (cursor === undefined) {
+          ended = true;
+          loaded.reject(error);
+        }
+        return false;
+      }
       if (cursor !== undefined) {
         try {
           await onMissing();

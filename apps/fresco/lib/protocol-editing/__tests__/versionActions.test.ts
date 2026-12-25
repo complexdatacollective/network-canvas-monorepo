@@ -121,6 +121,12 @@ describe('discarding the draft', () => {
     expect(discardProtocolDraft).not.toHaveBeenCalled();
   });
 
+  it('waits until the last change is saved', async () => {
+    settled.mockResolvedValue(false);
+    expect((await connect().discard()).error).toMatch(/not saved yet/u);
+    expect(discardProtocolDraft).not.toHaveBeenCalled();
+  });
+
   it('shows the live version in its place', async () => {
     discardProtocolDraft.mockResolvedValue({ status: 'discarded' });
     expect((await connect().discard()).data).toBe('discarded');

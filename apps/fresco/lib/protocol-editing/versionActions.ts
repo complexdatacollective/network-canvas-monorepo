@@ -49,7 +49,7 @@ const messages = defineMessages({
     defaultMessage:
       'Your last change to the draft is not saved yet. Try again when it is saved.',
     description:
-      'Shown when a person wants to duplicate a protocol, or to start its draft again from a published version, while a change to the draft could not be saved.',
+      'Shown when a person wants to duplicate a protocol, to discard its draft, or to start its draft again from a published version, while a change to the draft could not be saved.',
   },
   needsUpgrade: {
     id: 'fresco.versionActions.needsUpgrade',
@@ -179,7 +179,7 @@ export function createVersionActions({
       ),
     discard: () =>
       attempt<'discarded' | 'deleted'>('discardDraft', async () => {
-        await settled();
+        if (!(await settled())) return refused('notSaved');
         const lease = fence();
         if (lease === null) return refused('notEditing');
         const { status } = await discardProtocolDraft({
