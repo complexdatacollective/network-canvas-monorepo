@@ -38,6 +38,7 @@ import {
   variablesForSubject,
 } from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
+import { useSubjectVariableScope } from '../sections/canvas/codebookChoices.ts';
 import {
   creatableTypesFor,
   type ColumnMappingEntry,
@@ -50,10 +51,7 @@ import {
   useNewAttribute,
 } from '../sections/form-document/NewAttributeTypeStep.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
-import {
-  type VariableNameScope,
-  variableNameScope,
-} from './variableNameRules.ts';
+import type { VariableNameScope } from './variableNameRules.ts';
 import VariablePickerField, {
   type CreateOptionOutcome,
   type VariablePickerOption,
@@ -548,12 +546,7 @@ function ColumnRow({
   const unstorable =
     held !== undefined && !columnCanBeStoredIn(column, held, target?.option);
 
-  const { codebook } = useProtocolContext();
-  const nameScope = useMemo(
-    () =>
-      subject === undefined ? undefined : variableNameScope(codebook, subject),
-    [codebook, subject],
-  );
+  const nameScope = useSubjectVariableScope(subject);
   // A new attribute cannot take a name that another attribute or dynamic
   // attribute already has, compared as the codebook compares names when it
   // creates one: ignoring letter case.

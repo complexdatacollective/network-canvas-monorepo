@@ -27,7 +27,6 @@ import {
   buildVariableRoleMap,
   hasValidatedUse,
 } from '../../codebook/variableRoles.ts';
-import { variableNameScope } from '../../fields/variableNameRules.ts';
 // The contract the picker's `onCreateOption` prop is written in, taken from
 // where that prop is declared. A type, so nothing about which picker a host
 // injects is decided here — see `variablePickerComponent`.
@@ -37,6 +36,7 @@ import type {
 } from '../../fields/VariablePickerField.tsx';
 import type { AttributeSubject } from '../../protocol-context.ts';
 import { variablesForSubject } from '../../protocol-context.ts';
+import { useSubjectVariableScope } from '../../sections/canvas/codebookChoices.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useLatest } from '../../state/useLatest.ts';
 import { rowsOf } from '../rowDialog.tsx';
@@ -387,10 +387,7 @@ export default function Attribute({
   // What the picker's create row checks a typed name against. Every attribute
   // this type holds, not just the ones a row may bind: the codebook refuses a
   // duplicate whatever kind of answer the attribute wearing it records.
-  const nameScope = useMemo(
-    () => variableNameScope(protocolContext.codebook, subject),
-    [protocolContext.codebook, subject],
-  );
+  const nameScope = useSubjectVariableScope(subject);
 
   const crossClassValidate = useCallback(
     (value: unknown) =>
