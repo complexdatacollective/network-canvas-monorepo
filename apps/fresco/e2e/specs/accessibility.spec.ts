@@ -150,6 +150,7 @@ test('the pages for a person who is not signed in are accessible', async ({
     ['/onboard/error', 'Something went wrong during onboarding'],
     ['/onboard/invalid-link', 'This interview link is no longer valid'],
     ['/onboard/no-anonymous-recruitment', 'Anonymous recruitment disabled'],
+    ['/v8/interview/finished', 'Thank you for participating!'],
   ] as const) {
     await page.goto(route);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
