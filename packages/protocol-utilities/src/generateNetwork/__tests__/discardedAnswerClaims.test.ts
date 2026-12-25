@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ContentNodes,
-  dynamicValueNameFor,
   type LocalizedString,
   printContentDocument,
   type Stage,
-  TRUE_CASE,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -14,6 +12,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { field, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { ValueGenerator } from '../../ValueGenerator.ts';
@@ -48,32 +47,10 @@ const EDGE_NEVER_ASKED = testId('edge-never-asked');
 
 const en = (text: string): LocalizedString => ({ en: text });
 
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
-
 const formField = (variable: string) => ({
   id: `field-${variable}`,
   variable,
   prompt: en('Question'),
-});
-
-/**
- * A conditional section that shows `content` only when a Boolean value is true.
- * The tests read a value that no form asks, so the section is always hidden.
- */
-const whenTrue = (
-  role: 'ego' | 'node' | 'edge',
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
 });
 
 const form = (content: ContentNodes, variables: string[]) => ({

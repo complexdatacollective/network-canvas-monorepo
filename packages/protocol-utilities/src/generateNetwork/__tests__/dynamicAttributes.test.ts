@@ -13,6 +13,7 @@ import {
 } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
+import { field } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 
@@ -113,9 +114,6 @@ const codebook = {
     },
   },
 } as unknown as Codebook;
-
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
 
 const inBothLanguages = (text: string) => ({ en: text, es: text });
 

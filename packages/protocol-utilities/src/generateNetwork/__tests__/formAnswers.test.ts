@@ -6,7 +6,6 @@ import {
   type LocalizedString,
   printContentDocument,
   type Stage,
-  TRUE_CASE,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -14,6 +13,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { field, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 
@@ -43,9 +43,6 @@ const MET_AT_WORK = testId('met-at-work');
 const WORKPLACE = testId('workplace');
 const CLOSE_CONDITION = testId('close-condition');
 
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
-
 const formField = (variable: string) => ({
   id: `field-${variable}`,
   variable,
@@ -53,22 +50,6 @@ const formField = (variable: string) => ({
 });
 
 const en = (text: string): LocalizedString => ({ en: text });
-
-/** A conditional section that shows `content` only when a Boolean value is true. */
-const whenTrue = (
-  role: 'ego' | 'node' | 'edge',
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
-});
 
 /** An attribute of the participant that no form asks for. */
 const NEVER_ASKED = testId('never-asked');

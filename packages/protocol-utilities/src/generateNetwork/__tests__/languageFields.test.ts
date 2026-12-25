@@ -11,6 +11,7 @@ import {
   type NcNetwork,
 } from '@codaco/shared-consts';
 
+import { field } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { SyntheticDataConstraintError } from '../constraints/error.ts';
@@ -37,9 +38,6 @@ const NICKNAME = testId('nickname');
 const AGE = testId('age');
 const EGO_NAME = testId('ego-name');
 const EGO_AGE = testId('ego-age');
-
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
 
 const formField = (variable: string) => ({
   id: `field-${variable}`,
