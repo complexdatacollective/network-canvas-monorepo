@@ -7,8 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import createTimeline from '~/ducks/middleware/timeline';
 import activeProtocol, {
+  actionCreators,
   setActiveProtocol,
-  updateProtocolName,
 } from '~/ducks/modules/activeProtocol';
 import app, { setProtocolLockState } from '~/ducks/modules/app';
 import protocols from '~/ducks/modules/protocols';
@@ -71,7 +71,7 @@ type TestStore = ReturnType<typeof createTestStore>;
 // would be a live one rather than a disabled stub.
 const openProtocolWithHistory = (store: TestStore) => {
   store.dispatch(setActiveProtocol(protocol));
-  store.dispatch(updateProtocolName({ name: 'Renamed' }));
+  store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
 };
 
 const renderLayout = (store: TestStore) =>

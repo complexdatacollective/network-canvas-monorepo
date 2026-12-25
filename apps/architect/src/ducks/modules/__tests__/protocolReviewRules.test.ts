@@ -13,11 +13,9 @@ import {
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
 import { timelineActions } from '~/ducks/middleware/timeline';
-import {
-  actionCreators,
-  setProtocolTranslation,
-} from '~/ducks/modules/activeProtocol';
+import { actionCreators } from '~/ducks/modules/activeProtocol';
 import { getActiveProtocolId } from '~/ducks/modules/app';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 import {
   makeFinding,
   makeProtocol,
@@ -305,13 +303,15 @@ describe('D: the session’s newest record wins until it has been saved', () => 
     expect(stateOf(reopened).shareReviews).toBe(false);
     expect(findingOf(reopened, 'title').status).toBe('dismissed');
 
-    reopened.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'label'],
-        locale: 'en',
-        text: 'Changed, so a new review may start',
-      }),
-    );
+    editProtocol(reopened, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: 'Changed, so a new review may start', fr: '# Bonjour' },
+        },
+      ],
+    });
     client.requestReview.mockResolvedValueOnce({
       kind: 'result',
       result: resultOf([]),
@@ -347,13 +347,15 @@ describe('E: a finding’s availability is checked whenever it needs it', () => 
   it('after the protocol changes, with nothing on screen to ask', async () => {
     await reviewed(store, [TITLE]);
     await fixesChecked(store);
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'content'],
-        locale: 'en',
-        text: 'Another content',
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: 'Another content', fr: '# Bonjour' },
+        },
+      ],
+    });
     expect(findingOf(store, 'title').availability).toBe('checking');
     await vi.waitFor(() =>
       expect(findingOf(store, 'title').availability).toBe('available'),

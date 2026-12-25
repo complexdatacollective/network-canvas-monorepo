@@ -4,13 +4,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import type { StudyContext } from '@codaco/shared-consts';
 import { timelineActions } from '~/ducks/middleware/timeline';
-import {
-  disableProtocolReview,
-  enableProtocolReview,
-  setActiveProtocol,
-  setProtocolReviewStudyContext,
-} from '~/ducks/modules/activeProtocol';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 import {
   getIsProtocolReviewEnabled,
   getProtocol,
@@ -63,7 +59,7 @@ describe('the protocol review experiment', () => {
   });
 
   it('turns on by adding an empty protocolReview, and undo turns it off again', () => {
-    store.dispatch(enableProtocolReview());
+    editProtocol(store, { type: 'enableProtocolReview' });
 
     expect(experiments()).toEqual({ protocolReview: {} });
     expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
@@ -76,16 +72,16 @@ describe('the protocol review experiment', () => {
   });
 
   it('keeps the study details when turned on a second time', () => {
-    store.dispatch(enableProtocolReview());
-    store.dispatch(setProtocolReviewStudyContext(studyContext));
-    store.dispatch(enableProtocolReview());
+    editProtocol(store, { type: 'enableProtocolReview' });
+    editProtocol(store, { type: 'setReviewStudyContext', studyContext });
+    editProtocol(store, { type: 'enableProtocolReview' });
 
     expect(getProtocolReviewStudyContext(store.getState())).toBeDefined();
   });
 
   it('saves the study details and undo takes them back', () => {
-    store.dispatch(enableProtocolReview());
-    store.dispatch(setProtocolReviewStudyContext(studyContext));
+    editProtocol(store, { type: 'enableProtocolReview' });
+    editProtocol(store, { type: 'setReviewStudyContext', studyContext });
 
     expect(getProtocolReviewStudyContext(store.getState())).toEqual(
       studyContext,
@@ -98,9 +94,9 @@ describe('the protocol review experiment', () => {
   });
 
   it('turns off by removing the key and the study details with it, leaving no experiments object', () => {
-    store.dispatch(enableProtocolReview());
-    store.dispatch(setProtocolReviewStudyContext(studyContext));
-    store.dispatch(disableProtocolReview());
+    editProtocol(store, { type: 'enableProtocolReview' });
+    editProtocol(store, { type: 'setReviewStudyContext', studyContext });
+    editProtocol(store, { type: 'disableProtocolReview' });
 
     expect(getIsProtocolReviewEnabled(store.getState())).toBe(false);
     expect(getProtocolReviewStudyContext(store.getState())).toBeUndefined();
@@ -122,16 +118,16 @@ describe('the protocol review experiment', () => {
       }),
     );
 
-    store.dispatch(enableProtocolReview());
+    editProtocol(store, { type: 'enableProtocolReview' });
     expect(experiments()).toEqual({ other: true, protocolReview: {} });
 
-    store.dispatch(disableProtocolReview());
+    editProtocol(store, { type: 'disableProtocolReview' });
     expect(experiments()).toEqual({ other: true });
   });
 
   it('returns the same study context and draft until the protocol changes', () => {
-    store.dispatch(enableProtocolReview());
-    store.dispatch(setProtocolReviewStudyContext(studyContext));
+    editProtocol(store, { type: 'enableProtocolReview' });
+    editProtocol(store, { type: 'setReviewStudyContext', studyContext });
     const first = getProtocolReviewStudyContext(store.getState());
     const firstDraft = getProtocolReviewStudyDetailsDraft(store.getState());
 
@@ -159,7 +155,7 @@ describe('the protocol review experiment', () => {
       synopsis: '',
     });
 
-    store.dispatch(setProtocolReviewStudyContext(studyContext));
+    editProtocol(store, { type: 'setReviewStudyContext', studyContext });
 
     expect(getProtocolReviewStudyContext(store.getState())).toEqual(
       studyContext,
@@ -173,7 +169,7 @@ describe('the protocol review experiment', () => {
         experiments: { protocolReview: { somethingElse: [1] } },
       }),
     );
-    store.dispatch(enableProtocolReview());
+    editProtocol(store, { type: 'enableProtocolReview' });
 
     expect(experiments()).toEqual({ protocolReview: { somethingElse: [1] } });
   });

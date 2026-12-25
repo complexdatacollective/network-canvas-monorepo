@@ -1,22 +1,14 @@
 import {
   createSlice,
   current,
-  type Draft,
   type PayloadAction,
   type UnknownAction,
 } from '@reduxjs/toolkit';
 import { navigate } from 'wouter/use-browser-location';
 
 import { withoutSuppliedWording } from '@codaco/interview/supplied-wording';
-import { applyProtocolOperation } from '@codaco/protocol-builder-core/operations/applyProtocolOperation';
-import { setTranslation } from '@codaco/protocol-builder-core/operations/localeOperations';
 import { normalizeAfterChange } from '@codaco/protocol-builder-core/operations/normalizeAfterChange';
-import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import {
-  stripXmlIllegalCharacters,
-  type StudyContext,
-} from '@codaco/shared-consts';
 import type { AppDispatch, RootState } from '~/ducks/store';
 import {
   getProtocol,
@@ -40,19 +32,6 @@ type ActiveProtocolState = CurrentProtocol | null;
 
 const initialState = null as ActiveProtocolState;
 
-// An operation that is refused, or that changes nothing, leaves the protocol
-// untouched, so it records no history.
-const applyOperation = (
-  state: Draft<CurrentProtocol> | null,
-  operation: ProtocolOperation,
-) => {
-  if (!state) return state;
-  const result = applyProtocolOperation(current(state), operation, {
-    revision: '',
-  });
-  return result.status === 'changed' ? result.protocol : undefined;
-};
-
 const activeProtocolSlice = createSlice({
   name: 'activeProtocol',
   initialState,
@@ -71,81 +50,15 @@ const activeProtocolSlice = createSlice({
         ...action.payload,
       };
     },
-    // The description is saved as it is typed, so the characters that no
-    // protocol can contain are taken out of it here.
-    updateProtocolDescription: (
-      state,
-      action: PayloadAction<{ description?: string }>,
-    ) =>
-      applyOperation(state, {
-        type: 'setDetails',
-        description: stripXmlIllegalCharacters(
-          action.payload.description ?? '',
-        ),
-      }),
-    updateProtocolName: (state, action: PayloadAction<{ name: string }>) =>
-      applyOperation(state, { type: 'setDetails', name: action.payload.name }),
     updateLastModified: (state, action: PayloadAction<string>) => {
       if (!state) return state;
       return { ...state, lastModified: action.payload };
     },
-    addProtocolLocales: (
-      state,
-      action: PayloadAction<{ locales: readonly string[] }>,
-    ) => applyOperation(state, { type: 'addLocales', ...action.payload }),
-    removeProtocolLocale: (state, action: PayloadAction<{ locale: string }>) =>
-      applyOperation(state, { type: 'removeLocale', ...action.payload }),
-    setProtocolDefaultLocale: (
-      state,
-      action: PayloadAction<{ locale: string }>,
-    ) => applyOperation(state, { type: 'setDefaultLocale', ...action.payload }),
-    changeProtocolLocale: (
-      state,
-      action: PayloadAction<{ from: string; to: string }>,
-    ) => applyOperation(state, { type: 'changeLocale', ...action.payload }),
-    setProtocolTranslation: (
-      state,
-      action: PayloadAction<{
-        path: readonly (string | number)[];
-        locale: string;
-        text: string;
-      }>,
-    ) => {
-      if (!state) return state;
-      const { path, locale, text } = action.payload;
-      const result = setTranslation(current(state), path, locale, text);
-      return result.ok ? result.protocol : undefined;
-    },
-    // Several texts in one step, so one undo takes back the whole set.
-    // The translation table's save: the texts, and the conditions and
-    // uses of functions that its text declares (see `setTranslations`).
-    setProtocolLocalizedStrings: (
-      state,
-      action: PayloadAction<
-        Omit<
-          Extract<ProtocolOperation, { type: 'setLocalizedStrings' }>,
-          'type'
-        >
-      >,
-    ) =>
-      applyOperation(state, { type: 'setLocalizedStrings', ...action.payload }),
     /** What `applyProtocolOperation` answered for the protocol as it stands. */
     protocolOperationApplied: (
       _state,
       action: PayloadAction<CurrentProtocol>,
     ) => action.payload,
-    enableProtocolReview: (state) =>
-      applyOperation(state, { type: 'enableProtocolReview' }),
-    disableProtocolReview: (state) =>
-      applyOperation(state, { type: 'disableProtocolReview' }),
-    setProtocolReviewStudyContext: (
-      state,
-      action: PayloadAction<StudyContext>,
-    ) =>
-      applyOperation(state, {
-        type: 'setReviewStudyContext',
-        studyContext: action.payload,
-      }),
     clearActiveProtocol: (_state) => {
       // Assets are namespaced per protocol and owned by the library; deleting a
       // protocol (deleteLibraryProtocol) removes its assets. Closing the active
@@ -246,33 +159,16 @@ const activeProtocolSlice = createSlice({
 
 // Extract actions and selectors
 export const setActiveProtocol = activeProtocolSlice.actions.setActiveProtocol;
-export const updateProtocolDescription =
-  activeProtocolSlice.actions.updateProtocolDescription;
-export const updateProtocolName =
-  activeProtocolSlice.actions.updateProtocolName;
 export const updateLastModified =
   activeProtocolSlice.actions.updateLastModified;
 export const clearActiveProtocol =
   activeProtocolSlice.actions.clearActiveProtocol;
-export const {
-  addProtocolLocales,
-  removeProtocolLocale,
-  setProtocolDefaultLocale,
-  changeProtocolLocale,
-  setProtocolTranslation,
-  setProtocolLocalizedStrings,
-  enableProtocolReview,
-  disableProtocolReview,
-  setProtocolReviewStudyContext,
-  protocolOperationApplied,
-} = activeProtocolSlice.actions;
+export const protocolOperationApplied =
+  activeProtocolSlice.actions.protocolOperationApplied;
 
 export const actionCreators = {
   setActiveProtocol: activeProtocolSlice.actions.setActiveProtocol,
   updateProtocol: activeProtocolSlice.actions.updateProtocol,
-  updateProtocolDescription:
-    activeProtocolSlice.actions.updateProtocolDescription,
-  updateProtocolName: activeProtocolSlice.actions.updateProtocolName,
   updateLastModified: activeProtocolSlice.actions.updateLastModified,
   clearActiveProtocol: activeProtocolSlice.actions.clearActiveProtocol,
 };

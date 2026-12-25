@@ -16,12 +16,9 @@ import {
   stateOf,
   stopReview,
 } from '~/ducks/modules/__tests__/protocolReviewStore';
-import {
-  setProtocolDefaultLocale,
-  setProtocolTranslation,
-  setActiveProtocol,
-} from '~/ducks/modules/activeProtocol';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 import {
   makeFinding,
   makeProtocol,
@@ -1286,13 +1283,15 @@ describe('one problem at a time, in the panel', () => {
 
   it('a fix whose target changed after the review is withdrawn, with Fix it myself offered', async () => {
     await reviewed(store);
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 1, 'prompts', 0, 'text'],
-        locale: 'en',
-        text: 'My own words',
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 1, 'prompts', 0, 'text'],
+          value: { en: 'My own words', fr: 'Nommez' },
+        },
+      ],
+    });
     renderToolbar(store);
 
     const dialog = await openProblemFromList('The prompt is vague');
@@ -1396,7 +1395,7 @@ describe('one problem at a time, in the panel', () => {
   it('names the language fixes change as it was when the protocol was reviewed', async () => {
     await reviewed(store);
     act(() => {
-      store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+      editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     });
     renderToolbar(store);
     const panel = await openPanel();

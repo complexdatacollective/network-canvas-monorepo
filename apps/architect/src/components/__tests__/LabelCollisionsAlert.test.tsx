@@ -14,13 +14,10 @@ import {
   type CurrentProtocol,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import {
-  setActiveProtocol,
-  setProtocolDefaultLocale,
-  setProtocolLocalizedStrings,
-} from '~/ducks/modules/activeProtocol';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { getProtocol } from '~/selectors/protocol';
 import { BUNDLED_TEMPLATES } from '~/templates';
@@ -141,7 +138,7 @@ describe('a change of default language that makes two labels read the same', () 
 
   it('is made, and leaves a protocol that can still be written', async () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
 
     const protocol = current(store);
     expect(protocol.localization.defaultLocale).toBe('fr');
@@ -152,7 +149,7 @@ describe('a change of default language that makes two labels read the same', () 
 
   it('is listed as an issue naming the attribute, both labels and the language', () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     renderAlert(store);
 
     expect(screen.getByText('Some labels are the same')).toBeVisible();
@@ -168,7 +165,7 @@ describe('a change of default language that makes two labels read the same', () 
 
   it('stops the protocol being downloaded', async () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     const protocol = current(store);
 
     expect(findDownloadRefusal(protocol)).toEqual({ kind: 'labelCollisions' });
@@ -179,21 +176,20 @@ describe('a change of default language that makes two labels read the same', () 
 
   it('clears once one of the two labels is changed', async () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     renderAlert(store);
     expect(screen.getByText('Some labels are the same')).toBeVisible();
 
     act(() => {
-      store.dispatch(
-        setProtocolLocalizedStrings({
-          updates: [
-            {
-              path: [...OPTIONS_PATH, 1, 'label'],
-              value: { en: 'C', es: 'D' },
-            },
-          ],
-        }),
-      );
+      editProtocol(store, {
+        type: 'setLocalizedStrings',
+        updates: [
+          {
+            path: [...OPTIONS_PATH, 1, 'label'],
+            value: { en: 'C', es: 'D' },
+          },
+        ],
+      });
     });
 
     expect(labelCollisionsOf(current(store))).toEqual([]);

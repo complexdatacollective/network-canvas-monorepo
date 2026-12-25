@@ -70,6 +70,7 @@
     "./resourcesPage/importFailureText": "./src/resourcesPage/importFailureText.ts",
     "./resourcesPage/ResourcesPage": "./src/resourcesPage/ResourcesPage.tsx",
     "./resourcesPage/Table": "./src/resourcesPage/Table.tsx",
+    "./review/reviewFeature": "./src/review/reviewFeature.tsx",
     "./review/ReviewPopoverContent": "./src/review/ReviewPopoverContent.tsx",
     "./review/ReviewProgressRing": "./src/review/ReviewProgressRing.tsx",
     "./review/reviewSession": "./src/review/reviewSession.ts",

@@ -1,25 +1,26 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import {
-  enableProtocolReview,
-  setActiveProtocol,
-  setProtocolReviewStudyContext,
-} from '~/ducks/modules/activeProtocol';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import {
   getIsProtocolReviewEnabled,
   getProtocolReviewStudyContext,
 } from '~/selectors/protocol';
 
 import ExperimentsPage from '../ExperimentsPage';
+
+vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 
 const protocol: CurrentProtocol = {
   name: 'Study',
@@ -45,7 +46,11 @@ const renderPage = (store = makeStore()) => {
   render(
     <Provider store={store}>
       <ArchitectI18nProvider>
-        <ExperimentsPage />
+        <ArchitectEditorHostProvider>
+          <DialogProvider>
+            <ExperimentsPage />
+          </DialogProvider>
+        </ArchitectEditorHostProvider>
       </ArchitectI18nProvider>
     </Provider>,
   );
@@ -55,13 +60,13 @@ const renderPage = (store = makeStore()) => {
 const reviewSwitch = () =>
   screen.getByRole('switch', { name: 'Automated Protocol Review' });
 
-const { openDialog } = globalThis.__architectDialogMocks;
+const question = () =>
+  screen.findByRole('dialog', { name: 'Turn off Automated Protocol Review?' });
+
+const answer = async (name: string) =>
+  userEvent.click(within(await question()).getByRole('button', { name }));
 
 describe('<ExperimentsPage />', () => {
-  beforeEach(() => {
-    openDialog.mockResolvedValue(true);
-  });
-
   it('explains the page and links to the forum and the schema documentation', () => {
     renderPage();
 
@@ -103,18 +108,18 @@ describe('<ExperimentsPage />', () => {
 
     expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
     expect(reviewSwitch()).toBeChecked();
-    expect(openDialog).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('turns the review off without asking when no study details are saved', async () => {
     const store = makeStore();
-    store.dispatch(enableProtocolReview());
+    editProtocol(store, { type: 'enableProtocolReview' });
     renderPage(store);
     expect(reviewSwitch()).toBeChecked();
 
     await userEvent.click(reviewSwitch());
 
-    expect(openDialog).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(getIsProtocolReviewEnabled(store.getState())).toBe(false);
   });
 
@@ -128,8 +133,8 @@ describe('<ExperimentsPage />', () => {
 
     const storeWithDetails = () => {
       const store = makeStore();
-      store.dispatch(enableProtocolReview());
-      store.dispatch(setProtocolReviewStudyContext(studyContext));
+      editProtocol(store, { type: 'enableProtocolReview' });
+      editProtocol(store, { type: 'setReviewStudyContext', studyContext });
       return store;
     };
 
@@ -139,16 +144,11 @@ describe('<ExperimentsPage />', () => {
 
       await userEvent.click(reviewSwitch());
 
-      expect(openDialog).toHaveBeenCalledTimes(1);
-      const request = openDialog.mock.calls[0]?.[0];
-      render(<>{request.description}</>, {
-        wrapper: ({ children }) => (
-          <ArchitectI18nProvider>{children}</ArchitectI18nProvider>
-        ),
-      });
-      expect(
-        screen.getByText(/study details saved in this protocol/),
-      ).toBeVisible();
+      expect(await question()).toHaveTextContent(
+        'The study details saved in this protocol for Automated Protocol Review will be removed.',
+      );
+      expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
+      await answer('Turn off and remove details');
       await waitFor(() =>
         expect(getIsProtocolReviewEnabled(store.getState())).toBe(false),
       );
@@ -169,23 +169,22 @@ describe('<ExperimentsPage />', () => {
 
       await userEvent.click(reviewSwitch());
 
-      expect(openDialog).toHaveBeenCalledTimes(1);
+      expect(await question()).toBeVisible();
     });
 
     it('changes nothing when another tab takes the protocol while the question is open', async () => {
       const store = storeWithDetails();
-      const { promise: answer, resolve: answerWith } =
-        Promise.withResolvers<boolean>();
-      openDialog.mockReturnValue(answer);
       renderPage(store);
 
       await userEvent.click(reviewSwitch());
-      expect(openDialog).toHaveBeenCalledTimes(1);
-      store.dispatch(setProtocolLockState('open-elsewhere'));
-      answerWith(true);
-      // The switch is disabled once the page has caught up with the answer.
-      await waitFor(() => expect(reviewSwitch()).toBeDisabled());
-      await answer;
+      await question();
+      act(() => {
+        store.dispatch(setProtocolLockState('open-elsewhere'));
+      });
+      await answer('Turn off and remove details');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
 
       expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
       expect(getProtocolReviewStudyContext(store.getState())).toEqual(
@@ -194,13 +193,15 @@ describe('<ExperimentsPage />', () => {
     });
 
     it('changes nothing when the researcher cancels', async () => {
-      openDialog.mockResolvedValue(false);
       const store = storeWithDetails();
       renderPage(store);
 
       await userEvent.click(reviewSwitch());
 
-      expect(openDialog).toHaveBeenCalledTimes(1);
+      await answer('Cancel');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
       expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
       expect(getProtocolReviewStudyContext(store.getState())).toEqual(
         studyContext,
@@ -220,7 +221,7 @@ describe('<ExperimentsPage />', () => {
 
     await userEvent.click(reviewSwitch());
 
-    expect(openDialog).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(getIsProtocolReviewEnabled(store.getState())).toBe(false);
   });
 
