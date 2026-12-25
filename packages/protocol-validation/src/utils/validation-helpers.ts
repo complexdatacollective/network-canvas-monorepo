@@ -61,20 +61,6 @@ export const variableExists = (
   return variableName in variables;
 };
 
-/**
- * Check if a variable has a specific type
- */
-export const variableHasType = (
-  codebook: Codebook,
-  subject: ResolvedSubject,
-  variableName: string,
-  expectedType: string,
-): boolean => {
-  const variables = getVariablesForSubject(codebook, subject);
-  const variable = variables[variableName];
-  return variable?.type === expectedType;
-};
-
 const findDuplicate = (
   values: string[],
   keyOf: (value: string) => string,
@@ -137,32 +123,4 @@ export const getVariableNames = (
 ): string[] => {
   if (!variables) return [];
   return Object.values(variables).map((v) => v.name);
-};
-
-/**
- * Create validation error message with context
- */
-export const createValidationMessage = (
-  baseMessage: string,
-  context?: { subject?: ResolvedSubject; variable?: string; entity?: string },
-) => {
-  let message = baseMessage;
-
-  if (context?.subject) {
-    if (context.subject.entity === 'ego') {
-      message += ' (ego entity)';
-    } else {
-      message += ` (${context.subject.entity}[${context.subject.type}])`;
-    }
-  }
-
-  if (context?.variable) {
-    message += ` - attribute: "${context.variable}"`;
-  }
-
-  if (context?.entity) {
-    message += ` - entity: "${context.entity}"`;
-  }
-
-  return message;
 };

@@ -3,14 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { createBaseProtocol } from '../test-utils.ts';
 import {
-  createValidationMessage,
   entityExists,
   findDuplicateName,
   getAllEntityNames,
   getVariableNames,
   getVariablesForSubject,
   variableExists,
-  variableHasType,
 } from '../validation-helpers.ts';
 
 /**
@@ -196,58 +194,6 @@ describe('Validation Helpers', () => {
     });
   });
 
-  describe('variableHasType', () => {
-    it('returns true when variable has expected type', () => {
-      const result = variableHasType(
-        codebook,
-        { entity: 'node', type: 'person' },
-        'name',
-        'text',
-      );
-      expect(result).toBe(true);
-    });
-
-    it('returns false when variable has different type', () => {
-      const result = variableHasType(
-        codebook,
-        { entity: 'node', type: 'person' },
-        'name',
-        'number',
-      );
-      expect(result).toBe(false);
-    });
-
-    it("returns false when variable doesn't exist", () => {
-      const result = variableHasType(
-        codebook,
-        { entity: 'node', type: 'person' },
-        'nonexistent',
-        'text',
-      );
-      expect(result).toBe(false);
-    });
-
-    it('returns true for ordinal edge variable', () => {
-      const result = variableHasType(
-        codebook,
-        { entity: 'edge', type: 'knows' },
-        'closeness',
-        'ordinal',
-      );
-      expect(result).toBe(true);
-    });
-
-    it('returns false for ordinal edge variable checked as number', () => {
-      const result = variableHasType(
-        codebook,
-        { entity: 'edge', type: 'knows' },
-        'closeness',
-        'number',
-      );
-      expect(result).toBe(false);
-    });
-  });
-
   describe('findDuplicateName', () => {
     it('returns null for array with unique names', () => {
       const names = ['name1', 'name2', 'name3'];
@@ -343,59 +289,6 @@ describe('Validation Helpers', () => {
     it('returns empty array for empty variables object', () => {
       const result = getVariableNames({});
       expect(result).toEqual([]);
-    });
-  });
-
-  describe('createValidationMessage', () => {
-    it('returns base message when no context provided', () => {
-      const result = createValidationMessage('Base error message');
-      expect(result).toBe('Base error message');
-    });
-
-    it('appends ego entity context', () => {
-      const result = createValidationMessage('Base error', {
-        subject: { entity: 'ego' },
-      });
-      expect(result).toBe('Base error (ego entity)');
-    });
-
-    it('appends node entity context', () => {
-      const result = createValidationMessage('Base error', {
-        subject: { entity: 'node', type: 'person' },
-      });
-      expect(result).toBe('Base error (node[person])');
-    });
-
-    it('appends edge entity context', () => {
-      const result = createValidationMessage('Base error', {
-        subject: { entity: 'edge', type: 'knows' },
-      });
-      expect(result).toBe('Base error (edge[knows])');
-    });
-
-    it('appends variable context', () => {
-      const result = createValidationMessage('Base error', {
-        variable: 'testVar',
-      });
-      expect(result).toBe('Base error - attribute: "testVar"');
-    });
-
-    it('appends entity context', () => {
-      const result = createValidationMessage('Base error', {
-        entity: 'testEntity',
-      });
-      expect(result).toBe('Base error - entity: "testEntity"');
-    });
-
-    it('combines multiple context elements', () => {
-      const result = createValidationMessage('Base error', {
-        subject: { entity: 'node', type: 'person' },
-        variable: 'testVar',
-        entity: 'testEntity',
-      });
-      expect(result).toBe(
-        'Base error (node[person]) - attribute: "testVar" - entity: "testEntity"',
-      );
     });
   });
 
