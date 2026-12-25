@@ -82,7 +82,6 @@ function Menu({
     choices: environment.choices,
     entities: environment.entities,
     codebook: CODEBOOK,
-    readsDynamicAttributes: true,
   };
   const parameter = FUNCTION_DEFINITIONS[kind].parameters.find(
     (each) => each.key === parameterKey,

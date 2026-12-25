@@ -34,7 +34,8 @@ const asNodeColor = (color: ColorReference): NodeColorSequence =>
 
 /**
  * The entity a rule is about, drawn the way the rest of the builder draws it:
- * a node as a node, an edge as its link glyph, the ego as a word.
+ * a node as a node, an edge as its link glyph, the ego and the interview as
+ * words.
  *
  * Presentational throughout — this is a preview of a rule, not another set of
  * controls inside the row that opens the editor.
@@ -42,12 +43,12 @@ const asNodeColor = (color: ColorReference): NodeColorSequence =>
 function RuleEntity({ entity }: { entity: RuleDescriptionEntity }) {
   // A type's name, which the researcher wrote in the protocol's language, is
   // a value of the sentence: isolated as the sentence's text isolates one, so
-  // it keeps its own direction and the words round it keep theirs. The ego's
-  // word is the interface's own.
+  // it keeps its own direction and the words round it keep theirs. The
+  // words for the ego and the interview are the interface's own.
   const { direction } = useAppIntl();
-  if (entity.kind === 'ego') {
+  if (entity.kind === 'ego' || entity.kind === 'interview') {
     return (
-      <strong data-rule-entity="ego" className="font-bold">
+      <strong data-rule-entity={entity.kind} className="font-bold">
         {entity.label}
       </strong>
     );
@@ -103,6 +104,7 @@ function RuleAttribute({ attribute }: { attribute: RuleDescriptionAttribute }) {
   const pill = {
     name: attribute.label,
     ...(attribute.type === undefined ? {} : { kind: attribute.type }),
+    ...(attribute.dynamic === true && { dynamic: true }),
     missing: attribute.missing,
     size: 'sm',
   } as const;

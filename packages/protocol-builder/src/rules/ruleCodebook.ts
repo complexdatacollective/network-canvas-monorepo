@@ -2,7 +2,10 @@ import { createAppIntl, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
+  type CodebookDynamicAttribute,
   type ColorReference,
+  type DynamicAttributeType,
+  dynamicAttributeReadsEncrypted,
   type LocalizedString,
   DATE_FORMATS_KEYS,
   DATE_RESOLUTION,
@@ -23,6 +26,8 @@ import {
   todayYmd,
 } from '@codaco/shared-consts';
 
+import { codebookOwnerOf, entryOf } from '../codebook/codebookOwners.ts';
+import type { CodebookSubject } from '../protocol-context.ts';
 import {
   canAuthorRuleForType,
   isFilterOperator,
@@ -45,13 +50,43 @@ import {
  * What a rule targets. `rule.type` holds one of these; the entity TYPE a
  * node/edge rule is pointed at lives in `rule.options.type`.
  */
-export type RuleTargetType = 'node' | 'edge' | 'ego';
+export type RuleTargetType = 'node' | 'edge' | 'ego' | 'interview';
 
 /** The two targets that name a codebook entity type. */
 export type RuleEntityTarget = 'node' | 'edge';
 
 export const isRuleTargetType = (value: unknown): value is RuleTargetType =>
-  value === 'node' || value === 'edge' || value === 'ego';
+  value === 'node' ||
+  value === 'edge' ||
+  value === 'ego' ||
+  value === 'interview';
+
+/** A dynamic attribute, as a rule reads it (`ruleVariables`). */
+type DynamicRuleVariable = Readonly<
+  {
+    name: string;
+    dynamic: true;
+    /** Whether it reads the answer to an encrypted attribute. */
+    encrypted?: boolean;
+  } & (
+    | { type: Exclude<DynamicAttributeType, 'categorical'> }
+    | Pick<
+        Extract<CodebookDynamicAttribute, { type: 'categorical' }>,
+        'type' | 'options'
+      >
+  )
+>;
+
+/** An attribute or a dynamic attribute that a rule can compare. */
+export type RuleVariable = Readonly<Variable> | DynamicRuleVariable;
+
+/** The attributes of one owner that a rule can name, by id. */
+type RuleVariables = Readonly<Record<string, RuleVariable>>;
+
+export const isDynamicRuleVariable = (
+  variable: RuleVariable | undefined,
+): variable is DynamicRuleVariable =>
+  variable !== undefined && 'dynamic' in variable;
 
 /** One attribute a rule may address. */
 export type RuleVariableOption = Readonly<{
@@ -59,6 +94,8 @@ export type RuleVariableOption = Readonly<{
   label: string;
   /** The variable's type, or `'layout'` for a layout of the codebook. */
   type?: RuleAttributeType;
+  /** Whether it is a dynamic attribute, which is listed apart. */
+  dynamic?: true;
   /**
    * Why a rule cannot be built against this attribute, or absent when it
    * can. The sentence the attribute picker shows for it.
@@ -107,7 +144,7 @@ export type RuleEntityTypeOption = Readonly<{
   loading?: boolean;
 }>;
 
-const EMPTY_VARIABLES: Readonly<Variables> = Object.freeze({});
+const EMPTY_VARIABLES: RuleVariables = Object.freeze({});
 
 /**
  * The formatter used when a caller has none of its own.
@@ -138,25 +175,92 @@ export const codebookLabel = (
 export const DEFAULT_NODE_COLOR: ColorReference = 'node-color-seq-1';
 export const DEFAULT_EDGE_COLOR: ColorReference = 'edge-color-seq-1';
 
+/** A dynamic attribute as a rule reads it: its value, by its type. */
+const asRuleVariable = (
+  codebook: Readonly<Codebook>,
+  owner: CodebookSubject,
+  id: string,
+  definition: CodebookDynamicAttribute,
+): DynamicRuleVariable => {
+  const { name } = definition;
+  const read = {
+    name,
+    dynamic: true,
+    encrypted: dynamicAttributeReadsEncrypted(codebook, {
+      owner,
+      kind: 'dynamicAttribute',
+      id,
+    }),
+  } as const;
+  return definition.type === 'categorical'
+    ? { ...read, type: definition.type, options: definition.options }
+    : { ...read, type: definition.type };
+};
+
+const variablesOf = (
+  codebook: Readonly<Codebook>,
+  owner: CodebookSubject,
+): RuleVariables => {
+  const variables: RuleVariables =
+    owner.entity === 'interview'
+      ? EMPTY_VARIABLES
+      : ((owner.entity === 'ego'
+          ? codebook.ego
+          : entryOf<Readonly<{ variables?: Readonly<Variables> }>>(
+              codebook[owner.entity],
+              owner.type,
+            )
+        )?.variables ?? EMPTY_VARIABLES);
+  const dynamicAttributes = Object.entries(
+    codebookOwnerOf(codebook, owner)?.dynamicAttributes ?? {},
+  );
+  if (dynamicAttributes.length === 0) return variables;
+  return Object.freeze({
+    ...variables,
+    ...Object.fromEntries(
+      dynamicAttributes.map(([id, definition]) => [
+        id,
+        asRuleVariable(codebook, owner, id, definition),
+      ]),
+    ),
+  });
+};
+
+// Whether a dynamic attribute reads an encrypted answer takes a walk of all
+// that it reads, and every row and control of a rule set asks for these.
+const variablesByCodebook = new WeakMap<
+  Readonly<Codebook>,
+  Map<string, RuleVariables>
+>();
+
 /**
- * The variables a rule may address.
+ * The attributes that a rule about `target` can name, by id: the ordinary
+ * attributes of its owner, then the dynamic ones. The interview has only
+ * dynamic attributes. A rule about a node or an edge has none until its type is
+ * chosen, or once that type has been deleted. The Label is not among them.
  *
- * Ego rules read the ego codebook. Alter rules read the variables of the
- * node/edge type they have been pointed at, and so have nothing to offer
- * until one is chosen — or once the type they named has been deleted.
- *
- * Takes the codebook rather than the whole protocol context because the same
- * reads serve the printable-summary helper, which a host calls with a
- * validated protocol's codebook and nothing else.
+ * Every reader of a rule asks here (the sentence, the operators, the control
+ * for the value, what is wrong with a rule), so a dynamic attribute is
+ * compared as an attribute of its type is.
  */
 export const ruleVariables = (
   codebook: Readonly<Codebook>,
   target: RuleTargetType,
   entityTypeId: string | undefined,
-): Readonly<Variables> => {
-  if (target === 'ego') return codebook.ego?.variables ?? EMPTY_VARIABLES;
-  if (entityTypeId === undefined || entityTypeId === '') return EMPTY_VARIABLES;
-  return codebook[target]?.[entityTypeId]?.variables ?? EMPTY_VARIABLES;
+): RuleVariables => {
+  const isEntity = target === 'node' || target === 'edge';
+  if (isEntity && (entityTypeId === undefined || entityTypeId === '')) {
+    return EMPTY_VARIABLES;
+  }
+  const owner: CodebookSubject = isEntity
+    ? { entity: target, type: entityTypeId ?? '' }
+    : { entity: target };
+  const known = variablesByCodebook.get(codebook) ?? new Map();
+  variablesByCodebook.set(codebook, known);
+  const key = `${target}:${isEntity ? entityTypeId : ''}`;
+  const variables = known.get(key) ?? variablesOf(codebook, owner);
+  known.set(key, variables);
+  return variables;
 };
 
 /** Whether the codebook still describes the entity type a rule names. */
@@ -166,6 +270,9 @@ export const ruleEntityTypeExists = (
   entityTypeId: string | undefined,
 ): boolean => {
   if (target === 'ego') return codebook.ego !== undefined;
+  // Every protocol has an interview, whether or not the codebook defines
+  // anything for it.
+  if (target === 'interview') return true;
   if (entityTypeId === undefined || entityTypeId === '') return false;
   return codebook[target]?.[entityTypeId] !== undefined;
 };
@@ -183,7 +290,7 @@ export const ruleEntityTypeExists = (
  * cannot hold one.
  */
 export const ruleVariableOptions = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   intl: IntlShape = englishIntl,
 ): RuleVariableOption[] =>
   Object.entries(variables).flatMap<RuleVariableOption>(
@@ -195,6 +302,7 @@ export const ruleVariableOptions = (
           value: variableId,
           label: codebookLabel(definition.name, variableId),
           type,
+          ...(isDynamicRuleVariable(definition) && { dynamic: true }),
           ...(canAuthorRuleForType(type)
             ? {}
             : {
@@ -289,9 +397,9 @@ export const ruleAttributeType = (
 };
 
 export const ruleVariable = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
-): Readonly<Variable> | undefined =>
+): RuleVariable | undefined =>
   variableId === undefined || variableId === ''
     ? undefined
     : variables[variableId];
@@ -306,7 +414,7 @@ export const ruleVariable = (
  * has lost rather than as the operand problem it is.
  */
 export const ruleVariableType = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
 ): VariableType | undefined => {
   const type: unknown = ruleVariable(variables, variableId)?.type;
@@ -374,14 +482,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** A variable's `parameters`, as a record whatever the codebook holds there. */
 const variableParameters = (
-  variable: Readonly<Variable>,
+  variable: RuleVariable,
 ): Record<string, unknown> | undefined => {
   const parameters: unknown = Reflect.get(variable, 'parameters');
   return isRecord(parameters) ? parameters : undefined;
 };
 
 export const ruleVariableDateParameters = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
 ): RuleDateParameters => {
   const variable = ruleVariable(variables, variableId);
@@ -438,7 +546,7 @@ const isDateFormat = (value: unknown): value is DateFormat =>
   typeof value === 'string' && DATE_FORMAT_NAMES.has(value);
 
 const authoredOptions = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
 ) => {
   const variable = ruleVariable(variables, variableId);
@@ -466,7 +574,7 @@ const authoredOptions = (
  * value.
  */
 export const ruleVariableChoices = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
   labelText: (label: LocalizedString) => string,
 ): RuleChoiceOption[] | undefined =>
@@ -485,7 +593,7 @@ export const ruleVariableChoices = (
  * offered the presence operators, as before an attribute is chosen.
  */
 export const ruleOperatorSubject = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
   {
     allowEncryptedAttributes = false,
@@ -661,7 +769,7 @@ export type OperandOptionProblem =
 /**
  * What a value that cannot be an option is, in words a researcher can read.
  *
- * Named rather than counted: "a true/false value" says which of their rules to
+ * Named rather than counted: "a Boolean value" says which of their rules to
  * look at, where "an invalid value" would send them through all of them.
  */
 const unusableValueMessages = defineMessages({
@@ -679,9 +787,9 @@ const unusableValueMessages = defineMessages({
   },
   boolean: {
     id: 'protocolBuilder.ruleCodebook.unusableValueBoolean',
-    defaultMessage: 'a true/false value',
+    defaultMessage: 'a Boolean value',
     description:
-      'Noun phrase naming what a rule compares an attribute against when a yes/no value is stored where one option was expected. Interpolated into a sentence saying that value cannot be one of the attribute’s authored choices, so it reads as the object of "compares against".',
+      'Noun phrase naming what a rule compares an attribute against when a Boolean value (true or false) is stored where one option was expected. Interpolated into a sentence saying that value cannot be one of the attribute’s authored choices, so it reads as the object of "compares against".',
   },
   object: {
     id: 'protocolBuilder.ruleCodebook.unusableValueObject',
@@ -748,7 +856,7 @@ const isUnenteredOperand = (value: unknown): boolean =>
  * — an unfinished rule is reported as unfinished.
  */
 export const operandOptionProblems = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
   operator: string,
   value: unknown,
@@ -844,7 +952,7 @@ const compareDateStrings = (a: string, b: string): number => {
  * operand that is not there yet, which is an unfinished rule reported as one.
  */
 export const operandDateProblems = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
   operator: string,
   value: unknown,
@@ -944,7 +1052,7 @@ export const assertNoSuchNumberProblem = (problem: never): never => {
  * is reported as one of those.
  */
 export const operandNumberProblems = (
-  variables: Readonly<Variables>,
+  variables: RuleVariables,
   variableId: string | undefined,
   operator: string,
   value: unknown,

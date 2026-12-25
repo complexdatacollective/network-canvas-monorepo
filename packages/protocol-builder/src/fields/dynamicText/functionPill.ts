@@ -852,9 +852,9 @@ const parameterProblemMessages = defineMessages({
   },
   numberRequired: {
     id: 'protocolBuilder.functions.numberRequired',
-    defaultMessage: 'Enter a number or choose an attribute.',
+    defaultMessage: 'Enter a number or choose a value.',
     description:
-      'Shown under a number that a function such as Add, Subtract or Divide calculates with, while it is empty or is not a number yet. The researcher can type a number, or choose an attribute whose answer is a number.',
+      'Shown under a number that a function such as Add, Subtract or Divide calculates with, while it is empty or is not a number yet. The researcher can type a number, or choose a value that is a number: an attribute, a dynamic attribute or another function.',
   },
   numberZero: {
     id: 'protocolBuilder.functions.numberZero',
@@ -864,9 +864,9 @@ const parameterProblemMessages = defineMessages({
   },
   dateRequired: {
     id: 'protocolBuilder.functions.dateRequired',
-    defaultMessage: 'Enter a date or choose an attribute.',
+    defaultMessage: 'Enter a date or choose a value.',
     description:
-      'Shown under the date from which the function Years since counts, while it is empty. The researcher can type a date, or choose an attribute whose answer is a date.',
+      'Shown under the date from which the function Years since counts, while it is empty. The researcher can type a date, or choose a value that is a date: an attribute, a dynamic attribute or another function.',
   },
   dateInvalid: {
     id: 'protocolBuilder.functions.dateInvalid',
@@ -877,9 +877,9 @@ const parameterProblemMessages = defineMessages({
   },
   valueRequired: {
     id: 'protocolBuilder.functions.valueRequired',
-    defaultMessage: 'Choose an attribute.',
+    defaultMessage: 'Choose a value.',
     description:
-      'Shown under the attribute parameter of the functions First letters and Initials while no attribute is chosen.',
+      'Shown under the text parameter of the functions First letters and Initials while no value is chosen. The value can be an attribute, a dynamic attribute or another function.',
   },
   nodeTypeRequired: {
     id: 'protocolBuilder.functions.nodeTypeRequired',
@@ -911,11 +911,11 @@ const PROBLEM_REASONS: Readonly<Record<ParameterProblemCode, string>> = {
   patternInvalid: 'the regular expression is not valid',
   patternTooLong: 'the regular expression is too long',
   countInvalid: 'the number of letters must be a whole number from 1 to 100',
-  numberRequired: 'it needs a number or an attribute',
+  numberRequired: 'it needs a number or a value',
   numberZero: 'a number cannot be divided by 0',
-  dateRequired: 'it needs a date or an attribute',
+  dateRequired: 'it needs a date or a value',
   dateInvalid: 'its date is not a calendar date',
-  valueRequired: 'it needs an attribute',
+  valueRequired: 'it needs a value',
   nodeTypeRequired: 'it needs a node type',
 };
 

@@ -6,30 +6,31 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
+import type { RuleSite } from '@codaco/protocol-validation';
 
 import type { RuleDraft } from '../rules/rule.ts';
 import type { RuleTargetType } from '../rules/ruleCodebook.ts';
-import { useRuleCodebook } from '../rules/ruleCodebookSource.ts';
+import {
+  FunctionRulesProvider,
+  useRuleCodebook,
+} from '../rules/ruleCodebookSource.ts';
 import type { RuleTypeOption } from '../rules/RuleEditorDialog.tsx';
 import RuleList from '../rules/RuleList.tsx';
+import { ownerTargetMessages } from '../rules/ruleMessages.ts';
 import {
   asRuleSetValue,
   joinOptions,
   ruleSetAllowsEncryptedAttributes,
   type RuleSetValue,
-  type RuleSetVariant,
   ruleSetTargets,
 } from '../rules/ruleSet.ts';
+import { useStageFunctionRules } from '../rules/stageFunctionRules.ts';
 
 /**
- * What each target is offered as, in the sentence that says what it matches.
- *
- * Keyed by target and read through the set of targets this variant may hold,
- * so which rules the editor OFFERS and which rules it ACCEPTS are the same
- * list read twice rather than two lists that can disagree — which is how an
- * ego rule came to be unbuildable in a filter and unreported inside one.
+ * What a rule about a node or an edge is offered as, in the sentence that says
+ * what it matches. The rest are in `ownerTargetMessages`.
  */
-const RULE_TYPE_LABELS = defineMessages({
+const entityTargetMessages = defineMessages({
   node: {
     id: 'protocolBuilder.ruleSet.targetNode',
     defaultMessage: 'Node - match a node type or one of its attributes.',
@@ -42,14 +43,17 @@ const RULE_TYPE_LABELS = defineMessages({
     description:
       'Choice offered when a researcher starts a rule: the rule will be about an edge — a relationship between two network members — either that an edge of some type exists at all, or that one of its attributes has a particular value.',
   },
-  ego: {
-    id: 'protocolBuilder.ruleSet.targetEgo',
-    defaultMessage:
-      'Participant - compare one of the participant’s attributes.',
-    description:
-      'Choice offered when a researcher starts a rule: the rule will be about the participant (the person being interviewed) and about one of the attributes recorded for them.',
-  },
-}) satisfies Record<RuleTargetType, MessageDescriptor>;
+}) satisfies Record<'node' | 'edge', MessageDescriptor>;
+
+/**
+ * Keyed by target and read through the targets of this set's site
+ * (`ruleSetTargets`), so what the editor offers and what it accepts are one
+ * list.
+ */
+const RULE_TYPE_LABELS: Readonly<Record<RuleTargetType, MessageDescriptor>> = {
+  ...entityTargetMessages,
+  ...ownerTargetMessages,
+};
 
 const messages = defineMessages({
   joinLabel: {
@@ -83,13 +87,10 @@ export type RuleSetFieldProps = CreateFormFieldProps<
   'div',
   {
     /**
-     * What this set narrows, which is what decides the targets it may offer
-     * and hold: a stage's network filter, a skip-logic query, or one of the
-     * two side-panel sources. See `RULE_SET_TARGETS`, which states what each
-     * of them may be about and why — a stored rule this variant cannot be
-     * about is reported here rather than refused by the schema alone.
+     * Where the rules are, which decides what they can be about (`RULE_SITES`):
+     * both what is offered here and what a stored rule is reported for.
      */
-    variant?: RuleSetVariant;
+    site: RuleSite;
     /**
      * What this rule set's one add control is called.
      *
@@ -132,7 +133,7 @@ function RuleSetControl({
   onChange,
   onBlur,
   onFocus,
-  variant = 'filter',
+  site,
   addRuleLabel,
   disabled = false,
   readOnly = false,
@@ -141,6 +142,7 @@ function RuleSetControl({
   'aria-invalid': ariaInvalid,
 }: RuleSetFieldProps) {
   const codebook = useRuleCodebook();
+  const functionRules = useStageFunctionRules(site);
   const intl = useAppIntl();
 
   // Read once per value: the reader builds a new array of rules each time it
@@ -154,7 +156,7 @@ function RuleSetControl({
   // target this set cannot be about is one the researcher must not be offered
   // AND one a stored rule is reported for, and a set that offered less than it
   // accepted would leave a rule it will not let anyone rebuild.
-  const allowedTargets = ruleSetTargets(variant);
+  const allowedTargets = ruleSetTargets(site);
 
   const ruleTypes = useMemo(
     () =>
@@ -203,18 +205,20 @@ function RuleSetControl({
       aria-invalid={ariaInvalid}
       className="flex min-w-0 flex-col gap-8"
     >
-      <RuleList
-        rules={rules}
-        codebook={codebook}
-        ruleTypes={ruleTypes}
-        allowedTargets={allowedTargets}
-        allowEncryptedAttributes={ruleSetAllowsEncryptedAttributes(variant)}
-        addButtonLabel={addRuleLabel}
-        onChange={updateRules}
-        hasError={ariaInvalid === true}
-        disabled={disabled}
-        readOnly={readOnly}
-      />
+      <FunctionRulesProvider value={functionRules}>
+        <RuleList
+          rules={rules}
+          codebook={codebook}
+          ruleTypes={ruleTypes}
+          allowedTargets={allowedTargets}
+          allowEncryptedAttributes={ruleSetAllowsEncryptedAttributes(site)}
+          addButtonLabel={addRuleLabel}
+          onChange={updateRules}
+          hasError={ariaInvalid === true}
+          disabled={disabled}
+          readOnly={readOnly}
+        />
+      </FunctionRulesProvider>
 
       {rules.length > 1 && (
         <UnconnectedField
@@ -245,36 +249,34 @@ function RuleSetControl({
  * a row assembled by choosing from material that already exists.
  */
 export function FilterRuleSetField({
-  variant = 'filter',
+  site = 'stageFilter',
   ...props
-}: Omit<RuleSetFieldProps, 'variant' | 'addRuleLabel'> &
+}: Omit<RuleSetFieldProps, 'site' | 'addRuleLabel'> &
   Readonly<{
     /**
-     * Which filter this is: a stage's own, or one of the two a side panel can
-     * be. All three are filters — same builder, same add control — and differ
-     * only in what their rules may be about, so they are the same field asked
-     * what it is narrowing rather than three fields.
+     * Which filter this is: a stage's own, a preset's, or one of the two that a
+     * side panel can have. They differ only in what their rules can be about.
      */
-    variant?: Exclude<RuleSetVariant, 'query'>;
+    site?: Exclude<RuleSite, 'skipLogic'>;
   }>) {
   const intl = useAppIntl();
   return (
     <RuleSetControl
       {...props}
-      variant={variant}
+      site={site}
       addRuleLabel={intl.formatMessage(messages.addFilterRule)}
     />
   );
 }
 
 export function QueryRuleSetField(
-  props: Omit<RuleSetFieldProps, 'variant' | 'addRuleLabel'>,
+  props: Omit<RuleSetFieldProps, 'site' | 'addRuleLabel'>,
 ) {
   const intl = useAppIntl();
   return (
     <RuleSetControl
       {...props}
-      variant="query"
+      site="skipLogic"
       addRuleLabel={intl.formatMessage(messages.addSkipLogicRule)}
     />
   );

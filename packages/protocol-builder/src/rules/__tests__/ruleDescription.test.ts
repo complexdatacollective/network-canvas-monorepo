@@ -216,12 +216,12 @@ describe('describeRule', () => {
 
     expect(description.entity).toEqual({
       kind: 'ego',
-      label: 'Participant',
+      label: 'Ego',
       missing: false,
     });
     expect(description.operator.text).toBe('that is exactly equal to');
     expect(description.text).toBe(
-      'Participant has EgoName that is exactly equal to Alex',
+      'Ego has EgoName that is exactly equal to Alex',
     );
   });
 
@@ -297,9 +297,7 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe(
-        'Participant has EgoName that has an answer',
-      );
+      expect(description.text).toBe('Ego has EgoName that has an answer');
     });
 
     it('leaves a legacy operand out of the sentence', () => {
@@ -1003,7 +1001,7 @@ describe('describeRule', () => {
         'unusableOption',
       );
       expect(description.problems.map((problem) => problem.message)).toContain(
-        'This rule compares its attribute against a true/false value, which cannot be one of that attribute’s choices. Edit or delete the rule.',
+        'This rule compares its attribute against a Boolean value, which cannot be one of that attribute’s choices. Edit or delete the rule.',
       );
     });
   });

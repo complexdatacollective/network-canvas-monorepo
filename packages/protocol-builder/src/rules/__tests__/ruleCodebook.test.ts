@@ -835,7 +835,7 @@ describe('an operand that is not the shape an option can have', () => {
   it('reports a boolean left behind by the migration', () => {
     expect(
       asPhrases(operandOptionProblems(variables, MOOD, 'INCLUDES', [true])),
-    ).toEqual([{ kind: 'unusableValue', describedAs: 'a true/false value' }]);
+    ).toEqual([{ kind: 'unusableValue', describedAs: 'a Boolean value' }]);
   });
 
   it('reports a null member rather than skipping it', () => {
@@ -853,7 +853,7 @@ describe('an operand that is not the shape an option can have', () => {
   it('reports a bare value that is not a list at all', () => {
     expect(
       asPhrases(operandOptionProblems(variables, MOOD, 'INCLUDES', true)),
-    ).toEqual([{ kind: 'unusableValue', describedAs: 'a true/false value' }]);
+    ).toEqual([{ kind: 'unusableValue', describedAs: 'a Boolean value' }]);
   });
 
   it('reports every member of a mixed operand, in its own voice', () => {
@@ -867,7 +867,7 @@ describe('an operand that is not the shape an option can have', () => {
         ]),
       ),
     ).toEqual([
-      { kind: 'unusableValue', describedAs: 'a true/false value' },
+      { kind: 'unusableValue', describedAs: 'a Boolean value' },
       { kind: 'unknownOption', value: 'retired' },
       { kind: 'unusableValue', describedAs: 'a list' },
     ]);

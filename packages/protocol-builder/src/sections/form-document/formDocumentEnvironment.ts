@@ -218,7 +218,7 @@ export function useFormStageEnvironment(): FormDocumentStageEnvironment {
 
 /**
  * The entity under which the settings of a field in a form about `subject`
- * list its attributes, as the Insert attribute menu names it (Participant, Node,
+ * list its attributes, as the Insert attribute menu names it (Ego, Node,
  * Edge), with the node type's colour where `codebook` is given.
  */
 const subjectHeading = (

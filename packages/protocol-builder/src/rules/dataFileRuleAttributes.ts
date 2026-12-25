@@ -3,7 +3,13 @@ import type { IntlShape } from '@codaco/app-i18n/messages';
 import type { Codebook } from '@codaco/protocol-validation';
 
 import type { RuleDraft } from './rule.ts';
-import type { RuleTargetType, RuleVariableOption } from './ruleCodebook.ts';
+import {
+  isDynamicRuleVariable,
+  type RuleTargetType,
+  ruleVariable,
+  type RuleVariableOption,
+  ruleVariables,
+} from './ruleCodebook.ts';
 
 const messages = defineMessages({
   attributeNotMapped: {
@@ -19,6 +25,20 @@ const messages = defineMessages({
       'No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.',
     description:
       'Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog.',
+  },
+  dynamicAttribute: {
+    id: 'protocolBuilder.dataFileRules.dynamicAttribute',
+    defaultMessage:
+      'The data file does not contain the values of dynamic attributes, so this panel cannot be filtered by one.',
+    description:
+      'Why a dynamic attribute cannot be chosen for a filter rule of a side panel that lists the people in a data file. A dynamic attribute is a value that is worked out during the interview from other values. Shown in the list of attributes, and under the attribute control when a stored rule names one.',
+  },
+  ruleDynamicAttribute: {
+    id: 'protocolBuilder.dataFileRules.ruleDynamicAttribute',
+    defaultMessage:
+      'This rule compares a dynamic attribute, but the data file does not contain the values of dynamic attributes. Choose another attribute, or delete the rule.',
+    description:
+      'Shown under a filter rule of a side panel that lists the people in a data file, when the rule compares a dynamic attribute. A dynamic attribute is a value that is worked out during the interview from other values, so the rows of a file have none.',
   },
 });
 
@@ -65,15 +85,21 @@ export const withUnmappedAttributesUnavailable = (
   intl: IntlShape,
 ): readonly RuleVariableOption[] => {
   if (rows === undefined) return options;
-  return options.map((option) =>
-    option.unavailableReason === undefined &&
-    isUnmapped(rows, target, entityTypeId, option.value)
+  return options.map((option) => {
+    if (option.unavailableReason !== undefined) return option;
+    if (option.dynamic === true) {
+      return {
+        ...option,
+        unavailableReason: intl.formatMessage(messages.dynamicAttribute),
+      };
+    }
+    return isUnmapped(rows, target, entityTypeId, option.value)
       ? {
           ...option,
           unavailableReason: intl.formatMessage(messages.attributeNotMapped),
         }
-      : option,
-  );
+      : option;
+  });
 };
 
 /**
@@ -91,20 +117,34 @@ export const unmappedRuleProblem = (
   intl: IntlShape,
 ): string | undefined => {
   if (rows === undefined) return undefined;
+  if (rule.type !== 'node') return undefined;
+  if (comparesDynamicAttribute(rule, codebook)) {
+    return intl.formatMessage(messages.ruleDynamicAttribute);
+  }
   const type = rule.options?.type;
   const attribute = rule.options?.attribute;
-  if (typeof attribute !== 'string' || attribute === '') return undefined;
-  const variables =
-    typeof type === 'string' ? codebook.node?.[type]?.variables : undefined;
-  if (variables === undefined || !Object.hasOwn(variables, attribute)) {
+  if (typeof type !== 'string' || typeof attribute !== 'string') {
     return undefined;
   }
-  return isUnmapped(
-    rows,
-    rule.type === 'node' ? 'node' : undefined,
-    typeof type === 'string' ? type : undefined,
-    attribute,
-  )
+  return ruleVariable(ruleVariables(codebook, 'node', type), attribute) !==
+    undefined && isUnmapped(rows, 'node', type, attribute)
     ? intl.formatMessage(messages.ruleAttributeNotMapped)
     : undefined;
+};
+
+/** Whether a rule about a node compares one of its dynamic attributes. */
+export const comparesDynamicAttribute = (
+  rule: RuleDraft,
+  codebook: Readonly<Codebook>,
+): boolean => {
+  const type = rule.options?.type;
+  const attribute = rule.options?.attribute;
+  return (
+    rule.type === 'node' &&
+    typeof type === 'string' &&
+    typeof attribute === 'string' &&
+    isDynamicRuleVariable(
+      ruleVariable(ruleVariables(codebook, 'node', type), attribute),
+    )
+  );
 };

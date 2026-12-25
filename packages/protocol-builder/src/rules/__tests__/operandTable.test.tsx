@@ -183,7 +183,7 @@ function Editor({
         open={open}
         seed={seed}
         ruleTypes={RULE_TYPES}
-        allowedTargets={ruleSetTargets('filter')}
+        allowedTargets={ruleSetTargets('stageFilter')}
         onSave={(rule) => {
           onSave(rule);
           setOpen(false);

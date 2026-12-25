@@ -7,6 +7,7 @@ import type {
   DynamicValueWithholding,
   Functions,
   LocaleTag,
+  RuleSite,
 } from '@codaco/protocol-validation';
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
@@ -111,21 +112,22 @@ export type FunctionParameterSource = Readonly<{
   choices: readonly DynamicValueChoice[];
   entities: readonly EditorEntity[];
   codebook: Readonly<Codebook> | undefined;
-  /**
-   * Whether a parameter may read a dynamic attribute. Not where a rule
-   * compares the function's result.
-   */
-  readsDynamicAttributes: boolean;
 }>;
 
 /**
- * What the rules of a condition need to compare a function's result: the
- * owner's uses of functions, and how to add some (absent where they cannot
- * be written).
+ * What rules need to compare a function's result: the uses of functions of
+ * their owner (a stage, or an entity type of the codebook), and how to add some
+ * (absent where they cannot be written).
  */
 export type FunctionRuleSource = FunctionParameterSource &
   Readonly<{
     functions: Functions;
+    /**
+     * Where the rules are, for the rules of a stage outside its conditions,
+     * which limits what the functions that they compare can read
+     * (`RULE_SITES`). Absent for the rules of a condition.
+     */
+    site?: RuleSite;
     /**
      * Writes `uses` by id: the use that a rule compares, and the uses nested
      * in its parameters, whether new (`createFunctionId`) or the owner's own
@@ -211,7 +213,6 @@ export const parameterSourceOf = ({
   choices,
   entities,
   codebook,
-  readsDynamicAttributes: true,
 });
 
 export const DynamicTextEnvironmentContext =

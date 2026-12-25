@@ -91,7 +91,8 @@ export const formAnswerScopeOf = (
 
 /**
  * An attribute list for a rule of a logic block in a form: the answers on
- * the form first, then the attributes recorded before it. An attribute that
+ * the form first, then the attributes recorded before it, then the dynamic
+ * attributes (`VariablePickerOption.dynamic`). An attribute that
  * only a field inside the block, or in another version of a block that
  * contains it, collects is listed with the form's answers, with the reason
  * that it cannot be chosen. `variableOf` names the attribute
@@ -106,6 +107,7 @@ export const formAnswerGroups = (
 ): VariablePickerGroup[] => {
   const onForm: VariablePickerOption[] = [];
   const earlier: VariablePickerOption[] = [];
+  const dynamic: VariablePickerOption[] = [];
   for (const option of options) {
     const variable = variableOf(option);
     if (scope.outside.has(variable)) {
@@ -122,6 +124,8 @@ export const formAnswerGroups = (
         unavailableReason:
           option.unavailableReason ?? intl.formatMessage(messages.otherVersion),
       });
+    } else if (option.dynamic === true) {
+      dynamic.push(option);
     } else {
       earlier.push(option);
     }
@@ -136,6 +140,11 @@ export const formAnswerGroups = (
       id: 'earlier-answers',
       label: intl.formatMessage(attributeGroupMessages.earlierAnswers),
       options: earlier,
+    },
+    {
+      id: 'dynamic-attributes',
+      label: intl.formatMessage(attributeGroupMessages.dynamic),
+      options: dynamic,
     },
   ].filter((group) => group.options.length > 0);
 };

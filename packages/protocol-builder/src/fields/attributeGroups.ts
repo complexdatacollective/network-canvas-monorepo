@@ -14,7 +14,7 @@ import type { VariablePickerGroup } from './VariablePickerList.tsx';
  * pickers name each group in the same words.
  *
  * A list of the attributes of an entity heads them with the entity
- * (`entityHeading`: Participant, Node, Edge, First node…) and then
+ * (`entityHeading`: Ego, Node, Edge, First node…) and then
  * "Attributes" (`entityGroupMessages`), as the Insert attribute menu does
  * for each entity in context. Rule pickers inside a form put the answers on
  * the form first.
@@ -36,7 +36,7 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown.',
+      'Heading in the lists of what can be inserted into text and of what a rule can compare, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown.',
   },
 });
 
@@ -84,15 +84,15 @@ export const entityGroupMessages = defineMessages({
   },
   ego: {
     id: 'protocolBuilder.entityGroups.participant',
-    defaultMessage: 'Participant',
+    defaultMessage: 'Ego',
     description:
-      'Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the participant (the person being interviewed).',
+      'Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the ego, which is the term of social network analysis for the person being interviewed.',
   },
   attributes: {
     id: 'protocolBuilder.entityGroups.attributes',
     defaultMessage: 'Attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview.',
+      'Heading in the lists of what can be inserted into text and of what a rule can compare, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview.',
   },
   functions: {
     id: 'protocolBuilder.entityGroups.functions',
@@ -134,7 +134,7 @@ export const nodeTypeColor = (
 /**
  * The heading of the entity of `role` in every attribute list that groups by
  * entity (the Insert attribute menu, the settings of a form's field), so that
- * each list names the entity in the same words: Participant, Node, Edge,
+ * each list names the entity in the same words: Ego, Node, Edge,
  * First node… `color` is its node type's colour, drawn beside it.
  */
 export const entityHeading = (

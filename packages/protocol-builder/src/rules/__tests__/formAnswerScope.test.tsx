@@ -80,7 +80,7 @@ const renderRule = (scope: FormAnswerScope | undefined) =>
           open
           seed={RULE}
           ruleTypes={[{ label: 'Node', value: 'node' }]}
-          allowedTargets={ruleSetTargets('filter')}
+          allowedTargets={ruleSetTargets('stageFilter')}
           onSave={() => undefined}
           onCancel={() => undefined}
         />

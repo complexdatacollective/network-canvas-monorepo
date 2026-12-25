@@ -66,9 +66,8 @@ type FunctionRuleFieldProps = CreateFormFieldProps<
  * Chooses the function whose result a rule compares: from the same groups as
  * the Insert attribute menu's, without the values that text shows. The
  * function is then drawn as its pill, with each parameter in a slot inside
- * it, exactly as in the text of an editor (`useFunctionSlots`), except that a
- * rule cannot read Labels or dynamic attributes in them. A new function's
- * first slot takes the keyboard at once.
+ * it, exactly as in the text of an editor (`useFunctionSlots`). A new
+ * function's first slot takes the keyboard at once.
  *
  * The function and its parameters are the field's value
  * (`FunctionRuleValue`), complete or not: `functionParametersValidation`
@@ -90,7 +89,7 @@ export default function FunctionRuleField({
   // The function chosen here, whose first slot takes the keyboard.
   const [justChosen, setJustChosen] = useState<string | undefined>(undefined);
   const { slots, textOf, controlsFor, menuOpen } = useFunctionSlots({
-    source: { ...source, readsDynamicAttributes: false },
+    source,
     stored: source.functions,
     size: 'md',
   });
@@ -170,6 +169,7 @@ export default function FunctionRuleField({
   const groups = entityGroups(intl, source, {
     values: false,
     functions: editable,
+    ...(source.site !== undefined && { site: source.site }),
   });
   return (
     <div

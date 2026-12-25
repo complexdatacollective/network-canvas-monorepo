@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { RuleSite } from '@codaco/protocol-validation';
+
 import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { RuleDraft } from '../rule.ts';
 import {
@@ -16,7 +18,6 @@ import {
   ruleSetProblem,
   ruleSetTargets,
   ruleSetValidationMessage,
-  type RuleSetVariant,
 } from '../ruleSet.ts';
 import { testCodebook } from './fixtures.ts';
 
@@ -37,10 +38,10 @@ const codebook = testCodebook;
  * these are tests about the rules themselves. Which targets a set of the
  * other kind allows has its own tests, and its own problem code.
  */
-const targets = ruleSetTargets('query');
+const targets = ruleSetTargets('skipLogic');
 
 /** A network filter, which the schema does not let hold an ego rule. */
-const filterTargets = ruleSetTargets('filter');
+const filterTargets = ruleSetTargets('stageFilter');
 
 const presenceRule = (id: string) => ({
   id,
@@ -330,11 +331,18 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       },
     },
     // A comparison of a function's result whose parameters were deleted from
-    // the text's owner: read with `NO_FUNCTIONS`, where no function exists.
+    // the text's owner: read with `FILTER_FUNCTIONS`, where no function exists.
     missingFunction: {
       id: 'a',
       type: 'function',
       options: { function: 'deleted', operator: 'EXISTS' },
+    },
+    // Nothing about this rule is wrong either: its function reads nothing of the
+    // node or the edge that a filter keeps or drops.
+    functionNotAllowed: {
+      id: 'a',
+      type: 'function',
+      options: { function: 'notAllowed', operator: 'EXISTS' },
     },
     // Every part the editor asks for is answered; the one part it never asks
     // for, and the protocol schema requires, is not there.
@@ -353,12 +361,14 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
   });
 
 /**
- * The uses of functions that the rules are read with: none, so a function
- * rule compares a function whose parameters were deleted.
+ * The uses of functions that the rules are read with: one that a filter cannot
+ * compare. A rule on any other compares a function whose parameters were
+ * deleted.
  */
-const NO_FUNCTIONS: FunctionRuleReading = {
-  label: () => undefined,
-  resultType: () => undefined,
+const FILTER_FUNCTIONS: FunctionRuleReading = {
+  label: (id) => (id === 'notAllowed' ? 'Number of nodes' : undefined),
+  resultType: (id) => (id === 'notAllowed' ? 'number' : undefined),
+  refusedBy: (id) => (id === 'notAllowed' ? 'entity' : undefined),
 };
 
 /**
@@ -401,7 +411,7 @@ describe('every problem a rule can have', () => {
       codebook,
       targets: filterTargets,
       duplicateIds: duplicateRuleIds(rules),
-      functions: NO_FUNCTIONS,
+      functions: FILTER_FUNCTIONS,
     }).problems.find((candidate) => candidate.code === code);
     // The fixture's own proof: a rule that stopped producing this problem
     // would otherwise pass the two assertions below by having no problem at
@@ -412,7 +422,7 @@ describe('every problem a rule can have', () => {
     // combination it never chose instead of for the rule this is about.
     expect(
       ruleSetIssues({ join: 'AND', rules }, codebook, filterTargets, {
-        functions: NO_FUNCTIONS,
+        functions: FILTER_FUNCTIONS,
       }),
     ).toContainEqual(
       expect.objectContaining({ position: 1, message: problem?.message }),
@@ -423,7 +433,7 @@ describe('every problem a rule can have', () => {
         codebook,
         filterTargets,
         {
-          functions: NO_FUNCTIONS,
+          functions: FILTER_FUNCTIONS,
         },
       ),
     ).toEqual(expect.any(String));
@@ -450,25 +460,21 @@ describe('a rule on an encrypted attribute', () => {
     },
   };
 
-  const readAs = (variant: RuleSetVariant) =>
-    ruleSetIssues(
-      { rules: [encryptedRule] },
-      codebook,
-      ruleSetTargets(variant),
-      {
-        allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(variant),
-      },
-    );
+  const readAs = (site: RuleSite) =>
+    ruleSetIssues({ rules: [encryptedRule] }, codebook, ruleSetTargets(site), {
+      allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(site),
+    });
 
   // A panel over an imported file is no exception: no column of the file can
   // be mapped to an encrypted attribute, so its rows never carry one.
-  it.each<RuleSetVariant>([
-    'query',
-    'filter',
-    'interviewNetworkPanel',
-    'externalDataPanel',
-  ])('is reported in every rule set: %s', (variant) => {
-    expect(readAs(variant)).toEqual([
+  it.each<RuleSite>([
+    'skipLogic',
+    'stageFilter',
+    'presetFilter',
+    'panelNetwork',
+    'panelDataFile',
+  ])('is reported in every rule set: %s', (site) => {
+    expect(readAs(site)).toEqual([
       {
         position: 1,
         summary: 'unusable',
@@ -478,14 +484,15 @@ describe('a rule on an encrypted attribute', () => {
     ]);
   });
 
-  it.each<RuleSetVariant>([
-    'query',
-    'filter',
-    'interviewNetworkPanel',
-    'externalDataPanel',
+  it.each<RuleSite>([
+    'skipLogic',
+    'stageFilter',
+    'presetFilter',
+    'panelNetwork',
+    'panelDataFile',
   ])(
     'is accepted everywhere when it only asks whether it is answered: %s',
-    (variant) => {
+    (site) => {
       expect(
         ruleSetIssues(
           {
@@ -502,9 +509,9 @@ describe('a rule on an encrypted attribute', () => {
             ],
           },
           codebook,
-          ruleSetTargets(variant),
+          ruleSetTargets(site),
           {
-            allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(variant),
+            allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(site),
           },
         ),
       ).toEqual([]);
@@ -534,7 +541,7 @@ describe('ruleSetValidationMessage', () => {
         { rules: [RULE_BY_PROBLEM.missingFunction] },
         codebook,
         targets,
-        { functions: NO_FUNCTIONS },
+        { functions: FILTER_FUNCTIONS },
       ),
     ).toBe(
       'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
@@ -753,7 +760,7 @@ describe('a rule set that reads the rows of a data file', () => {
     options: { type, attribute, operator: 'EXISTS' },
   });
   const dataFileRows = { nodeType: PERSON, attributes: new Set([NOTE]) };
-  const filter = ruleSetTargets('externalDataPanel');
+  const filter = ruleSetTargets('panelDataFile');
 
   it('refuses a rule about an attribute that no column is mapped to', () => {
     const value = {

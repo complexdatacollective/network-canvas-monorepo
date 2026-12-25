@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import type { RuleDraft } from '../rules/rule.ts';
 import { NO_RULES_MESSAGE } from '../rules/ruleSet.ts';
@@ -42,7 +43,7 @@ const SKIP_LOGIC_STAGE = sectionId({
  * refuses nothing.
  */
 function SkipLogicRules() {
-  const validation = useRuleSetValidation(SKIP_LOGIC_RULES, 'query');
+  const validation = useRuleSetValidation(SKIP_LOGIC_RULES, 'skipLogic');
   return (
     <Field<typeof QueryRuleSetField>
       name={SKIP_LOGIC_RULES}
@@ -57,7 +58,7 @@ function SkipLogicRules() {
 
 /** The same builder narrowing a stage, as `NetworkFilterSection` mounts it. */
 function StageFilterRules() {
-  const validation = useRuleSetValidation(FILTER_RULES, 'filter');
+  const validation = useRuleSetValidation(FILTER_RULES, 'stageFilter');
   return (
     <Field<typeof FilterRuleSetField>
       name={FILTER_RULES}
@@ -473,7 +474,7 @@ export const AFilterCannotAskAboutTheEgo: Story = {
     ).toBeInTheDocument();
     await expect(
       within(dialog).queryByRole('radio', {
-        name: 'Participant - compare one of the participant’s attributes.',
+        name: 'Ego - compare one of the attributes of the ego.',
       }),
     ).toBeNull();
   },
@@ -587,5 +588,102 @@ export const WritingARuleOnAnEncryptedAttribute: Story = {
       await canvas.findByRole('button', { name: /^Edit rule:/ }),
     ).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-rule-problem]')).toBeNull();
+  },
+};
+
+const WAVE = testId('dynamic-attribute-wave');
+const NAME_LENGTH = testId('dynamic-attribute-nickname');
+const COUNT = testId('function-number-of-nodes');
+
+/** A dynamic attribute of a person and one of the interview. */
+const definingDynamicAttributes = (host: InMemoryHost) => {
+  const { document } = host.store.read(PERSON_TYPE);
+  host.store.applyAsCollaborator(PERSON_TYPE, {
+    ...document,
+    dynamicAttributes: {
+      [NAME_LENGTH]: {
+        name: 'nickname',
+        type: 'text',
+        value: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: NAME,
+          }),
+        },
+      },
+    },
+  });
+  host.store.applyAsCollaborator(sectionId({ kind: 'codebookInterview' }), {
+    dynamicAttributes: {
+      [WAVE]: { name: 'wave', type: 'number', value: { number: 2 } },
+    },
+  });
+};
+
+/**
+ * Skip logic can also compare a dynamic attribute of a node, an edge, the ego
+ * or the interview, and the result of a function that the stage declares.
+ */
+export const RulesOnDynamicAttributesAndFunctions: Story = {
+  args: {
+    seedEdit: (host) => {
+      definingDynamicAttributes(host);
+      holdingSkipLogic(
+        [
+          {
+            id: testId('rule-nickname'),
+            type: 'node',
+            options: {
+              type: PERSON,
+              attribute: NAME_LENGTH,
+              operator: 'EXACTLY',
+              value: 'Ada',
+            },
+          },
+          {
+            id: testId('rule-wave'),
+            type: 'interview',
+            options: { attribute: WAVE, operator: 'GREATER_THAN', value: 1 },
+          },
+          {
+            id: testId('rule-count'),
+            type: 'function',
+            options: { function: COUNT, operator: 'GREATER_THAN', value: 3 },
+          },
+        ],
+        'AND',
+      )(host);
+      const { document } = host.store.read(SKIP_LOGIC_STAGE);
+      host.store.applyAsCollaborator(SKIP_LOGIC_STAGE, {
+        ...document,
+        functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
+      });
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByRole('button', {
+        name: /^Edit rule: Interview where .*wave.* is greater than 1/,
+      }),
+    ).toBeInTheDocument();
+    await expect(
+      canvasElement.querySelectorAll('[data-rule-problem]'),
+    ).toHaveLength(0);
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Add new skip logic rule' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Construct a Rule',
+    });
+    for (const target of [/^Ego/, /^Interview/, /^Function/]) {
+      await expect(
+        within(dialog).getByRole('radio', { name: target }),
+      ).toBeInTheDocument();
+    }
   },
 };

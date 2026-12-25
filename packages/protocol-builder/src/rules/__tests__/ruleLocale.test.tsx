@@ -152,12 +152,12 @@ describe('a refusal that quotes a noun phrase of its own', () => {
     );
     // Named separately from the whole sentence above: this is the half that
     // was frozen, and asserting it alone says what broke when it regresses.
-    expect(read).not.toContain('a true/false value');
+    expect(read).not.toContain('a Boolean value');
   });
 
   it('reads wholly in English', () => {
     expect(formatMessageError(refusalText(), enIntl)).toBe(
-      'This rule compares against a true/false value, which cannot be one of this attribute’s options. Choose from the options it offers.',
+      'This rule compares against a Boolean value, which cannot be one of this attribute’s options. Choose from the options it offers.',
     );
   });
 });
@@ -211,12 +211,12 @@ describe('a rule being written when the language changes', () => {
     // store loses both, which is the loss a researcher would see.
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - compare one of the participant’s attributes.',
+        name: 'Ego - compare one of the attributes of the ego.',
       }),
     );
     await chooseAttributeById(
       user,
-      await waitFor(() => attributeField('Participant attribute')),
+      await waitFor(() => attributeField('Ego attribute')),
       EGO_NAME,
     );
 

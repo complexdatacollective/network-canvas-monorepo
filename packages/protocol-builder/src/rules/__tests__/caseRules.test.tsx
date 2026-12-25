@@ -8,6 +8,7 @@ import type {
   DynamicValueRole,
   DynamicValueSiteContext,
   Functions,
+  RuleSite,
 } from '@codaco/protocol-validation';
 import {
   defaultNodeLabel,
@@ -34,7 +35,7 @@ import { TextEnvironment } from '../../testing/textEnvironment.tsx';
 import { type ConditionScope, storedCondition } from '../conditionScope.ts';
 import type { RuleDraft } from '../rule.ts';
 import RuleEditorDialog from '../RuleEditorDialog.tsx';
-import { type RuleSetVariant, ruleSetTargets } from '../ruleSet.ts';
+import { ruleSetTargets } from '../ruleSet.ts';
 import { ruleSections, testCodebook } from './fixtures.ts';
 import { RuleEditorHost } from './ruleEditorHost.tsx';
 
@@ -116,7 +117,7 @@ const addEgoNameRule = async (
   );
   await chooseAttributeById(
     user,
-    await waitFor(() => attributeField('Participant attribute')),
+    await waitFor(() => attributeField('Ego attribute')),
     EGO_NAME,
   );
   await user.selectOptions(
@@ -381,7 +382,7 @@ describe('the rules of a logic block', () => {
     );
     await chooseAttributeById(
       user,
-      await waitFor(() => attributeField('Participant attribute')),
+      await waitFor(() => attributeField('Ego attribute')),
       EGO_NAME,
     );
 
@@ -440,19 +441,20 @@ describe('the rules of a logic block', () => {
  * on an attribute too.
  */
 describe('the rules of skip logic and filters', () => {
-  it.each<RuleSetVariant>([
-    'query',
-    'filter',
-    'interviewNetworkPanel',
-    'externalDataPanel',
-  ])('ask whether an attribute has an answer: %s', async (variant) => {
+  it.each<RuleSite>([
+    'skipLogic',
+    'stageFilter',
+    'presetFilter',
+    'panelNetwork',
+    'panelDataFile',
+  ])('ask whether an attribute has an answer: %s', async (site) => {
     render(
       <RuleEditorHost sections={ruleSections()}>
         <RuleEditorDialog
           open
           seed={{ type: 'node', options: { type: PERSON, attribute: NOTE } }}
           ruleTypes={[{ label: 'Node', value: 'node' }]}
-          allowedTargets={ruleSetTargets(variant)}
+          allowedTargets={ruleSetTargets(site)}
           onSave={() => undefined}
           onCancel={() => undefined}
         />
@@ -503,7 +505,6 @@ describe('a rule that compares the result of a function', () => {
       choices: dynamicValueChoices(context),
       entities: entitiesInContext(context),
       codebook: testCodebook,
-      readsDynamicAttributes: false,
       functions,
       add: (uses) => setFunctions((current) => ({ ...current, ...uses })),
     };

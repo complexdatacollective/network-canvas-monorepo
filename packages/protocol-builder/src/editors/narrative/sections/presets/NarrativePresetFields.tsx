@@ -673,7 +673,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
   const edgeChoicesOffered = useEdgeTypeChoices();
   // The same rules a stage's own filter may hold, judged the same way: a
   // preset's filter narrows the nodes and edges it shows.
-  const filterValidation = useRowFilterValidation('filter');
+  const filterValidation = useRowFilterValidation('presetFilter');
   const { hasRules, requestFilterOpenChange } = useRowFilterCapability(
     item[FILTER_FIELD],
     PRESET_FILTER_CLEAR_WORDS,
@@ -794,6 +794,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
         <Field<typeof FilterRuleSetField>
           name={FILTER_FIELD}
           component={FilterRuleSetField}
+          site="presetFilter"
           label={intl.formatMessage(messages.presetFilterRulesLabel)}
           hint={intl.formatMessage(messages.presetFilterRulesHint)}
           initialValue={

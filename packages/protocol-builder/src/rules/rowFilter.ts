@@ -6,6 +6,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import type { RuleSite } from '@codaco/protocol-validation';
 
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
@@ -15,8 +16,8 @@ import {
   ruleSetRules,
   ruleSetTargets,
   ruleSetValidationMessage,
-  type RuleSetVariant,
 } from './ruleSet.ts';
+import { useStageFunctionRuleReading } from './stageFunctionRules.ts';
 
 /** The field a row holds its own filter at: a side panel's, a preset's. */
 const ROW_FILTER_FIELD = 'filter';
@@ -29,7 +30,7 @@ const ROW_FILTER_FIELD = 'filter';
  * Read through a getter rather than closed over, for the reason
  * `useRuleSetValidation` gives: a field's validation is registered once, so a
  * closure would judge every later value against the codebook it was
- * registered with. The variant is read the same way — a rule that is fine
+ * registered with. The site is read the same way — a rule that is fine
  * over the interview's own network is not fine over an imported file — and so
  * is the reader's formatter, so the verdict is stated in the language they
  * are reading now.
@@ -38,44 +39,41 @@ const ROW_FILTER_FIELD = 'filter';
  * stage's form; this one is for a filter inside a row's own dialog form.
  */
 export function useRowFilterValidation(
-  variant: RuleSetVariant,
+  site: RuleSite,
   /**
    * The attributes that the rows of the row's data file carry, for a filter
    * that reads those rows; see `DataFileRowAttributesProvider`. Read like the
-   * variant, because the researcher can change the mapping while the dialog
+   * site, because the researcher can change the mapping while the dialog
    * is open.
    */
   dataFileRows?: DataFileRowAttributes,
 ) {
   const protocolContext = useProtocolContext();
   const intl = useAppIntl();
-  const codebook = useLatest(protocolContext.codebook);
-  const currentVariant = useLatest(variant);
-  const currentIntl = useLatest(intl);
-  const currentRows = useLatest(dataFileRows);
+  const functions = useStageFunctionRuleReading(site);
+  const verdict = (value: unknown): string | undefined =>
+    value === undefined
+      ? undefined
+      : ruleSetValidationMessage(
+          value,
+          protocolContext.codebook,
+          ruleSetTargets(site),
+          {
+            intl,
+            allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(site),
+            ...(functions !== undefined && { functions }),
+            ...(dataFileRows !== undefined && { dataFileRows }),
+          },
+        );
+  const currentVerdict = useLatest(verdict);
 
   return useMemo(
     () => ({
       custom: messageRuleValidation([
-        (value: unknown) =>
-          value === undefined
-            ? undefined
-            : ruleSetValidationMessage(
-                value,
-                codebook(),
-                ruleSetTargets(currentVariant()),
-                {
-                  intl: currentIntl(),
-                  allowEncryptedAttributes:
-                    ruleSetAllowsEncryptedAttributes(currentVariant()),
-                  ...(currentRows() !== undefined && {
-                    dataFileRows: currentRows(),
-                  }),
-                },
-              ),
+        (value: unknown) => currentVerdict()(value),
       ]),
     }),
-    [codebook, currentIntl, currentRows, currentVariant],
+    [currentVerdict],
   );
 }
 

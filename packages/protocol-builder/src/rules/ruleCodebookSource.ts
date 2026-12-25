@@ -6,6 +6,9 @@ import {
   type Codebook,
   dynamicValueNameFor,
   FUNCTION_RESULT_TYPES,
+  functionRolesRead,
+  RULE_SITES,
+  ruleSiteAllowsFunction,
   type Stage,
   type TextReadPlace,
 } from '@codaco/protocol-validation';
@@ -109,9 +112,9 @@ const FunctionRulesContext = createContext<FunctionRuleSource | undefined>(
 
 /**
  * Lets the rule editors beneath build rules that compare the result of a
- * function, with the owner's uses of functions and how to add one. Only a
- * condition holds one: its owner (a stage, or a codebook entity type)
- * declares the functions that its rules compare.
+ * function, with the owner's uses of functions and how to add one: the owner (a
+ * stage, or an owner in the codebook) declares the functions that its rules
+ * compare.
  */
 export const FunctionRulesProvider = FunctionRulesContext.Provider;
 
@@ -125,10 +128,11 @@ export function useFunctionRules(): FunctionRuleSource | undefined {
  * encrypted attribute, directly or through a dynamic attribute
  * (`attributesReadBy`), whose result a rule can only check for an answer. An
  * entity whose type is not known, such as an end of an edge, can be of any
- * type.
+ * type. With the site of the rules, it also knows which uses a rule there
+ * cannot compare.
  */
 export const functionRuleReadingOf = (
-  source: Pick<FunctionRuleSource, 'functions' | 'naming'> &
+  source: Pick<FunctionRuleSource, 'functions' | 'naming' | 'site'> &
     Partial<Pick<FunctionRuleSource, 'codebook' | 'entities'>>,
 ): FunctionRuleReading => {
   const functionUseOf = (id: string) =>
@@ -163,6 +167,15 @@ export const functionRuleReadingOf = (
       return use === undefined
         ? undefined
         : FUNCTION_RESULT_TYPES[use.function];
+    },
+    refusedBy: (id) => {
+      const { site } = source;
+      if (site === undefined) return undefined;
+      const limit = RULE_SITES[site].function;
+      return limit === 'none' ||
+        ruleSiteAllowsFunction(site, functionRolesRead(id, source.functions))
+        ? undefined
+        : limit;
     },
   };
 };

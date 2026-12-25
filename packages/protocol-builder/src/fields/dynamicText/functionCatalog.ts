@@ -256,7 +256,7 @@ const joinPieces = (
 
 /**
  * How the Insert attribute menu lists a function: with the placeholders of
- * its parameters in brackets ("First letters (attribute, how many)"), or
+ * its parameters in brackets ("First letters (text, how many)"), or
  * its name alone where it has none. A parameter that is a list of values is
  * listed as many times as it has to have values ("Add (value, value)").
  */

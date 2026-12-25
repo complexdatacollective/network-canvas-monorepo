@@ -388,11 +388,11 @@ describe('the Attribute menu', () => {
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
     });
-    expect(within(menu).getByText('Participant')).toBeInTheDocument();
+    expect(within(menu).getByText('Ego')).toBeInTheDocument();
     // The participant has no dynamic attributes to offer; the interview has.
     expect(
       within(menu).queryByRole('group', {
-        name: 'Participant, Dynamic attributes',
+        name: 'Ego, Dynamic attributes',
       }),
     ).toBeNull();
     expect(

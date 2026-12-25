@@ -3,6 +3,7 @@ import { z } from 'zod/mini';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CustomFieldValidation } from '@codaco/fresco-ui/form/store/types';
+import type { RuleSite } from '@codaco/protocol-validation';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
@@ -10,10 +11,10 @@ import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 import {
   ruleSetAllowsEncryptedAttributes,
-  type RuleSetVariant,
   ruleSetTargets,
   ruleSetValidationMessage,
 } from './ruleSet.ts';
+import { useStageFunctionRuleReading } from './stageFunctionRules.ts';
 
 /**
  * The rule set's own verdict, expressed as the field's validation.
@@ -36,19 +37,20 @@ import {
 export function useRuleSetValidation(
   name: string,
   /**
-   * Which rule set this is, which decides what its rules may be about. Named
+   * Where the rules are, which decides what they may be about. Named
    * by the section rather than inferred from the field, because the section is
    * what mounts the matching control.
    */
-  variant: RuleSetVariant,
+  site: RuleSite,
 ): CustomFieldValidation {
   const { storeApi } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const intl = useAppIntl();
   const codebook = protocolContext.codebook;
   const value = useStageValue(name);
-  const targets = ruleSetTargets(variant);
-  const allowEncryptedAttributes = ruleSetAllowsEncryptedAttributes(variant);
+  const targets = ruleSetTargets(site);
+  const allowEncryptedAttributes = ruleSetAllowsEncryptedAttributes(site);
+  const functions = useStageFunctionRuleReading(site);
 
   // `useField` memoises its validation function on `JSON.stringify` of the
   // validation props, and a function does not survive that serialisation: a
@@ -64,6 +66,7 @@ export function useRuleSetValidation(
     codebook,
     targets,
     allowEncryptedAttributes,
+    functions,
     intl,
   });
   const validation = useMemo<CustomFieldValidation>(
@@ -82,6 +85,9 @@ export function useRuleSetValidation(
               {
                 intl: current.intl,
                 allowEncryptedAttributes: current.allowEncryptedAttributes,
+                ...(current.functions !== undefined && {
+                  functions: current.functions,
+                }),
               },
             );
             if (message === undefined) return;
@@ -100,6 +106,7 @@ export function useRuleSetValidation(
   const message = ruleSetValidationMessage(value, codebook, targets, {
     intl,
     allowEncryptedAttributes,
+    ...(functions !== undefined && { functions }),
   });
 
   // Field validation runs when the researcher touches a field, and on submit.

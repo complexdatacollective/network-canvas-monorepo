@@ -116,7 +116,7 @@ export default function NetworkFilterSection() {
   const { identity } = useStageEditorForm();
   const filter = useStageValue(FILTER_FIELD);
   const prompts = useStageValue('prompts');
-  const rulesValidation = useRuleSetValidation(FILTER_FIELD, 'filter');
+  const rulesValidation = useRuleSetValidation(FILTER_FIELD, 'stageFilter');
 
   const configuredEdgeTypes = useMemo(
     () => promptEdgeTypes(identity.type, prompts),

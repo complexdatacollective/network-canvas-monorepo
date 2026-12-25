@@ -191,9 +191,15 @@ export function useEditorEnvironment({
   const allowEgoRules =
     site.conditions?.allowEgoRules === true && context.roles.has('ego');
   // An “If” can be written where conditions can be, and where there is
-  // something for its rules to be about.
+  // something for its rules to be about: an entity, a dynamic attribute of the
+  // interview, or the result of a function, which can always be added where the
+  // functions of the owner can be written.
   const writesConditions =
-    setConditions !== undefined && (aboutChoices.length > 0 || allowEgoRules);
+    setConditions !== undefined &&
+    (aboutChoices.length > 0 ||
+      allowEgoRules ||
+      writeDefinitions !== undefined ||
+      Object.keys(codebook?.interview?.dynamicAttributes ?? {}).length > 0);
   const [pendingLogicBlock, setPendingLogicBlock] =
     useState<HTMLElement | null>(null);
   const [casesAtOpening, setCasesAtOpening] = useState<ReadonlySet<string>>(
@@ -224,7 +230,6 @@ export function useEditorEnvironment({
     choices,
     entities,
     codebook,
-    readsDynamicAttributes: false,
     functions: functionsOf(definitions.functions),
     ...(writeDefinitions !== undefined && {
       add: (uses: Functions) => {

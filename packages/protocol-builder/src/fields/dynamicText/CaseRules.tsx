@@ -38,6 +38,7 @@ import {
   RuleCodebookProvider,
 } from '../../rules/ruleCodebookSource.ts';
 import RuleEditorDialog from '../../rules/RuleEditorDialog.tsx';
+import { ownerTargetMessages } from '../../rules/ruleMessages.ts';
 import {
   joinOptions,
   ruleSetAllowsEncryptedAttributes,
@@ -84,12 +85,6 @@ const messages = defineMessages({
     defaultMessage: 'Edge - compare one of the attributes of the edge.',
     description:
       'Choice offered when a researcher starts a rule for a case of text that refers to one edge (a relationship between two network members): the rule compares an attribute of that edge.',
-  },
-  targetEgo: {
-    id: 'protocolBuilder.ruleSet.conditionTargetEgo',
-    defaultMessage: 'Ego - compare one of the attributes of the ego.',
-    description:
-      'Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute recorded for the ego, which is the term of social network analysis for the person being interviewed.',
   },
 });
 
@@ -172,7 +167,8 @@ export function CaseRules({
     const labels = {
       node: messages.targetNode,
       edge: about === 'edge' ? messages.targetEdge : messages.targetEdges,
-      ego: messages.targetEgo,
+      ego: ownerTargetMessages.ego,
+      interview: ownerTargetMessages.interview,
     } as const;
     return targets.map((target) => ({
       value: target,
@@ -357,7 +353,7 @@ export function CaseRules({
                 ruleTypes={ruleTypes}
                 allowedTargets={targets}
                 allowEncryptedAttributes={ruleSetAllowsEncryptedAttributes(
-                  'query',
+                  'skipLogic',
                 )}
                 onSave={(rule) => {
                   writeRules(

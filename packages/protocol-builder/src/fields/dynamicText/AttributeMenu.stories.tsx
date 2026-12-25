@@ -54,7 +54,7 @@ export const FromTheToolbar: Story = {
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
-    await expect(menu.getByText('Participant')).toBeVisible();
+    await expect(menu.getByText('Ego')).toBeVisible();
     await expect(menu.getByText('Interview')).toBeVisible();
     await expect(
       menu.getByRole('option', { name: /Today’s date/ }),
@@ -64,7 +64,7 @@ export const FromTheToolbar: Story = {
     const initials = menu.getByRole('option', { name: /^Initials/ });
     await userEvent.hover(initials);
     await waitFor(() => expect(initials).toHaveAttribute('data-highlighted'));
-    await userEvent.hover(menu.getByText('Participant'));
+    await userEvent.hover(menu.getByText('Ego'));
     await awaitPassiveEffects();
     await expect(initials).toHaveAttribute('data-highlighted');
 
@@ -172,7 +172,7 @@ export const AFunctionWithParameters: Story = {
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
     await userEvent.click(
-      menu.getByRole('option', { name: /^Initials \(attribute\)/ }),
+      menu.getByRole('option', { name: /^Initials \(text\)/ }),
     );
 
     // In the text at once, with the keyboard in its attribute.
@@ -221,7 +221,7 @@ export const AnIncompleteFunctionIsTakenBack: Story = {
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
     await userEvent.click(
-      menu.getByRole('option', { name: /^Initials \(attribute\)/ }),
+      menu.getByRole('option', { name: /^Initials \(text\)/ }),
     );
     await body.findByRole('listbox', { name: 'Choose a value' });
     // The menu is drawn before it takes the keyboard: an Escape sent sooner
@@ -247,7 +247,7 @@ export const AnIncompleteFunctionIsTakenBack: Story = {
     );
     await expect(
       await canvas.findByText(
-        'Initials was removed, because it needs an attribute.',
+        'Initials was removed, because it needs a value.',
       ),
     ).toBeInTheDocument();
   },
@@ -301,7 +301,7 @@ export const CreateADynamicAttribute: Story = {
       throw new Error('A row that creates a dynamic attribute is missing.');
     }
     await expect(forParticipant).toHaveAccessibleDescription(
-      'The new dynamic attribute is added to the participant.',
+      'The new dynamic attribute is added to the ego.',
     );
     await expect(forInterview).toHaveAccessibleDescription(
       'The new dynamic attribute is added to the interview.',

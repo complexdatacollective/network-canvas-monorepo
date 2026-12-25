@@ -76,7 +76,6 @@ function Parameters({ kind }: Readonly<{ kind: FunctionKind }>) {
     choices: environment.choices,
     entities: environment.entities,
     codebook: CODEBOOK,
-    readsDynamicAttributes: true,
   };
   const [pill] = useState(() => newPill(kind, 'node', [PERSON]));
   const [data, setData] = useState(pill.data);
@@ -153,7 +152,7 @@ export const ChooseAnAttribute: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    await expect(await canvas.findByText('Choose an attribute.')).toBeVisible();
+    await expect(await canvas.findByText('Choose a value.')).toBeVisible();
     await userEvent.click(
       canvas.getByRole('button', { name: 'Choose a value' }),
     );
@@ -170,7 +169,7 @@ export const ChooseAnAttribute: Story = {
     );
 
     await userEvent.click(canvas.getByRole('button', { name: 'Remove' }));
-    await expect(await canvas.findByText('Choose an attribute.')).toBeVisible();
+    await expect(await canvas.findByText('Choose a value.')).toBeVisible();
     await expect(canvas.getByTestId('parameters')).not.toHaveTextContent(
       '"from"',
     );
@@ -229,7 +228,7 @@ export const ADate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByText('Enter a date or choose an attribute.'),
+      await canvas.findByText('Enter a date or choose a value.'),
     ).toBeVisible();
     await userEvent.type(canvas.getByLabelText(/^Date/), '1990-12-31');
     await waitFor(() =>

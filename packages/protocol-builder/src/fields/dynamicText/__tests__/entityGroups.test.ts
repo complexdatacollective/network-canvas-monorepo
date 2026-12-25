@@ -76,7 +76,6 @@ const sourceAt = (
     choices: dynamicValueChoices(context),
     entities: entitiesInContext(context),
     codebook: CODEBOOK,
-    readsDynamicAttributes: true,
   };
 };
 
@@ -124,26 +123,23 @@ describe('the groups of the Insert attribute menu', () => {
         options: [
           'Node number',
           'Find attribute (text to look for)',
-          'First letters (attribute, how many)',
-          'Initials (attribute)',
+          'First letters (text, how many)',
+          'Initials (text)',
         ],
         action: undefined,
       },
       {
         id: 'ego-attributes',
-        entity: 'Participant',
+        entity: 'Ego',
         label: 'Attributes',
         options: ['Name'],
         action: undefined,
       },
       {
         id: 'ego-functions',
-        entity: 'Participant',
+        entity: 'Ego',
         label: 'Functions',
-        options: [
-          'First letters (attribute, how many)',
-          'Initials (attribute)',
-        ],
+        options: ['First letters (text, how many)', 'Initials (text)'],
         action: undefined,
       },
       {
@@ -306,7 +302,7 @@ describe('the groups of the Insert attribute menu', () => {
     expect(ego).toMatchObject({
       options: [],
       action: {
-        description: 'The new dynamic attribute is added to the participant.',
+        description: 'The new dynamic attribute is added to the ego.',
       },
     });
   });
@@ -379,7 +375,6 @@ const wordingSource = (
   choices: dynamicValueChoices(context),
   entities: entitiesInContext(context),
   codebook: CODEBOOK,
-  readsDynamicAttributes: true,
 });
 
 describe('the groups of the Insert attribute menu in built-in wording', () => {
@@ -502,9 +497,7 @@ describe('the values that a parameter of a function can read', () => {
       functions: true,
       accepts: { type: 'text', role: 'ego', refusesEncrypted: false },
     });
-    expect(groups.every((group) => group.entity?.label === 'Participant')).toBe(
-      true,
-    );
+    expect(groups.every((group) => group.entity?.label === 'Ego')).toBe(true);
     expect(listed(groups)).toContain('Name');
   });
 
@@ -533,19 +526,6 @@ describe('the values that a parameter of a function can read', () => {
     expect(of('text')).toContain('Nickname');
     expect(of('text')).not.toContain('Adult');
     expect(of('datetime')).toEqual(['Interview date']);
-  });
-
-  it('leave out dynamic attributes where they cannot be read, as in a rule', () => {
-    const groups = entityGroups(
-      enIntl,
-      { ...sourceAt(), readsDynamicAttributes: false },
-      {
-        values: true,
-        functions: false,
-        accepts: { type: 'text', refusesEncrypted: false },
-      },
-    );
-    expect(listed(groups)).not.toContain('Nickname');
   });
 });
 

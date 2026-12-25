@@ -71,7 +71,8 @@ export const conditionAboutChoices = (
 /**
  * What a condition's rules may be about, given what it is asked of. A
  * function rule is about whatever its function is read on, and is offered
- * apart from these (`FunctionRulesProvider`).
+ * apart from these (`FunctionRulesProvider`). The rule editor offers the
+ * interview only where it has a dynamic attribute to compare.
  */
 export const conditionTargets = (
   subject: ConditionSubject,
@@ -85,12 +86,14 @@ export const conditionTargets = (
     : ['node' as const]),
   ...(about === undefined ? [] : ['edge' as const]),
   ...(allowEgoRules ? ['ego' as const] : []),
+  // The interview is the same wherever the text is shown.
+  'interview',
 ];
 
 /**
  * The codebook a condition's rule editor builds against: the one type its
  * node rules (or, asked of an edge, its edge rules) can name, every edge
- * type for the edges that join a node to others, and the participant.
+ * type for the edges that join a node to others, the ego and the interview.
  */
 export const conditionCodebook = (
   codebook: Readonly<Codebook> | undefined,
@@ -98,27 +101,30 @@ export const conditionCodebook = (
   about: ConditionRole | undefined,
   allowEgoRules: boolean,
 ): Readonly<Codebook> => {
-  const ego = allowEgoRules ? codebook?.ego : undefined;
+  const everywhere = {
+    ...(allowEgoRules && codebook?.ego !== undefined && { ego: codebook.ego }),
+    ...(codebook?.interview !== undefined && { interview: codebook.interview }),
+  };
   if (subject === undefined || about === undefined) {
-    return { ...(ego !== undefined && { ego }) };
+    return everywhere;
   }
   if (!hasOneType(subject)) {
     return {
       ...(codebook?.edge !== undefined && { edge: codebook.edge }),
-      ...(ego !== undefined && { ego }),
+      ...everywhere,
     };
   }
   if (subject.entity === 'edge') {
     const definition = codebook?.edge?.[subject.type];
     return {
       ...(definition !== undefined && { edge: { [subject.type]: definition } }),
-      ...(ego !== undefined && { ego }),
+      ...everywhere,
     };
   }
   const definition = codebook?.node?.[subject.type];
   return {
     ...(definition !== undefined && { node: { [subject.type]: definition } }),
     ...(codebook?.edge !== undefined && { edge: codebook.edge }),
-    ...(ego !== undefined && { ego }),
+    ...everywhere,
   };
 };

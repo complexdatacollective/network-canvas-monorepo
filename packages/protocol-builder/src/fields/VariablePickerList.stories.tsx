@@ -112,9 +112,10 @@ export const UnavailableAttributes: Story = {
     const row = await canvas.findByRole('option', { name: /^first_name/ });
     await expect(row).toHaveAttribute('aria-disabled', 'true');
     await expect(
-      within(
-        canvas.getByRole('group', { name: 'Participant, Attributes' }),
-      ).getByRole('option', { name: /^first_name/ }),
+      within(canvas.getByRole('group', { name: 'Ego, Attributes' })).getByRole(
+        'option',
+        { name: /^first_name/ },
+      ),
     ).toBe(row);
     await expect(row).not.toHaveTextContent(ANOTHER_FIELD);
     row.scrollIntoView({ block: 'nearest' });

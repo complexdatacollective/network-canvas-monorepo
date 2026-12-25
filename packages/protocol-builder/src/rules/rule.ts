@@ -70,7 +70,7 @@ const isAnswered = (value: unknown): boolean => {
  * One part of a rule. The editor asks for each of these with a control of its
  * own.
  *
- * `target` is what the rule is about at all — an entity class, or the ego;
+ * `target` is what the rule is about at all — an entity class, the ego, the interview or a function;
  * `entityType` is the node or edge type an alter rule is pointed at.
  */
 export type RulePart =
@@ -119,7 +119,8 @@ export const incompleteRulePart = (
       if (!isAnswered(options.attribute)) return 'attribute';
       return missingOperatorOrOperand(options);
     }
-    case 'ego': {
+    case 'ego':
+    case 'interview': {
       if (!isAnswered(options.attribute)) return 'attribute';
       return missingOperatorOrOperand(options);
     }

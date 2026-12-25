@@ -120,7 +120,6 @@ const source: FunctionParameterSource = (() => {
     choices: dynamicValueChoices(context),
     entities: entitiesInContext(context),
     codebook: CODEBOOK,
-    readsDynamicAttributes: true,
   };
 })();
 
@@ -285,7 +284,7 @@ describe('the parameters of a function', () => {
         onFieldBlur={onFieldBlur}
       />,
     );
-    expect(screen.getByText('Choose an attribute.')).toBeVisible();
+    expect(screen.getByText('Choose a value.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Choose a value' }));
     const menu = await screen.findByRole('listbox', { name: 'Choose a value' });
     await user.click(within(menu).getByRole('option', { name: /Name/ }));
@@ -295,7 +294,7 @@ describe('the parameters of a function', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(lastUse(onChange)?.parameters.from).toBeUndefined();
-    expect(screen.getByText('Choose an attribute.')).toBeVisible();
+    expect(screen.getByText('Choose a value.')).toBeVisible();
   });
 
   it('have a field for each value of a list, one more with each “Add a value”, and never fewer than the function needs', async () => {
@@ -345,26 +344,20 @@ describe('the parameters of a function', () => {
       expect.anything(),
       { value: fn(nested![0]) },
     ]);
-    expect(
-      screen.getByText('Enter a date or choose an attribute.'),
-    ).toBeVisible();
+    expect(screen.getByText('Enter a date or choose a value.')).toBeVisible();
   });
 
   it('take a date', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     render(<Parameters kind="yearsSince" onChange={onChange} />);
-    expect(
-      screen.getByText('Enter a date or choose an attribute.'),
-    ).toBeVisible();
+    expect(screen.getByText('Enter a date or choose a value.')).toBeVisible();
     fireEvent.change(screen.getByLabelText(/^Date/), {
       target: { value: '1990-12-31' },
     });
     expect(lastUse(onChange)?.parameters.date).toEqual({ date: '1990-12-31' });
     await waitFor(() =>
-      expect(
-        screen.queryByText('Enter a date or choose an attribute.'),
-      ).toBeNull(),
+      expect(screen.queryByText('Enter a date or choose a value.')).toBeNull(),
     );
 
     await user.click(screen.getByRole('button', { name: 'Use a value' }));

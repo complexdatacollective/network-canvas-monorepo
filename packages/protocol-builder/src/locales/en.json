@@ -156,7 +156,7 @@
     "description": "Warning heading shown when the stage asks several questions, because the cap is counted across all of them rather than per question. A stage is one step of an interview."
   },
   "protocolBuilder.anonymisation.attributeDecidesOwnerFunction": {
-    "defaultMessage": "{entity, select, node {\"{attributeName}\" cannot be encrypted while a function in the label or dynamic attributes of the \"{typeName}\" node type uses its answers to decide which attribute to read.} edge {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the \"{typeName}\" edge type uses its answers to decide which attribute to read.} ego {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the participant uses its answers to decide which attribute to read.} other {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the interview uses its answers to decide which attribute to read.}} An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.",
+    "defaultMessage": "{entity, select, node {\"{attributeName}\" cannot be encrypted while a function in the label or dynamic attributes of the \"{typeName}\" node type uses its answers to decide which attribute to read.} edge {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the \"{typeName}\" edge type uses its answers to decide which attribute to read.} ego {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the ego uses its answers to decide which attribute to read.} other {\"{attributeName}\" cannot be encrypted while a function in the dynamic attributes of the interview uses its answers to decide which attribute to read.}} An encrypted answer cannot be read without the participant’s passphrase, so the result of the function would not be known. Choose another value for the function first.",
     "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a function in the codebook uses to decide what it reads, and the tick is refused. A function is a calculation that Network Canvas provides, such as Find attribute. entity is node, edge, ego (the participant) or interview; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node or edge type."
   },
   "protocolBuilder.anonymisation.attributeDecidesStageFunction": {
@@ -172,7 +172,7 @@
     "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers are used by a dynamic attribute of another type than Text, and the tick is refused. A dynamic attribute is an attribute whose value is calculated from other values. count is how many such dynamic attributes there are; attributeName is the researcher’s own name for the attribute; dynamicAttributeNames is the names of the dynamic attributes, each in quotation marks, already joined into one phrase in the reader’s language. “Text” is the name of a type of attribute."
   },
   "protocolBuilder.anonymisation.attributeUsedByOwnerRule": {
-    "defaultMessage": "{entity, select, edge {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the \"{typeName}\" edge type compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the \"{typeName}\" edge type compare its answers.}}} ego {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the participant compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the participant compare its answers.}}} other {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the interview compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the interview compare its answers.}}}} Rules are checked without the participant’s passphrase, so they cannot read encrypted answers. {ruleCount, plural, one {Remove the rule, or change it to check only whether the attribute is answered.} other {Remove those rules, or change them to check only whether the attribute is answered.}}",
+    "defaultMessage": "{entity, select, edge {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the \"{typeName}\" edge type compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the \"{typeName}\" edge type compare its answers.}}} ego {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the ego compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the ego compare its answers.}}} other {{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the dynamic attributes of the interview compares its answers.} other {\"{attributeName}\" cannot be encrypted while # rules in the dynamic attributes of the interview compare its answers.}}}} Rules are checked without the participant’s passphrase, so they cannot read encrypted answers. {ruleCount, plural, one {Remove the rule, or change it to check only whether the attribute is answered.} other {Remove those rules, or change them to check only whether the attribute is answered.}}",
     "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares in a dynamic attribute of an edge type, of the participant or of the interview, and the tick is refused. A dynamic attribute is an attribute whose value is calculated from other values. entity is edge, ego (the participant) or interview; ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the edge type."
   },
   "protocolBuilder.anonymisation.attributeUsedByRule": {
@@ -377,7 +377,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading in the list of what can be inserted into text, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -2243,9 +2243,17 @@
     "defaultMessage": "No column of the data file is mapped to this attribute, so this panel cannot be filtered by it.",
     "description": "Why an attribute cannot be chosen for a filter rule of a side panel that lists the people in a data file. Each column of the file is mapped to an attribute in the same dialog, and the people in the panel have only the attributes that a column is mapped to. Shown in the list of attributes, and under the attribute control when a stored rule names one."
   },
+  "protocolBuilder.dataFileRules.dynamicAttribute": {
+    "defaultMessage": "The data file does not contain the values of dynamic attributes, so this panel cannot be filtered by one.",
+    "description": "Why a dynamic attribute cannot be chosen for a filter rule of a side panel that lists the people in a data file. A dynamic attribute is a value that is worked out during the interview from other values. Shown in the list of attributes, and under the attribute control when a stored rule names one."
+  },
   "protocolBuilder.dataFileRules.ruleAttributeNotMapped": {
     "defaultMessage": "No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.",
     "description": "Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog."
+  },
+  "protocolBuilder.dataFileRules.ruleDynamicAttribute": {
+    "defaultMessage": "This rule compares a dynamic attribute, but the data file does not contain the values of dynamic attributes. Choose another attribute, or delete the rule.",
+    "description": "Shown under a filter rule of a side panel that lists the people in a data file, when the rule compares a dynamic attribute. A dynamic attribute is a value that is worked out during the interview from other values, so the rows of a file have none."
   },
   "protocolBuilder.dialogForm.discardConfirm": {
     "defaultMessage": "Discard changes",
@@ -2360,7 +2368,7 @@
     "description": "Says what is wrong with a Categorical dynamic attribute, after its name: one of the values that it can have is an option that has been deleted."
   },
   "protocolBuilder.dynamicAttributeProblem.ownedProblem": {
-    "defaultMessage": "{entity, select, node {Dynamic attribute “{name}” of {type} nodes: {problem}} edge {Dynamic attribute “{name}” of {type} edges: {problem}} ego {Dynamic attribute “{name}” of the participant: {problem}} other {Dynamic attribute “{name}” of the interview: {problem}}}",
+    "defaultMessage": "{entity, select, node {Dynamic attribute “{name}” of {type} nodes: {problem}} edge {Dynamic attribute “{name}” of {type} edges: {problem}} ego {Dynamic attribute “{name}” of the ego: {problem}} other {Dynamic attribute “{name}” of the interview: {problem}}}",
     "description": "Names a problem with one dynamic attribute, in the list of problems of the codebook editor. entity is node, edge, ego (the participant) or interview. name is the dynamic attribute’s name; type is the name of the node or edge type, such as “Person” or “Friends”. problem is a whole sentence saying what is wrong."
   },
   "protocolBuilder.dynamicAttributeProblem.ruleInvalid": {
@@ -2408,7 +2416,7 @@
     "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to."
   },
   "protocolBuilder.dynamicAttributesSection.inOtherDynamicAttribute": {
-    "defaultMessage": "{entity, select, node {the dynamic attribute “{name}” of the node type “{type}”} edge {the dynamic attribute “{name}” of the edge type “{type}”} ego {the dynamic attribute “{name}” of the participant} other {the dynamic attribute “{name}” of the interview}}",
+    "defaultMessage": "{entity, select, node {the dynamic attribute “{name}” of the node type “{type}”} edge {the dynamic attribute “{name}” of the edge type “{type}”} ego {the dynamic attribute “{name}” of the ego} other {the dynamic attribute “{name}” of the interview}}",
     "description": "One of the places that use a dynamic attribute, in the sentence that says why it cannot be deleted: a dynamic attribute of something else in the codebook. entity is node, edge, ego (the participant) or interview. name is that dynamic attribute’s name; type is the name of the node or edge type."
   },
   "protocolBuilder.dynamicAttributesSection.inOtherLabel": {
@@ -2632,12 +2640,12 @@
     "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the node type, such as “Person”."
   },
   "protocolBuilder.entityGroups.addsToParticipant": {
-    "defaultMessage": "The new dynamic attribute is added to the participant.",
-    "description": "Second line of the row that creates a dynamic attribute, when it is created for the participant (the person being interviewed)."
+    "defaultMessage": "The new dynamic attribute is added to the ego.",
+    "description": "Second line of the row that creates a dynamic attribute, when it is created for the ego (the person being interviewed)."
   },
   "protocolBuilder.entityGroups.attributes": {
     "defaultMessage": "Attributes",
-    "description": "Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
   },
   "protocolBuilder.entityGroups.choosesVersion": {
     "defaultMessage": "Use conditional text to show different words for each case",
@@ -2684,8 +2692,8 @@
     "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the node (the person or thing) that the text refers to."
   },
   "protocolBuilder.entityGroups.participant": {
-    "defaultMessage": "Participant",
-    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the participant (the person being interviewed)."
+    "defaultMessage": "Ego",
+    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the ego, which is the term of social network analysis for the person being interviewed."
   },
   "protocolBuilder.entityGroups.placesByDragging": {
     "defaultMessage": "Available when Placing nodes is set to Tap to place",
@@ -3352,8 +3360,8 @@
     "description": "Shown under the date from which the function Years since counts, when what is typed is not a date of the calendar written with four digits for the year, two for the month and two for the day. Keep the example date as it is."
   },
   "protocolBuilder.functions.dateRequired": {
-    "defaultMessage": "Enter a date or choose an attribute.",
-    "description": "Shown under the date from which the function Years since counts, while it is empty. The researcher can type a date, or choose an attribute whose answer is a date."
+    "defaultMessage": "Enter a date or choose a value.",
+    "description": "Shown under the date from which the function Years since counts, while it is empty. The researcher can type a date, or choose a value that is a date: an attribute, a dynamic attribute or another function."
   },
   "protocolBuilder.functions.deleteValue": {
     "defaultMessage": "Delete value {number}",
@@ -3472,8 +3480,8 @@
     "description": "Explains the function Number of nodes above its parameters, and under its name in lists of attributes and functions."
   },
   "protocolBuilder.functions.numberRequired": {
-    "defaultMessage": "Enter a number or choose an attribute.",
-    "description": "Shown under a number that a function such as Add, Subtract or Divide calculates with, while it is empty or is not a number yet. The researcher can type a number, or choose an attribute whose answer is a number."
+    "defaultMessage": "Enter a number or choose a value.",
+    "description": "Shown under a number that a function such as Add, Subtract or Divide calculates with, while it is empty or is not a number yet. The researcher can type a number, or choose a value that is a number: an attribute, a dynamic attribute or another function."
   },
   "protocolBuilder.functions.numberZero": {
     "defaultMessage": "A number cannot be divided by 0.",
@@ -3528,8 +3536,8 @@
     "description": "Button beside a parameter of a function that the researcher can type, such as the text that Find attribute looks for. It opens a list of values of the right type, such as an attribute that contains text, whose answer is used instead."
   },
   "protocolBuilder.functions.valueRequired": {
-    "defaultMessage": "Choose an attribute.",
-    "description": "Shown under the attribute parameter of the functions First letters and Initials while no attribute is chosen."
+    "defaultMessage": "Choose a value.",
+    "description": "Shown under the text parameter of the functions First letters and Initials while no value is chosen. The value can be an attribute, a dynamic attribute or another function."
   },
   "protocolBuilder.functions.valueSearch": {
     "defaultMessage": "Looks for a Text attribute whose name contains the answer to {value}, among the attributes of {nodeType} nodes. That answer is known only during the interview, so the attributes that the function finds cannot be listed here.",
@@ -6280,12 +6288,12 @@
     "description": "Action that confirms deleting the side panel’s rules an imported file cannot answer, so the panel can list that file instead."
   },
   "protocolBuilder.nodePanels.unanswerableRulesClearDescription": {
-    "defaultMessage": "Rules about connections between people, or about the participant themselves, ask about the interview the participant is doing — and an imported file is no part of it, so they would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.",
+    "defaultMessage": "Rules about edges, the ego, the interview, a dynamic attribute or the result of a function read the interview that the participant is taking. An imported file is not part of the interview, so those rules would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.",
     "description": "Body of the dialog asked when a side panel stops listing the interview’s own network, naming both answers: delete the rules an imported file cannot answer, or cancel and keep reading the interview."
   },
   "protocolBuilder.nodePanels.unanswerableRulesClearTitle": {
     "defaultMessage": "This will delete rules an imported file cannot answer",
-    "description": "Title of the dialog asked when a side panel stops listing the interview’s own network, because rules about connections between people, or about the participant themselves, cannot be answered by an imported file."
+    "description": "Title of the dialog asked when a side panel stops listing the interview’s own network, because rules about edges (connections between people), the ego (the participant), the interview itself, a dynamic attribute or the result of a function cannot be answered by an imported file."
   },
   "protocolBuilder.nodePanels.untitledPanel": {
     "defaultMessage": "Untitled panel",
@@ -8344,8 +8352,8 @@
     "description": "Label for an operator a stored rule already uses which the protocol schema does not allow against this attribute type, usually because a collaborator changed the attribute. Shown but not selectable. operator is the operator phrase, e.g. \"is greater than\"."
   },
   "protocolBuilder.ruleCodebook.unusableValueBoolean": {
-    "defaultMessage": "a true/false value",
-    "description": "Noun phrase naming what a rule compares an attribute against when a yes/no value is stored where one option was expected. Interpolated into a sentence saying that value cannot be one of the attribute’s authored choices, so it reads as the object of \"compares against\"."
+    "defaultMessage": "a Boolean value",
+    "description": "Noun phrase naming what a rule compares an attribute against when a Boolean value (true or false) is stored where one option was expected. Interpolated into a sentence saying that value cannot be one of the attribute’s authored choices, so it reads as the object of \"compares against\"."
   },
   "protocolBuilder.ruleCodebook.unusableValueEmpty": {
     "defaultMessage": "an empty value",
@@ -8509,71 +8517,71 @@
   },
   "protocolBuilder.ruleDescription.egoContains": {
     "defaultMessage": "that contains",
-    "description": "Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoDoesNotContain": {
     "defaultMessage": "that does not contain",
-    "description": "Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoExactly": {
     "defaultMessage": "that is exactly equal to",
-    "description": "Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoExcludes": {
     "defaultMessage": "that excludes",
-    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoExists": {
     "defaultMessage": "that has an answer",
-    "description": "Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: \"Participant has Age that has an answer\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: \"Ego has Age that has an answer\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoGreaterThan": {
     "defaultMessage": "that is greater than",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoGreaterThanOrEqual": {
     "defaultMessage": "that is greater than or equal to",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoIncludes": {
     "defaultMessage": "that includes",
-    "description": "Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoLabel": {
-    "defaultMessage": "Participant",
-    "description": "What a rule about the interview participant themselves (the ego, as opposed to the alters they name) is said to be about. Reads as the subject of the rule sentence: \"Participant has Age\". Matches the name of the participant in the Insert attribute menu."
+    "defaultMessage": "Ego",
+    "description": "What a rule about the interview participant themselves (the ego, as opposed to the alters they name) is said to be about. Reads as the subject of the rule sentence: \"Ego has Age\". Ego is the term of social network analysis for the person being interviewed."
   },
   "protocolBuilder.ruleDescription.egoLessThan": {
     "defaultMessage": "that is less than",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoLessThanOrEqual": {
     "defaultMessage": "that is less than or equal to",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoNot": {
     "defaultMessage": "that is not",
-    "description": "Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoNotExists": {
     "defaultMessage": "that has no answer",
-    "description": "Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: \"Participant has Age that has no answer\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: \"Ego has Age that has no answer\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsEquals": {
     "defaultMessage": "that has selected options equal to",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsGreaterThan": {
     "defaultMessage": "that has selected options greater than",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsLessThan": {
     "defaultMessage": "that has selected options less than",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsNotEquals": {
     "defaultMessage": "that has selected options not equal to",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.encryptedFunction": {
     "defaultMessage": "This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.",
@@ -8591,6 +8599,22 @@
     "defaultMessage": "has no answer",
     "description": "Name of the comparison that a rule makes of a function’s result when it matches only if the function gives no answer, as in “Find attribute (name) has no answer”."
   },
+  "protocolBuilder.ruleDescription.functionReadsNoEntity": {
+    "defaultMessage": "A filter can compare only the result of a function that reads the node or the edge that is filtered, and not both. This rule compares another function. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the list of rules that filter the nodes and edges of a stage. A function is a calculation that Network Canvas provides, such as Number of nodes. The function has to read a value of the node that is filtered or of the edge that is filtered, and not of both, because any other result would be the same for every node and edge or could not be worked out."
+  },
+  "protocolBuilder.ruleDescription.functionReadsOther": {
+    "defaultMessage": "This rule compares the result of a function that reads a value which is not available in this panel. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Node number. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used."
+  },
+  "protocolBuilder.ruleDescription.functionReadsStage": {
+    "defaultMessage": "This rule compares the result of a function that reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Node number. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview."
+  },
+  "protocolBuilder.ruleDescription.interviewLabel": {
+    "defaultMessage": "Interview",
+    "description": "What a rule about the interview itself is said to be about: it compares one of the dynamic attributes that belong to the interview rather than to a node, an edge or the participant. Reads as the subject of the rule sentence: \"Interview where Household size is greater than 3\"."
+  },
   "protocolBuilder.ruleDescription.presenceExists": {
     "defaultMessage": "exists",
     "description": "The whole predicate of a rule that asks only whether any network member of a given type is present in the interview network: \"Person exists\". Follows the type name."
@@ -8607,9 +8631,13 @@
     "defaultMessage": "This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example \"is exactly\" or \"contains\". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all."
   },
+  "protocolBuilder.ruleDescription.problemEncryptedDynamicAttribute": {
+    "defaultMessage": "This rule compares a dynamic attribute that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the dynamic attribute has an answer. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the rule list when the rule compares a dynamic attribute whose value comes from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. A dynamic attribute is a value that is worked out during the interview from other values. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a dynamic attribute are those that check whether it has an answer."
+  },
   "protocolBuilder.ruleDescription.problemFunctionNotOffered": {
     "defaultMessage": "This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one, such as skip logic or a filter."
+    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file."
   },
   "protocolBuilder.ruleDescription.problemIncomplete": {
     "defaultMessage": "This rule is not complete. Edit it to fill in every part, or delete it.",
@@ -8640,7 +8668,7 @@
     "description": "Shown on a rule’s row in the rule list when the edge type the rule names has been deleted. An edge is a relationship between two network members; the codebook is the protocol’s definition of the types and attributes a study records."
   },
   "protocolBuilder.ruleDescription.problemMissingEgo": {
-    "defaultMessage": "This rule refers to the participant, but this protocol no longer defines any participant attributes. Edit or delete the rule.",
+    "defaultMessage": "This rule refers to the ego, but this protocol no longer defines any ego attributes. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more."
   },
   "protocolBuilder.ruleDescription.problemMissingFunction": {
@@ -8660,8 +8688,8 @@
     "description": "Shown on a rule’s row in the rule list when the rule names one of a multiple-choice attribute’s options and that option has since been renamed or deleted."
   },
   "protocolBuilder.ruleDescription.problemUnknownTarget": {
-    "defaultMessage": "This rule does not say whether it is about a node, an edge, or the participant. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule never recorded what it is about. Node and edge are the two kinds of thing in a network; the participant is the person being interviewed (the ego)."
+    "defaultMessage": "This rule does not say what it is about. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the rule list when the rule never recorded what it is about: a node, an edge, the ego (the person being interviewed), the interview, or the result of a function."
   },
   "protocolBuilder.ruleDescription.problemUnusableDateImpossible": {
     "defaultMessage": "This rule compares its attribute against “{value}”, which is not a date on the calendar. Edit or delete the rule.",
@@ -8685,11 +8713,11 @@
   },
   "protocolBuilder.ruleDescription.problemUnusableOption": {
     "defaultMessage": "This rule compares its attribute against {describedAs}, which cannot be one of that attribute’s choices. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the stored comparison value is of no kind an authored option could ever be. describedAs is a noun phrase naming that kind, e.g. \"a true/false value\"."
+    "description": "Shown on a rule’s row in the rule list when the stored comparison value is of no kind an authored option could ever be. describedAs is a noun phrase naming that kind, e.g. \"a Boolean value\"."
   },
   "protocolBuilder.ruleDescription.subjectAlterAttribute": {
     "defaultMessage": "{entity} where {attribute}",
-    "description": "Subject of a sentence reading a rule back to a researcher, for a rule about a network member (an alter) rather than about the interview participant. entity is the codebook name of the node or edge type; attribute is the codebook name of the variable the rule asks about. A comparison follows."
+    "description": "Subject of a sentence reading a rule back to a researcher, for a rule about a node or an edge, or about the interview itself, rather than about the ego (the interview participant). entity is the codebook name of the node or edge type, or the word for the interview, as in “Interview where”; attribute is the codebook name of the variable the rule asks about. A comparison follows."
   },
   "protocolBuilder.ruleDescription.subjectAlterAttributeUnknownEntity": {
     "defaultMessage": "where {attribute}",
@@ -8716,8 +8744,12 @@
     "description": "Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedEgo": {
-    "defaultMessage": "This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.",
+    "defaultMessage": "This rule is about the ego, but the rules in this rule set cannot ask about the ego. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to."
+  },
+  "protocolBuilder.ruleDescription.targetNotOfferedInterview": {
+    "defaultMessage": "This rule is about the interview, but the rules in this rule set cannot ask about the interview. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the rule list when the rule compares a dynamic attribute of the interview and this kind of rule set is not allowed to: a filter of nodes and edges, for which the value would be the same every time."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedNode": {
     "defaultMessage": "This rule is about a node, but the rules in this rule set cannot ask about nodes. Edit or delete the rule.",
@@ -8784,36 +8816,40 @@
     "description": "Label of the control where a researcher chooses which kind of edge — which kind of relationship between network members — a rule is about."
   },
   "protocolBuilder.ruleEditor.egoAttributeEmpty": {
-    "defaultMessage": "This protocol has no participant attributes that a rule can compare.",
+    "defaultMessage": "This protocol has no ego attributes that a rule can compare.",
     "description": "Shown in place of the attribute list when the protocol records nothing about the ego — the interview participant themselves — that a rule could compare."
   },
   "protocolBuilder.ruleEditor.egoAttributeHint": {
-    "defaultMessage": "Select the participant attribute that this rule will be based on.",
+    "defaultMessage": "Select the ego attribute that this rule will be based on.",
     "description": "Guidance under the control where a researcher chooses which attribute of the ego — the interview participant themselves — a rule asks about."
   },
   "protocolBuilder.ruleEditor.egoAttributeLabel": {
-    "defaultMessage": "Participant attribute",
-    "description": "Label of the control where a researcher chooses which attribute of the participant (the person being interviewed, the ego) a rule asks about."
+    "defaultMessage": "Ego attribute",
+    "description": "Label of the control where a researcher chooses which attribute of the ego (the person being interviewed) a rule asks about."
   },
   "protocolBuilder.ruleEditor.egoOperatorHint": {
-    "defaultMessage": "Select the operator that will be used to compare the participant attribute to the value.",
+    "defaultMessage": "Select the operator that will be used to compare the ego attribute to the value.",
     "description": "Guidance under the comparison control, for a rule about the ego — the interview participant themselves."
   },
   "protocolBuilder.ruleEditor.egoRegExpHint": {
     "defaultMessage": "Enter the value to compare against. You can use a regular expression to match multiple values.",
     "description": "Guidance under the value control, for a rule about the ego — the interview participant themselves — whose comparison matches text against a regular expression."
   },
+  "protocolBuilder.ruleEditor.encryptedDynamicOperatorHint": {
+    "defaultMessage": "This dynamic attribute reads an encrypted attribute. Rules are checked without the participant’s passphrase, so a rule can only check whether the dynamic attribute has an answer.",
+    "description": "Guidance under the comparison control, for a rule about a dynamic attribute whose value comes from an encrypted attribute. A dynamic attribute is a value that is worked out during the interview from other values. The answers to an encrypted attribute can be read only with the passphrase that the participant chose, so the control offers only the comparisons that check whether there is an answer."
+  },
   "protocolBuilder.ruleEditor.encryptedOperatorHint": {
     "defaultMessage": "This attribute is encrypted. Rules are checked without the participant’s passphrase, so a rule can only check whether it is answered.",
     "description": "Guidance under the comparison control, for a rule about an encrypted attribute in skip logic or a filter. An encrypted attribute’s answers can only be read with the passphrase the participant chose, so the control only offers \"exists\" (it was answered) and \"does not exist\" (it was not)."
   },
   "protocolBuilder.ruleEditor.entityHint": {
-    "defaultMessage": "Select which network entity your rule should target.",
-    "description": "Guidance under the control where a researcher chooses whether a rule is about a node, an edge, or the ego."
+    "defaultMessage": "Select what your rule is about.",
+    "description": "Guidance under the control where a researcher chooses what a rule is about: a node, an edge, the ego, the interview or the result of a function."
   },
   "protocolBuilder.ruleEditor.entityLabel": {
     "defaultMessage": "Entity",
-    "description": "Label of the control where a researcher chooses whether a rule is about a node, an edge, or the ego. Entity is the general word for a thing in the interview network."
+    "description": "Label of the control where a researcher chooses what a rule is about: a node, an edge, the ego, the interview or the result of a function. Entity is the general word for a thing in the interview network."
   },
   "protocolBuilder.ruleEditor.entityTypeOperatorHint": {
     "defaultMessage": "Select the operator that will be used to compare the entity type to the value.",
@@ -8838,6 +8874,18 @@
   "protocolBuilder.ruleEditor.functionSectionHint": {
     "defaultMessage": "Choose a function and its parameters, then how its result is compared.",
     "description": "Guidance under the heading of the part of the rule editor where a researcher chooses the function whose result the rule compares."
+  },
+  "protocolBuilder.ruleEditor.interviewAttributeEmpty": {
+    "defaultMessage": "The interview has no dynamic attributes that a rule can compare.",
+    "description": "Shown in place of the list of dynamic attributes when the codebook no longer has any for the interview."
+  },
+  "protocolBuilder.ruleEditor.interviewAttributeHint": {
+    "defaultMessage": "Select the dynamic attribute of the interview that this rule will be based on.",
+    "description": "Guidance under the control where a researcher chooses which dynamic attribute of the interview a rule compares."
+  },
+  "protocolBuilder.ruleEditor.interviewAttributeLabel": {
+    "defaultMessage": "Dynamic attribute",
+    "description": "Label of the control where a researcher chooses which dynamic attribute of the interview a rule compares. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values."
   },
   "protocolBuilder.ruleEditor.noFunctions": {
     "defaultMessage": "There is no function whose result a rule can compare here.",
@@ -8875,9 +8923,25 @@
     "defaultMessage": "A rule can only check whether an encrypted attribute is answered. Choose another operator or another attribute.",
     "description": "Refusal shown on the comparison control when the rule compares the answers to an encrypted attribute, in a rule set whose rules are checked without the participant’s passphrase and so cannot read encrypted answers. The operators still allowed are \"exists\" and \"does not exist\"."
   },
+  "protocolBuilder.ruleEditor.refuseEncryptedDynamicAttribute": {
+    "defaultMessage": "This dynamic attribute reads an encrypted attribute, so a rule can only check whether it has an answer. Choose another operator or another attribute.",
+    "description": "Refusal shown on the comparison control when the rule compares a dynamic attribute whose value comes from an encrypted attribute. Rules are checked without the participant’s passphrase and so cannot read encrypted answers."
+  },
   "protocolBuilder.ruleEditor.refuseFunctionNotOffered": {
     "defaultMessage": "The rules in this rule set cannot compare the result of a function. Choose another option under “Entity”, or delete this rule.",
-    "description": "Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one, such as skip logic or a filter."
+    "description": "Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file."
+  },
+  "protocolBuilder.ruleEditor.refuseFunctionReadsNoEntity": {
+    "defaultMessage": "A filter can compare only the result of a function that reads the node or the edge that is filtered, and not both. Choose another function or other parameters.",
+    "description": "Refusal shown on the function control of the rule editor, for a rule that filters the nodes and edges of a stage, when the result of the function would be the same for every node and edge, or could not be worked out."
+  },
+  "protocolBuilder.ruleEditor.refuseFunctionReadsOther": {
+    "defaultMessage": "This function reads a value that is not available in this panel. Choose another function or other parameters.",
+    "description": "Refusal shown on the function control of the rule editor, for a rule that filters a side panel, when the function reads something other than the listed node, the ego (the person being interviewed) or the interview."
+  },
+  "protocolBuilder.ruleEditor.refuseFunctionReadsStage": {
+    "defaultMessage": "This function reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Choose another function or other parameters.",
+    "description": "Refusal shown on the function control of the rule editor, for a rule of skip logic. Skip logic decides whether a stage is shown, before any one node or edge is on screen."
   },
   "protocolBuilder.ruleEditor.refuseIncomplete": {
     "defaultMessage": "This rule cannot be saved until this question is answered.",
@@ -8904,7 +8968,7 @@
     "description": "Refusal shown on the attribute control when the attribute the rule asks about has been deleted and the rule records no identifier to name."
   },
   "protocolBuilder.ruleEditor.refuseMissingEgo": {
-    "defaultMessage": "This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another option under “Entity”.",
+    "defaultMessage": "This protocol no longer defines any ego attributes, so this rule cannot be about the ego. Choose another option under “Entity”.",
     "description": "Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and the protocol records nothing about them any more."
   },
   "protocolBuilder.ruleEditor.refuseMissingEntityType": {
@@ -8932,8 +8996,12 @@
     "description": "Refusal shown on the target control when the rule is about an edge — a relationship between network members — and this kind of rule set is not allowed to ask about one."
   },
   "protocolBuilder.ruleEditor.refuseTargetEgo": {
-    "defaultMessage": "The rules in this rule set cannot ask about the participant. Choose another option under “Entity”.",
+    "defaultMessage": "The rules in this rule set cannot ask about the ego. Choose another option under “Entity”.",
     "description": "Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and this kind of rule set is not allowed to ask about them."
+  },
+  "protocolBuilder.ruleEditor.refuseTargetInterview": {
+    "defaultMessage": "The rules in this rule set cannot ask about the interview. Choose another option under “Entity”.",
+    "description": "Refusal shown on the target control when the rule compares a dynamic attribute of the interview and this kind of rule set is not allowed to: a filter of nodes and edges, for which the value would be the same every time."
   },
   "protocolBuilder.ruleEditor.refuseTargetNode": {
     "defaultMessage": "The rules in this rule set cannot ask about a node. Choose another option under “Entity”.",
@@ -9017,7 +9085,7 @@
   },
   "protocolBuilder.ruleEditor.staleUnusableOptions": {
     "defaultMessage": "This rule compares against {list}, which cannot be one of this attribute’s options. Choose from the options it offers.",
-    "description": "Refusal shown on the value control when the rule holds values of a kind no authored option could ever be. list is the offending values, joined for the reader’s language — each is a noun phrase such as \"a true/false value\"."
+    "description": "Refusal shown on the value control when the rule holds values of a kind no authored option could ever be. list is the offending values, joined for the reader’s language — each is a noun phrase such as \"a Boolean value\"."
   },
   "protocolBuilder.ruleEditor.submit": {
     "defaultMessage": "Finish and Close",
@@ -9025,15 +9093,19 @@
   },
   "protocolBuilder.ruleEditor.targetFunction": {
     "defaultMessage": "Function - compare the result of a function.",
-    "description": "Choice offered when a researcher starts a rule for an “If” in a dynamic attribute, conditional text or a conditional section: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used."
+    "description": "Choice offered when a researcher starts a rule: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedEdgeLabel": {
     "defaultMessage": "Edge (not offered in this rule set)",
     "description": "The choice shown, and disabled, when a stored rule is about an edge — a relationship between two network members — and this rule set does not build edge rules."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedEgoLabel": {
-    "defaultMessage": "Participant (not offered in this rule set)",
-    "description": "The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set cannot contain rules about the participant."
+    "defaultMessage": "Ego (not offered in this rule set)",
+    "description": "The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set cannot contain rules about the ego."
+  },
+  "protocolBuilder.ruleEditor.targetNotOfferedInterviewLabel": {
+    "defaultMessage": "Interview (not offered in this rule set)",
+    "description": "The choice shown, and disabled, when a stored rule compares a dynamic attribute of the interview and this rule set cannot contain rules about the interview."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedNodeLabel": {
     "defaultMessage": "Node (not offered in this rule set)",
@@ -9066,10 +9138,6 @@
   "protocolBuilder.ruleSet.conditionTargetEdge": {
     "defaultMessage": "Edges - whether the node has an edge, how many it has, or an attribute of one.",
     "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes."
-  },
-  "protocolBuilder.ruleSet.conditionTargetEgo": {
-    "defaultMessage": "Ego - compare one of the attributes of the ego.",
-    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute recorded for the ego, which is the term of social network analysis for the person being interviewed."
   },
   "protocolBuilder.ruleSet.conditionTargetNode": {
     "defaultMessage": "Node - compare one of the attributes of the node.",
@@ -9120,8 +9188,12 @@
     "description": "Choice offered when a researcher starts a rule: the rule will be about an edge — a relationship between two network members — either that an edge of some type exists at all, or that one of its attributes has a particular value."
   },
   "protocolBuilder.ruleSet.targetEgo": {
-    "defaultMessage": "Participant - compare one of the participant’s attributes.",
-    "description": "Choice offered when a researcher starts a rule: the rule will be about the participant (the person being interviewed) and about one of the attributes recorded for them."
+    "defaultMessage": "Ego - compare one of the attributes of the ego.",
+    "description": "Choice offered when a researcher starts a rule: the rule compares an attribute recorded for the ego, which is the term of social network analysis for the person being interviewed."
+  },
+  "protocolBuilder.ruleSet.targetInterview": {
+    "defaultMessage": "Interview - compare one of the dynamic attributes of the interview.",
+    "description": "Choice offered when a researcher starts a rule: the rule compares a dynamic attribute of the interview itself, which belongs to no node, edge or participant. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values."
   },
   "protocolBuilder.ruleSet.targetNode": {
     "defaultMessage": "Node - match a node type or one of its attributes.",
@@ -9766,6 +9838,14 @@
   "protocolBuilder.stageEdit.promotionFailed": {
     "defaultMessage": "The files you imported could not be saved with this stage, so nothing was saved and your changes are still here. Try saving again.",
     "description": "Shown above a stage editor’s fields when the host would not take the files imported during this edit, so neither they nor the stage were saved. The researcher’s unsaved work is still on screen. A stage is one step of an interview."
+  },
+  "protocolBuilder.stageFunctionRules.ofEdgeType": {
+    "defaultMessage": "Edge type: {type}",
+    "description": "Shown under an attribute in the list of values that a function in a rule can read, where the rule filters edges of several types: the edge type that the attribute belongs to. type is the name that the researcher gave the edge type."
+  },
+  "protocolBuilder.stageFunctionRules.ofNodeType": {
+    "defaultMessage": "Node type: {type}",
+    "description": "Shown under an attribute in the list of values that a function in a rule can read, where the rule filters nodes of several types: the node type that the attribute belongs to. type is the name that the researcher gave the node type."
   },
   "protocolBuilder.stageName.name": {
     "defaultMessage": "Stage name",

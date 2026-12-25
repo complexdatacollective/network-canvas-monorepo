@@ -1,14 +1,8 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
-import type {
-  Codebook,
-  CodebookDynamicAttribute,
-  CodebookDynamicAttributes,
-  Variable,
-} from '@codaco/protocol-validation';
 
 import { valueNamingMessages } from '../fields/dynamicText/valueNaming.ts';
 import type { ConditionDraft } from '../localization/conditionText.ts';
-import { isRuleDraft, type RuleDraft } from './rule.ts';
+import { isRuleDraft } from './rule.ts';
 import {
   describeRule,
   type DescribeRuleInput,
@@ -76,72 +70,6 @@ const isAboutAnswer = (operator: unknown): operator is keyof typeof answers =>
 const isShort = (operator: unknown): operator is keyof typeof comparisons =>
   typeof operator === 'string' && Object.hasOwn(comparisons, operator);
 
-const asVariable = (attribute: CodebookDynamicAttribute): Variable => {
-  const { name } = attribute;
-  switch (attribute.type) {
-    case 'text':
-      return { name, type: 'text' };
-    case 'number':
-      return { name, type: 'number' };
-    case 'boolean':
-      return { name, type: 'boolean' };
-    case 'datetime':
-      return { name, type: 'datetime' };
-    case 'categorical':
-      return { name, type: 'categorical', options: attribute.options };
-  }
-  return attribute satisfies never;
-};
-
-const withDynamicAttributes = <
-  T extends Readonly<{
-    variables?: Readonly<Record<string, Variable>>;
-    dynamicAttributes?: CodebookDynamicAttributes;
-  }>,
->(
-  owner: T,
-  more: CodebookDynamicAttributes = {},
-): T => ({
-  ...owner,
-  variables: {
-    ...owner.variables,
-    ...Object.fromEntries(
-      Object.entries({ ...owner.dynamicAttributes, ...more }).map(
-        ([id, attribute]) => [id, asVariable(attribute)],
-      ),
-    ),
-  },
-});
-
-const ownersWithDynamicAttributes = <T extends object>(
-  types: Readonly<Record<string, T>> | undefined,
-): Record<string, T> =>
-  Object.fromEntries(
-    Object.entries(types ?? {}).map(([type, owner]) => [
-      type,
-      withDynamicAttributes(owner),
-    ]),
-  );
-
-/**
- * The codebook in which `describeRule`, which reads only ordinary attributes,
- * finds the dynamic attributes too: each among the attributes of its owner,
- * and the interview's among the participant's (`asEgoRule`). An id is unique
- * in the codebook, so neither can be taken for another.
- */
-const describedCodebook = (codebook: Readonly<Codebook>): Codebook => ({
-  ...codebook,
-  node: ownersWithDynamicAttributes(codebook.node),
-  edge: ownersWithDynamicAttributes(codebook.edge),
-  ego: withDynamicAttributes(
-    codebook.ego ?? { variables: {} },
-    codebook.interview?.dynamicAttributes,
-  ),
-});
-
-const asEgoRule = (rule: RuleDraft): RuleDraft =>
-  rule.type === 'interview' ? { ...rule, type: 'ego' } : rule;
-
 /** What a rule is read with, in the whole codebook of the protocol. */
 export type ShortRuleReading = Pick<
   DescribeRuleInput,
@@ -166,13 +94,12 @@ export type ShortRuleReading = Pick<
 export const shortRuleSentence = (
   intl: IntlShape,
   rule: unknown,
-  { codebook, aboutEdge = false, ...reading }: ShortRuleReading,
+  { aboutEdge = false, ...reading }: ShortRuleReading,
 ): string => {
   if (!isRuleDraft(rule)) return '';
   const { target, attribute, operator, operand, text } = describeRule({
     ...reading,
-    rule: asEgoRule(rule),
-    codebook: describedCodebook(codebook),
+    rule,
     intl,
   });
   const functionId = rule.options?.function;

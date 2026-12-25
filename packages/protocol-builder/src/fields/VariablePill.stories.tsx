@@ -204,7 +204,7 @@ export const Descriptions: Story = {
   render: () => (
     <div className="flex w-80 flex-col items-start gap-4 p-4">
       <VariablePill
-        name="Initials (attribute)"
+        name="Initials (text)"
         kind="function"
         size="md"
         description="Shows the first letter of each word of the answer to an attribute. Words are separated by spaces."

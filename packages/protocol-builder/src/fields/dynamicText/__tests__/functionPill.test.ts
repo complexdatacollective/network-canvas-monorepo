@@ -296,7 +296,7 @@ describe('a date in a function’s pill', () => {
   });
 
   it.each([
-    ['', 'Enter a date or choose an attribute.'],
+    ['', 'Enter a date or choose a value.'],
     [
       '1990-02-31',
       'Enter a date that exists, as year-month-day, such as 1990-12-31.',

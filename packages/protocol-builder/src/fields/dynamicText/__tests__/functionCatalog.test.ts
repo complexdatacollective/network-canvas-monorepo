@@ -130,7 +130,7 @@ describe('a use of a function', () => {
 
   it('is listed in the menu with the names of its parameters', () => {
     expect(functionMenuLabel(enIntl, 'firstLetters')).toBe(
-      'First letters (attribute, how many)',
+      'First letters (text, how many)',
     );
     expect(functionMenuLabel(enIntl, 'nodeNumber')).toBe('Node number');
     expect(functionMenuLabel(enIntl, 'today')).toBe('Today’s date');

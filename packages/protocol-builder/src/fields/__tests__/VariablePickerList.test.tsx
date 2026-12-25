@@ -7,7 +7,7 @@ import type { VariablePickerGroup } from '../VariablePickerList.tsx';
 import VariablePickerList from '../VariablePickerList.tsx';
 
 const NODE = { id: 'node', label: 'Node' };
-const PARTICIPANT = { id: 'ego', label: 'Participant' };
+const PARTICIPANT = { id: 'ego', label: 'Ego' };
 
 /** An Insert attribute menu's groups. */
 const GROUPS: readonly VariablePickerGroup[] = [
@@ -99,7 +99,7 @@ describe('the attribute list', () => {
     expect(optionValues()).toEqual(['node_label']);
 
     await user.clear(search);
-    await user.type(search, 'participant name');
+    await user.type(search, 'ego name');
     expect(optionValues()).toEqual(['ego-name']);
 
     // A name alone still finds every option with it.
@@ -201,9 +201,10 @@ describe('the attribute list', () => {
       ).getByRole('option', { name: 'First node: flag' }),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(
-      within(
-        screen.getByRole('group', { name: 'Participant, Attributes' }),
-      ).getByRole('option', { name: 'flag' }),
+      within(screen.getByRole('group', { name: 'Ego, Attributes' })).getByRole(
+        'option',
+        { name: 'flag' },
+      ),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText('It has no labels.')).toBeNull();
   });
