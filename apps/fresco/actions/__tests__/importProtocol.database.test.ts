@@ -348,13 +348,38 @@ describe('importing a separate protocol', () => {
       include: { assets: true },
     });
     expect(assets).toMatchObject([
-      { key: 'token', assetId: 'token', value: 'secret', url: '', size: 0 },
+      {
+        key: 'apikey:token',
+        assetId: 'token',
+        value: 'secret',
+        url: '',
+        size: 0,
+      },
     ]);
     expect(row.assetManifest).toEqual({ token: TOKEN });
     expect(JSON.stringify(row)).not.toContain('secret');
     expect(JSON.stringify(vi.mocked(addEvent).mock.calls)).not.toContain(
       'secret',
     );
+  });
+
+  it('stores an API key whose id is the name of a stored file', async () => {
+    await separate(withPhoto, [await uploadPhoto('smile')]);
+    const [file] = await prisma.asset.findMany();
+    if (!file) throw new Error('Nothing is stored');
+
+    expect(
+      await separate(
+        protocolWith({
+          assetManifest: {
+            [file.key]: { ...TOKEN, id: file.key, value: 'secret' },
+          },
+        }),
+      ),
+    ).toMatchObject({ status: 'imported' });
+    expect(
+      await prisma.asset.findUnique({ where: { assetId: file.key } }),
+    ).toMatchObject({ type: 'apikey', value: 'secret' });
   });
 
   it('stores a schema 8 protocol as it is', async () => {
@@ -657,7 +682,7 @@ describe('a file that is not the sender’s to use', () => {
     );
     readKeys.mockClear();
     const planted = await prisma.asset.findMany();
-    expect(planted).toMatchObject([{ key: 'private', type: 'apikey' }]);
+    expect(planted).toMatchObject([{ assetId: 'private', type: 'apikey' }]);
 
     expect(
       await separate(withPhoto, [
