@@ -13,14 +13,21 @@ import { S3AssetStorage } from '~/lib/storage/layers/S3AssetStorage';
 import { UploadThingAssetStorage } from '~/lib/storage/layers/UploadThingAssetStorage';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
-const { send, findAsset, findVersion, generateSignedURL, uploadFiles } =
-  vi.hoisted(() => ({
-    send: vi.fn(),
-    findAsset: vi.fn(),
-    findVersion: vi.fn(),
-    generateSignedURL: vi.fn(),
-    uploadFiles: vi.fn(),
-  }));
+const {
+  send,
+  findAsset,
+  findStaged,
+  findVersion,
+  generateSignedURL,
+  uploadFiles,
+} = vi.hoisted(() => ({
+  send: vi.fn(),
+  findAsset: vi.fn(),
+  findStaged: vi.fn(),
+  findVersion: vi.fn(),
+  generateSignedURL: vi.fn(),
+  uploadFiles: vi.fn(),
+}));
 
 vi.mock('~/lib/storage/layers/S3Client', () => ({
   getS3Server: () => Promise.resolve({ client: { send }, bucket: 'assets' }),
@@ -29,6 +36,7 @@ vi.mock('~/lib/storage/layers/S3Client', () => ({
 vi.mock('~/lib/db', () => ({
   prisma: {
     asset: { findUnique: findAsset },
+    stagedResource: { findFirst: findStaged },
     protocol: { findFirst: findVersion },
   },
 }));
@@ -137,6 +145,11 @@ describe('a file that was uploaded with an earlier UploadThing token', () => {
       expect(String(fetchFile.mock.calls[1]?.[0])).toBe(url);
     },
   );
+
+  it('is read when it was added to a draft', async () => {
+    findStaged.mockResolvedValue({ url: 'https://earlier.ufs.sh/f/a.png' });
+    expect(await read(UploadThingAssetStorage)).toEqual(bytes);
+  });
 
   it('is read when it is the imported file of a version', async () => {
     findVersion.mockResolvedValue({
