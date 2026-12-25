@@ -37,7 +37,7 @@ const messages = defineMessages({
   title: {
     id: 'fresco.deleteProtocol.title',
     defaultMessage:
-      '{count, plural, one {Delete {name}?} other {Delete # protocols?}}',
+      '{count, plural, =1 {Delete {name}?} other {Delete # protocols?}}',
     description:
       'Title of the dialog that asks for confirmation before one or more protocols are deleted. count is the number of protocols. name is the name of the protocol when there is only one.',
   },

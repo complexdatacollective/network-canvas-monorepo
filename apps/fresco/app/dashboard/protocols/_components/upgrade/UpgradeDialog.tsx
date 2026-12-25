@@ -197,14 +197,22 @@ function UpgradeSteps({
       if (mayOpenDraft.current) onCreated();
     },
   });
-  // A dialog of the import can offer to open the draft after this one closed.
-  const isWaiting = open || dialogs !== null;
-  useEffect(() => {
-    mayOpenDraft.current = isWaiting;
-    return () => {
+  useEffect(
+    () => () => {
       mayOpenDraft.current = false;
+    },
+    [],
+  );
+  // After this dialog is closed, the draft opens only if the person answers a
+  // dialog of the import. That dialog can close before the draft exists.
+  const isAsking = dialogs !== null;
+  useEffect(() => {
+    if (!open && !isAsking) return undefined;
+    mayOpenDraft.current = true;
+    return () => {
+      if (!isAsking) mayOpenDraft.current = false;
     };
-  }, [isWaiting]);
+  }, [open, isAsking]);
 
   const createDraft = async (authoringLocale: string) => {
     const outcome = await createUpgradedDraft({
