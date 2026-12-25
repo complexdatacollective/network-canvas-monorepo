@@ -82,7 +82,6 @@ function Parameters({ kind }: Readonly<{ kind: FunctionKind }>) {
   return (
     <>
       <FunctionParameters
-        kind={kind}
         rootId={pill.id}
         data={data}
         onChange={setData}

@@ -65,7 +65,6 @@ export function FunctionPopover({
       >
         <div data-function-popover={valueName}>
           <FunctionParameters
-            kind={kind}
             rootId={rootId}
             data={data}
             onChange={(next) => handle.update(next)}

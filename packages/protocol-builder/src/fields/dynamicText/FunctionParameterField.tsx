@@ -10,7 +10,6 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   findAttributeCandidates,
-  type FunctionKind,
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
@@ -147,11 +146,9 @@ const exampleTags = {
 };
 
 type ParametersProps = Readonly<{
-  /** The function. */
-  kind: FunctionKind;
   /** The pill's own use, among `data`'s. */
-  rootId?: string;
-  data?: FunctionPillData;
+  rootId: string;
+  data: FunctionPillData;
   onChange: (data: FunctionPillData) => void;
   /** A field loses the keyboard: a new undo step for the next change. */
   onFieldBlur?: () => void;
@@ -169,7 +166,6 @@ type ParametersProps = Readonly<{
  * function's pill opens.
  */
 export function FunctionParameters({
-  kind,
   rootId,
   data,
   onChange,
@@ -181,9 +177,9 @@ export function FunctionParameters({
   const intl = useAppIntl();
   const id = useId();
   const localization = useProtocolLocalization();
-  const use =
-    rootId === undefined || data === undefined ? undefined : data.uses[rootId];
-  const description = descriptionOf(intl, kind, use, source);
+  const use = data.uses[rootId];
+  if (use === undefined) return null;
+  const kind = use.function;
   const parameters = functionParameters(kind);
   const multilingual = (localization?.locales.length ?? 0) > 1;
   return (
@@ -195,39 +191,34 @@ export function FunctionParameters({
         </Heading>
       </PillPopoverHeading>
       <Paragraph intent="smallText" emphasis="muted">
-        {description}
+        {descriptionOf(intl, use, source)}
       </Paragraph>
       {parameters.length === 0 && (
         <Paragraph intent="smallText" emphasis="muted">
           {intl.formatMessage(messages.noParameters)}
         </Paragraph>
       )}
-      {rootId !== undefined && data !== undefined && use !== undefined && (
-        <div className="mb-4">
-          <UseParameters
-            rootId={rootId}
-            ofUse={rootId}
-            data={data}
-            onChange={onChange}
-            {...(onFieldBlur !== undefined && { onFieldBlur })}
-            {...(refuses !== undefined && { refuses })}
-            source={source}
-            showsProblems
-            readOnly={readOnly}
-          />
-        </div>
+      <div className="mb-4">
+        <UseParameters
+          rootId={rootId}
+          ofUse={rootId}
+          data={data}
+          onChange={onChange}
+          {...(onFieldBlur !== undefined && { onFieldBlur })}
+          {...(refuses !== undefined && { refuses })}
+          source={source}
+          showsProblems
+          readOnly={readOnly}
+        />
+      </div>
+      {(kind === 'firstLetters' || kind === 'initials') && (
+        <Paragraph intent="smallText" emphasis="muted">
+          {intl.formatMessage(messages.example, {
+            ...exampleOf(intl, use),
+            ...exampleTags,
+          })}
+        </Paragraph>
       )}
-      {use !== undefined &&
-        (use.function === 'firstLetters' || use.function === 'initials') && (
-          <Paragraph intent="smallText" emphasis="muted">
-            {intl.formatMessage(messages.example, {
-              ...exampleOf(use, intl.locale, (descriptor) =>
-                intl.formatMessage(descriptor),
-              ),
-              ...exampleTags,
-            })}
-          </Paragraph>
-        )}
       {parameters.length > 0 && multilingual && (
         <Paragraph intent="smallText" emphasis="muted" margin="none">
           {intl.formatMessage(messages.languagesNote)}
@@ -240,16 +231,15 @@ export function FunctionParameters({
 /** What a function does, as its parameters' heading says it. */
 const descriptionOf = (
   intl: IntlShape,
-  kind: FunctionKind,
-  use: FunctionUseDraft | undefined,
+  use: FunctionUseDraft,
   source: FunctionParameterSource,
 ): string => {
-  switch (kind) {
+  switch (use.function) {
     case 'findAttribute':
       return intl.formatMessage(messages.findAttributeDescription);
     case 'nodeNumber': {
       const type = source.entities.find(
-        (each) => each.role === use?.about,
+        (each) => each.role === use.about,
       )?.type;
       const name =
         type === undefined ? undefined : source.codebook?.node?.[type]?.name;
@@ -268,27 +258,26 @@ const descriptionOf = (
     case 'yearsSince':
     case 'today':
     default:
-      return functionDescription(intl, kind);
+      return functionDescription(intl, use.function);
   }
 };
 
 /** What First letters or Initials makes of an example name. */
 const exampleOf = (
+  intl: IntlShape,
   use: FunctionUseDraft,
-  locale: string,
-  say: (descriptor: (typeof messages)['exampleName']) => string,
 ): Readonly<{ example: string; result: string }> => {
   if (use.function === 'initials') {
-    const example = say(messages.exampleFullName);
-    return { example, result: initialsOf(example, locale) };
+    const example = intl.formatMessage(messages.exampleFullName);
+    return { example, result: initialsOf(example, intl.locale) };
   }
-  const example = say(messages.exampleName);
+  const example = intl.formatMessage(messages.exampleName);
   const count = parameterValueOf(use, 'count');
   const letters =
     count !== undefined && typeof count !== 'string' && 'number' in count
       ? count.number
       : 1;
-  return { example, result: firstLettersOf(example, letters, locale) };
+  return { example, result: firstLettersOf(example, letters, intl.locale) };
 };
 
 type UseParametersProps = Readonly<{

@@ -205,7 +205,6 @@ function Parameters({
         localization={{ defaultLocale: 'en', locales }}
       >
         <FunctionParameters
-          kind={kind}
           rootId={pill.id}
           data={data}
           onChange={(next) => {
