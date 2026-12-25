@@ -54,8 +54,14 @@ vi.mock('~/lib/posthog-client', () => ({
   captureClientException: () => undefined,
 }));
 vi.mock('~/lib/uploadAssets', () => ({
-  uploadAssets: ([file]: File[]) =>
-    Promise.resolve([{ key: `stored-${file?.name}`, name: file?.name }]),
+  uploadAssets: (uploads: File[]) =>
+    Promise.all(
+      uploads.map(async (file) => {
+        const key = `stored-${file.name}`;
+        files.set(key, new Uint8Array(await file.arrayBuffer()));
+        return { key, name: file.name };
+      }),
+    ),
 }));
 vi.mock('~/lib/storage/fileUrl', () => ({
   createFileUrlBuilder: () =>
@@ -678,13 +684,12 @@ describe('the connection', () => {
     expect(nameNow()).toBe('Kept');
   });
 
-  it('sends no contents of a file through the server', async () => {
+  it('sends the contents of a file to the storage and not through the server', async () => {
     const { client, host } = await open('ada');
     await until(client.lease, isStatus('editing'));
     const contents = 'name\nthe-contents-of-the-file';
     const bytes = Uint8Array.from(Buffer.from(contents));
     for (const name of ['people.csv', 'more.csv']) {
-      files.set(`stored-${name}`, bytes);
       await recordUpload([`stored-${name}`]);
     }
 
@@ -693,6 +698,7 @@ describe('the connection', () => {
       file: new File([contents], 'people.csv', { type: 'text/csv' }),
     });
     expect(outcome).toMatchObject({ status: 'imported' });
+    expect(files.get('stored-people.csv')).toEqual(bytes);
     const { assetManifest = {} } = host.protocol.getSnapshot().protocol;
     expect(Object.values(assetManifest)).toMatchObject([
       { name: 'people.csv', type: 'network' },
@@ -716,6 +722,7 @@ describe('the connection', () => {
         },
       }),
     ).toMatchObject({ status: 'ok' });
+    expect(files.get('stored-more.csv')).toEqual(bytes);
 
     const sent = bodies.join('\n');
     expect(sent).toContain('StageUpload');
