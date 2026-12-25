@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { Redacted } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import {
   createProtocolObjectId,
   type CurrentProtocol,
