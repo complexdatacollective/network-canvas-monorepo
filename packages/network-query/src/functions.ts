@@ -34,7 +34,7 @@ export const nodeNumberOf = (
   const given = sources.nodeNumbers?.[role];
   if (given !== undefined) return given;
   const id = sources.entityIds?.[role];
-  return id === undefined ? undefined : sources.network?.positionOf(id);
+  return id === undefined ? undefined : sources.networkIndex?.positionOf(id);
 };
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -188,7 +188,7 @@ const resultOf = (
     case 'nodeNumber':
       return present(nodeNumberOf(sources, use.about));
     case 'numberOfNodes':
-      return present(sources.network?.countOf(use.nodeType));
+      return present(sources.networkIndex?.countOf(use.nodeType));
     case 'firstLetters': {
       const count = countOf(use.count, read);
       if (count === undefined) return MISSING;

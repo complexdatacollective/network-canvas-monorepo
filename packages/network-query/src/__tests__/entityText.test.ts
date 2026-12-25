@@ -572,7 +572,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     entityIds: { dyadSource: 'a', dyadTarget: 'b' },
     types: { dyadSource: PERSON, dyadTarget: PERSON, edge: KNOWS },
     codebook,
-    network: createNetworkIndex(nodes),
+    networkIndex: createNetworkIndex(nodes),
     ...extra,
   });
 
@@ -780,7 +780,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         attributes: { node: attributes },
         types: { node: OLD },
         entityIds: { node: 'b' },
-        network: createNetworkIndex([
+        networkIndex: createNetworkIndex([
           { _uid: 'a', type: OLD, attributes: {} },
           { _uid: 'b', type: OLD, attributes: {} },
         ]),

@@ -166,7 +166,7 @@ export const nodeLabeller = (
   const locale = localization.defaultLocale;
   const formatters = formattersFor(localization, locale);
   const { codebook } = protocol;
-  const { index, connectivity, today, values } = createInterviewReads({
+  const { networkIndex, connectivity, today, values } = createInterviewReads({
     network: {
       nodes: network.nodes,
       edges: network.edges.map(interviewEdge),
@@ -187,7 +187,7 @@ export const nodeLabeller = (
       codebook,
       locale,
       formatters,
-      network: index,
+      networkIndex,
       connectivity,
       today,
       values,

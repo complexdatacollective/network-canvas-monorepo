@@ -58,7 +58,7 @@ const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 type NodeReads = Readonly<{
   node: NodeLabelInput;
   codebook: ValuesCodebook | undefined;
-  network?: NetworkIndex | undefined;
+  networkIndex?: NetworkIndex | undefined;
   connectivity?: ConnectivityIndex | undefined;
   nodeNumber?: number | undefined;
   /** Today's date, as `YYYY-MM-DD`, for a definition that reads it. */
@@ -70,7 +70,7 @@ type NodeReads = Readonly<{
 const nodeSources = ({
   node,
   codebook,
-  network,
+  networkIndex,
   connectivity,
   nodeNumber,
   today,
@@ -82,7 +82,7 @@ const nodeSources = ({
     entityIds: id === undefined ? {} : { node: id },
     types: { node: node.type },
     codebook,
-    network,
+    networkIndex,
     connectivity,
     today,
     values,
@@ -97,7 +97,7 @@ const nodeSources = ({
  * node, as any text's is. The Label is one line of plain text, its spaces
  * closed up; one that comes out blank shows nothing, so `text` is empty.
  *
- * `network` gives Node number and Number of nodes, `connectivity` the edges
+ * `networkIndex` gives Node number and Number of nodes, `connectivity` the edges
  * that rules ask about, `nodeNumber` the number of a node that is not in the
  * network yet, and `readAttribute` how an attribute that may be encrypted is
  * read. `values` keeps the values of the dynamic attributes that it shows, for

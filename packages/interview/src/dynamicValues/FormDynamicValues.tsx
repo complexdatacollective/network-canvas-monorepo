@@ -291,7 +291,7 @@ export function FormDynamicValues({
   // included.
   const newNodeNumber = useSelector((state: RootState) =>
     entityId === undefined && formSubject?.entity === 'node'
-      ? (drawn?.network.positionOf(drawn.addedId) ??
+      ? (drawn?.networkIndex.positionOf(drawn.addedId) ??
         getNetworkIndex(state).countOf(formSubject.type) + 1)
       : undefined,
   );

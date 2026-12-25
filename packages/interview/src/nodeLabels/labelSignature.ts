@@ -28,7 +28,7 @@ export const networkSignature = ({
   node,
   codebook,
   today,
-  network,
+  networkIndex,
   connectivity,
   nodeNumber,
 }: Readonly<{
@@ -36,7 +36,7 @@ export const networkSignature = ({
   codebook: Codebook | undefined;
   /** Today's date, which a condition can read through a function. */
   today: string;
-  network: NetworkIndex | undefined;
+  networkIndex: NetworkIndex | undefined;
   connectivity: ConnectivityIndex | undefined;
   nodeNumber: number | undefined;
 }>): string => {
@@ -45,11 +45,11 @@ export const networkSignature = ({
   const id = node[entityPrimaryKeyProperty];
   let signature = '';
   if (plan.readsNodeOrder) {
-    const number = nodeNumber ?? network?.positionOf(id);
+    const number = nodeNumber ?? networkIndex?.positionOf(id);
     signature += `#${number ?? ''}`;
   }
   for (const type of plan.countedTypes) {
-    signature += `+${network?.countOf(type) ?? 0}`;
+    signature += `+${networkIndex?.countOf(type) ?? 0}`;
   }
   if (plan.readsEdges) {
     signature += '|';
@@ -59,7 +59,7 @@ export const networkSignature = ({
       node,
       codebook,
       today,
-      network,
+      networkIndex,
       connectivity,
       nodeNumber,
     })

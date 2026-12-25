@@ -47,7 +47,7 @@ import { useReportUnreadable } from './useReportUnreadable';
 
 type LabelBase = Omit<
   NodeLabelContext,
-  'network' | 'connectivity' | 'values' | 'outcomeOf'
+  'networkIndex' | 'connectivity' | 'values' | 'outcomeOf'
 >;
 
 /**
@@ -112,13 +112,13 @@ function useSettleLabels(outcomes: readonly NodeLabelOutcome[]): void {
  */
 type NetworkView = Readonly<{
   signature: string;
-  network: NetworkIndex | undefined;
+  networkIndex: NetworkIndex | undefined;
   connectivity: ConnectivityIndex | undefined;
 }>;
 
 const NO_VIEW: NetworkView = {
   signature: '',
-  network: undefined,
+  networkIndex: undefined,
   connectivity: undefined,
 };
 
@@ -155,7 +155,7 @@ export function useNodeLabel(
 
   const view = useSelector((state: RootState): NetworkView => {
     if (node === undefined) return NO_VIEW;
-    const network = drawn?.network ?? getNetworkIndex(state);
+    const networkIndex = drawn?.networkIndex ?? getNetworkIndex(state);
     const connectivity = labelPlan(base.codebook, node.type).readsEdges
       ? (drawn?.connectivity ?? getConnectivityIndex(state))
       : EMPTY_CONNECTIVITY;
@@ -164,11 +164,11 @@ export function useNodeLabel(
         node,
         codebook: base.codebook,
         today: base.today,
-        network,
+        networkIndex,
         connectivity,
         nodeNumber,
       }),
-      network,
+      networkIndex,
       connectivity,
     };
   }, sameView);
@@ -182,7 +182,7 @@ export function useNodeLabel(
       node,
       {
         ...base,
-        network: view.network,
+        networkIndex: view.networkIndex,
         connectivity: view.connectivity,
         outcomeOf: (value) =>
           scope ? readCachedOutcome(scope, value) : undefined,
@@ -213,7 +213,7 @@ export function useNodeLabelsIn(
   const scope = useDecryptionScope();
   const readsEdges = useSelector(getAnyLabelReadsEdges);
   const { nodes: allNodes, edges: allEdges } = network;
-  const index = useMemo(() => createNetworkIndex(allNodes), [allNodes]);
+  const networkIndex = useMemo(() => createNetworkIndex(allNodes), [allNodes]);
   const connectivity = useMemo(
     () =>
       readsEdges
@@ -225,14 +225,14 @@ export function useNodeLabelsIn(
   const outcomes = useMemo(() => {
     const context: NodeLabelContext = {
       ...base,
-      network: index,
+      networkIndex,
       connectivity,
       values: createValueCache(),
       outcomeOf: (value) =>
         scope ? readCachedOutcome(scope, value) : undefined,
     };
     return nodes.map((node) => readNodeLabel(node, context));
-  }, [nodes, base, index, connectivity, scope]);
+  }, [nodes, base, networkIndex, connectivity, scope]);
   useSettleLabels(outcomes);
 
   return useMemo(
@@ -262,7 +262,7 @@ type ReadLabel = (
  */
 function useLabelReader(): ReadLabel {
   const base = useLabelBase();
-  const network = useSelector(getNetworkIndex);
+  const networkIndex = useSelector(getNetworkIndex);
   const readsEdges = useSelector(getAnyLabelReadsEdges);
   const connectivity = useSelector((state: RootState) =>
     readsEdges ? getConnectivityIndex(state) : EMPTY_CONNECTIVITY,
@@ -281,7 +281,7 @@ function useLabelReader(): ReadLabel {
   const values = useMemo(
     () => createValueCache(),
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [base, network, connectivity],
+    [base, networkIndex, connectivity],
   );
 
   return useCallback(
@@ -290,7 +290,7 @@ function useLabelReader(): ReadLabel {
         node,
         codebook: base.codebook,
         today: base.today,
-        network,
+        networkIndex,
         connectivity,
         nodeNumber,
       });
@@ -298,13 +298,13 @@ function useLabelReader(): ReadLabel {
       if (known !== undefined && known.key === key) return known.outcome;
       const outcome = readNodeLabel(
         node,
-        { ...base, network, connectivity, values, outcomeOf },
+        { ...base, networkIndex, connectivity, values, outcomeOf },
         nodeNumber === undefined ? {} : { nodeNumber },
       );
       if (!outcome.showsEncrypted) kept.set(node, { key, outcome });
       return outcome;
     },
-    [base, network, connectivity, values, kept],
+    [base, networkIndex, connectivity, values, kept],
   );
 }
 

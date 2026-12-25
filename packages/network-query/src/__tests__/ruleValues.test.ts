@@ -370,9 +370,12 @@ describe('a filter with rules about dynamic attributes', () => {
       },
       codebook,
     );
-    const countOf = vi.fn(interview.index.countOf);
+    const countOf = vi.fn(interview.networkIndex.countOf);
     const counted: RuleReads = {
-      interview: { ...interview, index: { ...interview.index, countOf } },
+      interview: {
+        ...interview,
+        networkIndex: { ...interview.networkIndex, countOf },
+      },
       functions: undefined,
     };
     // The age and the 100 people.
@@ -562,12 +565,12 @@ describe('a rule about text that has no value', () => {
     expect(met(contains, 'OR', alone)).toBe(false);
     expect(met(doesNotContain, 'OR', alone)).toBe(true);
 
-    const { index, connectivity, today } = from.interview;
+    const { networkIndex, connectivity, today } = from.interview;
     const sources = {
       attributes: { node: dee.attributes },
       entityIds: { node: 'dee' },
       types: { node: PERSON },
-      network: index,
+      networkIndex,
       connectivity,
       codebook,
       functions,
@@ -731,7 +734,7 @@ describe('the value of a dynamic attribute', () => {
       ).toEqual(value);
 
       // As a stage reads it, for its text and its conditions.
-      const { index, connectivity, today } = from.interview;
+      const { networkIndex, connectivity, today } = from.interview;
       const sources = {
         attributes: {
           ego: network.ego.attributes,
@@ -739,7 +742,7 @@ describe('the value of a dynamic attribute', () => {
           ...(subject.entity === 'edge' && { edge: subject.of.attributes }),
         },
         types: { node: PERSON, edge: KNOWS },
-        network: index,
+        networkIndex,
         connectivity,
         codebook,
         today,

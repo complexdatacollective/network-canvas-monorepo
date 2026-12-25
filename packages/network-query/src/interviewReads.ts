@@ -21,7 +21,7 @@ export type InterviewReads = Readonly<{
   codebook: ValuesCodebook | undefined;
   /** Today's date, as `YYYY-MM-DD`. */
   today: string | undefined;
-  index: NetworkIndex;
+  networkIndex: NetworkIndex;
   connectivity: ConnectivityIndex;
   values: ValueCache;
 }>;
@@ -54,7 +54,7 @@ export const createInterviewReads = ({
   network,
   codebook,
   today,
-  index: createNetworkIndex(network.nodes),
+  networkIndex: createNetworkIndex(network.nodes),
   connectivity: buildConnectivityIndex(network.nodes, network.edges),
   values: createValueCache(),
 });

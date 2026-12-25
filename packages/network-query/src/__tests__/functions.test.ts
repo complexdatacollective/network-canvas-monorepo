@@ -119,7 +119,7 @@ describe('Find attribute', () => {
 });
 
 describe('Node number and Number of nodes', () => {
-  const network = createNetworkIndex([
+  const networkIndex = createNetworkIndex([
     { _uid: 'a', type: 'person', attributes: {} },
     { _uid: 'p', type: 'place', attributes: {} },
     { _uid: 'b', type: 'person', attributes: {} },
@@ -128,16 +128,16 @@ describe('Node number and Number of nodes', () => {
 
   it('numbers a node by the order the nodes of its type were added', () => {
     expect(
-      valueOf(nodeNumber, node({}, { entityIds: { node: 'b' }, network })),
+      valueOf(nodeNumber, node({}, { entityIds: { node: 'b' }, networkIndex })),
     ).toBe(2);
-    expect(evaluateFunction(nodeNumber, node({}, { network })).missing).toBe(
-      true,
-    );
+    expect(
+      evaluateFunction(nodeNumber, node({}, { networkIndex })).missing,
+    ).toBe(true);
   });
 
   it('takes the number the host gives a node that is not in the network yet', () => {
     expect(
-      valueOf(nodeNumber, node({}, { nodeNumbers: { node: 7 }, network })),
+      valueOf(nodeNumber, node({}, { nodeNumbers: { node: 7 }, networkIndex })),
     ).toBe(7);
   });
 
@@ -146,11 +146,11 @@ describe('Node number and Number of nodes', () => {
       function: 'numberOfNodes',
       nodeType: 'person',
     };
-    expect(valueOf(count, node({}, { network }))).toBe(2);
+    expect(valueOf(count, node({}, { networkIndex }))).toBe(2);
     expect(
       valueOf(
         { function: 'numberOfNodes', nodeType: 'pet' },
-        node({}, { network }),
+        node({}, { networkIndex }),
       ),
     ).toBe(0);
   });

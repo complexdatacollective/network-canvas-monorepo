@@ -217,7 +217,7 @@ describe('stageLogicSources', () => {
       codebook,
       egoAttributes: { [BORN]: '1990-12-25' },
       intrinsics: {},
-      network: createNetworkIndex([
+      networkIndex: createNetworkIndex([
         { _uid: 'a', type: PERSON, attributes: {} },
       ]),
       connectivity: undefined,

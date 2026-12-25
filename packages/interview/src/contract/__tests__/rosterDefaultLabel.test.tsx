@@ -135,7 +135,7 @@ describe('the starting Label of a roster row, after the 8 to 9 migration', () =>
               locale: 'en',
               formatters,
               unavailable: 'Unavailable',
-              network: undefined,
+              networkIndex: undefined,
               connectivity: undefined,
               outcomeOf: () => undefined,
               today: '2026-12-24',

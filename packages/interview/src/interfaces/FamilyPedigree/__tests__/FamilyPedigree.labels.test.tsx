@@ -343,7 +343,7 @@ async function labelsAsStored({ payload, name }: Family) {
         codebook,
         locale: 'en',
         formatters: formattersIn('en'),
-        network: createNetworkIndex(readable),
+        networkIndex: createNetworkIndex(readable),
         connectivity: buildConnectivityIndex(readable, edges),
         today: TODAY,
       }).text,

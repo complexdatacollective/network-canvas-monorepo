@@ -104,7 +104,7 @@ export const stageLogicSources = (
     codebook,
     egoAttributes,
     intrinsics,
-    network,
+    networkIndex,
     connectivity,
     today,
     values,
@@ -112,7 +112,7 @@ export const stageLogicSources = (
     codebook: ValuesCodebook | undefined;
     egoAttributes: Readonly<Record<string, unknown>>;
     intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    network: NetworkIndex | undefined;
+    networkIndex: NetworkIndex | undefined;
     connectivity: ConnectivityIndex | undefined;
     today: string | undefined;
     values?: ValueCache | undefined;
@@ -128,7 +128,7 @@ export const stageLogicSources = (
     attributes: { ego: egoAttributes },
     conditions: stage.conditions,
     functions: stage.functions,
-    network,
+    networkIndex,
     types: subject === undefined ? {} : { [subject.entity]: subject.type },
     connectivity,
     labelOnlyRoles: dynamicValueLabelOnlyRolesAt(

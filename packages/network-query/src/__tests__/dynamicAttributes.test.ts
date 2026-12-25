@@ -110,7 +110,7 @@ const onScreen = (
   entityIds: { node: 'a' },
   types: { node: PERSON },
   codebook,
-  network: createNetworkIndex(NODES),
+  networkIndex: createNetworkIndex(NODES),
   today: '2026-12-24',
   ...extra,
 });
@@ -354,7 +354,7 @@ describe('what a dynamic attribute can read', () => {
           {
             attributes: {},
             codebook,
-            network: createNetworkIndex(NODES),
+            networkIndex: createNetworkIndex(NODES),
           },
         ),
       ),
@@ -488,7 +488,7 @@ describe('what a dynamic attribute can read', () => {
       attributes: { dyadTarget: {} },
       types: { dyadTarget: PERSON },
       codebook,
-      network: createNetworkIndex(NODES),
+      networkIndex: createNetworkIndex(NODES),
     };
     expect(
       valueOf(
@@ -843,15 +843,17 @@ describe('working out a value once', () => {
   it('reads a value of the interview once for every node, while the cache is kept', () => {
     const index = createNetworkIndex(NODES);
     const countOf = vi.fn(index.countOf);
-    const network = { ...index, countOf };
+    const networkIndex = { ...index, countOf };
     const values = createValueCache();
     for (let each = 0; each < 100; each++) {
-      expect(read(RESULT, onScreen(codebook, {}, { network, values }))).toBe(2);
+      expect(
+        read(RESULT, onScreen(codebook, {}, { networkIndex, values })),
+      ).toBe(2);
     }
     expect(countOf).toHaveBeenCalledTimes(1);
     // Without a cache of the caller's, each reading makes its own.
-    read(RESULT, onScreen(codebook, {}, { network }));
-    read(RESULT, onScreen(codebook, {}, { network }));
+    read(RESULT, onScreen(codebook, {}, { networkIndex }));
+    read(RESULT, onScreen(codebook, {}, { networkIndex }));
     expect(countOf).toHaveBeenCalledTimes(3);
   });
 
@@ -867,7 +869,7 @@ describe('working out a value once', () => {
           named(dynamicAttributeName('node', RESULT)),
         ],
       },
-      onScreen(codebook, {}, { network: { ...index, countOf } }),
+      onScreen(codebook, {}, { networkIndex: { ...index, countOf } }),
     );
     expect(valueOf(reading)).toBe(8);
     expect(countOf).toHaveBeenCalledTimes(1);

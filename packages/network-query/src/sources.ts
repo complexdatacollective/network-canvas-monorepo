@@ -96,7 +96,7 @@ export type LogicSources = ConditionSubjects &
      */
     values?: ValueCache | undefined;
     /** The network's nodes in order: what Node number and Number of nodes read. */
-    network?: NetworkIndex | undefined;
+    networkIndex?: NetworkIndex | undefined;
     /**
      * The Node number of a node that is not in the network yet (a roster
      * item, by its place in the roster list), by role.

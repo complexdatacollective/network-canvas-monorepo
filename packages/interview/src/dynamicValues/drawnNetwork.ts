@@ -10,7 +10,7 @@ import type { ConnectivityIndex, NetworkIndex } from '@codaco/network-query';
  * whatever else adding it changes.
  */
 export type DrawnNetwork = Readonly<{
-  network: NetworkIndex;
+  networkIndex: NetworkIndex;
   connectivity: ConnectivityIndex;
   /** The id that the node being added is drawn with, and will be saved with. */
   addedId: string;

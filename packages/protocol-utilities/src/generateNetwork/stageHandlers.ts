@@ -108,7 +108,7 @@ export function handleNameGenerators(
                       // A node not saved yet has no edges, and the next Node
                       // number of its type.
                       nodeNumbers: {
-                        node: interview.index.countOf(nodeType) + 1,
+                        node: interview.networkIndex.countOf(nodeType) + 1,
                       },
                     },
                   ),
@@ -706,16 +706,18 @@ const formSourcesOf = (
   ctx: GenerationContext,
   draft: NetworkDraft,
   stage: Stage,
-  { codebook, today, index, connectivity }: InterviewReads = interviewReadsOf(
-    ctx,
-    draft,
-  ),
+  {
+    codebook,
+    today,
+    networkIndex,
+    connectivity,
+  }: InterviewReads = interviewReadsOf(ctx, draft),
 ): StageLogicSources =>
   stageLogicSources(stage, {
     codebook,
     egoAttributes: draft.egoAttributes,
     intrinsics: { interviewLanguage: ctx.formLanguage },
-    network: index,
+    networkIndex,
     connectivity,
     today,
   });

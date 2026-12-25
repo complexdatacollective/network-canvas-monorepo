@@ -118,7 +118,7 @@ const labelOf = (
     codebook: codebookWith(definition),
     locale: 'en',
     formatters: formattersIn(),
-    network: createNetworkIndex(nodes),
+    networkIndex: createNetworkIndex(nodes),
     ...extra,
   });
 
@@ -487,7 +487,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     const countOf = vi.fn(index.countOf);
     const shared = {
       codebook,
-      network: { ...index, countOf },
+      networkIndex: { ...index, countOf },
       values: createValueCache(),
     };
     expect(labelOf({}, definition, shared).text).toBe('2');

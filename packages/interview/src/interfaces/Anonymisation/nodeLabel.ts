@@ -38,7 +38,7 @@ export type NodeLabelContext = Readonly<{
   formatters: DynamicValueFormatters;
   /** What an answer that can never be read shows. */
   unavailable: string;
-  network: NetworkIndex | undefined;
+  networkIndex: NetworkIndex | undefined;
   connectivity: ConnectivityIndex | undefined;
   /** The outcome of decrypting each encrypted answer, as far as it is known. */
   outcomeOf: OutcomeOf;
@@ -121,7 +121,7 @@ export function readNodeLabel(
       codebook,
       locale: context.locale,
       formatters,
-      network: context.network,
+      networkIndex: context.networkIndex,
       connectivity: context.connectivity,
       readAttribute,
       today: context.today,

@@ -50,7 +50,7 @@ const sources = (
   ...describedBy({ node: { [NAME]: { name: 'name', type: 'text' } } }),
   functions,
   entityIds: { node: 'b' },
-  network: createNetworkIndex([
+  networkIndex: createNetworkIndex([
     { _uid: 'a', type: 'person', attributes: {} },
     { _uid: 'b', type: 'person', attributes: {} },
   ]),

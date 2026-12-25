@@ -256,7 +256,7 @@ export function useStageDynamicValueSources(
   const connectivity = useSelector((state: RootState) =>
     reads.edges ? getConnectivityIndex(state) : EMPTY_CONNECTIVITY,
   );
-  const network = useSelector((state: RootState) =>
+  const networkIndex = useSelector((state: RootState) =>
     reads.nodes ? getNetworkIndex(state) : undefined,
   );
 
@@ -286,7 +286,7 @@ export function useStageDynamicValueSources(
         attributes: NO_ATTRIBUTES,
         intrinsics,
         codebook,
-        network,
+        networkIndex,
         today,
         values,
       };
@@ -297,7 +297,7 @@ export function useStageDynamicValueSources(
         codebook,
         egoAttributes,
         intrinsics,
-        network,
+        networkIndex,
         connectivity,
         today,
         values,
@@ -310,7 +310,7 @@ export function useStageDynamicValueSources(
     egoAttributes,
     intrinsics,
     connectivity,
-    network,
+    networkIndex,
     today,
     readStoredAttribute,
   ]);
@@ -390,7 +390,7 @@ export function DrawnNetworkValues({
   const value = useMemo(
     (): DrawnNetwork | undefined =>
       drawn && {
-        network: createNetworkIndex(drawn.nodes),
+        networkIndex: createNetworkIndex(drawn.nodes),
         connectivity: buildConnectivityIndex(drawn.nodes, drawn.edges),
         addedId: drawn.addedId,
       },
@@ -401,7 +401,7 @@ export function DrawnNetworkValues({
     return {
       ...parent,
       // Absent where nothing on the stage reads it (`stageNetworkReads`).
-      network: parent.network && value.network,
+      networkIndex: parent.networkIndex && value.networkIndex,
       connectivity: value.connectivity,
       // The values worked out so far belong to the stored network.
       values: createValueCache(),

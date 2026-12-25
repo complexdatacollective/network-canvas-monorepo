@@ -55,7 +55,8 @@ const sourcesOfSubject = (
   subject: RuleSubject,
   interview: InterviewReads,
 ): LogicSources => {
-  const { network, codebook, today, index, connectivity, values } = interview;
+  const { network, codebook, today, networkIndex, connectivity, values } =
+    interview;
   const entity = typedEntityOf(subject);
   const ofEntity = <T>(value: (known: NcNode | NcEdge) => T) =>
     entity === undefined ? {} : { [subject.entity]: value(entity) };
@@ -70,7 +71,7 @@ const sourcesOfSubject = (
     },
     entityIds: ofEntity((known) => known[entityPrimaryKeyProperty]),
     types: ofEntity((known) => known.type),
-    network: index,
+    networkIndex,
     connectivity,
     codebook,
     today,

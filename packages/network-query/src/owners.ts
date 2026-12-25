@@ -113,7 +113,7 @@ export const sourcesOfOwner = (
     conditions: definition.conditions,
     functions: definition.functions,
     codebook: sources.codebook,
-    network: sources.network,
+    networkIndex: sources.networkIndex,
     connectivity: sources.connectivity,
     today: sources.today,
     values: sources.values,
