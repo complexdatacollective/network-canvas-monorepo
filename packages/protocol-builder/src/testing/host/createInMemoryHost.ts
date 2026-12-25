@@ -84,7 +84,7 @@ export function hostSessionFor(principal: HostPrincipal) {
  */
 const inMicrotasks = new Scheduler.MixedScheduler('sync');
 
-export function inProcessAdapter(
+function inProcessAdapter(
   handlers: HandlersLayer,
   principal: HostPrincipal,
 ): ProtocolBuilderAdapter {

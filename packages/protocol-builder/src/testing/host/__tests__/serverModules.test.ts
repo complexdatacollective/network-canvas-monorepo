@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -18,7 +19,8 @@ const coreModules = Object.entries(
   .map(([path]) => path.replace(/^\./u, '@codaco/protocol-builder-core'));
 
 const hostModules = ['inMemoryHandlers', 'protocolStore', 'resourceStore'].map(
-  (name) => `@codaco/protocol-builder/testing/host/${name}`,
+  (name) =>
+    pathToFileURL(join(process.cwd(), `src/testing/host/${name}.ts`)).href,
 );
 
 /**

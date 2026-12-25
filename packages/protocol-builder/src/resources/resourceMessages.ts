@@ -133,7 +133,7 @@ export const resourceFailureMessages = defineMessages({
  * decides `2.0 KB` rather than `1.953 KB`, and the `::.0` skeleton on each
  * message is only what keeps the trailing zero once it has.
  */
-export function byteLengthMessage(byteLength: number): Readonly<{
+function byteLengthMessage(byteLength: number): Readonly<{
   message: MessageDescriptor;
   values: Readonly<{ size: number }>;
 }> {

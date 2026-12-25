@@ -36,7 +36,7 @@ Use this stage to show a participant how a condition may run through their famil
 
 Pick the **Source stage** that created the pedigree you want to use. Only Family Pedigree stages that come before this one are offered.
 
-Changing the source stage removes every condition you have added, because each condition reads that stage's nominations. Architect asks you to confirm first.
+Changing the source stage removes every condition you have added, because each condition reads that stage's nominations. You are asked to confirm first.
 
 ## Add the conditions
 

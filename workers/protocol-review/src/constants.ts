@@ -1,10 +1,11 @@
-import type { ReviewProvider } from '@codaco/protocol-builder-core/review/contract';
 /**
  * The service's fixed settings. None of them is read from the environment:
  * a limit or a price that could be changed without a code review could be
  * changed by mistake, and the budget is the thing this Worker exists to
  * defend.
  */
+
+import type { ReviewProvider } from '@codaco/protocol-builder-core/review/contract';
 
 /**
  * The most the service may spend with one provider in one UTC calendar month,

@@ -36,7 +36,7 @@ export const SectionIdSchema = Schema.String.pipe(
   }),
 );
 
-export const SectionDocumentSchema = Schema.RedactedFromValue(
+const SectionDocumentSchema = Schema.RedactedFromValue(
   Schema.Record(Schema.String, Schema.Unknown),
 );
 
@@ -58,7 +58,7 @@ export type Revision = typeof RevisionSchema.Type;
  * back to `WatchProtocol` as `since`, and rides every replayable event as its
  * `cursor` so a client can resume from it after a drop.
  */
-export const CursorSchema = NonEmptyString;
+const CursorSchema = NonEmptyString;
 
 /**
  * Who is in a section, as a read-only editor needs to name them.
@@ -420,7 +420,7 @@ const StageInterfaceTextSchema = Schema.NonEmptyArray(
 );
 
 /** A section of the codebook: one node type, one edge type, the ego's, or one layout. */
-export const CodebookSectionIdSchema = SectionIdSchema.check(
+const CodebookSectionIdSchema = SectionIdSchema.check(
   Schema.makeFilter((id) => isCodebookSectionId(id), {
     message: 'not a codebook section id',
   }),
@@ -495,7 +495,7 @@ export const SubmitResultSchema = Schema.Struct({
 });
 
 /** Sections a host mints. The rest of the taxonomy is a protocol's singletons. */
-export const CreatableSectionKindSchema = Schema.Literals([
+const CreatableSectionKindSchema = Schema.Literals([
   'stage',
   'codebookNode',
   'codebookEdge',
@@ -540,7 +540,7 @@ export const CreateResultSchema = Schema.Struct({
   promoted: Schema.optionalKey(Schema.Array(ResourceDescriptorSchema)),
 });
 
-export const CodebookSubjectSchema = Schema.Union([
+const CodebookSubjectSchema = Schema.Union([
   Schema.Struct({ entity: Schema.Literal('node'), type: NonEmptyString }),
   Schema.Struct({ entity: Schema.Literal('edge'), type: NonEmptyString }),
   Schema.Struct({ entity: Schema.Literal('ego') }),
@@ -703,7 +703,7 @@ export const ResourceScopedInputSchema = Schema.Struct({
  * `inferColumnType`. A date has the resolution of the column's values: a
  * whole date (YYYY-MM-DD), or a month (YYYY-MM).
  */
-export const InferredColumnTypeSchema = Schema.Union([
+const InferredColumnTypeSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literals(['text', 'number']) }),
   Schema.Struct({
     type: Schema.Literal('datetime'),

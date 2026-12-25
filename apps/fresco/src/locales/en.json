@@ -51,6 +51,26 @@
     "defaultMessage": "Success",
     "description": "Title of the toast shown on the dashboard after the activity feed has been downloaded as a CSV file."
   },
+  "fresco.AddProtocol.added": {
+    "defaultMessage": "Protocols in Fresco",
+    "description": "Heading of the list of the protocols that were added during the setup."
+  },
+  "fresco.AddProtocol.back": {
+    "defaultMessage": "Back",
+    "description": "Button during the setup that leads from the templates to the other ways to add a protocol."
+  },
+  "fresco.AddProtocol.editLater": {
+    "defaultMessage": "You can edit it when setup is complete.",
+    "description": "Shown during the setup below the name of a protocol that is a draft."
+  },
+  "fresco.AddProtocol.lead": {
+    "defaultMessage": "A protocol defines the stages of an interview. You can also continue without one, and add protocols later from the dashboard.",
+    "description": "Introduction to the step of the setup in which a researcher can add the first protocol."
+  },
+  "fresco.AddProtocol.title": {
+    "defaultMessage": "Add a protocol",
+    "description": "Heading of the step of the setup in which a researcher can add the first protocol."
+  },
   "fresco.ApiTokenManagement.aPITokenCreated": {
     "defaultMessage": "API Token Created",
     "description": "Title of the success dialog shown after an API token has been created; the dialog displays the new token one time."
@@ -147,13 +167,353 @@
     "defaultMessage": "Your token has been created and is displayed below. Save this token somewhere safe now - you won't be able to see it again after you close this dialog.",
     "description": "Explanatory text under the title of the API Token Created dialog, warning that the displayed API token cannot be shown again after the dialog is closed."
   },
+  "fresco.AttentionList.notExported": {
+    "defaultMessage": "{count, plural, one {# completed interview has not been exported} other {# completed interviews have not been exported}}",
+    "description": "Item in the list of things that need attention on the dashboard. The name of the protocol is below it. count is the number of interviews."
+  },
+  "fresco.AttentionList.notPublished": {
+    "defaultMessage": "{name} is not published",
+    "description": "Item in the list of things that need attention on the dashboard: a protocol that has only a draft. name is the name of the protocol."
+  },
+  "fresco.AttentionList.notPublishedHint": {
+    "defaultMessage": "Participants cannot take part until you publish it.",
+    "description": "Explanation below the name of a protocol that is not published, on the dashboard."
+  },
+  "fresco.AttentionList.openDraft": {
+    "defaultMessage": "Open draft",
+    "description": "Link beside a protocol that is not published, on the dashboard. It opens the draft of the protocol."
+  },
+  "fresco.AttentionList.openDraftOf": {
+    "defaultMessage": "Open draft: {name}",
+    "description": "Accessible name of the link “Open draft” on the dashboard. name is the name of a protocol."
+  },
+  "fresco.AttentionList.title": {
+    "defaultMessage": "Needs your attention",
+    "description": "Heading on the first page of the dashboard, above a list of things that a researcher probably wants to do, such as exporting interviews."
+  },
+  "fresco.AttentionList.versions": {
+    "defaultMessage": "{name}, {count, plural, one {version} other {versions}} {versions}",
+    "description": "Below the number of interviews that have not been exported: the protocol and its versions that the interviews used. name is the name of the protocol, versions is a list of version numbers such as “2 and 3”, count is how many numbers the list has."
+  },
+  "fresco.AttentionList.viewInterviews": {
+    "defaultMessage": "View interviews",
+    "description": "Link beside the number of interviews that have not been exported. It opens the list of these interviews, from which they can be exported."
+  },
+  "fresco.AttentionList.viewInterviewsOf": {
+    "defaultMessage": "View interviews: {name}",
+    "description": "Accessible name of the link “View interviews” on the dashboard. name is the name of a protocol."
+  },
+  "fresco.ChangeList.added": {
+    "defaultMessage": "Added",
+    "description": "Badge in a list of changes to a protocol: the item is only in the later version."
+  },
+  "fresco.ChangeList.affectsData": {
+    "defaultMessage": "This affects your data. Interviews that use the later version do not collect all the data that the earlier version collects.",
+    "description": "Warning below a change to a protocol, such as an attribute that was removed."
+  },
+  "fresco.ChangeList.change": {
+    "defaultMessage": "Change",
+    "description": "Heading of the first columns of a table of the changes to a protocol. The other columns are headed by the names of the two versions. Noun."
+  },
+  "fresco.ChangeList.codebook": {
+    "defaultMessage": "Codebook",
+    "description": "Heading of the changes to the codebook of a protocol: its node types, edge types and attributes."
+  },
+  "fresco.ChangeList.count": {
+    "defaultMessage": "{count, plural, one {# change} other {# changes}}",
+    "description": "Beside the heading of one part of a protocol, such as “Stages”: the number of changes to that part."
+  },
+  "fresco.ChangeList.details": {
+    "defaultMessage": "Details",
+    "description": "Heading of the changes to the details of a protocol, such as its name and its description."
+  },
+  "fresco.ChangeList.edited": {
+    "defaultMessage": "Edited",
+    "description": "Badge in a list of changes to a protocol: the settings of the item are different."
+  },
+  "fresco.ChangeList.languages": {
+    "defaultMessage": "Languages",
+    "description": "Heading of the changes to the languages of a protocol."
+  },
+  "fresco.ChangeList.moved": {
+    "defaultMessage": "Moved",
+    "description": "Badge in a list of changes to a protocol: the stage has another position in the interview."
+  },
+  "fresco.ChangeList.notIn": {
+    "defaultMessage": "Not in this version",
+    "description": "Shown in a table of the changes to a protocol, in the column of the version that does not contain an item."
+  },
+  "fresco.ChangeList.onlyIn": {
+    "defaultMessage": "Only in this version",
+    "description": "Shown in a table of the changes to a protocol, in the column of the version that contains an item, when the other version does not contain it."
+  },
+  "fresco.ChangeList.open": {
+    "defaultMessage": "Open",
+    "description": "Button beside a change to a protocol that opens the page where the item is."
+  },
+  "fresco.ChangeList.openItem": {
+    "defaultMessage": "Open {name}",
+    "description": "Accessible name of the button that opens the page where a changed item of a protocol is. name is the name of the item, such as a stage."
+  },
+  "fresco.ChangeList.path": {
+    "defaultMessage": "Order and skip logic",
+    "description": "Heading of the changes to a protocol that decide which stages a participant sees, and in which order."
+  },
+  "fresco.ChangeList.removed": {
+    "defaultMessage": "Removed",
+    "description": "Badge in a list of changes to a protocol: the item is only in the earlier version."
+  },
+  "fresco.ChangeList.resources": {
+    "defaultMessage": "Resources",
+    "description": "Heading of the changes to the resources of a protocol, such as its images and data files."
+  },
+  "fresco.ChangeList.stage": {
+    "defaultMessage": "Stages",
+    "description": "Heading of the changes to the stages of a protocol."
+  },
+  "fresco.CodebookPage.description": {
+    "defaultMessage": "The attributes recorded for the participant, each node and each edge.",
+    "description": "Introduction below the title of the Codebook page."
+  },
+  "fresco.CodebookPage.title": {
+    "defaultMessage": "Codebook",
+    "description": "Title of the page with the node types, edge types and attributes of a protocol."
+  },
+  "fresco.ComparePage.comparedWith": {
+    "defaultMessage": "Compared with: {source}",
+    "description": "Below the title of the page that compares two versions of a protocol, while there is no list of changes. source is the name of the other version, such as “Version 3”."
+  },
+  "fresco.ComparePage.count": {
+    "defaultMessage": "{count, plural, =0 {No changes since version {version}.} one {# change since version {version}.} other {# changes since version {version}.}} {affecting, plural, =0 {} one {# of them affects the data that you collect.} other {# of them affect the data that you collect.}}",
+    "description": "Below the title of the page that compares two versions of a protocol. version is the number of the earlier version. affecting is how many of the changes mean that the data of the two versions is different."
+  },
+  "fresco.ComparePage.draftTitle": {
+    "defaultMessage": "Changes in the draft",
+    "description": "Title of the page that shows what is different between a published version of a protocol and the draft."
+  },
+  "fresco.ComparePage.failed": {
+    "defaultMessage": "The version could not be loaded",
+    "description": "Title of a notice on the page that compares two versions of a protocol. The body says why."
+  },
+  "fresco.ComparePage.interviews": {
+    "defaultMessage": "{count, plural, =0 {No interviews} one {# interview} other {# interviews}}",
+    "description": "Below the name of a version on the page that compares two versions, when the date of its publication is not known."
+  },
+  "fresco.ComparePage.noChanges": {
+    "defaultMessage": "The content is the same. Only the files of resources can be different.",
+    "description": "Shown on the page that compares two versions of a protocol when no change was found. The page does not look into the files of the resources, such as images."
+  },
+  "fresco.ComparePage.noOther": {
+    "defaultMessage": "There is no other version to compare with yet.",
+    "description": "Shown on the page that compares two versions of a protocol when the protocol has only one version, or only a draft."
+  },
+  "fresco.ComparePage.older": {
+    "defaultMessage": "These versions cannot be compared",
+    "description": "Title of a notice on the page that compares two versions of a protocol."
+  },
+  "fresco.ComparePage.olderDescription": {
+    "defaultMessage": "{source} uses an older schema. Fresco compares only versions that use the current schema.",
+    "description": "Explains why two versions of a protocol cannot be compared. source is the name of a version, such as “Version 1”. A schema is the format of a protocol file."
+  },
+  "fresco.ComparePage.published": {
+    "defaultMessage": "{count, plural, =0 {{date}, no interviews} one {{date}, # interview} other {{date}, # interviews}}",
+    "description": "Below the name of a version on the page that compares two versions: the date of its publication and the number of its interviews."
+  },
+  "fresco.ComparePage.retry": {
+    "defaultMessage": "Try again",
+    "description": "Button that loads a version of a protocol again after it could not be loaded."
+  },
+  "fresco.ComparePage.unpublished": {
+    "defaultMessage": "Not published yet",
+    "description": "Below the name of the draft on the page that compares two versions of a protocol."
+  },
+  "fresco.ComparePage.versionTitle": {
+    "defaultMessage": "Changes in version {version}",
+    "description": "Title of the page that shows what is different between two published versions of a protocol. version is the number of the later version."
+  },
+  "fresco.ComparePage.with": {
+    "defaultMessage": "Compare with",
+    "description": "Accessible name of the field in which a person chooses the version of a protocol to compare with. The names of the versions follow, such as “Version 3”."
+  },
+  "fresco.ConfirmUpgradeDialog.language": {
+    "defaultMessage": "Language of the protocol",
+    "description": "Label of a list from which a researcher chooses the language in which the questions and other content of a protocol are written."
+  },
+  "fresco.ConfirmUpgradeDialog.languageHint": {
+    "defaultMessage": "Choose the language in which the questions are written. You can add translations later.",
+    "description": "Hint for the list from which a researcher chooses the language of a protocol that is upgraded."
+  },
+  "fresco.ConfirmUpgradeDialog.languagePlaceholder": {
+    "defaultMessage": "Choose a language",
+    "description": "Placeholder of a list from which one language is chosen, and the error when none was chosen."
+  },
+  "fresco.DashboardActions.addParticipants": {
+    "defaultMessage": "Add participants",
+    "description": "Link at the top of the first page of the dashboard. It opens the Participants page, where a researcher can add participants or import them from a file."
+  },
+  "fresco.DashboardActions.newProtocol": {
+    "defaultMessage": "New protocol",
+    "description": "Button at the top of the first page of the dashboard. It opens a dialog that asks for the name and the languages of a new protocol."
+  },
+  "fresco.DataChanges.change": {
+    "defaultMessage": "The option value <old>“{from}”</old> becomes <new>“{to}”</new>.",
+    "description": "An option whose stored value changes when a protocol is upgraded. from is the old value and to is the new value. They can differ only in a space at the end, so each value is shown on a tinted background with its quotation marks."
+  },
+  "fresco.DataChanges.column": {
+    "defaultMessage": "“{column}”",
+    "description": "The heading of a column of a data file in quotation marks, as one item of a list of headings within a sentence."
+  },
+  "fresco.DataChanges.columns": {
+    "defaultMessage": "{count, plural, one {Its column {columns} becomes an attribute of “{type}”.} other {Its columns {columns} become attributes of “{type}”.}}",
+    "description": "What the upgrade of a protocol does with the columns of one data file, such as a roster. The name of the file is shown beside this sentence. columns is the list of the headings of the columns, each in quotation marks; count is their number. type is the name of a node type."
+  },
+  "fresco.DataChanges.ofType": {
+    "defaultMessage": "{attribute}, {type}",
+    "description": "Name of an attribute and of the node type or edge type that has it, in the list of option values that change when a protocol is upgraded."
+  },
+  "fresco.DataChanges.title": {
+    "defaultMessage": "Changes to the data that you collect",
+    "description": "Heading of the list of changes to the attributes of a protocol after it is upgraded: options whose stored values are different, and columns of data files that become attributes."
+  },
+  "fresco.DetailsPage.aboutDraft": {
+    "defaultMessage": "About this draft",
+    "description": "Title of the section with facts about the draft of a protocol, such as its number of stages."
+  },
+  "fresco.DetailsPage.aboutVersion": {
+    "defaultMessage": "About this version",
+    "description": "Title of the section with facts about a published version of a protocol, such as its number of stages."
+  },
+  "fresco.DetailsPage.codebook": {
+    "defaultMessage": "Codebook",
+    "description": "Label above the numbers of node types and edge types of a protocol, in the section with facts about it."
+  },
+  "fresco.DetailsPage.connection": {
+    "defaultMessage": "Connection",
+    "description": "Label above “Internet required”, in the section with facts about a protocol."
+  },
+  "fresco.DetailsPage.contents": {
+    "defaultMessage": "Contents",
+    "description": "Label above the number of stages of a protocol, in the section with facts about it."
+  },
+  "fresco.DetailsPage.description": {
+    "defaultMessage": "The name and description of the protocol, and its experimental features.",
+    "description": "Introduction below the title of the Details page."
+  },
+  "fresco.DetailsPage.internetRequired": {
+    "defaultMessage": "Internet required",
+    "description": "Shown when a protocol has a stage with an online map, which cannot be used without an internet connection."
+  },
+  "fresco.DetailsPage.nameDescription": {
+    "defaultMessage": "Your team sees these in Fresco. They are also saved in the protocol file.",
+    "description": "Explains who sees the name and the description of a protocol, below the title of the section where they are changed."
+  },
+  "fresco.DetailsPage.nameTitle": {
+    "defaultMessage": "Name and description",
+    "description": "Title of the section where a researcher changes the name and the description of a protocol."
+  },
+  "fresco.DetailsPage.schema": {
+    "defaultMessage": "Schema version",
+    "description": "Label above the number of the protocol format that a protocol uses."
+  },
+  "fresco.DetailsPage.stages": {
+    "defaultMessage": "{count, plural, one {# stage} other {# stages}}",
+    "description": "Number of stages of a protocol."
+  },
+  "fresco.DetailsPage.title": {
+    "defaultMessage": "Details",
+    "description": "Title of the page with the name, the description and the experimental features of a protocol."
+  },
+  "fresco.DetailsPage.types": {
+    "defaultMessage": "{nodeTypes, plural, one {# node type} other {# node types}}, {edgeTypes, plural, one {# edge type} other {# edge types}}",
+    "description": "Numbers of node types and edge types of a protocol. The words are a link to the codebook."
+  },
+  "fresco.EditRequestDialog.busy": {
+    "defaultMessage": "Your answer is being sent.",
+    "description": "Reason why the buttons are unavailable for a moment after a person answers a request to edit a protocol."
+  },
+  "fresco.EditRequestDialog.failed": {
+    "defaultMessage": "Your answer could not be sent. Please try again.",
+    "description": "Shown when the answer to a request to edit a protocol did not reach the server."
+  },
+  "fresco.EditRequestDialog.handOver": {
+    "defaultMessage": "Save and hand over",
+    "description": "Button that saves all changes and lets the person who asked edit the protocol."
+  },
+  "fresco.EditRequestDialog.idle": {
+    "defaultMessage": "If you do nothing for 10 minutes, {username} can start without an answer.",
+    "description": "Last sentence of the message shown when another person asks to edit a protocol. username is the full user name of the person who asks."
+  },
+  "fresco.EditRequestDialog.keep": {
+    "defaultMessage": "Keep editing",
+    "description": "Button that refuses the request of another person to edit the protocol."
+  },
+  "fresco.EditRequestDialog.notSaved": {
+    "defaultMessage": "Your last change could not be saved, so you are still editing. Save it, and then hand over again.",
+    "description": "Shown when a person hands a protocol over and the last change could not be saved."
+  },
+  "fresco.EditRequestDialog.saved": {
+    "defaultMessage": "Your changes are saved. When you hand over, you can still view the draft and ask for it back.",
+    "description": "Body of the message shown when another person asks to edit a protocol and there are no unsaved changes."
+  },
+  "fresco.EditRequestDialog.stageRefused": {
+    "defaultMessage": "This stage could not be saved, so you are still editing. Correct its problems, and then hand over again.",
+    "description": "Shown when a person hands a protocol over and the open stage cannot be saved because something in it is missing or wrong. The list of issues opens at the same time."
+  },
+  "fresco.EditRequestDialog.title": {
+    "defaultMessage": "{username} would like to edit",
+    "description": "Title of the message shown to the person who is editing a protocol when another person asks to edit it. username is the full user name of the person who asks."
+  },
+  "fresco.EditRequestDialog.unsaved": {
+    "defaultMessage": "This stage has changes that you have not saved. They are saved before you hand over. You can still view the draft and ask for it back.",
+    "description": "Body of the message shown when another person asks to edit a protocol while a stage with unsaved changes is open."
+  },
+  "fresco.ExperimentalFeatures.description": {
+    "defaultMessage": "These are features that we are still evaluating and that we don’t think are ready for everyday use yet. They may change or be removed at short notice. If you use one of these experimental features, please give us feedback on the <forum>community forum</forum>.",
+    "description": "Introduction of the section with experimental features. The tag makes a link to the Network Canvas community forum; keep the tag around the words that name the forum."
+  },
+  "fresco.ExperimentalFeatures.noOthers": {
+    "defaultMessage": "There are no other experimental features at the moment.",
+    "description": "Closing line of the section with experimental features, because there is only one."
+  },
+  "fresco.ExperimentalFeatures.notChanged": {
+    "defaultMessage": "The setting was not changed",
+    "description": "Title of the message shown when an experimental feature could not be turned on or off."
+  },
+  "fresco.ExperimentalFeatures.notSaved": {
+    "defaultMessage": "The change could not be saved. Try again.",
+    "description": "Explains why an experimental feature could not be turned on or off."
+  },
+  "fresco.ExperimentalFeatures.notice": {
+    "defaultMessage": "The implementation of an experimental feature may change between versions of Architect, Interviewer, or Fresco, and is not subject to <versioning>protocol schema versioning</versioning>.",
+    "description": "Information notice in the section with experimental features. The tag makes a link to the documentation about protocol schema versions; keep the tag around those words."
+  },
+  "fresco.ExperimentalFeatures.reviewDescription": {
+    "defaultMessage": "Provides automatically generated review feedback for your protocol, using an LLM. Looks for problems with structure, wording, and burden, and suggests fixes that you can choose to apply. Requires an internet connection.",
+    "description": "Description of the Automated Protocol Review experimental feature. \"LLM\" means a large language model, an AI text generator."
+  },
+  "fresco.ExperimentalFeatures.reviewTitle": {
+    "defaultMessage": "Automated Protocol Review",
+    "description": "Name of an experimental feature: its heading, and the accessible name of the switch that turns it on or off."
+  },
+  "fresco.ExperimentalFeatures.title": {
+    "defaultMessage": "Experimental features",
+    "description": "Title of the section where a researcher turns on experimental features for a protocol."
+  },
+  "fresco.ExperimentalFeatures.turnOffConfirm": {
+    "defaultMessage": "Turn off and remove details",
+    "description": "Button that turns off Automated Protocol Review and removes the study details saved in the protocol."
+  },
+  "fresco.ExperimentalFeatures.turnOffDescription": {
+    "defaultMessage": "The study details saved in this protocol for Automated Protocol Review will be removed.",
+    "description": "Explanation in the question asked when a researcher turns off Automated Protocol Review. The study details are the research questions, population and other facts about the study that they gave the review."
+  },
+  "fresco.ExperimentalFeatures.turnOffTitle": {
+    "defaultMessage": "Turn off Automated Protocol Review?",
+    "description": "Title of the question asked when a researcher turns off Automated Protocol Review while study details are saved in the protocol."
+  },
   "fresco.ExportProgressProvider.copyYourExportHasDownloaded": {
     "defaultMessage": "Your export has downloaded.",
-    "description": "Body of the success toast shown after an interview data export file has downloaded and every selected interview was included."
-  },
-  "fresco.ExportProgressProvider.copyYourExportHasDownloadedInterviewSCould": {
-    "defaultMessage": "Your export has downloaded. {value1, plural, one {# interview could not be exported.} other {# interviews could not be exported.}}",
-    "description": "Body of the success toast shown after an interview data export file has downloaded but some interviews were left out. value1 is the number of interviews that could not be exported."
+    "description": "Body of the success toast shown after an interview data export file has downloaded. Sentences about interviews that are not in the file can follow it."
   },
   "fresco.ExportProgressProvider.exportCancelled": {
     "defaultMessage": "Export cancelled",
@@ -179,6 +539,26 @@
     "defaultMessage": "Exporting interviews",
     "description": "Title of the progress toast shown while interview data is being prepared for export; the toast has a progress bar and a cancel button."
   },
+  "fresco.ExportProgressProvider.interviewsNotExported": {
+    "defaultMessage": "{count, plural, one {# interview could not be exported.} other {# interviews could not be exported.}}",
+    "description": "Sentence in the toast that is shown after an export of interview data. count is the number of selected interviews that could not be exported because of an error. The sentence can follow another sentence, and the sentence about test interviews that were left out can follow it."
+  },
+  "fresco.ExportProgressProvider.noInterviews": {
+    "defaultMessage": "There were no interviews to export.",
+    "description": "Body of the toast that is shown when none of the selected interviews exist any longer, for example because another user deleted them."
+  },
+  "fresco.ExportProgressProvider.nothingExported": {
+    "defaultMessage": "Nothing was exported",
+    "description": "Title of the persistent toast that is shown when an export contained no interviews, so that no file was downloaded."
+  },
+  "fresco.ExportProgressProvider.onlyTestInterviews": {
+    "defaultMessage": "{count, plural, one {The selected interview is a test interview} other {All # selected interviews are test interviews}}, and this export leaves out test interviews. To export {count, plural, one {it} other {them}}, turn off the option “Leave out test interviews”.",
+    "description": "Body of the toast that is shown when every selected interview was a test interview (an interview that Fresco generated) and the researcher chose to leave out test interviews. count is the number of selected interviews. “Leave out test interviews” is the name of an option in the export dialog."
+  },
+  "fresco.ExportProgressProvider.testInterviewsLeftOut": {
+    "defaultMessage": "{count, plural, one {# test interview was left out.} other {# test interviews were left out.}}",
+    "description": "Last sentence in the toast that is shown after an export of interview data. count is the number of test interviews (interviews that Fresco generated) that the export did not include, because the researcher chose to leave them out."
+  },
   "fresco.ExportProgressProvider.theExportWasCancelled": {
     "defaultMessage": "The export was cancelled.",
     "description": "Body of the toast shown after the researcher cancelled an interview data export; no file is downloaded."
@@ -186,6 +566,54 @@
   "fresco.ExportProgressProvider.yourExportDownloadedButItsStatusCould": {
     "defaultMessage": "Your export downloaded, but its status could not be updated. Refresh to see the latest.",
     "description": "Body of the toast shown when the export file downloaded but the exported status of the interviews could not be saved. Refresh means reload the page."
+  },
+  "fresco.FirstRun.browse": {
+    "defaultMessage": "Browse templates",
+    "description": "Link or button that shows the templates from which a new protocol can be made."
+  },
+  "fresco.FirstRun.create": {
+    "defaultMessage": "Create a new protocol",
+    "description": "Heading of the first of four ways to add the first protocol to Fresco."
+  },
+  "fresco.FirstRun.createDescription": {
+    "defaultMessage": "Choose a name and languages, then add stages one at a time. Participants cannot see the protocol until you publish it.",
+    "description": "Describes how a researcher creates a new protocol."
+  },
+  "fresco.FirstRun.import": {
+    "defaultMessage": "Import a protocol",
+    "description": "Heading of the last of four ways to add the first protocol to Fresco."
+  },
+  "fresco.FirstRun.importButton": {
+    "defaultMessage": "Import",
+    "description": "Button that opens the file chooser, to import a protocol file. A verb."
+  },
+  "fresco.FirstRun.importDescription": {
+    "defaultMessage": "Open a .netcanvas file from your computer, or drop one anywhere on this page.",
+    "description": "Describes how a protocol file is imported. .netcanvas is the file extension of a protocol file, which is not translated."
+  },
+  "fresco.FirstRun.newProtocol": {
+    "defaultMessage": "New protocol",
+    "description": "Button that opens the dialog to create the first protocol in Fresco."
+  },
+  "fresco.FirstRun.sample": {
+    "defaultMessage": "Explore the sample protocol",
+    "description": "Heading of the third of four ways to add the first protocol to Fresco. The sample protocol is an example that shows what Network Canvas can do."
+  },
+  "fresco.FirstRun.sampleDescription": {
+    "defaultMessage": "{count, plural, one {# stage that introduces} other {# stages that introduce}} the main features of Network Canvas.",
+    "description": "Describes the sample protocol. count is the number of its stages."
+  },
+  "fresco.FirstRun.template": {
+    "defaultMessage": "Start from a template",
+    "description": "Heading of the second of four ways to add the first protocol to Fresco."
+  },
+  "fresco.FirstRun.templateDescription": {
+    "defaultMessage": "{count, plural, one {# research template} other {# research templates}} that you can adapt, on topics such as caregiving and migration.",
+    "description": "Describes the templates from which a new protocol can be made. count is the number of templates."
+  },
+  "fresco.FirstRun.useSample": {
+    "defaultMessage": "Use the sample protocol",
+    "description": "Button that opens the dialog to create a protocol that is a copy of the sample protocol."
   },
   "fresco.FloatingToolbars.cancel": {
     "defaultMessage": "Cancel",
@@ -242,6 +670,94 @@
   "fresco.FloatingToolbars.undone": {
     "defaultMessage": "Change undone.",
     "description": "Said to people who use a screen reader when the last change to the open stage was undone."
+  },
+  "fresco.FollowerNote.openStage": {
+    "defaultMessage": "The stage “{stage}” is open.",
+    "description": "Shown to a person who can only view the draft of a protocol, below the sentence that says who is editing it. stage is the name of the stage that the person who is editing has open. That person’s changes to the stage are not visible until the stage is saved."
+  },
+  "fresco.FollowerNote.saved": {
+    "defaultMessage": "Last saved: <time></time>",
+    "description": "Shown to a person who can only view the draft of a protocol. The time tag becomes the time of the last saved change, for example “2 minutes ago”."
+  },
+  "fresco.ImportMatchDialog.cannotBeSeparate": {
+    "defaultMessage": "This is not possible, because Fresco can store a schema 8 protocol with the same content only once.",
+    "description": "Explains why a protocol file cannot be imported as a separate protocol. Schema 8 is an older version of the protocol format."
+  },
+  "fresco.ImportMatchDialog.draftDescription": {
+    "defaultMessage": "This protocol has not been published. The file becomes its draft. If the current draft has unpublished changes, they are saved as a separate protocol.",
+    "description": "Explains the choice to import a protocol file as the draft of a stored protocol that was never published."
+  },
+  "fresco.ImportMatchDialog.hash": {
+    "defaultMessage": "The stages and the codebook in “{file}” are the same as in “{name}”, but other parts are different.",
+    "description": "Says why a protocol file is similar to a stored protocol. file is the name of the file; name is the name of the stored protocol."
+  },
+  "fresco.ImportMatchDialog.import": {
+    "defaultMessage": "Import",
+    "description": "Button that imports a protocol file in the way that was chosen. A verb."
+  },
+  "fresco.ImportMatchDialog.name": {
+    "defaultMessage": "The protocol in “{file}” has the same name as “{name}”, but its content is different.",
+    "description": "Says why a protocol file is similar to a stored protocol. file is the name of the file; name is the name of the stored protocol."
+  },
+  "fresco.ImportMatchDialog.nextVersion": {
+    "defaultMessage": "As the next version of “{name}”",
+    "description": "Choice for a protocol file that is similar to a stored protocol. It completes the question “How do you want to import it?”. name is the name of the stored protocol."
+  },
+  "fresco.ImportMatchDialog.nextVersionDescription": {
+    "defaultMessage": "Version {version} is live. The file becomes the draft of this protocol. New interviews are not affected until you publish the draft. If the current draft has unpublished changes, they are saved as a separate protocol.",
+    "description": "Explains the choice to import a protocol file as the next version of a stored protocol. version is the number of the version that new interviews use."
+  },
+  "fresco.ImportMatchDialog.question": {
+    "defaultMessage": "How do you want to import it?",
+    "description": "Label of the two or more choices for a protocol file that is similar to protocols that are stored already."
+  },
+  "fresco.ImportMatchDialog.resources": {
+    "defaultMessage": "“{file}” contains some of the same resources as “{name}”.",
+    "description": "Says why a protocol file is similar to a stored protocol. Resources are the images, videos and other files of a protocol. file is the name of the file; name is the name of the stored protocol."
+  },
+  "fresco.ImportMatchDialog.separate": {
+    "defaultMessage": "As a separate protocol",
+    "description": "Choice for a protocol file that is similar to a stored protocol. It completes the question “How do you want to import it?”."
+  },
+  "fresco.ImportMatchDialog.separateDescription": {
+    "defaultMessage": "The new protocol has its own versions, participant link and interviews.",
+    "description": "Explains the choice to import a protocol file as a separate protocol."
+  },
+  "fresco.ImportMatchDialog.title": {
+    "defaultMessage": "{count, plural, =1 {This file resembles “{name}”} other {This file resembles # protocols}}",
+    "description": "Title of the dialog that asks how to import a protocol file that is similar to protocols that are stored already. count is the number of similar protocols; name is the name of the protocol when there is one."
+  },
+  "fresco.ImportProblemsDialog.draftIntroduction": {
+    "defaultMessage": "The protocol file is not complete. You cannot publish the draft until you correct the following problems.",
+    "description": "Introduces the list of files that are missing, and the number of other problems, in a protocol that was imported as a draft."
+  },
+  "fresco.ImportProblemsDialog.draftTitle": {
+    "defaultMessage": "“{name}” was imported as a draft",
+    "description": "Title of the dialog shown after an incomplete protocol file was imported. A draft is the version of a protocol that researchers edit and that no interview uses. name is the name of the protocol."
+  },
+  "fresco.ImportProblemsDialog.missingFiles": {
+    "defaultMessage": "Missing files",
+    "description": "Heading of the list of images, videos and other files that a protocol uses but that its protocol file does not contain."
+  },
+  "fresco.ImportProblemsDialog.notImportedIntroduction": {
+    "defaultMessage": "The protocol uses schema 8, and some of its files are missing. Fresco can import a schema 8 protocol only when all of its files are included. Export the protocol from Architect again, then import the new file.",
+    "description": "Explains why a protocol file could not be imported. Schema 8 is an older version of the protocol format. Architect is the application where protocols are made. A list of the missing files follows."
+  },
+  "fresco.ImportProblemsDialog.notImportedTitle": {
+    "defaultMessage": "“{name}” was not imported",
+    "description": "Title of the dialog shown when a protocol file could not be imported. name is the name of the protocol."
+  },
+  "fresco.ImportProblemsDialog.openDraft": {
+    "defaultMessage": "Open the draft",
+    "description": "Button that opens the draft of an imported protocol, so that its problems can be corrected."
+  },
+  "fresco.ImportProblemsDialog.otherProblems": {
+    "defaultMessage": "{count, plural, one {The content of the protocol has # problem.} other {The content of the protocol has # problems.}}",
+    "description": "Follows the list of missing files of an imported protocol, or replaces it when no file is missing. count is the number of problems in the content of the protocol, such as an empty prompt."
+  },
+  "fresco.ImportProblemsDialog.refusedIntroduction": {
+    "defaultMessage": "The protocol uses schema 8, and it could not be upgraded to the schema that Fresco uses for drafts. You can import the file as a separate protocol instead, which does not need an upgrade.",
+    "description": "Explains why a protocol file could not become the next version of a stored protocol. A schema is a version of the protocol format."
   },
   "fresco.ImportToastContent.complete": {
     "defaultMessage": "Import complete",
@@ -357,7 +873,7 @@
   },
   "fresco.InterviewsTable.Columns.protocolName": {
     "defaultMessage": "Protocol Name",
-    "description": "Column heading of the interviews table for the name of the interview protocol each interview was conducted with. Also the label of its filter."
+    "description": "Column heading of the interviews table for the name of the interview protocol each interview was conducted with."
   },
   "fresco.InterviewsTable.Columns.selectRow": {
     "defaultMessage": "Select row",
@@ -370,6 +886,10 @@
   "fresco.InterviewsTable.Columns.updated": {
     "defaultMessage": "Updated",
     "description": "Column heading of the interviews table for the time the interview was last changed. Past participle used as a label, not an action."
+  },
+  "fresco.InterviewsTable.Columns.version": {
+    "defaultMessage": "Version",
+    "description": "Column heading of the interviews table for the number of the protocol version that each interview uses."
   },
   "fresco.InterviewsTable.InterviewsSelectionBar.deleteSelected": {
     "defaultMessage": "Delete Selected",
@@ -390,6 +910,10 @@
   "fresco.InterviewsTable.InterviewsSelectionBar.selected": {
     "defaultMessage": "{value1, plural, one {# selected} other {# selected}}",
     "description": "Count of selected rows, shown in the floating bar at the bottom of the Interviews table once rows are selected. value1 is the number of selected interviews."
+  },
+  "fresco.InterviewsTable.InterviewsTable.actions": {
+    "defaultMessage": "Actions",
+    "description": "Heading of the column of the Interviews table with the button that opens the menu of an interview. Only screen readers announce it."
   },
   "fresco.InterviewsTable.InterviewsTable.error": {
     "defaultMessage": "Error",
@@ -435,13 +959,61 @@
     "defaultMessage": "The last issue is gone.",
     "description": "Said to people who use a screen reader when the last issue in the draft of a protocol was solved. The button that lists the issues has disappeared."
   },
-  "fresco.IssuesButton.count": {
-    "defaultMessage": "{count, plural, one {# issue} other {# issues}}",
-    "description": "Button that opens the list of issues in the draft of a protocol. It exists only while there is at least one issue."
+  "fresco.LanguagesPage.description": {
+    "defaultMessage": "The languages that participants can choose, and the translations that are missing.",
+    "description": "Introduction below the title of the Languages page."
   },
-  "fresco.IssuesButton.list": {
-    "defaultMessage": "Issues in the draft",
-    "description": "Accessible name of the list of issues in the draft of a protocol."
+  "fresco.LanguagesPage.title": {
+    "defaultMessage": "Languages",
+    "description": "Title of the page with the languages of a protocol and their translations."
+  },
+  "fresco.LatestActivity.none": {
+    "defaultMessage": "There is no activity yet.",
+    "description": "Shown on the first page of the dashboard in place of the latest changes when nothing has happened in Fresco."
+  },
+  "fresco.LatestActivity.title": {
+    "defaultMessage": "Recent activity",
+    "description": "Heading on the first page of the dashboard, above the latest changes to protocols, participants, interviews and settings."
+  },
+  "fresco.LatestActivity.viewAll": {
+    "defaultMessage": "View all activity",
+    "description": "Link below the latest changes on the dashboard. It opens the page with every change."
+  },
+  "fresco.LiveProtocolsList.completed": {
+    "defaultMessage": "{count, plural, other {# completed}}",
+    "description": "Beside a protocol on the dashboard: how many of its interviews are completed. count is that number."
+  },
+  "fresco.LiveProtocolsList.copyLink": {
+    "defaultMessage": "Copy the participant link of {name}",
+    "description": "Accessible name of the button on the dashboard that copies the link with which participants start an interview. name is the name of the protocol."
+  },
+  "fresco.LiveProtocolsList.inProgress": {
+    "defaultMessage": "{count, plural, other {# in progress}}",
+    "description": "Beside a protocol on the dashboard: how many of its interviews were started and are not completed. count is that number."
+  },
+  "fresco.LiveProtocolsList.noInterviews": {
+    "defaultMessage": "No interviews yet",
+    "description": "Beside a protocol on the dashboard that no participant has used."
+  },
+  "fresco.LiveProtocolsList.progress": {
+    "defaultMessage": "Completed interviews of {name}",
+    "description": "Accessible name of the bar that shows the percentage of the interviews of a protocol that are completed, on the dashboard. name is the name of the protocol."
+  },
+  "fresco.LiveProtocolsList.title": {
+    "defaultMessage": "Live protocols",
+    "description": "Heading on the first page of the dashboard, above the list of the protocols that participants can use now."
+  },
+  "fresco.LostChangeNotice.description": {
+    "defaultMessage": "The server did not confirm the last changes that you made, and they cannot be sent again. Look through the protocol, and make the changes again if they are missing.",
+    "description": "Body of the message shown above the draft of a protocol when one or more changes got no answer from the server and cannot be sent again, for example because another person edits the draft now."
+  },
+  "fresco.LostChangeNotice.dismiss": {
+    "defaultMessage": "Close this message",
+    "description": "Name of the button that closes the message about changes to the draft of a protocol that may not be saved."
+  },
+  "fresco.LostChangeNotice.title": {
+    "defaultMessage": "Your last changes may not be saved",
+    "description": "Title of the message shown above the draft of a protocol when one or more changes got no answer from the server and cannot be sent again."
   },
   "fresco.MapMenu.add": {
     "defaultMessage": "Add stage here",
@@ -499,6 +1071,10 @@
     "defaultMessage": "View skip logic",
     "description": "Command in the menu of the skip logic of a stage when the protocol cannot be changed. It opens the part of the stage editor with the skip logic."
   },
+  "fresco.MigrationProblems.title": {
+    "defaultMessage": "What needs to be corrected",
+    "description": "Heading of the list of problems that prevent the upgrade of a protocol to the current protocol format."
+  },
   "fresco.MovingStage.cancel": {
     "defaultMessage": "Cancel",
     "description": "Button that ends the move of a stage and leaves it where it was."
@@ -530,6 +1106,22 @@
   "fresco.NetlifyBadge.deploysByNetlify": {
     "defaultMessage": "Deploys by Netlify",
     "description": "Alternative text of the Netlify badge image in the footer of sandbox deployments, which links to netlify.com. Netlify is a company name and is not translated."
+  },
+  "fresco.NewProtocolDialog.fromTemplate": {
+    "defaultMessage": "New protocol from “{template}”",
+    "description": "Title of the dialog that asks for the name of a new protocol that starts as a copy of a template. template is the name of the template."
+  },
+  "fresco.NewProtocolDialog.title": {
+    "defaultMessage": "New protocol",
+    "description": "Title of the dialog that asks for the name and the languages of a new protocol."
+  },
+  "fresco.OlderSchemaNotice.description": {
+    "defaultMessage": "This version uses schema {schema, number}. This page is only shown for schema {current, number}.",
+    "description": "Body of the page shown when a person opens a page, such as the codebook, of a version that is stored in an older protocol format. schema and current are the numbers of the two formats."
+  },
+  "fresco.OlderSchemaNotice.title": {
+    "defaultMessage": "This page cannot be shown",
+    "description": "Title of the page shown when a person opens a page, such as the codebook, of a version that is stored in an older protocol format."
   },
   "fresco.OnboardSteps.ConfigureStorage.configureStorage": {
     "defaultMessage": "Configure Storage",
@@ -579,17 +1171,181 @@
     "defaultMessage": "Visit our documentation site to learn more about Fresco.",
     "description": "Description text in the \"About Fresco\" link card of the last setup step, inviting the researcher to open the documentation site."
   },
-  "fresco.OnboardSteps.UploadProtocol.ifYouDonAposTHaveA": {
-    "defaultMessage": "If you don't have a protocol yet, you can upload one later from the dashboard.",
-    "description": "Second paragraph in the protocol upload step of the setup wizard, reassuring a researcher without a protocol that they can upload one later from the dashboard."
+  "fresco.OverviewPage.compare": {
+    "defaultMessage": "Compare versions",
+    "description": "Button that opens the page that shows what is different between two versions of a protocol."
   },
-  "fresco.OnboardSteps.UploadProtocol.ifYouHaveAlreadyCreatedANetwork": {
-    "defaultMessage": "If you have already created a Network Canvas protocol ( <tag1>.netcanvas</tag1>) you can import it now.",
-    "description": "Paragraph in the protocol upload step of the setup wizard. tag1 wraps the file extension .netcanvas, shown in code style; keep the extension untranslated."
+  "fresco.OverviewPage.discard": {
+    "defaultMessage": "Discard the draft",
+    "description": "Name of the action that removes the unpublished changes of a protocol."
   },
-  "fresco.OnboardSteps.UploadProtocol.importProtocols": {
-    "defaultMessage": "Import Protocols",
-    "description": "Heading of the setup wizard step where the researcher can upload interview protocol files. Import is an action here (adding files to the installation)."
+  "fresco.OverviewPage.discardButton": {
+    "defaultMessage": "Discard draft",
+    "description": "Button that removes the unpublished changes of a protocol."
+  },
+  "fresco.OverviewPage.discardText": {
+    "defaultMessage": "{count, plural, one {Removes the # unpublished change.} other {Removes the # unpublished changes.}} Version {live, number} and all interviews stay as they are.",
+    "description": "Explains the action that removes the unpublished changes of a protocol. live is the version that new interviews use."
+  },
+  "fresco.OverviewPage.discardTextFirst": {
+    "defaultMessage": "No version is published, so this deletes the protocol.",
+    "description": "Explains the action that discards the draft of a protocol without a published version."
+  },
+  "fresco.OverviewPage.duplicate": {
+    "defaultMessage": "Duplicate as a new protocol",
+    "description": "Name of the action that makes a separate copy of a protocol."
+  },
+  "fresco.OverviewPage.duplicateButton": {
+    "defaultMessage": "Duplicate",
+    "description": "Button that makes a separate copy of a protocol. Verb."
+  },
+  "fresco.OverviewPage.duplicateText": {
+    "defaultMessage": "The copy has its own link, versions and interviews.",
+    "description": "Explains the action that makes a separate copy of a protocol."
+  },
+  "fresco.OverviewPage.duplicating": {
+    "defaultMessage": "The protocol is being copied.",
+    "description": "Reason why the button that copies a protocol does nothing at the moment."
+  },
+  "fresco.OverviewPage.files": {
+    "defaultMessage": "Files and copies",
+    "description": "Heading of the actions that copy a protocol or discard its draft."
+  },
+  "fresco.OverviewPage.interviews": {
+    "defaultMessage": "{count, plural, =0 {There are no interviews yet. Each one stays on the version that it starts with.} one {# interview in total, {inProgress, number} in progress. It stays on the version that it started with.} other {# interviews in total, {inProgress, number} in progress. Each one stays on the version that it started with.}}",
+    "description": "Above the list of the versions of a protocol. count is the number of all interviews, and inProgress is the number of those that are not finished."
+  },
+  "fresco.OverviewPage.live": {
+    "defaultMessage": "Version {version, number} is live, so new interviews use it.",
+    "description": "Below the title of the overview of a protocol: the version that new interviews use."
+  },
+  "fresco.OverviewPage.notDuplicated": {
+    "defaultMessage": "The protocol was not duplicated",
+    "description": "Title of the dialog shown when a protocol could not be copied. The body says why."
+  },
+  "fresco.OverviewPage.notLive": {
+    "defaultMessage": "This protocol has only a draft. Publish it when participants can take part.",
+    "description": "Below the title of the overview of a protocol that has no published version."
+  },
+  "fresco.OverviewPage.nothingToDiscard": {
+    "defaultMessage": "The draft has no unpublished changes.",
+    "description": "Reason why the draft of a protocol cannot be discarded: it is the same as the published version."
+  },
+  "fresco.OverviewPage.ok": {
+    "defaultMessage": "OK",
+    "description": "Button that closes the dialog about a protocol that could not be copied."
+  },
+  "fresco.OverviewPage.title": {
+    "defaultMessage": "Overview",
+    "description": "Title of the page with the versions, the links and the files of a protocol."
+  },
+  "fresco.OverviewPage.versions": {
+    "defaultMessage": "Versions",
+    "description": "Heading of the list with the draft and the versions of a protocol."
+  },
+  "fresco.ParticipantChanges.end": {
+    "defaultMessage": "End of the interview",
+    "description": "Shown in place of the name of a stage, in the list of stages that an upgrade of a protocol changes. The sentence beside it is about the last screen of an interview."
+  },
+  "fresco.ParticipantChanges.familyPedigree": {
+    "defaultMessage": "This stage uses the redesigned Family Pedigree interface.",
+    "description": "What the upgrade of a protocol changes in one stage. Family Pedigree is the name of an interface."
+  },
+  "fresco.ParticipantChanges.finish": {
+    "defaultMessage": "The last screen becomes a Finish Screen stage, with wording that you can change.",
+    "description": "What the upgrade of a protocol changes at the end of an interview. Finish Screen is the name of an interface."
+  },
+  "fresco.ParticipantChanges.introduction": {
+    "defaultMessage": "The introduction of this stage becomes an Information stage before it.",
+    "description": "What the upgrade of a protocol changes in one stage. Information is the name of an interface that shows text and pictures. The name of the stage is shown beside this sentence."
+  },
+  "fresco.ParticipantChanges.layouts": {
+    "defaultMessage": "This Sociogram becomes {count, plural, one {# stage} other {# stages}}, because its prompts use different layouts.",
+    "description": "What the upgrade of a protocol changes in one stage. Sociogram is the name of an interface. A layout is a set of saved positions of nodes. count is the number of stages after the upgrade, which is at least 2."
+  },
+  "fresco.ParticipantChanges.title": {
+    "defaultMessage": "Changes that participants may notice",
+    "description": "Heading of the list of stages of a protocol that are different for participants after the protocol is upgraded."
+  },
+  "fresco.ParticipantLinks.anonymous": {
+    "defaultMessage": "Anonymous participation link",
+    "description": "Name of the link that anybody can use to take part, without an entry in the list of participants."
+  },
+  "fresco.ParticipantLinks.cancel": {
+    "defaultMessage": "Cancel",
+    "description": "Button that closes the dialog in which links for participants are created."
+  },
+  "fresco.ParticipantLinks.chooseParticipants": {
+    "defaultMessage": "Choose participants",
+    "description": "Placeholder of the field for the participants who get a link to the interview, and the reason why the file cannot be downloaded yet."
+  },
+  "fresco.ParticipantLinks.copied": {
+    "defaultMessage": "The link was copied",
+    "description": "Message shown after the link for anonymous participation was copied to the clipboard."
+  },
+  "fresco.ParticipantLinks.copy": {
+    "defaultMessage": "Copy link",
+    "description": "Button that copies the link for anonymous participation to the clipboard."
+  },
+  "fresco.ParticipantLinks.copying": {
+    "defaultMessage": "Copying the link…",
+    "description": "Message shown while the link for anonymous participation is copied."
+  },
+  "fresco.ParticipantLinks.create": {
+    "defaultMessage": "Create links",
+    "description": "Button that opens the dialog in which links for participants are created."
+  },
+  "fresco.ParticipantLinks.download": {
+    "defaultMessage": "{count, plural, =0 {Download links} one {Download # link} other {Download # links}}",
+    "description": "Button that downloads a CSV file with one link for each chosen participant."
+  },
+  "fresco.ParticipantLinks.individual": {
+    "defaultMessage": "Links for individual participants",
+    "description": "Name of the links that each belong to one participant, and title of the dialog that creates them."
+  },
+  "fresco.ParticipantLinks.individualText": {
+    "defaultMessage": "A CSV file with one link for each participant that you choose.",
+    "description": "Explains the links that each belong to one participant."
+  },
+  "fresco.ParticipantLinks.lead": {
+    "defaultMessage": "These links always open the live version, so they stay the same when you publish.",
+    "description": "Explains the links with which participants open an interview."
+  },
+  "fresco.ParticipantLinks.noParticipants": {
+    "defaultMessage": "Add participants on the Participants page first.",
+    "description": "Reason why links for participants cannot be created: there are no participants."
+  },
+  "fresco.ParticipantLinks.notAllowed": {
+    "defaultMessage": "Anonymous participation is turned off in the settings.",
+    "description": "Reason why the link for anonymous participation cannot be copied."
+  },
+  "fresco.ParticipantLinks.notCopied": {
+    "defaultMessage": "The link could not be copied. Select it and copy it yourself.",
+    "description": "Message shown when the browser did not allow the link for anonymous participation to be copied."
+  },
+  "fresco.ParticipantLinks.notPublished": {
+    "defaultMessage": "The links work after you publish the first version.",
+    "description": "Reason why the links for participants cannot be used: the protocol has no published version."
+  },
+  "fresco.ParticipantLinks.participant": {
+    "defaultMessage": "participant",
+    "description": "Used after a number in the field in which participants are chosen, when one is chosen."
+  },
+  "fresco.ParticipantLinks.participantPlural": {
+    "defaultMessage": "participants",
+    "description": "Used after a number in the field in which participants are chosen, when several are chosen."
+  },
+  "fresco.ParticipantLinks.participants": {
+    "defaultMessage": "Participants",
+    "description": "Label of the field for the participants who get a link to the interview."
+  },
+  "fresco.ParticipantLinks.participantsHint": {
+    "defaultMessage": "The file contains one row for each of them.",
+    "description": "Hint for the field for the participants who get a link to the interview. The file is a CSV file."
+  },
+  "fresco.ParticipantLinks.title": {
+    "defaultMessage": "Links for participants",
+    "description": "Heading of the links with which participants open an interview."
   },
   "fresco.ParticipantModal.error": {
     "defaultMessage": "Error",
@@ -646,6 +1402,10 @@
   "fresco.ParticipantsTable.GenerateParticipantURLButton.failedToCopyURLToClipboard": {
     "defaultMessage": "Failed to copy URL to clipboard.",
     "description": "Error toast shown when copying a participant's unique interview link to the clipboard failed."
+  },
+  "fresco.ParticipantsTable.GenerateParticipantURLButton.liveVersion": {
+    "defaultMessage": "A new interview uses the version that is live when the participant opens the link.",
+    "description": "Hint in the popover opened by the Copy Unique URL button in the Participants table. The live version of a protocol is the published version that new interviews use."
   },
   "fresco.ParticipantsTable.GenerateParticipantURLButton.selectAProtocol": {
     "defaultMessage": "Select a Protocol...",
@@ -723,6 +1483,34 @@
     "defaultMessage": "Respect skip logic",
     "description": "Label of a switch in the preview settings. When it is on, the preview applies the skip logic of the protocol, and so it can skip stages."
   },
+  "fresco.PreviewHeader.close": {
+    "defaultMessage": "Close preview",
+    "description": "Button at the top of the preview of a protocol. It closes the window."
+  },
+  "fresco.PreviewHeader.exampleData": {
+    "defaultMessage": "This preview uses example data. Nothing that you enter here is saved.",
+    "description": "Note at the top of the preview of a protocol. The answers of the interview are filled in with example data."
+  },
+  "fresco.PreviewHeader.notSaved": {
+    "defaultMessage": "Nothing that you enter here is saved.",
+    "description": "Note at the top of the preview of a protocol, when no example data is filled in."
+  },
+  "fresco.PreviewHeader.restart": {
+    "defaultMessage": "Start again",
+    "description": "Button at the top of the preview of a protocol. It starts the preview from the beginning."
+  },
+  "fresco.PreviewHeader.title": {
+    "defaultMessage": "Preview",
+    "description": "Heading of the window in which a researcher tries out a protocol. A noun."
+  },
+  "fresco.PreviewWindow.endedDescription": {
+    "defaultMessage": "Open it again from <link>the protocol</link>.",
+    "description": "Shown in the preview window when the preview cannot continue. “it” is the preview. The link leads to the page of the protocol."
+  },
+  "fresco.PreviewWindow.endedTitle": {
+    "defaultMessage": "This preview has ended",
+    "description": "Heading of the preview window when the page that opened it was closed, so that the preview cannot continue."
+  },
   "fresco.PrimaryAction.ask": {
     "defaultMessage": "Ask to edit",
     "description": "Button that asks the person who is editing a protocol to let you edit it."
@@ -735,6 +1523,10 @@
     "defaultMessage": "Please wait a moment.",
     "description": "Reason why a button is unavailable while the action that it started is running."
   },
+  "fresco.PrimaryAction.draftExists": {
+    "defaultMessage": "You cannot edit from this version, because it uses an older schema and the protocol already has a draft.",
+    "description": "Reason why the button “Edit from this version” is unavailable. A schema is the format in which a protocol is stored. A version with an older schema can only be upgraded when the protocol has no draft."
+  },
   "fresco.PrimaryAction.editVersion": {
     "defaultMessage": "Edit from this version",
     "description": "Button that makes a new draft of a protocol from the published version that is shown."
@@ -742,10 +1534,6 @@
   "fresco.PrimaryAction.failed": {
     "defaultMessage": "You cannot edit the draft now",
     "description": "Title of the dialog shown when a request to edit a protocol did not succeed. The body says why."
-  },
-  "fresco.PrimaryAction.notAvailable": {
-    "defaultMessage": "This is not available yet.",
-    "description": "Reason why a button is unavailable in this version of Fresco."
   },
   "fresco.PrimaryAction.ok": {
     "defaultMessage": "OK",
@@ -759,9 +1547,21 @@
     "defaultMessage": "Start editing",
     "description": "Button that lets a person edit the draft of a protocol that nobody else is editing at the moment."
   },
+  "fresco.PrimaryAction.startHere": {
+    "defaultMessage": "Edit here instead",
+    "description": "Button that lets a person edit the draft of a protocol in this tab of the browser. The same person was editing it in another tab, which can then only show it."
+  },
+  "fresco.PrimaryAction.unreachable": {
+    "defaultMessage": "Fresco could not reach the server. Check your internet connection, and then try again.",
+    "description": "Body of the dialog shown when a request to edit a protocol got no answer from the server."
+  },
   "fresco.ProtocolContext.connecting": {
     "defaultMessage": "The draft is still opening.",
     "description": "Reason why the draft of a protocol cannot be edited yet: the page has just opened and Fresco is checking whether another person is editing."
+  },
+  "fresco.ProtocolContext.deleted": {
+    "defaultMessage": "This protocol was deleted.",
+    "description": "Reason why the draft of a protocol cannot be edited: a person has deleted the protocol while it was open."
   },
   "fresco.ProtocolContext.following": {
     "defaultMessage": "{username} is editing, so you can only view the draft.",
@@ -779,25 +1579,37 @@
     "defaultMessage": "A published version cannot be changed.",
     "description": "Reason why a published version of a protocol cannot be edited."
   },
-  "fresco.ProtocolImport.ProtocolImportDropzone.browseFiles": {
-    "defaultMessage": "Browse files",
-    "description": "Button in the protocol upload area that opens the computer's file picker so the researcher can choose protocol files instead of dragging them."
+  "fresco.ProtocolDeleted.back": {
+    "defaultMessage": "Show all protocols",
+    "description": "Link on the page about a deleted protocol. It leads to the list of all protocols."
   },
-  "fresco.ProtocolImport.ProtocolImportDropzone.copyDropFilesHere": {
-    "defaultMessage": "Drop files here",
-    "description": "Heading of the protocol upload area while the researcher is dragging a file over it, telling them to release it to upload."
+  "fresco.ProtocolDeleted.description": {
+    "defaultMessage": "“{name}” was deleted while you had it open. This page still has the draft as you last saw it, and you can download a copy. When you leave this page, the draft is gone.",
+    "description": "Body of the page shown when a person has deleted a protocol while it was open here. name is the name of the protocol. A button that downloads a copy is below it."
   },
-  "fresco.ProtocolImport.ProtocolImportDropzone.copyImportProtocols": {
-    "defaultMessage": "Import protocols",
-    "description": "Heading of the protocol upload area on the Protocols page when nothing is being dragged. Import is a verb: it uploads protocol files into this installation."
+  "fresco.ProtocolDeleted.download": {
+    "defaultMessage": "Download a copy",
+    "description": "Button that downloads the draft of a deleted protocol from the browser."
   },
-  "fresco.ProtocolImport.ProtocolImportDropzone.dragDropFilesHere": {
-    "defaultMessage": "Drag & drop <tag1>{value1}</tag1> files here",
-    "description": "Hint under the heading of the protocol upload area. value1 is the protocol file extension, shown in code style and not translated; tag1 wraps it."
+  "fresco.ProtocolDeleted.title": {
+    "defaultMessage": "This protocol was deleted",
+    "description": "Title of the page shown when a person has deleted a protocol while it was open here."
   },
-  "fresco.ProtocolImport.ProtocolImportPopover.importProtocols": {
-    "defaultMessage": "Import protocols",
-    "description": "Button on the Protocols page that opens a popover with a drop area for protocol files, and the accessible name of that popover. Verb: imports protocol files into this installation."
+  "fresco.ProtocolDeleted.unsaved": {
+    "defaultMessage": "The copy includes the changes to the open stage that you had not saved.",
+    "description": "Shown on the page about a deleted protocol when a stage with unsaved changes was open."
+  },
+  "fresco.ProtocolDropZone.drop": {
+    "defaultMessage": "Drop the file here to import it",
+    "description": "Shown over the page while a researcher drags a protocol file from the computer over it."
+  },
+  "fresco.ProtocolDropZone.wrongType": {
+    "defaultMessage": "This file was not imported",
+    "description": "Title of the notice shown when a researcher drops a file that is not a protocol file."
+  },
+  "fresco.ProtocolDropZone.wrongTypeDescription": {
+    "defaultMessage": "Fresco can import only {extension} files. “{file}” is a different type of file.",
+    "description": "Body of the notice shown when a researcher drops a file that is not a protocol file. extension is the file extension of a protocol file, which is not translated. file is the name of the file."
   },
   "fresco.ProtocolMenu.codebook": {
     "defaultMessage": "Codebook",
@@ -851,89 +1663,361 @@
     "defaultMessage": "{source}, read only",
     "description": "Shown on a narrow screen below the name of a protocol. source is the published version that is shown, for example “Version 2”."
   },
-  "fresco.ProtocolsTable.ActionsDropdown.actions": {
-    "defaultMessage": "Actions",
-    "description": "Heading at the top of the row actions menu in the protocols table; a plural noun naming the group of menu items below it."
+  "fresco.ProtocolRow.allCompleted": {
+    "defaultMessage": "All completed",
+    "description": "Says that every interview of a protocol is completed."
   },
-  "fresco.ProtocolsTable.ActionsDropdown.copyDownloadingProtocol": {
-    "defaultMessage": "Downloading protocol...",
-    "description": "Toast shown on the Protocols page while a protocol file is being downloaded after the researcher chose Download in the row menu."
+  "fresco.ProtocolRow.copyLink": {
+    "defaultMessage": "Copy participant link for {name}",
+    "description": "Accessible name of the button that copies the link with which participants start an interview of a protocol. name is the name of the protocol."
   },
-  "fresco.ProtocolsTable.ActionsDropdown.copyFailedToDownloadProtocolFile": {
-    "defaultMessage": "Failed to download protocol file",
-    "description": "Error message used when fetching the stored protocol file for the Download menu item fails, for example because the storage server answered with an error."
+  "fresco.ProtocolRow.edit": {
+    "defaultMessage": "Edit {name}",
+    "description": "Accessible name of the button that makes a draft of a published protocol and opens it. name is the name of the protocol."
   },
-  "fresco.ProtocolsTable.ActionsDropdown.copyProtocolDownloaded": {
-    "defaultMessage": "Protocol downloaded!",
-    "description": "Toast shown on the Protocols page after a protocol file has been downloaded from the row menu."
+  "fresco.ProtocolRow.editDraft": {
+    "defaultMessage": "Edit the draft of {name}",
+    "description": "Accessible name of the link that opens the draft of a protocol for editing. name is the name of the protocol."
   },
-  "fresco.ProtocolsTable.ActionsDropdown.download": {
+  "fresco.ProtocolRow.inProgress": {
+    "defaultMessage": "{count, plural, other {# in progress}}",
+    "description": "Number of interviews of a protocol that are not completed. count is that number."
+  },
+  "fresco.ProtocolRow.interviews": {
+    "defaultMessage": "Interviews",
+    "description": "Label of the number of interviews of a protocol in the list of protocols."
+  },
+  "fresco.ProtocolRow.lastEdited": {
+    "defaultMessage": "Last edited",
+    "description": "Label of the time when a protocol was last edited, in the list of protocols."
+  },
+  "fresco.ProtocolRow.noInterviews": {
+    "defaultMessage": "None",
+    "description": "Shown in place of the number of interviews of a protocol that has no interviews."
+  },
+  "fresco.ProtocolRow.notPublished": {
+    "defaultMessage": "Not published yet",
+    "description": "Shown below the number of interviews of a protocol that was never published, so that no interview can start."
+  },
+  "fresco.ProtocolRow.publishFirst": {
+    "defaultMessage": "Participants can use the link after you publish the protocol.",
+    "description": "Reason why the button that copies the participant link of a protocol is unavailable."
+  },
+  "fresco.ProtocolRow.viewDraft": {
+    "defaultMessage": "View the draft of {name}",
+    "description": "Accessible name of the link that opens the draft of a protocol while another person is editing it. name is the name of the protocol."
+  },
+  "fresco.ProtocolRowMenu.actions": {
+    "defaultMessage": "Actions for {name}",
+    "description": "Accessible name of the button that opens the menu of a protocol in the list of protocols. name is the name of the protocol."
+  },
+  "fresco.ProtocolRowMenu.copyLink": {
+    "defaultMessage": "Copy participant link",
+    "description": "Menu item that copies the link with which participants start an interview of a protocol."
+  },
+  "fresco.ProtocolRowMenu.delete": {
+    "defaultMessage": "Delete protocol",
+    "description": "Menu item that asks for confirmation and then deletes a protocol with all its versions."
+  },
+  "fresco.ProtocolRowMenu.download": {
+    "defaultMessage": "Download version {version, number}",
+    "description": "Menu item that downloads the file of the live version of a protocol. version is the number of the version."
+  },
+  "fresco.ProtocolRowMenu.downloadLive": {
     "defaultMessage": "Download",
-    "description": "Menu item in the row actions menu of the protocols table that downloads the original protocol file to the researcher's computer. A verb."
+    "description": "Menu item that would download the file of the live version of a protocol, which does not exist yet. A verb."
   },
-  "fresco.ProtocolsTable.ActionsDropdown.failedToDownloadProtocol": {
-    "defaultMessage": "Failed to download protocol.",
-    "description": "Error toast shown on the Protocols page when downloading a protocol file from the row menu failed."
+  "fresco.ProtocolRowMenu.duplicate": {
+    "defaultMessage": "Duplicate as a new protocol",
+    "description": "Menu item that makes a copy of a protocol."
   },
-  "fresco.ProtocolsTable.ActionsDropdown.openMenu": {
-    "defaultMessage": "Open menu",
-    "description": "Accessible name of the icon-only button at the end of each row of the protocols table that opens that protocol's actions menu; read only by screen readers."
+  "fresco.ProtocolRowMenu.edit": {
+    "defaultMessage": "Edit",
+    "description": "Menu item that makes a draft of a published protocol and opens it for editing. A verb."
   },
-  "fresco.ProtocolsTable.AnonymousRecruitmentURLButton.copyCopyingURLToClipboard": {
-    "defaultMessage": "Copying URL to clipboard...",
-    "description": "Toast shown on the Protocols page while the anonymous recruitment link of a protocol is being copied to the clipboard from its row button."
+  "fresco.ProtocolRowMenu.editDraft": {
+    "defaultMessage": "Edit draft",
+    "description": "Menu item that opens the draft of a protocol for editing."
   },
-  "fresco.ProtocolsTable.AnonymousRecruitmentURLButton.copyURLCopiedToClipboard": {
-    "defaultMessage": "URL copied to clipboard!",
-    "description": "Toast shown on the Protocols page after the anonymous recruitment link of a protocol has been copied to the clipboard."
+  "fresco.ProtocolRowMenu.notPublished": {
+    "defaultMessage": "Publish the protocol first",
+    "description": "Reason, shown below a menu item, why the item is unavailable for a protocol that was never published."
   },
-  "fresco.ProtocolsTable.AnonymousRecruitmentURLButton.failedToCopyURLToClipboard": {
-    "defaultMessage": "Failed to copy URL to clipboard.",
-    "description": "Error toast shown on the Protocols page when copying the anonymous recruitment link of a protocol to the clipboard failed, for example because the browser refused access."
+  "fresco.ProtocolRowMenu.open": {
+    "defaultMessage": "Open",
+    "description": "Menu item that opens a protocol. A verb."
   },
-  "fresco.ProtocolsTable.Columns.anonymousParticipationURL": {
-    "defaultMessage": "Anonymous Participation URL",
-    "description": "Column heading in the Protocols table, shown only when anonymous recruitment is on, above a button that copies the link a participant can open to start an interview without a personal identifier."
+  "fresco.ProtocolRowMenu.upgradeFirst": {
+    "defaultMessage": "Upgrade the protocol first",
+    "description": "Reason, shown below a menu item, why a protocol in an older format cannot be duplicated."
   },
-  "fresco.ProtocolsTable.Columns.imported": {
-    "defaultMessage": "Imported",
-    "description": "Column heading in the Protocols table above how long ago each protocol was uploaded to this installation. Clicking it sorts by that date."
+  "fresco.ProtocolRowMenu.viewDraft": {
+    "defaultMessage": "View draft",
+    "description": "Menu item that opens the draft of a protocol while another person is editing it."
   },
-  "fresco.ProtocolsTable.Columns.modified": {
-    "defaultMessage": "Modified",
-    "description": "Column heading in the Protocols table above how long ago each protocol was last modified, as recorded in the protocol. Clicking it sorts by that date."
+  "fresco.ProtocolVersionFilter.buttonName": {
+    "defaultMessage": "Protocol and version: {selection}",
+    "description": "Accessible name of the button of the protocol filter when something is chosen. selection is the name of the chosen protocol with its versions, or the number of chosen protocols."
   },
-  "fresco.ProtocolsTable.Columns.name": {
-    "defaultMessage": "Name",
-    "description": "Column heading in the Protocols table above the protocol names. Clicking it sorts the table by name."
+  "fresco.ProtocolVersionFilter.clear": {
+    "defaultMessage": "Clear filter",
+    "description": "Button at the end of the protocol filter that removes every choice in it."
   },
-  "fresco.ProtocolsTable.Columns.protocolIcon": {
-    "defaultMessage": "Protocol icon",
-    "description": "Alternative text of the small decorative protocol picture shown beside each protocol name in the Protocols table. Read only by screen readers."
+  "fresco.ProtocolVersionFilter.hint": {
+    "defaultMessage": "Choose a protocol, or only some of its versions.",
+    "description": "Description under the title of the filter that narrows the interviews table by protocol and version."
   },
-  "fresco.ProtocolsTable.Columns.schemaBadge": {
-    "defaultMessage": "Schema {version}",
-    "description": "Short badge beside a protocol in the protocols table, marking a protocol kept at an older schema version when it was imported. Its interviews run in the older version of the interview. {version} is that schema version number (for example 8)."
+  "fresco.ProtocolVersionFilter.interviews": {
+    "defaultMessage": "{count, plural, one {# interview} other {# interviews}}",
+    "description": "Beside a protocol or a version in the protocol filter: how many interviews used it."
   },
-  "fresco.ProtocolsTable.Columns.selectAll": {
-    "defaultMessage": "Select all",
-    "description": "Accessible name of the checkbox in the header of the Protocols table that selects every protocol on the page. Read only by screen readers."
+  "fresco.ProtocolVersionFilter.noProtocols": {
+    "defaultMessage": "There are no published protocols.",
+    "description": "Shown in the protocol filter above the interviews table when Fresco has no protocol that interviews can use."
   },
-  "fresco.ProtocolsTable.Columns.selectRow": {
-    "defaultMessage": "Select row",
-    "description": "Accessible name of the checkbox at the start of each row of the Protocols table that selects that one protocol. Read only by screen readers."
+  "fresco.ProtocolVersionFilter.severalProtocols": {
+    "defaultMessage": "{count, plural, one {# protocol} other {# protocols}}",
+    "description": "Label of the button of the protocol filter when more than one protocol is chosen. count is the number of chosen protocols."
   },
-  "fresco.ProtocolsTable.ProtocolsTableClient.byName": {
-    "defaultMessage": "by name",
-    "description": "Name of the only field the search box above the Protocols table searches; it completes a phrase such as Search by name and refers to the protocol name."
+  "fresco.ProtocolVersionFilter.someVersions": {
+    "defaultMessage": "{name}, {count, plural, one {version} other {versions}} {versions}",
+    "description": "Label of the button of the protocol filter when only some versions of one protocol are chosen. name is the name of the protocol, versions is a list of version numbers such as “2 and 3”, count is how many numbers the list has."
   },
-  "fresco.ProtocolsTable.ProtocolsTableClient.deleteSelected": {
-    "defaultMessage": "Delete Selected",
-    "description": "Button in the floating bar that appears when protocols are selected in the Protocols table. It opens a confirmation to delete the selected protocols."
+  "fresco.ProtocolVersionFilter.title": {
+    "defaultMessage": "Protocol and version",
+    "description": "Title of the filter above the interviews table that narrows the list to protocols, or to some versions of a protocol. Also the label of its button when nothing is chosen."
   },
-  "fresco.ProtocolsTable.ProtocolsTableClient.tableLabel": {
-    "defaultMessage": "Protocols",
-    "description": "Accessible name of the table listing protocols, announced by screen readers when it is reached."
+  "fresco.ProtocolVersionFilter.version": {
+    "defaultMessage": "Version {version, number}",
+    "description": "Label of a checkbox in the protocol filter, below the name of a protocol, that chooses one version of the protocol."
+  },
+  "fresco.ProtocolsList.count": {
+    "defaultMessage": "{count, plural, one {# protocol} other {# protocols}}",
+    "description": "Number of protocols in the list on the Protocols page, which changes while a researcher searches. count is that number."
+  },
+  "fresco.ProtocolsList.dropHint": {
+    "defaultMessage": "You can also drop a .netcanvas file anywhere on this page to import it.",
+    "description": "Hint below the list of protocols. .netcanvas is the file extension of a protocol file, which is not translated."
+  },
+  "fresco.ProtocolsList.find": {
+    "defaultMessage": "Find a protocol",
+    "description": "Name and placeholder of the field that finds protocols by name on the Protocols page."
+  },
+  "fresco.ProtocolsList.import": {
+    "defaultMessage": "Import",
+    "description": "Button at the top of the Protocols page that opens the file chooser, to import a protocol file. A verb."
+  },
+  "fresco.ProtocolsList.interviews": {
+    "defaultMessage": "Interviews",
+    "description": "Heading of the column with the number of interviews of each protocol on the Protocols page."
+  },
+  "fresco.ProtocolsList.lastEdited": {
+    "defaultMessage": "Last edited",
+    "description": "Heading of the column that says when each protocol was last edited on the Protocols page."
+  },
+  "fresco.ProtocolsList.leadEmpty": {
+    "defaultMessage": "You do not have any protocols yet. A protocol defines the stages of an interview.",
+    "description": "Introduction below the heading of the Protocols page when Fresco contains no protocols."
+  },
+  "fresco.ProtocolsList.newProtocol": {
+    "defaultMessage": "New protocol",
+    "description": "Button at the top of the Protocols page that opens the dialog to create a protocol."
+  },
+  "fresco.ProtocolsList.none": {
+    "defaultMessage": "No protocols match “{search}”.",
+    "description": "Shown in place of the list of protocols when the search finds nothing. search is what the researcher typed."
+  },
+  "fresco.ProtocolsList.protocol": {
+    "defaultMessage": "Protocol",
+    "description": "Heading of the column with the names of the protocols on the Protocols page."
+  },
+  "fresco.ProtocolsList.templates": {
+    "defaultMessage": "Templates",
+    "description": "Link at the top of the Protocols page that leads to the templates from which a new protocol can be made."
+  },
+  "fresco.PublishDialog.cancel": {
+    "defaultMessage": "Cancel",
+    "description": "Button that closes the dialog without publishing the protocol."
+  },
+  "fresco.PublishDialog.changedMeanwhile": {
+    "defaultMessage": "The draft has changed",
+    "description": "Title of a notice in the dialog that publishes a protocol: the draft is not the one that the person has read about."
+  },
+  "fresco.PublishDialog.changedMeanwhileDescription": {
+    "defaultMessage": "Nothing was published. Read the new list of changes, then publish again. Your version note is kept.",
+    "description": "Body of the notice that the draft changed while a person was about to publish it."
+  },
+  "fresco.PublishDialog.changes": {
+    "defaultMessage": "{count, plural, =0 {No changes to the content since version {version}} one {# change since version {version}} other {# changes since version {version}}}",
+    "description": "Heading of the list of changes in the dialog that publishes a protocol. version is the version that new interviews use now. The number is 0 when only the files of the resources are different."
+  },
+  "fresco.PublishDialog.checkAgain": {
+    "defaultMessage": "Check again",
+    "description": "Button that checks again whether the draft of a protocol can be published."
+  },
+  "fresco.PublishDialog.close": {
+    "defaultMessage": "Close",
+    "description": "Button that closes the dialog that publishes a protocol, when publication is not possible now."
+  },
+  "fresco.PublishDialog.completed": {
+    "defaultMessage": "{count, plural, =0 {No completed interviews} one {# completed interview} other {# completed interviews}}",
+    "description": "Label in the dialog that publishes a protocol, with the number of interviews that are finished."
+  },
+  "fresco.PublishDialog.completedDescription": {
+    "defaultMessage": "They do not change. You can export them as before.",
+    "description": "What the publication of a protocol means for interviews that are finished."
+  },
+  "fresco.PublishDialog.data": {
+    "defaultMessage": "Data from earlier versions will differ",
+    "description": "Title of a warning before a protocol is published. A list of the data that new interviews will no longer collect in the same way follows."
+  },
+  "fresco.PublishDialog.failed": {
+    "defaultMessage": "The draft could not be checked",
+    "description": "Title of the dialog that publishes a protocol when the check of the draft did not succeed. The body says why."
+  },
+  "fresco.PublishDialog.first": {
+    "defaultMessage": "This is the first version",
+    "description": "Heading in the dialog that publishes a protocol, in place of the list of changes, when no version was published before."
+  },
+  "fresco.PublishDialog.firstDescription": {
+    "defaultMessage": "Participants can take part when it is published. You can continue to edit the draft afterwards, and publish it again.",
+    "description": "Explains the publication of the first version of a protocol."
+  },
+  "fresco.PublishDialog.inProgress": {
+    "defaultMessage": "{count, plural, =0 {No interviews in progress} one {# interview in progress} other {# interviews in progress}}",
+    "description": "Label in the dialog that publishes a protocol, with the number of interviews that have started and are not finished."
+  },
+  "fresco.PublishDialog.inProgressDescription": {
+    "defaultMessage": "They continue on the version that they started with.",
+    "description": "What the publication of a protocol means for interviews that are in progress. A list with the number of interviews for each version follows."
+  },
+  "fresco.PublishDialog.inProgressOn": {
+    "defaultMessage": "{count, number} on version {version, number}",
+    "description": "Item of the list of versions with interviews in progress. count is the number of interviews on that version."
+  },
+  "fresco.PublishDialog.interviews": {
+    "defaultMessage": "What happens to interviews",
+    "description": "Heading in the dialog that publishes a protocol, above the effect on new interviews and on interviews that exist."
+  },
+  "fresco.PublishDialog.leaseLost": {
+    "defaultMessage": "Only the person who is editing the draft can publish it.",
+    "description": "Body of the dialog that publishes a protocol when the person who opened it is no longer the one who edits the draft, and has not tried to publish it."
+  },
+  "fresco.PublishDialog.leave": {
+    "defaultMessage": "Leave without publishing?",
+    "description": "Title of the question shown when a person leaves the page after writing a note in the dialog that publishes a protocol."
+  },
+  "fresco.PublishDialog.leaveConfirm": {
+    "defaultMessage": "Leave",
+    "description": "Button that leaves the page, so that the note is lost."
+  },
+  "fresco.PublishDialog.leaveDescription": {
+    "defaultMessage": "The version note that you wrote will be lost.",
+    "description": "Body of the question shown when a person leaves the page after writing a note in the dialog that publishes a protocol."
+  },
+  "fresco.PublishDialog.loading": {
+    "defaultMessage": "Checking the draft",
+    "description": "Title of the dialog that publishes a protocol while Fresco checks whether the draft can be published."
+  },
+  "fresco.PublishDialog.new": {
+    "defaultMessage": "New interviews",
+    "description": "Label in the dialog that publishes a protocol, above what the publication means for interviews that start later."
+  },
+  "fresco.PublishDialog.newDescription": {
+    "defaultMessage": "They use version {version, number} as soon as you publish it. Links for participants stay the same.",
+    "description": "What the publication of a protocol means for new interviews. version is the number that the draft gets."
+  },
+  "fresco.PublishDialog.notCompared": {
+    "defaultMessage": "The changes cannot be listed",
+    "description": "Heading in the dialog that publishes a protocol, in place of the list of changes."
+  },
+  "fresco.PublishDialog.notComparedDescription": {
+    "defaultMessage": "Version {version, number} uses an older schema, so Fresco cannot compare it with the draft.",
+    "description": "Explains why there is no list of changes in the dialog that publishes a protocol. version is the version that new interviews use now. A schema is the format of a protocol file."
+  },
+  "fresco.PublishDialog.notEditing": {
+    "defaultMessage": "You are no longer editing",
+    "description": "Title of the dialog that publishes a protocol when another person has started to edit it, or when the person has stopped editing."
+  },
+  "fresco.PublishDialog.notEditingDescription": {
+    "defaultMessage": "Only the person who is editing the draft can publish it. The draft was not published.",
+    "description": "Body of the dialog that publishes a protocol when the person who opened it is no longer the one who edits the draft, and tried to publish it."
+  },
+  "fresco.PublishDialog.notPublished": {
+    "defaultMessage": "Fresco cannot confirm that the version is published",
+    "description": "Title of the message in the dialog that publishes a protocol when the server gave no answer. The body asks the person to try again."
+  },
+  "fresco.PublishDialog.notSaved": {
+    "defaultMessage": "Your last change is not saved yet. Close this dialog, save the change, then publish again.",
+    "description": "Body of the dialog that publishes a protocol when the last change to the draft could not be saved."
+  },
+  "fresco.PublishDialog.note": {
+    "defaultMessage": "Version note (optional)",
+    "description": "Label of the field for a note about the version of a protocol that is about to be published."
+  },
+  "fresco.PublishDialog.noteHint": {
+    "defaultMessage": "Your team sees this note in the list of versions.",
+    "description": "Hint for the field for a note about a version of a protocol."
+  },
+  "fresco.PublishDialog.older": {
+    "defaultMessage": "The draft is based on an earlier version",
+    "description": "Title of a warning before a protocol is published: the draft started from a version that is older than the one that new interviews use."
+  },
+  "fresco.PublishDialog.olderDescription": {
+    "defaultMessage": "The draft started from version {based, number}, but version {live, number} is live. Changes that were made in version {live, number} are not in the draft, unless somebody made them again.",
+    "description": "Warning before a protocol is published. based is the version that the draft started from, and live is the later version that new interviews use."
+  },
+  "fresco.PublishDialog.published": {
+    "defaultMessage": "Version {version, number} is live",
+    "description": "Title of the message shown after a protocol was published."
+  },
+  "fresco.PublishDialog.publishedDescription": {
+    "defaultMessage": "New interviews use it from now on.",
+    "description": "Body of the message shown after a protocol was published."
+  },
+  "fresco.PublishDialog.publishing": {
+    "defaultMessage": "Publishing version {version, number}…",
+    "description": "Shown on the button that publishes a protocol while Fresco publishes it."
+  },
+  "fresco.PublishDialog.refused": {
+    "defaultMessage": "Version {version, number} cannot be published yet",
+    "description": "Title of the dialog that publishes a protocol when problems of the draft prevent it. version is the number that the draft gets."
+  },
+  "fresco.PublishDialog.safeToRepeat": {
+    "defaultMessage": "You can publish again. Only one version will be created.",
+    "description": "Added to the message that the server gave no answer when a person published a protocol."
+  },
+  "fresco.PublishDialog.stay": {
+    "defaultMessage": "Stay",
+    "description": "Button that keeps the page and the note open."
+  },
+  "fresco.PublishDialog.title": {
+    "defaultMessage": "Publish version {version, number}",
+    "description": "Title of the dialog that publishes the draft of a protocol, and the button in it that does so. version is the number that the draft gets."
+  },
+  "fresco.PublishDialog.unchanged": {
+    "defaultMessage": "No changes to publish",
+    "description": "Title of the dialog that publishes a protocol when the draft is the same as a published version."
+  },
+  "fresco.PublishDialog.unchangedDescription": {
+    "defaultMessage": "The draft is the same as a version that is already published.",
+    "description": "Body of the dialog that publishes a protocol when there is nothing to publish."
+  },
+  "fresco.PublishRefused.advice": {
+    "defaultMessage": "You can publish without fixing this",
+    "description": "Heading of the list of advice about a protocol. It does not prevent the publication."
+  },
+  "fresco.PublishRefused.blocking": {
+    "defaultMessage": "Fix these before you publish",
+    "description": "Heading of the list of problems that prevent the publication of a protocol."
+  },
+  "fresco.PublishRefused.found": {
+    "defaultMessage": "{count, plural, one {Fresco checked the draft and found # problem that prevents publishing.} other {Fresco checked the draft and found # problems that prevent publishing.}} {live, select, none {Your changes are saved in the draft.} other {Version {live} is still live, and your changes are saved in the draft.}}",
+    "description": "Shown when a draft cannot be published. count is the number of problems. live is the number of the version that new interviews use, or “none” when no version was published yet."
+  },
+  "fresco.PublishRefused.open": {
+    "defaultMessage": "Open",
+    "description": "Button beside a problem of a protocol that opens the page where the problem can be corrected."
   },
   "fresco.RecoveryCodes.copyCopied": {
     "defaultMessage": "Copied!",
@@ -1010,6 +2094,58 @@
   "fresco.ResetButton.thisActionWillDeleteALLApplicationData": {
     "defaultMessage": "This action will delete ALL application data, including interviews and protocols. This action cannot be undone. Do you want to continue?",
     "description": "Body text of the dialog that confirms deleting all data on the installation. Warns that interviews and protocols are lost for good; ALL is emphasised."
+  },
+  "fresco.ResourcesPage.description": {
+    "defaultMessage": "Files and keys that the stages use. See the <documentation>documentation</documentation> for more information.",
+    "description": "Introduction below the title of the Resources page. The tag makes a link to the documentation about resources; keep the tag around the words that name the documentation."
+  },
+  "fresco.ResourcesPage.title": {
+    "defaultMessage": "Resources",
+    "description": "Title of the page with the files and API keys that a protocol uses."
+  },
+  "fresco.ReviewControl.failed": {
+    "defaultMessage": "The review was not completed. The Review protocol button shows the reason.",
+    "description": "Said to people who use a screen reader when the automated review of a protocol could not be completed. “Review protocol” is the label of a button."
+  },
+  "fresco.ReviewControl.finished": {
+    "defaultMessage": "The review is finished. {count, plural, =0 {It found no problems.} one {It found # problem.} other {It found # problems.}}",
+    "description": "Said to people who use a screen reader when the automated review of a protocol is finished. count is the number of problems that it found."
+  },
+  "fresco.ReviewControl.review": {
+    "defaultMessage": "Review protocol",
+    "description": "Button that opens the automated review of a protocol, or the dialog that starts one when the protocol has no review."
+  },
+  "fresco.ReviewControl.reviewing": {
+    "defaultMessage": "Reviewing…",
+    "description": "Label of the button that opens the automated review of a protocol, while the review is being written."
+  },
+  "fresco.ReviewControl.undecided": {
+    "defaultMessage": "Review protocol ({count, plural, one {# problem} other {# problems}} to decide)",
+    "description": "Button that opens the automated review of a protocol. count is the number of problems in the review for which the researcher has not yet chosen what to do."
+  },
+  "fresco.ReviewPage.back": {
+    "defaultMessage": "Back to the summary",
+    "description": "Link from the page where a protocol is reviewed to the Summary page of the protocol."
+  },
+  "fresco.ReviewPage.connection": {
+    "defaultMessage": "Your browser sends the protocol and the study details directly to the server of your model. The server must accept requests from the address of this Fresco, which is <address>{origin}</address>.",
+    "description": "Explains, on the page where a language model of the researcher reviews a protocol, how the server of the model must be set up. origin is the web address of this installation of Fresco, such as https://fresco.example.org."
+  },
+  "fresco.ReviewPage.description": {
+    "defaultMessage": "Your own model reads the protocol, lists the problems that it finds and suggests a fix for each one.",
+    "description": "Introduction below the title of the page where a language model of the researcher reviews a protocol. “Your own model” is a model that the researcher runs or that their institution provides."
+  },
+  "fresco.ReviewPage.settings": {
+    "defaultMessage": "The settings of your model, with its API key, and the review are stored only in this browser.",
+    "description": "Explains, on the page where a language model of the researcher reviews a protocol, where the settings and the review are kept. An API key is a credential."
+  },
+  "fresco.ReviewPage.title": {
+    "defaultMessage": "Protocol review",
+    "description": "Title of the page where a language model of the researcher reviews a protocol."
+  },
+  "fresco.ReviewPage.turnedOff": {
+    "defaultMessage": "Automated Protocol Review is turned off for this protocol. It is one of the <link>experimental features</link> of the protocol.",
+    "description": "Shown instead of the button that starts a review when the review is turned off for the protocol. The words in the link lead to the setting that turns it on. “Automated Protocol Review” is the name of the setting."
   },
   "fresco.S3ConfigForm.aKIAIOSFODNN7EXAMPLE": {
     "defaultMessage": "AKIAIOSFODNN7EXAMPLE",
@@ -1303,6 +2439,14 @@
     "defaultMessage": "Your username should be at least 4 characters, and must not contain any spaces.",
     "description": "Hint shown under the username field of the first-account form in the setup wizard, explaining the rules for a valid username."
   },
+  "fresco.SignedOutNotice.description": {
+    "defaultMessage": "Keep this page open, because changes that are not saved exist only here. <link>Sign in again in a new tab</link>, then return to this page to continue.",
+    "description": "Body of the message shown above a protocol when the person was signed out while the page was open. The link element opens the sign-in page in a new tab."
+  },
+  "fresco.SignedOutNotice.title": {
+    "defaultMessage": "You are signed out",
+    "description": "Title of the message shown above a protocol when the person was signed out while the page was open."
+  },
   "fresco.SkipDecision.more": {
     "defaultMessage": "More actions for the skip logic of “{stage}”",
     "description": "Accessible name of the button on the map that opens a menu, to edit or remove the skip logic of a stage. stage is the name of the stage."
@@ -1346,6 +2490,22 @@
   "fresco.StageCard.more": {
     "defaultMessage": "More actions for “{stage}”",
     "description": "Accessible name of the button on a stage of the map that opens a menu, for example to move or delete the stage. stage is the name of the stage."
+  },
+  "fresco.StageCopyActions.copy": {
+    "defaultMessage": "Copy the stage",
+    "description": "Button that copies the content of an open stage, with the changes that were not saved, to the clipboard as JSON."
+  },
+  "fresco.StageCopyActions.download": {
+    "defaultMessage": "Download the stage",
+    "description": "Button that downloads the content of an open stage, with the changes that were not saved, as a JSON file."
+  },
+  "fresco.StageCopyActions.fileName": {
+    "defaultMessage": "Stage",
+    "description": "Name of the downloaded JSON file that contains a stage, used when the stage has no name."
+  },
+  "fresco.StageCopyActions.fileType": {
+    "defaultMessage": "JSON file",
+    "description": "Type of the file that contains a stage, shown by the browser in the window where the person chooses a place for the file."
   },
   "fresco.StageEditorPage.cannotAdd": {
     "defaultMessage": "You cannot add a stage now",
@@ -1623,21 +2783,205 @@
     "defaultMessage": "Third-party managed storage. Easy to set up — just paste your API token.",
     "description": "Short description under the UploadThing option in the setup wizard's storage provider choice. The API token is the UploadThing token the researcher pastes into the form below."
   },
+  "fresco.SummaryPage.description": {
+    "defaultMessage": "The whole protocol, which you can print or save as a PDF.",
+    "description": "Introduction below the title of the Summary page."
+  },
+  "fresco.SummaryPage.print": {
+    "defaultMessage": "Print",
+    "description": "Button that prints the summary of a protocol or saves it as a PDF. Print is a verb."
+  },
+  "fresco.SummaryPage.review": {
+    "defaultMessage": "Review protocol",
+    "description": "Link from the Summary page to the page where a model of the researcher reviews the protocol."
+  },
+  "fresco.SummaryPage.title": {
+    "defaultMessage": "Summary",
+    "description": "Title of the page that shows a whole protocol in a form that can be printed."
+  },
   "fresco.SummaryStatistics.SummaryStatistics.interviews": {
     "defaultMessage": "Interviews",
-    "description": "Title of the dashboard summary card that shows the number of interviews; the card links to the Interviews page. Upper-cased small heading."
-  },
-  "fresco.SummaryStatistics.SummaryStatistics.participantIcon": {
-    "defaultMessage": "Participant icon",
-    "description": "Alternative text of the decorative person icon on the Participants summary card of the dashboard; read only by screen readers."
+    "description": "Label of the number of interviews on the first page of the dashboard. It is a link to the Interviews page."
   },
   "fresco.SummaryStatistics.SummaryStatistics.participants": {
     "defaultMessage": "Participants",
-    "description": "Title of the dashboard summary card that shows the number of study participants; the card links to the Participants page. Upper-cased small heading."
+    "description": "Label of the number of study participants on the first page of the dashboard. It is a link to the Participants page."
   },
   "fresco.SummaryStatistics.SummaryStatistics.protocols": {
     "defaultMessage": "Protocols",
-    "description": "Title of the dashboard summary card that shows the number of installed protocols; the card links to the Protocols page. Upper-cased small heading."
+    "description": "Label of the number of protocols on the first page of the dashboard. It is a link to the Protocols page."
+  },
+  "fresco.SummaryStatistics.completed": {
+    "defaultMessage": "Completed interviews",
+    "description": "Label of the number of completed interviews on the first page of the dashboard. It is a link to the list of these interviews."
+  },
+  "fresco.SummaryStatistics.inProgress": {
+    "defaultMessage": "{count, plural, other {# in progress}}",
+    "description": "Beside the number of interviews on the first page of the dashboard: how many of them were started and are not completed. count is that number."
+  },
+  "fresco.SummaryStatistics.live": {
+    "defaultMessage": "{count, plural, other {# live}}",
+    "description": "Beside the number of protocols on the first page of the dashboard: how many of them participants can use now. count is that number."
+  },
+  "fresco.SummaryStatistics.notExported": {
+    "defaultMessage": "{count, plural, other {# not exported}}",
+    "description": "Beside the number of completed interviews on the first page of the dashboard: how many of them have not been exported. Test interviews are not counted. count is that number."
+  },
+  "fresco.SummaryStatistics.notStarted": {
+    "defaultMessage": "{count, plural, one {# has not started} other {# have not started}}",
+    "description": "Beside the number of participants on the first page of the dashboard: how many of them have not started an interview. count is that number."
+  },
+  "fresco.TakenOverPage.addedAgain": {
+    "defaultMessage": "This stage was removed and added again, and your unsaved changes are kept",
+    "description": "Title of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back, for example with Undo."
+  },
+  "fresco.TakenOverPage.addedAgainDescription": {
+    "defaultMessage": "Your changes cannot be restored automatically. Copy the text that you need from the table, or download the stage or the protocol. Then discard your changes to open the stage.",
+    "description": "Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back. “Discard your changes” refers to the “Discard my changes” button on the same page."
+  },
+  "fresco.TakenOverPage.asSaved": {
+    "defaultMessage": "As saved",
+    "description": "In the table with unsaved changes to a stage, in the column “Saved in the draft”: the value of the setting cannot be shown in the table."
+  },
+  "fresco.TakenOverPage.changed": {
+    "defaultMessage": "Changed",
+    "description": "In the table with unsaved changes to a stage, in the column “Your change”: the setting is changed, but its value cannot be shown in the table."
+  },
+  "fresco.TakenOverPage.changedStage": {
+    "defaultMessage": "This stage has changed since you opened it. If you restore your changes, they are added to the saved stage. Where the same setting was changed twice, your version is used.",
+    "description": "Shown above the table of unsaved changes when another person has changed the same stage in the meantime. It says what the “Restore my changes” button does."
+  },
+  "fresco.TakenOverPage.changedTwice": {
+    "defaultMessage": "Also changed by another person",
+    "description": "In the table with unsaved changes to a stage, below the saved value of a setting that another person has changed in the meantime."
+  },
+  "fresco.TakenOverPage.changes": {
+    "defaultMessage": "Your unsaved changes",
+    "description": "Heading of the table with the changes that a person has made to a stage and not saved."
+  },
+  "fresco.TakenOverPage.decide": {
+    "defaultMessage": "Another person has changed this stage. Restore your changes or discard them before you continue.",
+    "description": "Body of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same stage in the meantime."
+  },
+  "fresco.TakenOverPage.discard": {
+    "defaultMessage": "Discard my changes",
+    "description": "Button that deletes the unsaved changes of a person to a stage, after a question."
+  },
+  "fresco.TakenOverPage.discardDescription": {
+    "defaultMessage": "Your unsaved changes to this stage will be deleted. You cannot undo this.",
+    "description": "Body of the dialog that asks whether the unsaved changes of a person to a stage should be deleted."
+  },
+  "fresco.TakenOverPage.discardTitle": {
+    "defaultMessage": "Discard your changes?",
+    "description": "Title of the dialog that asks whether the unsaved changes of a person to a stage should be deleted."
+  },
+  "fresco.TakenOverPage.download": {
+    "defaultMessage": "Download the protocol",
+    "description": "Button that downloads the protocol as a file, with the unsaved changes of the person in it."
+  },
+  "fresco.TakenOverPage.empty": {
+    "defaultMessage": "Empty",
+    "description": "In the table with unsaved changes to a stage, in place of a value: the setting has no text."
+  },
+  "fresco.TakenOverPage.inDraft": {
+    "defaultMessage": "Saved in the draft",
+    "description": "Heading of the second column of the table with unsaved changes to a stage. The column contains the values that are saved in the draft of the protocol."
+  },
+  "fresco.TakenOverPage.keep": {
+    "defaultMessage": "Keep my changes",
+    "description": "Button that closes the question whether the unsaved changes to a stage should be deleted, and keeps them."
+  },
+  "fresco.TakenOverPage.other": {
+    "defaultMessage": "Other settings",
+    "description": "In the first column of the table with unsaved changes to a stage: all changes that belong to no field with a name, such as new variables."
+  },
+  "fresco.TakenOverPage.otherTab": {
+    "defaultMessage": "You are editing in another tab now, and your unsaved changes are kept",
+    "description": "Title of the message shown above an open stage with unsaved changes when the same person has started to edit the protocol in another tab or window of the browser."
+  },
+  "fresco.TakenOverPage.readOnly": {
+    "defaultMessage": "The changes are only in this tab. Nobody else can see them, and nothing in the draft was overwritten.",
+    "description": "Body of the message shown above an open stage with unsaved changes when the person may no longer edit the protocol. “The changes” are the changes that this person has not saved."
+  },
+  "fresco.TakenOverPage.removed": {
+    "defaultMessage": "This stage was removed, and your unsaved changes are kept",
+    "description": "Title of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol."
+  },
+  "fresco.TakenOverPage.removedDescription": {
+    "defaultMessage": "The stage is not in the draft now, so your changes cannot be restored here. To keep them, copy or download the stage, or download the protocol.",
+    "description": "Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol."
+  },
+  "fresco.TakenOverPage.restore": {
+    "defaultMessage": "Restore my changes",
+    "description": "Button that puts the unsaved changes of a person back into the form of the stage. They still have to be saved."
+  },
+  "fresco.TakenOverPage.restoreLater": {
+    "defaultMessage": "You can restore your changes when you can edit again.",
+    "description": "Reason why the “Restore my changes” button is unavailable: the person cannot edit the protocol now."
+  },
+  "fresco.TakenOverPage.returned": {
+    "defaultMessage": "You can edit again, and your unsaved changes are kept",
+    "description": "Title of the message shown above an open stage with unsaved changes when the person may edit the protocol again, and another person has changed the same stage in the meantime."
+  },
+  "fresco.TakenOverPage.setting": {
+    "defaultMessage": "Setting",
+    "description": "Heading of the first column of the table with unsaved changes to a stage. The column contains the names of the fields."
+  },
+  "fresco.TakenOverPage.stageName": {
+    "defaultMessage": "Stage name",
+    "description": "Name of a setting in the table with unsaved changes to a stage: the name of the stage itself."
+  },
+  "fresco.TakenOverPage.stopped": {
+    "defaultMessage": "You are no longer editing, and your unsaved changes are kept",
+    "description": "Title of the message shown above an open stage with unsaved changes when the person may no longer edit the protocol, for example because the computer was asleep. Nobody else is editing."
+  },
+  "fresco.TakenOverPage.takenOver": {
+    "defaultMessage": "{username} is editing now, and your unsaved changes are kept",
+    "description": "Title of the message shown above an open stage when another person has started to edit the protocol while there were unsaved changes in the stage. username is the full user name of that person."
+  },
+  "fresco.TakenOverPage.unchangedStage": {
+    "defaultMessage": "Nobody else has changed this stage since you opened it. When you can edit again, your changes return to the form.",
+    "description": "Shown above the table of unsaved changes while the person cannot edit the protocol and nobody has changed the same stage."
+  },
+  "fresco.TakenOverPage.yours": {
+    "defaultMessage": "Your change",
+    "description": "Heading of the third column of the table with unsaved changes to a stage. The column contains the values that the person has entered and not saved."
+  },
+  "fresco.TemplateGallery.edgeTypes": {
+    "defaultMessage": "Edge types",
+    "description": "Label of the names of the edge types of a template."
+  },
+  "fresco.TemplateGallery.languages": {
+    "defaultMessage": "Languages",
+    "description": "Label of the languages of a template."
+  },
+  "fresco.TemplateGallery.list": {
+    "defaultMessage": "Templates",
+    "description": "Accessible name of the list of templates from which a new protocol can be made."
+  },
+  "fresco.TemplateGallery.nodeTypes": {
+    "defaultMessage": "Node types",
+    "description": "Label of the names of the node types of a template."
+  },
+  "fresco.TemplateGallery.none": {
+    "defaultMessage": "None",
+    "description": "Shown in place of the names of the node types or of the edge types of a template that has none."
+  },
+  "fresco.TemplateGallery.skipLogic": {
+    "defaultMessage": "This stage has skip logic",
+    "description": "Shown below a stage of a template that some participants do not see, because of a rule in the protocol."
+  },
+  "fresco.TemplateGallery.stageCount": {
+    "defaultMessage": "{count, plural, one {# stage} other {# stages}}",
+    "description": "Number of stages of a template. count is that number."
+  },
+  "fresco.TemplateGallery.stages": {
+    "defaultMessage": "Stages",
+    "description": "Heading of the list of the stages of a template."
+  },
+  "fresco.TemplateGallery.use": {
+    "defaultMessage": "Use this template",
+    "description": "Button that opens the dialog to create a protocol that is a copy of the template that is shown."
   },
   "fresco.TopBar.language": {
     "defaultMessage": "Language: {language}",
@@ -1795,6 +3139,118 @@
     "defaultMessage": "You need to add a new UploadThing API key before you can upload protocols. See the <tag1> upgrade documentation </tag1> for more information.",
     "description": "Body of the red alert on the dashboard about the old UploadThing configuration. The tag1 element is a link to the upgrade documentation; keep the tags around the link text."
   },
+  "fresco.UpgradeDialog.confirm": {
+    "defaultMessage": "Create the draft",
+    "description": "Button that upgrades a protocol to the current protocol format and creates a draft from the result."
+  },
+  "fresco.UpgradeDialog.earlier": {
+    "defaultMessage": "<strong>Version {version, number} stays as it is.</strong> {count, plural, =0 {} one {Its # interview does not change.} other {Its # interviews do not change.}}",
+    "description": "Says that the upgrade of a protocol does not affect an earlier published version, which new interviews do not use. The strong element is bold. count is the number of interviews of the version."
+  },
+  "fresco.UpgradeDialog.introduction": {
+    "defaultMessage": "This protocol uses schema 8, which cannot be edited in Fresco. If you continue, Fresco creates a draft that uses schema 9. You can preview the draft before you publish it.",
+    "description": "Explains why a protocol must be upgraded before it can be edited. A schema is a version of the protocol format. A draft is the version of a protocol that researchers edit and that no interview uses."
+  },
+  "fresco.UpgradeDialog.live": {
+    "defaultMessage": "<strong>Version {version, number} stays as it is.</strong> {count, plural, =0 {It remains live.} one {It remains live, and its # interview does not change.} other {It remains live, and its # interviews do not change.}}",
+    "description": "Says that the upgrade of a protocol does not affect the published version. The strong element is bold. Live means that new interviews use the version. count is the number of interviews of the version."
+  },
+  "fresco.UpgradeDialog.title": {
+    "defaultMessage": "Upgrade “{name}”",
+    "description": "Title of the dialog that asks whether to upgrade a protocol to the current protocol format, so that it can be edited. name is the name of the protocol."
+  },
+  "fresco.UpgradeProgress.failed": {
+    "defaultMessage": "Could not be read",
+    "description": "State of a data file that Fresco could not read."
+  },
+  "fresco.UpgradeProgress.files": {
+    "defaultMessage": "Data files",
+    "description": "Name of the list of data files of a protocol, such as rosters, that Fresco reads before it upgrades the protocol."
+  },
+  "fresco.UpgradeProgress.introduction": {
+    "defaultMessage": "Fresco is checking what an upgrade would change in this protocol. Nothing is changed yet.",
+    "description": "Explains what Fresco does while the dialog that checks a protocol before its upgrade is open."
+  },
+  "fresco.UpgradeProgress.notRead": {
+    "defaultMessage": "{count, plural, one {# data file could not be read.} other {# data files could not be read.}} The upgrade needs all data files. Try again.",
+    "description": "Shown when Fresco could not read some data files of a protocol. There is a “Try again” button beside each of these files. count is the number of these files."
+  },
+  "fresco.UpgradeProgress.ok": {
+    "defaultMessage": "Read",
+    "description": "State of a data file that Fresco has read. “Read” is a past participle here."
+  },
+  "fresco.UpgradeProgress.progress": {
+    "defaultMessage": "{done, number} of {count, plural, one {# data file} other {# data files}} read",
+    "description": "Progress while Fresco reads the data files of a protocol. done is the number of files that were read; count is the number of all files."
+  },
+  "fresco.UpgradeProgress.reading": {
+    "defaultMessage": "Reading…",
+    "description": "State of a data file that Fresco is reading now."
+  },
+  "fresco.UpgradeProgress.retry": {
+    "defaultMessage": "Try again",
+    "description": "Button that repeats an action that failed: reading one data file, or checking a protocol."
+  },
+  "fresco.UpgradeProgress.retryFile": {
+    "defaultMessage": "Try again: {file}",
+    "description": "Accessible name of the “Try again” button beside a data file that could not be read. It must start with the same words as the visible label of the button. file is the name of the file."
+  },
+  "fresco.UpgradeProgress.stopped": {
+    "defaultMessage": "The protocol could not be checked",
+    "description": "Heading of an alert shown when an error occurred while Fresco found out what an upgrade of a protocol would change."
+  },
+  "fresco.UpgradeProgress.stoppedDescription": {
+    "defaultMessage": "An error occurred. Check your connection, then try again.",
+    "description": "Explains what to do when Fresco could not check a protocol before its upgrade. A “Try again” button is in the same dialog."
+  },
+  "fresco.UpgradeProgress.title": {
+    "defaultMessage": "Checking “{name}”",
+    "description": "Title of the dialog shown while Fresco finds out what an upgrade of a protocol to the current protocol format would change. name is the name of the protocol."
+  },
+  "fresco.UpgradeProgress.waiting": {
+    "defaultMessage": "Waiting",
+    "description": "State of a data file that Fresco has not started to read."
+  },
+  "fresco.UpgradeRefused.correct": {
+    "defaultMessage": "Correct the problems in Architect 8.",
+    "description": "The second step for a protocol that cannot be upgraded. Architect is the application where protocols are made; 8 is its version."
+  },
+  "fresco.UpgradeRefused.download": {
+    "defaultMessage": "Download this version",
+    "description": "Button that downloads the file of a published version of a protocol, and the first of the steps for a protocol that cannot be upgraded."
+  },
+  "fresco.UpgradeRefused.downloadStep": {
+    "defaultMessage": "Download this version. You receive the protocol file of version {version, number}.",
+    "description": "The first step for a protocol that cannot be upgraded. It refers to the “Download this version” button."
+  },
+  "fresco.UpgradeRefused.introduction": {
+    "defaultMessage": "This protocol uses schema 8. It must be upgraded before you can edit it in Fresco, but the upgrade found problems that you must correct first. No draft was created.",
+    "description": "Explains why a protocol cannot be edited. A schema is a version of the protocol format. A draft is the version of a protocol that researchers edit."
+  },
+  "fresco.UpgradeRefused.load": {
+    "defaultMessage": "Load a corrected file",
+    "description": "Button that opens the file chooser, for the corrected file of a protocol that could not be upgraded."
+  },
+  "fresco.UpgradeRefused.loadStep": {
+    "defaultMessage": "Load the corrected file. Fresco then creates the draft.",
+    "description": "The last step for a protocol that cannot be upgraded. It refers to the “Load a corrected file” button."
+  },
+  "fresco.UpgradeRefused.next": {
+    "defaultMessage": "What to do next",
+    "description": "Heading of the numbered steps that a researcher follows when a protocol cannot be upgraded."
+  },
+  "fresco.UpgradeRefused.stillLive": {
+    "defaultMessage": "<strong>Version {version, number} is still live.</strong> {count, plural, =0 {New interviews can start as usual.} one {New interviews can start as usual, and its # interview is not affected.} other {New interviews can start as usual, and its # interviews are not affected.}}",
+    "description": "Reassures the researcher when a protocol could not be upgraded. The strong element is bold. Live means that new interviews use the version. count is the number of interviews of the version."
+  },
+  "fresco.UpgradeRefused.title": {
+    "defaultMessage": "“{name}” cannot be upgraded yet",
+    "description": "Title of the dialog shown when a protocol has problems that prevent its upgrade to the current protocol format. name is the name of the protocol."
+  },
+  "fresco.UpgradeRefused.unchanged": {
+    "defaultMessage": "<strong>Version {version, number} has not changed.</strong> {count, plural, =0 {} one {Its # interview is not affected.} other {Its # interviews are not affected.}}",
+    "description": "Reassures the researcher when an earlier version of a protocol, which new interviews do not use, could not be upgraded. The strong element is bold. count is the number of interviews of the version."
+  },
   "fresco.UploadThingModal.copyTheTokenByClickingTheCopy": {
     "defaultMessage": "Copy the token by clicking the Copy button (see screenshot below).",
     "description": "Step 5 in the UploadThing key dialog: use the Copy button on the UploadThing website to copy the API token. A screenshot of that page follows. Copy names a button there."
@@ -1882,6 +3338,78 @@
   "fresco.VersionChip.short": {
     "defaultMessage": "v{version, number}",
     "description": "Short form of the number of a published version of a protocol, such as “v3”, in a small badge. The accessible name of the badge says “Version 3”."
+  },
+  "fresco.VersionRow.actions": {
+    "defaultMessage": "Actions: {source}",
+    "description": "Accessible name of the button that opens the menu with more actions for the draft or a version of a protocol. source is its name, such as “Version 3”."
+  },
+  "fresco.VersionRow.changes": {
+    "defaultMessage": "{count, plural, =0 {No changes since version {version, number}.} one {# change since version {version, number}. Participants cannot see it until you publish.} other {# changes since version {version, number}. Participants cannot see them until you publish.}}",
+    "description": "Shown below the draft of a protocol. version is the published version that the draft is based on."
+  },
+  "fresco.VersionRow.chip": {
+    "defaultMessage": "v{version, number}",
+    "description": "Short form of the number that the draft of a protocol gets when it is published, such as “v4”, in a small box beside the name of the draft."
+  },
+  "fresco.VersionRow.compareWithDraft": {
+    "defaultMessage": "Compare with the draft",
+    "description": "Menu item that shows what is different between a version of a protocol and the draft."
+  },
+  "fresco.VersionRow.compareWithLive": {
+    "defaultMessage": "Compare with version {version, number}",
+    "description": "Menu item that shows what is different between the draft of a protocol and the version that new interviews use."
+  },
+  "fresco.VersionRow.download": {
+    "defaultMessage": "Download",
+    "description": "Button that downloads the draft or a version of a protocol as a file. Verb."
+  },
+  "fresco.VersionRow.downloadName": {
+    "defaultMessage": "Download: {source}",
+    "description": "Accessible name of the button that downloads the draft or a version of a protocol. source is its name, such as “Version 3”. It must start with the visible word of the button, “Download”."
+  },
+  "fresco.VersionRow.editFrom": {
+    "defaultMessage": "Edit from this version",
+    "description": "Menu item that starts the draft of a protocol again from a published version."
+  },
+  "fresco.VersionRow.edited": {
+    "defaultMessage": "{username} last edited it {time}",
+    "description": "Shown with the draft of a protocol. username is the full user name of a person, and time is a relative time such as “12 minutes ago”, or a date."
+  },
+  "fresco.VersionRow.editedAt": {
+    "defaultMessage": "Last edited {time}",
+    "description": "Shown with the draft of a protocol when the person who edited it is not known. time is a relative time such as “12 minutes ago”, or a date."
+  },
+  "fresco.VersionRow.inProgress": {
+    "defaultMessage": "{count, plural, =0 {All completed} other {# in progress}}",
+    "description": "Below the number of interviews that use a version of a protocol: how many of them have started and are not finished."
+  },
+  "fresco.VersionRow.interviews": {
+    "defaultMessage": "{count, plural, =0 {No interviews} one {# interview} other {# interviews}}",
+    "description": "The number of interviews that use a published version of a protocol."
+  },
+  "fresco.VersionRow.makeLive": {
+    "defaultMessage": "Use for new interviews",
+    "description": "Menu item that makes an earlier version of a protocol the live version."
+  },
+  "fresco.VersionRow.openStages": {
+    "defaultMessage": "Open the stages",
+    "description": "Menu item that opens the stages of the draft or of a version of a protocol."
+  },
+  "fresco.VersionRow.published": {
+    "defaultMessage": "{username} published it on {date}",
+    "description": "Shown with a published version of a protocol. username is the full user name of a person."
+  },
+  "fresco.VersionRow.publishedAt": {
+    "defaultMessage": "Published on {date}",
+    "description": "Shown with a published version of a protocol when the person who published it is not known."
+  },
+  "fresco.VersionRow.review": {
+    "defaultMessage": "Review changes",
+    "description": "Button that opens the dialog in which the changes of the draft are shown and published."
+  },
+  "fresco.VersionRow.unpublished": {
+    "defaultMessage": "No version is published yet, so participants cannot take part.",
+    "description": "Shown below the draft of a protocol that has no published version."
   },
   "fresco.VersionSection.anErrorOccurredWhileFetchingTheLatest": {
     "defaultMessage": "An error occurred while fetching the latest version information.",
@@ -2015,6 +3543,10 @@
     "defaultMessage": "Username already taken",
     "description": "Error shown in the first-account form of the setup wizard when the chosen username could not be saved, because it is already used."
   },
+  "fresco.actions.createProtocol.copyName": {
+    "defaultMessage": "{name} (copy)",
+    "description": "Name that is given to a protocol that is a duplicate of another protocol. name is the name of the other protocol."
+  },
   "fresco.actions.importProtocol.savedCopyName": {
     "defaultMessage": "{name} (saved copy)",
     "description": "Name that is given to a copy of a protocol. The copy keeps the unpublished changes that somebody made to the protocol before a protocol file was imported as its next version. name is the name of the protocol."
@@ -2074,6 +3606,10 @@
   "fresco.actions.participants.copyFailedToUpdateParticipant": {
     "defaultMessage": "Failed to update participant",
     "description": "Error shown to the researcher when saving edits to an existing participant's identifier or label fails on the server."
+  },
+  "fresco.actions.protocolDrafts.savedCopyName": {
+    "defaultMessage": "{name} (saved copy)",
+    "description": "Name that is given to a copy of a protocol. The copy keeps the unpublished changes that somebody made to the protocol before the draft was replaced by an earlier version. name is the name of the protocol."
   },
   "fresco.actions.protocols.copyFailedToCleanUpUploadedFiles": {
     "defaultMessage": "Failed to clean up uploaded files",
@@ -2583,9 +4119,141 @@
     "defaultMessage": "User {username} deleted {count, plural, one {user} other {users}}: {users}.",
     "description": "Accounts deleted by a researcher; users is a locale-formatted list. User-controlled values are literal data, not translated copy."
   },
+  "fresco.activity.page.back": {
+    "defaultMessage": "Back to the dashboard",
+    "description": "Link on the page with all activity that leads to the first page of the dashboard."
+  },
+  "fresco.activity.page.lead": {
+    "defaultMessage": "Changes to protocols, participants, interviews and settings.",
+    "description": "Introduction below the heading of the page that lists every change that was made in Fresco."
+  },
+  "fresco.activity.page.title": {
+    "defaultMessage": "Recent activity",
+    "description": "Heading of the page of the dashboard that lists every change that was made in Fresco."
+  },
   "fresco.apiToken.activeToken": {
     "defaultMessage": "Active token: {name}",
     "description": "Accessible label for an API token activation switch. Name is its description, never its secret."
+  },
+  "fresco.compareProtocols.afterStage": {
+    "defaultMessage": "After “{stage}”",
+    "description": "Position of a stage that was moved, in one of the two versions of a protocol that are compared. stage is the name of the stage before it."
+  },
+  "fresco.compareProtocols.atStart": {
+    "defaultMessage": "At the beginning",
+    "description": "Position of a stage that was moved, in one of the two versions of a protocol that are compared: no stage that kept its place is before it."
+  },
+  "fresco.compareProtocols.attribute": {
+    "defaultMessage": "{entity, select, node {Attribute of the node type “{type}”} edge {Attribute of the edge type “{type}”} other {Attribute of ego}}",
+    "description": "Shown below the name of an attribute in the list of changes between two versions of a protocol. type is the name of the node type or edge type. Ego is the participant."
+  },
+  "fresco.compareProtocols.attributeCount": {
+    "defaultMessage": "{count, plural, one {With # attribute} other {With # attributes}}",
+    "description": "Shown for a node type or an edge type that was added to a protocol or removed from it."
+  },
+  "fresco.compareProtocols.attributeType": {
+    "defaultMessage": "Different attribute type",
+    "description": "What is different in an attribute between two versions of a protocol: the kind of answer that it stores, for example a number in place of text."
+  },
+  "fresco.compareProtocols.defaultLanguage": {
+    "defaultMessage": "Default language",
+    "description": "Setting of a protocol, in the list of changes between two versions of it."
+  },
+  "fresco.compareProtocols.description": {
+    "defaultMessage": "Description",
+    "description": "Part of the details of a protocol, in the list of changes between two versions of it. Noun."
+  },
+  "fresco.compareProtocols.dynamicAttribute": {
+    "defaultMessage": "{entity, select, node {Dynamic attribute of the node type “{type}”} edge {Dynamic attribute of the edge type “{type}”} other {Dynamic attribute of ego}}",
+    "description": "Shown below the name of a dynamic attribute in the list of changes between two versions of a protocol. type is the name of the node type or edge type. Ego is the participant."
+  },
+  "fresco.compareProtocols.edgeType": {
+    "defaultMessage": "Edge type",
+    "description": "Shown below the name of an edge type in the list of changes between two versions of a protocol."
+  },
+  "fresco.compareProtocols.ego": {
+    "defaultMessage": "Ego",
+    "description": "Name of the participant in the list of changes between two versions of a protocol."
+  },
+  "fresco.compareProtocols.experiments": {
+    "defaultMessage": "Experimental features",
+    "description": "Part of the details of a protocol, in the list of changes between two versions of it."
+  },
+  "fresco.compareProtocols.fallbackLanguage": {
+    "defaultMessage": "Fallback language",
+    "description": "Setting of a protocol, in the list of changes between two versions of it: the language that is used where the default language has no translation."
+  },
+  "fresco.compareProtocols.fields": {
+    "defaultMessage": "{kind, select, added {{count, plural, one {# form field added} other {# form fields added}}} removed {{count, plural, one {# form field removed} other {# form fields removed}}} other {{count, plural, one {# form field changed} other {# form fields changed}}}}",
+    "description": "What is different in the form of a stage between two versions of a protocol."
+  },
+  "fresco.compareProtocols.interfaceText": {
+    "defaultMessage": "Wording of buttons and messages",
+    "description": "Part of a protocol, in the list of changes between two versions of it: the wording of the interview that belongs to no stage."
+  },
+  "fresco.compareProtocols.language": {
+    "defaultMessage": "Language",
+    "description": "Shown below the name of a language in the list of changes between two versions of a protocol."
+  },
+  "fresco.compareProtocols.layout": {
+    "defaultMessage": "Layout",
+    "description": "Shown below the name of a layout in the list of changes between two versions of a protocol. A layout stores the positions of nodes on a canvas. Noun."
+  },
+  "fresco.compareProtocols.name": {
+    "defaultMessage": "Protocol name",
+    "description": "Part of the details of a protocol, in the list of changes between two versions of it."
+  },
+  "fresco.compareProtocols.nodeType": {
+    "defaultMessage": "Node type",
+    "description": "Shown below the name of a node type in the list of changes between two versions of a protocol."
+  },
+  "fresco.compareProtocols.options": {
+    "defaultMessage": "{kind, select, added {Option “{value}” added} removed {Option “{value}” removed} other {Option “{value}” changed}}",
+    "description": "What is different in the options of an attribute between two versions of a protocol. value is the stored value of the option."
+  },
+  "fresco.compareProtocols.participant": {
+    "defaultMessage": "Participant",
+    "description": "Shown below the word “Ego” in the list of changes between two versions of a protocol."
+  },
+  "fresco.compareProtocols.prompts": {
+    "defaultMessage": "{kind, select, added {{count, plural, one {# prompt added} other {# prompts added}}} removed {{count, plural, one {# prompt removed} other {# prompts removed}}} other {{count, plural, one {# prompt changed} other {# prompts changed}}}}",
+    "description": "What is different in the prompts of a stage between two versions of a protocol. A prompt is a question or an instruction for the participant."
+  },
+  "fresco.compareProtocols.protocolSetting": {
+    "defaultMessage": "Setting of the protocol",
+    "description": "Shown below the name of a setting that belongs to the whole protocol, such as “Protocol name”, in the list of changes between two versions of a protocol."
+  },
+  "fresco.compareProtocols.resource": {
+    "defaultMessage": "Resource",
+    "description": "Shown below the name of a resource, such as an image or a data file, in the list of changes between two versions of a protocol."
+  },
+  "fresco.compareProtocols.settings": {
+    "defaultMessage": "Different settings",
+    "description": "What is different in a part of a protocol, such as a stage or an attribute, between two versions of the protocol, when Fresco does not name the settings."
+  },
+  "fresco.compareProtocols.shownWhen": {
+    "defaultMessage": "{destination, select, stage {Shown only when {condition}. Otherwise, the next stage is “{stage}”.} finish {Shown only when {condition}. Otherwise, the next stage is the one that ends the interview.} other {Shown only when {condition}.}}",
+    "description": "The skip logic of a stage in one of the two versions of a protocol that are compared. condition is one or more rules, such as “Age is less than 18”. stage is the name of the stage that follows when this stage is not shown."
+  },
+  "fresco.compareProtocols.skipLogic": {
+    "defaultMessage": "Skip logic",
+    "description": "Shown below the name of a stage in the list of changes between two versions of a protocol, when the skip logic of the stage is different."
+  },
+  "fresco.compareProtocols.skippedWhen": {
+    "defaultMessage": "{destination, select, stage {Skipped when {condition}. The next stage is then “{stage}”.} finish {Skipped when {condition}. The next stage is then the one that ends the interview.} other {Skipped when {condition}.}}",
+    "description": "The skip logic of a stage in one of the two versions of a protocol that are compared. condition is one or more rules, such as “Age is less than 18”. stage is the name of the stage that follows when this stage is skipped."
+  },
+  "fresco.compareProtocols.unnamedStage": {
+    "defaultMessage": "Stage without a name",
+    "description": "Shown in the list of changes between two versions of a protocol for a stage that has no name."
+  },
+  "fresco.connectProtocolClient.activeAgain": {
+    "defaultMessage": "You cannot start editing now, because {username} is active again.",
+    "description": "Shown when a person tried to edit the draft of a protocol in place of another person who seemed to be inactive. username is the full user name of the other person."
+  },
+  "fresco.connectProtocolClient.notStarted": {
+    "defaultMessage": "You cannot start editing now. Try again in a moment.",
+    "description": "Shown when a person tried to edit the draft of a protocol in place of another person, and that was not possible."
   },
   "fresco.dashboard.metadata.pageDescription": {
     "defaultMessage": "Fresco.",
@@ -2594,6 +4262,10 @@
   "fresco.dashboard.metadata.pageTitle": {
     "defaultMessage": "Network Canvas Fresco - Dashboard",
     "description": "Browser tab title of the researcher dashboard pages. Network Canvas Fresco is the product name."
+  },
+  "fresco.dashboard.page.lead": {
+    "defaultMessage": "Interview progress and recent changes across your protocols.",
+    "description": "Introduction below the heading of the first page of the dashboard."
   },
   "fresco.deleteInterviews.confirm": {
     "defaultMessage": "{count, plural, one {Delete interview} other {Delete interviews}}",
@@ -2647,57 +4319,81 @@
     "defaultMessage": "Warning",
     "description": "Heading for a warning about related interview data."
   },
-  "fresco.deleteProtocols.changed": {
-    "defaultMessage": "An interview was started or a protocol was changed after you opened this dialog. The information in this dialog is now up to date. Check it before you try again.",
-    "description": "Explains why the confirmed deletion of protocols did not take place. Shown below the heading \"Nothing was deleted\"."
+  "fresco.deleteProtocol.allExported": {
+    "defaultMessage": "All exported",
+    "description": "Says that all the interviews of one version of a protocol were exported."
   },
-  "fresco.deleteProtocols.confirm": {
-    "defaultMessage": "Permanently Delete",
-    "description": "Confirmation button for permanent deletion."
+  "fresco.deleteProtocol.changed": {
+    "defaultMessage": "An interview was started or the protocol was changed after you opened this dialog. The information in this dialog is now up to date. Check it before you try again.",
+    "description": "Explains why the confirmed deletion of a protocol did not take place. Shown below the heading \"Nothing was deleted\"."
   },
-  "fresco.deleteProtocols.deleting": {
+  "fresco.deleteProtocol.confirm": {
+    "defaultMessage": "{count, plural, =0 {Delete protocol} one {Delete protocol and # interview} other {Delete protocol and # interviews}}",
+    "description": "Button that deletes a protocol with its interviews. count is the number of interviews."
+  },
+  "fresco.deleteProtocol.deleting": {
     "defaultMessage": "Deleting…",
-    "description": "Busy state while deleting selected protocols."
+    "description": "Label of the confirmation button while a protocol is deleted."
   },
-  "fresco.deleteProtocols.description": {
-    "defaultMessage": "This action cannot be undone. This will permanently delete {count, plural, one {# protocol} other {# protocols}}.",
-    "description": "Permanent deletion warning; count is the selection size."
+  "fresco.deleteProtocol.description": {
+    "defaultMessage": "This permanently deletes every version of the protocol, its draft and all of its interviews. You cannot undo it.",
+    "description": "Warning in the dialog that deletes a protocol."
   },
-  "fresco.deleteProtocols.exported": {
-    "defaultMessage": "{count, plural, one {The selected protocol has interview data that will also be deleted.} other {One or more of the selected protocols have interview data that will also be deleted.}} This data is marked as having been exported, but you may wish to confirm this before proceeding.",
-    "description": "Warning for related interview data marked as exported."
+  "fresco.deleteProtocol.export": {
+    "defaultMessage": "Go to interviews",
+    "description": "Link in the dialog that deletes a protocol. It leads to the Interviews page, where interviews can be exported."
   },
-  "fresco.deleteProtocols.failed": {
+  "fresco.deleteProtocol.failed": {
     "defaultMessage": "An error occurred",
-    "description": "Heading of an alert in the protocol deletion dialog, shown when an error occurred during the deletion that the researcher confirmed."
+    "description": "Heading of an alert in the dialog that deletes a protocol, shown when an error occurred during the deletion that the researcher confirmed."
   },
-  "fresco.deleteProtocols.failedDescription": {
-    "defaultMessage": "The protocols may not have been deleted. Close this dialog and check the list of protocols.",
-    "description": "Explains what to do after an error during the deletion of protocols, when it is not known whether they were deleted. Shown below the heading \"An error occurred\"."
+  "fresco.deleteProtocol.failedDescription": {
+    "defaultMessage": "The protocol may not have been deleted. Close this dialog and check the list of protocols.",
+    "description": "Explains what to do after an error during the deletion of a protocol, when it is not known whether it was deleted. Shown below the heading \"An error occurred\"."
   },
-  "fresco.deleteProtocols.notDeleted": {
+  "fresco.deleteProtocol.inProgress": {
+    "defaultMessage": "{count, plural, other {# in progress}}",
+    "description": "Number of interviews of one version of a protocol that are not completed. It can be joined in a list with the number that were not exported. count is that number."
+  },
+  "fresco.deleteProtocol.interviews": {
+    "defaultMessage": "{count, plural, =0 {No interviews} one {# interview} other {# interviews}}",
+    "description": "Number of interviews that are deleted with one version of a protocol. count is that number."
+  },
+  "fresco.deleteProtocol.noUnpublishedChanges": {
+    "defaultMessage": "No unpublished changes",
+    "description": "Shown beside the draft of a protocol that is about to be deleted, when the draft is the same as a published version."
+  },
+  "fresco.deleteProtocol.notDeleted": {
     "defaultMessage": "Nothing was deleted",
-    "description": "Heading of an alert in the protocol deletion dialog, shown when the deletion that the researcher confirmed did not take place."
+    "description": "Heading of an alert in the dialog that deletes a protocol, shown when the deletion that the researcher confirmed did not take place."
   },
-  "fresco.deleteProtocols.notLoaded": {
-    "defaultMessage": "The protocols cannot be deleted now",
-    "description": "Heading of an alert in the protocol deletion dialog, shown when Fresco could not find out what the deletion would delete."
+  "fresco.deleteProtocol.notExported": {
+    "defaultMessage": "{count, plural, other {# not exported}}",
+    "description": "Number of interviews of one version of a protocol that were not exported. It can be joined in a list with the number that are in progress. count is that number."
   },
-  "fresco.deleteProtocols.notLoadedDescription": {
+  "fresco.deleteProtocol.notLoaded": {
+    "defaultMessage": "The protocol cannot be deleted now",
+    "description": "Heading of an alert in the dialog that deletes a protocol, shown when Fresco could not find out what the deletion would delete."
+  },
+  "fresco.deleteProtocol.notLoadedDescription": {
     "defaultMessage": "An error occurred while Fresco was checking which interviews would be deleted. Close this dialog and try again.",
-    "description": "Explains why the button that deletes the protocols is not available. Shown below the heading \"The protocols cannot be deleted now\"."
+    "description": "Explains why the button that deletes the protocol is not available. Shown below the heading \"The protocol cannot be deleted now\"."
   },
-  "fresco.deleteProtocols.title": {
-    "defaultMessage": "Are you absolutely sure?",
-    "description": "Permanent protocol deletion confirmation title."
+  "fresco.deleteProtocol.title": {
+    "defaultMessage": "Delete {name}?",
+    "description": "Title of the dialog that asks for confirmation before a protocol is deleted. name is the name of the protocol."
   },
-  "fresco.deleteProtocols.unexported": {
-    "defaultMessage": "{count, plural, one {The selected protocol has interview data that <strong>has not yet been exported.</strong> Deleting this protocol will also delete the interview data.} other {One or more of the selected protocols have interview data that <strong>has not yet been exported.</strong> Deleting these protocols will also delete the interview data.}}",
-    "description": "Warns about deleting related unexported interview data."
+  "fresco.deleteProtocol.unexported": {
+    "defaultMessage": "<strong>{count, plural, one {# interview has not been exported.} other {# interviews have not been exported.}}</strong> Export the data first if you need to keep it.",
+    "description": "Warning in the dialog that deletes a protocol. The strong element is bold. count is the number of interviews that were not exported."
   },
-  "fresco.deleteProtocols.warning": {
-    "defaultMessage": "Warning",
-    "description": "Heading for a warning about related interview data."
+  "fresco.deleteProtocol.unpublishedChanges": {
+    "defaultMessage": "Unpublished changes",
+    "description": "Shown beside the draft of a protocol that is about to be deleted, when the draft was changed after the last publication."
+  },
+  "fresco.deleteProtocol.youAreEditing": {
+    "defaultMessage": "You are editing",
+    "description": "Shown beside the draft of a protocol that is about to be deleted, when the researcher who deletes it is editing it in a tab of the browser."
   },
   "fresco.discardStageDialog.description": {
     "defaultMessage": "The changes that you made in this stage have not been saved to the protocol. If you leave now, those changes will be discarded, and the last saved version of the stage will remain.",
@@ -2779,21 +4475,41 @@
     "defaultMessage": "This could indicate a problem with your deployment, or it could be a bug in the application. We've been notified and will investigate the issue, but please feel free to reach out via our <tag1> community website </tag1> .",
     "description": "Paragraph on the fatal error page suggesting possible causes. The tag1 element wraps the words that link to the Network Canvas community website; keep the tag around the equivalent words. May be seen by anyone, including a participant."
   },
+  "fresco.hooks.useProtocolImport.alreadyHere": {
+    "defaultMessage": "Already here",
+    "description": "Title of the notice shown when a researcher imports a protocol file that is identical to a stored protocol. Nothing was imported."
+  },
+  "fresco.hooks.useProtocolImport.alreadyHereAs": {
+    "defaultMessage": "“{file}” is the same as version {version, number} of “{name}”, so it was not imported again.",
+    "description": "Notice shown when a researcher imports a protocol file that is identical to a stored protocol. file is the name of the file; name and version identify the stored protocol."
+  },
   "fresco.hooks.useProtocolImport.copyAssetUploadFailed": {
     "defaultMessage": "Asset upload failed",
     "description": "Error in the protocol import toast when one of the protocol's media files (assets) is missing from the results returned after uploading to storage."
   },
-  "fresco.hooks.useProtocolImport.copyImportCompleted": {
-    "defaultMessage": "Import completed!",
-    "description": "Body of the success toast after a protocol import when no protocol name is available to show."
+  "fresco.hooks.useProtocolImport.draftReplaced": {
+    "defaultMessage": "“{file}” is now the draft of “{name}”.",
+    "description": "Body of the notice shown after a protocol file was imported as the next version of a stored protocol. A draft is the version of a protocol that researchers edit and that no interview uses. file is the name of the file; name is the name of the stored protocol."
   },
-  "fresco.hooks.useProtocolImport.protocolAlreadyExistsDeleteTheExistingProtocol": {
-    "defaultMessage": "Protocol already exists. Delete the existing protocol first before importing again.",
-    "description": "Error in the protocol import toast when an identical protocol is already installed, so the researcher must delete that one before importing the file again."
+  "fresco.hooks.useProtocolImport.draftReplacedWithCopy": {
+    "defaultMessage": "“{file}” is now the draft of “{name}”. The changes in the previous draft were saved as “{copy}”.",
+    "description": "Body of the notice shown after a protocol file was imported as the next version of a stored protocol whose draft had unpublished changes. file is the name of the file; name is the name of the stored protocol; copy is the name of the new protocol that contains the earlier changes."
+  },
+  "fresco.hooks.useProtocolImport.heldByOther": {
+    "defaultMessage": "{username} is editing “{name}”. Import the file again when they finish editing.",
+    "description": "Error when a protocol file cannot become the draft of a stored protocol, because another researcher is editing that protocol. username is the full user name of that researcher; name is the name of the stored protocol."
+  },
+  "fresco.hooks.useProtocolImport.heldByYou": {
+    "defaultMessage": "You are editing “{name}” in another tab. Finish editing in that tab, then import the file again.",
+    "description": "Error when a protocol file cannot become the draft of a stored protocol, because the same researcher has that protocol open for editing in another browser tab. name is the name of the stored protocol."
   },
   "fresco.hooks.useProtocolImport.protocolImportedSuccessfully": {
     "defaultMessage": "Protocol imported successfully",
     "description": "Title of the success toast shown after a protocol file has been imported on the Protocols page."
+  },
+  "fresco.hooks.useProtocolImport.sameContentHere": {
+    "defaultMessage": "A schema 8 protocol with the same content as “{file}” is stored already, so the file was not imported.",
+    "description": "Notice shown when a researcher imports a protocol file in the older schema 8 format, whose content is identical to a stored protocol. file is the name of the file."
   },
   "fresco.interview.metadata.pageDescription": {
     "defaultMessage": "Interview",
@@ -2860,8 +4576,8 @@
     "description": "Title of the toast shown after the CSV file of links to incomplete interviews has been downloaded."
   },
   "fresco.interviews.ExportInterviewsDialog.beforeExportingPleaseConfirmTheExportOptions": {
-    "defaultMessage": "Before exporting, please confirm the export options that you wish to use. These options are identical to those found in Interviewer.",
-    "description": "Description under the title of the dialog for confirming interview data export options. Interviewer is the name of the Network Canvas interview app and is not translated."
+    "defaultMessage": "Before exporting, please confirm the export options that you wish to use. Fresco keeps your choices in this browser for the next export.",
+    "description": "Description under the title of the dialog for confirming interview data export options. Fresco is the name of the application."
   },
   "fresco.interviews.ExportInterviewsDialog.confirmFileExportOptions": {
     "defaultMessage": "Confirm File Export Options",
@@ -2890,6 +4606,22 @@
   "fresco.interviews.ExportOptionsView.graphMLIsTheMainFileFormatUsed": {
     "defaultMessage": "GraphML is the main file format used by the Network Canvas software. GraphML files can be used to manually import your data into Server, and can be opened by many other pieces of network analysis software.",
     "description": "Explanation under the GraphML option in the interview data export dialog. Network Canvas, Server and GraphML are product and format names."
+  },
+  "fresco.interviews.ExportOptionsView.includeProtocolFiles": {
+    "defaultMessage": "Include protocol files",
+    "description": "Heading and accessible switch name for the option in the interview data export dialog that adds the protocol files to the export."
+  },
+  "fresco.interviews.ExportOptionsView.includeProtocolFilesHint": {
+    "defaultMessage": "Adds the .netcanvas file of each protocol version that the exported interviews used. <strong>Protocol files contain the values of any API keys that the protocol uses.</strong> Do not share an export that contains protocol files with people who must not have these keys.",
+    "description": "Explanation under the option that adds protocol files in the interview data export dialog. .netcanvas is a file name extension. The strong element makes the warning bold."
+  },
+  "fresco.interviews.ExportOptionsView.leaveOutTestInterviews": {
+    "defaultMessage": "Leave out test interviews",
+    "description": "Heading and accessible switch name for the option in the interview data export dialog that keeps test interviews out of the export."
+  },
+  "fresco.interviews.ExportOptionsView.leaveOutTestInterviewsHint": {
+    "defaultMessage": "Test interviews contain data that Fresco generated, not answers from participants. If this option is on, the export does not include them, even if you selected them.",
+    "description": "Explanation under the option that leaves out test interviews in the interview data export dialog. Fresco is the name of the application."
   },
   "fresco.interviews.ExportOptionsView.useScreenLayoutCoordinates": {
     "defaultMessage": "Use Screen Layout Coordinates",
@@ -2958,34 +4690,6 @@
   "fresco.page.dashboard": {
     "defaultMessage": "Dashboard",
     "description": "Heading of the dashboard home page that the researcher sees after signing in."
-  },
-  "fresco.page.interviews": {
-    "defaultMessage": "Interviews",
-    "description": "Title of the dashboard summary card that counts the interviews recorded on this installation, shown while it loads."
-  },
-  "fresco.page.participantIcon": {
-    "defaultMessage": "Participant icon",
-    "description": "Alternative text of the participant picture on the dashboard participants summary card; read only by screen readers."
-  },
-  "fresco.page.participants": {
-    "defaultMessage": "Participants",
-    "description": "Title of the dashboard summary card that counts study participants, shown while it loads."
-  },
-  "fresco.page.protocols": {
-    "defaultMessage": "Protocols",
-    "description": "Title of the dashboard summary card that counts the protocols uploaded to this installation, shown while it loads. Protocols are interview designs."
-  },
-  "fresco.page.recentActivity": {
-    "defaultMessage": "Recent Activity",
-    "description": "Section heading on the dashboard above the activity feed, the table of recent events on this installation."
-  },
-  "fresco.page.thisTableSummarizesTheMostRecentActivity": {
-    "defaultMessage": "This table summarizes the most recent activity within Fresco. Use it to keep track of new protocols, interviews, and participants.",
-    "description": "Explanatory paragraph under the Recent Activity heading on the dashboard, describing the activity feed table below it. Fresco is the product name."
-  },
-  "fresco.page.welcomeToFrescoThisPageProvidesAn": {
-    "defaultMessage": "Welcome to Fresco! This page provides an overview of your recent activity and key metrics.",
-    "description": "Subheading under the heading of the dashboard home page. Fresco is the product name and is not translated."
   },
   "fresco.participantPages.interviewCompleted.message": {
     "defaultMessage": "Your interview has been successfully completed.",
@@ -3163,6 +4867,38 @@
     "defaultMessage": "Synced passkey",
     "description": "Generic name for an unknown authenticator whose passkey is synchronized across devices. Vendor and stored friendly names remain unchanged."
   },
+  "fresco.preview.metadata.title": {
+    "defaultMessage": "Network Canvas Fresco - Preview",
+    "description": "Title of the browser window in which a researcher tries out a protocol. Keep \"Network Canvas Fresco\" unchanged in all languages."
+  },
+  "fresco.protocolEditing.noAnswer": {
+    "defaultMessage": "The server did not answer. Check your internet connection, then try again.",
+    "description": "Shown when something that a person did to the draft of a protocol failed because the server could not be reached or had a problem."
+  },
+  "fresco.protocolEditing.resourceFailure.bytesInRequest": {
+    "defaultMessage": "The file was not uploaded. Add it again.",
+    "description": "Refusal shown when the contents of a file reached the server without being uploaded to file storage first."
+  },
+  "fresco.protocolEditing.resourceFailure.emptyFile": {
+    "defaultMessage": "That file is empty. Choose a different file.",
+    "description": "Refusal shown when a researcher adds a file without any contents to the resources of a protocol."
+  },
+  "fresco.protocolEditing.resourceFailure.noPreview": {
+    "defaultMessage": "An API key has no preview.",
+    "description": "Shown in place of a preview when the chosen resource is an API key."
+  },
+  "fresco.protocolEditing.resourceFailure.notFound": {
+    "defaultMessage": "That resource is no longer available. Add it again.",
+    "description": "Refusal shown when a resource (an image, a roster, an API key) that a researcher added while editing a protocol was discarded or deleted before the change was saved."
+  },
+  "fresco.protocolEditing.resourceFailure.readOnly": {
+    "defaultMessage": "You can add resources only while you are editing.",
+    "description": "Refusal shown when a researcher adds a resource to a protocol that somebody else, or another browser tab, is editing."
+  },
+  "fresco.protocolEditing.resourceFailure.unreadableLayer": {
+    "defaultMessage": "That file cannot be read as a GeoJSON file.",
+    "description": "Shown when the file of a map layer that a researcher chose is not valid GeoJSON. \"GeoJSON\" is the name of the file format."
+  },
   "fresco.protocolImport.files.unreadable": {
     "defaultMessage": "The file could not be read.",
     "description": "Error raised when the browser cannot read a protocol file the researcher chose to import (upload), so the import of that protocol file stops."
@@ -3199,6 +4935,10 @@
     "defaultMessage": "This protocol is {size, number} MB. Protocols must be {limit, number} MB or smaller to import.",
     "description": "Error shown in a toast, titled with the file name, when a protocol file chosen for import is over the size limit. size is the file size and limit the maximum allowed, both in megabytes."
   },
+  "fresco.protocolStorage.noStorage": {
+    "defaultMessage": "This protocol contains files. Set up file storage first.",
+    "description": "Reason why a protocol that contains images or other files cannot be created or imported yet. File storage is the service where Fresco stores these files."
+  },
   "fresco.protocols.AnonymousRecruitmentWarning.anonymousRecruitmentIsEnabledThisMeansThat": {
     "defaultMessage": "Anonymous recruitment is enabled. This means that participants can self-enroll in your study without needing to be invited, by visiting the protocol-specific onboarding link. To disable anonymous recruitment, visit <tag1>the settings page</tag1>.",
     "description": "Text of the information box shown while anonymous recruitment is on: anyone with a protocol's onboarding link can start an interview without an invitation. tag1 wraps a link to the Settings page."
@@ -3207,13 +4947,37 @@
     "defaultMessage": "Please Note",
     "description": "Title of an information box on the dashboard overview, shown only while the anonymous recruitment setting is switched on."
   },
-  "fresco.protocols.page.protocols": {
-    "defaultMessage": "Protocols",
-    "description": "Main heading of the Protocols page of the dashboard, which lists the interview protocols installed on this Fresco."
+  "fresco.protocols.page.lead": {
+    "defaultMessage": "Create, edit and publish the protocols that your interviews use.",
+    "description": "Introduction below the heading of the Protocols page."
   },
-  "fresco.protocols.page.uploadAndManageYourInterviewProtocols": {
-    "defaultMessage": "Upload and manage your interview protocols.",
-    "description": "Sub-heading under the title of the Protocols page; says the page is for importing protocol files and managing the installed protocols."
+  "fresco.protocols.page.title": {
+    "defaultMessage": "Protocols",
+    "description": "Main heading of the Protocols page of the dashboard, which lists the interview protocols in this Fresco."
+  },
+  "fresco.publisher.attributeRemoved": {
+    "defaultMessage": "{entity, select, node {New interviews will not collect the attribute “{attribute}” of the node type “{type}”.} edge {New interviews will not collect the attribute “{attribute}” of the edge type “{type}”.} other {New interviews will not collect the attribute “{attribute}” of ego.}}",
+    "description": "Shown before a protocol is published. An attribute of the version that is used now is not in the draft. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant."
+  },
+  "fresco.publisher.attributeTypeChanged": {
+    "defaultMessage": "{entity, select, node {The attribute “{attribute}” of the node type “{type}” will have a different attribute type in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will have a different attribute type in new interviews.} other {The attribute “{attribute}” of ego will have a different attribute type in new interviews.}}",
+    "description": "Shown before a protocol is published. An attribute has another type, for example number in place of text, in the draft than in the version that is used now. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant."
+  },
+  "fresco.publisher.dataChangesUnknown": {
+    "defaultMessage": "Fresco could not read the version that new interviews use now. New interviews might not collect some of the data that this version collects.",
+    "description": "Warning that is shown before a protocol is published, in place of the list of the data that new interviews will no longer collect. The comparison between the draft and the version that is used now was not possible."
+  },
+  "fresco.publisher.missingFile": {
+    "defaultMessage": "The file of the resource “{name}” is missing. Replace it with a new file.",
+    "description": "Problem that prevents the publication of a protocol. name is the name of an image, a video, a sound, a map layer or a data file in the protocol."
+  },
+  "fresco.publisher.optionRemoved": {
+    "defaultMessage": "{entity, select, node {The attribute “{attribute}” of the node type “{type}” will not have the option “{value}” in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will not have the option “{value}” in new interviews.} other {The attribute “{attribute}” of ego will not have the option “{value}” in new interviews.}}",
+    "description": "Shown before a protocol is published. An option of an attribute in the version that is used now is not in the draft. value is the stored value of the option, attribute is the name of the attribute, and type is the name of the node type or edge type that it belongs to. Ego is the participant."
+  },
+  "fresco.publisher.typeRemoved": {
+    "defaultMessage": "{entity, select, node {New interviews will not include the node type “{type}”.} other {New interviews will not include the edge type “{type}”.}}",
+    "description": "Shown before a protocol is published. A node type or an edge type of the version that is used now is not in the draft. type is its name."
   },
   "fresco.root.metadata.pageDescription": {
     "defaultMessage": "Fresco.",
@@ -3919,6 +5683,10 @@
     "defaultMessage": "Username is already taken",
     "description": "Validation error below the username field of the Add User dialog in Settings, when another researcher account already has that username."
   },
+  "fresco.setup.Setup.addProtocol": {
+    "defaultMessage": "Add a protocol",
+    "description": "Label of the third step in the first-run setup wizard, where the researcher creates or imports an interview protocol."
+  },
   "fresco.setup.Setup.configureStorage": {
     "defaultMessage": "Configure Storage",
     "description": "Label of the second step in the first-run setup wizard, where the researcher chooses where uploaded files are stored (S3-compatible storage or UploadThing)."
@@ -3930,10 +5698,6 @@
   "fresco.setup.Setup.documentation": {
     "defaultMessage": "Documentation",
     "description": "Label of the last step in the first-run setup wizard, which points the researcher to the Fresco documentation. Noun, not a link."
-  },
-  "fresco.setup.Setup.uploadProtocol": {
-    "defaultMessage": "Upload Protocol",
-    "description": "Label of the third step in the first-run setup wizard, where the researcher uploads an interview protocol."
   },
   "fresco.signin.metadata.pageDescription": {
     "defaultMessage": "Sign in to Fresco.",
@@ -4039,6 +5803,18 @@
     "defaultMessage": "Filter...",
     "description": "Default placeholder of the search box above a data table (for example participants or interviews); typing narrows the rows shown. Filter is a verb."
   },
+  "fresco.templates.page.back": {
+    "defaultMessage": "Back to all protocols",
+    "description": "Link that leads from the Templates page to the Protocols page."
+  },
+  "fresco.templates.page.lead": {
+    "defaultMessage": "Choose a template, then change anything in it to suit your study.",
+    "description": "Introduction below the heading of the Templates page."
+  },
+  "fresco.templates.page.title": {
+    "defaultMessage": "Templates",
+    "description": "Heading of the page with the templates from which a new protocol can be made."
+  },
   "fresco.upload.failed": {
     "defaultMessage": "Upload failed.",
     "description": "Error raised during protocol import when uploading a protocol's asset file to storage failed because of a network problem or an unexpected failure."
@@ -4054,6 +5830,194 @@
   "fresco.upload.prepare": {
     "defaultMessage": "Failed to prepare upload.",
     "description": "Error raised during protocol import when the server could not prepare the upload of a protocol's asset files to storage, before any file was sent."
+  },
+  "fresco.useDiscardDraft.cancel": {
+    "defaultMessage": "Keep draft",
+    "description": "Button that leaves the draft of a protocol as it is."
+  },
+  "fresco.useDiscardDraft.confirm": {
+    "defaultMessage": "Discard draft",
+    "description": "Button that removes the unpublished changes of a protocol."
+  },
+  "fresco.useDiscardDraft.deleteConfirm": {
+    "defaultMessage": "Delete protocol",
+    "description": "Button that removes a protocol that has only a draft."
+  },
+  "fresco.useDiscardDraft.deleteDescription": {
+    "defaultMessage": "No version of this protocol was published, so the protocol is deleted with its draft. You cannot undo this.",
+    "description": "Explains what happens when the draft of a protocol without a published version is discarded."
+  },
+  "fresco.useDiscardDraft.deleteTitle": {
+    "defaultMessage": "Delete this protocol?",
+    "description": "Title of the question before the draft of a protocol without a published version is removed, which removes the protocol."
+  },
+  "fresco.useDiscardDraft.description": {
+    "defaultMessage": "{count, plural, one {The # unpublished change is removed.} other {The # unpublished changes are removed.}} The draft is then the same as version {live, number}. All published versions and all interviews stay as they are. You cannot undo this.",
+    "description": "Explains what happens when the draft of a protocol is discarded. live is the version that new interviews use."
+  },
+  "fresco.useDiscardDraft.title": {
+    "defaultMessage": "Discard the draft?",
+    "description": "Title of the question before the unpublished changes of a protocol are removed."
+  },
+  "fresco.useDownloadCopy.cancel": {
+    "defaultMessage": "Cancel",
+    "description": "Button that closes the dialog about files that cannot be read, without a download."
+  },
+  "fresco.useDownloadCopy.description": {
+    "defaultMessage": "{count, plural, one {# file of this protocol could not be read.} other {# files of this protocol could not be read.}} You can download the copy without any files. It contains everything that was written in the protocol, but it cannot be imported as it is.",
+    "description": "Body of the dialog shown when a copy of a protocol is downloaded and some files of the protocol cannot be read. count is the number of files."
+  },
+  "fresco.useDownloadCopy.fileType": {
+    "defaultMessage": "Network Canvas protocol",
+    "description": "Name of the kind of file, shown in the window of the operating system in which a person chooses where to save a copy of a protocol."
+  },
+  "fresco.useDownloadCopy.title": {
+    "defaultMessage": "Some files are not available",
+    "description": "Title of the dialog shown when a copy of a protocol is downloaded and the images, videos or other files of the protocol cannot be read."
+  },
+  "fresco.useDownloadCopy.withoutFiles": {
+    "defaultMessage": "Download without files",
+    "description": "Button that downloads a copy of a protocol without its images, videos and other files."
+  },
+  "fresco.useDownloadFile.builtInWording": {
+    "defaultMessage": "Some wording of Network Canvas is not translated into the default language of the protocol.",
+    "description": "Reason why the draft of a protocol cannot be downloaded: built-in wording, such as the labels of buttons, has no translation."
+  },
+  "fresco.useDownloadFile.downloaded": {
+    "defaultMessage": "Protocol downloaded!",
+    "description": "Toast shown after the file of a protocol has been downloaded."
+  },
+  "fresco.useDownloadFile.downloading": {
+    "defaultMessage": "Downloading protocol...",
+    "description": "Toast shown while the file of a protocol is being downloaded."
+  },
+  "fresco.useDownloadFile.failed": {
+    "defaultMessage": "The server did not send the file. Please try again.",
+    "description": "Body of the dialog shown when the file of a protocol could not be downloaded."
+  },
+  "fresco.useDownloadFile.fallbackLanguage": {
+    "defaultMessage": "The protocol needs a fallback language.",
+    "description": "Reason why the draft of a protocol cannot be downloaded: Network Canvas has no wording in the default language of the protocol, so the person has to choose another language for that wording."
+  },
+  "fresco.useDownloadFile.finishText": {
+    "defaultMessage": "The stage that ends the interview has no wording in the default language of the protocol.",
+    "description": "Reason why the draft of a protocol cannot be downloaded: the last stage has no heading or no message."
+  },
+  "fresco.useDownloadFile.labels": {
+    "defaultMessage": "Some labels that participants choose between are the same.",
+    "description": "Reason why the draft of a protocol cannot be downloaded: two options of an attribute, or two diseases of a stage, have the same label."
+  },
+  "fresco.useDownloadFile.missingFiles": {
+    "defaultMessage": "{count, plural, one {The file of this resource could not be read:} other {The files of these resources could not be read:}}",
+    "description": "Shown when a protocol cannot be downloaded because files of its resources, such as images, are missing. A list of the names of the resources follows."
+  },
+  "fresco.useDownloadFile.ok": {
+    "defaultMessage": "OK",
+    "description": "Button that closes the dialog about a protocol that could not be downloaded."
+  },
+  "fresco.useDownloadFile.refused": {
+    "defaultMessage": "Network Canvas cannot use the protocol yet. Fix the following in the draft, then download it again:",
+    "description": "Shown when the draft of a protocol cannot be downloaded. A list of problems follows."
+  },
+  "fresco.useDownloadFile.title": {
+    "defaultMessage": "The protocol was not downloaded",
+    "description": "Title of the dialog shown when the file of a protocol could not be downloaded. The body says why."
+  },
+  "fresco.useEditFromVersion.cancel": {
+    "defaultMessage": "Cancel",
+    "description": "Button that leaves the draft of a protocol as it is."
+  },
+  "fresco.useEditFromVersion.confirm": {
+    "defaultMessage": "Keep a copy and continue",
+    "description": "Button that copies the draft of a protocol to a separate protocol, and then starts the draft again from a published version."
+  },
+  "fresco.useEditFromVersion.description": {
+    "defaultMessage": "Fresco keeps a copy of the draft as a separate protocol, so that nothing is lost. The draft then starts again from version {version, number}.",
+    "description": "Explains what happens when a person edits from a published version of a protocol although the draft has changes that are not published."
+  },
+  "fresco.useEditFromVersion.failed": {
+    "defaultMessage": "You cannot edit from this version now",
+    "description": "Title of the dialog shown when a draft could not be started from a published version of a protocol. The body says why."
+  },
+  "fresco.useEditFromVersion.ok": {
+    "defaultMessage": "OK",
+    "description": "Button that closes the dialog about a draft that could not be started from a published version."
+  },
+  "fresco.useEditFromVersion.title": {
+    "defaultMessage": "The draft has unpublished changes",
+    "description": "Title of the question shown when a person wants to edit from a published version of a protocol, but the draft has changes that are not published."
+  },
+  "fresco.useImportQuestions.introduction": {
+    "defaultMessage": "This file uses schema 8. Fresco must upgrade the protocol before it can become a draft. The file itself does not change.",
+    "description": "Explains why Fresco upgrades a protocol file while it is imported. Schema 8 is an older version of the protocol format. A draft is the version of a protocol that researchers edit."
+  },
+  "fresco.useImportQuestions.title": {
+    "defaultMessage": "Upgrade “{file}”",
+    "description": "Title of the dialog that asks whether to upgrade a protocol file to the current protocol format while it is imported. file is the name of the file."
+  },
+  "fresco.useImportQuestions.upgrade": {
+    "defaultMessage": "Upgrade and import",
+    "description": "Button that upgrades a protocol file to the current protocol format and imports it."
+  },
+  "fresco.useIssues.builtInWording": {
+    "defaultMessage": "Some wording of Network Canvas is not translated into the default language of the protocol.",
+    "description": "An issue of the draft of a protocol. Built-in wording, such as the labels of buttons, has no translation into the default language of the protocol."
+  },
+  "fresco.useIssues.fallbackLanguage": {
+    "defaultMessage": "The protocol needs a fallback language.",
+    "description": "An issue of the draft of a protocol. Network Canvas has no wording of its own in the default language of the protocol, so the person has to choose another language in which that wording is shown."
+  },
+  "fresco.useIssues.finishText": {
+    "defaultMessage": "The stage that ends the interview has no text in the default language of the protocol.",
+    "description": "An issue of the draft of a protocol. The heading or the text of the last stage is missing in the default language of the protocol."
+  },
+  "fresco.useIssues.labels": {
+    "defaultMessage": "{count, plural, one {Two labels that participants choose between are the same.} other {In # places, two labels that participants choose between are the same.}}",
+    "description": "An issue of the draft of a protocol. Two answer options of one variable, or two diseases of one stage, have the same label in one of the languages. count is the number of pairs."
+  },
+  "fresco.useIssues.languageChooser": {
+    "defaultMessage": "Participants cannot choose a language.",
+    "description": "An issue of the draft of a protocol. It has several languages but no Language Chooser stage."
+  },
+  "fresco.useIssues.layouts": {
+    "defaultMessage": "{count, plural, one {# stage shows a layout in which no stage places some of its nodes.} other {# stages show a layout in which no stage places some of their nodes.}}",
+    "description": "An issue of the draft of a protocol. A stage shows nodes at stored positions, but participants never place nodes of some types there. count is the number of stages."
+  },
+  "fresco.useIssues.retiredToken": {
+    "defaultMessage": "The Mapbox key of the protocol was revoked, so maps do not load.",
+    "description": "An issue of the draft of a protocol. It uses an old Mapbox key of Network Canvas that no longer works. Mapbox is the service that draws the maps."
+  },
+  "fresco.useIssues.roles": {
+    "defaultMessage": "{count, plural, one {# variable is written both with and without validation.} other {# variables are written both with and without validation.}}",
+    "description": "An issue of the draft of a protocol. A form checks the value of a variable, and another stage writes the same variable without that check. count is the number of variables."
+  },
+  "fresco.useIssues.testingToken": {
+    "defaultMessage": "The protocol uses the Mapbox key of Network Canvas, which is only for tests.",
+    "description": "An issue of the draft of a protocol. The person has to replace the shared key with a key of their own before the study starts. Mapbox is the service that draws the maps."
+  },
+  "fresco.useIssues.translations": {
+    "defaultMessage": "{count, plural, one {# translation is missing.} other {# translations are missing.}}",
+    "description": "An issue of the draft of a protocol. Some of its wording is not translated into all its languages. count is the number of missing translations."
+  },
+  "fresco.useIssues.unusedResources": {
+    "defaultMessage": "{count, plural, one {# resource is not used by any stage.} other {# resources are not used by any stage.}}",
+    "description": "An issue of the draft of a protocol. Resources are images, videos, sounds, rosters and API keys. count is the number of resources that nothing uses."
+  },
+  "fresco.useMakeLive.cancel": {
+    "defaultMessage": "Cancel",
+    "description": "Button that leaves the live version of a protocol as it is."
+  },
+  "fresco.useMakeLive.confirm": {
+    "defaultMessage": "Use version {version, number}",
+    "description": "Button that makes an earlier version of a protocol the live version."
+  },
+  "fresco.useMakeLive.description": {
+    "defaultMessage": "{live, select, none {New interviews will use version {version, number}.} other {New interviews will use version {version, number} in place of version {live}.}} Existing interviews do not change: each one stays on the version that it started with. The draft and the links for participants also stay as they are.",
+    "description": "Explains what happens when an earlier version of a protocol becomes the live version. live is the number of the version that new interviews use now, or “none”."
+  },
+  "fresco.useMakeLive.title": {
+    "defaultMessage": "Use version {version, number} for new interviews?",
+    "description": "Title of the question before an earlier version of a protocol becomes the live version, which new interviews use."
   },
   "fresco.useOpenPreview.blockedDescription": {
     "defaultMessage": "Your browser did not open the window for the preview. Allow pop-up windows for this site, and then choose Preview again.",
@@ -4074,6 +6038,38 @@
   "fresco.useOpenPreview.ok": {
     "defaultMessage": "OK",
     "description": "Button that closes a dialog about the preview."
+  },
+  "fresco.useProtocolActions.copied": {
+    "defaultMessage": "URL copied to clipboard!",
+    "description": "Toast shown on the Protocols page after the participant link of a protocol has been copied to the clipboard."
+  },
+  "fresco.useProtocolActions.copying": {
+    "defaultMessage": "Copying URL to clipboard...",
+    "description": "Toast shown on the Protocols page while the participant link of a protocol is being copied to the clipboard."
+  },
+  "fresco.useProtocolActions.duplicated": {
+    "defaultMessage": "“{name}” is a new protocol.",
+    "description": "Toast shown on the Protocols page after a copy of a protocol was made. name is the name of the copy."
+  },
+  "fresco.useProtocolActions.duplicating": {
+    "defaultMessage": "Duplicating “{name}”...",
+    "description": "Toast shown on the Protocols page while a copy of a protocol is being made. name is the name of the protocol."
+  },
+  "fresco.useProtocolActions.notCopied": {
+    "defaultMessage": "Failed to copy URL to clipboard.",
+    "description": "Error toast shown on the Protocols page when copying the participant link of a protocol failed, for example because the browser refused access."
+  },
+  "fresco.useProtocolActions.notDuplicated": {
+    "defaultMessage": "The protocol was not duplicated. Try again.",
+    "description": "Error toast shown on the Protocols page when making a copy of a protocol failed."
+  },
+  "fresco.useProtocolActions.notEdited": {
+    "defaultMessage": "The protocol cannot be edited now",
+    "description": "Title of the error toast shown on the Protocols page when Fresco could not make a draft of a published protocol."
+  },
+  "fresco.useProtocolActions.notEditedDescription": {
+    "defaultMessage": "An error occurred. Reload the page and try again.",
+    "description": "Body of the error toast shown on the Protocols page when Fresco could not make a draft of a published protocol."
   },
   "fresco.useSaveCheck.description": {
     "defaultMessage": "The last change that you made to the protocol could not be saved. If you leave now, that change will be lost.",
@@ -4166,6 +6162,18 @@
   "fresco.useStageActions.quoted": {
     "defaultMessage": "“{stage}”",
     "description": "The name of a stage in quotation marks, as part of a list of names."
+  },
+  "fresco.useStageActions.removeSkipLogic": {
+    "defaultMessage": "Remove skip logic",
+    "description": "Button that removes the skip logic of a stage."
+  },
+  "fresco.useStageActions.removeSkipLogicDescription": {
+    "defaultMessage": "The stage is then always shown. You can restore the skip logic with Undo until you stop editing this protocol.",
+    "description": "Body of the dialog that asks whether to remove the skip logic of a stage."
+  },
+  "fresco.useStageActions.removeSkipLogicTitle": {
+    "defaultMessage": "Remove the skip logic of “{stage}”?",
+    "description": "Title of the dialog that asks whether to remove the skip logic of a stage. stage is the name of the stage."
   },
   "fresco.useStageActions.skipLogicNotRemoved": {
     "defaultMessage": "The skip logic was not removed",
@@ -4318,5 +6326,33 @@
   "fresco.validation.users.validation3": {
     "defaultMessage": "Passwords do not match",
     "description": "Validation error under the confirm-password field of the change-password dialog in Settings, when the two new passwords differ."
+  },
+  "fresco.versionActions.heldByOther": {
+    "defaultMessage": "{username} is editing the draft, so you cannot replace it now.",
+    "description": "Shown when a person wants to start the draft of a protocol again from a published version, but another person is editing the draft. username is the full user name of that person."
+  },
+  "fresco.versionActions.heldByOtherTab": {
+    "defaultMessage": "You are editing the draft in another tab or window. Close it, then try again here.",
+    "description": "Shown when a person wants to start the draft of a protocol again from a published version, but the same person is editing the draft in another tab or window of the browser."
+  },
+  "fresco.versionActions.missing": {
+    "defaultMessage": "This protocol was deleted.",
+    "description": "Shown when a person wants to duplicate a protocol that no longer exists."
+  },
+  "fresco.versionActions.needsUpgrade": {
+    "defaultMessage": "This protocol cannot be duplicated, because it uses an older schema.",
+    "description": "Shown when a person wants to duplicate a protocol that is stored in an older protocol format, which Fresco cannot edit."
+  },
+  "fresco.versionActions.notEditing": {
+    "defaultMessage": "You are no longer editing, so the draft was not discarded.",
+    "description": "Shown when a person wants to discard the draft of a protocol, but another person edits it now, or the person has stopped editing."
+  },
+  "fresco.versionActions.notSaved": {
+    "defaultMessage": "Your last change to the draft is not saved yet. Try again when it is saved.",
+    "description": "Shown when a person wants to duplicate a protocol, or to start its draft again from a published version, while a change to the draft could not be saved."
+  },
+  "fresco.versionActions.versionMissing": {
+    "defaultMessage": "This version could not be used. Reload the page, then try again.",
+    "description": "Shown when a person chose a published version of a protocol, to use it for new interviews or to edit from it, and the server could not find it or could not open it."
   }
 }

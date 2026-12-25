@@ -297,9 +297,9 @@ export const familyPedigreeMessages = defineMessages({
   genderOptionsEditHint: {
     id: 'protocolBuilder.pedigree.genderOptionsEditHint',
     defaultMessage:
-      'This stage controls these values, so the options can only be edited from a Family Pedigree stage that uses this attribute. Elsewhere in Architect they are read-only.',
+      'This stage controls these values, so the options can only be edited from a Family Pedigree stage that uses this attribute. Everywhere else, they are read-only.',
     description:
-      'Explains why the button that edits the gender identity options is on this stage: the options belong to the stage because it decides which kinship words each one takes, so no other part of the app can change them. A Family Pedigree stage is the interview step this page configures. Architect is the name of the app.',
+      'Explains why the button that edits the gender identity options is on this stage: the options belong to the stage because it decides which kinship words each one takes, so no other part of the app can change them. A Family Pedigree stage is the interview step this page configures.',
   },
   genderIdentityLabel: {
     id: 'protocolBuilder.pedigree.genderIdentityLabel',
@@ -310,7 +310,7 @@ export const familyPedigreeMessages = defineMessages({
   genderIdentityHint: {
     id: 'protocolBuilder.pedigree.genderIdentityHint',
     defaultMessage:
-      'Select or create a categorical attribute to store the gender identity. Option values are provided by Architect, but can be edited below.',
+      'Select or create a categorical attribute to store the gender identity. The option values are supplied by Network Canvas, but you can edit them below.',
     description:
       'Guidance under the gender identity attribute control. The options are the researcher’s own, and are edited and given kinship words in the controls that follow, which appear once an attribute is chosen.',
   },

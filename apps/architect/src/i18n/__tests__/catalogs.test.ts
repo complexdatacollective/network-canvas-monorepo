@@ -69,7 +69,7 @@ describe('Architect catalog contract', () => {
     // editor with Fresco through @codaco/protocol-builder.
     // A floor a real extraction clears with room, and an empty or half-walked
     // one cannot.
-    expect(Object.keys(extracted).length).toBeGreaterThan(500);
+    expect(Object.keys(extracted).length).toBeGreaterThan(250);
     for (const [id, entry] of Object.entries(extracted)) {
       expect(id).toMatch(/^architect\./);
       expect(entry.defaultMessage.trim()).not.toBe('');

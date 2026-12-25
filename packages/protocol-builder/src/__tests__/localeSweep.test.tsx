@@ -247,7 +247,7 @@ describe('the sweep itself', () => {
     document.body.innerHTML = '<button type="button">Cancel</button>';
 
     expect(localeLeaks()).toEqual([
-      'common.cancel rendered in English: Cancel',
+      'protocolBuilder.review.popover.commentCancel rendered in English: Cancel',
     ]);
   });
 
@@ -359,8 +359,8 @@ describe('the sweep itself', () => {
 
     // Both are reported while nothing is forgiven.
     expect(localeLeaks()).toEqual([
-      'common.cancel rendered in English: Cancel',
       'protocolBuilder.interface.sociogram rendered in English: Sociogram',
+      'protocolBuilder.review.popover.commentCancel rendered in English: Cancel',
     ]);
 
     // `fixtureWords` is what carries the word into the allowance, and it
@@ -378,7 +378,9 @@ describe('the sweep itself', () => {
           : failure;
     }
 
-    expect(reported).toEqual(['common.cancel rendered in English: Cancel']);
+    expect(reported).toEqual([
+      'protocolBuilder.review.popover.commentCancel rendered in English: Cancel',
+    ]);
   });
 });
 

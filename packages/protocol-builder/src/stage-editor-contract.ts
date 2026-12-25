@@ -208,12 +208,6 @@ export type StageEditorRegistry = {
  */
 export type StageEditorRegistryPart = Partial<StageEditorRegistry>;
 
-export function defineStageEditorRegistry<T extends StageEditorRegistry>(
-  registry: T,
-): T {
-  return registry;
-}
-
 export function missingStageEditors(
   registry: Partial<StageEditorRegistry>,
 ): StageType[] {

@@ -216,7 +216,7 @@ export function assertSectionValid(
   }
 }
 
-export function validateStageSectionIdentity(
+function validateStageSectionIdentity(
   stageId: string,
   doc: SectionDoc,
 ): SectionValidationResult {

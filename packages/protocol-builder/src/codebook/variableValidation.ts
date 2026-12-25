@@ -165,13 +165,6 @@ const messages = defineMessages({
     description:
       'Stands in for an attribute’s name inside a refusal about it, while the attribute is still being drafted and has not been named. Spliced mid-sentence into the repair guidance for a contradiction between rules, so it is lower case.',
   },
-  draftUnvalidatedElsewhere: {
-    id: 'protocolBuilder.variableValidation.draftUnvalidatedElsewhere',
-    defaultMessage:
-      '"{variableName}" is assigned without validation by a prompt in this stage, so it cannot be used as a form field',
-    description:
-      'The same refusal as unvalidatedElsewhere, when the writer without validation is a prompt in the stage being edited. variableName is the researcher’s own name for the attribute. A prompt is the question a participant reads.',
-  },
 });
 
 const startCase = (value: string): string => {
@@ -1024,11 +1017,6 @@ export const crossClassConflictMessage: Record<
 
 export const draftValidatedElsewhereMessage = (variableName: string): string =>
   createMessageError(messages.draftValidatedElsewhere, { variableName });
-
-export const draftUnvalidatedElsewhereMessage = (
-  variableName: string,
-): string =>
-  createMessageError(messages.draftUnvalidatedElsewhere, { variableName });
 
 export const crossClassPickIssue = ({
   variableId,

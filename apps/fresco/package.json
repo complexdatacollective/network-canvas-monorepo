@@ -34,7 +34,6 @@
     "@codaco/app-i18n": "workspace:^",
     "@codaco/art": "workspace:^",
     "@codaco/fresco-ui": "workspace:^",
-    "@codaco/interface-images": "workspace:^",
     "@codaco/interview": "workspace:^",
     "@codaco/network-exporters": "workspace:^",
     "@codaco/protocol-builder": "workspace:^",

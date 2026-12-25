@@ -135,7 +135,7 @@ export const DEFAULT_DATE_RESOLUTION = 'full';
  * unoffered, but the sentences are not assembled from it: a label built by
  * gluing a phrase to a format string is a label no translator can move around.
  */
-export const DATE_RESOLUTION_LABELS = {
+const DATE_RESOLUTION_LABELS = {
   full: messages.resolutionFull,
   month: messages.resolutionMonth,
   year: messages.resolutionYear,

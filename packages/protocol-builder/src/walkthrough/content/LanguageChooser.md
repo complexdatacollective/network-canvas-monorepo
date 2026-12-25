@@ -68,7 +68,7 @@ Read more about [words Network Canvas supplies](https://documentation.networkcan
 <!-- section: languages -->
 <!-- scene: language-chooser-languages -->
 
-The languages available are configured in Architect, and belong to the whole protocol. This section shows the same list as the **Languages** tab in the project navigation, and a change made in either place applies to the whole protocol.
+The languages in this section belong to the whole protocol. This section shows the same list as the **Languages** page, and a change made in either place applies to the whole protocol.
 
 The interview sorts the languages alphabetically by their own names, so the order here makes no difference to participants.
 
@@ -95,7 +95,7 @@ Click **Add languages** to offer participants another language. Text you have wr
 
 <!-- section: languages -->
 
-The delete button at the end of a language's row removes that language and deletes its translations. Architect asks you to confirm first. You can't delete the default language, or a language that holds the only translation of some text, including text on this stage that isn't saved yet. Point to the delete button to see why it is unavailable.
+The delete button at the end of a language's row removes that language and deletes its translations. You are asked to confirm first. You can't delete the default language, or a language that contains the only translation of a string, including a string on this stage that isn't saved yet. Point to the delete button to see why it is unavailable.
 
 Read more about [removing a language](https://documentation.networkcanvas.com/design-protocols/tutorials/translating-your-protocol#removing-a-language).
 

@@ -90,7 +90,7 @@ export function commandTarget(path: readonly string[]): CommandTarget {
   return path.length === 1 ? path[0]! : [...path];
 }
 
-export function formatTarget(target: CommandTarget): string {
+function formatTarget(target: CommandTarget): string {
   return typeof target === 'string' ? target : target.join('.');
 }
 
@@ -293,13 +293,4 @@ export function canonicalize(value: unknown): string {
 
 export function contentHash(doc: SectionDoc): string {
   return bytesToHex(sha256(utf8ToBytes(canonicalize(doc))));
-}
-
-export function manifestHash(
-  sectionHashes: Record<string, string>,
-  parent: string | null,
-): string {
-  return bytesToHex(
-    sha256(utf8ToBytes(canonicalize({ parent, sections: sectionHashes }))),
-  );
 }
