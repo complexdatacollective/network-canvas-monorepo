@@ -17,8 +17,8 @@ import { codebookDefinitionProblems } from '../../localization/dynamicAttributeP
 import { LocalizedStringField } from '../../localization/LocalizedStringControl.tsx';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import {
-  type CodebookDefinitionSlot,
   CodebookDefinitionSlotContext,
+  EMPTY_SLOT,
 } from './codebookDefinitionSlot.ts';
 import { mayReadValue } from './definitionReads.ts';
 import { textDefinitionsHistory } from './definitionsHistory.ts';
@@ -28,13 +28,6 @@ import {
   EditorOwnerContext,
   type TextDefinitions,
 } from './editorEnvironment.ts';
-
-/**
- * The text of a Label offers no dynamic attribute to create from its Attribute
- * menu, and its pills of dynamic attributes open nothing: it is edited in the
- * editor of the codebook that those would open.
- */
-const NO_DEFINITION_EDITORS: CodebookDefinitionSlot = Object.freeze({});
 
 export type CodebookTextFieldProps = CreateFormFieldProps<
   LocalizedString,
@@ -69,8 +62,8 @@ export type CodebookTextFieldProps = CreateFormFieldProps<
  * stage's text has them (`labelValueContext`). Its conditions and functions
  * are kept with the node type (its `conditions` and `functions`).
  *
- * Its Attribute menu leaves out the Label itself and every dynamic attribute
- * that reads it; where the text shows itself all the same, it says so.
+ * It offers neither the Label itself nor a dynamic attribute or function that
+ * reads it; where the text shows itself all the same, it says so.
  */
 export function CodebookTextField({
   id = '',
@@ -178,7 +171,10 @@ export function CodebookTextField({
   ).find(({ definition }) => definition === 'label');
 
   return (
-    <CodebookDefinitionSlotContext value={NO_DEFINITION_EDITORS}>
+    // The text of a Label offers no dynamic attribute to create from its
+    // Attribute menu, and its pills of dynamic attributes open nothing: it is
+    // edited in the editor of the codebook that those would open.
+    <CodebookDefinitionSlotContext value={EMPTY_SLOT}>
       <EditorOwnerContext value={owner}>
         <LocalizedStringField
           value={value}
@@ -206,11 +202,6 @@ export function CodebookTextField({
                 mayShow,
                 conditions: {
                   values: definitions.conditions,
-                  set: (next) =>
-                    onDefinitionsChange((current) => ({
-                      ...current,
-                      conditions: next,
-                    })),
                   codebook: edited,
                   subject: { entity: 'node', type: nodeType },
                   // A label is about its node, shown on many at once.

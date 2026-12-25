@@ -61,7 +61,8 @@ export type CodebookDefinitionSlot = Readonly<{
   DynamicAttributeEditor?: ComponentType<ValueEditorProps>;
 }>;
 
-const EMPTY_SLOT: CodebookDefinitionSlot = Object.freeze({});
+/** A slot without editors: nothing can be created, and no pill opens one. */
+export const EMPTY_SLOT: CodebookDefinitionSlot = Object.freeze({});
 
 export const CodebookDefinitionSlotContext =
   createContext<CodebookDefinitionSlot>(EMPTY_SLOT);

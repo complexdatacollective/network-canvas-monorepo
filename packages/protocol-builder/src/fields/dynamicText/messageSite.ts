@@ -23,7 +23,7 @@ export type DynamicMessageSite = Readonly<{
   /**
    * Whether the text may show the value named `valueName`; absent, it may
    * show everything that the site offers. The text of a codebook definition
-   * leaves out the Label and the dynamic attributes that would show it
+   * leaves out the Label and the values that read it
    * (`CodebookTextField`).
    */
   mayShow?: ((valueName: string) => boolean) | undefined;
