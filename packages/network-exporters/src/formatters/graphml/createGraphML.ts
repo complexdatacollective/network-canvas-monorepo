@@ -11,6 +11,7 @@ import {
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
 import type { ExportFileNetwork } from '../../session/exportFile';
+import { columnCodebook } from '../../utils/columnCodebook';
 import { exportedInterviewDate } from '../../utils/exportedInterviewDate';
 import getDataElementGenerator from './generateDataElements';
 import getKeyElementGenerator from './generateKeyElements';
@@ -32,9 +33,16 @@ async function graphMLGenerator(
   reportWarning: (warning: ExportWarning) => void,
 ): Promise<string> {
   const { codebook } = protocol;
+  // The keys and the data are made from the same object: a key's ids are looked
+  // up by its attribute's record (`GraphMLKeyIds`).
+  const columns = columnCodebook(codebook);
   const xmlDoc = setUpXml(network.sessionVariables);
 
-  const generateKeyElements = getKeyElementGenerator(codebook, exportOptions);
+  const generateKeyElements = getKeyElementGenerator(
+    codebook,
+    columns,
+    exportOptions,
+  );
 
   // <graphml /> is where <key /> elements are attached
   const graphMLElement = xmlDoc.getElementsByTagName('graphml')[0];
@@ -70,6 +78,7 @@ async function graphMLGenerator(
 
   const generateDataElements = getDataElementGenerator(
     codebook,
+    columns,
     exportOptions,
     keyIds,
     nodeLabeller(protocol, {

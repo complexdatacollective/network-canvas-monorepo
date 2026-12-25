@@ -30,7 +30,7 @@ export type GraphMLKeyIds = {
   /**
    * The key id of each column of an attribute, in the order
    * `variableExportColumnEntries` lists them, looked up by the attribute's
-   * record in the codebook that columns are made from (`columnCodebook`).
+   * record in the `ColumnCodebook` that the keys were made from.
    */
   readonly variable: ReadonlyMap<ExportedAttribute, readonly string[]>;
   /**

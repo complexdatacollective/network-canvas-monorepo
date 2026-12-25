@@ -14,7 +14,10 @@ import {
 
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
-import type { ColumnAttributes } from '../../utils/columnCodebook';
+import type {
+  ColumnAttributes,
+  ColumnCodebook,
+} from '../../utils/columnCodebook';
 import {
   ENCRYPTED_VALUE,
   isEncryptedAttribute,
@@ -265,7 +268,7 @@ const planCsvColumns = (
 
 /** The ego's variable columns. */
 export const planEgoColumns = (
-  variables: ColumnAttributes | undefined,
+  variables: ColumnAttributes,
   ego: NcEgo,
   context: CsvColumnContext,
 ): CsvColumn[] =>
@@ -288,17 +291,7 @@ type TypedEntity = NcEntity & Readonly<{ type: string }>;
  */
 export const planTypedColumns = (
   entity: 'node' | 'edge',
-  definitions:
-    | Readonly<
-        Record<
-          string,
-          Readonly<{
-            name: string;
-            variables: ColumnAttributes;
-          }>
-        >
-      >
-    | undefined,
+  definitions: ColumnCodebook['node' | 'edge'],
   entities: readonly TypedEntity[],
   context: CsvColumnContext,
   layoutsFor?: (
@@ -316,7 +309,7 @@ export const planTypedColumns = (
     }
   }
   if (entitiesByType.size === 0) {
-    for (const type of Object.keys(definitions ?? {})) {
+    for (const type of Object.keys(definitions)) {
       entitiesByType.set(type, []);
     }
   }

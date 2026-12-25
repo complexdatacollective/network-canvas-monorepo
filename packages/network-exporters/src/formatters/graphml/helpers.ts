@@ -30,7 +30,7 @@ export function getCodebookVariablesForEntity(
   columns: ColumnCodebook,
 ): ColumnAttributes {
   if (!('type' in entity)) {
-    return columns.ego?.variables ?? {};
+    return columns.ego.variables;
   }
 
   if (edgeSourceProperty in entity) {

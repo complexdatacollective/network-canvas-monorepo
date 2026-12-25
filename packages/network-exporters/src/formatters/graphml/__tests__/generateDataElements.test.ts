@@ -27,6 +27,7 @@ import {
 } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
 import type { ExportOptions } from '../../../options';
+import { columnCodebook } from '../../../utils/columnCodebook';
 import getDataElementGenerator from '../generateDataElements';
 import getKeyElementGenerator from '../generateKeyElements';
 import { type LabelledProtocol, nodeLabeller } from '../nodeLabel';
@@ -81,12 +82,15 @@ const labelsOf = async (
   nodes: NodeWithResequencedID[],
   protocol: LabelledProtocol,
 ) => {
+  const columns = columnCodebook(protocol.codebook);
   const { keyIds } = await getKeyElementGenerator(
     protocol.codebook,
+    columns,
     exportOptions,
   )({ ego: [], node: nodes, edge: [] });
   const fragment = getDataElementGenerator(
     protocol.codebook,
+    columns,
     exportOptions,
     keyIds,
     nodeLabeller(protocol, {

@@ -21,7 +21,7 @@ type ColumnType = Readonly<{ name: string; variables: ColumnAttributes }>;
  * would find a dynamic attribute by its name.
  */
 export type ColumnCodebook = Readonly<{
-  ego?: Readonly<{ variables: ColumnAttributes }>;
+  ego: Readonly<{ variables: ColumnAttributes }>;
   node: Readonly<Record<string, ColumnType>>;
   edge: Readonly<Record<string, ColumnType>>;
 }>;
@@ -48,23 +48,9 @@ const typesOf = (
     ]),
   );
 
-const derived = new WeakMap<ExportCodebook, ColumnCodebook>();
-
-/**
- * The codebook that the columns of an export are made from. There is one for
- * each codebook object, because GraphML looks the ids of its keys up by an
- * attribute's record.
- */
-export const columnCodebook = (codebook: ExportCodebook): ColumnCodebook => {
-  const known = derived.get(codebook);
-  if (known !== undefined) return known;
-  const columns: ColumnCodebook = {
-    ...((codebook.ego !== undefined || codebook.interview !== undefined) && {
-      ego: { variables: attributesIn(codebook, { entity: 'ego' }) },
-    }),
-    node: typesOf(codebook, 'node'),
-    edge: typesOf(codebook, 'edge'),
-  };
-  derived.set(codebook, columns);
-  return columns;
-};
+/** The codebook that the columns of an export are made from. */
+export const columnCodebook = (codebook: ExportCodebook): ColumnCodebook => ({
+  ego: { variables: attributesIn(codebook, { entity: 'ego' }) },
+  node: typesOf(codebook, 'node'),
+  edge: typesOf(codebook, 'edge'),
+});

@@ -65,7 +65,7 @@ export function* egoListRows(
     [finishOutcomeProperty]: sessionVariables[finishOutcomeProperty],
   };
   const columns = planEgoColumns(
-    columnCodebook(codebook).ego?.variables,
+    columnCodebook(codebook).ego.variables,
     network.ego,
     {
       exportOptions,
