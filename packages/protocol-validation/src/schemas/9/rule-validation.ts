@@ -64,9 +64,9 @@ const CHECKED_WITHOUT_PASSPHRASE =
  * The problems with a rule that compares the result of a function (see
  * `FunctionRuleSchema`): the function is one of the owner's, the operator is
  * one that the function has (`functionRuleOperators`), and the value is one
- * that the operator compares with. A function whose result may come from an encrypted answer can
- * only be checked for whether it gives a result, as a rule on the attribute
- * itself can only check whether it is answered.
+ * that the operator compares with. A function whose result may come from an
+ * encrypted answer can only be checked for whether it gives a result, as a rule
+ * on the attribute itself can only check whether it is answered.
  */
 const checkFunctionRule = (
   rule: FunctionRule,
