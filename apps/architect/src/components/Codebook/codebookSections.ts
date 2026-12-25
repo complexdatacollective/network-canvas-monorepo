@@ -25,12 +25,11 @@ import { getProtocol } from '~/selectors/protocol';
 import type { OwnerRef } from './codebookLinks';
 import {
   describeDynamicAttributes,
-  egoName,
   getEntityProperties,
-  interviewName,
   type LayoutWithUsage,
   makeGetEntityWithUsage,
   makeGetLayoutsWithUsage,
+  untypedOwnerName,
   type UsageMeta,
 } from './helpers';
 
@@ -272,8 +271,9 @@ const typeSection = (
     subject,
     name:
       properties?.name ??
-      subject.type ??
-      (subject.entity === 'interview' ? interviewName(intl) : egoName(intl)),
+      (subject.type === undefined
+        ? untypedOwnerName(subject.entity, intl)
+        : subject.type),
     ...(properties?.color === undefined ? {} : { color: properties.color }),
     ...(properties?.shape === undefined ? {} : { shape: properties.shape }),
     ...(properties?.customShapes === undefined

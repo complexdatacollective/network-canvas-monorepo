@@ -5,6 +5,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
+import { untypedOwnerName } from '~/components/Codebook/helpers';
 
 import { hasInterviewDynamicAttributes } from '../helpers';
 import DualLink from './DualLink';
@@ -36,12 +37,6 @@ const messages = defineMessages({
     description:
       'Group heading in the table of contents of the printable protocol summary, above the links to the ego, node types and edge types of the codebook.',
   },
-  ego: {
-    id: 'architect.protocolSummary.contents.ego',
-    defaultMessage: 'Ego',
-    description:
-      'Entry in the table of contents of the printable protocol summary that links to the ego, the codebook entry for the interviewee, with its variables.',
-  },
   nodeTypes: {
     id: 'architect.protocolSummary.contents.nodeTypes',
     defaultMessage: 'Node types',
@@ -53,12 +48,6 @@ const messages = defineMessages({
     defaultMessage: 'Edge types',
     description:
       "Sub-heading in the table of contents of the printable protocol summary, above the list of the codebook's edge types. Shown only when the protocol has edge types.",
-  },
-  interview: {
-    id: 'architect.protocolSummary.contents.interview',
-    defaultMessage: 'Interview',
-    description:
-      'Entry in the table of contents of the printable protocol summary that links to the section of the interview in the codebook, which lists its dynamic attributes. Shown only when the interview has dynamic attributes.',
   },
   layouts: {
     id: 'architect.protocolSummary.contents.layouts',
@@ -127,9 +116,7 @@ const Contents = () => {
           <ul>
             {protocol.codebook?.ego && (
               <li>
-                <DualLink to="#ego">
-                  {intl.formatMessage(messages.ego)}
-                </DualLink>
+                <DualLink to="#ego">{untypedOwnerName('ego', intl)}</DualLink>
               </li>
             )}
             <li className={headingClass}>
@@ -159,7 +146,7 @@ const Contents = () => {
             {hasInterviewDynamicAttributes(protocol.codebook) && (
               <li>
                 <DualLink to="#interview">
-                  {intl.formatMessage(messages.interview)}
+                  {untypedOwnerName('interview', intl)}
                 </DualLink>
               </li>
             )}

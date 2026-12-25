@@ -1,8 +1,13 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import { nameLocalizedText } from '@codaco/protocol-builder/localization/localizedTextNames';
-import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  type LocaleTag,
+  ownerDefinitionOf,
+} from '@codaco/protocol-validation';
 import { codebookHref } from '~/components/Codebook/codebookLinks';
+import { untypedOwnerName } from '~/components/Codebook/helpers';
 import type { TranslationPlace, TranslationRow } from '~/selectors/issues';
 
 const messages = defineMessages({
@@ -29,18 +34,6 @@ const messages = defineMessages({
     defaultMessage: 'edge type',
     description:
       'Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is an edge type. Written in lower case because it follows the name, as in “Codebook · Knows · edge type”.',
-  },
-  participant: {
-    id: 'architect.localization.textPlaces.participant',
-    defaultMessage: 'Ego',
-    description:
-      'Names the ego (the person being interviewed) in the heading of the group of rows in the translation table whose localized strings belong to the ego in the codebook, such as the options of the attributes of the ego. Ego is the term of social network analysis. It follows “Codebook”, as in “Codebook · Ego”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”',
-  },
-  interview: {
-    id: 'architect.localization.textPlaces.interview',
-    defaultMessage: 'Interview',
-    description:
-      'Names the interview in the heading of the group of rows in the translation table whose localized strings belong to the interview in the codebook: the options of the interview’s dynamic attributes. It follows “Codebook”, as in “Codebook · Interview”. It also names that group in the message shown when saving the translation table is refused.',
   },
   nodeType: {
     id: 'architect.localization.textPlaces.nodeType',
@@ -163,9 +156,7 @@ export const describePlace = (
     case 'ego':
     case 'interview': {
       // The refused save names the group as the table's heading names it.
-      const owner = intl.formatMessage(
-        place.kind === 'ego' ? messages.participant : messages.interview,
-      );
+      const owner = untypedOwnerName(place.kind, intl);
       return {
         kind: owner,
         name: null,
@@ -176,9 +167,8 @@ export const describePlace = (
         },
         href: codebookHref({ entity: place.kind }),
         variableNames: (id) =>
-          place.kind === 'ego'
-            ? codebook.ego?.variables?.[id]?.name
-            : undefined,
+          ownerDefinitionOf(codebook, { entity: place.kind })?.variables?.[id]
+            ?.name,
       };
     }
     case 'interface': {

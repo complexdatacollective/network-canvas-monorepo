@@ -48,13 +48,13 @@ const extraMessages = defineMessages({
     id: 'architect.codebook.entity.ego',
     defaultMessage: 'Ego',
     description:
-      'The interviewee entity heading in the researcher codebook, not a persisted entity identifier.',
+      'Name of the ego (the person being interviewed), read by the researcher wherever Architect names its section of the codebook. Ego is the term of social network analysis. It is shown on the Codebook page, in the table and in the list of sections beside it; in the translation table, in the heading “Codebook · Ego” of a group of rows, and in the message shown when saving that table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”; and in the printable protocol summary, as a heading and in the table of contents.',
   },
   interview: {
     id: 'architect.codebook.entity.interview',
     defaultMessage: 'Interview',
     description:
-      'Name of the section of the Codebook page of Architect that lists the dynamic attributes of the interview as a whole, in the table and in the list of sections beside it. Read by the researcher who designs the protocol.',
+      'Name of the interview as a whole, read by the researcher wherever Architect names its section of the codebook, which lists the dynamic attributes of the interview. It is shown on the Codebook page, in the table and in the list of sections beside it; in the translation table, in the heading “Codebook · Interview” of a group of rows, and in the message shown when saving that table is refused; and in the printable protocol summary, as a heading and in the table of contents.',
   },
   unknown: {
     id: 'architect.codebook.usage.unknown',
@@ -118,9 +118,11 @@ const extraMessages = defineMessages({
   },
 });
 
-/** What the codebook calls the participant, which has no name of its own. */
-export const egoName = (intl: IntlShape): string =>
-  intl.formatMessage(extraMessages.ego);
+/** What the codebook calls the ego or the interview, which have no names of their own. */
+export const untypedOwnerName = (
+  entity: 'ego' | 'interview',
+  intl: IntlShape,
+): string => intl.formatMessage(extraMessages[entity]);
 
 type StageMeta = {
   label: string;
@@ -172,10 +174,6 @@ export type UsageMeta = {
 type UsageHit = {
   path: readonly (string | number)[];
 };
-
-/** What the codebook calls the interview, which has no name of its own. */
-export const interviewName = (intl: IntlShape): string =>
-  intl.formatMessage(extraMessages.interview);
 
 /** A use in the Label of a node type, or in a dynamic attribute, in words. */
 const describeDefinitionUse = (
@@ -588,7 +586,9 @@ export const getEntityProperties = (
     return null;
   }
 
-  const name = hasNameAndColor(entityType) ? entityType.name : egoName(intl);
+  const name = hasNameAndColor(entityType)
+    ? entityType.name
+    : untypedOwnerName('ego', intl);
   const color = hasNameAndColor(entityType) ? entityType.color : undefined;
   const shape =
     entity === 'node' && 'shape' in entityType

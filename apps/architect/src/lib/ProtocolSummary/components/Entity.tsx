@@ -12,6 +12,7 @@ import {
   type Variable,
 } from '@codaco/protocol-validation';
 import { edgeTypeConnections } from '~/components/Codebook/edgeTypeConnections';
+import { untypedOwnerName } from '~/components/Codebook/helpers';
 
 import DualLink from './DualLink';
 import DynamicAttributes from './DynamicAttributes';
@@ -23,18 +24,6 @@ import SummaryContext from './SummaryContext';
 import { SummaryDynamicValuesContext, SummaryMarkdown } from './SummaryText';
 import Variables from './Variables';
 const messages = defineMessages({
-  ego: {
-    id: 'architect.protocolSummary.entity.ego',
-    defaultMessage: 'Ego',
-    description:
-      'Heading of the section of the printable protocol summary for the ego, the codebook entry for the interviewee, above the table of its variables.',
-  },
-  interview: {
-    id: 'architect.protocolSummary.entity.interview',
-    defaultMessage: 'Interview',
-    description:
-      'Heading of the section of the printable protocol summary for the interview, above the table of its dynamic attributes: attributes about the interview as a whole whose values are worked out during it. Shown only when the interview has dynamic attributes.',
-  },
   layouts: {
     id: 'architect.protocolSummary.entity.layouts',
     defaultMessage: 'Layouts',
@@ -144,9 +133,7 @@ const Entity = ({ type, entity, variables }: EntityProps) => {
         <EntityBadge type={type} entity={entity} iconSize="tiny" />
       )}
 
-      {!typed && (
-        <Heading level="h1">{intl.formatMessage(messages[entity])}</Heading>
-      )}
+      {!typed && <Heading level="h1">{untypedOwnerName(entity, intl)}</Heading>}
 
       {entity === 'node' && type && <NodeLabel type={type} />}
 
