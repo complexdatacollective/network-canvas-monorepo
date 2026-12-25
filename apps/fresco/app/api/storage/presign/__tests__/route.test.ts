@@ -14,7 +14,7 @@ vi.mock('~/lib/storage/unreferencedFiles', () => ({ recordUpload }));
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
-      Layer.succeed(AssetStorage, {
+      Layer.mock(AssetStorage, {
         generatePresignedUploadUrls: (files) =>
           Effect.succeed(
             files.map(({ name }) => ({
@@ -22,11 +22,6 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
               fileKey: `key-${name}`,
             })),
           ),
-        copyAsset: () => Effect.die('not used'),
-        writeAsset: () => Effect.die('not used'),
-        confirmAsset: () => Effect.die('not used'),
-        readAsset: () => Effect.die('not used'),
-        deleteAssets: () => Effect.die('not used'),
       }),
     ),
 }));

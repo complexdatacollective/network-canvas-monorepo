@@ -37,8 +37,7 @@ vi.mock('~/lib/storage/config', () => ({ getStorageConfig: storageConfig }));
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
-      Layer.succeed(AssetStorage, {
-        generatePresignedUploadUrls: () => Effect.die('not used'),
+      Layer.mock(AssetStorage, {
         copyAsset: (from, to) => {
           const contents = files.get(from);
           if (!contents) {
@@ -50,8 +49,6 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
           afterCopy(from);
           return Effect.void;
         },
-        writeAsset: () => Effect.die('not used'),
-        confirmAsset: () => Effect.die('not used'),
         deleteAssets: () => Effect.void,
         readAsset: (key) => {
           const contents = files.get(key);
