@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   dynamicValueNameFor,
+  type FunctionParameterDefinition,
   type FunctionUse,
 } from '@codaco/protocol-validation';
 
@@ -10,11 +11,13 @@ import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { functionUseText } from '../functionCatalog.ts';
 import {
   chosenInSlot,
+  chosenValue,
   clearedSlot,
   type FunctionPillData,
   functionIdOf,
   functionPillDataOf,
   functionValueName,
+  losesValues,
   newPill,
   pastedPill,
   type PillDrawing,
@@ -26,6 +29,7 @@ import {
   pillUses,
   slotKeyOf,
   typedIntoSlot,
+  type ValueDraft,
   withAddedValue,
   withoutValueAt,
 } from '../functionPill.ts';
@@ -277,6 +281,50 @@ describe('the values of a function that takes several', () => {
     });
 
     expect(Object.keys(withoutValueAt(id, nested, slot(2)).uses)).toEqual([id]);
+  });
+});
+
+describe('a function that replaces another', () => {
+  const NUMBER: FunctionParameterDefinition = {
+    key: 'value',
+    label: 'Value',
+    literals: ['number'],
+    values: 'number',
+    effect: 'subject',
+  };
+  const sum: ValueDraft = {
+    uses: {
+      [FIND]: {
+        function: 'add',
+        parameters: { values: [{ number: 1 }, { value: NAME }] },
+      },
+    },
+    value: { value: functionValueName(FIND) },
+  };
+  const become = (kind: 'average' | 'today' | 'numberOfNodes') =>
+    chosenValue(
+      NUMBER,
+      sum,
+      { kind: 'function', function: kind, role: undefined },
+      [PERSON, PLACE],
+    );
+
+  it('keeps the values that both take', () => {
+    const average = become('average');
+    expect(Object.values(average.uses)).toEqual([
+      expect.objectContaining({
+        function: 'average',
+        parameters: { values: [{ number: 1 }, { value: NAME }] },
+      }),
+    ]);
+    expect(losesValues(sum, average)).toBe(false);
+  });
+
+  it('loses the others, which is asked about first', () => {
+    expect(losesValues(sum, become('numberOfNodes'))).toBe(true);
+    expect(losesValues(sum, { uses: {}, value: { number: 3 } })).toBe(true);
+    // A function in which nothing has been set has nothing to lose.
+    expect(losesValues(become('numberOfNodes'), sum)).toBe(false);
   });
 });
 
