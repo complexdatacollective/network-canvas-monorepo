@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenerateInterviewURLs } from '~/app/dashboard/interviews/_components/GenerateInterviewURLs';
 import ShowInFresco from '~/app/dashboard/protocols/_components/testing/ShowInFresco';
 import SyntheticInterviewDataSection from '~/app/dashboard/settings/_components/SyntheticInterviewDataSection';
-import type { ProtocolWithInterviews } from '~/queries/protocols';
+import type { ProtocolOption } from '~/queries/protocols';
 
 import { GenerateParticipationURLButton } from '../ParticipantsTable/GenerateParticipantURLButton';
 import RecruitmentTestSection from '../RecruitmentTestSection';
@@ -34,31 +34,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
-const version = (versionNumber: number) => ({
-  id: versionNumber === 1 ? 'networks' : `networks-v${versionNumber}`,
-  versionNumber,
-  hash: `hash-${versionNumber}`,
-  name: 'Networks',
-  schemaVersion: 9,
-  importedAt: new Date(0),
-  publishedAt: null,
-  interviews: [],
-});
-const protocols: ProtocolWithInterviews[] = [
-  {
-    id: 'networks',
-    liveVersionId: 'networks-v2',
-    versionNumber: 2,
-    name: 'Networks',
-    description: null,
-    schemaVersion: 9,
-    importedAt: new Date(0),
-    lastModified: new Date(0),
-    originalFileUrl: null,
-    interviews: [],
-    versions: [version(2), version(1)],
-  },
-];
+const protocols: ProtocolOption[] = [{ id: 'networks', name: 'Networks' }];
 const protocolsPromise = Promise.resolve(stringify(protocols));
 
 const show = async (picker: ReactNode) => {

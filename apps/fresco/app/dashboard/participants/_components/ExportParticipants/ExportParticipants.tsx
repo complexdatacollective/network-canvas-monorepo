@@ -7,7 +7,7 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { ParticipantExportRow } from '~/actions/participants';
 import { useDownload } from '~/hooks/useDownload';
-import type { ProtocolWithInterviews } from '~/queries/protocols';
+import type { ProtocolOption } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
 
 const messages = defineMessages({
@@ -37,7 +37,7 @@ const messages = defineMessages({
   },
 });
 
-export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
+export function useExportParticipants(protocols: ProtocolOption[]) {
   const download = useDownload();
   const { add } = useToast();
 

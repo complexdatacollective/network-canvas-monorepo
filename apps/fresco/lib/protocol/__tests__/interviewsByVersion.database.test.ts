@@ -245,46 +245,25 @@ describe('the interview that a participant opens', () => {
 });
 
 describe('the lists of the dashboard', () => {
-  it('have each protocol once, with its versions', async () => {
+  it('have each protocol once, with the name of its live version', async () => {
     await createTwoVersions();
-    await createVersion('other');
-    await createStoredInterview('first', 'p');
-    await createStoredInterview('second', 'q', day(3));
+    await createVersion('other', { importedAt: day(2) });
+    const listed = async () =>
+      SuperJSON.parse<GetProtocolsQuery>(await getProtocols());
 
-    const protocols = SuperJSON.parse<GetProtocolsQuery>(await getProtocols());
-
-    expect(protocols.map(({ id }) => id).toSorted()).toEqual([
-      'first',
-      'other',
+    expect(await listed()).toEqual([
+      { id: 'first', name: 'Second name' },
+      { id: 'other', name: 'other' },
     ]);
-    const protocol = protocols.find(({ id }) => id === 'first');
-    expect(protocol).toMatchObject({
-      name: 'Second name',
-      liveVersionId: 'second',
-      versionNumber: 2,
-    });
-    expect(protocol?.interviews).toHaveLength(2);
-    expect(
-      protocol?.versions.map(({ id, versionNumber, name, interviews }) => [
-        id,
-        versionNumber,
-        name,
-        interviews.length,
-      ]),
-    ).toEqual([
-      ['second', 2, 'Second name', 1],
-      ['first', 1, 'first', 1],
-    ]);
-  });
 
-  it('follow the version that was made live again', async () => {
-    await createTwoVersions();
     await prisma.protocol.update({
       where: { id: 'first' },
       data: { liveSince: day(3) },
     });
-    const [protocol] = SuperJSON.parse<GetProtocolsQuery>(await getProtocols());
-    expect(protocol).toMatchObject({ liveVersionId: 'first' });
+    expect(await listed()).toEqual([
+      { id: 'first', name: 'first' },
+      { id: 'other', name: 'other' },
+    ]);
   });
 
   it('count the interviews and the participants of every version', async () => {

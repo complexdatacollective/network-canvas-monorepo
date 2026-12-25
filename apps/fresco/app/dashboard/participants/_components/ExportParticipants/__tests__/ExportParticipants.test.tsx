@@ -3,7 +3,7 @@ import Papa from 'papaparse';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ParticipantExportRow } from '~/actions/participants';
-import type { ProtocolWithInterviews } from '~/queries/protocols';
+import type { ProtocolOption } from '~/queries/protocols';
 
 import { useExportParticipants } from '../ExportParticipants';
 
@@ -15,19 +15,7 @@ vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: addToast }),
 }));
 
-const protocol: ProtocolWithInterviews = {
-  id: 'protocol-1',
-  liveVersionId: 'protocol-1',
-  versionNumber: 1,
-  name: 'My Protocol',
-  schemaVersion: 9,
-  description: null,
-  importedAt: new Date(0),
-  lastModified: new Date(0),
-  originalFileUrl: null,
-  interviews: [],
-  versions: [],
-};
+const protocol: ProtocolOption = { id: 'protocol-1', name: 'My Protocol' };
 
 const participant: ParticipantExportRow = {
   id: 'participant-id-1',

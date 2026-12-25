@@ -14,7 +14,7 @@ import {
 } from '@codaco/fresco-ui/Popover';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import type { ProtocolWithInterviews } from '~/queries/protocols';
+import type { ProtocolOption } from '~/queries/protocols';
 
 const messages = defineMessages({
   copyCopyingURLToClipboard: {
@@ -69,13 +69,13 @@ export const GenerateParticipationURLButton = memo(
     protocols,
   }: {
     participant: { identifier: string };
-    protocols: ProtocolWithInterviews[];
+    protocols: ProtocolOption[];
   }) {
     const intl = useAppIntl();
 
     const [open, setOpen] = useState(false);
     const [selectedProtocol, setSelectedProtocol] =
-      useState<ProtocolWithInterviews | null>();
+      useState<ProtocolOption | null>();
 
     const { promise } = useToast();
 
