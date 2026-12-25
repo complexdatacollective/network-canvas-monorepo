@@ -78,10 +78,10 @@
     "@codaco/interview": "workspace:^",
     "@codaco/protocol-validation": "workspace:^",
     "@codaco/shared-consts": "workspace:^",
-    "@noble/hashes": "^2.4.0",
+    "@noble/hashes": "^2.5.1",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
-    "immer": "^11.2.9",
+    "immer": "^11.2.26",
     "jszip": "catalog:",
     "zod": "catalog:"
   },

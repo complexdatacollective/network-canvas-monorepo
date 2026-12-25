@@ -144,7 +144,7 @@
     "fuse.js": "catalog:",
     "intl-messageformat": "catalog:",
     "lucide-react": "catalog:",
-    "mapbox-gl": "^3.33.0",
+    "mapbox-gl": "^3.37.1",
     "react-dropzone": "catalog:",
     "uuid": "catalog:",
     "zod": "catalog:"
