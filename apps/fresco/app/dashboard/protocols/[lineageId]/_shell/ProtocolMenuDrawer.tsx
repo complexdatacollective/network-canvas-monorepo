@@ -56,7 +56,7 @@ export default function ProtocolMenuDrawer({
         data-protocol-bar
         className="tablet-landscape:hidden tablet-portrait:px-6 sticky top-(--top-bar-height) z-40 flex items-stretch gap-2 px-4 pt-2 print:hidden"
       >
-        <div className="bg-surface text-text flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-sm shadow-md">
+        <div className="bg-surface text-text flex min-h-12 min-w-0 flex-1 items-center rounded-sm shadow-md">
           <button
             type="button"
             id="protocol-menu"
@@ -66,7 +66,7 @@ export default function ProtocolMenuDrawer({
               name: summary.name,
             })}
             onClick={() => setOpen(true)}
-            className="focusable flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-sm py-1.5 ps-1.5 pe-2.5 text-start"
+            className="focusable flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-1.5 ps-1.5 pe-2 text-start"
           >
             <span className="relative size-8 shrink-0 overflow-clip rounded-xs">
               <Pattern
