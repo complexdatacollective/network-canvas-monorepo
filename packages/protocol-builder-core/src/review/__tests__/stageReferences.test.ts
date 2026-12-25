@@ -21,12 +21,14 @@ describe('the stages that a problem names', () => {
   });
 
   it.each([
-    ['Stage 1 · Welcome says little', 'Welcome says little'],
+    ['Stage 1 · Welcome says little', 'Stage Welcome says little'],
     [
       'Stages 1 · Welcome and 3 · Friends ask the same',
-      'Welcome and Friends ask the same',
+      'Stages Welcome and Friends ask the same',
     ],
-    ['Move it after 3 · Friends', 'Move it after Friends'],
+    ['Move 3 · Friends after 1 · Welcome', 'Move Friends after Welcome'],
+    ['Ven la etapa 3 · Friends', 'Ven la etapa Friends'],
+    ['阶段3 · Friends', '阶段Friends'],
     ['参与者看到阶段 1 · Welcome', '参与者看到阶段 Welcome'],
   ])('have no numbers in an app that shows none: %s', (text, expected) => {
     expect(shown(text, false)).toBe(expected);
@@ -34,11 +36,14 @@ describe('the stages that a problem names', () => {
 
   it('lose the number of a stage that is gone, and no other word', () => {
     expect(shown('Stage 2 · Family comes after 2 · Family', true)).toBe(
-      'Family comes after Family',
+      'Stage Family comes after Family',
     );
   });
 
-  it('leaves a number that names no reviewed stage', () => {
-    expect(shown('Allow 12 · or more', false)).toBe('Allow 12 · or more');
-  });
+  it.each(['Allow 12 · or more', 'Group A1 · Welcome', 'Version 2.1 · new'])(
+    'leaves a number that names no reviewed stage: %s',
+    (text) => {
+      expect(shown(text, false)).toBe(text);
+    },
+  );
 });

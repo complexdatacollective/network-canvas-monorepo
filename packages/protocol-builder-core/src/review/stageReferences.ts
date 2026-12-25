@@ -1,10 +1,14 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-// A capital letter tells the word for "stage" from another word before the
-// number, as in "Stages 1 · Welcome and 2 · Family", in any language.
-const STAGE_REFERENCE =
-  /((?<!\p{L})\p{Lu}\p{L}*\s+)?(?<![\p{L}\p{N}])(\d+)(\s·\s)/gu;
+// The number may follow a word without a space only in a script that writes
+// none, as Chinese does, so "A2 · x" is not a stage.
+const STAGE_REFERENCE = /(?<![\p{Script=Latin}\p{N}]|\d\.)(\d+)(\s·\s)/gu;
 
+/**
+ * The text with the present number of each stage, or without the numbers where
+ * the app shows none or the stage is gone. The words around a number stay, as
+ * they are in any language: "Stage 3 · Friends" becomes "Stage Friends".
+ */
 export const currentStageReferences = (
   text: string,
   reviewedStageIds: readonly string[] | undefined,
@@ -14,12 +18,12 @@ export const currentStageReferences = (
   if (!reviewedStageIds) return text;
   return text.replace(
     STAGE_REFERENCE,
-    (match, word: string | undefined, number: string, separator: string) => {
+    (match, number: string, separator: string) => {
       const stageId = reviewedStageIds[Number(number) - 1];
       if (stageId === undefined) return match;
       const index = protocol.stages.findIndex((stage) => stage.id === stageId);
       if (!numbersStages || index === -1) return '';
-      return `${word ?? ''}${index + 1}${separator}`;
+      return `${index + 1}${separator}`;
     },
   );
 };

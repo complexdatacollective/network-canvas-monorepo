@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { Activity, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -54,14 +54,19 @@ function Page({ template }: Readonly<{ template?: typeof risk }>) {
   );
 }
 
-const show = (template?: typeof risk) =>
-  render(
-    <ShowInFresco>
-      <LeaveGuardProvider>
+const inFresco = (
+  template?: typeof risk,
+  mode: 'visible' | 'hidden' = 'visible',
+) => (
+  <ShowInFresco>
+    <LeaveGuardProvider>
+      <Activity mode={mode}>
         <Page template={template} />
-      </LeaveGuardProvider>
-    </ShowInFresco>,
-  );
+      </Activity>
+    </LeaveGuardProvider>
+  </ShowInFresco>
+);
+const show = (template?: typeof risk) => render(inFresco(template));
 
 const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name, hidden: true }));
@@ -167,13 +172,16 @@ describe('closing the dialog for a new protocol', () => {
         create = () => resolve({ lineageId: 'new-lineage' });
       }),
     );
-    const { unmount } = show();
+    const { rerender } = show();
     await typeName('Friendship study');
     press('Create Protocol');
     await waitFor(() => expect(createBlankProtocol).toHaveBeenCalledOnce());
-    unmount();
+    // Next hides a page that was left, and shows it again with its state.
+    rerender(inFresco(undefined, 'hidden'));
     await act(async () => create());
     expect(visited()).toEqual([]);
+    rerender(inFresco());
+    await expectClosed();
   });
 
   it('asks also where no page is guarded, as in the setup of Fresco', async () => {

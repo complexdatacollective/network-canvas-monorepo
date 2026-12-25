@@ -128,9 +128,9 @@ function Creation({
     ),
   };
   const created = (lineageId: string) => {
-    if (!isMounted.current) return;
+    // Also when the page was left, because Next shows it again with its state.
     onOpenChange(false);
-    onCreated(lineageId);
+    if (isMounted.current) onCreated(lineageId);
   };
   return template ? (
     // A new form for each template, with its name.

@@ -189,10 +189,10 @@ describe('stage numbers that a model writes in a problem', () => {
     [
       false,
       {
-        title: 'Welcome says little',
-        explanation: 'Participants see Welcome before the questions.',
-        fixSummary: 'Gives Welcome another name.',
-        fixChanges: ['Welcome: use a longer name'],
+        title: 'Stage Welcome says little',
+        explanation: 'Participants see Stage Welcome before the questions.',
+        fixSummary: 'Gives Stage Welcome another name.',
+        fixChanges: ['Stage Welcome: use a longer name'],
       },
     ],
   ])(
