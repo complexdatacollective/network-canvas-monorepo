@@ -11,6 +11,7 @@ import { Button } from '../../Button';
 import { Popover, PopoverContent } from '../../Popover';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
+import { OPENS_NOTHING } from '../../testing/versions';
 import Field from '../Field/Field';
 import Form from '../Form';
 import SubmitButton from '../SubmitButton';
@@ -2062,7 +2063,7 @@ function TouchingTextEditor({
         name="touching-text"
         aria-label="Question"
         inlineValues={touchingTextValues}
-        versions={{ onActivate: () => undefined, settings: [] }}
+        versions={OPENS_NOTHING}
         changeMode="input"
         value={value}
         onChange={setValue}
@@ -2867,7 +2868,7 @@ function EditorWithInsertMenu({
       name="insert-menu"
       toolbarOptions={{ links: true, thematicBreak: true }}
       inlineValues={offeredValues}
-      versions={{ onActivate: () => undefined, settings: [] }}
+      versions={OPENS_NOTHING}
       assetBlocks={storyAssetBlocks}
       insertTools={insertTools}
       initial={{ type: 'doc', content: [{ type: 'paragraph' }] }}

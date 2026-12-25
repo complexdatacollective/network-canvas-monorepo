@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
+import { OPENS_NOTHING } from '../../../testing/versions';
 import type { RichTextCommands } from '../richText/insertTools';
 import {
   CONDITIONAL_TEXT_VERSION_LENGTH,
@@ -223,7 +224,7 @@ describe('the values and versions a conditional text pill shows', () => {
       aria-label="Question"
       singleLine
       inlineValues={inlineValuesFor(labels)}
-      versions={{ onActivate: () => undefined, settings: [] }}
+      versions={OPENS_NOTHING}
       value={initial}
       onChange={() => undefined}
     />
@@ -793,7 +794,7 @@ describe('insertVersions', () => {
   it('replaces a selection only as far as the end of its first line', async () => {
     const view = renderSections({
       value: doc(paragraph(text('Hello')), paragraph(text('World'))),
-      versions: { onActivate: () => undefined, settings: [] },
+      versions: OPENS_NOTHING,
     });
     const editor = await view.editor();
     act(() => {
@@ -823,7 +824,7 @@ describe('insertVersions', () => {
         paragraph(text('Hello')),
         paragraph(text('World')),
       ),
-      versions: { onActivate: () => undefined, settings: [] },
+      versions: OPENS_NOTHING,
     });
     const editor = await view.editor();
     act(() => {
@@ -851,7 +852,7 @@ describe('insertVersions', () => {
   it('goes into a field’s question and hint, each of which stays one line', async () => {
     const view = renderSections({
       value: doc(fieldBlock('f1', 'v1', 'Are you here?', 'Say yes or no')),
-      versions: { onActivate: () => undefined, settings: [] },
+      versions: OPENS_NOTHING,
     });
     const editor = await view.editor();
     const startOf = (part: 'fieldLabel' | 'fieldHint') => {
@@ -910,7 +911,7 @@ describe('insertVersions', () => {
           { type: 'fieldHint' },
         ],
       }),
-      versions: { onActivate: () => undefined, settings: [] },
+      versions: OPENS_NOTHING,
     });
     const editor = await view.editor();
     expect(() => editor.state.doc.check()).not.toThrow();
@@ -924,7 +925,7 @@ describe('insertVersions', () => {
   it('goes on a new line below a selected block, as every inline insert goes, and says so to the insert tools', async () => {
     const view = renderSections({
       value: doc(fieldBlock('f1', 'v1', 'Your name'), paragraph(text('Hello'))),
-      versions: { onActivate: () => undefined, settings: [] },
+      versions: OPENS_NOTHING,
     });
     const editor = await view.editor();
     act(() => {

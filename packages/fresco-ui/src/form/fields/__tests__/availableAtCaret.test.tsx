@@ -5,6 +5,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { assetBlockInsertion } from '../richText/assetBlockNode';
 import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
 import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
@@ -59,7 +60,7 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 const render = () =>
   renderSections({
     value: FORM,
-    versions: { onActivate: () => undefined, settings: [] },
+    versions: OPENS_NOTHING,
     assetBlocks: { View: AssetView, pick: () => Promise.resolve('a2') },
     toolbarOptions: {
       headings: true,

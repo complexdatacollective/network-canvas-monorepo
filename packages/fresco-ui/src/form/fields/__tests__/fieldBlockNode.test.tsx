@@ -12,6 +12,7 @@ import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
+import { OPENS_NOTHING } from '../../../testing/versions';
 import {
   copyAll,
   doc,
@@ -1153,7 +1154,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ]) {
       const view = renderSections({
         value: form,
-        versions: { onActivate: () => undefined, settings: [] },
+        versions: OPENS_NOTHING,
         toolbarOptions: {
           headings: true,
           lists: true,
@@ -1185,7 +1186,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ) => {
       const view = renderSections({
         value: FORM,
-        versions: { onActivate: () => undefined, settings: [] },
+        versions: OPENS_NOTHING,
         toolbarOptions: { headings: true, lists: true },
       });
       const editor = await view.editor();

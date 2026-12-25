@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import { EnclosingHeadingLevel } from '../../../typography/EnclosingHeadingLevel';
 import Field from '../../Field/Field';
@@ -895,9 +896,6 @@ const clipboardOf = (data: Readonly<Record<string, string>>) =>
     items: [],
   }) as unknown as DataTransfer;
 
-/** Conditional text whose settings the test does not open. */
-const OPENS_NOTHING = { onActivate: () => undefined, settings: [] };
-
 describe('a single-line RichTextEditorField with versions', () => {
   it('keeps the versions a stored line holds', async () => {
     const onChange = vi.fn();
@@ -1046,10 +1044,7 @@ describe('typing into an ordinary field that holds text', () => {
   // (jsdom lays nothing out, so user-event puts the caret at the start).
   it.each([
     ['a plain field', {}],
-    [
-      'a field that holds conditional text',
-      { versions: { onActivate: () => undefined, settings: [] } },
-    ],
+    ['a field that holds conditional text', { versions: OPENS_NOTHING }],
   ])('puts the words typed at the start of %s', async (_name, options) => {
     const onChange = vi.fn();
     const user = withSafeTypingIntoRichText(userEvent.setup());

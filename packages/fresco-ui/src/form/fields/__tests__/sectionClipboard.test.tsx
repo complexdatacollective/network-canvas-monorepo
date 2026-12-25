@@ -3,6 +3,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import {
   sectionCase,
   copyAll,
@@ -108,14 +109,14 @@ describe('copying between editors (one language’s document to another’s)', (
     });
     const english = renderSections({
       value: form,
-      versions: { onActivate: () => undefined, settings: [] },
+      versions: OPENS_NOTHING,
     });
     const html = copyAll(await english.editor());
     cleanup();
 
     const spanish = renderSections({
       value: doc(paragraph()),
-      versions: { onActivate: () => undefined, settings: [] },
+      versions: OPENS_NOTHING,
     });
     const editor = await spanish.editor();
     act(() => {

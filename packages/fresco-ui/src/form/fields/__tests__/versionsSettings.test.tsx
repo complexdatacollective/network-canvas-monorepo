@@ -10,6 +10,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import RichTextEditorField from '../RichTextEditor';
 import { doc, paragraph, text } from './sectionEditor';
 import { conditionalText, renderHost, SETTINGS } from './versionsHost';
@@ -282,7 +283,7 @@ describe('a document that the host replaces', () => {
         name="question"
         aria-label="Question"
         singleLine
-        versions={{ onActivate: () => undefined, settings: [] }}
+        versions={OPENS_NOTHING}
         value={value}
         onChange={() => undefined}
       />
