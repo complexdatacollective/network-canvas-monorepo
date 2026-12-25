@@ -88,7 +88,7 @@ Read more about [formatting the display of the roster](https://documentation.net
 <!-- section: roster-sorting -->
 <!-- scene: roster-sort -->
 
-Switch on **Roster sorting** and add a **Sort rule** to choose the order the cards first appear in, such as by surname. Without a sort rule, the cards keep their order from the data file.
+Switch on **Sort behavior** and add a **Sort rule** to choose the order in which the cards first appear, such as by surname. Without a sort rule, the cards keep their order from the data file. To reverse that order, choose the function **Existing order** and the direction **Descending**.
 
 Each of the **Sortable properties** becomes a button above the cards, with the label you give it. Participants use these buttons to re-sort the list themselves.
 

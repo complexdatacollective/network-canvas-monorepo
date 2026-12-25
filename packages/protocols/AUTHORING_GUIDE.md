@@ -196,7 +196,8 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   value (at most 100 characters); `from` of `firstLetters` and `initials` takes a text value;
   `count` takes a whole number from 1 to 100 or a number value; the parameters of the arithmetic
   functions take a number or a number value; `date` takes a date or a date value. `divisor` cannot
-  be the number 0. No function can read a node's label. `search` and `count` cannot read an
+  be the number 0. `{"function": "existingOrder", "about": "node"}` can be used only by a sort
+  rule (see **Sociogram** in §5). No function can read a node's label. `search` and `count` cannot read an
   encrypted attribute, and the result of one use can be a parameter of only one other use.
 
   The validator refuses a name, an answer or a shape that the stage cannot use.
@@ -452,18 +453,21 @@ Required keys per stage type used by these templates:
   of the file: a column maps to one variable, a variable stores one column, and a column that is
   not listed is not stored on the nodes. Map the column of each entry's name to a text variable
   such as `name`, so that the label of a new node type shows names. A side panel whose `dataSource` is a
-  data file needs a `columnMapping` too.
+  data file needs a `columnMapping` too. `sortOptions` is `{sortOrder:[…], sortableProperties:[…]}`.
+  Each rule of `sortOrder` is `{id, property:"<mapped variable key>", direction}`, or
+  `{id, function:"<function id>", direction}` with the function `existingOrder`, which is the order
+  of the rows in the file. A dynamic attribute or another function cannot be used there.
 - **AlterForm**: `subject`(node) + `form:{content, fields}` (node-variable fields) + `filter?`.
 - **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{content, fields}` (edge-variable fields).
-- **OrdinalBin**: `subject`(node) + `prompts:[{id,text, variable:"<ordinal node key>", color?, bucketSortOrder?, binSortOrder?}]` (≥1).
-- **CategoricalBin**: `subject`(node) + `prompts:[{id,text, variable:"<categorical node key>", otherVariable?, otherVariablePrompt?, otherOptionLabel?}]` (≥1).
+- **OrdinalBin**: `subject`(node) + `prompts:[{id,text, variable:"<ordinal node key>", color?, bucketSortOrder?, binSortOrder?}]` (≥1). `bucketSortOrder` sorts the nodes that have not been placed, and `binSortOrder` sorts the nodes in each bin. Each has the shape of a Sociogram prompt's `sortOrder` (below), but its rules have no `type` and cannot sort by `"@type"`.
+- **CategoricalBin**: `subject`(node) + `prompts:[{id,text, variable:"<categorical node key>", otherVariable?, otherVariablePrompt?, otherOptionLabel?, bucketSortOrder?, binSortOrder?}]` (≥1). The two sort orders are those of an OrdinalBin prompt.
 - **Sociogram**: `subject`(node) + `layout:"<layout key>"` + `prompts:[{id,text, highlight?, edges?:{create?:"<edge key>", display?:["<edge key>"]}, allowPositioning?:bool, sortOrder?}]` (≥1) + `background?:{concentricCircles?:int, skewedTowardCenter?:bool, image?}` + `behaviours?:{automaticLayout?:bool}`. Each prompt sets one task. The task has no field of its own and follows from the prompt's keys: a prompt with `edges.create` is a connect task, in which the participant taps two nodes to create or remove an edge of that type; otherwise, a prompt with `highlight:[{id, type:"<node key>", variable:"<boolean node key of that type>"}]` (≥1) is a highlight task, in which tapping a node toggles that attribute; any other prompt is a position task. A prompt cannot have both `highlight` and `edges.create`, and an `edges` object must create edges or list at least one edge type in `display`. During a position task the participant can place nodes on the canvas, move them and take them off it. During a highlight or connect task the participant can do the same, unless the prompt sets `allowPositioning:false`. Leave `allowPositioning` out when it is true, and write `false` only on a highlight or connect prompt: validation refuses it on a position task. Only placed nodes can be tapped, so if the first prompt sets `allowPositioning:false`, turn `automaticLayout` on or make sure that an earlier stage sets the layout. On a stage with several node types, a highlight prompt has at most one entry per node type, and a connect prompt's edge type must allow at least one pair of the stage's node types. A prompt's `sortOrder` sorts the nodes waiting to be placed. It is one list of rules, applied in order, and each rule is one of these:
-  - `{id, type:"<node key>", property:"<variable key of that type>", direction:"asc"|"desc"}` sorts the nodes of that type by the attribute.
+  - `{id, type:"<node key>", property:"<variable key of that type>", direction:"asc"|"desc"}` sorts the nodes of that type by the attribute. `property` can also be the id of a dynamic attribute of that type, here and in the next rule.
   - `{id, type:"<node key>", property:"<categorical or ordinal variable key of that type>", order:[<option values>]}` puts the nodes of that type in the order of the listed values. Nodes whose value is not listed come after them.
-  - `{id, property:"*", direction:"asc"|"desc"}` sorts every node by the order in which it was named. It has no `type`.
+  - `{id, function:"<function id>", direction:"asc"|"desc"}` sorts every node by the result of one of the stage's `functions`. It has no `type`. The function must read a value of the node, and can otherwise read only the ego and the interview. To sort by the order in which the nodes were added, declare `{"function": "existingOrder", "about": "node"}` and name it here.
   - `{id, property:"@type", order:["<node key>", …]}` sorts every node by its node type, in the listed order. It has no `type`, lists only the stage's node types, each at most once, and a list has at most one such rule.
 
-  A rule about an attribute orders only the nodes of its type, and puts them before the nodes of other types. After all the rules, nodes are grouped by node type in the order of the stage's `subject.types`.
+  A rule about an attribute or a dynamic attribute orders only the nodes of its type, and puts them before the nodes of other types. No sort rule can use a dynamic attribute or a function that reads the answer to an encrypted attribute. After all the rules, nodes are grouped by node type in the order of the stage's `subject.types`.
 
   A Sociogram that has `automaticLayout` on, or that has a prompt without `allowPositioning:false`, sets positions in its layout. A Sociogram whose prompts all set `allowPositioning:false` under a manual layout, and every Narrative preset, only shows positions that were set earlier. Architect warns when a stage shows a layout in which no stage sets positions for one of its node types, so make sure that a Sociogram or a NetworkComposer places every node type that a layout's readers show.
 
