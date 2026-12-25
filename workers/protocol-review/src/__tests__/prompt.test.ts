@@ -114,6 +114,9 @@ describe('the protocol reference', () => {
     expect(PROTOCOL_REFERENCE).toContain(
       'the operator MOST or FEWEST, which takes no value',
     );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'Nodes that tie for the highest, or for the lowest, all match, and no node matches when every node of the type has the same number.',
+    );
   });
 
   // Stage dynamic attributes and `node_isParticipant` were removed from
