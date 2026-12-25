@@ -6,7 +6,7 @@ import type {
   Finding,
   ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
-import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewSession';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
 import { setProtocolLockState } from '~/ducks/modules/app';
 import {
   makeFinding,

@@ -36,7 +36,7 @@ import type {
   ProtocolSnapshot,
   ResourceImportOutcome,
 } from '../host/editorHost.ts';
-import type { ReviewBrowserSettings } from '../review/reviewSession.ts';
+import type { ReviewBrowserSettings } from '../review/reviewServices.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,

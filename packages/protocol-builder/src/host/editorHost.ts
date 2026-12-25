@@ -18,7 +18,7 @@ import type {
   HostedReviewService,
   ReviewBrowserSettings,
   ReviewFeedbackService,
-} from '../review/reviewSession.ts';
+} from '../review/reviewServices.ts';
 import type { ProtocolBuilderAdapter } from '../state/context.ts';
 
 /** A value that React reads with useSyncExternalStore. */

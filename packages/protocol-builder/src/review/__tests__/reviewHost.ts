@@ -11,7 +11,7 @@ import type {
   HostedReviewService,
   ReviewFeedbackService,
   ReviewRequestInput,
-} from '../reviewSession.ts';
+} from '../reviewServices.ts';
 import {
   makeFinding,
   NAMES_STAGE_ID,

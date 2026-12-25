@@ -4,7 +4,7 @@ import type {
   EditorReviewStorage,
   ProtocolEditorHost,
 } from '@codaco/protocol-builder/host/editorHost';
-import type { ReviewBrowserSettings } from '@codaco/protocol-builder/review/reviewSession';
+import type { ReviewBrowserSettings } from '@codaco/protocol-builder/review/reviewServices';
 
 import type { ProtocolEditingClient } from '../client';
 

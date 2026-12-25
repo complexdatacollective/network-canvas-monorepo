@@ -75,6 +75,7 @@
     "./resourcesPage/Table": "./src/resourcesPage/Table.tsx",
     "./review/ReviewPopoverContent": "./src/review/ReviewPopoverContent.tsx",
     "./review/ReviewProgressRing": "./src/review/ReviewProgressRing.tsx",
+    "./review/reviewServices": "./src/review/reviewServices.ts",
     "./review/reviewSession": "./src/review/reviewSession.ts",
     "./review/ReviewSparklesIcon": "./src/review/ReviewSparklesIcon.tsx",
     "./review/StartReviewWizard": "./src/review/StartReviewWizard.tsx",

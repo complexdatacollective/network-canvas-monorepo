@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewSession';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
 import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import {
