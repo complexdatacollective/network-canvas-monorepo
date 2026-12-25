@@ -325,3 +325,26 @@ export const ReadOnly: Story = {
     ).toBeVisible();
   },
 };
+
+/** The choices about a problem say why they do nothing. */
+export const ProblemReadOnly: Story = {
+  args: ReadOnly.args,
+  play: async ({ canvasElement }) => {
+    const page = await openFirstProblem(canvasElement);
+    await expect(
+      page.getByRole('button', { name: 'Fix for me' }),
+    ).toHaveAccessibleDescription(/open for editing in another tab/);
+  },
+};
+
+/** An app that shows no numbers on its stages uses only their names. */
+export const WithoutStageNumbers: Story = {
+  args: {
+    hidesStageNumbers: true,
+    review: { ...ownModelOnly, record: recordOf(protocol, FINDINGS) },
+  },
+  play: async ({ canvasElement }) => {
+    const page = await openPanel(canvasElement);
+    await expect(page.queryByText(/Stage \d/)).toBeNull();
+  },
+};

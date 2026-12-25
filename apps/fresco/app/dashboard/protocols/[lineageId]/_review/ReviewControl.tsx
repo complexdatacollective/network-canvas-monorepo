@@ -17,6 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@codaco/fresco-ui/Popover';
+import { useToast } from '@codaco/fresco-ui/Toast';
 import ReviewPopoverContent from '@codaco/protocol-builder/review/ReviewPopoverContent';
 import ReviewProgressRing from '@codaco/protocol-builder/review/ReviewProgressRing';
 import type { ReviewSession } from '@codaco/protocol-builder/review/reviewSession';
@@ -60,6 +61,19 @@ const messages = defineMessages({
     description:
       'Said to people who use a screen reader when the automated review of a protocol could not be completed. “Review protocol” is the label of a button.',
   },
+  notSaved: {
+    id: 'fresco.ReviewControl.notSaved',
+    defaultMessage: 'The review was not saved',
+    description:
+      'Title of the message shown when the automated review of a protocol is finished, but the researcher can no longer edit the protocol.',
+  },
+  notSavedReason: {
+    id: 'fresco.ReviewControl.notSavedReason',
+    defaultMessage:
+      'You could no longer edit the protocol when the review was finished. Start the review again when you can edit.',
+    description:
+      'Text of the message shown when the automated review of a protocol is finished, but the researcher can no longer edit the protocol.',
+  },
 });
 
 /**
@@ -78,6 +92,7 @@ export default function ReviewControl({
   );
   const openWizard = useStartReviewWizard(session);
   const { announce } = useAccessibilityAnnouncements();
+  const { add } = useToast();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   // While the panel closes because the dialog opens, which then has focus.
@@ -112,6 +127,15 @@ export default function ReviewControl({
         trigger.current ?? undefined,
       );
     }
+    // A review can take minutes, so the message stays until it is closed.
+    if (status === 'notSaved') {
+      add({
+        title: intl.formatMessage(messages.notSaved),
+        description: intl.formatMessage(messages.notSavedReason),
+        variant: 'info',
+        timeout: 0,
+      });
+    }
   };
   const returnFocus = useCallback(() => trigger.current, []);
   const request = async (options?: { preferOwnModel?: boolean }) => {
@@ -142,7 +166,7 @@ export default function ReviewControl({
 
   return (
     <Popover
-      open={open}
+      open={open && !(nothingToShow && readOnlyReason !== null)}
       onOpenChange={(next) => {
         if (next && nothingToShow) {
           if (readOnlyReason === null) void request();

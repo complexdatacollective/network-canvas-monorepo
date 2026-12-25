@@ -21,7 +21,11 @@ import type { FindingDecision } from '@codaco/protocol-builder-core/review/recor
 
 import { useLanguageName } from '../display/useLanguageName.ts';
 import RichTextField from '../fields/RichTextField.tsx';
-import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import {
+  useEditorAccess,
+  useEditorHost,
+  useStageNumbers,
+} from '../host/EditorHostProvider.tsx';
 import type { FixTextEdit } from './describeFix.ts';
 import {
   ChangeLabel,
@@ -420,6 +424,10 @@ const ReviewProblemView = ({
 }: ReviewProblemViewProps) => {
   const intl = useAppIntl();
   const { links, review } = useEditorHost();
+  const stageNumbers = useStageNumbers();
+  const access = useEditorAccess();
+  const isReadOnly = access.state === 'readOnly';
+  const readOnlyId = useId();
   const { findings } = useReviewSessionState(session);
   const languageName = useLanguageName();
   const editContexts = useFixEditContexts(current.textEdits);
@@ -508,7 +516,7 @@ const ReviewProblemView = ({
       return;
     }
     if (after === 'stay') return;
-    const link = formatLocationLink(intl, current.fixPlace);
+    const link = formatLocationLink(intl, current.fixPlace, stageNumbers);
     if (after === 'place' && link) {
       onClose();
       links.navigate(link.place);
@@ -551,6 +559,7 @@ const ReviewProblemView = ({
         ? messages.cannotFix
         : null;
   const notices = [
+    ...(isReadOnly ? [messages.notOwned] : []),
     ...(refusalNotice ? [refusalNotice] : []),
     ...(availabilityNotice ? [availabilityNotice] : []),
   ].filter((notice, position, all) => all.indexOf(notice) === position);
@@ -570,22 +579,34 @@ const ReviewProblemView = ({
             : null;
   const stateNoticeLinks =
     status === 'fixed' || status === 'mine' || status === 'done';
-  const location = formatLocation(intl, current.location);
-  const link = formatLocationLink(intl, current.location);
+  const location = formatLocation(intl, current.location, stageNumbers);
+  const link = formatLocationLink(intl, current.location, stageNumbers);
   // Where the researcher would make the fix, which the notices link to.
-  const fixLink = formatLocationLink(intl, current.fixPlace);
+  const fixLink = formatLocationLink(intl, current.fixPlace, stageNumbers);
   // Once the researcher chose to fix it themselves, saying they did is the
   // thing to do next, not having it fixed for them.
   const fixPrimary =
     status !== 'mine' && (current.canFix || availability === 'checking');
   const canChooseFix = undecidedOrMine || status === 'dismissed';
-  const canEditFix = canChooseFix && availability === 'available';
+  const canEditFix =
+    canChooseFix && availability === 'available' && !isReadOnly;
+  // What every choice is refused for, which the notice above it says.
+  const choice = {
+    'unavailable': busy || access.state !== 'editing',
+    'aria-describedby': isReadOnly ? readOnlyId : undefined,
+  };
 
   const fixButton = canChooseFix ? (
     <GuardedButton
       color={fixPrimary ? 'primary' : 'default'}
-      unavailable={busy || availability !== 'available' || !editsValid}
-      aria-describedby={availability === 'checking' ? checkingId : undefined}
+      {...choice}
+      unavailable={
+        choice.unavailable || availability !== 'available' || !editsValid
+      }
+      aria-describedby={
+        choice['aria-describedby'] ??
+        (availability === 'checking' ? checkingId : undefined)
+      }
       icon={
         availability === 'checking' ? (
           <Loader2 className="motion-safe:animate-spin" aria-hidden />
@@ -658,7 +679,9 @@ const ReviewProblemView = ({
             )}
             {notices.map((notice) => (
               <Alert key={notice.id} variant="warning" className="my-0">
-                <AlertDescription>
+                <AlertDescription
+                  id={notice === messages.notOwned ? readOnlyId : undefined}
+                >
                   {notice === messages.notOwned ? (
                     <ReadOnlyRefusal ownOtherTab={notice} />
                   ) : (
@@ -794,7 +817,7 @@ const ReviewProblemView = ({
             {status === 'done' ? (
               <GuardedButton
                 variant="text"
-                unavailable={busy}
+                {...choice}
                 onClick={() => void decide('mine', 'stay')}
               >
                 {intl.formatMessage(messages.notDone)}
@@ -804,7 +827,7 @@ const ReviewProblemView = ({
                 {status === 'dismissed' && (
                   <GuardedButton
                     variant="text"
-                    unavailable={busy}
+                    {...choice}
                     onClick={() => void decide('undecided', 'stay')}
                   >
                     {intl.formatMessage(messages.undoDismiss)}
@@ -813,7 +836,7 @@ const ReviewProblemView = ({
                 {status !== 'dismissed' && (
                   <GuardedButton
                     variant="text"
-                    unavailable={busy}
+                    {...choice}
                     onClick={() => void decide('dismissed')}
                   >
                     {intl.formatMessage(messages.dismiss)}
@@ -826,7 +849,7 @@ const ReviewProblemView = ({
             {status === 'fixed' ? (
               <>
                 {current.canUndo && (
-                  <GuardedButton unavailable={busy} onClick={() => void undo()}>
+                  <GuardedButton {...choice} onClick={() => void undo()}>
                     {intl.formatMessage(messages.undo)}
                   </GuardedButton>
                 )}
@@ -847,7 +870,7 @@ const ReviewProblemView = ({
                 {status === 'mine' ? (
                   <GuardedButton
                     color="primary"
-                    unavailable={busy}
+                    {...choice}
                     onClick={() => void decide('done')}
                   >
                     {intl.formatMessage(messages.done)}
@@ -855,7 +878,7 @@ const ReviewProblemView = ({
                 ) : (
                   <GuardedButton
                     color={fixPrimary ? 'default' : 'primary'}
-                    unavailable={busy}
+                    {...choice}
                     onClick={() => void decide('mine', 'place')}
                   >
                     {intl.formatMessage(messages.mine)}

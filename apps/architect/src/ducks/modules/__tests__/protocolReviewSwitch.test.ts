@@ -329,7 +329,7 @@ describe('tab ownership', () => {
     answerWith({ kind: 'result', result: RESULT });
 
     // Nothing could be saved from here, so nothing completed.
-    expect(await run).toEqual({ status: 'cancelled' });
+    expect(await run).toEqual({ status: 'notSaved' });
     expect(stateOf(store).run.status).toBe('idle');
     expect(stateOf(store).summary).toBeNull();
     expect((await readReviewRecord(a)).review).toBeNull();
