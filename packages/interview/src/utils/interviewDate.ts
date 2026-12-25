@@ -1,6 +1,4 @@
-import { invariant } from 'es-toolkit';
-
-import { localCalendarDate } from '@codaco/network-query';
+import { localCalendarDate, localToday } from '@codaco/network-query';
 
 /**
  * The date that an interview reads as today's (`YYYY-MM-DD`, in the device's
@@ -16,7 +14,5 @@ export const interviewDate = (
     finishTime === null || finishTime === undefined
       ? undefined
       : localCalendarDate(finishTime);
-  const date = finished ?? localCalendarDate(new Date());
-  invariant(date, 'The device gives no date');
-  return date;
+  return finished ?? localToday();
 };

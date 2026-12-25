@@ -1,4 +1,4 @@
-import { localCalendarDate } from '@codaco/network-query';
+import { localToday } from '@codaco/network-query';
 
 import { todayYmd } from './constraints/dateWindow.ts';
 
@@ -137,7 +137,6 @@ export function resolveGenerationConfig(
       resolved.networkComposerEdgeProbability,
     ),
     today: today ?? todayYmd(),
-    interviewDate:
-      interviewDate ?? today ?? localCalendarDate(new Date()) ?? todayYmd(),
+    interviewDate: interviewDate ?? today ?? localToday(),
   };
 }

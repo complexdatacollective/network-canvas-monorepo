@@ -1,3 +1,5 @@
+import { formatYmd, utcDate } from '@codaco/shared-consts';
+
 /**
  * Dates as the interview stores and compares them. A date picker stores a day
  * (`2024-03-05`), a month (`2024-03`) or a year (`2024`): calendar dates, which
@@ -19,10 +21,7 @@ const calendarDate = (
   month = '01',
   day = '01',
 ): Date | undefined => {
-  // Date.UTC reads years 0-99 as 1900-1999; setUTCFullYear takes the year as
-  // written.
-  const date = new Date(0);
-  date.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
+  const date = utcDate(Number(year), Number(month), Number(day));
   return Number(year) >= 1 &&
     date.getUTCMonth() === Number(month) - 1 &&
     date.getUTCDate() === Number(day)
@@ -101,8 +100,8 @@ export const calendarDayOf = (value: unknown): CalendarDay | undefined => {
       };
 };
 
-const padded = (value: number, length: number): string =>
-  String(value).padStart(length, '0');
+const inLocalTime = (date: Date): string =>
+  formatYmd(date.getFullYear(), date.getMonth() + 1, date.getDate());
 
 /**
  * The date of `instant` in the device's time zone, as `YYYY-MM-DD`, or
@@ -112,9 +111,11 @@ export const localCalendarDate = (
   instant: Date | string,
 ): string | undefined => {
   const date = new Date(instant);
-  if (Number.isNaN(date.getTime())) return undefined;
-  return `${padded(date.getFullYear(), 4)}-${padded(date.getMonth() + 1, 2)}-${padded(date.getDate(), 2)}`;
+  return Number.isNaN(date.getTime()) ? undefined : inLocalTime(date);
 };
+
+/** The date now in the device's time zone, as `YYYY-MM-DD`. */
+export const localToday = (): string => inLocalTime(new Date());
 
 /**
  * How many whole years are completed from `from` to `to`, or undefined where

@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   calendarDayOf,
   completedYears,
   localCalendarDate,
+  localToday,
   storedInstant,
 } from '../dates.ts';
 
@@ -72,6 +73,20 @@ describe('localCalendarDate', () => {
 
   it('gives nothing for what is not a date', () => {
     expect(localCalendarDate('not a date')).toBeUndefined();
+  });
+});
+
+describe('localToday', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('gives the day in the device’s time zone, up to and after midnight', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 9, 23, 59, 59));
+    expect(localToday()).toBe('2026-01-09');
+    vi.setSystemTime(new Date(2026, 0, 10, 0, 0, 0));
+    expect(localToday()).toBe('2026-01-10');
   });
 });
 

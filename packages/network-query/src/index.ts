@@ -3,7 +3,7 @@ export {
   type ConnectivityIndex,
   EMPTY_CONNECTIVITY,
 } from './connectivity.ts';
-export { localCalendarDate } from './dates.ts';
+export { localCalendarDate, localToday } from './dates.ts';
 export { isStoredEncrypted } from './encrypted.ts';
 export {
   type DynamicTextPart,
