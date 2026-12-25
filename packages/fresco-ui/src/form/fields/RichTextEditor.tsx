@@ -2740,8 +2740,8 @@ export default function RichTextEditorField({
       }),
       contentClassName: editorContentVariants({
         singleLine: true,
-        // Beside its case, it has less room than a field of its own.
-        className: 'flex-[1_1_8rem] ps-4',
+        // In settings, it has less room than a field of its own.
+        className: 'ps-4',
       }),
       flush: (next) => {
         if (next instanceof Node && fieldRef.current?.contains(next)) return;

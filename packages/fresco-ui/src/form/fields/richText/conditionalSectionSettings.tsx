@@ -11,7 +11,7 @@ import {
 
 import { ContainerButtonSize } from '../../../ContainerButtonSize';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
-import Surface, { SurfaceDepthReset } from '../../../layout/Surface';
+import Surface from '../../../layout/Surface';
 import { cx } from '../../../utils/cva';
 import {
   type BlockChrome,
@@ -111,26 +111,24 @@ export function ConditionalSectionSettingsRow({
     );
   }
   return (
-    // The first surface above the text, as a block's shelf is.
-    <SurfaceDepthReset>
-      <Surface
-        {...row}
-        noContainer
-        spacing="none"
-        shadow="none"
-        className={cx(
-          rowClasses,
-          'border-outline -ms-4.5 -me-3.5 overflow-visible rounded-none py-3',
-          // To the inside of the frame, above and below the block too. With the
-          // cases hidden, it is the whole of what the frame is round.
-          place === 'start'
-            ? '-mt-2 mb-2 border-b has-[+[hidden]]:-mb-2 has-[+[hidden]]:border-b-0'
-            : 'mt-2 -mb-2 border-t',
-        )}
-      >
-        {contents}
-      </Surface>
-    </SurfaceDepthReset>
+    // A surface above what the field is in, as a block's shelf is.
+    <Surface
+      {...row}
+      noContainer
+      spacing="none"
+      shadow="none"
+      className={cx(
+        rowClasses,
+        'border-outline -ms-4.5 -me-3.5 overflow-visible rounded-none py-3',
+        // To the inside of the frame, above and below the block too. With the
+        // cases hidden, it is the whole of what the frame is round.
+        place === 'start'
+          ? '-mt-2 mb-2 border-b has-[+[hidden]]:-mb-2 has-[+[hidden]]:border-b-0'
+          : 'mt-2 -mb-2 border-t',
+      )}
+    >
+      {contents}
+    </Surface>
   );
 }
 

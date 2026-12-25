@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
@@ -131,48 +131,40 @@ describe('BlockShelf', () => {
   });
 });
 
-// A section in the settings of a block is told apart from the settings by its
-// surface, which is the next one after theirs.
+// The settings of a block are the next surface above what the text is in, and a
+// section in them is the next one after that.
 describe("the surface of a block's settings", () => {
   const section = (
     <Surface noContainer data-testid="section">
       Validation
     </Surface>
   );
+  const shelf = (
+    <BlockShelfRoot open onOpenChange={() => undefined}>
+      <BlockShelf name="Settings">{section}</BlockShelf>
+    </BlockShelfRoot>
+  );
+  const conditionalSection = (
+    <ConditionalSectionSettingsRow place="start" name="Settings">
+      {section}
+    </ConditionalSectionSettingsRow>
+  );
 
   it.each([
-    ['on the page', (settings: ReactNode) => settings],
-    [
-      'in a form that is on other surfaces',
-      (settings: ReactNode) => (
-        <Surface>
-          <Surface>{settings}</Surface>
-        </Surface>
-      ),
-    ],
-  ])('gives a section in a shelf the next surface, %s', (_, within) => {
-    render(
-      within(
-        <BlockShelfRoot open onOpenChange={() => undefined}>
-          <BlockShelf name="Field settings">{section}</BlockShelf>
-        </BlockShelfRoot>,
-      ),
-    );
-    expect(screen.getByRole('group', { name: 'Field settings' })).toHaveClass(
-      'bg-surface-1',
-    );
+    ['of a shelf', shelf],
+    ['of a conditional section', conditionalSection],
+  ])('follows the surface that the text is on: %s', (_, settings) => {
+    const { rerender } = render(<Surface>{settings}</Surface>);
+    const drawn = () => screen.getByRole('group', { name: 'Settings' });
+    expect(drawn()).toHaveClass('bg-surface-1');
     expect(screen.getByTestId('section')).toHaveClass('bg-surface-2');
-  });
 
-  it('gives a section in the settings of a conditional section the next surface', () => {
-    render(
-      <ConditionalSectionSettingsRow place="start" name="Section settings">
-        {section}
-      </ConditionalSectionSettingsRow>,
+    rerender(
+      <Surface>
+        <Surface>{settings}</Surface>
+      </Surface>,
     );
-    expect(screen.getByRole('group', { name: 'Section settings' })).toHaveClass(
-      'bg-surface-1',
-    );
-    expect(screen.getByTestId('section')).toHaveClass('bg-surface-2');
+    expect(drawn()).toHaveClass('bg-surface-2');
+    expect(screen.getByTestId('section')).toHaveClass('bg-surface-3');
   });
 });
