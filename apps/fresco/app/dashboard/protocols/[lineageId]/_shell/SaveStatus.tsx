@@ -3,6 +3,7 @@
 import { CheckCheck, CloudAlert, LoaderCircle } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
@@ -26,12 +27,6 @@ const messages = defineMessages({
     defaultMessage: 'Not saved',
     description:
       'Shown below the name of the draft of a protocol when the last change could not be saved. A button named “Try again” is beside it.',
-  },
-  retry: {
-    id: 'fresco.SaveStatus.retry',
-    defaultMessage: 'Try again',
-    description:
-      'Button that saves a change to the draft of a protocol again after it could not be saved.',
   },
 });
 
@@ -63,7 +58,7 @@ export default function SaveStatus({
           onClick={saves.retry}
           className="focusable text-link cursor-pointer rounded-xs font-bold underline underline-offset-2"
         >
-          {intl.formatMessage(messages.retry)}
+          {intl.formatMessage(commonMessages.retry)}
         </button>
       </p>
     );

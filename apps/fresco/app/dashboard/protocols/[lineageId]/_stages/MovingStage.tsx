@@ -1,6 +1,7 @@
 import { motion, type MotionValue, useTransform } from 'motion/react';
 import type { ReactNode } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
@@ -20,12 +21,6 @@ const messages = defineMessages({
     defaultMessage: 'Moving “{stage}”. Choose a place on the path.',
     description:
       'Shown above the map while a stage is moved with the keyboard. stage is the name of the stage.',
-  },
-  cancel: {
-    id: 'fresco.MovingStage.cancel',
-    defaultMessage: 'Cancel',
-    description:
-      'Button that ends the move of a stage and leaves it where it was.',
   },
 });
 
@@ -229,7 +224,7 @@ export function MoveNotice({
         {intl.formatMessage(messages.moving, { stage: name })}
       </span>
       <Button size="sm" data-map-cancel="" onClick={onCancel}>
-        {intl.formatMessage(messages.cancel)}
+        {intl.formatMessage(commonMessages.cancel)}
       </Button>
     </div>
   );

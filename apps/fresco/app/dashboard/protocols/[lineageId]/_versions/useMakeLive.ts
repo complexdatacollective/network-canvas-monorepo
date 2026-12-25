@@ -30,11 +30,6 @@ const messages = defineMessages({
     description:
       'Button that makes an earlier version of a protocol the live version.',
   },
-  cancel: {
-    id: 'fresco.useMakeLive.cancel',
-    defaultMessage: 'Cancel',
-    description: 'Button that leaves the live version of a protocol as it is.',
-  },
 });
 
 /** Asks, and then uses an earlier version for new interviews. */
@@ -56,7 +51,6 @@ export function useMakeLive() {
         live: summary.live?.versionNumber ?? 'none',
       }),
       confirmLabel: intl.formatMessage(messages.confirm, { version }),
-      cancelLabel: intl.formatMessage(messages.cancel),
       finalFocus,
       describeError: sentenceOf,
       onConfirm: async () => {

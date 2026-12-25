@@ -3,6 +3,7 @@
 import { useQueryState } from 'nuqs';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
@@ -73,12 +74,6 @@ const messages = defineMessages({
     defaultMessage: 'The version could not be loaded',
     description:
       'Title of a notice on the page that compares two versions of a protocol. The body says why.',
-  },
-  retry: {
-    id: 'fresco.ComparePage.retry',
-    defaultMessage: 'Try again',
-    description:
-      'Button that loads a version of a protocol again after it could not be loaded.',
   },
   comparedWith: {
     id: 'fresco.ComparePage.comparedWith',
@@ -294,7 +289,7 @@ export default function ComparePage() {
           <AlertDescription>
             <p>{outcome.error}</p>
             <Button size="sm" className="mt-3" onClick={retry}>
-              {intl.formatMessage(messages.retry)}
+              {intl.formatMessage(commonMessages.retry)}
             </Button>
           </AlertDescription>
         </Alert>

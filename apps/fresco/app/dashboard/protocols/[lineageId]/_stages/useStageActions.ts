@@ -170,12 +170,6 @@ const messages = defineMessages({
     description:
       'Spoken by a screen reader after the skip logic of a stage was removed. stage is the name of the stage.',
   },
-  ok: {
-    id: 'fresco.useStageActions.ok',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog that says why a stage cannot be deleted.',
-  },
 });
 
 export type StageActions = Readonly<{
@@ -330,9 +324,6 @@ export const useStageActions = ({
         title: intl.formatMessage(messages.blockedTitle, { stage }),
         description: reasonOf(block),
         finalFocus: () => itemButton(stageId),
-        actions: {
-          primary: { label: intl.formatMessage(messages.ok), value: true },
-        },
       });
     }
     const index = stages.findIndex(({ id }) => id === stageId);

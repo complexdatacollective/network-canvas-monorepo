@@ -46,12 +46,6 @@ const messages = defineMessages({
     description:
       'Shown during the setup below the name of a protocol that is a draft.',
   },
-  back: {
-    id: 'fresco.AddProtocol.back',
-    defaultMessage: 'Back',
-    description:
-      'Button during the setup that leads from the templates to the other ways to add a protocol.',
-  },
 });
 
 /** The step of the setup that adds the first protocols. */
@@ -118,7 +112,7 @@ export default function AddProtocol({
                 icon={<ArrowLeft aria-hidden className="rtl:-scale-x-100" />}
                 onClick={() => setIsBrowsing(false)}
               >
-                {intl.formatMessage(messages.back)}
+                {intl.formatMessage(commonMessages.back)}
               </Button>
               <TemplateGallery
                 templates={templates}

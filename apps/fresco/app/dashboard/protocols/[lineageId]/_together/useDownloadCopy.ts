@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
@@ -38,12 +39,6 @@ const messages = defineMessages({
     defaultMessage: 'Download without files',
     description:
       'Button that downloads a copy of a protocol without its images, videos and other files.',
-  },
-  cancel: {
-    id: 'fresco.useDownloadCopy.cancel',
-    defaultMessage: 'Cancel',
-    description:
-      'Button that closes the dialog about files that cannot be read, without a download.',
   },
 });
 
@@ -91,7 +86,7 @@ export function useDownloadCopy(): (
               value: true,
             },
             cancel: {
-              label: intl.formatMessage(messages.cancel),
+              label: intl.formatMessage(commonMessages.cancel),
               value: false,
             },
           },

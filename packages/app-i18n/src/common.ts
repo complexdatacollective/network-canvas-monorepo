@@ -8,6 +8,12 @@ import { defineMessages } from './messages.ts';
  * belongs in the app's own catalog, not here.
  */
 export const commonMessages = defineMessages({
+  ok: {
+    id: 'common.ok',
+    defaultMessage: 'OK',
+    description:
+      'Button that closes a dialog which only tells the user something and offers no choice.',
+  },
   cancel: {
     id: 'common.cancel',
     defaultMessage: 'Cancel',

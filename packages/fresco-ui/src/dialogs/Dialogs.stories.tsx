@@ -31,14 +31,13 @@ import useDialog from './useDialog';
  * ## Dialog Types
  *
  * ### Acknowledge Dialog
- * Simple confirmation with a single action. Returns `true` when acknowledged, `null` if dismissed.
+ * Simple confirmation with a single action, labelled “OK” unless `actions` names it. Returns `true` when acknowledged, `null` if dismissed.
  *
  * ```tsx
  * const result = await openDialog({
  *   type: 'acknowledge',
  *   title: 'Success',
  *   description: 'Your changes have been saved.',
- *   actions: { primary: { label: 'OK', value: true } },
  * });
  * // result: true | null
  * ```
@@ -196,7 +195,6 @@ export const DialogTypes: Story = {
         type: 'acknowledge',
         title: 'File Saved',
         description: 'Your document has been saved successfully.',
-        actions: { primary: { label: 'OK', value: true } },
       });
       action('console.log')(result);
     };

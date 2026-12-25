@@ -32,22 +32,11 @@ const messages = defineMessages({
     description:
       'Button that copies the draft of a protocol to a separate protocol, and then starts the draft again from a published version.',
   },
-  cancel: {
-    id: 'fresco.useEditFromVersion.cancel',
-    defaultMessage: 'Cancel',
-    description: 'Button that leaves the draft of a protocol as it is.',
-  },
   failed: {
     id: 'fresco.useEditFromVersion.failed',
     defaultMessage: 'You cannot edit from this version now',
     description:
       'Title of the dialog shown when a draft could not be started from a published version of a protocol. The body says why.',
-  },
-  ok: {
-    id: 'fresco.useEditFromVersion.ok',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog about a draft that could not be started from a published version.',
   },
 });
 
@@ -74,9 +63,6 @@ export function useEditFromVersion({
         intent: 'info',
         title: intl.formatMessage(messages.failed),
         description: error,
-        actions: {
-          primary: { label: intl.formatMessage(messages.ok), value: true },
-        },
       });
       return;
     }
@@ -88,7 +74,6 @@ export function useEditFromVersion({
           version: versionNumber,
         }),
         confirmLabel: intl.formatMessage(messages.confirm),
-        cancelLabel: intl.formatMessage(messages.cancel),
         describeError: sentenceOf,
         onConfirm: async () => {
           succeed(

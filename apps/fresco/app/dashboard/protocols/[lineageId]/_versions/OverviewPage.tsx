@@ -107,12 +107,6 @@ const messages = defineMessages({
     description:
       'Title of the dialog shown when a protocol could not be copied. The body says why.',
   },
-  ok: {
-    id: 'fresco.OverviewPage.ok',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog about a protocol that could not be copied.',
-  },
   discard: {
     id: 'fresco.OverviewPage.discard',
     defaultMessage: 'Discard the draft',
@@ -166,9 +160,6 @@ const DuplicateRow = () => {
       intent: 'info',
       title: intl.formatMessage(messages.notDuplicated),
       description: error,
-      actions: {
-        primary: { label: intl.formatMessage(messages.ok), value: true },
-      },
     });
   };
 
