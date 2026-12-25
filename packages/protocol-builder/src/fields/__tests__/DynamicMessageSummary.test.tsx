@@ -8,7 +8,7 @@ import {
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testId, testVariableId } from '../../testing/testId.ts';
+import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { DynamicMessageSummary } from '../dynamicText/DynamicMessageSummary.tsx';
 import type { DynamicMessageSite } from '../dynamicText/messageSite.ts';
 
@@ -281,6 +281,66 @@ describe('DynamicMessageSummary of a page with a conditional section', () => {
       'Not knownNobody yet.',
     ]);
     expect(summary).toHaveTextContent(/^Before.*After$/);
+  });
+
+  it('reads a condition about something that is not here now as its editor does', () => {
+    const friend = testTypeId('friend');
+    const closeness = testVariableId('closeness');
+    const { getByTestId } = render(
+      <ProtocolLocalizationProvider localization={ENGLISH}>
+        <div data-testid="summary">
+          <DynamicMessageSummary
+            message={`Before\n\n{${CONDITION}, select, true {Close.} other {}}\n\nAfter`}
+            markdown
+            multiline
+            locale={LOCALE}
+            site={{
+              context: {
+                roles: new Set(['node']),
+                variablesFor: () => undefined,
+              },
+              conditions: {
+                values: {
+                  // Written where the text was about an edge.
+                  '11111111-1111-4111-8111-111111111111': {
+                    about: 'edge',
+                    rules: [
+                      {
+                        id: testId('rule/close'),
+                        type: 'edge',
+                        options: {
+                          type: friend,
+                          attribute: closeness,
+                          operator: 'EXACTLY',
+                          value: 3,
+                        },
+                      },
+                    ],
+                  },
+                },
+                codebook: {
+                  edge: {
+                    [friend]: {
+                      name: 'Friend',
+                      color: 'edge-color-seq-1',
+                      variables: {
+                        [closeness]: { name: 'closeness', type: 'number' },
+                      },
+                    },
+                  },
+                },
+                subject: { entity: 'node', type: testTypeId('person') },
+                allowEgoRules: false,
+              },
+            }}
+          />
+        </div>
+      </ProtocolLocalizationProvider>,
+    );
+    // An edge rule is then about the edges of the node, and names their type.
+    expect(
+      getByTestId('summary').querySelector('[data-branch-summary]'),
+    ).toHaveTextContent(/^If Friend/);
   });
 
   it('says that a branch with no content shows nothing, as the editor does', () => {

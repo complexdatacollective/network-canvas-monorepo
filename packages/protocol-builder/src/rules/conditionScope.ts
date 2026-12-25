@@ -151,7 +151,14 @@ export const storedCondition = (
  * words (`shortRuleSentence`), where its rules are checked against `about`.
  */
 export const ruleReadingOf = (
-  { codebook, functionRules, aboutChoices }: ConditionScope,
+  {
+    codebook,
+    functionRules,
+    aboutChoices,
+  }: Pick<ConditionScope, 'codebook' | 'aboutChoices'> &
+    Readonly<{
+      functionRules?: Parameters<typeof functionRuleReadingOf>[0];
+    }>,
   about: ConditionRole | undefined,
   language: Pick<ShortRuleReading, 'localization' | 'locale'>,
 ): ShortRuleReading => ({

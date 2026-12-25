@@ -7,7 +7,7 @@ import {
 } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   ConditionalTextPillMark,
   conditionalTextPillLookClasses,
@@ -37,11 +37,6 @@ import {
 } from '@codaco/shared-consts';
 
 import {
-  conditionAboutChoices,
-  conditionIn,
-} from '../../localization/conditionText.ts';
-import { resolveTranslation } from '../../localization/localizedText.ts';
-import {
   branchesOfLogic,
   editableContentDocument,
   inlineContentNodes,
@@ -49,14 +44,11 @@ import {
   isBlankStructure,
   metaOfLogic,
 } from '../../localization/messageDocument.ts';
-import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
-import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
-import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
 import { VersionLabel } from './CaseRules.tsx';
 import { logicMessages, type LogicSubject } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
-import { namingFor } from './valueNaming.ts';
+import { useSiteReading } from './useSiteReading.ts';
 import {
   conditionalTextTitle,
   conditionalSectionTitle,
@@ -651,21 +643,16 @@ export function DynamicMessageSummary({
   untranslatedVersion?: ReactNode;
 }>) {
   const intl = useAppIntl();
-  const { localization } = useEditingLanguage();
   const labelLanguage = useInterfaceLanguage();
-  const appDirection = useAppDirection();
   const { context } = site;
   const conditionValues = site.conditions?.values ?? {};
-  const labelTranslation = (label: unknown) =>
-    label === undefined
-      ? { text: '' }
-      : resolveTranslation(label, localization, locale);
-  const naming = namingFor(intl, {
+  const { naming, conditionSentence } = useSiteReading({
     context,
     codebook: site.conditions?.codebook,
+    subject: site.conditions?.subject,
     conditions: conditionValues,
-    labelText: labelTranslation,
-    interfaceLanguage: { lang: intl.locale, dir: appDirection },
+    functions: context.functions ?? {},
+    locale,
   });
   const valuePill = (argument: string) => naming.pillFor(argument);
 
@@ -691,23 +678,6 @@ export function DynamicMessageSummary({
     const structure = messageStructure(message);
     return 'nodes' in structure ? lines(structure.nodes) : <>{message}</>;
   }
-
-  const subject = site.conditions?.subject;
-  const aboutChoices = conditionAboutChoices(context, subject);
-  const functionRuleReading = functionRuleReadingOf({
-    functions: context.functions ?? {},
-    naming,
-  });
-  const sentence = (conditionId: string) => {
-    const condition = conditionIn(conditionValues, conditionId);
-    return shortConditionSentence(intl, condition, {
-      codebook: site.conditions?.codebook ?? {},
-      localization,
-      locale,
-      functions: functionRuleReading,
-      aboutEdge: (condition.about ?? aboutChoices[0]) === 'edge',
-    });
-  };
 
   // The versions of the source's logic that show something.
   const sourceDocument =
@@ -782,7 +752,7 @@ export function DynamicMessageSummary({
                           intl,
                           naming,
                           locale,
-                          conditionSentence: sentence,
+                          conditionSentence,
                           conditions: conditionValues,
                         },
                         meta,

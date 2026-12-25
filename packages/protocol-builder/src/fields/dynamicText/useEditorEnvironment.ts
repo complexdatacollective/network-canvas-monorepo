@@ -12,21 +12,11 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  type ConditionDraft,
-  conditionAboutChoices,
-  conditionIn,
-} from '../../localization/conditionText.ts';
-import {
   type DynamicValueChoice,
   dynamicValueChoices,
 } from '../../localization/dynamicValueCatalog.ts';
-import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
-import {
-  type ConditionScope,
-  ruleReadingOf,
-} from '../../rules/conditionScope.ts';
-import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
+import type { ConditionScope } from '../../rules/conditionScope.ts';
 import { useDefinitionsHistory } from './definitionsHistory.ts';
 import {
   type DynamicTextEnvironment,
@@ -40,7 +30,8 @@ import {
 import { functionsOf } from './functionCatalog.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { createNewConditionalSections } from './newConditionalSections.ts';
-import { namingFor, type ValueNaming } from './valueNaming.ts';
+import { useSiteReading } from './useSiteReading.ts';
+import type { ValueNaming } from './valueNaming.ts';
 
 const NOTHING: Readonly<Record<string, unknown>> = Object.freeze({});
 
@@ -189,7 +180,17 @@ export function useEditorEnvironment({
   const subject = site.conditions?.subject;
   const refuses = site.conditions?.refuses;
   const codebook = site.conditions?.codebook;
-  const aboutChoices = conditionAboutChoices(context, subject);
+  const functions = functionsOf(definitions.functions);
+  const { naming, labelText, aboutChoices, conditionSentence } = useSiteReading(
+    {
+      context,
+      codebook,
+      subject,
+      conditions: conditionValues,
+      functions,
+      locale,
+    },
+  );
   const allowEgoRules =
     site.conditions?.allowEgoRules === true && context.roles.has('ego');
   // An “If” can be written where conditions can be, and where there is
@@ -207,18 +208,6 @@ export function useEditorEnvironment({
     () => new Set(),
   );
 
-  const labelTranslation = (label: unknown) =>
-    label === undefined
-      ? { text: '' }
-      : resolveTranslation(label, localization, locale);
-  const labelText = (label: unknown): string => labelTranslation(label).text;
-  const naming = namingFor(intl, {
-    context,
-    codebook,
-    conditions: conditionValues,
-    labelText: labelTranslation,
-    interfaceLanguage: { lang: intl.locale, dir: appDirection },
-  });
   const offered = dynamicValueChoices(context);
   const { mayShow } = site;
   const choices =
@@ -231,7 +220,7 @@ export function useEditorEnvironment({
     choices,
     entities,
     codebook,
-    functions: functionsOf(definitions.functions),
+    functions,
     ...(refuses !== undefined && { refuses }),
     ...(writeDefinitions !== undefined && {
       add: (uses: Functions) => {
@@ -251,12 +240,6 @@ export function useEditorEnvironment({
     // Where the conditions are written through this editor's undo history.
     undoable: definitionsHistory !== null,
   };
-  const sentenceOf = (condition: ConditionDraft): string =>
-    shortConditionSentence(
-      intl,
-      condition,
-      ruleReadingOf(scope, condition.about, { localization, locale }),
-    );
 
   const environment: DynamicTextEnvironment = {
     locale,
@@ -280,8 +263,7 @@ export function useEditorEnvironment({
     editable,
     changesLogic: editable && !ownerOnlyRead,
     labelText,
-    conditionSentence: (conditionId) =>
-      sentenceOf(conditionIn(conditionValues, conditionId)),
+    conditionSentence,
     newSections,
     casesAtOpening,
     setCasesAtOpening,

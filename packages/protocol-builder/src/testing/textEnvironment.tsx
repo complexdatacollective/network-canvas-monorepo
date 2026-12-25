@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import type {
   DynamicValueRole,
   DynamicValueSiteContext,
@@ -12,13 +11,10 @@ import {
 } from '../fields/dynamicText/editorEnvironment.ts';
 import { createNewConditionalSections } from '../fields/dynamicText/newConditionalSections.ts';
 import { entitiesInContext } from '../fields/dynamicText/useEditorEnvironment.ts';
-import { namingFor } from '../fields/dynamicText/valueNaming.ts';
-import { conditionIn } from '../localization/conditionText.ts';
+import { useSiteReading } from '../fields/dynamicText/useSiteReading.ts';
 import { dynamicValueChoices } from '../localization/dynamicValueCatalog.ts';
-import { resolveTranslation } from '../localization/localizedText.ts';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
-import { type ConditionScope, ruleReadingOf } from '../rules/conditionScope.ts';
-import { shortConditionSentence } from '../rules/shortRuleSentence.ts';
+import type { ConditionScope } from '../rules/conditionScope.ts';
 
 type Conditions = Readonly<Record<string, unknown>>;
 
@@ -46,7 +42,6 @@ export function TextEnvironment({
   changesLogic?: boolean;
   children: ReactNode;
 }>) {
-  const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
   const editing = locale ?? 'en';
   const [conditions, setConditions] = useState(initialConditions);
@@ -70,19 +65,18 @@ export function TextEnvironment({
     },
     functions: functionRules?.functions ?? {},
   };
-  const labelText = (label: unknown) =>
-    label === undefined
-      ? ''
-      : resolveTranslation(label, localization, locale).text;
+  const { naming, labelText, conditionSentence } = useSiteReading({
+    context,
+    codebook,
+    subject,
+    conditions,
+    functions: functionRules?.functions ?? {},
+    locale: editing,
+  });
   const environment: DynamicTextEnvironment = {
     locale: editing,
     defaultLocale: localization?.defaultLocale ?? editing,
-    naming: namingFor(intl, {
-      context,
-      codebook,
-      conditions,
-      labelText: (label) => ({ text: labelText(label) }),
-    }),
+    naming,
     choices: dynamicValueChoices(context),
     conditions: {
       values: conditions,
@@ -101,14 +95,7 @@ export function TextEnvironment({
     editable: true,
     changesLogic,
     labelText,
-    conditionSentence: (id) => {
-      const condition = conditionIn(conditions, id);
-      return shortConditionSentence(
-        intl,
-        condition,
-        ruleReadingOf(scope, condition.about, { localization, locale }),
-      );
-    },
+    conditionSentence,
     newSections: NO_NEW_SECTIONS,
     casesAtOpening: new Set(),
     setCasesAtOpening: () => undefined,
