@@ -114,7 +114,7 @@ describe('textReads', () => {
       role: 'ego',
       variableId: EGO_TEXT,
     });
-    const SEARCH = testId('search');
+    const NESTED = testId('nested');
     const COUNTED = testId('counted');
     const ages = dynamicValueNameFor({
       kind: 'attribute',
@@ -124,14 +124,10 @@ describe('textReads', () => {
     const functions: Functions = {
       [INITIALS]: {
         function: 'firstLetters',
-        from: { value: functionName(SEARCH) },
+        from: { value: functionName(NESTED) },
         count: { value: functionName(COUNTED) },
       },
-      [SEARCH]: {
-        function: 'findAttribute',
-        about: 'node',
-        search: { value: egoText },
-      },
+      [NESTED]: { function: 'initials', from: { value: egoText } },
       [COUNTED]: {
         function: 'firstLetters',
         from: { value: nickname },
@@ -152,7 +148,7 @@ describe('textReads', () => {
       ),
     ).toEqual([
       functionName(INITIALS),
-      functionName(SEARCH),
+      functionName(NESTED),
       functionName(COUNTED),
       egoText,
       nickname,
@@ -369,17 +365,11 @@ describe('networkReadThrough', () => {
 });
 
 describe('attributesReadBy', () => {
-  const EGO_TEXT = testVariableId('read-ego-text');
   const PLACE_NAME = testVariableId('place-name');
   const ageValue = dynamicValueNameFor({
     kind: 'attribute',
     role: 'node',
     variableId: AGE,
-  });
-  const egoText = dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'ego',
-    variableId: EGO_TEXT,
   });
   const codebook: ValuesCodebook = {
     node: {
@@ -410,7 +400,6 @@ describe('attributesReadBy', () => {
       },
       place: { variables: { [PLACE_NAME]: { name: 'Place', type: 'text' } } },
     },
-    ego: { variables: { [EGO_TEXT]: { name: 'Which', type: 'text' } } },
   };
   const readBy = (
     name: string,
@@ -436,12 +425,12 @@ describe('attributesReadBy', () => {
       presenceOnly,
     }));
 
-  it('reads every text attribute, not certainly, when a search is taken from an answer, and the answer itself certainly', () => {
+  it('reads each attribute that a search finds, not certainly, in every type that the node can be of', () => {
     const functions: Functions = {
       [INITIALS]: {
         function: 'findAttribute',
         about: 'node',
-        search: { value: egoText },
+        search: { pattern: '.' },
       },
     };
     const looked = (variableId: string) => ({
@@ -450,21 +439,12 @@ describe('attributesReadBy', () => {
       certain: false,
       presenceOnly: false,
     });
-    const answer = {
-      role: 'ego',
-      variableId: EGO_TEXT,
-      certain: true,
-      presenceOnly: false,
-    };
     expect(readBy(functionName(INITIALS), functions)).toEqual([
       looked(NICKNAME),
       looked(PLACE_NAME),
-      answer,
     ]);
-    // Only of the types that the node can be of, where they are known.
     expect(readBy(functionName(INITIALS), functions, () => [PERSON])).toEqual([
       looked(NICKNAME),
-      answer,
     ]);
   });
 

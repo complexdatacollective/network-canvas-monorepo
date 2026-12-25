@@ -22,7 +22,7 @@ import {
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
 import {
-  attributesFindMayRead,
+  findAttributeCandidates,
   functionInputs,
   type Functions,
 } from './functions.ts';
@@ -266,7 +266,7 @@ const foundAttributes = (
   const { about, search } = use;
   return place.ownersOf(about).flatMap(({ definition }) => {
     const variables = definition.variables ?? {};
-    return attributesFindMayRead(search, variables).map((variableId) => {
+    return findAttributeCandidates(search, variables).map((variableId) => {
       const variable = readOwnProperty(variables, variableId);
       return {
         role: place.startRoleOf(about),
@@ -509,7 +509,7 @@ export const networkReadThrough = (
  * - each attribute that is named, that a parameter of a function reads, or
  *   that a rule compares;
  * - each attribute that Find attribute looks at, in each entity type that its
- *   node may be of, not `certain` (`attributesFindMayRead`).
+ *   node may be of, not `certain` (`findAttributeCandidates`).
  *
  * A layout that a rule names is listed as an attribute without a `variable`.
  * Number of nodes, Node number and today's date read none. Every check of

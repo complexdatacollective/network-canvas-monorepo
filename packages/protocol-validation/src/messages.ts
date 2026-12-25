@@ -355,7 +355,7 @@ export const functionMessages = {
           id: 'protocolValidation.functions.findAttribute.search.label',
           defaultMessage: 'Text to look for',
           description:
-            'Label of a parameter of the Find attribute function: the text, the regular expression or the value that it looks for among the names of the attributes of a node.',
+            'Label of a parameter of the Find attribute function: the text or the regular expression that it looks for among the names of the attributes of a node.',
         }),
         placeholder: defineMessage({
           id: 'protocolValidation.functions.findAttribute.search.placeholder',

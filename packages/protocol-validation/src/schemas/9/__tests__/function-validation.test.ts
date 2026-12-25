@@ -918,11 +918,7 @@ describe('the values that a function’s parameters read', () => {
     protocolWithDefinitions({
       person: { variables: { ...PERSON_VARIABLES, ...variables }, functions },
     });
-  const findBy = (search: unknown) => ({
-    function: 'findAttribute',
-    about: 'node',
-    search,
-  });
+  const initialsOf = (from: unknown) => ({ function: 'initials', from });
   const lettersCounting = (count: unknown) => ({
     function: 'firstLetters',
     from: { value: nodeValue('name') },
@@ -933,7 +929,7 @@ describe('the values that a function’s parameters read', () => {
     expect(
       problemsOf(
         person({
-          [FUNCTION]: findBy({ value: nodeValue('name') }),
+          [FUNCTION]: initialsOf({ value: nodeValue('name') }),
           [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('age') }),
         }),
       ),
@@ -941,15 +937,15 @@ describe('the values that a function’s parameters read', () => {
     expect(
       problemsOf(
         person({
-          [FUNCTION]: findBy({ value: nodeValue('age') }),
+          [FUNCTION]: initialsOf({ value: nodeValue('age') }),
           [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('name') }),
         }),
       ),
     ).toEqual([
       {
-        path: path(FUNCTION, 'search'),
+        path: path(FUNCTION, 'from'),
         message:
-          'The "Find attribute" function can only take text as "Text to look for": an attribute or a dynamic attribute that contains text, or the result of a function that gives text.',
+          'The "Initials" function can only take text as "Text": an attribute or a dynamic attribute that contains text, or the result of a function that gives text.',
       },
       {
         path: path(OTHER_FUNCTION, 'count'),
@@ -964,7 +960,7 @@ describe('the values that a function’s parameters read', () => {
       problemsOf(
         person(
           {
-            [FUNCTION]: findBy({ value: nodeValue('born') }),
+            [FUNCTION]: initialsOf({ value: nodeValue('born') }),
             [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('rating') }),
           },
           {
@@ -977,105 +973,7 @@ describe('the values that a function’s parameters read', () => {
           },
         ),
       ).map((problem) => problem.path),
-    ).toEqual([path(FUNCTION, 'search')]);
-  });
-
-  it('refuses a search that reads an encrypted attribute, directly or through a dynamic attribute, but not one that tests whether it has an answer', () => {
-    const variables = {
-      ...PERSON_VARIABLES,
-      secret: { name: 'Secret', type: 'text', encrypted: true },
-    };
-    const encryptedMessage =
-      'The "Find attribute" function cannot use the answer to an encrypted attribute as "Text to look for", because that answer cannot be read without the participant’s passphrase.';
-    const DYNAMIC_VALUE = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'node',
-      id: DYNAMIC,
-    });
-    expect(
-      problemsOf(
-        person(
-          { [FUNCTION]: findBy({ value: nodeValue('secret') }) },
-          variables,
-        ),
-      ),
-    ).toEqual([{ path: path(FUNCTION, 'search'), message: encryptedMessage }]);
-    const searchingBy = (
-      dynamicAttributes: Readonly<Record<string, unknown>>,
-      conditions: Readonly<Record<string, unknown>> = {},
-    ) =>
-      problemsOf(
-        protocolWithDefinitions({
-          person: {
-            label: { en: 'Someone' },
-            variables,
-            dynamicAttributes,
-            conditions,
-            functions: { [FUNCTION]: findBy({ value: DYNAMIC_VALUE }) },
-          },
-        }),
-      );
-    expect(searchingBy(reading(nodeValue('secret')))).toEqual([
-      { path: path(FUNCTION, 'search'), message: encryptedMessage },
-    ]);
-    expect(searchingBy(reading(nodeValue('name')))).toEqual([]);
-    const answered = {
-      [CONDITION]: {
-        about: 'node',
-        rules: [
-          {
-            type: 'node',
-            id: testId('rule'),
-            options: {
-              type: 'person',
-              attribute: 'secret',
-              operator: 'EXISTS',
-            },
-          },
-        ],
-      },
-    };
-    expect(
-      searchingBy(
-        {
-          [DYNAMIC]: {
-            name: 'Nickname',
-            type: 'text',
-            value: {
-              cases: [
-                {
-                  conditionId: CONDITION,
-                  when: 'met',
-                  value: { value: nodeValue('name') },
-                },
-              ],
-            },
-          },
-        },
-        answered,
-      ),
-    ).toEqual([]);
-    // On a stage, the dynamic attribute is one of the stage's node.
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          person: {
-            variables,
-            dynamicAttributes: reading(nodeValue('secret')),
-          },
-          stages: [
-            nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
-              functions: { [FUNCTION]: findBy({ value: DYNAMIC_VALUE }) },
-            }),
-          ],
-        }),
-      ),
-    ).toEqual([
-      {
-        path: at('stages', 0, 'functions', FUNCTION, 'search', 'value'),
-        message: encryptedMessage,
-      },
-    ]);
+    ).toEqual([path(FUNCTION, 'from')]);
   });
 
   it('lets First letters change the answer to an encrypted attribute', () => {
@@ -1095,7 +993,7 @@ describe('the values that a function’s parameters read', () => {
     ).toEqual([]);
   });
 
-  it('refuses a cycle through a search', () => {
+  it('refuses a cycle through the parameters of two functions', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -1106,13 +1004,13 @@ describe('the values that a function’s parameters read', () => {
                 from: { value: functionName(OTHER_FUNCTION) },
                 count: { number: 2 },
               },
-              [OTHER_FUNCTION]: findBy({ value: functionName(FUNCTION) }),
+              [OTHER_FUNCTION]: initialsOf({ value: functionName(FUNCTION) }),
             },
           },
         }),
       ),
     ).toContainEqual({
-      path: path(OTHER_FUNCTION, 'search'),
+      path: path(OTHER_FUNCTION, 'from'),
       message:
         'A function cannot read its own result, either directly or through other functions.',
     });
@@ -1139,12 +1037,11 @@ describe('the values that a function’s parameters read', () => {
 
   it('takes an interview attribute only on a stage', () => {
     expect(
-      problemsOf(person({ [FUNCTION]: findBy({ value: 'protocolName' }) })),
+      problemsOf(person({ [FUNCTION]: initialsOf({ value: 'protocolName' }) })),
     ).toEqual([
       {
-        path: path(FUNCTION, 'search'),
-        message:
-          'The "Find attribute" function cannot read an interview attribute.',
+        path: path(FUNCTION, 'from'),
+        message: 'The "Initials" function cannot read an interview attribute.',
       },
     ]);
     expect(
@@ -1152,7 +1049,7 @@ describe('the values that a function’s parameters read', () => {
         protocolWithDefinitions({
           stages: [
             nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
-              functions: { [FUNCTION]: findBy({ value: 'protocolName' }) },
+              functions: { [FUNCTION]: initialsOf({ value: 'protocolName' }) },
             }),
           ],
         }),

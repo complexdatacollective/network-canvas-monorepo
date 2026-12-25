@@ -605,7 +605,7 @@ describe('conditional sections that read a field through a function', () => {
     ).toEqual([]);
   });
 
-  it('refuses a conditional section whose rules compare Find attribute with a search taken from an answer when a text attribute is inside it', () => {
+  it('refuses a conditional section whose rules compare Find attribute with a regular expression that finds an attribute inside it', () => {
     const withSearch = (search: unknown) =>
       problemsOf(
         protocolWith(
@@ -617,8 +617,7 @@ describe('conditional sections that read a field through a function', () => {
           }),
         ),
       );
-    // The answer decides which attribute it finds, so it may find any.
-    expect(withSearch({ value: 'protocolName' })).toEqual([
+    expect(withSearch({ pattern: '.' })).toEqual([
       {
         path: `${CONTENT}.en`,
         message: FORM_DOCUMENT_PROBLEMS.sectionReadsOwnField,
