@@ -151,6 +151,18 @@ const open = async (person: string) => {
   };
 };
 
+/** Makes an undo that the server does, but whose answer is lost. */
+const withoutAnswer = async (undo: () => Promise<unknown>) => {
+  const connected = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const answer = await connected(input, init);
+    if (bodies.at(-1)?.includes('"Undo"')) throw new TypeError('offline');
+    return answer;
+  });
+  await undo();
+  vi.stubGlobal('fetch', connected);
+};
+
 /** Runs `change` while the server cannot be reached. */
 const offline = async <T>(change: () => Promise<T>) => {
   const connected = fetch;
@@ -292,6 +304,31 @@ describe('one person who edits', () => {
     expect(await client.saves.settled()).toBe(true);
     expect(nameNow()).toBe('Newer');
     expect(lost.getSnapshot()).toBe(false);
+  });
+
+  it('undoes one step when the answer to the first press was lost', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    for (const name of ['One', 'Two', 'Three']) {
+      await host.edit({ type: 'setDetails', name });
+    }
+    await withoutAnswer(() => host.history.undo());
+    await host.history.undo();
+    expect(nameNow()).toBe('Two');
+    await host.history.undo();
+    expect(nameNow()).toBe('One');
+  });
+
+  it('makes a new undo after another change, though an earlier one got no answer', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    for (const name of ['One', 'Two']) {
+      await host.edit({ type: 'setDetails', name });
+    }
+    await withoutAnswer(() => host.history.undo());
+    await host.edit({ type: 'setDetails', name: 'Three' });
+    await host.history.undo();
+    expect(nameNow()).toBe('One');
   });
 
   it('keeps the order of changes that were made together while offline', async () => {
@@ -441,6 +478,26 @@ describe('two people', () => {
     await vi.waitFor(() => expect(ben.nameNow()).toBe('Friends'));
   });
 
+  it('offers to start editing only while nobody edits', async () => {
+    const ada = await open('ada');
+    await until(ada.client.lease, isStatus('editing'));
+    const ben = await open('ben');
+    await until(ben.client.lease, isStatus('following'));
+    expect(ada.host.hidesStageNumbers).toBe(true);
+    expect(ben.host.protocol.getSnapshot().access).not.toHaveProperty(
+      'startEditing',
+    );
+
+    ada.leaves();
+    await until(ben.client.lease, isStatus('free'));
+    const access = ben.host.protocol.getSnapshot().access;
+    if (access.state !== 'readOnly') throw new Error('Ben may already edit');
+    access.startEditing?.();
+
+    await until(ben.client.lease, isStatus('editing'));
+    expect(ben.host.protocol.getSnapshot().access.state).toBe('editing');
+  });
+
   it('gives a second tab of the same person nothing to write with', async () => {
     const first = await open('ada');
     await until(first.client.lease, isStatus('editing'));
@@ -505,6 +562,41 @@ describe('two people', () => {
     expect(
       await ben.host.edit({ type: 'setDetails', name: 'Family' }),
     ).toMatchObject({ status: 'saved' });
+  });
+
+  it('writes nothing that was made from the old draft while a new lease begins', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const connected = fetch;
+    const holding = Promise.withResolvers<void>();
+    const caughtUp = Promise.withResolvers<void>();
+    // The lease of this tab ends, and the same tab gets another one.
+    await prisma.protocolEditLease.updateMany({
+      where: { lineageId: LINEAGE },
+      data: { fence: { increment: 1 } },
+    });
+    let isAcquired = false;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const body = await new Request('http://localhost', init).clone().text();
+      if (body.includes('"AcquireLease"')) {
+        const answer = await connected(input, init);
+        isAcquired = true;
+        return answer;
+      }
+      if (isAcquired && body.includes('"WatchProtocol"')) {
+        holding.resolve();
+        await caughtUp.promise;
+      }
+      return connected(input, init);
+    });
+    client.lease.acquire();
+    await holding.promise;
+    const before = bodies.length;
+    const editing = host.edit({ type: 'setDetails', name: 'From before' });
+    caughtUp.resolve();
+    expect(await editing).toMatchObject({ status: 'readOnly' });
+    expect(bodies.slice(before).join()).not.toContain('"Apply"');
+    expect(nameNow()).toBe('Study');
   });
 
   it('says that the protocol was deleted, and keeps the draft for a copy', async () => {

@@ -3,7 +3,7 @@ import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as HttpClient from 'effect/http/HttpClient';
 import * as HttpClientRequest from 'effect/http/HttpClientRequest';
 import * as RpcClient from 'effect/rpc/RpcClient';
-import type { RpcClientError } from 'effect/rpc/RpcClientError';
+import { RpcClientError } from 'effect/rpc/RpcClientError';
 import type * as RpcGroup from 'effect/rpc/RpcGroup';
 import * as RpcSerialization from 'effect/rpc/RpcSerialization';
 
@@ -47,6 +47,18 @@ const hasTag = (error: unknown, tag: string) =>
 /** Whether the server answered with an error that the procedure can have. */
 const isAnswer = <E>(error: E): error is Exclude<E, NoAnswer> =>
   !hasTag(error, 'RpcClientError') && !hasTag(error, 'HostUnauthorized');
+
+/**
+ * Whether a call failed though the server could be reached and the person is
+ * signed in.
+ */
+export const isDefect = (error: unknown) =>
+  !hasTag(error, 'HostUnauthorized') &&
+  !(
+    error instanceof RpcClientError &&
+    error.reason._tag === 'HttpError' &&
+    error.reason.kind === 'TransportError'
+  );
 
 /** Every call that one page makes to `/api/protocol-editing/rpc`. */
 export function connectRemote({ url, tabId, fence }: ConnectionOptions) {

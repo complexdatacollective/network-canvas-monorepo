@@ -131,6 +131,31 @@ describe('what a review request contains', () => {
       `Bearer ${OWN_MODEL_SETTINGS.apiKey}`,
     );
   });
+
+  it.each([
+    ['gives', undefined, true],
+    ['does not give', true, false],
+  ] as const)(
+    '%s the model stage numbers when the app’s setting to hide them is %s',
+    async (_, hidesStageNumbers, given) => {
+      const fetchImpl = ownModelAnswers();
+      const { session } = await openWith({
+        hidesStageNumbers,
+        review: {
+          settings: { writer: OWN_MODEL, ownModel: OWN_MODEL_SETTINGS },
+        },
+      });
+      expect(await session.start()).toMatchObject({ status: 'completed' });
+
+      const init = fetchImpl.mock.calls[0]?.[1];
+      const body = typeof init?.body === 'string' ? init.body : '';
+      expect(body).toEqual(expect.stringContaining('<stage_list>'));
+      expect(body.includes('{\\"position\\":1')).toBe(given);
+      expect(
+        body.includes("The researcher's app shows no numbers on stages."),
+      ).toBe(!given);
+    },
+  );
 });
 
 describe('a review record', () => {

@@ -96,6 +96,12 @@ const messages = defineMessages({
     description:
       'The same offered destination as stageOption, for a stage the researcher has not named yet, so there is no name to show. position is where that stage will sit in the finished interview, counting from one.',
   },
+  untitledStage: {
+    id: 'protocolBuilder.skipLogicDestination.untitledStage',
+    defaultMessage: 'Untitled stage',
+    description:
+      'As untitledStageOption, in an app that shows no numbers on its stages.',
+  },
   unreadableOption: {
     id: 'protocolBuilder.skipLogicDestination.unreadableOption',
     defaultMessage: 'A destination this editor cannot read',
@@ -306,7 +312,11 @@ const stageOptionLabel = (
   index: number,
   placement: StagePlacement,
   intl: IntlShape,
+  stageNumbers: boolean,
 ): string => {
+  if (!stageNumbers) {
+    return stage.label || intl.formatMessage(messages.untitledStage);
+  }
   const position = stageNumber(index, placement);
   return stage.label === ''
     ? intl.formatMessage(messages.untitledStageOption, { position })
@@ -334,6 +344,7 @@ export function stageDestinationOptions(
   placement: StagePlacement,
   value?: unknown,
   intl: IntlShape = englishIntl,
+  stageNumbers = true,
 ): SkipLogicDestinationOption[] {
   const options: SkipLogicDestinationOption[] = [
     {
@@ -362,7 +373,7 @@ export function stageDestinationOptions(
     }
     options.push({
       value: `${STAGE_ROUTE_PREFIX}${stage.id}`,
-      label: stageOptionLabel(stage, index, placement, intl),
+      label: stageOptionLabel(stage, index, placement, intl, stageNumbers),
     });
   });
 

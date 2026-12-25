@@ -38,6 +38,8 @@ export type EditorAccess =
        * message (`createMessageError`). Absent: a sentence for `reason`.
        */
       saveRefusal?: string;
+      /** Present while nobody edits the protocol, so the researcher may. */
+      startEditing?: () => void;
     }>;
 
 export type ProtocolSnapshot = Readonly<{
@@ -226,6 +228,11 @@ export type EditorEvent =
 export type ProtocolEditorHost = Readonly<{
   /** Inserted where a sentence must name the app: 'Architect', 'Fresco'. */
   appName: string;
+  /**
+   * Set by a host that shows no numbers on its stages. Each place that names a
+   * stage then uses only its name.
+   */
+  hidesStageNumbers?: true;
   adapter: ProtocolBuilderAdapter;
   protocol: Readable<ProtocolSnapshot>;
   /** Resolves after `protocol` has the change. */

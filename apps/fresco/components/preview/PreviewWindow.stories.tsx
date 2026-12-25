@@ -11,6 +11,8 @@ import PreviewWindow from './PreviewWindow';
 type StoryArgs = Readonly<{
   /** What the page that opened the window sends, or null when it has gone. */
   payload: FrescoPreviewPayload | null;
+  /** Whether the page that opened the window answers. */
+  answers: boolean;
   /** Whether the server gives the files and the keys. */
   hasResources: boolean;
 }>;
@@ -40,7 +42,7 @@ const meta = {
       <PreviewWindow />
     </LeaveGuardProvider>
   ),
-  args: { payload: launch(), hasResources: true },
+  args: { payload: launch(), answers: true, hasResources: true },
   parameters: {
     layout: 'fullscreen',
     nextjs: { appDirectory: true },
@@ -51,7 +53,7 @@ const meta = {
       },
     },
   },
-  beforeEach: ({ args: { payload, hasResources } }) => {
+  beforeEach: ({ args: { payload, answers, hasResources } }) => {
     requests = [];
     window.sessionStorage.clear();
 
@@ -78,7 +80,8 @@ const meta = {
         data !== null &&
         'type' in data &&
         data.type === 'preview:ready';
-      if (isRequest) window.postMessage(payload, window.location.origin);
+      if (isRequest && answers)
+        window.postMessage(payload, window.location.origin);
     };
     window.addEventListener('message', answer);
     return () => {
@@ -184,6 +187,21 @@ export const Ended: Story = {
     await expect(
       screen.getByRole('link', { name: 'the protocol' }),
     ).toBeVisible();
+  },
+};
+
+/** The page that opened the window shows something else now. */
+export const EndedWithoutAnswer: Story = {
+  args: { answers: false },
+  play: async () => {
+    await expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'This preview has ended' },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible();
+    await expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   },
 };
 

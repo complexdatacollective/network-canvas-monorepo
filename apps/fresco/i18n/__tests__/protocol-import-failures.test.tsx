@@ -434,7 +434,6 @@ describe('importing a protocol with files', () => {
           source: 'uploaded',
           assetId: 'fresh',
           key: 'key of fresh.png',
-          size: 5,
         },
         { source: 'stored', assetId: 'stored', sha256: sha256('stored') },
       ],
@@ -465,8 +464,8 @@ describe('importing a protocol with files', () => {
     expect(importProtocol).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         files: [
-          { source: 'uploaded', assetId: 'fresh', key: '2', size: 5 },
-          { source: 'uploaded', assetId: 'stored', key: '3', size: 5 },
+          { source: 'uploaded', assetId: 'fresh', key: '2' },
+          { source: 'uploaded', assetId: 'stored', key: '3' },
         ],
       }),
     );
@@ -783,7 +782,7 @@ describe('importing a protocol with files', () => {
       'The content of the protocol has 1 problem.',
     );
     expect(
-      within(dialog).getByRole('list', { name: 'Stage 1: Finish Interview' }),
+      within(dialog).getByRole('list', { name: 'Stage “Finish Interview”' }),
     ).toBeVisible();
     expect(inspectImport).toHaveBeenCalledWith(
       expect.objectContaining({

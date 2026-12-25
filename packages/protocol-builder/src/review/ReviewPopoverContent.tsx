@@ -29,6 +29,8 @@ import { useLanguageName } from '../display/useLanguageName.ts';
 import type { EditorPlace } from '../host/editorHost.ts';
 import {
   useEditorHost,
+  useEditorReadOnly,
+  useStageNumbers,
   useEditorProtocol,
 } from '../host/EditorHostProvider.tsx';
 import type { FixPlace } from './describeFix.ts';
@@ -488,6 +490,8 @@ const ReviewPopoverContent = ({
 }: ReviewPopoverContentProps) => {
   const intl = useAppIntl();
   const { appName, review } = useEditorHost();
+  const stageNumbers = useStageNumbers();
+  const canChoose = !useEditorReadOnly();
   const { run, summary, findings, counts } = useReviewSessionState(session);
   // Opened where the researcher is fixing problems themselves, the list
   // starts on those; anywhere else, or with none there, on all of them.
@@ -627,7 +631,7 @@ const ReviewPopoverContent = ({
     const status = finding.status === 'undecided' ? null : finding.status;
     const link =
       finding.status === 'mine' || finding.status === 'done'
-        ? formatLocationLink(intl, finding.fixPlace)
+        ? formatLocationLink(intl, finding.fixPlace, stageNumbers)
         : null;
     return (
       <li
@@ -652,7 +656,7 @@ const ReviewPopoverContent = ({
             <span className="text-sm text-current/70">
               {intl.formatMessage(messages.meta, {
                 severity: intl.formatMessage(severityMessage(finding.severity)),
-                location: formatLocation(intl, finding.location),
+                location: formatLocation(intl, finding.location, stageNumbers),
               })}
             </span>
           </span>
@@ -672,7 +676,7 @@ const ReviewPopoverContent = ({
             >
               {intl.formatMessage(statusMessages[status].message)}
             </Badge>
-            {finding.canUndo && (
+            {canChoose && finding.canUndo && (
               <Button
                 variant="link"
                 onClick={async () => {
@@ -694,14 +698,16 @@ const ReviewPopoverContent = ({
                 {link.label}
               </ProtocolPlaceLink>
             )}
-            {finding.canRestore && finding.status === 'dismissed' && (
-              <Button
-                variant="link"
-                onClick={() => void session.decide(finding.id, 'undecided')}
-              >
-                {intl.formatMessage(messages.undoDismiss)}
-              </Button>
-            )}
+            {canChoose &&
+              finding.canRestore &&
+              finding.status === 'dismissed' && (
+                <Button
+                  variant="link"
+                  onClick={() => void session.decide(finding.id, 'undecided')}
+                >
+                  {intl.formatMessage(messages.undoDismiss)}
+                </Button>
+              )}
           </div>
         )}
       </li>

@@ -74,6 +74,7 @@ export function createFakeClient({
       protocol: stored,
       access,
       resources,
+      hidesStageNumbers: true,
     });
     host.protocol.subscribe(() => {
       sequence += 1;
@@ -113,6 +114,7 @@ export function createFakeClient({
         },
       },
       resources,
+      hidesStageNumbers: true,
     });
     versionHosts.set(source, host);
     return host;

@@ -277,6 +277,8 @@ describe('ensureAssetHashes', () => {
     expect(hashed.map(({ sha256 }) => sha256)).toEqual(expected);
     const rows = await prisma.asset.findMany({ orderBy: { assetId: 'asc' } });
     expect(rows.map(({ sha256 }) => sha256)).toEqual(expected);
+    expect(rows[0]?.size).toBe('contents of a'.length);
+    expect(hashed[0]?.size).toBe('contents of a'.length);
     expect(readFromStorage.mock.calls.map(([key]) => key).toSorted()).toEqual([
       'key-a',
       'key-lost',

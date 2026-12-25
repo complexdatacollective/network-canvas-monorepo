@@ -66,6 +66,12 @@ export function createDraftWriter({
     string,
     Readonly<{ operation: WireOperation; under: bigint }>
   >();
+  /** An undo or a redo that got no answer, and may have been done. */
+  let unanswered: Readonly<{
+    procedure: 'Undo' | 'Redo';
+    requestId: string;
+    under: bigint;
+  }> | null = null;
   const lost = createValue(false);
   let losses = 0;
   let saving = 0;
@@ -167,11 +173,11 @@ export function createDraftWriter({
         .withPermits(1)(
           sendUnsaved.pipe(
             Effect.andThen(
-              Effect.suspend((): Written =>
-                lease.fence() === under
-                  ? connection.ask(call)
-                  : Effect.fail(refusal()),
-              ),
+              Effect.suspend((): Written => {
+                if (lease.fence() !== under) return Effect.fail(refusal());
+                unanswered = null;
+                return connection.ask(call);
+              }),
             ),
             Effect.tap(() => Effect.promise(() => feed.refresh())),
             Effect.tapDefect(() => Effect.sync(() => onNoAnswer(under))),
@@ -272,12 +278,20 @@ export function createDraftWriter({
   const move =
     (procedure: 'Undo' | 'Redo') =>
     async (): Promise<readonly ProtocolSectionId[] | null> => {
-      const requestId = createId();
+      // The same undo, tried again: only one step is undone.
+      const requestId =
+        unanswered?.procedure === procedure &&
+        unanswered.under === lease.fence()
+          ? unanswered.requestId
+          : createId();
       try {
         const answer = await Effect.runPromise(
           write(
             (client) => client(procedure, { protocolId, requestId }),
             notEditing,
+            (under) => {
+              unanswered = { procedure, requestId, under };
+            },
           ),
         );
         return answer.applied ? answer.changedSections : null;

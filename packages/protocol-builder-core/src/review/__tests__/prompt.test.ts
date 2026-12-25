@@ -437,4 +437,21 @@ describe('the review message', () => {
       { position: 2, id: 'b', type: 'EgoForm', label: 'Vous' },
     ]);
   });
+
+  it('gives no stage numbers, and asks for none, when the app shows none', () => {
+    const material = {
+      ...REQUEST,
+      protocol: {
+        ...REQUEST.protocol,
+        stages: [{ id: 'a', type: 'Information', label: 'Welcome' }],
+      },
+    };
+    const asked = 'Never refer to a stage by a number or by its position.';
+    const message = buildReviewMessage(material, false);
+    expect(message).toContain(
+      '<stage_list>\n[{"id":"a","type":"Information","label":"Welcome"}]\n</stage_list>',
+    );
+    expect(message).toContain(asked);
+    expect(buildReviewMessage(material)).not.toContain(asked);
+  });
 });

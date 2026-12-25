@@ -135,7 +135,8 @@ export async function resolveResources(
       else notUploaded.push(fileId);
     } else if (value !== null) {
       create.push({
-        key: assetId,
+        // Cannot be equal to the key of a file.
+        key: `apikey:${assetId}`,
         assetId,
         name,
         type,

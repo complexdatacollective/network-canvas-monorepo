@@ -55,6 +55,8 @@ describe('createDraftFeed', () => {
     vi.fn<(since: string | undefined) => Promise<readonly ProtocolEvent[]>>();
   const listSections = vi.fn(() => Promise.resolve([id('settings')]));
   const onMissing = vi.fn(() => Promise.resolve());
+  const onDefect = vi.fn();
+  const offline = new Error('offline');
   let received: ProtocolEvent[];
 
   const start = () => {
@@ -62,6 +64,8 @@ describe('createDraftFeed', () => {
       watch,
       listSections,
       onMissing,
+      isDefect: (error) => error !== offline,
+      onDefect,
       intervalMs: 3000,
     });
     feed.subscribe((events) => received.push(...events));
@@ -76,6 +80,7 @@ describe('createDraftFeed', () => {
     watch.mockReset().mockResolvedValue([presence('ada:1', 'ada')]);
     listSections.mockClear();
     onMissing.mockClear();
+    onDefect.mockClear();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -129,6 +134,32 @@ describe('createDraftFeed', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     await feed.ready;
     expect(labels(feed)).toEqual(['settings', 'A']);
+  });
+
+  it('gives up the first load when the server keeps failing, and reports it once', async () => {
+    const defect = new Error('The answer is malformed');
+    watch.mockRejectedValue(defect);
+    const feed = start();
+    feed.connect();
+    const ready = expect(feed.ready).rejects.toBe(defect);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(onDefect).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(12_000);
+    await ready;
+    expect(onDefect).toHaveBeenCalledExactlyOnceWith(defect);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(watch).toHaveBeenCalledTimes(5);
+  });
+
+  it('keeps loading while the server cannot be reached', async () => {
+    watch.mockRejectedValue(offline);
+    const feed = start();
+    feed.connect();
+    await vi.advanceTimersByTimeAsync(60_000);
+    watch.mockResolvedValueOnce(START);
+    await vi.advanceTimersByTimeAsync(3_000);
+    await feed.ready;
+    expect(onDefect).not.toHaveBeenCalled();
   });
 
   it('has one loop after a page connected twice, and none after it left', async () => {

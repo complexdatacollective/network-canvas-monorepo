@@ -495,7 +495,7 @@ const Fallback = ({
         className={cx(
           CELL_TEXT_CLASSES,
           blockFrames && BLOCK_FRAMES_PADDING,
-          'pointer-events-none col-start-1 row-start-1 text-current/60 italic',
+          'pointer-events-none col-start-1 row-start-1 text-current/70 italic',
         )}
       >
         {/* Laid out as the cell's text is, in the cell's language; the
@@ -526,7 +526,7 @@ const Fallback = ({
       <div
         lang={starting === undefined ? shown.lang : locale}
         data-starting-translation={starting === undefined ? undefined : ''}
-        className="w-full text-current/60"
+        className="w-full text-current/70"
       >
         {dynamic !== undefined ? (
           <DynamicSummary
@@ -850,7 +850,7 @@ const CellOpener = ({
     aria-disabled={readOnly || undefined}
     data-row={rowIndex}
     data-col={colIndex}
-    className="absolute inset-0 cursor-text scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top) outline-none aria-disabled:cursor-default"
+    className="absolute inset-0 cursor-text scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top) outline-none aria-disabled:pointer-events-none"
   />
 );
 
@@ -2047,7 +2047,7 @@ const NotUsedCell = ({
       data-row={rowIndex}
       className="border-outline border-e border-b p-0 align-top"
     >
-      <div className={cx(CELL_TEXT_CLASSES, 'text-sm text-current/60 italic')}>
+      <div className={cx(CELL_TEXT_CLASSES, 'text-sm text-current/70 italic')}>
         {intl.formatMessage(messages.notUsed, {
           language: languageName(locale),
         })}

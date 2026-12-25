@@ -154,7 +154,7 @@ async function findUploads(
   return secured.size < toSecure.length ? null : { unused: secured, used };
 }
 
-/** The files that are there, with a hash of what was really uploaded. */
+/** The files that are there, with the hash and size of what was uploaded. */
 async function readFiles(
   files: readonly ImportFile[],
   { unused, used }: Uploads,
@@ -167,7 +167,7 @@ async function readFiles(
         ? {
             key,
             assetId: file.assetId,
-            size: file.size,
+            size: 0,
             url: fileUrl(key),
             name: '',
             type: '',

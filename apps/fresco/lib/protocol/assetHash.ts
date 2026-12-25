@@ -9,9 +9,9 @@ import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { hasFile } from '~/lib/storage/storedFile';
 
 /**
- * Fills in the content hash of each file that has none yet. An API key has no
- * file, and a file that cannot be read keeps `sha256: null`. The files are read
- * one at a time, because each is wholly in memory while it is hashed.
+ * Fills in the content hash and the size of each file that has no hash yet. An
+ * API key has no file, and a file that cannot be read keeps `sha256: null`. The
+ * files are read one at a time, because each is wholly in memory meanwhile.
  */
 export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
   const unhashed = assets.filter(
@@ -27,6 +27,7 @@ export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
         Effect.map((contents) => ({
           key,
           sha256: createHash('sha256').update(contents).digest('hex'),
+          size: contents.byteLength,
         })),
         Effect.catch((error) =>
           Effect.sync(() => {
@@ -39,17 +40,12 @@ export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
     );
   }).pipe(Effect.provide(storageLayer), Effect.runPromise);
 
-  const hashes = new Map<string, string>();
+  const found = new Map<string, { sha256: string; size: number }>();
   for (const result of computed) {
     if (!result) continue;
-    hashes.set(result.key, result.sha256);
-    await prisma.asset.updateMany({
-      where: { key: result.key, sha256: null },
-      data: { sha256: result.sha256 },
-    });
+    const { key, ...data } = result;
+    found.set(key, data);
+    await prisma.asset.updateMany({ where: { key, sha256: null }, data });
   }
-  return assets.map((asset) => ({
-    ...asset,
-    sha256: hashes.get(asset.key) ?? asset.sha256,
-  }));
+  return assets.map((asset) => ({ ...asset, ...found.get(asset.key) }));
 }

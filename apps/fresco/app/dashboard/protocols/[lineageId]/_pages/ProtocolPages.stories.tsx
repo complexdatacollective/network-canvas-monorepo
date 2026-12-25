@@ -340,7 +340,7 @@ const typeTranslation = async (
   await userEvent.type(editor, translation);
 };
 
-const SPANISH_WELCOME = /^Stage 1 .*\bConfigure content Spanish$/;
+const SPANISH_WELCOME = /^Stage · Welcome.*\bConfigure content Spanish$/;
 
 const missingTranslations = (canvasElement: HTMLElement) =>
   within(canvasElement).queryAllByText('Missing translations');
@@ -359,7 +359,7 @@ export const Languages: Story = {
     await typeTranslation(table, SPANISH_WELCOME, 'Gracias por participar.');
     await typeTranslation(
       table,
-      /^Stage 2 .*\bConfigure content Spanish$/,
+      /^Stage · About the study.*\bConfigure content Spanish$/,
       'Este estudio trata de su apoyo.',
     );
     await userEvent.click(table.getByRole('button', { name: 'Save' }));
@@ -458,7 +458,8 @@ const expectTableToBeRead = async (
     await table.findByText(reason, { selector: '[role=status] *' }),
   ).toBeVisible();
   const cell = await table.findByRole('button', { name: SPANISH_WELCOME });
-  await userEvent.click(cell);
+  cell.focus();
+  await userEvent.keyboard('{Enter}');
   await expect(cell).toHaveFocus();
   await expect(table.queryByRole('textbox')).toBeNull();
   await expect(table.getByRole('button', { name: 'Save' })).toHaveAttribute(
@@ -548,7 +549,6 @@ const openReview = async (canvasElement: HTMLElement) => {
     await screen.findByRole('button', { name: /says little/ }),
   );
   const fix = await screen.findByRole('button', { name: 'Fix for me' });
-  await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
   return { button, fix };
 };
 
@@ -614,7 +614,8 @@ export const ReviewWithAProblem: Story = {
   args: { page: 'review', protocol: reviewedProtocol, isReviewed: true },
   parameters: at('review'),
   play: async ({ canvasElement }) => {
-    const { button } = await openReview(canvasElement);
+    const { button, fix } = await openReview(canvasElement);
+    await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(button).toHaveFocus());
     await userEvent.click(button);
@@ -635,7 +636,7 @@ export const ReviewForAFollower: Story = {
   parameters: at('review'),
   play: async ({ canvasElement }) => {
     const { fix } = await openReview(canvasElement);
-    await userEvent.click(fix);
+    await expect(fix).toHaveAttribute('aria-disabled', 'true');
     await expect(
       await screen.findByText(/because Ana Ruiz Ortega is editing/),
     ).toBeVisible();
@@ -652,7 +653,7 @@ export const ReviewOfAVersion: Story = {
   parameters: at('review', 'v3'),
   play: async ({ canvasElement }) => {
     const { fix } = await openReview(canvasElement);
-    await userEvent.click(fix);
+    await expect(fix).toHaveAttribute('aria-disabled', 'true');
     await expect(await screen.findByText(/published version 3/)).toBeVisible();
   },
 };

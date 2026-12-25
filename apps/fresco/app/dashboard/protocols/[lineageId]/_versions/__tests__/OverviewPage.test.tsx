@@ -8,6 +8,7 @@ import type {
   SourceId,
 } from '~/lib/protocol-editing/viewModels';
 
+import { reviewedProtocol } from '../../_pages/__tests__/fixtures';
 import { ana, studySummary } from '../../_shell/__tests__/summaries';
 import OverviewPage from '../OverviewPage';
 import { renderInWorkspace } from './versionSetup';
@@ -44,8 +45,9 @@ const open = ({
   summary = studySummary,
   source = 'draft' as SourceId,
   allowsAnonymous = true,
+  protocol = fixtureProtocol(),
 } = {}) => {
-  const client = createFakeClient({ protocol: fixtureProtocol() });
+  const client = createFakeClient({ protocol });
   const onSearch = vi.fn<(search: string) => void>();
   const page = (
     <OverviewPage
@@ -257,6 +259,23 @@ describe('the overview of a protocol', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Compare versions' }));
     await pushed('/dashboard/protocols/study/draft/compare?with=v3');
+  });
+
+  it.each(['draft', 'v3'] as const)(
+    'leads to the review of %s when the protocol allows reviews',
+    (source) => {
+      open({ source, protocol: reviewedProtocol });
+      expect(
+        screen.getByRole('link', { name: 'Review protocol' }),
+      ).toHaveAttribute('href', `/dashboard/protocols/study/${source}/review`);
+    },
+  );
+
+  it('does not mention reviews when the protocol does not allow them', () => {
+    open();
+    expect(
+      screen.queryByRole('link', { name: 'Review protocol' }),
+    ).not.toBeInTheDocument();
   });
 
   it('asks before it discards the draft', async () => {

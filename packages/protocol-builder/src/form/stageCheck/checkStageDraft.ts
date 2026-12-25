@@ -43,6 +43,8 @@ export type StageCheckInput = StageDraftParts &
     localization: LocalizationDeclaration | undefined;
     /** The name of a language, for a problem in the wording of one language. */
     languageName?: ((locale: LocaleTag) => string) | undefined;
+    /** Whether another stage is named with its number. */
+    stageNumbers?: boolean;
   }>;
 
 /** The one answer that Preview, the list of problems and Save all read. */
@@ -209,7 +211,7 @@ export async function checkStageDraft(
         elsewhere.push({
           key,
           place: anchor.place,
-          placeName: placeName(anchor.place),
+          placeName: placeName(anchor.place, input.stageNumbers),
           problem: elsewhereProblemSentence({
             code: issue.code,
             message: issue.message,

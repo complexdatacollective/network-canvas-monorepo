@@ -53,12 +53,16 @@ export async function downloadProtocol(
   url: string,
   protocolName: string,
 ): Promise<DownloadOutcome> {
-  const response = await fetch(url);
-  if (response.status === 409) {
-    const refusal: unknown = await response.json();
-    if (isNotDownloaded(refusal)) return refusal;
+  try {
+    const response = await fetch(url);
+    if (response.status === 409) {
+      const refusal: unknown = await response.json();
+      if (isNotDownloaded(refusal)) return refusal;
+    }
+    if (!response.ok) return { status: 'failed' };
+    saveFile(await response.blob(), fileNameOf(protocolName));
+    return { status: 'downloaded' };
+  } catch {
+    return { status: 'failed' };
   }
-  if (!response.ok) return { status: 'failed' };
-  saveFile(await response.blob(), fileNameOf(protocolName));
-  return { status: 'downloaded' };
 }

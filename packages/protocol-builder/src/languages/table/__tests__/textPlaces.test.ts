@@ -14,11 +14,34 @@ describe('describePlace', () => {
   it('names the participant the same way in the heading and in a refused save', () => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the participant's place reads only the codebook
     const protocol = { codebook: { ego: {} } } as unknown as CurrentProtocol;
-    const place = describePlace(english, protocol, { kind: 'ego' });
+    const place = describePlace(english, protocol, { kind: 'ego' }, true);
 
     expect(place.heading.place).toBe('Codebook');
     expect(place.heading.name?.text).toBe('Participant');
     expect(place.kind).toBe('Participant');
     expect(place.name).toBeNull();
+  });
+
+  it.each([
+    [true, 'Stage 2'],
+    [false, 'Stage'],
+  ])('names a stage with its number: %s', (stageNumbers, expected) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stage's place reads only the stages
+    const protocol = {
+      stages: [
+        { id: 'first', type: 'Information', label: 'Welcome' },
+        { id: 'second', type: 'Information', label: 'Consent' },
+      ],
+    } as unknown as CurrentProtocol;
+    const place = describePlace(
+      english,
+      protocol,
+      { kind: 'stage', stageId: 'second' },
+      stageNumbers,
+    );
+
+    expect(place.kind).toBe(expected);
+    expect(place.heading.place).toBe(expected);
+    expect(place.name?.text).toBe('Consent');
   });
 });

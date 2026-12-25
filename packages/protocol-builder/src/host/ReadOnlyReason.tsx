@@ -54,6 +54,12 @@ const messages = defineMessages({
     description:
       'Says why the controls that change a protocol are not available on a page such as Codebook or Resources. schemaVersion is the number of the version of the Network Canvas protocol format that the protocol was made for.',
   },
+  notEditing: {
+    id: 'protocolBuilder.readOnly.notEditing',
+    defaultMessage: 'You are not editing this protocol at the moment.',
+    description:
+      'Says why the controls that change a protocol are not available on a page such as Codebook or Resources, when nobody is editing the protocol and the researcher can start to edit it.',
+  },
   unavailable: {
     id: 'protocolBuilder.readOnly.unavailable',
     defaultMessage: 'This protocol cannot be edited at the moment.',
@@ -91,6 +97,7 @@ function useReasonInWords(): string | undefined {
         schemaVersion: reason.schemaVersion,
       });
     case 'unavailable':
+      if (access.startEditing) return intl.formatMessage(messages.notEditing);
       break;
   }
   return intl.formatMessage(messages.unavailable);

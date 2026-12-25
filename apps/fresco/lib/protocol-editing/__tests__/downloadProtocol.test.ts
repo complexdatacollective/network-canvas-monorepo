@@ -51,4 +51,20 @@ describe('downloadProtocol', () => {
     });
     expect(saved).toEqual([]);
   });
+
+  it('fails without a connection, also when it is lost during the download', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    expect(await downloadProtocol('/file', 'My study')).toEqual({
+      status: 'failed',
+    });
+    answer(
+      new ReadableStream({
+        start: (controller) => controller.error(new TypeError('offline')),
+      }),
+    );
+    expect(await downloadProtocol('/file', 'My study')).toEqual({
+      status: 'failed',
+    });
+    expect(saved).toEqual([]);
+  });
 });

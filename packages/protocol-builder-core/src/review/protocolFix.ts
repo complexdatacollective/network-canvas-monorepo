@@ -7,6 +7,7 @@ import {
   validateProtocol,
 } from '@codaco/protocol-validation';
 
+import { withPlaceholderAssetKeyEntries } from '../sections/protocolDocument.ts';
 import type { FixOperation } from './contract.ts';
 import { applyOperations, markMoves, planFix } from './fixEngine.ts';
 import { formatPath, isJsonObject, parsePath, readPath } from './fixPath.ts';
@@ -602,14 +603,24 @@ export const recordFix = (
 /**
  * `candidate` as a protocol, when it is a valid one being written; otherwise
  * null. Validated as a draft, as Architect validates every protocol in its
- * editor. Never throws.
+ * editor, and with a placeholder for the value of an API key that the host
+ * withholds. Never throws.
  */
 const validProtocolOrNull = async (
   candidate: unknown,
 ): Promise<CurrentProtocol | null> => {
   if (!isJsonObject(candidate) || candidate.schemaVersion !== 9) return null;
   try {
-    const result = await validateProtocol(candidate, { draft: true });
+    const { assetManifest } = candidate;
+    const result = await validateProtocol(
+      isJsonObject(assetManifest)
+        ? {
+            ...candidate,
+            assetManifest: withPlaceholderAssetKeyEntries(assetManifest),
+          }
+        : candidate,
+      { draft: true },
+    );
     return result.success && result.data.schemaVersion === 9
       ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated just above as a schema 9 protocol; the document is kept as written rather than as the schema's parse, which can drop what validation refuses
         (candidate as unknown as CurrentProtocol)

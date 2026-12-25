@@ -41,18 +41,19 @@ const defaultLocaleOf = (protocol: Record<string, unknown>): string => {
 };
 
 /**
- * The stages as the researcher sees them in Architect's timeline: numbered
- * from 1, with their label. Findings refer to stages this way, so the
+ * The stages as the researcher sees them: with their label, and numbered from
+ * 1 in an app that numbers them. Findings refer to stages this way, so the
  * numbering is given rather than left to the model to count.
  */
 const stageList = (
   protocol: Record<string, unknown>,
-): { position: number; id: unknown; type: unknown; label: unknown }[] => {
+  stageNumbers: boolean,
+): { position?: number; id: unknown; type: unknown; label: unknown }[] => {
   const stages = Array.isArray(protocol.stages) ? protocol.stages : [];
   return stages.map((stage: unknown, index) => {
     const record = isRecord(stage) ? stage : {};
     return {
-      position: index + 1,
+      ...(stageNumbers && { position: index + 1 }),
       id: record.id ?? null,
       type: record.type ?? null,
       label: record.label ?? null,
@@ -66,20 +67,28 @@ export type ReviewMaterial = Pick<
   'locale' | 'studyContext' | 'protocol'
 >;
 
-export const buildReviewMessage = (request: ReviewMaterial): string => {
+const WITHOUT_STAGE_NUMBERS = `
+
+The researcher's app shows no numbers on stages. Wherever your instructions ask for "Stage N · Label", write only the label of the stage, for example "Who knows whom: show only the people rated close or very close". Never refer to a stage by a number or by its position.`;
+
+export const buildReviewMessage = (
+  request: ReviewMaterial,
+  /** Whether the researcher's app shows numbers on its stages. */
+  stageNumbers = true,
+): string => {
   const findingsLanguage = languageTag(request.locale, 'en');
   const defaultLocale = defaultLocaleOf(request.protocol);
 
   return `Review this Network Canvas protocol for the study described below.
 
-Write each finding's title, explanation, fix.summary and fix.changes in the language with the tag "${findingsLanguage}". The protocol's default language is "${defaultLocale}": any text your fixes write into the protocol is in that language, under that key.
+Write each finding's title, explanation, fix.summary and fix.changes in the language with the tag "${findingsLanguage}". The protocol's default language is "${defaultLocale}": any text your fixes write into the protocol is in that language, under that key.${stageNumbers ? '' : WITHOUT_STAGE_NUMBERS}
 
 <study_details>
 ${embed(request.studyContext)}
 </study_details>
 
 <stage_list>
-${embed(stageList(request.protocol))}
+${embed(stageList(request.protocol, stageNumbers))}
 </stage_list>
 
 <protocol>

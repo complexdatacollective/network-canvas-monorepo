@@ -52,6 +52,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { EditorOwnerContext } from '../fields/dynamicText/editorEnvironment.ts';
+import { useStageNumbers } from '../host/EditorHostProvider.tsx';
 import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
 import {
   useEditingLanguage,
@@ -356,6 +357,7 @@ function StageEditorFormBody({
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
   const { name: languageName } = useLanguageNaming();
+  const stageNumbers = useStageNumbers();
   const goToProblem = useGoToProblem();
   const protocol = useProtocolContext();
   // What the editor's check of the draft starts from: the protocol as the
@@ -508,6 +510,7 @@ function StageEditorFormBody({
   const latestLocalization = useLatest(localization);
   const latestIdentity = useLatest(identity);
   const latestLanguageName = useLatest(languageName);
+  const latestStageNumbers = useLatest(stageNumbers);
   const latestResources = useLatest(stagedResources);
 
   /** The problems the draft causes outside the open stage, for a host to list. */
@@ -586,6 +589,7 @@ function StageEditorFormBody({
                 fieldVerdicts,
                 localization: latestLocalization(),
                 languageName: latestLanguageName(),
+                stageNumbers: latestStageNumbers(),
               },
               validate,
             );

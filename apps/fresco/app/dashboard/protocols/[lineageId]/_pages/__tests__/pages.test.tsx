@@ -489,7 +489,7 @@ describe('the Languages page', () => {
       ).toBeInTheDocument();
       for (const control of [
         table.getByRole('button', {
-          name: /^Stage 1 .*\bConfigure content Spanish$/,
+          name: /^Stage · Welcome.*\bConfigure content Spanish$/,
         }),
         table.getByRole('button', { name: 'Save' }),
       ]) {
@@ -519,7 +519,7 @@ describe('the Languages page', () => {
     const table = within(
       await screen.findByRole('dialog', { name: 'Translation table' }),
     );
-    const name = /^Stage 1 .*\bConfigure content Spanish$/;
+    const name = /^Stage · Welcome.*\bConfigure content Spanish$/;
     act(() => table.getByRole('button', { name }).focus());
     const editor = await table.findByRole('textbox', { name });
     await waitFor(() => expect(editor).toHaveFocus());
@@ -620,10 +620,7 @@ describe('the Review page', () => {
       await screen.findByRole('button', { name: /^Review protocol/ }),
     );
     fireEvent.click(await screen.findByRole('button', { name: /says little/ }));
-    const fix = await screen.findByRole('button', { name: 'Fix for me' });
-    // Until it is known whether the fix still fits the protocol.
-    await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
-    return fix;
+    return screen.findByRole('button', { name: 'Fix for me' });
   };
   const nameOfFirstStage = (host: Awaited<ReturnType<typeof open>>['host']) =>
     host.protocol.getSnapshot().protocol.stages[0]?.label;
@@ -665,7 +662,10 @@ describe('the Review page', () => {
 
   it('applies a fix as one change for the person who edits', async () => {
     const { host } = await reviewed();
-    fireEvent.click(await openProblem());
+    const fix = await openProblem();
+    // Until it is known whether the fix still fits the protocol.
+    await waitFor(() => expect(fix).not.toHaveAttribute('aria-disabled'));
+    fireEvent.click(fix);
     await waitFor(() =>
       expect(nameOfFirstStage(host)).toBe('Welcome to the study'),
     );
@@ -680,10 +680,13 @@ describe('the Review page', () => {
     async (_person, options, reason) => {
       const { host, records } = await reviewed(options);
       const before = records.get('study');
-      fireEvent.click(await openProblem());
+      const fix = await openProblem();
       expect(
-        await within(screen.getByRole('dialog')).findByText(reason),
+        within(screen.getByRole('dialog')).getByText(reason),
       ).toBeInTheDocument();
+      expect(fix).toHaveAttribute('aria-disabled', 'true');
+      expect(fix).toHaveAccessibleDescription(reason);
+      fireEvent.click(fix);
       expect(host.operations).toEqual([]);
       expect(nameOfFirstStage(host)).toBe(reviewedProtocol.stages[0]?.label);
       expect(records).toEqual(new Map([['study', before]]));
@@ -697,6 +700,19 @@ describe('the Review page', () => {
     expect(button).toHaveAccessibleDescription(REASON);
     fireEvent.click(button);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks the model to write no stage numbers, because Fresco shows none', async () => {
+    const fetched = vi.fn(
+      (_url: string, _init: RequestInit) => new Promise<never>(() => undefined),
+    );
+    vi.stubGlobal('fetch', fetched);
+    await reviewed({}, []);
+    await startReview();
+    await waitFor(() => expect(fetched).toHaveBeenCalled());
+    expect(fetched.mock.calls[0]?.[1].body).toEqual(
+      expect.stringContaining('app shows no numbers on stages'),
+    );
   });
 
   it('keeps a review running while another page is open, and asks only the model of the person', async () => {
@@ -715,6 +731,66 @@ describe('the Review page', () => {
       await screen.findByRole('button', { name: /Reviewing…/ }),
     ).toBeInTheDocument();
     expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that a review is not saved when the right to edit was lost meanwhile', async () => {
+    const [stored] = storedReview('study').review?.findings ?? [];
+    if (stored === undefined) throw new Error('The review has no problem');
+    const { id: _id, ...finding } = stored.finding;
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => promise),
+    );
+    const { records, storage } = createReviewStorage([], OWN_MODEL);
+    const { client } = await open('review', <ReviewPage />, {
+      protocol: reviewedProtocol,
+      adapt: (created) => withReviewStorage(withLastingHost(created), storage),
+    });
+    await startReview();
+    await screen.findByRole('button', { name: /Reviewing…/ });
+    act(() => client.setLease(FOLLOWING));
+    resolve(
+      Response.json({
+        choices: [
+          { message: { content: JSON.stringify({ findings: [finding] }) } },
+        ],
+      }),
+    );
+
+    expect(
+      await screen.findByText('The review was not saved'),
+    ).toBeInTheDocument();
+    expect(records.get('study')?.review ?? null).toBeNull();
+    // The person cannot start a review now, so the panel does not offer it.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Start review' })).toBeNull(),
+    );
+  });
+
+  it('says nothing about saving when the person stops the review', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, { signal }: RequestInit) =>
+          new Promise<never>((_resolve, reject) => {
+            signal?.addEventListener('abort', () =>
+              reject(new DOMException('Stopped', 'AbortError')),
+            );
+          }),
+      ),
+    );
+    await reviewed({}, []);
+    await startReview();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Cancel review' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Reviewing…/ })).toBeNull(),
+    );
+    // The message would be shown after the review has ended.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.queryByText('The review was not saved')).toBeNull();
   });
 
   it('shows and stores the review that a server at another address writes', async () => {

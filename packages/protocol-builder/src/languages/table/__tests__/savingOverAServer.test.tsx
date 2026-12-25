@@ -2,12 +2,17 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { Redacted } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
 
-import type { EditOutcome, EditorAccess } from '../../../host/editorHost.ts';
+import type {
+  EditOutcome,
+  EditorAccess,
+  ProtocolSnapshot,
+} from '../../../host/editorHost.ts';
 import {
   createMemoryEditorHost,
   type MemoryEditorHost,
@@ -16,8 +21,11 @@ import {
   closedCell,
   closedCellOnceLeft,
   openCell,
+  pressUndo,
   renderTranslationTable,
 } from './renderTranslationTable.tsx';
+
+const WELCOME_ID = createProtocolObjectId();
 
 const protocol: CurrentProtocol = {
   name: 'Study',
@@ -27,7 +35,7 @@ const protocol: CurrentProtocol = {
   codebook: { node: {}, edge: {}, ego: {} },
   stages: [
     {
-      id: createProtocolObjectId(),
+      id: WELCOME_ID,
       type: 'Information',
       label: 'Welcome',
       content: { en: 'Hello' },
@@ -165,7 +173,10 @@ describe('saving the translation table over a server', () => {
     reason: { kind: 'person', displayName: Redacted.make('Example Person') },
   };
 
-  /** A table that can be edited until `loseAccess` is called. */
+  /**
+   * A table that can be edited until `setAccess` is called. `editElsewhere`
+   * changes the protocol as another person does.
+   */
   const renderUntilAccessIsLost = () => {
     const memory = createMemoryEditorHost({ protocol });
     let snapshot = memory.protocol.getSnapshot();
@@ -182,14 +193,49 @@ describe('saving the translation table over a server', () => {
         },
       },
     });
+    const show = (next: Partial<ProtocolSnapshot>) => {
+      snapshot = { ...snapshot, ...next };
+      for (const listener of listeners) listener();
+    };
+    memory.protocol.subscribe(() =>
+      show({ protocol: memory.protocol.getSnapshot().protocol }),
+    );
     return {
       ...rendered,
-      loseAccess: (access: EditorAccess) =>
-        act(() => {
-          snapshot = { ...snapshot, access };
-          for (const listener of listeners) listener();
-        }),
+      setAccess: (access: EditorAccess) => act(() => show({ access })),
+      editElsewhere: async (operation: ProtocolOperation) => {
+        await act(() => memory.edit(operation));
+      },
     };
+  };
+
+  const writeFrench = (stage: number, fr: string): ProtocolOperation => ({
+    type: 'setLocalizedStrings',
+    updates: [
+      { path: ['stages', stage, 'content'], value: { en: 'Hello', fr } },
+    ],
+    definitions: [],
+  });
+
+  const CHANGED_ELSEWHERE =
+    /This translation was changed after you started to edit it\. The protocol now contains “Salut de Ben”\./;
+
+  /** Bonjour is typed, and somebody else writes another translation. */
+  const renderChangedElsewhere = async () => {
+    const rendered = renderUntilAccessIsLost();
+    const { user, setAccess, editElsewhere } = rendered;
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    setAccess(byPerson);
+    await editElsewhere(writeFrench(0, 'Salut de Ben'));
+    setAccess({
+      state: 'readOnly',
+      reason: { kind: 'unavailable' },
+      startEditing: () => setAccess({ state: 'editing' }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Start editing' }));
+    await user.click(saveButton());
+    expect(await screen.findByText(CHANGED_ELSEWHERE)).toBeVisible();
+    return rendered;
   };
 
   it.each<[string, EditorAccess, string]>([
@@ -210,10 +256,10 @@ describe('saving the translation table over a server', () => {
   ])(
     'refuses to save what was typed before the protocol could only be read, naming %s',
     async (_, access, sentence) => {
-      const { host, loseAccess, onSaved, user } = renderUntilAccessIsLost();
+      const { host, setAccess, onSaved, user } = renderUntilAccessIsLost();
       await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
 
-      loseAccess(access);
+      setAccess(access);
       await user.click(saveButton());
 
       expect(await screen.findByText(sentence)).toBeInTheDocument();
@@ -225,12 +271,142 @@ describe('saving the translation table over a server', () => {
     },
   );
 
+  it('offers to start editing again when nobody is editing, and then saves what was typed', async () => {
+    const { host, setAccess, onSaved, user } = renderUntilAccessIsLost();
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    const startEditing = vi.fn(() => setAccess({ state: 'editing' }));
+
+    setAccess({
+      state: 'readOnly',
+      reason: { kind: 'unavailable' },
+      startEditing,
+    });
+    expect(
+      screen.getByText('You are not editing this protocol at the moment.', {
+        selector: '[role=status] *',
+      }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start editing' }));
+
+    expect(startEditing).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByRole('button', { name: 'Start editing' }),
+    ).not.toBeInTheDocument();
+    expect(saveButton()).toHaveFocus();
+    await user.click(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(host.operations).toHaveLength(1);
+  });
+
+  it('shows another person’s change to the same translation, and replaces it only when Save is selected again', async () => {
+    const { host, onSaved, user } = await renderChangedElsewhere();
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Salut de Ben' });
+    expect(onSaved).not.toHaveBeenCalled();
+
+    await user.click(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Bonjour' });
+  });
+
+  it('asks again when the translation changes again before the second save', async () => {
+    const { editElsewhere, host, onSaved, user } =
+      await renderChangedElsewhere();
+    await editElsewhere(writeFrench(0, 'Coucou'));
+    await user.click(saveButton());
+    expect(
+      await screen.findByText(/The protocol now contains “Coucou”/),
+    ).toBeVisible();
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Coucou' });
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('keeps another person’s change when the person takes back their own', async () => {
+    const { host, onSaved, user } = await renderChangedElsewhere();
+    const editor = await openCell(user, cell('1', 'French'));
+    await pressUndo(user, editor);
+    expect(editor).toHaveTextContent('Salut de Ben');
+    await user.click(saveButton());
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Salut de Ben' });
+  });
+
+  it('does not ask when another person wrote the same translation or changed another cell', async () => {
+    const { editElsewhere, host, onSaved, user } = renderUntilAccessIsLost();
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('2', 'French')), 'Au revoir');
+    await editElsewhere(writeFrench(0, 'Bonjour'));
+    await editElsewhere({
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 1, 'content'],
+          value: { en: 'Goodbye', es: 'Adiós' },
+        },
+      ],
+      definitions: [],
+    });
+    await user.click(saveButton());
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Bonjour' });
+    expect(contentOf(host, 1)).toEqual({
+      en: 'Goodbye',
+      es: 'Adiós',
+      fr: 'Au revoir',
+    });
+  });
+
+  it('says that a translation was removed by another person before it is written again', async () => {
+    const { editElsewhere, host, onSaved, user } = renderUntilAccessIsLost();
+    await editElsewhere(writeFrench(0, 'Bonjour'));
+    await user.type(await openCell(user, cell('1', 'French')), ' à tous');
+    await editElsewhere({
+      type: 'setLocalizedStrings',
+      updates: [{ path: ['stages', 0, 'content'], value: { en: 'Hello' } }],
+      definitions: [],
+    });
+    await user.click(saveButton());
+    expect(
+      await screen.findByText(/This translation was removed from the protocol/),
+    ).toBeVisible();
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello' });
+    await user.click(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Bonjour à tous' });
+  });
+
+  it('does not write a translation to another stage without asking after the stages have moved', async () => {
+    const { editElsewhere, host, onSaved, user } = renderUntilAccessIsLost();
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await editElsewhere({
+      type: 'moveStage',
+      stageId: WELCOME_ID,
+      beforeStageId: null,
+    });
+    await user.click(saveButton());
+    expect(
+      await screen.findByText(/this row now contains a different string/),
+    ).toBeVisible();
+    expect(contentOf(host, 0)).toEqual({ en: 'Goodbye' });
+    expect(contentOf(host, 1)).toEqual({ en: 'Hello' });
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('does not offer to start editing while another person is editing', async () => {
+    const { setAccess } = renderUntilAccessIsLost();
+    setAccess(byPerson);
+    expect(
+      screen.queryByRole('button', { name: 'Start editing' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps what was typed when the protocol can no longer be changed, and opens no other cell', async () => {
-    const { host, loseAccess, user } = renderUntilAccessIsLost();
+    const { host, setAccess, user } = renderUntilAccessIsLost();
     const editor = await openCell(user, cell('1', 'French'));
     await user.type(editor, 'Bonjour');
 
-    loseAccess(byPerson);
+    setAccess(byPerson);
 
     expect(editor).toHaveFocus();
     expect(

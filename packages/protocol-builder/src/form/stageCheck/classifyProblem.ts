@@ -189,9 +189,16 @@ export function problemKey(
 }
 
 /** The encoded name of a part of the protocol, for every host's frame. */
-export function placeName(place: ElsewherePlace): string {
+export function placeName(place: ElsewherePlace, stageNumbers = true): string {
   switch (place.kind) {
     case 'stage':
+      if (!stageNumbers) {
+        return place.label === undefined
+          ? createMessageError(messages.placeStageWithoutName)
+          : createMessageError(messages.placeStageByName, {
+              stageName: place.label,
+            });
+      }
       return place.label === undefined
         ? createMessageError(messages.placeStageUnnamed, {
             position: place.position,
@@ -239,6 +246,17 @@ const messages = defineMessages({
     defaultMessage: 'Stage {position, number}',
     description:
       'As placeStage, for a stage that has no name. position is the stage’s place in the interview, counted from 1.',
+  },
+  placeStageByName: {
+    id: 'protocolBuilder.stageCheck.placeStageByName',
+    defaultMessage: 'Stage “{stageName}”',
+    description:
+      'As placeStage, in an app that shows no numbers on its stages. stageName is the stage’s name.',
+  },
+  placeStageWithoutName: {
+    id: 'protocolBuilder.stageCheck.placeStageWithoutName',
+    defaultMessage: 'A stage without a name',
+    description: 'As placeStageByName, for a stage that has no name.',
   },
   placeNodeType: {
     id: 'protocolBuilder.stageCheck.placeNodeType',

@@ -389,10 +389,19 @@ const countParts = (
   return { lines, isReordered };
 };
 
+/**
+ * A stage with the settings that a published version has though nobody chose
+ * them. A draft may leave them out.
+ */
+const withDefaults = (stage: Stage): Stage =>
+  stage.type === 'NarrativePedigree'
+    ? { ...stage, showAtRiskStatuses: stage.showAtRiskStatuses ?? false }
+    : stage;
+
 const stageChanges = ({ from, to, intl }: Comparison): ProtocolChange[] =>
   differences(
-    byId(from.stages.map((stage) => omit(stage, ['skipLogic']))),
-    byId(to.stages.map((stage) => omit(stage, ['skipLogic']))),
+    byId(from.stages.map((stage) => omit(withDefaults(stage), ['skipLogic']))),
+    byId(to.stages.map((stage) => omit(withDefaults(stage), ['skipLogic']))),
   ).flatMap(({ id, kind }) => {
     const before = from.stages.find((stage) => stage.id === id);
     const after = to.stages.find((stage) => stage.id === id);
@@ -424,7 +433,10 @@ const stageChanges = ({ from, to, intl }: Comparison): ProtocolChange[] =>
     const hasOtherSettings =
       prompts.isReordered ||
       fields.isReordered ||
-      !isEqual(otherSettingsOf(before), otherSettingsOf(after));
+      !isEqual(
+        otherSettingsOf(withDefaults(before)),
+        otherSettingsOf(withDefaults(after)),
+      );
     return [
       change({
         ...entry,
