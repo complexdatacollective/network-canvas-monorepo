@@ -4,18 +4,20 @@ import { exportPipeline as legacyExportPipeline } from 'fresco-schema-8/network-
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
-  createDefaultFinishSessionStage,
   createNetcanvasReader,
-  createProtocolObjectId,
   CurrentProtocolSchema,
   loadNetcanvasArchive,
 } from '@codaco/protocol-validation';
 import { POST } from '~/app/api/export-interviews/batch/route';
 import { GET } from '~/app/api/protocol-versions/[versionId]/file/route';
 import { prisma } from '~/lib/db';
-import { Prisma } from '~/lib/db/generated/client';
+import {
+  createDesign,
+  createVersion as storeVersion,
+  day,
+  designColumns,
+} from '~/lib/db/__tests__/database/versionFixture';
 import { makeLegacyFileStreamOutputLayer } from '~/lib/export/FileStreamOutput';
 import { runBatchedExport } from '~/lib/export/runBatchedExport';
 import { consumeBatchStream } from '~/lib/export/streamProtocol';
@@ -69,44 +71,17 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
 const KEY_VALUE = 'not-a-real-key-value';
 const utf8 = new TextEncoder();
 const text = new TextDecoder();
-const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
-
-const localization = { defaultLocale: 'en', locales: ['en'] };
-const design = CurrentProtocolSchema.parse(
-  withInterfaceText({
-    schemaVersion: 9,
-    name: 'Fixture',
-    stages: [
-      createDefaultFinishSessionStage({
-        id: createProtocolObjectId(),
-        localization,
-      }),
-    ],
-    codebook: { node: {}, edge: {}, ego: {} },
-    localization,
-    assetManifest: {},
-  }),
-);
+const design = createDesign();
 
 const createVersion = (
   id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
+  columns: Parameters<typeof storeVersion>[1] = {},
 ) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: 'shared-hash',
-      name: id,
-      schemaVersion: 9,
-      importedAt: day(1),
-      lastModified: day(1),
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
-      stages: design.stages as Prisma.InputJsonValue,
-      codebook: design.codebook,
-      localization: design.localization,
-      interfaceText: design.interfaceText ?? Prisma.DbNull,
-      ...columns,
-    },
+  storeVersion(id, {
+    hash: 'shared-hash',
+    name: id,
+    ...designColumns(design),
+    ...columns,
   });
 
 /** Two versions whose content differs only in what the hash leaves out. */

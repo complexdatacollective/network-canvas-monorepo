@@ -2,12 +2,6 @@ import { NextRequest } from 'next/server';
 import { SuperJSON } from 'superjson';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import {
-  createDefaultFinishSessionStage,
-  createProtocolObjectId,
-  CurrentProtocolSchema,
-} from '@codaco/protocol-validation';
 import {
   createInterview,
   getIncompleteInterviewUrlData,
@@ -16,7 +10,12 @@ import { mapInterviewPayload } from '~/app/(interview)/interview/[interviewId]/m
 import { GET } from '~/app/(interview)/onboard/[protocolId]/route';
 import { searchParamsCache } from '~/app/dashboard/_components/InterviewsTable/searchParams';
 import { prisma } from '~/lib/db';
-import { Prisma } from '~/lib/db/generated/client';
+import {
+  createDesign,
+  createVersion,
+  day,
+  designColumns,
+} from '~/lib/db/__tests__/database/versionFixture';
 import { setLimitInterviewsCookie } from '~/lib/limitInterviewsCookie';
 import {
   getInterviewById,
@@ -59,46 +58,6 @@ vi.mock('~/lib/cache', () => ({
 vi.mock('~/queries/appSettings', () => ({
   getAppSetting: (key: keyof typeof settings) => Promise.resolve(settings[key]),
 }));
-
-const localization = { defaultLocale: 'en', locales: ['en'] };
-const design = CurrentProtocolSchema.parse(
-  withInterfaceText({
-    schemaVersion: 9,
-    name: 'Fixture',
-    stages: [
-      createDefaultFinishSessionStage({
-        id: createProtocolObjectId(),
-        localization,
-      }),
-    ],
-    codebook: { node: {}, edge: {}, ego: {} },
-    localization,
-    assetManifest: {},
-  }),
-);
-
-const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
-
-const createVersion = (
-  id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: `hash-${id}`,
-      name: `${id}.netcanvas`,
-      schemaVersion: 9,
-      importedAt: day(1),
-      lastModified: day(1),
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
-      stages: design.stages as Prisma.InputJsonValue,
-      codebook: design.codebook,
-      localization: design.localization,
-      interfaceText: design.interfaceText ?? Prisma.DbNull,
-      ...columns,
-    },
-  });
 
 /** A protocol stored before versions existed, with a second version. */
 const createTwoVersions = async () => {
@@ -212,8 +171,10 @@ describe('the limit of one interview for each browser', () => {
 
 describe('the interview that a participant opens', () => {
   it('has the design of its own version, and nothing about its publication', async () => {
+    const design = createDesign();
     await prisma.user.create({ data: { id: 'publisher', username: 'ada' } });
     await createVersion('first', {
+      ...designColumns(design),
       versionNote: 'private note',
       publishedById: 'publisher',
       publishedAt: day(1),

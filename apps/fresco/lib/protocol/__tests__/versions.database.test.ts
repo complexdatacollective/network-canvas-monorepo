@@ -1,34 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '~/lib/db';
-import { type Prisma } from '~/lib/db/generated/client';
+import { createVersion, day } from '~/lib/db/__tests__/database/versionFixture';
+import { wait } from '~/lib/protocol-draft/__tests__/draftFixture';
 
 import { lineageIdOf, lineageWhere, versionNumberOf } from '../lineage';
 import { fillInRoot, lockProtocolHash, withLineageLock } from '../lineageLock';
 import { resolveLiveVersion } from '../liveVersion';
-
-const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
-
-const createVersion = (
-  id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: `hash-${id}`,
-      name: 'Study',
-      schemaVersion: 9,
-      importedAt: day(1),
-      lastModified: day(1),
-      stages: [],
-      codebook: {},
-      ...columns,
-    },
-  });
-
-const wait = (milliseconds: number) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 beforeEach(async () => {
   await prisma.protocol.deleteMany();

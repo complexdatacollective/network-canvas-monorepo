@@ -1,30 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '~/lib/db';
+import { createVersion, day } from '~/lib/db/__tests__/database/versionFixture';
 import { type Prisma } from '~/lib/db/generated/client';
 
 import { getProtocolSummary, listProtocols } from '../protocolSummary';
-
-const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 0, dayOfMonth));
-
-const createVersion = (
-  id: string,
-  columns: Partial<Prisma.ProtocolUncheckedCreateInput> = {},
-) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: `hash-${id}`,
-      name: 'Study.netcanvas',
-      ownName: 'Study',
-      schemaVersion: 9,
-      importedAt: day(1),
-      lastModified: day(1),
-      stages: [],
-      codebook: {},
-      ...columns,
-    },
-  });
 
 const createInterview = async (
   protocolId: string,
@@ -63,7 +43,7 @@ describe('getProtocolSummary', () => {
 
   it('reads one protocol that was stored before versions existed', async () => {
     await createVersion('a', {
-      ownName: null,
+      name: 'Study.netcanvas',
       schemaVersion: 8,
       stages: [{ id: '1' }, { id: '2' }],
     });
