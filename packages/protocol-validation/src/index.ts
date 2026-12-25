@@ -407,12 +407,9 @@ export {
   type DynamicAttributeProblemCode,
   findDynamicAttributeProblems,
 } from './schemas/9/dynamic-attribute-checks.ts';
-// What the attribute that a rule names is, and which rules each place that
+// Whether a rule names a dynamic attribute, and which rules each place that
 // contains them can have.
-export {
-  resolveRuleAttribute,
-  type RuleAttribute,
-} from './schemas/9/rule-attributes.ts';
+export { namesDynamicAttribute } from './schemas/9/rule-attributes.ts';
 export {
   RULE_SITES,
   type RuleSite,

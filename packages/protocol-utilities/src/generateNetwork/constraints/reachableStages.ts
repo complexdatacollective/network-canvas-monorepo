@@ -4,7 +4,7 @@ import {
   resolveSkipLogicDestinationIndex,
 } from '@codaco/network-query';
 import {
-  resolveRuleAttribute,
+  namesDynamicAttribute,
   type Stage,
   type StructuralCodebook,
 } from '@codaco/protocol-validation';
@@ -41,7 +41,7 @@ function skipDecisionWithAbsentEgoAttributes(
 
   for (const rule of skipLogic.filter.rules) {
     if (rule.type !== 'ego') return undefined;
-    if (resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute') {
+    if (namesDynamicAttribute(codebook, rule)) {
       return undefined;
     }
     const attribute =

@@ -3,6 +3,7 @@ import type {
   FilterRule,
   ParsedDynamicValuePath,
 } from '@codaco/protocol-validation';
+import { namesDynamicAttribute } from '@codaco/protocol-validation/label-reading';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -13,7 +14,7 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { namesDynamicAttribute, resultMatches } from './conditions.ts';
+import { resultMatches } from './conditions.ts';
 import { isStoredEncrypted } from './encrypted.ts';
 import type { InterviewReads, RuleReads } from './interviewReads.ts';
 import { readDynamicValue } from './logicInputs.ts';
@@ -126,7 +127,7 @@ export const attributeMatcher = (
     'attribute' in rule.options ? rule.options.attribute : undefined;
   if (!attribute) return undefined;
   const { operator, value: other } = rule.options;
-  if (namesDynamicAttribute(rule, interview.codebook)) {
+  if (namesDynamicAttribute(interview.codebook, rule)) {
     return (subject) =>
       resultMatches(
         dynamicAttributeReading(subject, attribute, interview),

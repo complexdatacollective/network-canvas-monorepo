@@ -32,6 +32,6 @@ export {
   functionInputs,
   functionRolesRead,
 } from './schemas/9/functions.ts';
-export { resolveRuleAttribute } from './schemas/9/rule-attributes.ts';
+export { namesDynamicAttribute } from './schemas/9/rule-attributes.ts';
 export { textReads } from './schemas/9/text-reads.ts';
 export { isSameOptionValue } from './schemas/9/variables/variable.ts';

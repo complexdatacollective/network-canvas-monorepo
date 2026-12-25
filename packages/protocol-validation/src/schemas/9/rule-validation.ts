@@ -28,7 +28,10 @@ import {
   functionRolesRead,
   type Functions,
 } from './functions.ts';
-import { resolveRuleAttribute } from './rule-attributes.ts';
+import {
+  namesDynamicAttribute,
+  resolveRuleAttribute,
+} from './rule-attributes.ts';
 import {
   RULE_SITES,
   type RuleSite,
@@ -297,7 +300,7 @@ const siteProblem = (
   if (
     rule.type === 'node' &&
     !allowed.dynamicAttributes &&
-    resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute'
+    namesDynamicAttribute(codebook, rule)
   ) {
     return {
       message:

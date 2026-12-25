@@ -101,7 +101,7 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   // `dynamicValueReferencesIn`, `dynamicValueCaseOf`), the cases of a dynamic
   // attribute (`isValueCases`), their functions (`functionInputs`,
   // `attributesFindMayRead`), their conditions (`isEdgeCountRule`, with the
-  // filter rules that a condition uses, and `resolveRuleAttribute`, which says
+  // filter rules that a condition uses, and `namesDynamicAttribute`, which says
   // whether a rule names an attribute or a dynamic attribute), what they read
   // in turn (`textReads`, which takes the names in a definition from
   // `definition-names.ts` and the owners of definitions from

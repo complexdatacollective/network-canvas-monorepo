@@ -18,7 +18,7 @@ import type { VariableType } from './variables/types.ts';
 // compared because it is encrypted is `ruleAttributeEncrypted`, there.
 
 /** The attribute, layout or dynamic attribute that a rule compares. */
-export type RuleAttribute = Readonly<{
+type RuleAttribute = Readonly<{
   kind: 'attribute' | 'layout' | 'dynamicAttribute';
   id: string;
   name: string;
@@ -73,6 +73,17 @@ export const resolveRuleAttribute = (
 };
 
 /**
+ * Whether the attribute that a rule names (`resolveRuleAttribute`) is a dynamic
+ * attribute. Without a codebook, none is known to be one.
+ */
+export const namesDynamicAttribute = (
+  codebook: ValuesCodebook | undefined,
+  rule: Pick<FilterRule, 'type' | 'options'>,
+): boolean =>
+  codebook !== undefined &&
+  resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute';
+
+/**
  * What one rule compares, for the walks of what values read:
  * - `edgeCount`, how many edges a node has;
  * - `function`, the result of a function of the owner of the rule itself;
@@ -116,9 +127,7 @@ export const ruleTargetOf = (
   if (id === undefined) return { kind: 'entity', presenceOnly };
   const owner = ruleOwnerOf(rule);
   const isDynamicAttribute =
-    rule.type === 'interview' ||
-    (codebook !== undefined &&
-      resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute');
+    rule.type === 'interview' || namesDynamicAttribute(codebook, rule);
   return owner !== undefined && isDynamicAttribute
     ? { kind: 'dynamicAttribute', owner, id, presenceOnly }
     : { kind: 'attribute', owner, id, presenceOnly };

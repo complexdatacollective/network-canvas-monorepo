@@ -9,7 +9,7 @@ import type {
 } from '@codaco/protocol-validation';
 import {
   isEdgeCountRule,
-  resolveRuleAttribute,
+  namesDynamicAttribute,
 } from '@codaco/protocol-validation/label-reading';
 import {
   entityAttributesProperty,
@@ -101,14 +101,6 @@ const sourcesOfJoiningEdge = (
   readAttribute: undefined,
 });
 
-/** Whether the attribute that a rule names is a dynamic attribute. */
-export const namesDynamicAttribute = (
-  rule: Parameters<typeof resolveRuleAttribute>[1],
-  codebook: ValuesCodebook | undefined,
-): boolean =>
-  codebook !== undefined &&
-  resolveRuleAttribute(codebook, rule)?.kind === 'dynamicAttribute';
-
 /**
  * How a rule compares the attribute `id` that it names, of the entity in a role
  * of the sources that it is given: the value of a dynamic attribute, or the
@@ -122,7 +114,7 @@ const attributeComparison = (
   read: ReadPath,
 ): ((role: AttributeDynamicValueRole, where: LogicSources) => boolean) => {
   const { operator, value: other } = rule.options;
-  if (namesDynamicAttribute(rule, codebook)) {
+  if (namesDynamicAttribute(codebook, rule)) {
     return (role, where) =>
       resultMatches(
         read({ kind: 'dynamicAttribute', role, id }, where),

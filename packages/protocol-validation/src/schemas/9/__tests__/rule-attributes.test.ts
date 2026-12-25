@@ -7,7 +7,10 @@ import {
 } from '../../../__tests__/testIds.ts';
 import type { StructuralCodebook } from '../codebook/codebook.ts';
 import type { FilterRule } from '../filters/filter.ts';
-import { resolveRuleAttribute } from '../rule-attributes.ts';
+import {
+  namesDynamicAttribute,
+  resolveRuleAttribute,
+} from '../rule-attributes.ts';
 
 const PERSON = testTypeId('person');
 const KNOWS = testTypeId('knows');
@@ -160,5 +163,22 @@ describe('resolveRuleAttribute', () => {
     };
     expect(resolveRuleAttribute(codebook, functionRule)).toBeUndefined();
     expect(resolve('node', PERSON)).toBeUndefined();
+  });
+});
+
+describe('namesDynamicAttribute', () => {
+  const about = (attribute: string): Pick<FilterRule, 'type' | 'options'> => ({
+    type: 'node',
+    options: { type: PERSON, attribute, operator: 'EXISTS' },
+  });
+
+  it('tells a dynamic attribute from an attribute and a layout', () => {
+    expect(namesDynamicAttribute(codebook, about(GROUP))).toBe(true);
+    expect(namesDynamicAttribute(codebook, about(MOOD))).toBe(false);
+    expect(namesDynamicAttribute(codebook, about(MAP))).toBe(false);
+  });
+
+  it('knows of none without a codebook', () => {
+    expect(namesDynamicAttribute(undefined, about(GROUP))).toBe(false);
   });
 });
