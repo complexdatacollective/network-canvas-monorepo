@@ -7,7 +7,10 @@ import type {
 } from '@codaco/protocol-validation';
 import { normalizeCodebookName } from '@codaco/shared-consts';
 
-import { recordOf } from '../codebook/codebookOwners.ts';
+import {
+  ownerWithDefinitions,
+  ownerWithDynamicAttribute,
+} from '../codebook/codebookOwners.ts';
 import {
   documentWithEntityProperties,
   entityDocumentAsSaved,
@@ -82,26 +85,17 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
   const write = useCodebookSectionWrite();
   const localization = useProtocolLocalization();
 
-  const writeDefinition = useCallback(
+  /** Writes the owner as `change` makes it of the document as it is stored. */
+  const writeOwner = useCallback(
     (
       subject: CodebookSubject,
-      patch: (document: SectionDoc) => SectionDoc,
-      definitions: TextDefinitions,
+      change: (document: Readonly<SectionDoc>) => SectionDoc,
     ) =>
       write(subject, (authoritativeDocument) => {
-        const next: SectionDoc = {
-          ...patch(authoritativeDocument),
-          // A collaborator's conditions and functions stay beside these.
-          conditions: {
-            ...recordOf(authoritativeDocument.conditions),
-            ...definitions.conditions,
-          },
-          functions: {
-            ...recordOf(authoritativeDocument.functions),
-            ...definitions.functions,
-          },
-        };
-        const saved = entityDocumentAsSaved(next, localization);
+        const saved = entityDocumentAsSaved(
+          change(authoritativeDocument),
+          localization,
+        );
         return documentWithEntityProperties({
           subject,
           authoritativeDocument,
@@ -113,33 +107,22 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
   );
 
   const saveDynamicAttribute = useCallback(
-    (
-      owner: CodebookSubject,
-      id: string,
-      { attribute, ...definitions }: DynamicAttributeResult,
-    ) =>
-      writeDefinition(
-        owner,
-        (document) => ({
-          ...document,
-          dynamicAttributes: {
-            ...recordOf(document.dynamicAttributes),
-            [id]: dynamicAttributeAsSaved(attribute),
-          },
+    (owner: CodebookSubject, id: string, result: DynamicAttributeResult) =>
+      writeOwner(owner, (document) =>
+        ownerWithDynamicAttribute(document, id, {
+          ...result,
+          attribute: dynamicAttributeAsSaved(result.attribute),
         }),
-        definitions,
       ),
-    [writeDefinition],
+    [writeOwner],
   );
 
   const saveLabel = useCallback(
     (type: string, label: Label, definitions: TextDefinitions) =>
-      writeDefinition(
-        { entity: 'node', type },
-        (document) => ({ ...document, label }),
-        definitions,
+      writeOwner({ entity: 'node', type }, (document) =>
+        ownerWithDefinitions({ ...document, label }, definitions),
       ),
-    [writeDefinition],
+    [writeOwner],
   );
 
   return useMemo(

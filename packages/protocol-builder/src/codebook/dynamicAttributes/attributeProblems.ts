@@ -31,7 +31,10 @@ import { isOptionList } from '../../form/arrayFields/Options.tsx';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import type { DynamicAttributeResult } from '../../localization/useCodebookDynamicAttributes.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
-import { codebookWithOwner } from '../codebookOwners.ts';
+import {
+  codebookWithOwner,
+  ownerWithDynamicAttribute,
+} from '../codebookOwners.ts';
 import {
   asBooleanDraft,
   asOptionCases,
@@ -153,26 +156,27 @@ const messages = defineMessages({
   },
 });
 
-/** The owner as it will be once `result` is saved as the attribute `id`. */
-const ownerWith = (
+/** The owner as it will be once `result` is saved. */
+const ownerWithResult = (
   { codebook, owner, id }: EditedAttribute,
-  { attribute, conditions, functions }: DynamicAttributeResult,
-): Readonly<Record<string, unknown>> => {
-  const stored = ownerDefinitionOf(codebook, owner);
-  return {
-    ...stored,
-    dynamicAttributes: { ...stored?.dynamicAttributes, [id]: attribute },
-    conditions: { ...stored?.conditions, ...conditions },
-    functions: { ...stored?.functions, ...functions },
-  };
-};
+  result: DynamicAttributeResult,
+): Readonly<Record<string, unknown>> =>
+  ownerWithDynamicAttribute(
+    ownerDefinitionOf(codebook, owner) ?? {},
+    id,
+    result,
+  );
 
 /** The codebook as it will be once `result` is saved. */
 export const codebookWithResult = (
   edited: EditedAttribute,
   result: DynamicAttributeResult,
 ): Codebook =>
-  codebookWithOwner(edited.codebook, edited.owner, ownerWith(edited, result));
+  codebookWithOwner(
+    edited.codebook,
+    edited.owner,
+    ownerWithResult(edited, result),
+  );
 
 /** What is wrong with one value, encoded: it, or a parameter beneath it. */
 const valueProblem = (
@@ -262,7 +266,7 @@ export const attributeValueProblem = (
       ? undefined
       : codebookDefinitionProblems(
           edited.owner,
-          ownerWith(edited, result),
+          ownerWithResult(edited, result),
           edited.codebook,
         ).find(({ definition }) => definition === edited.id);
   return problem === undefined
@@ -329,7 +333,7 @@ export const encryptedUseProblem = (
   const codebook = codebookWithOwner(
     edited.codebook,
     owner,
-    withoutUnusedTextDefinitions(ownerWith(edited, result), undefined),
+    withoutUnusedTextDefinitions(ownerWithResult(edited, result), undefined),
   );
   const encrypted = new Map<string, string>();
   for (const read of readsReachedFrom(

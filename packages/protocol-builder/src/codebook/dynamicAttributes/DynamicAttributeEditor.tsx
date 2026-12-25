@@ -47,9 +47,9 @@ import {
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { OptionsFieldSection } from '../../sections/OptionsSection.tsx';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { changedDefinitions } from '../changedDefinitions.ts';
 import { recordOf } from '../codebookOwners.ts';
 import { dynamicAttributeUses } from '../dynamicAttributeUses.ts';
-import { ownDefinitions } from '../ownDefinitions.ts';
 import { useStageUnderEdit } from '../useStageUnderEdit.ts';
 import {
   asValueCases,
@@ -300,16 +300,7 @@ export function DynamicAttributeEditor({
       ? undefined
       : {
           attribute: dynamicAttributeAsSaved(result.attribute),
-          conditions: ownDefinitions(
-            result.conditions,
-            opened.definitions.conditions,
-            stored?.conditions,
-          ),
-          functions: ownDefinitions(
-            result.functions,
-            opened.definitions.functions,
-            stored?.functions,
-          ),
+          ...changedDefinitions(result, opened.definitions, stored),
         };
   };
 

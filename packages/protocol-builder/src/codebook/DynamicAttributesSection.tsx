@@ -9,9 +9,12 @@ import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
-import type { DynamicAttributeResult } from '../localization/useCodebookDynamicAttributes.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
-import { codebookWithOwner, recordOf } from './codebookOwners.ts';
+import {
+  codebookWithOwner,
+  ownerWithDynamicAttribute,
+  recordOf,
+} from './codebookOwners.ts';
 import { dynamicAttributeEntries } from './dynamicAttributeEntries.ts';
 import { DeletionRefusal } from './dynamicAttributes/DeletionRefusal.tsx';
 import { DynamicAttributeEditor } from './dynamicAttributes/DynamicAttributeEditor.tsx';
@@ -83,18 +86,6 @@ const withoutDynamicAttribute = (
   const { [id]: _removed, ...rest } = recordOf(draft.dynamicAttributes);
   return { ...draft, dynamicAttributes: rest };
 };
-
-/** The owner with the dynamic attribute `id`, and what its value reads. */
-const withDynamicAttribute = (
-  draft: CodebookEntityDraft,
-  id: string,
-  { attribute, conditions, functions }: DynamicAttributeResult,
-): CodebookEntityDraft => ({
-  ...draft,
-  dynamicAttributes: { ...recordOf(draft.dynamicAttributes), [id]: attribute },
-  conditions: { ...recordOf(draft.conditions), ...conditions },
-  functions: { ...recordOf(draft.functions), ...functions },
-});
 
 /** One opening of the editor of a dynamic attribute; a new one has no id. */
 type Editing = Readonly<{
@@ -227,7 +218,7 @@ export default function DynamicAttributesSection({
           attributeId={editing.id}
           onSave={(id, result) =>
             onDraftChange((current) =>
-              withDynamicAttribute(current, id, result),
+              ownerWithDynamicAttribute(current, id, result),
             )
           }
         />

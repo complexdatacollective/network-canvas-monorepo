@@ -27,9 +27,9 @@ import DialogForm, { type DialogFormErrors } from '../form/DialogForm.tsx';
 import { codebookDefinitionProblems } from '../localization/dynamicAttributeProblems.ts';
 import { useCodebookDynamicAttributes } from '../localization/useCodebookDynamicAttributes.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
-import { recordOf } from './codebookOwners.ts';
+import { changedDefinitions } from './changedDefinitions.ts';
+import { ownerWithDefinitions, recordOf } from './codebookOwners.ts';
 import { focusTextOf } from './focusTextOf.ts';
-import { ownDefinitions } from './ownDefinitions.ts';
 
 const messages = defineMessages({
   label: {
@@ -136,18 +136,6 @@ function NodeTypeLabelDialog({
   // written: `stored` is read again on every render, and a change made
   // elsewhere meanwhile is not one of them.
   const [opened] = useState(() => ({ label: labelDraftOf(stored) }));
-  const definitionsIn = (draft: Readonly<Record<string, unknown>>) => ({
-    conditions: ownDefinitions(
-      draft.conditions,
-      opened.label.conditions,
-      stored.conditions,
-    ),
-    functions: ownDefinitions(
-      draft.functions,
-      opened.label.functions,
-      stored.functions,
-    ),
-  });
   const type = typeof stored.name === 'string' ? stored.name : nodeType;
   const title = intl.formatMessage(labelWordingMessages.labelTitle, { type });
   const note = (
@@ -200,15 +188,12 @@ function NodeTypeLabelDialog({
       finalFocus={finalFocus}
       validate={(values): DialogFormErrors | undefined => {
         const draft = recordOf(values.label);
-        const { conditions, functions } = definitionsIn(draft);
         const problem = codebookDefinitionProblems(
           { entity: 'node', type: nodeType },
-          {
-            ...stored,
-            label: draft.label,
-            conditions: { ...recordOf(stored.conditions), ...conditions },
-            functions: { ...recordOf(stored.functions), ...functions },
-          },
+          ownerWithDefinitions(
+            { ...stored, label: draft.label },
+            changedDefinitions(draft, opened.label, stored),
+          ),
           codebook,
         ).find(({ definition }) => definition === 'label');
         return problem === undefined
@@ -221,7 +206,7 @@ function NodeTypeLabelDialog({
         const outcome = await saveLabel(
           nodeType,
           heldTranslations(draft.label),
-          definitionsIn(draft),
+          changedDefinitions(draft, opened.label, stored),
         );
         return outcome.status === 'refused'
           ? { formErrors: [outcome.message] }
