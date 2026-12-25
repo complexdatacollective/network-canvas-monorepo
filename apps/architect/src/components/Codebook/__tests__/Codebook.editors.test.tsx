@@ -349,7 +349,7 @@ describe('the codebook’s editors', () => {
       store
         .dispatch(
           deleteDynamicAttributeAsync({
-            entity: 'interview',
+            owner: { entity: 'interview' },
             id: DYNAMIC_ATTRIBUTE,
           }),
         )

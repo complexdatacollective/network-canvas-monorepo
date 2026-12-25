@@ -151,7 +151,7 @@ export const useCodebookDeletion = () => {
 
   const deleteDynamicAttribute = useCallback(
     (
-      { entity, type }: OwnerRef,
+      owner: OwnerRef,
       { id, name }: Readonly<{ id: string; name: string }>,
       focusAfter: () => HTMLElement | null,
     ) =>
@@ -160,7 +160,7 @@ export const useCodebookDeletion = () => {
         description: deletionMessages.confirmDeleteAttribute,
         values: { name },
         remove: () =>
-          dispatch(deleteDynamicAttributeAsync({ entity, type, id })).unwrap(),
+          dispatch(deleteDynamicAttributeAsync({ owner, id })).unwrap(),
         focusAfter,
       }),
     [ask, dispatch],

@@ -89,6 +89,7 @@ import {
   normalizeCodebookName,
   normalizeForComparison,
 } from '@codaco/shared-consts';
+import type { OwnerRef } from '~/components/Codebook/codebookLinks';
 import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import type { RootState } from '~/ducks/store';
 import { getVariablesForSubject } from '~/selectors/codebook';
@@ -325,16 +326,10 @@ export const deleteVariableAsync = createAppAsyncThunk(
   },
 );
 
-/** What a dynamic attribute belongs to. */
-type DynamicAttributeOwner = Readonly<{
-  entity: Entity | 'interview';
-  type?: string | undefined;
-}>;
-
 export const deleteDynamicAttributeAsync = createAppAsyncThunk(
   'codebook/deleteDynamicAttributeAsync',
   async (
-    { id, ...owner }: DynamicAttributeOwner & Readonly<{ id: string }>,
+    { owner, id }: Readonly<{ owner: OwnerRef; id: string }>,
     { dispatch, getState },
   ) => {
     // Rejects for the same reason as `deleteVariableAsync`.
@@ -596,24 +591,21 @@ const codebookSlice = createSlice({
     },
     deleteDynamicAttribute: (
       state,
-      action: PayloadAction<
-        Readonly<{ owner: DynamicAttributeOwner; id: string }>
-      >,
+      action: PayloadAction<Readonly<{ owner: OwnerRef; id: string }>>,
     ) => {
       const { owner, id } = action.payload;
-      const { entity, type } = owner;
-      if (entity === 'interview') {
+      if (owner.entity === 'interview') {
         writeInterview(state, withoutDynamicAttribute(state.interview, id));
         return;
       }
-      if (entity === 'ego') {
+      if (owner.entity === 'ego') {
         if (state.ego) state.ego = withoutDynamicAttribute(state.ego, id);
         return;
       }
-      const types = state[entity];
-      const definition = type === undefined ? undefined : types?.[type];
-      if (types && type !== undefined && definition) {
-        types[type] = withoutDynamicAttribute(definition, id);
+      const types = state[owner.entity];
+      const definition = types?.[owner.type];
+      if (types && definition) {
+        types[owner.type] = withoutDynamicAttribute(definition, id);
       }
     },
     deleteVariable: (state, action: PayloadAction<DeleteVariablePayload>) => {
