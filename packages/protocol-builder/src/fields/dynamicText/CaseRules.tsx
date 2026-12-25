@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -42,6 +42,7 @@ import { ownerTargetMessages } from '../../rules/ruleMessages.ts';
 import { joinOptions } from '../../rules/ruleSet.ts';
 import { shortRuleSentence } from '../../rules/shortRuleSentence.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
+import { useLatest } from '../../state/useLatest.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 
 const messages = defineMessages({
@@ -178,10 +179,7 @@ export function CaseRules({
   const confirmRemoval = useRemovalConfirmation();
   // Read as a removal is confirmed, which can be after the rules can no
   // longer be changed.
-  const latestReadOnly = useRef(readOnly);
-  useEffect(() => {
-    latestReadOnly.current = readOnly;
-  });
+  const isReadOnly = useLatest(readOnly);
 
   const { rules } = condition;
   const reading = ruleReadingOf(scope, about, { localization, locale });
@@ -224,7 +222,7 @@ export function CaseRules({
     }
     void confirmRemoval({
       remove,
-      isUnavailable: () => latestReadOnly.current,
+      isUnavailable: isReadOnly,
       finalFocus: next,
       dataAttributes: FORM_DOCUMENT_POPUP.attributes,
     });
