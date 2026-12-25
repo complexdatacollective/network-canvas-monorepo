@@ -23,6 +23,10 @@ import type {
   ResourceDescriptor,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { HostCaller } from '@codaco/protocol-builder-core/contract/session';
+import type {
+  Blocked,
+  InvalidSection,
+} from '@codaco/protocol-builder-core/planning/types';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { ASSETS_SECTION } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import {
@@ -72,11 +76,40 @@ const refactorAnswer = Effect.fnUntraced(function* (outcome: RefactorOutcome) {
   return outcome;
 });
 
+/** The error of a write that a lock or an invalid document stopped. */
+const writeError = (outcome: Blocked | InvalidSection) =>
+  outcome.status === 'blocked'
+    ? new SectionsLocked({ blocked: outcome.blocked })
+    : new InvalidShape({
+        sectionId: outcome.sectionId,
+        issues: outcome.issues,
+      });
+
 // Staging belongs to an edit in a session: the edit says which of a
 // researcher's open editors imported the file, the session says whose.
 const scopeOf = (principal: HostPrincipal, editId: string): EditScope => ({
   sessionId: principal.sessionId,
   editId,
+});
+
+/** What an edit's staged resources add to the protocol. Nothing is written. */
+const promotionOf = Effect.fnUntraced(function* (
+  resources: InMemoryResourceStore,
+  principal: HostPrincipal,
+  promotion: Readonly<{ editId: string; resourceIds: readonly string[] }>,
+  sectionId?: ProtocolSectionId,
+) {
+  const manifest = resources.manifestFor(
+    scopeOf(principal, promotion.editId),
+    promotion.resourceIds,
+  );
+  if (manifest.status === 'failed') {
+    return yield* new PromotionFailed({
+      ...(sectionId === undefined ? {} : { sectionId }),
+      failure: manifest.failure,
+    });
+  }
+  return manifest.data;
 });
 
 /** The contract, served from the stores of one protocol. */
@@ -194,22 +227,15 @@ export function buildHandlers(
       // in the section's own revision, so a refused submit leaves the staged
       // resources staged and the protocol as it was.
       const promotion = input.promote;
-      let entries: Record<string, unknown> | undefined;
-      let promoted: ResourceDescriptor[] | undefined;
-      if (promotion !== undefined) {
-        const manifest = resources.manifestFor(
-          scopeOf(principal, promotion.editId),
-          promotion.resourceIds,
-        );
-        if (manifest.status === 'failed') {
-          return yield* new PromotionFailed({
-            sectionId: input.sectionId,
-            failure: manifest.failure,
-          });
-        }
-        entries = manifest.data.entries;
-        promoted = manifest.data.promoted;
-      }
+      const { entries, promoted } =
+        promotion === undefined
+          ? { entries: undefined, promoted: undefined }
+          : yield* promotionOf(
+              resources,
+              principal,
+              promotion,
+              input.sectionId,
+            );
       const outcome = store.submit(
         {
           sectionId: input.sectionId,
@@ -230,17 +256,11 @@ export function buildHandlers(
           ...(outcome.holder === undefined ? {} : { holder: outcome.holder }),
         });
       }
-      if (outcome.status === 'blocked') {
-        return yield* new SectionsLocked({ blocked: outcome.blocked });
+      if (outcome.status === 'blocked' || outcome.status === 'invalidShape') {
+        return yield* writeError(outcome);
       }
-      if (outcome.status === 'invalidShape') {
-        return yield* new InvalidShape({
-          sectionId: outcome.sectionId,
-          issues: outcome.issues,
-        });
-      }
-      if (promotion !== undefined) {
-        resources.commitPromotion(promoted ?? [], promotion.resourceIds);
+      if (promotion !== undefined && promoted !== undefined) {
+        resources.commitPromotion(promoted, promotion.resourceIds);
       }
       ledger.record(key, {
         revision: outcome.revision,
@@ -279,19 +299,10 @@ export function buildHandlers(
       // that cannot be committed leaves the protocol without the section and
       // the staged resources staged.
       const promotion = input.promote;
-      let entries: Record<string, unknown> | undefined;
-      let promoted: ResourceDescriptor[] | undefined;
-      if (promotion !== undefined) {
-        const manifest = resources.manifestFor(
-          scopeOf(principal, promotion.editId),
-          promotion.resourceIds,
-        );
-        if (manifest.status === 'failed') {
-          return yield* new PromotionFailed({ failure: manifest.failure });
-        }
-        entries = manifest.data.entries;
-        promoted = manifest.data.promoted;
-      }
+      const { entries, promoted } =
+        promotion === undefined
+          ? { entries: undefined, promoted: undefined }
+          : yield* promotionOf(resources, principal, promotion);
       const outcome = store.create(
         {
           kind: input.kind,
@@ -307,17 +318,11 @@ export function buildHandlers(
       if (outcome.status === 'exists') {
         return yield* new SectionExists({ sectionId: outcome.sectionId });
       }
-      if (outcome.status === 'blocked') {
-        return yield* new SectionsLocked({ blocked: outcome.blocked });
+      if (outcome.status === 'blocked' || outcome.status === 'invalidShape') {
+        return yield* writeError(outcome);
       }
-      if (outcome.status === 'invalidShape') {
-        return yield* new InvalidShape({
-          sectionId: outcome.sectionId,
-          issues: outcome.issues,
-        });
-      }
-      if (promotion !== undefined) {
-        resources.commitPromotion(promoted ?? [], promotion.resourceIds);
+      if (promotion !== undefined && promoted !== undefined) {
+        resources.commitPromotion(promoted, promotion.resourceIds);
       }
       ledger.record(key, {
         revision: outcome.revision,
@@ -399,10 +404,7 @@ export function buildHandlers(
             yield* callerPrincipal,
           );
           if (outcome.status === 'invalidShape') {
-            return yield* new InvalidShape({
-              sectionId: outcome.sectionId,
-              issues: outcome.issues,
-            });
+            return yield* writeError(outcome);
           }
           return yield* refactorAnswer(outcome);
         }),
@@ -536,15 +538,9 @@ export function buildEditingHandlers(
       let promoted: ResourceDescriptor[] = [];
       let outcome;
       if (operation.type === 'commitResources') {
-        const manifest = resources.manifestFor(
-          scopeOf(principal, operation.editId),
-          operation.resourceIds,
-        );
-        if (manifest.status === 'failed') {
-          return yield* new PromotionFailed({ failure: manifest.failure });
-        }
-        promoted = manifest.data.promoted;
-        outcome = store.commitResources(manifest.data.entries, principal);
+        const manifest = yield* promotionOf(resources, principal, operation);
+        promoted = manifest.promoted;
+        outcome = store.commitResources(manifest.entries, principal);
       } else {
         outcome = store.applyOperation(
           protocolOperationOf(operation),
@@ -554,14 +550,8 @@ export function buildEditingHandlers(
       if (outcome.status === 'refused') {
         return yield* new OperationRefused({ refusal: outcome.refusal });
       }
-      if (outcome.status === 'blocked') {
-        return yield* new SectionsLocked({ blocked: outcome.blocked });
-      }
-      if (outcome.status === 'invalidShape') {
-        return yield* new InvalidShape({
-          sectionId: outcome.sectionId,
-          issues: outcome.issues,
-        });
+      if (outcome.status === 'blocked' || outcome.status === 'invalidShape') {
+        return yield* writeError(outcome);
       }
       if (operation.type === 'commitResources') {
         resources.commitPromotion(promoted, operation.resourceIds);
