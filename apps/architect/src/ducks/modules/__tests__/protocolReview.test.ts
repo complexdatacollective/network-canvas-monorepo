@@ -31,7 +31,6 @@ import { timelineActions } from '~/ducks/middleware/timeline';
 import {
   actionCreators,
   setActiveProtocol,
-  setProtocolTranslation,
 } from '~/ducks/modules/activeProtocol';
 import {
   getActiveProtocolId,
@@ -39,6 +38,7 @@ import {
   setProtocolLockState,
 } from '~/ducks/modules/app';
 import { test as stagesTest } from '~/ducks/modules/protocol/stages';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 import { openStage } from '~/protocolBuilder/editorDrafts';
 import { reviewSessionOf } from '~/protocolReview/reviewListener';
 import {
@@ -472,13 +472,15 @@ describe('a review run', () => {
 
     // The researcher rewrites the prompt while the review runs, as the
     // stage editor writes a translation.
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 1, 'prompts', 0, 'text'],
-        locale: 'en',
-        text: 'My own words',
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 1, 'prompts', 0, 'text'],
+          value: { en: 'My own words', fr: 'Nommez' },
+        },
+      ],
+    });
     answer.finish();
     await run;
     await fixesChecked(store);

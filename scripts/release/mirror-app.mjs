@@ -664,16 +664,16 @@ function stage({
   // Only Fresco builds its image from the mirrored tree with pnpm, so only it
   // can have workspace members; for any other app a private runtime dependency
   // is an error in resolveManifest.
-  const workspacePackages = readWorkspacePackages();
+  const wsPackages = readWorkspacePackages();
   const sourceMembers =
-    appName === 'fresco' ? collectSourceMembers(workspacePackages, app) : [];
+    appName === 'fresco' ? collectSourceMembers(wsPackages, app) : [];
   const { manifest: resolved, dropped } = resolveManifest(appDir, {
     keepPrivate: new Set(sourceMembers),
   });
   vendorSourceMembers({
     staging,
     members: sourceMembers,
-    wsPackages: workspacePackages,
+    wsPackages,
   });
   if (overrides.restorePackageManager) {
     const root = JSON.parse(
@@ -740,9 +740,7 @@ function stage({
     }
   }
 
-  const memberPaths = sourceMembers.map((name) =>
-    memberPath(name, workspacePackages),
-  );
+  const memberPaths = sourceMembers.map((name) => memberPath(name, wsPackages));
   if (appName === 'fresco') {
     // After seeding: the released policy lists that release's members.
     const policyPath = join(staging, 'pnpm-workspace.yaml');
@@ -759,6 +757,7 @@ function stage({
 
   let vendorManifest = null;
   let rootLocks = null;
+  const closure = vendorChangedSince ? collectClosure(wsPackages, app) : [];
   if (vendorChangedSince) {
     // Only Fresco builds its image from the mirrored tree; the Electron apps
     // vendor nothing and the Netlify apps never come through here.
@@ -772,8 +771,6 @@ function stage({
     if (!withLockfile) {
       throw new Error('--vendor-changed-since requires --with-lockfile.');
     }
-    const wsPackages = workspacePackages;
-    const closure = collectClosure(wsPackages, app);
     assertSpecifierDrivenChanges(vendorChangedSince, app, closure, wsPackages, {
       mirrorCatalogEntries: mirrorCatalogEntries(),
       members: sourceMembers,
@@ -847,8 +844,6 @@ function stage({
         );
       }
       if (vendorChangedSince) {
-        const wsPackages = workspacePackages;
-        const closure = collectClosure(wsPackages, app);
         assertBranchResolutionsCarried({
           ...rootLocks,
           mirrorLock: readFileSync(join(staging, 'pnpm-lock.yaml'), 'utf8'),

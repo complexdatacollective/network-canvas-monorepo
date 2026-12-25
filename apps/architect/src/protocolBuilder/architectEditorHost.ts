@@ -2,7 +2,6 @@ import { isEqual } from 'es-toolkit';
 
 import { apiKeyOriginsOf } from '@codaco/protocol-builder-core/derived/issues';
 import type {
-  DownloadOutcome,
   EditorEvent,
   EditorHistory,
   EditorPreferences,
@@ -44,7 +43,6 @@ import {
 } from '~/ducks/modules/protocol/assetManifest';
 import { protocolReview } from '~/ducks/modules/protocolReview';
 import type { RootState } from '~/ducks/modules/root';
-import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
 import { getArchitectIntl } from '~/i18n/imperative';
 import { getCanRedo, getCanUndo, getProtocol } from '~/selectors/protocol';
 import { getBundledAssetUrl } from '~/templates/bundled-asset-url';
@@ -54,7 +52,6 @@ import {
   getUnresolvedAssetIds,
   subscribeToAssetStore,
 } from '~/utils/assetUtils';
-import { getStoredProtocol } from '~/utils/protocolLibrary';
 import { refusedCommitMessage } from '~/utils/protocolLockMessages';
 import { reportError } from '~/utils/reportError';
 
@@ -383,35 +380,6 @@ export function createArchitectEditorHost({
     },
   };
 
-  /** Another tab may have saved over what this one shows. */
-  const protocolToDownload = async () => {
-    const { protocol: shown, protocolId, access } = protocol.getSnapshot();
-    if (access.state === 'editing') return { protocol: shown, protocolId };
-    const row = await getStoredProtocol(protocolId);
-    if (!row) throw new Error('No saved copy of the open protocol to export');
-    return { protocol: row.protocol, protocolId };
-  };
-
-  const download = async (): Promise<DownloadOutcome> => {
-    try {
-      const result = await store
-        .dispatch(exportNetcanvas(await protocolToDownload()))
-        .unwrap();
-      switch (result.status) {
-        case 'download-refused':
-          return { status: 'refused', refusals: [result.problem] };
-        case 'unresolved-assets':
-          return { status: 'missingFiles', names: result.assetNames };
-        case 'exported':
-        default:
-          return { status: 'downloaded' };
-      }
-    } catch (error) {
-      reportError(error, { operation: 'downloadProtocol' });
-      return { status: 'failed' };
-    }
-  };
-
   return {
     appName: 'Architect',
     numbersStages: true,
@@ -431,7 +399,6 @@ export function createArchitectEditorHost({
     preview,
     preferences,
     review: protocolReview,
-    download,
     reportError: (error, context) => {
       reportError(error, { operation: context });
     },

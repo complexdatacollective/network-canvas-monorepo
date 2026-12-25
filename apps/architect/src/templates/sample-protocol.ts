@@ -1,7 +1,7 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { catalogue } from '@codaco/protocols/catalogue';
 import sampleProtocolJson from '@codaco/protocols/sample';
 
-import { catalogue } from '../../../../packages/protocols/catalogue';
 import { loadCatalogueAssets } from './template-assets';
 
 // The Sample Protocol, vendored in `@codaco/protocols` (migrated to the current

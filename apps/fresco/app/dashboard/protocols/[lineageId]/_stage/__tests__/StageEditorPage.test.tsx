@@ -552,6 +552,24 @@ describe('the preview of an open stage', () => {
     ).toHaveTextContent('This stage has problems.');
     await expect(openPreview.mock.calls[0]?.[0]).resolves.toBeNull();
   });
+
+  it('is unavailable while the stage would start with nothing to show', async () => {
+    const client = open({ stageId: fixtureStageId('sociogram-1') });
+    const { preview: host } = client.host('draft');
+    const openPreview = vi.spyOn(host, 'open');
+    const button = await screen.findByRole('button', {
+      name: 'Preview this stage',
+    });
+    expect(button).not.toHaveAttribute('aria-disabled');
+    act(() =>
+      host.setOptions({ useSyntheticData: false, earlierStageData: false }),
+    );
+    expect(button).toHaveAccessibleDescription(
+      /there would be no nodes or edges for it to show/,
+    );
+    fireEvent.click(button);
+    expect(openPreview).not.toHaveBeenCalled();
+  });
 });
 
 describe('a stage that cannot be edited', () => {

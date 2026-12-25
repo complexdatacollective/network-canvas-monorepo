@@ -7,6 +7,7 @@ import { useToast } from '@codaco/fresco-ui/Toast';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { EditOutcome } from '@codaco/protocol-builder/host/editorHost';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import {
   createProtocolObjectId,
   type CurrentProtocol,
@@ -32,7 +33,6 @@ import {
 } from '~/lib/protocol-editing/paths';
 
 import { useProtocol } from '../_shell/ProtocolContext';
-import { useOpenPreview } from '../_shell/useOpenPreview';
 import { itemButton } from './mapElements';
 
 const messages = defineMessages({
@@ -216,13 +216,18 @@ export const useStageActions = ({
   const { openDialog, confirm } = useDialog();
   const { push } = useGuardedRouter();
   const { adapter, edit, protocol: store } = useEditorHost();
-  const { openPreview } = useOpenPreview();
   const { summary, source } = useProtocol();
   const [moves, setMoves] = useState<readonly StageMove[]>([]);
   const { lineageId } = summary;
   const protocol = useMemo(() => withMoves(stored, moves), [stored, moves]);
   const items = useMemo(() => mapItems(protocol), [protocol]);
   const stages = stagesOf(items);
+  const indexOf = (stageId: string) =>
+    stages.findIndex(({ id }) => id === stageId);
+  const { preview } = usePreviewLauncher((stageId: string) => ({
+    protocol,
+    startStage: indexOf(stageId),
+  }));
 
   const nameOf = (stageId: string) =>
     stages.find(({ id }) => id === stageId)?.label ?? '';
@@ -335,7 +340,7 @@ export const useStageActions = ({
         },
       });
     }
-    const index = stages.findIndex(({ id }) => id === stageId);
+    const index = indexOf(stageId);
     const neighbour = stages[index + 1] ?? stages[index - 1];
     return confirm({
       title: intl.formatMessage(messages.deleteTitle, { stage }),
@@ -353,8 +358,6 @@ export const useStageActions = ({
     });
   };
 
-  const indexOf = (stageId: string) =>
-    stages.findIndex(({ id }) => id === stageId);
   const add = (position: number) =>
     void push(chooseInterfacePath(lineageId, position));
 
@@ -369,7 +372,7 @@ export const useStageActions = ({
       add,
       insert: (stageId, side) =>
         add(indexOf(stageId) + (side === 'after' ? 1 : 0)),
-      preview: (stageId) => void openPreview(stageId, () => protocol),
+      preview: (stageId) => void preview(stageId),
       duplicate: (stageId) => void duplicate(stageId),
       removeSkipLogic: (stageId) => void removeSkipLogic(stageId),
       remove: (stageId) => void remove(stageId),

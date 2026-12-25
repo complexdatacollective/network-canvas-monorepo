@@ -12,24 +12,54 @@ type StageUndoRedo = Readonly<{
   redo: () => void;
 }>;
 
-// A dialog, a confirmation or a popover over the editor: the stage behind it
-// is not what the keys are pressed in. An attribute list that has been used
-// stays in the page once it is closed, hidden.
-const isDialogOpen = (): boolean =>
-  [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some(
-    (dialog) => dialog.closest('[hidden]') === null,
-  );
+/**
+ * The step that a key press asks for: Cmd or Ctrl with Z, with Shift and Z,
+ * or with Y.
+ */
+export const historyStepOf = ({
+  key,
+  metaKey,
+  ctrlKey,
+  altKey,
+  shiftKey,
+  isComposing,
+}: KeyboardEvent): 'undo' | 'redo' | null => {
+  if (isComposing || altKey || !(metaKey || ctrlKey)) return null;
+  switch (key.toLowerCase()) {
+    case 'z':
+      return shiftKey ? 'redo' : 'undo';
+    case 'y':
+      return shiftKey ? null : 'redo';
+    default:
+      return null;
+  }
+};
 
 /**
- * Whether something else on the page has answered the key. A button that is
- * unavailable but keeps focus, as Undo does once there is nothing left to
- * undo, cancels every key pressed on it, and answers none.
+ * Whether a key belongs to something other than the stage: a control that text
+ * is typed into, which has an undo history of its own, an open dialog, or
+ * whatever has answered the key already. A dialog that matches
+ * `besideTheStage` does not count.
+ *
+ * A button that is unavailable but keeps focus, as Undo does once there is
+ * nothing left to undo, cancels every key pressed on it, and answers none. An
+ * attribute list that has been used stays in the page once it is closed,
+ * hidden.
  */
-const isAnswered = (event: KeyboardEvent): boolean =>
-  event.defaultPrevented &&
-  !(
-    event.target instanceof Element &&
-    event.target.closest('button[aria-disabled="true"]') !== null
+export const isKeyTakenElsewhere = (
+  { defaultPrevented, target }: KeyboardEvent,
+  besideTheStage?: string,
+): boolean =>
+  (defaultPrevented &&
+    !(
+      target instanceof Element &&
+      target.closest('button[aria-disabled="true"]') !== null
+    )) ||
+  textEntryOf(target) !== undefined ||
+  [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some(
+    (dialog) =>
+      dialog.closest('[hidden]') === null &&
+      !(besideTheStage !== undefined && dialog.matches(besideTheStage)),
   );
 
 /**
@@ -37,10 +67,8 @@ const isAnswered = (event: KeyboardEvent): boolean =>
  * Each applied step is announced in English, as all text only for screen
  * readers is.
  *
- * The keys for them (Cmd or Ctrl with Z, with Shift and Z, or with Y) act on
- * the stage wherever the keyboard is on the page, except in a control that
- * text is typed into, which has an undo history of its own, and while a
- * dialog is open.
+ * The keys for them act on the stage wherever the keyboard is on the page,
+ * unless they are taken elsewhere.
  */
 export const useStageUndoRedo = (history: StageHistoryStore): StageUndoRedo => {
   const { announce } = useAccessibilityAnnouncements();
@@ -59,27 +87,11 @@ export const useStageUndoRedo = (history: StageHistoryStore): StageUndoRedo => {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        isAnswered(event) ||
-        event.isComposing ||
-        event.altKey ||
-        !(event.metaKey || event.ctrlKey)
-      ) {
-        return;
-      }
-      const key = event.key.toLowerCase();
-      const step =
-        key === 'z'
-          ? event.shiftKey
-            ? redo
-            : undo
-          : key === 'y' && !event.shiftKey
-            ? redo
-            : undefined;
-      if (step === undefined) return;
-      if (textEntryOf(event.target) !== undefined || isDialogOpen()) return;
+      const step = historyStepOf(event);
+      if (step === null || isKeyTakenElsewhere(event)) return;
       event.preventDefault();
-      step();
+      if (step === 'undo') undo();
+      else redo();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);

@@ -384,7 +384,7 @@ const createTimelineReducer = <T>(
           //
           // Reference equality alone only answers a reducer that MUTATES an
           // immer draft. Plenty of protocol reducers REBUILD instead —
-          // `updateProtocolName` returns `{ ...state, name }`, every
+          // `updateProtocol` returns `{ ...state, ...payload }`, every
           // `codebook` writer returns a fresh codebook, `stages/deleteStage`
           // filters the stage array, `deleteType`/`deleteVariable` `omit` from
           // a copy —

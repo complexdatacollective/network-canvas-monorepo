@@ -27,7 +27,6 @@ import type {
 } from '@codaco/protocol-builder/host/editorHost';
 import { makeInProcessHost } from '@codaco/protocol-builder/host/inProcess';
 
-import { downloadProtocol } from './downloadProtocol';
 import type { HostBasics } from './draftHost';
 import { createReadResources, refusedImport } from './editorResources';
 import { PAGE_CALLER } from './pageCaller';
@@ -183,10 +182,5 @@ export function createVersionHost({
       replaceFile: ({ file }) => notImported(file),
       remove: readOnly,
     },
-    download: () =>
-      downloadProtocol(
-        `/api/protocol-versions/${encodeURIComponent(rowId)}/file`,
-        name,
-      ),
   };
 }

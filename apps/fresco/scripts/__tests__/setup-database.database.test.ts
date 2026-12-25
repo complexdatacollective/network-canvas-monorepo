@@ -22,28 +22,32 @@ import { sweepAtSetup } from '~/scripts/sweep-at-setup';
 const run = promisify(execFile);
 const APP = path.resolve(import.meta.dirname, '../..');
 
-// The source files that the Dockerfile copies into the image for the startup
-// scripts, so that one which is missing there is missing here too.
-const IN_IMAGE = [
-  'scripts',
-  'lib/db',
-  'lib/storage',
-  'prisma.config.ts',
-  'package.json',
-  'env.js',
-  'tsconfig.json',
-];
-
 const ManifestSchema = z.object({
   dependencies: z.record(z.string(), z.string()).default({}),
 });
 
 /**
+ * The source files that the Dockerfile copies into the image for the startup
+ * scripts, so that one which is missing there is missing here too. `tsconfig`
+ * is left out, because only the mirrored repository has that folder.
+ */
+function filesInImage(dockerfile: string) {
+  const files = [
+    ...dockerfile.matchAll(
+      /^COPY --from=builder --chown=nextjs:nodejs \/app\/(\S+) /gm,
+    ),
+  ]
+    .flatMap(([, file]) => file ?? [])
+    .filter((file) => !file.startsWith('.next/') && file !== 'tsconfig');
+  if (files.length === 0) throw new Error('The Dockerfile copies no files');
+  return files;
+}
+
+/**
  * The packages that the Dockerfile installs for the startup scripts, and their
  * dependencies, which npm installs beside them.
  */
-async function packagesInImage() {
-  const dockerfile = await readFile(path.join(APP, 'Dockerfile'), 'utf8');
+async function packagesInImage(dockerfile: string) {
   const named = [...dockerfile.matchAll(/^\s+"(.+)@\$\(L?V \1\)"/gm)].flatMap(
     ([, name]) => name ?? [],
   );
@@ -85,10 +89,11 @@ const storage = createServer(
 
 beforeAll(async () => {
   image = await mkdtemp(path.join(tmpdir(), 'fresco-setup-'));
-  for (const file of IN_IMAGE) {
+  const dockerfile = await readFile(path.join(APP, 'Dockerfile'), 'utf8');
+  for (const file of filesInImage(dockerfile)) {
     await cp(path.join(APP, file), path.join(image, file), { recursive: true });
   }
-  for (const name of [...(await packagesInImage()), '.bin']) {
+  for (const name of [...(await packagesInImage(dockerfile)), '.bin']) {
     const source = path.join(APP, 'node_modules', name);
     if (!existsSync(source)) continue;
     const installed = path.join(image, 'node_modules', name);

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { catalogue } from '../../../../../packages/protocols/catalogue';
+import { catalogue } from '@codaco/protocols/catalogue';
+
 import { createAssetUrlMap, loadCatalogueAssets } from '../template-assets';
 
 const entryOf = (id: string) => {

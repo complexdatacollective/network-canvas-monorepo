@@ -13,7 +13,6 @@ import type {
   ProtocolSnapshot,
 } from '@codaco/protocol-builder/host/editorHost';
 
-import { downloadProtocol } from './downloadProtocol';
 import type { DraftFeed } from './draftFeed';
 import type { DraftWriter } from './draftWriter';
 import { createReadResources, createResourceWriter } from './editorResources';
@@ -173,10 +172,5 @@ export function createDraftHost({
       importUnavailable: createValue(null).readable,
       remove: (resourceId) => edit({ type: 'removeResource', resourceId }),
     },
-    download: () =>
-      downloadProtocol(
-        `/api/protocol-drafts/${encodeURIComponent(lineageId)}/file`,
-        protocol().name,
-      ),
   };
 }

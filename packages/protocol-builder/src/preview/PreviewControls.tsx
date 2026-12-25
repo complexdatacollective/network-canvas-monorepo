@@ -1,23 +1,12 @@
-import { Eye, Loader2, Settings2 } from 'lucide-react';
 import { useId, useMemo, useSyncExternalStore } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
-import { SplitButton } from '@codaco/fresco-ui/SplitButton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import type { EditorPreview } from '../host/editorHost.ts';
-import { useEditorHost } from '../host/EditorHostProvider.tsx';
 import { startsWithNothingToShow, type PreviewStart } from './previewStart.ts';
-import {
-  usePreviewLauncher,
-  type PreviewTarget,
-} from './usePreviewLauncher.ts';
 
 export const previewControlMessages = defineMessages({
   preview: {
@@ -113,16 +102,24 @@ export function usePreviewStartsEmptyReason(
 export function PreviewSettings({
   preview,
   start,
-}: Readonly<{ preview: EditorPreview; start: PreviewStart | undefined }>) {
+  switchesAtEnd = false,
+}: Readonly<{
+  preview: EditorPreview;
+  /** What the preview would launch, or undefined while that is not known. */
+  start: PreviewStart | undefined;
+  /** Puts each switch after its label, at the end of the line. */
+  switchesAtEnd?: boolean;
+}>) {
   const intl = useAppIntl();
   const { useSyntheticData, earlierStageData, respectSkipLogic } =
     usePreviewOptions(preview);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cx('flex flex-col', switchesAtEnd ? 'gap-4' : 'gap-3')}>
       <ToggleOption
         label={intl.formatMessage(messages.startPreviewWithExampleData)}
         value={useSyntheticData}
+        switchAtEnd={switchesAtEnd}
         onChange={(next) => preview.setOptions({ useSyntheticData: next })}
       />
       {isAtLaterStage(start) && (
@@ -132,12 +129,14 @@ export function PreviewSettings({
           // too.
           value={useSyntheticData || earlierStageData}
           disabled={useSyntheticData}
+          switchAtEnd={switchesAtEnd}
           onChange={(next) => preview.setOptions({ earlierStageData: next })}
         />
       )}
       <ToggleOption
         label={intl.formatMessage(messages.respectSkipLogic)}
         value={respectSkipLogic}
+        switchAtEnd={switchesAtEnd}
         onChange={(next) => preview.setOptions({ respectSkipLogic: next })}
       />
     </div>
@@ -148,11 +147,13 @@ function ToggleOption({
   label,
   value,
   disabled,
+  switchAtEnd,
   onChange,
 }: Readonly<{
   label: string;
   value: boolean;
   disabled?: boolean;
+  switchAtEnd: boolean;
   onChange: (next: boolean) => void;
 }>) {
   const labelId = useId();
@@ -162,7 +163,12 @@ function ToggleOption({
   // an associated label the way an `<input>`'s does. It is pointed at its text
   // explicitly instead.
   return (
-    <div className="flex items-center gap-3">
+    <div
+      className={cx(
+        'flex items-center',
+        switchAtEnd ? 'flex-row-reverse justify-between gap-4' : 'gap-3',
+      )}
+    >
       <ToggleField
         aria-labelledby={labelId}
         value={value}
@@ -172,94 +178,6 @@ function ToggleOption({
       <span id={labelId} className="text-sm">
         {label}
       </span>
-    </div>
-  );
-}
-
-type PreviewControlsProps = Readonly<{
-  /** What to preview, read at the click. Undefined to preview nothing. */
-  getTarget: () => Promise<PreviewTarget | undefined>;
-  /** Why the interview cannot be previewed now, or undefined while it can. */
-  blockedReason: string | undefined;
-  /**
-   * What the preview would launch, when that is known before the click. The
-   * settings then leave out what does not apply, and a stage that would have
-   * nothing to show is not previewed.
-   */
-  start?: PreviewStart;
-}>;
-
-/**
- * The Preview button, as wide as its container, and the button beside it that
- * opens the preview settings.
- */
-export function PreviewControls({
-  getTarget,
-  blockedReason,
-  start,
-}: PreviewControlsProps) {
-  const intl = useAppIntl();
-  const reasonId = useId();
-  const { preview: hostPreview } = useEditorHost();
-  const { preview, isOpening } = usePreviewLauncher(getTarget);
-  const startsEmptyReason = usePreviewStartsEmptyReason(hostPreview, start);
-  const reason = isOpening ? undefined : (blockedReason ?? startsEmptyReason);
-  const unavailable = isOpening || reason !== undefined;
-
-  return (
-    <div
-      role="group"
-      aria-label={intl.formatMessage(previewControlMessages.preview)}
-      className="flex flex-col"
-    >
-      <Tooltip disabled={reason === undefined}>
-        <TooltipTrigger
-          render={
-            <SplitButton
-              size="sm"
-              className="min-w-0 flex-1"
-              icon={
-                isOpening ? (
-                  <Loader2 aria-hidden className="animate-spin" />
-                ) : (
-                  <Eye aria-hidden />
-                )
-              }
-              // The walkthrough's Preview step points at this button.
-              data-walkthrough-control="preview"
-              // Stays in the focus order while it is unavailable, so that a
-              // keyboard or screen-reader user hears why.
-              aria-disabled={unavailable || undefined}
-              aria-describedby={reason === undefined ? undefined : reasonId}
-              onClick={unavailable ? undefined : () => void preview()}
-              segment={{
-                'aria-label': intl.formatMessage(
-                  previewControlMessages.previewSettings,
-                ),
-                'icon': <Settings2 aria-hidden />,
-              }}
-              popover={{
-                side: 'top',
-                content: (
-                  <PreviewSettings preview={hostPreview} start={start} />
-                ),
-              }}
-            />
-          }
-        >
-          {intl.formatMessage(
-            isOpening
-              ? previewControlMessages.openingPreview
-              : previewControlMessages.preview,
-          )}
-        </TooltipTrigger>
-        <TooltipContent side="top">{reason}</TooltipContent>
-      </Tooltip>
-      {reason !== undefined && (
-        <span hidden id={reasonId}>
-          {reason}
-        </span>
-      )}
     </div>
   );
 }

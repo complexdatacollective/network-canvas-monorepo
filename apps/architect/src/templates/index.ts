@@ -2,8 +2,8 @@ import type {
   CurrentProtocol,
   ExtractedAsset,
 } from '@codaco/protocol-validation';
+import { catalogue } from '@codaco/protocols/catalogue';
 
-import { catalogue } from '../../../../packages/protocols/catalogue';
 import { loadCatalogueAssets } from './template-assets';
 
 export type ProtocolKind = 'template' | 'sample' | 'development' | 'e2e';

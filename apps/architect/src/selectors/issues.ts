@@ -9,8 +9,6 @@ import {
 import {
   type LocalizationCoverage,
   localizationCoverageOf,
-  type TranslationGroup,
-  translationGroupsOf,
 } from '@codaco/protocol-builder-core/derived/translationRows';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/modules/root';
@@ -33,8 +31,6 @@ const EMPTY_COVERAGE: LocalizationCoverage = {
   locales: [],
   warnings: [],
 };
-
-const NO_GROUPS: readonly TranslationGroup[] = [];
 
 export const getUnusedAssets = ofProtocol(unusedAssetsOf, EMPTY_SUMMARY);
 
@@ -61,12 +57,10 @@ const getVariableRoleConflicts = ofProtocol(
 export const getHasVariableRoleConflicts = (state: RootState) =>
   getVariableRoleConflicts(state).length > 0;
 
-export const getLocalizationCoverage = ofProtocol(
+const getLocalizationCoverage = ofProtocol(
   localizationCoverageOf,
   EMPTY_COVERAGE,
 );
 
 export const getHasMissingTranslations = (state: RootState) =>
   getLocalizationCoverage(state).warnings.length > 0;
-
-export const getTranslationGroups = ofProtocol(translationGroupsOf, NO_GROUPS);

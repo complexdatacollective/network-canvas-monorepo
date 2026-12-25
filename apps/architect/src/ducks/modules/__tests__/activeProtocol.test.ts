@@ -130,7 +130,7 @@ describe('activeProtocol', () => {
       store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
 
       store.dispatch(
-        actionCreators.updateProtocolDescription({
+        actionCreators.updateProtocol({
           description: 'Updated Description',
         }),
       );
@@ -165,7 +165,7 @@ describe('activeProtocol', () => {
       store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
 
       store.dispatch(
-        actionCreators.updateProtocolDescription({
+        actionCreators.updateProtocol({
           description: 'Updated Description',
         }),
       );

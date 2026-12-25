@@ -3,8 +3,6 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
 
@@ -23,8 +21,9 @@ import ReviewPopoverContent from '@codaco/protocol-builder/review/ReviewPopoverC
 import ReviewProgressRing from '@codaco/protocol-builder/review/ReviewProgressRing';
 import type { ReviewSession } from '@codaco/protocol-builder/review/reviewSession';
 import ReviewSparklesIcon from '@codaco/protocol-builder/review/ReviewSparklesIcon';
-import { useStartReviewWizard } from '@codaco/protocol-builder/review/StartReviewWizard';
 import { useReviewAvailability } from '@codaco/protocol-builder/review/useReviewAvailability';
+import { useReviewControl } from '@codaco/protocol-builder/review/useReviewControl';
+import { useReviewSessionState } from '@codaco/protocol-builder/review/useReviewSessionState';
 import type { ProjectActionsMode } from '~/components/ProjectNav/ProjectActions';
 import { useAppSelector, useAppStore } from '~/ducks/hooks';
 import { getProtocolLockState } from '~/ducks/modules/app';
@@ -79,10 +78,7 @@ const ReviewControl = ({
   const intl = useAppIntl();
   const store = useAppStore();
   const { online, canRequest } = useReviewAvailability(session);
-  const { recordRead, run, counts, summary } = useSyncExternalStore(
-    session.subscribe,
-    session.getSnapshot,
-  );
+  const { recordRead, run, counts, summary } = useReviewSessionState(session);
   const studyDetailsRefusal = useCallback(
     () =>
       refusedCommitMessage(
@@ -92,8 +88,35 @@ const ReviewControl = ({
       ),
     [store, intl],
   );
-  const openWizard = useStartReviewWizard(session, { studyDetailsRefusal });
   const { announce } = useAccessibilityAnnouncements();
+  const { open, setOpen, triggerRef, start, request, finalFocus } =
+    useReviewControl(session, {
+      studyDetailsRefusal,
+      // Offline, the dialog saved the study details and nothing can be sent;
+      // but for the researcher's own model, which may be on this computer.
+      mayStart: () => {
+        const { writer, ownModel } = session.getSnapshot();
+        return online || (writer === OWN_MODEL && ownModel !== null);
+      },
+      // The popover may be closed, and the button's own change is silent.
+      onFailed: () =>
+        announce(
+          'Protocol review could not be completed. Open Review protocol to see why.',
+        ),
+      onFinished: (count) =>
+        announce(
+          `Protocol review finished. ${
+            count === 0
+              ? 'It found no problems.'
+              : `It found ${count} ${count === 1 ? 'problem' : 'problems'}.`
+          }`,
+        ),
+      onStartResult: ({ status }) => {
+        if (status === 'refused') {
+          announce('The review could not start. Review protocol says why.');
+        }
+      },
+    });
 
   // Whether any provider has budget left decides what the button opens, so
   // the service is asked as soon as the button is on screen, and again when
@@ -101,73 +124,6 @@ const ReviewControl = ({
   useEffect(() => {
     if (online) void session.refreshProviders();
   }, [session, online]);
-
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  // Set while the popover closes to hand the researcher to a dialog: focus
-  // then belongs to the dialog, not back on the button.
-  const handingOff = useRef(false);
-  const returnToTrigger = useCallback(() => triggerRef.current, []);
-
-  // A run that ends is said aloud: the popover may be closed, and the
-  // button's own change is silent.
-  // The review a run began from: the new one is saved a moment before the
-  // run is marked finished, so the comparison is with where it started.
-  const reviewId = summary?.reviewId ?? null;
-  const previous = useRef({ status: run.status, startedFrom: reviewId });
-  useEffect(() => {
-    const before = previous.current;
-    const startedFrom =
-      run.status === 'running' && before.status !== 'running'
-        ? reviewId
-        : before.startedFrom;
-    previous.current = { status: run.status, startedFrom };
-    if (before.status !== 'running' || run.status === 'running') return;
-    if (run.status === 'failed') {
-      announce(
-        'Protocol review could not be completed. Open Review protocol to see why.',
-      );
-    } else if (reviewId !== null && reviewId !== startedFrom) {
-      announce(
-        `Protocol review finished. ${
-          counts.total === 0
-            ? 'It found no problems.'
-            : `It found ${counts.total} ${counts.total === 1 ? 'problem' : 'problems'}.`
-        }`,
-      );
-    }
-  }, [announce, counts.total, reviewId, run.status]);
-
-  // A refused start changes nothing on screen, so it is said aloud; the
-  // popover shows why. The session is of the protocol that was open when the
-  // researcher asked, so it starts nothing when another one was opened while
-  // the dialog waited on a save.
-  const start = useCallback(async () => {
-    const result = await session.start();
-    if (result.status === 'refused') {
-      announce('The review could not start. Review protocol says why.');
-    }
-  }, [announce, session]);
-
-  // Every review is asked for through the dialog. Completing it opens the
-  // panel, where the review is seen running; leaving it returns the
-  // researcher to the button.
-  const requestReview = useCallback(
-    async (options: { preferOwnModel?: boolean } = {}) => {
-      handingOff.current = true;
-      setOpen(false);
-      const completed = await openWizard(returnToTrigger, options);
-      handingOff.current = false;
-      if (!completed) return;
-      setOpen(true);
-      // Offline, the dialog saved the study details and nothing can be sent;
-      // but for the researcher's own model, which may be on this computer.
-      // Who writes the review was chosen in the dialog, so it is read now.
-      const { writer, ownModel } = session.getSnapshot();
-      if (online || (writer === OWN_MODEL && ownModel !== null)) await start();
-    },
-    [online, openWizard, returnToTrigger, session, start],
-  );
 
   const running = run.status === 'running';
   let icon: ReactNode = <ReviewSparklesIcon aria-hidden />;
@@ -218,10 +174,9 @@ const ReviewControl = ({
             run.status === 'idle' &&
             canRequest
           ) {
-            void requestReview();
+            void request();
             return;
           }
-          if (next) handingOff.current = false;
           setOpen(next);
         }}
         contentProps={{
@@ -230,7 +185,7 @@ const ReviewControl = ({
           // Named by its own heading, not by the button's label.
           'aria-label': undefined,
           'showArrow': true,
-          'finalFocus': () => !handingOff.current,
+          finalFocus,
         }}
         trigger={
           <ToolbarButton
@@ -248,9 +203,9 @@ const ReviewControl = ({
         <ReviewPopoverContent
           session={session}
           onClose={() => setOpen(false)}
-          onRequestReview={() => void requestReview()}
+          onRequestReview={() => void request()}
           onRetryReview={() => void start()}
-          onUseOwnModel={() => void requestReview({ preferOwnModel: true })}
+          onUseOwnModel={() => void request({ preferOwnModel: true })}
           announce={announce}
           place={place}
         />

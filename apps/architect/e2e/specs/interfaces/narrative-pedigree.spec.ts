@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
 
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
-import { testOptionId } from '@codaco/protocol-builder-core/testing/testId';
-import { withTestCodebookIds } from '@codaco/protocol-builder/testing/testId';
+import {
+  testOptionId,
+  withTestCodebookIds,
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,

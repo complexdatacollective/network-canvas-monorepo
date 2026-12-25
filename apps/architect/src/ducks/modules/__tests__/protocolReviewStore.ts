@@ -1,6 +1,10 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { expect, vi } from 'vitest';
 
+import {
+  completeStudyContext,
+  parseProtocolReviewSettings,
+} from '@codaco/protocol-builder-core/review/settings';
 import { makeProtocol } from '@codaco/protocol-builder-core/testing/reviewFixtures';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -8,6 +12,7 @@ import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import type { ArchitectStore } from '~/protocolBuilder/architectStore';
 import { reviewSessionOf } from '~/protocolReview/reviewListener';
+import { getProtocol } from '~/selectors/protocol';
 
 /** The app's store, with the review following the active protocol as it does in the app. */
 export const makeReviewStore = () => {
@@ -73,3 +78,11 @@ export const openProtocol = async (
   });
   return openedId;
 };
+
+/** The study details that the open protocol contains, if they are complete. */
+export const studyContextOf = (store: ArchitectStore) =>
+  completeStudyContext(
+    parseProtocolReviewSettings(
+      getProtocol(store.getState())?.experiments?.protocolReview,
+    ).studyDetails,
+  );

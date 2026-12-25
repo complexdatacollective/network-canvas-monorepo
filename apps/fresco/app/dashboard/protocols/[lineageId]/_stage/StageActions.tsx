@@ -173,10 +173,31 @@ export default function StageActions({
     ),
   );
 
+  const { result: checked } = useSyncExternalStore(
+    check.subscribe,
+    check.getSnapshot,
+    check.getServerSnapshot,
+  );
+  const saved = useMemo(() => {
+    const stageIndex =
+      protocol?.stages.findIndex(({ id }) => id === identity.id) ?? -1;
+    return protocol === null || stageIndex === -1
+      ? undefined
+      : { protocol, stageIndex };
+  }, [identity.id, protocol]);
+  const shown = access === 'readOnly' && !isNew ? saved : undefined;
+  const start = shown ?? checked?.preview ?? saved;
   const read = useCallback<PreviewSource['read']>(async () => {
-    if (access === 'readOnly' && !isNew && protocol !== null) return protocol;
+    if (shown) {
+      return { protocol: shown.protocol, startStage: shown.stageIndex };
+    }
     const result = await check.settle({ reveal: true });
-    if (result.previewable && result.preview) return result.preview.protocol;
+    if (result.previewable && result.preview) {
+      return {
+        protocol: result.preview.protocol,
+        startStage: result.preview.stageIndex,
+      };
+    }
     const { uncheckedReason, accepted } = result;
     if (uncheckedReason !== undefined) {
       return {
@@ -188,7 +209,7 @@ export default function StageActions({
         accepted ? messages.standing : messages.refused,
       ),
     };
-  }, [access, check, intl, isNew, protocol]);
+  }, [check, intl, shown]);
   usePreviewSource(
     useMemo(
       () =>
@@ -197,10 +218,10 @@ export default function StageActions({
           ? null
           : {
               label: intl.formatMessage(messages.preview),
-              startStageId: identity.id,
+              start,
               read,
             },
-      [identity.id, intl, isRemoved, read],
+      [intl, isRemoved, read, start],
     ),
   );
   return null;

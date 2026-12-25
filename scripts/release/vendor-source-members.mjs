@@ -37,7 +37,13 @@ export function collectSourceMembers(wsPackages, appDir) {
 
 // What ships of a member whose content is not its `src`.
 const MEMBER_CONTENT = {
-  '@codaco/protocols': ['manifest.json', 'templates', 'sample'],
+  '@codaco/protocols': [
+    'catalogue.generated.ts',
+    'catalogue.ts',
+    'manifest.json',
+    'templates',
+    'sample',
+  ],
 };
 
 // Tests, stories and the hosts and fixtures that only they use. Paths are

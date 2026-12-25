@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
+  createEntityTypeId,
   createProtocolObjectId,
   type CurrentProtocol,
   type LocalizedString,
 } from '@codaco/protocol-validation';
-import { testProtocol } from '~/__tests__/helpers';
-import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { type RootState, rootReducer } from '~/ducks/modules/root';
 
-import { getAssetIndex } from '../indexes';
-import { getUnusedAssets } from '../issues';
+import { assetIndexOf } from '../indexes.ts';
+import { unusedAssetsOf } from '../issues.ts';
 
 type Stage = CurrentProtocol['stages'][number];
 
@@ -23,17 +20,14 @@ const assetManifest: CurrentProtocol['assetManifest'] = {
   e: { id: 'e', type: 'image', name: 'e.png', source: 'e.png' },
 };
 
-const stateWith = (stages: Stage[]): RootState =>
-  rootReducer(
-    undefined,
-    setActiveProtocol(
-      testProtocol({
-        localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
-        assetManifest,
-        stages,
-      }),
-    ),
-  );
+const protocolWith = (stages: Stage[]): CurrentProtocol => ({
+  name: 'Study',
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+  assetManifest,
+  codebook: { node: {}, edge: {}, ego: {} },
+  stages,
+});
 
 const information = (content: LocalizedString): Stage => ({
   id: createProtocolObjectId(),
@@ -44,60 +38,60 @@ const information = (content: LocalizedString): Stage => ({
 
 describe('assets shown as blocks in the text of an Information stage', () => {
   it('counts every file one text shows as used, not only the last', () => {
-    const state = stateWith([
+    const protocol = protocolWith([
       information({
         en: '# Page\n\n![](asset:a)\n\n![](asset:b?loop=false)\n\n![](asset:c?size=large)',
       }),
     ]);
 
-    expect(new Set(Object.values(getAssetIndex(state)))).toEqual(
+    expect(new Set(Object.values(assetIndexOf(protocol)))).toEqual(
       new Set(['a', 'b', 'c']),
     );
-    expect(getUnusedAssets(state).names).toEqual(['d.png', 'e.png']);
+    expect(unusedAssetsOf(protocol).names).toEqual(['d.png', 'e.png']);
   });
 
   it('counts a file shown only in a second language as used', () => {
-    const state = stateWith([
+    const protocol = protocolWith([
       information({
         en: '![](asset:a)\n\n![](asset:b)\n\n![](asset:c)',
         fr: '![](asset:d)',
       }),
     ]);
 
-    expect(Object.values(getAssetIndex(state)).toSorted()).toEqual([
+    expect(Object.values(assetIndexOf(protocol)).toSorted()).toEqual([
       'a',
       'b',
       'c',
       'd',
     ]);
-    expect(getUnusedAssets(state).names).toEqual(['e.png']);
+    expect(unusedAssetsOf(protocol).names).toEqual(['e.png']);
   });
 
   it('counts a file shown twice, and a file shown in two stages', () => {
-    const state = stateWith([
+    const protocol = protocolWith([
       information({ en: '![](asset:a)\n\n![](asset:a)' }),
       { ...information({ en: '![](asset:a)' }), id: createProtocolObjectId() },
     ]);
 
-    expect(new Set(Object.values(getAssetIndex(state)))).toEqual(
+    expect(new Set(Object.values(assetIndexOf(protocol)))).toEqual(
       new Set(['a']),
     );
-    expect(getUnusedAssets(state).count).toBe(4);
+    expect(unusedAssetsOf(protocol).count).toBe(4);
   });
 
   it('does not count a file only named inside a code span or code block', () => {
-    const state = stateWith([
+    const protocol = protocolWith([
       information({
         en: 'Write `![](asset:a)` to show it.\n\n```\n![](asset:b)\n```',
       }),
     ]);
 
-    expect(Object.values(getAssetIndex(state))).toEqual([]);
-    expect(getUnusedAssets(state).count).toBe(5);
+    expect(Object.values(assetIndexOf(protocol))).toEqual([]);
+    expect(unusedAssetsOf(protocol).count).toBe(5);
   });
 
   it('does not count a file named in the text of a stage that is not an Information stage', () => {
-    const state = stateWith([
+    const protocol = protocolWith([
       {
         id: createProtocolObjectId(),
         type: 'DyadCensus',
@@ -106,14 +100,14 @@ describe('assets shown as blocks in the text of an Information stage', () => {
           {
             id: createProtocolObjectId(),
             text: { en: '![](asset:a)' },
-            createEdge: testTypeId('knows'),
-            nodeTypes: [testTypeId('person')],
+            createEdge: createEntityTypeId(),
+            nodeTypes: [createEntityTypeId()],
           },
         ],
       },
     ]);
 
-    expect(Object.values(getAssetIndex(state))).not.toContain('a');
-    expect(getUnusedAssets(state).names).toContain('a.png');
+    expect(Object.values(assetIndexOf(protocol))).not.toContain('a');
+    expect(unusedAssetsOf(protocol).names).toContain('a.png');
   });
 });

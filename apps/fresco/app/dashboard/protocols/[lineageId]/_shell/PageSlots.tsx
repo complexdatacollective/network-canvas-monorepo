@@ -12,6 +12,8 @@ import {
 } from 'react';
 
 import type { useStageIssues } from '@codaco/protocol-builder/issues/useStageIssues';
+import type { PreviewStart } from '@codaco/protocol-builder/preview/previewStart';
+import type { PreviewTarget } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import type { StageHistoryStore } from '@codaco/protocol-builder/stage-editor-contract';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
@@ -34,8 +36,9 @@ export type StageToolbarSlot = Readonly<{
 export type PreviewSource = Readonly<{
   /** The accessible name of the button, such as “Preview this stage”. */
   label: string;
-  startStageId: string;
-  read: () => Promise<CurrentProtocol | Readonly<{ blocked: string }>>;
+  /** What the preview would show now, or undefined while that is not known. */
+  start: PreviewStart | undefined;
+  read: () => Promise<PreviewTarget>;
 }>;
 
 /** The issues of the open stage, for the list of issues in the menu. */

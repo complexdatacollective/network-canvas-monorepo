@@ -119,7 +119,7 @@ export type ReviewSessionState = Readonly<{
 
 type StartReviewRefusal = 'offline' | ReviewStartBlock['code'];
 
-type StartReviewResult =
+export type StartReviewResult =
   | { status: 'refused'; reason: StartReviewRefusal }
   | { status: 'completed'; findingCount: number }
   | ({ status: 'failed' } & ReviewFailure)

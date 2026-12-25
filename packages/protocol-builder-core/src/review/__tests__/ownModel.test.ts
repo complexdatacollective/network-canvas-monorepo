@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { REVIEW_PROVIDERS } from '../contract.ts';
 import {
   chatCompletionsUrl,
   completeOwnModelSettings,
   isOwnModelAddress,
+  reviewWriterOf,
 } from '../ownModel.ts';
 
 describe('the address of the researcher’s own model', () => {
@@ -83,5 +85,14 @@ describe('the settings a review can be sent with', () => {
     ['http://localhost:11434/v1'],
   ])('is not %j', (value) => {
     expect(completeOwnModelSettings(value)).toBeNull();
+  });
+});
+
+describe('the stored choice of a writer', () => {
+  it('is kept when it is known, and is otherwise the first provider', () => {
+    expect(reviewWriterOf('own')).toBe('own');
+    expect(reviewWriterOf('openai')).toBe('openai');
+    expect(reviewWriterOf('a provider of the past')).toBe(REVIEW_PROVIDERS[0]);
+    expect(reviewWriterOf(null)).toBe(REVIEW_PROVIDERS[0]);
   });
 });

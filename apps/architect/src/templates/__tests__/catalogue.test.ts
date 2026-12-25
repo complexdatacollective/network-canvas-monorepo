@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { catalogue } from '../../../../../packages/protocols/catalogue';
+import { catalogue } from '@codaco/protocols/catalogue';
+
 import { readCatalogueEntries } from '../../../../../packages/protocols/scripts/generate-catalogue.mjs';
 
 type ManifestEntry = {

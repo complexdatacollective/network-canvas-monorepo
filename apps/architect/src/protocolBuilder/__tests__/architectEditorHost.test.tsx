@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigate } from 'wouter/use-browser-location';
 
-import { UnresolvedAssetsError } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import type {
   EditorPlace,
   Readable,
@@ -21,10 +20,7 @@ import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
-import { downloadProtocolAsNetcanvas } from '~/utils/downloadNetcanvas';
-import { getStoredProtocol } from '~/utils/protocolLibrary';
 import { refusedCommitError } from '~/utils/protocolLockMessages';
-import { reportError } from '~/utils/reportError';
 import { resolveTimelineNavTarget } from '~/utils/timelineNavigation';
 
 import { createArchitectEditorHost } from '../architectEditorHost.ts';
@@ -45,13 +41,6 @@ vi.mock('~/analytics', () => ({ posthog: { capture } }));
 vi.mock('~/utils/reportError', () => ({ reportError: vi.fn() }));
 vi.mock('~/components/PreviewHost/launchPreview', () => ({
   launchPreview: vi.fn(),
-}));
-vi.mock('~/utils/protocolLibrary', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/utils/protocolLibrary')>()),
-  getStoredProtocol: vi.fn(),
-}));
-vi.mock('~/utils/downloadNetcanvas', () => ({
-  downloadProtocolAsNetcanvas: vi.fn(),
 }));
 // The files are kept in IndexedDB, which this environment does not have.
 vi.mock('~/utils/assetUtils', async (importOriginal) => ({
@@ -541,56 +530,6 @@ describe('preview and preferences', () => {
 
     expect(preferences.dismissedMissingTranslations.getSnapshot()).toBe(3);
     expect(preferences.languageChooserNoteDismissed.getSnapshot()).toBe(true);
-  });
-});
-
-describe('download', () => {
-  it('writes the open protocol', async () => {
-    const { host, saved } = setup();
-    await expect(host.download()).resolves.toEqual({ status: 'downloaded' });
-    expect(downloadProtocolAsNetcanvas).toHaveBeenCalledWith(
-      saved(),
-      PROTOCOL.name,
-      PROTOCOL_ID,
-    );
-  });
-
-  it('writes the saved protocol in a tab that does not own it', async () => {
-    const { host, store } = setup();
-    openElsewhere(store);
-    const row = { ...PROTOCOL, name: 'Saved by the other tab' };
-    vi.mocked(getStoredProtocol).mockResolvedValue({
-      id: PROTOCOL_ID,
-      name: row.name,
-      schemaVersion: row.schemaVersion,
-      protocol: row,
-      createdAt: 0,
-      updatedAt: 0,
-    });
-    await expect(host.download()).resolves.toEqual({ status: 'downloaded' });
-    expect(downloadProtocolAsNetcanvas).toHaveBeenCalledWith(
-      row,
-      row.name,
-      PROTOCOL_ID,
-    );
-  });
-
-  it('names the files that are missing, and reports any other failure', async () => {
-    const { host } = setup();
-    vi.mocked(downloadProtocolAsNetcanvas).mockRejectedValueOnce(
-      new UnresolvedAssetsError(['Our photo']),
-    );
-    await expect(host.download()).resolves.toEqual({
-      status: 'missingFiles',
-      names: ['Our photo'],
-    });
-    expect(reportError).not.toHaveBeenCalled();
-
-    vi.mocked(downloadProtocolAsNetcanvas).mockRejectedValueOnce(
-      new Error('disk full'),
-    );
-    await expect(host.download()).resolves.toEqual({ status: 'failed' });
-    expect(reportError).toHaveBeenCalledTimes(1);
   });
 });
 

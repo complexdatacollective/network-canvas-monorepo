@@ -47,14 +47,6 @@ vi.mock('~/ducks/modules/activeProtocol', () => ({
   undoWithNavigation: () => () => undoMock(),
   redoWithNavigation: () => () => redoMock(),
   clearActiveProtocol: () => clearActiveProtocolMock(),
-  updateProtocolName: vi.fn((args: unknown) => ({
-    type: 'activeProtocol/updateProtocolName',
-    payload: args,
-  })),
-  updateProtocolDescription: vi.fn((args: unknown) => ({
-    type: 'activeProtocol/updateProtocolDescription',
-    payload: args,
-  })),
 }));
 
 const exportUnwrap = vi.fn();

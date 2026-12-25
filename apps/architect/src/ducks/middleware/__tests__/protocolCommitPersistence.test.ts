@@ -49,8 +49,8 @@ vi.mock('wouter/use-browser-location', () => ({
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import activeProtocol, {
+  actionCreators,
   setActiveProtocol,
-  updateProtocolDescription,
 } from '../../modules/activeProtocol';
 import app, {
   setActiveProtocolId,
@@ -151,7 +151,7 @@ describe('validated protocol commit persistence', () => {
     });
 
     store.dispatch(
-      updateProtocolDescription({ description: 'invalid committed value' }),
+      actionCreators.updateProtocol({ description: 'invalid committed value' }),
     );
     await waitForEffects();
 
@@ -169,7 +169,7 @@ describe('validated protocol commit persistence', () => {
     }));
 
     store.dispatch(
-      updateProtocolDescription({ description: 'valid committed value' }),
+      actionCreators.updateProtocol({ description: 'valid committed value' }),
     );
     await waitForEffects();
 
@@ -203,7 +203,7 @@ describe('validated protocol commit persistence', () => {
     putStoredProtocol.mockClear();
     validateProtocol.mockImplementation(actual.validateProtocol);
 
-    store.dispatch(updateProtocolDescription({ description: 'edited' }));
+    store.dispatch(actionCreators.updateProtocol({ description: 'edited' }));
     await waitForEffects();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -219,7 +219,9 @@ describe('validated protocol commit persistence', () => {
     validateProtocol.mockRejectedValue(new Error('validator crashed'));
 
     store.dispatch(
-      updateProtocolDescription({ description: 'unvalidated committed value' }),
+      actionCreators.updateProtocol({
+        description: 'unvalidated committed value',
+      }),
     );
     await waitForEffects();
 
@@ -238,7 +240,7 @@ describe('validated protocol commit persistence', () => {
     }));
 
     store.dispatch(
-      updateProtocolDescription({ description: 'duplicate-tab edit' }),
+      actionCreators.updateProtocol({ description: 'duplicate-tab edit' }),
     );
     await waitForEffects();
 
@@ -262,7 +264,7 @@ describe('validated protocol commit persistence', () => {
     });
 
     store.dispatch(
-      updateProtocolDescription({ description: 'invalid committed value' }),
+      actionCreators.updateProtocol({ description: 'invalid committed value' }),
     );
     await waitForEffects();
 
@@ -298,8 +300,8 @@ describe('validated protocol commit persistence', () => {
         data: protocol,
       }));
 
-    store.dispatch(updateProtocolDescription({ description: 'first' }));
-    store.dispatch(updateProtocolDescription({ description: 'second' }));
+    store.dispatch(actionCreators.updateProtocol({ description: 'first' }));
+    store.dispatch(actionCreators.updateProtocol({ description: 'second' }));
     await Promise.resolve();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -400,7 +402,9 @@ describe('validated protocol commit persistence', () => {
     validateProtocol.mockRejectedValue(new Error('validator crashed'));
 
     store.dispatch(
-      updateProtocolDescription({ description: 'unvalidated committed value' }),
+      actionCreators.updateProtocol({
+        description: 'unvalidated committed value',
+      }),
     );
     await waitForEffects();
 
@@ -433,7 +437,9 @@ describe('validated protocol commit persistence', () => {
     );
 
     store.dispatch(
-      updateProtocolDescription({ description: 'pending first protocol edit' }),
+      actionCreators.updateProtocol({
+        description: 'pending first protocol edit',
+      }),
     );
     await Promise.resolve();
 

@@ -12,8 +12,10 @@ import {
   isFallbackLanguageMissing,
   isLabelCollisionsSummary,
 } from '@codaco/protocol-builder-core/download/downloadRefusal';
-import type { DownloadOutcome } from '@codaco/protocol-builder/host/editorHost';
-import { downloadProtocol } from '~/lib/protocol-editing/downloadProtocol';
+import {
+  type DownloadOutcome,
+  downloadProtocol,
+} from '~/lib/protocol-editing/downloadProtocol';
 
 const messages = defineMessages({
   downloading: {

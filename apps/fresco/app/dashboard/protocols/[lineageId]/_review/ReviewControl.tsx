@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import type { ReactNode } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -22,7 +15,8 @@ import ReviewPopoverContent from '@codaco/protocol-builder/review/ReviewPopoverC
 import ReviewProgressRing from '@codaco/protocol-builder/review/ReviewProgressRing';
 import type { ReviewSession } from '@codaco/protocol-builder/review/reviewSession';
 import ReviewSparklesIcon from '@codaco/protocol-builder/review/ReviewSparklesIcon';
-import { useStartReviewWizard } from '@codaco/protocol-builder/review/StartReviewWizard';
+import { useReviewControl } from '@codaco/protocol-builder/review/useReviewControl';
+import { useReviewSessionState } from '@codaco/protocol-builder/review/useReviewSessionState';
 
 import { useProtocol } from '../_shell/ProtocolContext';
 import ReasonButton from '../_shell/ReasonButton';
@@ -85,68 +79,29 @@ export default function ReviewControl({
 }: Readonly<{ session: ReviewSession }>) {
   const intl = useAppIntl();
   const { readOnlyReason } = useProtocol();
-  const { recordRead, run, counts, summary } = useSyncExternalStore(
-    session.subscribe,
-    session.getSnapshot,
-    session.getSnapshot,
-  );
-  const openWizard = useStartReviewWizard(session);
+  const { recordRead, run, counts, summary } = useReviewSessionState(session);
   const { announce } = useAccessibilityAnnouncements();
   const { add } = useToast();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  // While the panel closes because the dialog opens, which then has focus.
-  const handingOver = useRef(false);
-
-  // The new review is stored a moment before the run ends, so the end of a
-  // run is compared with the review that it began from.
-  const reviewId = summary?.reviewId ?? null;
-  const previous = useRef({ status: run.status, startedFrom: reviewId });
-  useEffect(() => {
-    const before = previous.current;
-    const startedFrom =
-      run.status === 'running' && before.status !== 'running'
-        ? reviewId
-        : before.startedFrom;
-    previous.current = { status: run.status, startedFrom };
-    if (before.status !== 'running' || run.status === 'running') return;
-    const say = (message: string) =>
-      announce(message, trigger.current ?? undefined);
-    if (run.status === 'failed') {
-      say(intl.formatMessage(messages.failed));
-    } else if (reviewId !== startedFrom) {
-      say(intl.formatMessage(messages.finished, { count: counts.total }));
-    }
-  }, [announce, counts.total, intl, reviewId, run.status]);
-
-  const start = async () => {
-    const { status } = await session.start();
-    if (status === 'refused') {
-      announce(
-        intl.formatMessage(messages.failed),
-        trigger.current ?? undefined,
-      );
-    }
-    // A review can take minutes, so the message stays until it is closed.
-    if (status === 'notEditing') {
-      add({
-        title: intl.formatMessage(messages.notEditing),
-        description: intl.formatMessage(messages.notEditingDescription),
-        variant: 'destructive',
-        timeout: 0,
-      });
-    }
-  };
-  const returnFocus = useCallback(() => trigger.current, []);
-  const request = async (options?: { preferOwnModel?: boolean }) => {
-    handingOver.current = true;
-    setOpen(false);
-    const completed = await openWizard(returnFocus, options);
-    handingOver.current = false;
-    if (!completed) return;
-    setOpen(true);
-    await start();
-  };
+  const say = (message: string) =>
+    announce(message, triggerRef.current ?? undefined);
+  const { open, setOpen, triggerRef, start, request, finalFocus } =
+    useReviewControl(session, {
+      onFailed: () => say(intl.formatMessage(messages.failed)),
+      onFinished: (count) =>
+        say(intl.formatMessage(messages.finished, { count })),
+      onStartResult: ({ status }) => {
+        if (status === 'refused') say(intl.formatMessage(messages.failed));
+        // A review can take minutes, so the message stays until it is closed.
+        if (status === 'notEditing') {
+          add({
+            title: intl.formatMessage(messages.notEditing),
+            description: intl.formatMessage(messages.notEditingDescription),
+            variant: 'destructive',
+            timeout: 0,
+          });
+        }
+      },
+    });
 
   if (!recordRead) return null;
 
@@ -178,7 +133,7 @@ export default function ReviewControl({
       <PopoverTrigger
         render={
           <ReasonButton
-            ref={trigger}
+            ref={triggerRef}
             color="primary"
             className="h-auto min-h-10 py-1.5 whitespace-normal"
             icon={icon}
@@ -192,7 +147,7 @@ export default function ReviewControl({
         side="bottom"
         align="end"
         className="p-0"
-        finalFocus={() => !handingOver.current}
+        finalFocus={finalFocus}
       >
         <ReviewPopoverContent
           session={session}
