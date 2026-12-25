@@ -68,6 +68,7 @@ export default function NuqsFacetedFilter<T extends string>({
     <ComboboxField
       name={urlKey}
       options={options}
+      aria-label={placeholder}
       placeholder={placeholder}
       searchPlaceholder={searchPlaceholder}
       emptyMessage={emptyMessage}

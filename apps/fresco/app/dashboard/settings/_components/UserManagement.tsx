@@ -550,7 +550,7 @@ function makeUserColumns(
           >
             <span>{row.original.username}</span>
             {isCurrentUser && (
-              <span className="text-sm text-current/50">
+              <span className="text-sm text-current/70">
                 {intl.formatMessage(messages.you)}
               </span>
             )}
