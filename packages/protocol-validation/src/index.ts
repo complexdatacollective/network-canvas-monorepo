@@ -372,6 +372,7 @@ export {
   type ValueCase,
   type ValueCases,
 } from './schemas/9/dynamic-attributes.ts';
+export { dynamicAttributeTypesFor } from './schemas/9/owner-values.ts';
 // What the codebook's definitions read: the one walk of it, with the checks
 // that are made from it.
 export {

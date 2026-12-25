@@ -28,7 +28,10 @@ import {
  * attribute, or itself, directly or through others (`definition-graph.ts`).
  */
 
-/** The types that a dynamic attribute can have, in the order they are offered. */
+/**
+ * The types that a dynamic attribute can have, in the order they are offered.
+ * Those that one owner's can have are `dynamicAttributeTypesFor`.
+ */
 export const DYNAMIC_ATTRIBUTE_TYPES = [
   'text',
   'number',

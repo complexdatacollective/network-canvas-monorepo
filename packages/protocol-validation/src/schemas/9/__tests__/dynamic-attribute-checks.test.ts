@@ -6,6 +6,8 @@ import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import type { DefinitionOwner } from '../definition-graph.ts';
 import { findDynamicAttributeProblems } from '../dynamic-attribute-checks.ts';
 import { dynamicValueNameFor, optionCaseKey } from '../dynamic-value-names.ts';
+import { FUNCTION_DEFINITIONS, type FunctionDefinition } from '../functions.ts';
+import { dynamicAttributeTypesFor } from '../owner-values.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 import {
   KNOWS,
@@ -193,6 +195,45 @@ describe('what the dynamic attributes of each owner can read', () => {
     expect(messageOf('ego', 'interview language')).toEqual([
       'This dynamic attribute cannot read an interview attribute.',
     ]);
+  });
+});
+
+describe('the types of the dynamic attributes of each owner', () => {
+  it('are all of them, but not Text for the interview', () => {
+    for (const owner of ['node', 'edge', 'ego'] as const) {
+      expect(dynamicAttributeTypesFor(owner)).toEqual([
+        'text',
+        'number',
+        'boolean',
+        'datetime',
+        'categorical',
+      ]);
+    }
+    expect(dynamicAttributeTypesFor('interview')).toEqual([
+      'number',
+      'boolean',
+      'datetime',
+      'categorical',
+    ]);
+  });
+
+  // A function that gives the interview text without reading any would be a
+  // reason to offer it Text.
+  it('leave Text out because each function that gives text reads a node or text', () => {
+    const definitions: readonly FunctionDefinition[] =
+      Object.values(FUNCTION_DEFINITIONS);
+    const givingText = definitions.filter(({ result }) => result === 'text');
+    expect(givingText).not.toEqual([]);
+    expect(
+      givingText.filter(
+        ({ about, parameters }) =>
+          !about &&
+          !parameters.some(
+            ({ values, literals }) =>
+              values === 'text' && literals.length === 0,
+          ),
+      ),
+    ).toEqual([]);
   });
 });
 

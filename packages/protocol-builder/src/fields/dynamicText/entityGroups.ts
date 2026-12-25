@@ -275,23 +275,6 @@ const entityFunctions = (
   });
 
 /**
- * The functions that are about no entity, and, where the interview has a Text
- * dynamic attribute that they can read, First letters and Initials.
- */
-const interviewFunctions = (source: FunctionParameterSource): FunctionKind[] =>
-  source.choices.some(
-    (choice) =>
-      choice.kind === 'dynamicAttribute' &&
-      choice.role === undefined &&
-      choice.variableType === 'text',
-  )
-    ? [
-        ...ENTITY_FUNCTIONS.filter((kind) => functionReading(kind) === 'value'),
-        ...CONTEXT_FREE_FUNCTIONS,
-      ]
-    : [...CONTEXT_FREE_FUNCTIONS];
-
-/**
  * Whether a rule at `site` could compare the result of the function `kind`,
  * read on the entity `role` or on none: a filter of nodes and edges compares
  * only one that reads the node or the edge (`RULE_SITES`), so never one about the
@@ -585,17 +568,17 @@ export const entityGroups = (
           .map(optionFor)
       : [];
   const hasNodeTypes = Object.keys(source.codebook?.node ?? {}).length > 0;
+  // Never First letters or Initials: no value of the interview that they could
+  // read is a Text (`dynamicAttributeTypesFor`).
   const contextFree = ownEntityOnly
     ? []
-    : interviewFunctions(source)
-        .filter(
-          (kind) =>
-            offersFunction(kind) &&
-            canBeCompared(site, kind, undefined) &&
-            offersFunctions &&
-            (kind !== 'numberOfNodes' || hasNodeTypes),
-        )
-        .map((kind) => functionOption(intl, kind, undefined));
+    : CONTEXT_FREE_FUNCTIONS.filter(
+        (kind) =>
+          offersFunction(kind) &&
+          canBeCompared(site, kind, undefined) &&
+          offersFunctions &&
+          (kind !== 'numberOfNodes' || hasNodeTypes),
+      ).map((kind) => functionOption(intl, kind, undefined));
   return [
     ...(contextual.length > 0
       ? [

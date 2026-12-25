@@ -59,10 +59,13 @@ export type OwnerDefinitions = Pick<
   'dynamicAttributes' | 'conditions' | 'functions'
 >;
 
+/** With `variables`, the attributes that the owner has instead of its own. */
+type OwnerWithVariables = OwnerDefinitions & Pick<NodeType, 'variables'>;
+
 export type OwnersDefinitions = Readonly<{
   friend?: OwnerDefinitions;
-  knows?: OwnerDefinitions;
-  ego?: OwnerDefinitions;
+  knows?: OwnerWithVariables;
+  ego?: OwnerWithVariables;
   interview?: OwnerDefinitions;
 }>;
 

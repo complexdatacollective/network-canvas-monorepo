@@ -9,11 +9,14 @@ import { useProtocolContext } from '../../../state/protocolContext.ts';
 import {
   attributeValue,
   dynamicAttributeCodebook,
+  EGO_OWNER,
   FRIEND,
   FRIEND_OWNER,
   INTERVIEW_OWNER,
   interviewValue,
   informationStage,
+  KNOWS_OWNER,
+  NAME,
   NICKNAME,
   type OwnersDefinitions,
 } from '../../../testing/dynamicAttributeProtocol.ts';
@@ -76,7 +79,48 @@ const renderEditor = async (
   return { user: userEvent.setup(), dialog, onSave };
 };
 
+/** An edge type and the ego with an attribute that a Text can read. */
+const WITH_TEXT: OwnersDefinitions = {
+  knows: { variables: { [NAME]: { name: 'notes', type: 'text' } } },
+  ego: { variables: { [NAME]: { name: 'full name', type: 'text' } } },
+};
+const EVERY_TYPE = ['Text', 'Number', 'Boolean', 'Date', 'Categorical'];
+
 describe('the editor of a dynamic attribute', () => {
+  it.each([
+    ['a node type', FRIEND_OWNER, EVERY_TYPE],
+    ['an edge type', KNOWS_OWNER, EVERY_TYPE],
+    ['the ego', EGO_OWNER, EVERY_TYPE],
+    ['the interview', INTERVIEW_OWNER, EVERY_TYPE.slice(1)],
+  ])(
+    'offers %s only the types that can be given a value',
+    async (_name, owner, offered) => {
+      const { user, dialog } = await renderEditor(WITH_TEXT, owner);
+      const type = dialog.getByRole('combobox', { name: /^Type/ });
+      const types = within(type)
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+      expect(types).toEqual(['Select a type', ...offered]);
+
+      // Rules make a Boolean, and its own options a Categorical.
+      for (const name of ['Text', 'Number', 'Date']) {
+        if (!types.includes(name)) continue;
+        await user.selectOptions(type, name);
+        await user.click(
+          await dialog.findByRole('combobox', { name: /^Value/ }),
+        );
+        const values = within(await screen.findByRole('listbox'));
+        expect(
+          values
+            .getAllByRole('option')
+            .filter((value) => value.getAttribute('aria-disabled') !== 'true'),
+        ).not.toEqual([]);
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+      }
+    },
+  );
+
   it('refuses a value that reads an encrypted answer which a rule compares, and names the place', async () => {
     const { user, dialog, onSave } = await renderEditor(
       {

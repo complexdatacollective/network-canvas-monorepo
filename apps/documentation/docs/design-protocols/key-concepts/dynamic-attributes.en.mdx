@@ -65,6 +65,8 @@ A Text dynamic attribute cannot contain words that you write, because its value 
 - the node type's [Label](/en/design-protocols/key-concepts/node-labelling), a prompt, or another translatable string, with [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text) if the words depend on the case;
 - the option labels of a Categorical dynamic attribute. These labels are translatable strings. The option's value, which rules test and which is exported, is the same in every language.
 
+A dynamic attribute of the interview cannot be a Text dynamic attribute, because the interview has no text attributes that it could use. Architect does not offer the type **Text** there.
+
 ## Values that depend on rules
 
 Turn on **This value depends on rules** to give a Text, Number or Date dynamic attribute a different value in different cases. A Categorical dynamic attribute always has cases. Each case has its own rules, and the value that is used when the rules are met:

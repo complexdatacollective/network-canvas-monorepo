@@ -1,5 +1,9 @@
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import { type DefinitionOwner, ownerDefinitionOf } from './definition-graph.ts';
+import {
+  DYNAMIC_ATTRIBUTE_TYPES,
+  type DynamicAttributeType,
+} from './dynamic-attributes.ts';
 import { parseDynamicValueName } from './dynamic-value-names.ts';
 import { FUNCTION_RESULT_TYPES } from './functions.ts';
 import type { VariableType } from './variables/types.ts';
@@ -24,6 +28,19 @@ const READABLE_VALUES: Readonly<Record<DefinitionOwner['entity'], string>> = {
   ego: 'a value of the ego, or a dynamic attribute of the interview',
   interview: 'a dynamic attribute of the interview',
 };
+
+/**
+ * The types that a dynamic attribute of an owner can have, in the order in
+ * which they are offered. One of the interview is never a Text: a Text has no
+ * fixed value, the interview has no ordinary attributes, and each function that
+ * gives text reads a node or other text, so there would be nothing to read.
+ */
+export const dynamicAttributeTypesFor = (
+  entity: DefinitionOwner['entity'],
+): readonly DynamicAttributeType[] =>
+  entity === 'interview'
+    ? DYNAMIC_ATTRIBUTE_TYPES.filter((type) => type !== 'text')
+    : DYNAMIC_ATTRIBUTE_TYPES;
 
 const unknown = (what: string): OwnerValue => ({
   reason: 'unknown',

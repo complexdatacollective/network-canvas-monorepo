@@ -527,32 +527,6 @@ describe('the values that a parameter of a function can read', () => {
     expect(of('text')).not.toContain('Adult');
     expect(of('datetime')).toEqual(['Interview date']);
   });
-
-  it('include First letters and Initials for the interview, once it has a Text dynamic attribute', () => {
-    const functionsWith = (type: 'text' | 'number') => {
-      const context: DynamicValueSiteContext = {
-        ...sourceAtContext([]),
-        interviewDynamicAttributes: { [NICKNAME]: { name: 'City', type } },
-      };
-      const source = {
-        ...sourceAt([]),
-        choices: dynamicValueChoices(context),
-        entities: entitiesInContext(context),
-      };
-      return listed(
-        entityGroups(enIntl, source, {
-          values: false,
-          functions: true,
-          accepts: { type: 'text', refusesEncrypted: false },
-        }),
-      );
-    };
-    expect(functionsWith('number')).toEqual([]);
-    expect(functionsWith('text')).toEqual([
-      expect.stringMatching(/^First letters/),
-      expect.stringMatching(/^Initials/),
-    ]);
-  });
 });
 
 describe('a row that chooses a function', () => {
