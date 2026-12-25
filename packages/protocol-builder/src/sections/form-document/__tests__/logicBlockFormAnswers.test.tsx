@@ -101,21 +101,15 @@ const CONDITIONS = {
   },
 };
 
-/** Opens the settings of the form's logic block. */
-const openBlockSettings = async (
-  harness: ReturnType<typeof renderStageEditor>,
-): Promise<HTMLElement> => {
+/** Selects the form's conditional section, which then shows its settings. */
+const openBlockSettings = async (): Promise<HTMLElement> => {
   const editor = await formEditor();
   await within(editor).findByText('How do you know them?');
-  // The settings button is in the block's tab, which the selected block
-  // shows.
   await selectBlock(editor, 'logicBlock');
-  await harness.user.click(
-    await within(editor).findByRole('button', {
-      name: 'Logic block settings',
-    }),
-  );
-  return screen.findByRole('group', { name: 'Logic block settings' });
+  await screen.findByRole('group', { name: 'Conditional section settings' });
+  const section = editor.querySelector<HTMLElement>('[data-logic-block-view]');
+  if (section === null) throw new Error('No conditional section');
+  return section;
 };
 
 type Listed = Readonly<{
@@ -139,13 +133,13 @@ const groupsIn = (popup: HTMLElement): Listed[] =>
     }),
   );
 
-describe('the rules of a logic block in a form', () => {
+describe('the rules of a conditional section in a form', () => {
   it('list the answers on the form first, and not the fields inside the block', async () => {
     const harness = openForm();
-    const popover = await openBlockSettings(harness);
+    const section = await openBlockSettings();
     const popup = await openAttributePicker(
       harness.user,
-      attributeField('Attribute', popover),
+      attributeField('Attribute', section),
     );
     const groups = groupsIn(popup);
 
@@ -170,7 +164,7 @@ describe('the rules of a logic block in a form', () => {
     expect(
       await unavailableReason(
         harness.user,
-        attributeField('Attribute', popover),
+        attributeField('Attribute', section),
         nodeValue('flagged'),
       ),
     ).toBe(
@@ -180,9 +174,9 @@ describe('the rules of a logic block in a form', () => {
 
   it('list the answers on the form first in the rules of an “If”', async () => {
     const harness = openForm(CONDITION_FORM, { conditions: CONDITIONS });
-    const popover = await openBlockSettings(harness);
+    const section = await openBlockSettings();
     await harness.user.click(
-      within(popover).getByRole('button', {
+      within(section).getByRole('button', {
         name: /relationship_to_ego has an answer/,
       }),
     );

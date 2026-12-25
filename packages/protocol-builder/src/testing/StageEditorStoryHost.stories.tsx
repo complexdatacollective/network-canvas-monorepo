@@ -5,6 +5,7 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import {
   blockChromeProblems,
   CHROME_BLOCK_SELECTOR,
+  handleOfPointedSection,
   pointAtBlock,
   settledAt,
   tabOfPointedBlock,
@@ -307,10 +308,10 @@ const CHROME_SQUARE = `<svg xmlns="http://www.w3.org/2000/svg" width="400" heigh
 
 /**
  * Every kind of block that shows a tab, among a heading and paragraphs: a
- * field at the top level and one in a branch of a logic block, the logic
- * block, audio as the last block of the branch, a picture with its corner
- * at full size and small, a video, a file that the protocol does not have,
- * and audio as the last block of the form.
+ * field at the top level and one in a case of a conditional section, audio as
+ * the last block of the case, a picture with its corner at full size and
+ * small, a video, a file that the protocol does not have, and audio as the
+ * last block of the form; and the section, which shows only its handle.
  */
 const CHROME_FORM = {
   type: 'AlterForm' as const,
@@ -400,9 +401,15 @@ export const BlockChromeNeverCoversContent: Story = {
       const found = [
         ...editor.querySelectorAll<HTMLElement>(CHROME_BLOCK_SELECTOR),
       ];
-      expect(found).toHaveLength(9);
+      expect(found).toHaveLength(8);
       return found;
     });
+    const section = editor.querySelector<HTMLElement>(
+      '[data-logic-block-view]',
+    );
+    if (section === null) throw new Error('No conditional section');
+    await handleOfPointedSection(editor, section);
+    await expect(blockChromeProblems(editor, section).problems).toEqual([]);
     const host = editor.closest('[data-block-frames-host]');
     if (host === null) throw new Error('No frames');
     const checked: string[] = [];
@@ -439,9 +446,9 @@ export const BlockChromeNeverCoversContent: Story = {
       await new Promise((resolve) => setTimeout(resolve, 50));
       await settledAt(editor);
     }
-    // Every block pointed at, and the eight that have settings opened too:
+    // Every block pointed at, and the seven that have settings opened too:
     // the file that the protocol does not have has none.
-    await expect(checked).toHaveLength(blocks.length + 8);
+    await expect(checked).toHaveLength(blocks.length + 7);
     await expect(measured.chrome).toBeGreaterThan(0);
     await expect(measured.own).toBeGreaterThan(0);
     await expect(measured.others).toBeGreaterThan(0);

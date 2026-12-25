@@ -366,7 +366,7 @@ export const ChoosingAnAttribute: Story = {
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
-    await chooseFromInsertMenu(canvasElement, /^Form Field/);
+    await chooseFromInsertMenu(canvasElement, /^Form field/);
 
     await attributeList(body);
     const settings = await openedSettings(body);

@@ -180,9 +180,9 @@ describe('an answer’s label in a form written in another language', () => {
       const branch = editor.querySelector(
         `[data-logic-branch-view][data-key="${key}"]`,
       );
-      const label = branch?.querySelector('[contenteditable="false"] > span');
+      const label = branch?.querySelector('[data-logic-caption] > [lang]');
       if (label === null || label === undefined) {
-        throw new Error(`The block has no version "${key}".`);
+        throw new Error(`The section has no case "${key}".`);
       }
       return label;
     };

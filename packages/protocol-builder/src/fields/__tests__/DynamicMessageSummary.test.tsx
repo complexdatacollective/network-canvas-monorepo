@@ -292,7 +292,7 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
     );
     expect([...branches].map((branch) => branch.textContent)).toEqual([
       'Any other answerThanks.',
-      'Not knownNothing is shown.',
+      'Not knownNothing is shown',
     ]);
     // In the interface's language, and marked as no text of the protocol's.
     const empty = branches[1]?.querySelector('[data-empty-version]');
@@ -321,7 +321,7 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
     // Empty in the source too: nothing is shown, in any language.
     expect([...branches].map((branch) => branch.textContent)).toEqual([
       'Any other answerNot translated yet.',
-      'Not knownNothing is shown.',
+      'Not knownNothing is shown',
     ]);
   });
 

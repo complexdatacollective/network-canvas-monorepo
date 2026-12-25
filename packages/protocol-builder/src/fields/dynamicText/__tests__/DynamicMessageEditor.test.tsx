@@ -23,7 +23,7 @@ import {
   insertConditionalText,
 } from '../../../testing/conditionalText.ts';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
-import { selectBlock } from '../../../testing/selectBlock.ts';
+import { selectBlock, writeInCase } from '../../../testing/selectBlock.ts';
 import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   type CodebookDefinitionSlot,
@@ -67,10 +67,15 @@ const LOGIC_ITEM = /^Conditional text/;
 const LOGIC_BLOCK_ITEM = /^Conditional section/;
 const HAPPY = testId('option/happy');
 const HAPPY_KEY = optionCaseKey(HAPPY);
+const SAD = testId('option/sad');
+const SAD_KEY = optionCaseKey(SAD);
 const MOOD_VARIABLE = {
   name: 'mood',
   type: 'categorical' as const,
-  options: [{ id: HAPPY, value: 'happy', label: { en: 'Happy' } }],
+  options: [
+    { id: HAPPY, value: 'happy', label: { en: 'Happy' } },
+    { id: SAD, value: 'sad', label: { en: 'Sad' } },
+  ],
 };
 
 const AGE_ID = testVariableId('age');
@@ -461,7 +466,7 @@ const ANSWERS_BLOCK = [
   'After',
 ].join('\n');
 
-describe('a logic block', () => {
+describe('a conditional section', () => {
   it('labels each branch with the case in which it is shown', async () => {
     renderHost({ message: ANSWERS_BLOCK, multiLine: true });
     const editor = await screen.findByRole('textbox');
@@ -480,26 +485,30 @@ describe('a logic block', () => {
     expect(editor).toHaveTextContent('Glad to hear it.');
   });
 
-  it('asks before a change to its settings deletes a branch with content, and can be deleted', async () => {
+  const SETTINGS = { name: 'Conditional section settings' };
+  const DELETE = { name: 'Delete conditional section' };
+  const QUESTION = { name: 'Delete conditional section?' };
+
+  it('asks before a change to its settings deletes a case with content, and can be deleted', async () => {
     const { user, held } = renderHost({
       message: ANSWERS_BLOCK,
       multiLine: true,
     });
-    // The selected block shows its tab.
+    expect(screen.queryByRole('group', SETTINGS)).toBeNull();
+    // The selected section shows its settings.
     await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
+    await screen.findByRole('group', SETTINGS);
     await user.click(
-      await screen.findByRole('button', { name: 'Logic block settings' }),
-    );
-    const popover = await screen.findByRole('group', {
-      name: 'Logic block settings',
-    });
-    await user.click(
-      within(popover).getByRole('button', { name: 'Remove the case: Happy' }),
+      screen.getByRole('button', { name: 'Remove the case: Happy' }),
     );
 
     const confirm = await screen.findByRole('dialog', {
       name: 'Delete content?',
     });
+    // They stay behind the question, and after it.
+    expect(
+      screen.getByRole('group', { ...SETTINGS, hidden: true }),
+    ).toBeInTheDocument();
     await user.click(
       within(confirm).getByRole('button', { name: 'Delete content' }),
     );
@@ -507,56 +516,29 @@ describe('a logic block', () => {
       expect(held.current.message).not.toContain('Glad to hear it.'),
     );
     expect(held.current.message).toContain('Thanks.');
-    // The settings stay open behind the question, and after it.
+    expect(screen.getByRole('group', SETTINGS)).toBeInTheDocument();
     expect(
-      screen.getByRole('group', { name: 'Logic block settings' }),
-    ).toBeInTheDocument();
-    expect(
-      within(popover).queryByRole('button', { name: 'Remove the case: Happy' }),
+      screen.queryByRole('button', { name: 'Remove the case: Happy' }),
     ).toBeNull();
 
-    // The block is deleted from its tab, beside its settings button, as
-    // every block is: not from its settings.
-    expect(
-      within(popover).queryByRole('button', { name: 'Delete logic block' }),
-    ).toBeNull();
-    await user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Logic block settings' }),
-      ).not.toBeInTheDocument(),
-    );
     // It still contains content, so deleting it asks first.
-    await user.click(
-      screen.getByRole('button', { name: 'Delete logic block' }),
-    );
-    const cancelled = await screen.findByRole('dialog', {
-      name: 'Delete logic block?',
-    });
+    await user.click(screen.getByRole('button', DELETE));
+    const cancelled = await screen.findByRole('dialog', QUESTION);
     await user.click(within(cancelled).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Delete logic block?' }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog', QUESTION)).not.toBeInTheDocument(),
     );
     expect(held.current.message).toContain(MOOD);
 
-    await selectBlock(screen.getByRole('textbox'), 'logicBlock');
-    await user.click(
-      await screen.findByRole('button', { name: 'Delete logic block' }),
-    );
-    const confirmDelete = await screen.findByRole('dialog', {
-      name: 'Delete logic block?',
-    });
-    await user.click(
-      within(confirmDelete).getByRole('button', { name: 'Delete logic block' }),
-    );
+    await user.click(screen.getByRole('button', DELETE));
+    const confirmDelete = await screen.findByRole('dialog', QUESTION);
+    await user.click(within(confirmDelete).getByRole('button', DELETE));
     await waitFor(() => expect(held.current.message).not.toContain(MOOD));
     expect(held.current.message).toContain('Before');
     expect(held.current.message).toContain('After');
   });
 
-  it('is deleted without a question when none of its versions contains anything', async () => {
+  it('is deleted without a question when none of its cases contains anything, and undo puts it back', async () => {
     const { user, held } = renderHost({
       message: [
         'Before',
@@ -567,69 +549,230 @@ describe('a logic block', () => {
       ].join('\n'),
       multiLine: true,
     });
-    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
-    await user.click(
-      await screen.findByRole('button', { name: 'Delete logic block' }),
-    );
-    await waitFor(() => expect(held.current.message).not.toContain(MOOD));
-    expect(
-      screen.queryByRole('dialog', { name: 'Delete logic block?' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('is deleted from its tab by the keyboard, after its settings button, and undo puts it back', async () => {
-    const message = [
-      'Before',
-      '',
-      `{${MOOD}, select, missing {} ${HAPPY_KEY} {} other {}}`,
-      '',
-      'After',
-    ].join('\n');
-    const { user, held } = renderHost({ message, multiLine: true });
     const editor = await screen.findByRole('textbox');
     await selectBlock(editor, 'logicBlock');
-    // Tab from the selected block: to its settings button, then to its
-    // delete button.
-    await user.tab();
-    expect(
-      screen.getByRole('button', { name: 'Logic block settings' }),
-    ).toHaveFocus();
-    await user.tab();
-    const remove = screen.getByRole('button', { name: 'Delete logic block' });
-    expect(remove).toHaveFocus();
-
+    const remove = await screen.findByRole('button', DELETE);
+    remove.focus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(held.current.message).not.toContain(MOOD));
     expect(held.current.message).toContain('Before');
     expect(held.current.message).toContain('After');
+    expect(screen.queryByRole('dialog', QUESTION)).not.toBeInTheDocument();
     await waitFor(() => expect(editor).toHaveFocus());
 
     await user.keyboard(withMod('z'));
     await waitFor(() => expect(held.current.message).toContain(MOOD));
   });
 
-  it('is taken out again when its settings close before it has a rule', async () => {
+  it('gives the keyboard to the case before a case that is removed', async () => {
     const { user, held } = renderHost({
-      message: 'Intro',
+      message: [
+        `{${MOOD}, select, missing {} ${HAPPY_KEY} {} ${SAD_KEY} {} other {}}`,
+        '',
+        'After',
+      ].join('\n'),
       multiLine: true,
-      allowEgoRules: true,
     });
-    const editor = await screen.findByRole('textbox');
-    await user.click(editor);
-    await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
-    await screen.findByRole('group', { name: 'Logic block settings' });
-    await waitFor(() =>
-      expect(held.current.message).toMatch(/\{condition_\w+, select,/),
-    );
-
-    await user.keyboard('{Escape}');
+    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
+    const remove = await screen.findByRole('button', {
+      name: 'Remove the case: Sad',
+    });
+    remove.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(held.current.message).not.toContain(SAD_KEY));
     await waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'Logic block settings' }),
-      ).toBeNull(),
+        screen.getByRole('button', { name: 'Remove the case: Happy' }),
+      ).toHaveFocus(),
     );
-    await waitFor(() => expect(held.current.message).toBe('Intro'));
-    expect(editor.querySelector('[data-logic-block]')).toBeNull();
+  });
+
+  describe('whose cases come to depend on something else', () => {
+    /** What the section shows in each of its cases, by the case's key. */
+    const contentByCase = (editor: HTMLElement) =>
+      Object.fromEntries(
+        [...editor.querySelectorAll('[data-logic-branch-view]')].map(
+          (branch) => [
+            branch.getAttribute('data-key'),
+            branch.querySelector('[data-logic-branch-content]')?.textContent,
+          ],
+        ),
+      );
+    const dependOn = async (
+      user: ReturnType<typeof userEvent.setup>,
+      kind: RegExp,
+    ) => {
+      await user.click(
+        await screen.findByRole('combobox', { name: /Cases depend on/ }),
+      );
+      await user.click(await screen.findByRole('option', { name: kind }));
+    };
+
+    it('keeps the content of every case that finds a place, without a question, and one Undo puts it all back', async () => {
+      const message = [
+        'Before',
+        '',
+        `{${MOOD}, select, missing {} ${HAPPY_KEY} {Glad to hear it.} other {Thanks.}}`,
+        '',
+        'After',
+      ].join('\n');
+      const { user, held } = renderHost({ message, multiLine: true });
+      const editor = await screen.findByRole('textbox');
+      await selectBlock(editor, 'logicBlock');
+      await dependOn(user, /^A number/);
+
+      await waitFor(() => expect(held.current.message).toContain('plural,'));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(contentByCase(editor)).toEqual({
+        one: 'Glad to hear it.',
+        other: 'Thanks.',
+        missing: '',
+      });
+      expect(held.current.message).toContain('Glad to hear it.');
+      expect(held.current.message).toContain('Thanks.');
+
+      act(() => editor.focus());
+      await user.keyboard(withMod('z'));
+      await waitFor(() => expect(held.current.message).toBe(message));
+    });
+
+    it('asks, with their number, about cases that find no place, and Cancel changes nothing', async () => {
+      const message = `{${MOOD}, select, missing {Unknown.} ${HAPPY_KEY} {Glad.} ${SAD_KEY} {Sorry.} other {Thanks.}}`;
+      const { user, held } = renderHost({
+        message,
+        multiLine: true,
+        allowEgoRules: true,
+      });
+      const editor = await screen.findByRole('textbox');
+      await selectBlock(editor, 'logicBlock');
+      await dependOn(user, /^Rules/);
+
+      const question = await screen.findByRole('dialog', {
+        name: 'Delete content?',
+      });
+      expect(question).toHaveTextContent('2 cases that contain content');
+      await user.click(
+        within(question).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(held.current.message).toBe(message);
+      expect(contentByCase(editor)).toMatchObject({ [SAD_KEY]: 'Sorry.' });
+    });
+  });
+
+  describe('just put in', () => {
+    const putIn = async (message = 'Intro') => {
+      const host = renderHost({
+        message,
+        multiLine: true,
+        allowEgoRules: true,
+      });
+      const editor = await screen.findByRole('textbox');
+      await host.user.click(editor);
+      await chooseFromInsertMenu(host.user, LOGIC_BLOCK_ITEM);
+      const settings = await screen.findByRole('group', SETTINGS);
+      return { ...host, editor, settings };
+    };
+
+    it('offers the choice of what its cases depend on, and nothing else, and the keyboard reaches each choice', async () => {
+      const { user, held, editor, settings } = await putIn();
+      const choices = within(settings).getAllByRole('option');
+      expect(choices).toHaveLength(3);
+      await waitFor(() =>
+        expect(settings).toContainElement(
+          document.activeElement as HTMLElement | null,
+        ),
+      );
+      expect(screen.queryByRole('button', DELETE)).toBeNull();
+      expect(editor.querySelector('[data-logic-branches]')).not.toBeVisible();
+
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      expect(choices[2]).toHaveFocus();
+      await user.keyboard(' ');
+
+      await waitFor(() => expect(held.current.message).toContain('plural,'));
+      const kind = await screen.findByRole('combobox', {
+        name: /Cases depend on/,
+      });
+      expect(kind).toHaveTextContent('A number');
+      await waitFor(() => expect(kind).toHaveFocus());
+      expect(editor.querySelector('[data-logic-branches]')).toBeVisible();
+      expect(screen.getByRole('button', DELETE)).toBeVisible();
+    });
+
+    it('is taken back by Escape before anything is chosen', async () => {
+      const { user, held, editor } = await putIn();
+      await waitFor(() => expect(held.current.message).not.toBe('Intro'));
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(held.current.message).toBe('Intro'));
+      expect(editor.querySelector('[data-logic-block]')).toBeNull();
+      await waitFor(() => expect(editor).toHaveFocus());
+    });
+
+    it('is taken back as the researcher leaves it before it has a rule, and Undo does not bring it back', async () => {
+      const { user, held, editor, settings } = await putIn();
+      await user.click(
+        within(settings).getByRole('option', { name: /^Rules/ }),
+      );
+      await screen.findByRole('combobox', { name: /Cases depend on/ });
+      // Not a problem yet: nothing has been written wrongly.
+      expect(screen.getByText('Add at least one rule.')).not.toHaveClass(
+        'text-destructive-ink',
+      );
+      await waitFor(() => expect(held.current.message).toContain('condition_'));
+
+      // Out of the settings to the section, and then out of the section.
+      await user.keyboard('{Escape}');
+      expect(editor.querySelector('[data-logic-block]')).not.toBeNull();
+      await waitFor(() => expect(editor).toHaveFocus());
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(held.current.message).toBe('Intro'));
+
+      await user.keyboard(withMod('z'));
+      expect(editor.querySelector('[data-logic-block]')).toBeNull();
+      expect(held.current.message).toBe('Intro');
+    });
+
+    it('is kept without a rule when something was written in it', async () => {
+      const { user, held, editor, settings } = await putIn();
+      await user.click(
+        within(settings).getByRole('option', { name: /^Rules/ }),
+      );
+      await screen.findByRole('combobox', { name: /Cases depend on/ });
+      writeInCase(editor, 'otherwise', 'Written');
+      await waitFor(() => expect(held.current.message).toContain('Written'));
+
+      const elsewhere = document.createElement('input');
+      document.body.append(elsewhere);
+      try {
+        await user.click(elsewhere);
+        await waitFor(() =>
+          expect(screen.queryByRole('group', SETTINGS)).toBeNull(),
+        );
+        expect(held.current.message).toContain('Written');
+        expect(editor.querySelector('[data-logic-block]')).not.toBeNull();
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
+    it('is taken back before what was pressed elsewhere acts, such as the button that saves', async () => {
+      const { user, held, onMessageChange } = await putIn();
+      await waitFor(() => expect(held.current.message).not.toBe('Intro'));
+      const save = document.createElement('button');
+      const saved: unknown[] = [];
+      save.addEventListener('click', () =>
+        saved.push(onMessageChange.mock.lastCall?.[0]),
+      );
+      document.body.append(save);
+      try {
+        await user.click(save);
+        expect(saved).toEqual(['Intro']);
+      } finally {
+        save.remove();
+      }
+    });
   });
 
   // Closed by a press on another control on the page, such as the stage's
@@ -639,7 +782,7 @@ describe('a logic block', () => {
     {
       insert: 'Conditional section',
       item: LOGIC_BLOCK_ITEM,
-      settings: 'Logic block settings',
+      settings: 'Conditional section settings',
       role: 'group',
       multiLine: true,
     },
@@ -700,7 +843,7 @@ describe('a logic block', () => {
     });
     separateInHistory();
     await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
-    await screen.findByRole('group', { name: 'Logic block settings' });
+    await screen.findByRole('group', SETTINGS);
     await waitFor(() =>
       expect(held.current.message).toMatch(/\{condition_\w+, select,/),
     );
@@ -723,9 +866,7 @@ describe('a logic block', () => {
     await user.click(editor);
     await chooseFromInsertMenu(user, LOGIC_BLOCK_ITEM);
 
-    expect(
-      await screen.findByRole('group', { name: 'Logic block settings' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('group', SETTINGS)).toBeInTheDocument();
     await waitFor(() =>
       expect(held.current.message).toContain(`{${MOOD}, select,`),
     );
@@ -733,7 +874,7 @@ describe('a logic block', () => {
   });
 });
 
-describe('a logic block for singular or plural numbers', () => {
+describe('a conditional section for singular or plural numbers', () => {
   const ENGLISH_AND_ARABIC: ProtocolLocalization = {
     defaultLocale: 'en',
     locales: ['en', 'ar'],
@@ -754,8 +895,9 @@ describe('a logic block for singular or plural numbers', () => {
       locale: 'ar',
     });
     const editor = await screen.findByRole('textbox');
+    await selectBlock(editor, 'logicBlock');
     const add = await screen.findByRole('button', {
-      name: /^Add a version for each number form of /,
+      name: /^Add a case for each number form of /,
     });
     await user.click(add);
 
@@ -770,14 +912,15 @@ describe('a logic block for singular or plural numbers', () => {
     expect(held.current.message).toContain('Many years');
     expect(
       screen.queryByRole('button', {
-        name: /^Add a version for each number form of /,
+        name: /^Add a case for each number form of /,
       }),
     ).not.toBeInTheDocument();
   });
 
   it('offers nothing when it has a version for each number form', async () => {
     renderHost({ message: ENGLISH_BLOCK, multiLine: true });
-    await screen.findByRole('textbox');
+    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
+    await screen.findByRole('button', { name: 'Delete conditional section' });
     await waitFor(() =>
       expect(
         document.querySelectorAll('[data-logic-branch-view]'),
@@ -785,7 +928,7 @@ describe('a logic block for singular or plural numbers', () => {
     );
     expect(
       screen.queryByRole('button', {
-        name: /^Add a version for each number form of /,
+        name: /^Add a case for each number form of /,
       }),
     ).not.toBeInTheDocument();
   });
@@ -1143,7 +1286,7 @@ describe('inline logic', () => {
     );
     await waitFor(() =>
       expect(held.current.message).toBe(
-        `{${MOOD}, select, missing {} ${HAPPY_KEY} {Hello} other {}}`,
+        `{${MOOD}, select, missing {} ${HAPPY_KEY} {Hello} ${SAD_KEY} {} other {}}`,
       ),
     );
   });
@@ -1216,7 +1359,7 @@ describe('inline logic', () => {
     await changeTo(/^An answer/);
     await waitFor(() =>
       expect(held.current.message).toBe(
-        `{${MOOD}, select, missing {} ${HAPPY_KEY} {Are you happy?} other {Is this person happy?}}`,
+        `{${MOOD}, select, missing {} ${HAPPY_KEY} {Are you happy?} ${SAD_KEY} {} other {Is this person happy?}}`,
       ),
     );
     await changeTo(/^A number/);

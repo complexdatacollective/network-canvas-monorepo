@@ -9,7 +9,10 @@ type EditorInTest = Readonly<{
     doc: Readonly<{
       descendants: (
         visit: (
-          node: Readonly<{ type: Readonly<{ name: string }> }>,
+          node: Readonly<{
+            type: Readonly<{ name: string }>;
+            attrs: Readonly<Record<string, unknown>>;
+          }>,
           position: number,
         ) => boolean | void,
       ) => void;
@@ -18,6 +21,7 @@ type EditorInTest = Readonly<{
   commands: Readonly<{
     focus: () => boolean;
     setNodeSelection: (position: number) => boolean;
+    insertContentAt: (position: number, content: string) => boolean;
   }>;
 }>;
 
@@ -27,12 +31,44 @@ const isEditorInTest = (value: unknown): value is EditorInTest =>
   'state' in value &&
   'commands' in value;
 
+const editorOf = (textbox: HTMLElement): EditorInTest => {
+  const editor: unknown = Reflect.get(textbox, 'editor');
+  if (!isEditorInTest(editor)) {
+    throw new Error('The text box is not a rich-text editor.');
+  }
+  return editor;
+};
+
+/**
+ * Writes `words` at the start of the case `key` of the conditional section in
+ * the editor `textbox`, through the editor (see `selectBlock`).
+ */
+export const writeInCase = (
+  textbox: HTMLElement,
+  key: string,
+  words: string,
+): void => {
+  const editor = editorOf(textbox);
+  const starts: number[] = [];
+  editor.state.doc.descendants((node, position) => {
+    // Inside the case, and inside its first line.
+    if (node.type.name === 'logicBranch' && node.attrs.key === key) {
+      starts.push(position + 2);
+    }
+  });
+  const [start] = starts;
+  if (start === undefined) throw new Error(`The text has no case ${key}.`);
+  act(() => {
+    editor.commands.insertContentAt(start, words);
+  });
+};
+
 /**
  * Selects the `index`th block of the type `type` (`logicBlock`, `fieldBlock`,
  * `assetBlock`) in the editor `textbox`, with focus in the editor, as Escape
  * from its text or a click on it does in a browser. jsdom has no layout, so
  * neither the pointer nor the caret can reach a block there: the selection
- * is made through the editor. The block then shows its tab. A field that
+ * is made through the editor. The block then shows its tab, or its settings. A field that
  * cannot be changed takes no focus (`focus: false`).
  */
 export const selectBlock = async (
@@ -41,10 +77,7 @@ export const selectBlock = async (
   index = 0,
   { focus = true }: Readonly<{ focus?: boolean }> = {},
 ): Promise<void> => {
-  const editor: unknown = Reflect.get(textbox, 'editor');
-  if (!isEditorInTest(editor)) {
-    throw new Error('The text box is not a rich-text editor.');
-  }
+  const editor = editorOf(textbox);
   const positions: number[] = [];
   editor.state.doc.descendants((node, position) => {
     if (node.type.name === type) positions.push(position);
