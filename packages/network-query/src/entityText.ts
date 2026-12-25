@@ -17,7 +17,11 @@ import {
 } from '@codaco/protocol-validation/label-reading';
 import { boundedCache } from '@codaco/shared-consts';
 
-import { storedCalendarDate, storedInstant } from './dates.ts';
+import {
+  type DatePrecision,
+  storedCalendarDate,
+  storedInstant,
+} from './dates.ts';
 import { nodeNumberOf } from './functions.ts';
 import { readDynamicValue } from './logicInputs.ts';
 import { ownerInRole, sourcesOfOwner } from './owners.ts';
@@ -98,19 +102,46 @@ export type DynamicTextPart =
 
 type WordingPart = Extract<DynamicTextPart, Readonly<{ wording: true }>>;
 
-const dateFormats = new Map<string, Intl.DateTimeFormat>();
-const dateFormat = (
-  locale: string,
-  options: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat => {
-  const key = `${locale}|${JSON.stringify(options)}`;
-  let formatter = dateFormats.get(key);
-  if (formatter === undefined) {
-    formatter = new Intl.DateTimeFormat(locale, options);
-    dateFormats.set(key, formatter);
-  }
-  return formatter;
+/** How many languages the formats below are kept for. */
+const KEPT_LOCALES = 20;
+
+const calendarDateFormats = (precision: DatePrecision) =>
+  boundedCache(
+    KEPT_LOCALES,
+    (locale: string) =>
+      new Intl.DateTimeFormat(locale, {
+        timeZone: 'UTC',
+        year: 'numeric',
+        ...(precision !== 'year' && { month: 'long' }),
+        ...(precision === 'day' && { day: 'numeric' }),
+      }),
+  );
+
+/** How each language writes a calendar date of each precision. */
+const dateFormats: Readonly<
+  Record<DatePrecision, (locale: string) => Intl.DateTimeFormat>
+> = {
+  year: calendarDateFormats('year'),
+  month: calendarDateFormats('month'),
+  day: calendarDateFormats('day'),
 };
+
+/** How each language writes the day of a date and time. */
+const instantFormats = boundedCache(
+  KEPT_LOCALES,
+  (locale: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'long' }),
+);
+
+const languageNames = boundedCache(
+  KEPT_LOCALES,
+  (locale: string) => new Intl.DisplayNames([locale], { type: 'language' }),
+);
+
+const listFormats = boundedCache(
+  KEPT_LOCALES,
+  (locale: string) =>
+    new Intl.ListFormat(locale, { type: 'conjunction', style: 'long' }),
+);
 
 /**
  * A date as the participant's language writes it. A date picker stores a day
@@ -125,32 +156,20 @@ const formatDate = (value: unknown, locale: string): string => {
   if (stored !== undefined) {
     const { date, precision } = stored;
     // Shown as stored rather than as a different date.
-    if (date === undefined) return value;
-    return dateFormat(locale, {
-      timeZone: 'UTC',
-      year: 'numeric',
-      ...(precision !== 'year' && { month: 'long' }),
-      ...(precision === 'day' && { day: 'numeric' }),
-    }).format(date);
+    return date === undefined
+      ? value
+      : dateFormats[precision](locale).format(date);
   }
   const instant = storedInstant(value);
-  return instant === undefined
-    ? value
-    : dateFormat(locale, { dateStyle: 'long' }).format(instant);
+  return instant === undefined ? value : instantFormats(locale).format(instant);
 };
-
-const languageNames = new Map<string, Intl.DisplayNames>();
 
 /**
  * A language, given by its tag, as the participant's language names it
  * ("Spanish" for `es`), or the tag as written where it names no language.
  */
 const formatLanguage = (tag: string, locale: string): string => {
-  let names = languageNames.get(locale);
-  if (names === undefined) {
-    names = new Intl.DisplayNames([locale], { type: 'language' });
-    languageNames.set(locale, names);
-  }
+  const names = languageNames(locale);
   try {
     return names.of(tag) ?? tag;
   } catch {
@@ -339,8 +358,6 @@ export const encryptionOf = (
   return showsEncrypted ? { waitingFor: [...waitingFor.values()] } : undefined;
 };
 
-const listFormats = new Map<string, Intl.ListFormat>();
-
 /**
  * `items` as the list `locale` writes ("Ava, Ben and Cal"), with each item a
  * value part named `name` and the words that join them text.
@@ -349,18 +366,12 @@ const listPartsOf = (
   name: string,
   items: readonly string[],
   locale: string,
-): DynamicTextPart[] => {
-  let lists = listFormats.get(locale);
-  if (lists === undefined) {
-    lists = new Intl.ListFormat(locale, { type: 'conjunction', style: 'long' });
-    listFormats.set(locale, lists);
-  }
-  return lists
+): DynamicTextPart[] =>
+  listFormats(locale)
     .formatToParts(items)
     .map((item) =>
       item.type === 'element' ? { name, text: item.value } : item.value,
     );
-};
 
 /**
  * The parts of `message`, written in `locale`, as the values here read it
