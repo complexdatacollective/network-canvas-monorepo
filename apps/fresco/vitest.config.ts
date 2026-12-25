@@ -63,6 +63,15 @@ export default defineConfig({
               'SKIP_ENV_VALIDATION=true storybook dev -p 6006 --no-open',
           }),
         ],
+        // The dependency scan of Vite does not find these. Without them, Vite
+        // finds them during the run and reloads the page, and the tests of a
+        // cold cache fail with "Failed to fetch dynamically imported module".
+        optimizeDeps: {
+          include: [
+            '@codaco/interview > d3-force',
+            '@codaco/protocol-utilities > @faker-js/faker',
+          ],
+        },
         test: {
           name: 'storybook',
           testTimeout: 60000,

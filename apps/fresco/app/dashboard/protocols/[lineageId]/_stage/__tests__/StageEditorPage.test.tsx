@@ -25,6 +25,8 @@ import {
   fixtureStageId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
+import { createPreviewOpener } from '~/components/preview/createPreviewOpener';
+import { isFrescoPreviewPayload } from '~/components/preview/frescoPreviewPayload';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type { LeaseView, SourceId } from '~/lib/protocol-editing/viewModels';
@@ -404,6 +406,53 @@ describe('the preview of an open stage', () => {
       id: stageId,
       label: 'Welcome back',
     });
+  });
+
+  it('gives the window the unsaved name and the three settings', async () => {
+    const popup = { postMessage: vi.fn(), close: vi.fn(), closed: false };
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => popup),
+    );
+    try {
+      const client = open({ stageId });
+      const host = client.host('draft').preview;
+      host.setOptions({
+        useSyntheticData: false,
+        earlierStageData: true,
+        respectSkipLogic: true,
+      });
+      vi.spyOn(host, 'open').mockImplementation(
+        createPreviewOpener({ summary: studySummary, source: 'draft' }),
+      );
+      fireEvent.change(await nameField(), {
+        target: { value: 'Welcome back' },
+      });
+      await preview();
+      const event = new MessageEvent('message', {
+        data: { type: 'preview:ready' },
+        origin: window.location.origin,
+      });
+      Object.defineProperty(event, 'source', { value: popup });
+      window.dispatchEvent(event);
+      await waitFor(() => expect(popup.postMessage).toHaveBeenCalledOnce());
+      const payload: unknown = popup.postMessage.mock.calls[0]?.[0];
+      if (!isFrescoPreviewPayload(payload)) throw new Error('No payload');
+      expect(payload).toMatchObject({
+        useSyntheticData: false,
+        earlierStageData: true,
+        respectSkipLogic: true,
+        lineageId: 'study',
+        source: 'draft',
+        version: 4,
+      });
+      expect(payload.protocol.stages[payload.startStage]).toMatchObject({
+        id: stageId,
+        label: 'Welcome back',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('is refused while the stage has a problem', async () => {

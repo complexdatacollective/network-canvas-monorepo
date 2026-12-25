@@ -68,6 +68,13 @@ const pagePath = (place: FrescoPlace): string => {
 // `Route` lists only the addresses without parameters.
 const isRoute = (path: string): path is Route => path.startsWith('/');
 
+/** The address that leads to the draft or the version that is open first. */
+export const protocolHomePath = (lineageId: string): Route => {
+  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
 /** The address of a place in a protocol. */
 export const protocolPath = (
   lineageId: string,
