@@ -7,7 +7,6 @@ import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
 import {
   CodebookDefinitionStoryHost,
-  KNOWS,
   PERSON,
   PillHarness,
 } from '../../testing/CodebookDefinitionStoryHost.tsx';
@@ -59,24 +58,17 @@ const saveAdultElsewhere = (age: number) =>
     );
   });
 
-const renderPill = ({
-  end = false,
-  readOnly = false,
-}: Readonly<{ end?: boolean; readOnly?: boolean }> = {}) => {
+const renderPill = () => {
   const user = userEvent.setup();
   render(
     <CodebookDefinitionStoryHost
       person={(person) => ({ ...person, label: { 'en-US': 'Somebody' } })}
     >
       <PillHarness
-        roles={end ? ['edge', 'edgeFrom', 'edgeTo'] : ['node']}
-        types={end ? { edge: KNOWS } : { node: PERSON }}
-        valueName={dynamicValueNameFor({
-          kind: 'label',
-          role: end ? 'edgeFrom' : 'node',
-        })}
+        roles={['node']}
+        types={{ node: PERSON }}
+        valueName={dynamicValueNameFor({ kind: 'label', role: 'node' })}
         Editor={LabelDialog}
-        readOnly={readOnly}
       />
       <ElsewhereWriter />
     </CodebookDefinitionStoryHost>,
@@ -86,14 +78,11 @@ const renderPill = ({
 
 const stored = () => screen.getByTestId('stored');
 
-const openPill = async (
-  user: ReturnType<typeof userEvent.setup>,
-  name = 'Label of person nodes',
-) => {
+const openPill = async (user: ReturnType<typeof userEvent.setup>) => {
   // Opened once the protocol has loaded, as a researcher would see it.
   await waitFor(() => expect(stored()).toHaveTextContent('Somebody'));
   await user.click(screen.getByTestId('pill'));
-  return screen.findByRole('dialog', { name });
+  return screen.findByRole('dialog', { name: 'Label of person nodes' });
 };
 
 const typeInLabel = async (
@@ -175,52 +164,5 @@ describe('the dialog of a node’s label pill', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(stored()).toHaveTextContent('Someone else');
-  });
-
-  it('stays open without a label, and says that one is needed', async () => {
-    const user = renderPill();
-    const dialog = await openPill(user);
-    await typeInLabel(
-      user,
-      dialog,
-      `${'{Backspace}'.repeat('Somebody'.length)}${'{Delete}'.repeat('Somebody'.length)}`,
-    );
-
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Enter the label.',
-    );
-    expect(stored()).toHaveTextContent('Somebody');
-  });
-
-  it('only shows the label in text that cannot be changed', async () => {
-    const user = renderPill({ readOnly: true });
-    const dialog = await openPill(user);
-
-    expect(
-      within(dialog).getByRole('textbox', { name: 'Label' }),
-    ).toHaveAttribute('contenteditable', 'false');
-    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
-
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
-  });
-
-  it('first asks which node type’s label to edit for an end of an edge', async () => {
-    const user = renderPill({ end: true });
-    const choice = await openPill(
-      user,
-      'Which node type’s label do you want to edit?',
-    );
-
-    await user.click(within(choice).getByRole('button', { name: /^person/ }));
-
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Label of person nodes',
-    });
-    expect(
-      within(dialog).getByRole('textbox', { name: 'Label' }),
-    ).toHaveTextContent('Somebody');
   });
 });

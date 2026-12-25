@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import {
@@ -17,12 +18,16 @@ const FIRST_END_LABEL = dynamicValueNameFor({
   role: 'edgeFrom',
 });
 
+/** The Person node type, with the label “Somebody”. */
+const asSomebody = (person: SectionDoc): SectionDoc => ({
+  ...person,
+  label: { 'en-US': 'Somebody' },
+});
+
 /** A Label pill in the text of a stage about a Person node. */
 function NodeLabelPill({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   return (
-    <CodebookDefinitionStoryHost
-      person={(person) => ({ ...person, label: { 'en-US': 'Somebody' } })}
-    >
+    <CodebookDefinitionStoryHost person={asSomebody}>
       <PillHarness
         roles={['node']}
         types={{ node: PERSON }}
@@ -140,7 +145,7 @@ export const LabelRequired: Story = {
   },
 };
 
-/** In text that cannot be edited, the label is only shown. */
+/** In text that cannot be edited, the label is only shown. Escape closes it. */
 export const ReadOnly: Story = {
   args: { readOnly: true },
   play: async ({ canvasElement }) => {
@@ -151,6 +156,8 @@ export const ReadOnly: Story = {
     await expect(
       within(dialog).queryByRole('button', { name: 'Save' }),
     ).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   },
 };
 
@@ -160,7 +167,7 @@ export const ReadOnly: Story = {
  */
 export const EndOfAnEdge: Story = {
   render: () => (
-    <CodebookDefinitionStoryHost>
+    <CodebookDefinitionStoryHost person={asSomebody}>
       <PillHarness
         roles={['edge', 'edgeFrom', 'edgeTo']}
         types={{ edge: KNOWS }}
@@ -187,10 +194,12 @@ export const EndOfAnEdge: Story = {
       ),
     ).toBeVisible();
     await userEvent.click(person);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog',
+      { name: 'Label of person nodes' },
+    );
     await expect(
-      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-        name: 'Label of person nodes',
-      }),
-    ).toBeInTheDocument();
+      within(dialog).getByRole('textbox', { name: 'Label' }),
+    ).toHaveTextContent('Somebody');
   },
 };
