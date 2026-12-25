@@ -78,7 +78,7 @@ The **Layer data source** is a [GeoJSON](https://geojson.org/) file that outline
 <!-- field: mapOptions.targetFeatureProperty -->
 <!-- scene: geospatial-property -->
 
-The **Map selection property** is the property whose value is saved when the participant selects an area. The properties offered are the ones in the chosen layer, so choose the layer first. If you change the layer later, Architect won't save the stage until you choose a property that the new layer has.
+The **Map selection property** is the property whose value is saved when the participant selects an area. The properties offered are the ones in the chosen layer, so choose the layer first. If you change the layer later, you can't save the stage until you choose a property that the new layer has.
 
 > Do: Choose a unique property, such as `zipcode` or `census_tract`, so each area is clearly distinguishable.
 

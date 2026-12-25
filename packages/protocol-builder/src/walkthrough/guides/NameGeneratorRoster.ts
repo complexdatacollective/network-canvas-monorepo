@@ -66,7 +66,7 @@ Read more about [preparing a roster file](https://documentation.networkcanvas.co
 <!-- section: roster-source -->
 <!-- field: columnMapping -->
 
-The **Data file columns** table lists each column of the roster. For each column, choose the attribute of the node type that stores its values. If a column has the same name as an attribute, Architect maps it to that attribute for you. If there is no suitable attribute yet, open the list in the column's row and create one.
+The **Data file columns** table lists each column of the roster. For each column, choose the attribute of the node type that stores its values. If a column has the same name as an attribute, it is mapped to that attribute automatically. If there is no suitable attribute yet, open the list in the column's row and create one.
 
 Map every column that you want to show on the cards, use for sorting or search, or keep in your data. Columns that are not mapped are not stored on the nodes that this stage creates, and are not in your exported data.
 

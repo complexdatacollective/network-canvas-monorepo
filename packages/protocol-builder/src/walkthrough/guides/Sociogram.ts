@@ -88,7 +88,7 @@ Under **Edges**, tick the edge types that the prompt shows. For a connect task, 
 
 To set the order of the nodes that have not been placed yet, turn on **Sort unplaced nodes** and add sort rules. The rules apply in the order that they are listed. One list covers every node type: the **Attribute** picker groups the attributes by node type, and choosing **Node type** sets the order in which the types are listed.
 
-The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be nominated or connected. If the first prompt does not let the participant position nodes, and neither an earlier stage nor Automatic mode has placed the nodes, Architect shows a warning in this section.
+The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be nominated or connected. If the first prompt does not let the participant position nodes, and neither an earlier stage nor Automatic mode has placed the nodes, a warning is shown in this section.
 
 Every prompt uses the stage's layout, so positions carry over from one prompt to the next. To show nodes in a different arrangement, add another Sociogram stage that uses a different layout.
 
