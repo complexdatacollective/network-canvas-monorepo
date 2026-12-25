@@ -33,7 +33,6 @@ import {
   decryptInScope,
   type EncryptedValue,
   type OutcomeOf,
-  readCachedOutcome,
 } from './decryptionScope';
 import {
   type NodeLabelContext,
@@ -41,7 +40,7 @@ import {
   type NodeLabelOutcome,
   readNodeLabel,
 } from './nodeLabel';
-import { useDecryptionScope } from './useDecryptionScope';
+import { outcomesIn, useDecryptionScope } from './useDecryptionScope';
 import { usePassphrase } from './usePassphrase';
 import { useReportUnreadable } from './useReportUnreadable';
 
@@ -184,8 +183,7 @@ export function useNodeLabel(
         ...base,
         networkIndex: view.networkIndex,
         connectivity: view.connectivity,
-        outcomeOf: (value) =>
-          scope ? readCachedOutcome(scope, value) : undefined,
+        outcomeOf: outcomesIn(scope),
       },
       nodeNumber === undefined ? {} : { nodeNumber },
     );
@@ -228,8 +226,7 @@ export function useNodeLabelsIn(
       networkIndex,
       connectivity,
       values: createValueCache(),
-      outcomeOf: (value) =>
-        scope ? readCachedOutcome(scope, value) : undefined,
+      outcomeOf: outcomesIn(scope),
     };
     return nodes.map((node) => readNodeLabel(node, context));
   }, [nodes, base, networkIndex, connectivity, scope]);
