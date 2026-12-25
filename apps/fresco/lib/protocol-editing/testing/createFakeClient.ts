@@ -1,5 +1,6 @@
 import { isEqual } from 'es-toolkit';
 
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type { EditorAccess } from '@codaco/protocol-builder/host/editorHost';
 import {
   createMemoryEditorHost,
@@ -8,7 +9,6 @@ import {
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { ProtocolEditingClient } from '../client';
-import { createValue } from '../createValue';
 import { accessFor } from '../leaseAccess';
 import type {
   LeaseView,

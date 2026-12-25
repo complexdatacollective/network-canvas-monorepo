@@ -1,4 +1,4 @@
-import type { Readable } from '@codaco/protocol-builder/host/editorHost';
+import type { Readable } from './editorHost.ts';
 
 /** A value that is set outside React, with the part of it that React reads. */
 export const createValue = <T>(initial: T) => {

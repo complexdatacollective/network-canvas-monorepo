@@ -1,4 +1,4 @@
-import { createValue } from '~/lib/protocol-editing/createValue';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 
 import type { connectProtocolClient } from '../connectProtocolClient';

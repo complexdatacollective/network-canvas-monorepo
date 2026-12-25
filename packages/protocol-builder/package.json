@@ -31,6 +31,7 @@
     "./form/stageEditorContext": "./src/form/stageEditorContext.ts",
     "./form/stageSections": "./src/form/stageSections.ts",
     "./form/textEntry": "./src/form/textEntry.ts",
+    "./host/createValue": "./src/host/createValue.ts",
     "./host/editorHost": "./src/host/editorHost.ts",
     "./host/EditorHostProvider": "./src/host/EditorHostProvider.tsx",
     "./host/inProcess": "./src/host/inProcess.ts",

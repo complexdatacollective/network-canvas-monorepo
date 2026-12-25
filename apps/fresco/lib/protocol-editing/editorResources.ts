@@ -6,6 +6,7 @@ import type { IntlShape } from '@codaco/app-i18n/messages';
 import type { ResourceGatewayFailureSchema } from '@codaco/protocol-builder-core/contract/schemas';
 import { validateAsset } from '@codaco/protocol-builder-core/resources/assetTools';
 import { getSupportedAssetType } from '@codaco/protocol-builder-core/resources/importAsset';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   ApiKeyOrigin,
   EditorResources,
@@ -15,7 +16,6 @@ import type {
 import { importFailureText } from '@codaco/protocol-builder/resourcesPage/importFailureText';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import { createValue } from './createValue';
 import type { DraftWriter } from './draftWriter';
 import type { RemoteConnection } from './remoteConnection';
 import { resourceFailure } from './resourceFailure';

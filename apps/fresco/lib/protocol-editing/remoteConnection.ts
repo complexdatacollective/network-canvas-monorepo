@@ -8,8 +8,8 @@ import type * as RpcGroup from 'effect/rpc/RpcGroup';
 import * as RpcSerialization from 'effect/rpc/RpcSerialization';
 
 import type { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 
-import { createValue } from './createValue';
 import { FrescoRpcGroup } from './frescoRpcGroup';
 
 type Client = RpcClient.RpcClient.Flat<

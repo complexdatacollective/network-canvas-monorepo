@@ -4,8 +4,8 @@ import {
   parseSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 
-import { createValue } from './createValue';
 import type { LeaseAnswer } from './frescoRpcGroup';
 import type { RemoteConnection } from './remoteConnection';
 import type { LeaseRequest, LeaseView } from './viewModels';
