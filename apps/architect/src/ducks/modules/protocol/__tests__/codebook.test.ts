@@ -8,12 +8,12 @@ import {
 } from '@codaco/protocol-builder/testing/testId';
 import {
   asEntityAttributeReference,
-  type Codebook,
   type CurrentProtocol,
-  defaultNodeLabel,
-  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
-import { attributeName } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import { makeGetEntityWithUsage } from '~/components/Codebook/helpers';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -23,6 +23,18 @@ import { developmentProtocol } from '~/templates/development-protocol';
 import reducer, { deleteLayout, deleteTypeAsync } from '../codebook';
 
 const PERSON = testTypeId('person');
+
+/** A store in which `protocol` is the open protocol. */
+const storeOf = (protocol: CurrentProtocol) => {
+  const store = configureStore({
+    reducer: rootReducer,
+    middleware: (getDefault) =>
+      getDefault({ serializableCheck: false, immutableCheck: false }),
+  });
+  store.dispatch(protocolActions.setActiveProtocol(protocol));
+  return store;
+};
+
 describe('deleteTypeAsync', () => {
   it('deleteTypeAsync refuses a node type that a Composer node entry names', async () => {
     const SPARE = testTypeId('spare');
@@ -35,13 +47,10 @@ describe('deleteTypeAsync', () => {
         ...base.codebook,
         node: {
           ...base.codebook.node,
-          [SPARE]: {
+          [SPARE]: nodeTypeFixture({
             name: 'Spare',
-            color: 'node-color-seq-1',
-            ...defaultNodeLabel(englishNodeLabelWording()),
-            shape: { default: 'circle' },
             variables: { [SPARE_NAME]: { name: 'name', type: 'text' } },
-          },
+          }),
         },
       },
       stages: [
@@ -62,12 +71,7 @@ describe('deleteTypeAsync', () => {
         },
       ],
     };
-    const store = configureStore({
-      reducer: rootReducer,
-      middleware: (getDefault) =>
-        getDefault({ serializableCheck: false, immutableCheck: false }),
-    });
-    store.dispatch(protocolActions.setActiveProtocol(protocol));
+    const store = storeOf(protocol);
 
     await expect(
       store.dispatch(deleteTypeAsync({ entity: 'node', type: SPARE })).unwrap(),
@@ -117,64 +121,48 @@ describe('a type that only a function in a filter reads', () => {
     },
   });
 
-  const nodeType = (name: string, variables: Record<string, string>) => ({
-    name,
-    color: 'node-color-seq-1' as const,
-    ...defaultNodeLabel(englishNodeLabelWording()),
-    shape: { default: 'circle' as const },
-    variables: Object.fromEntries(
-      Object.entries(variables).map(([id, variable]) => [
-        id,
-        { name: variable, type: 'text' as const },
-      ]),
-    ),
-  });
-
-  const storeWith = (stages: Stage[]) => {
-    const store = configureStore({
-      reducer: rootReducer,
-      middleware: (getDefault) =>
-        getDefault({ serializableCheck: false, immutableCheck: false }),
-    });
-    store.dispatch(
-      protocolActions.setActiveProtocol({
-        ...structuredClone(developmentProtocol),
-        codebook: {
-          layouts: { [LAYOUT]: { name: 'layout' } },
-          node: {
-            [PERSON]: nodeType('Person', { [NAME]: 'name' }),
-            [COLLEAGUE]: {
-              ...nodeType('Colleague', { [DEPARTMENT]: 'department' }),
-              label: { 'en-US': `{${attributeName('node', DEPARTMENT)}}` },
-              dynamicAttributes: {
-                [UNIT]: {
-                  name: 'unit',
-                  type: 'text',
-                  value: { value: attributeName('node', DEPARTMENT) },
-                },
-              },
-            },
-          },
-          edge: {
-            [KNOWS]: {
-              name: 'Knows',
-              color: 'edge-color-seq-1',
-              variables: { [DURATION]: { name: 'duration', type: 'number' } },
-              dynamicAttributes: {
-                [YEARS]: {
-                  name: 'years',
-                  type: 'number',
-                  value: { value: attributeName('edge', DURATION) },
-                },
+  const storeWith = (stages: Stage[]) =>
+    storeOf({
+      ...structuredClone(developmentProtocol),
+      codebook: {
+        layouts: { [LAYOUT]: { name: 'layout' } },
+        node: {
+          [PERSON]: nodeTypeFixture({
+            name: 'Person',
+            variables: { [NAME]: { name: 'name', type: 'text' } },
+          }),
+          [COLLEAGUE]: {
+            ...nodeTypeFixture({
+              name: 'Colleague',
+              variables: { [DEPARTMENT]: { name: 'department', type: 'text' } },
+            }),
+            label: { 'en-US': `{${attributeName('node', DEPARTMENT)}}` },
+            dynamicAttributes: {
+              [UNIT]: {
+                name: 'unit',
+                type: 'text',
+                value: { value: attributeName('node', DEPARTMENT) },
               },
             },
           },
         },
-        stages,
-      }),
-    );
-    return store;
-  };
+        edge: {
+          [KNOWS]: {
+            name: 'Knows',
+            color: 'edge-color-seq-1',
+            variables: { [DURATION]: { name: 'duration', type: 'number' } },
+            dynamicAttributes: {
+              [YEARS]: {
+                name: 'years',
+                type: 'number',
+                value: { value: attributeName('edge', DURATION) },
+              },
+            },
+          },
+        },
+      },
+      stages,
+    });
 
   const usageOf = (store: ReturnType<typeof storeWith>, type: string) =>
     makeGetEntityWithUsage()(store.getState())(type);
@@ -249,23 +237,19 @@ describe('codebook.deleteLayout', () => {
   const MAP = testVariableId('map');
   const SPOT = testVariableId('spot');
   const PLACE = testTypeId('place');
-  const nodeType = (
-    name: string,
-    rosterLayoutNames?: Record<string, string>,
-  ): NonNullable<Codebook['node']>[string] => ({
-    name,
-    color: 'node-color-seq-1',
-    ...defaultNodeLabel(englishNodeLabelWording()),
-    shape: { default: 'circle' },
-    ...(rosterLayoutNames === undefined ? {} : { rosterLayoutNames }),
-  });
 
   it('removes the roster names that node types give the layout', () => {
     const next = reducer(
       {
         node: {
-          [PERSON]: nodeType('Person', { Position: MAP }),
-          [PLACE]: nodeType('Place', { Position: MAP, Spot: SPOT }),
+          [PERSON]: nodeTypeFixture({
+            name: 'Person',
+            rosterLayoutNames: { Position: MAP },
+          }),
+          [PLACE]: nodeTypeFixture({
+            name: 'Place',
+            rosterLayoutNames: { Position: MAP, Spot: SPOT },
+          }),
         },
         layouts: { [MAP]: { name: 'map' }, [SPOT]: { name: 'spot' } },
       },
@@ -274,8 +258,11 @@ describe('codebook.deleteLayout', () => {
 
     expect(next).toEqual({
       node: {
-        [PERSON]: nodeType('Person'),
-        [PLACE]: nodeType('Place', { Spot: SPOT }),
+        [PERSON]: nodeTypeFixture({ name: 'Person' }),
+        [PLACE]: nodeTypeFixture({
+          name: 'Place',
+          rosterLayoutNames: { Spot: SPOT },
+        }),
       },
       layouts: { [SPOT]: { name: 'spot' } },
     });
