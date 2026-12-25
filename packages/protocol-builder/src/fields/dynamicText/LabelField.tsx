@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 
+import { defineMessages } from '@codaco/app-i18n/messages';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import { heldTranslations } from '@codaco/protocol-validation';
 
@@ -8,6 +9,16 @@ import { useProtocolContext } from '../../state/protocolContext.ts';
 import { CodebookTextField } from './CodebookTextField.tsx';
 import type { TextDefinitions } from './editorEnvironment.ts';
 import { useDefinitionsDraft } from './useDefinitionsDraft.ts';
+
+/** The name of the field, wherever the Label of a node type is edited. */
+export const labelFieldMessages = defineMessages({
+  label: {
+    id: 'protocolBuilder.labelSection.label',
+    defaultMessage: 'Label',
+    description:
+      'Name of the field in which the researcher writes the label of a node type: the text shown on each of its nodes during the interview. It is the heading and the name of the field in the node type editor, and the name of the field in the dialog that opens when the researcher selects a label pill in a text editor.',
+  },
+});
 
 /** The value of `LabelField`. */
 type LabelDraft = TextDefinitions &

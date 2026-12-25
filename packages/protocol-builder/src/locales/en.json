@@ -4143,10 +4143,6 @@
     "defaultMessage": "Interviewer guidance",
     "description": "Heading of the section holding notes written for the person running the interview. Never shown to a participant."
   },
-  "protocolBuilder.labelDialog.label": {
-    "defaultMessage": "Label",
-    "description": "Name of the field of the dialog in which the researcher edits the label of a node type: the text shown on each of its nodes during the interview. The dialog opens when the researcher selects a label pill in a text editor."
-  },
   "protocolBuilder.labelPopover.chooseDescription": {
     "defaultMessage": "{end, select, first {The first node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.} other {The second node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.}}",
     "description": "Explains the choice of a node type, in the settings that the label pill of one end of an edge opens. end is first or second; edge is the name of the edge type, such as “Knows”."
@@ -4173,7 +4169,7 @@
   },
   "protocolBuilder.labelSection.label": {
     "defaultMessage": "Label",
-    "description": "Heading and name of the field of the node type editor in which the researcher writes the label of the node type: the text shown on each of its nodes during the interview."
+    "description": "Name of the field in which the researcher writes the label of a node type: the text shown on each of its nodes during the interview. It is the heading and the name of the field in the node type editor, and the name of the field in the dialog that opens when the researcher selects a label pill in a text editor."
   },
   "protocolBuilder.labelSection.placeholder": {
     "defaultMessage": "Write the label, or insert attributes and conditional text…",

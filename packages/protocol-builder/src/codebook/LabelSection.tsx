@@ -5,18 +5,13 @@ import Section from '@codaco/fresco-ui/Section';
 import { heldTranslations } from '@codaco/protocol-validation';
 
 import { CodebookTextField } from '../fields/dynamicText/CodebookTextField.tsx';
+import { labelFieldMessages } from '../fields/dynamicText/LabelField.tsx';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { CodebookDefinitionSectionProps } from './codebookDefinitionSections.ts';
 import { recordOf } from './codebookOwners.ts';
 
 const messages = defineMessages({
-  label: {
-    id: 'protocolBuilder.labelSection.label',
-    defaultMessage: 'Label',
-    description:
-      'Heading and name of the field of the node type editor in which the researcher writes the label of the node type: the text shown on each of its nodes during the interview.',
-  },
   hint: {
     id: 'protocolBuilder.labelSection.hint',
     defaultMessage:
@@ -44,10 +39,10 @@ export default function LabelSection({
   const intl = useAppIntl();
   const { codebook } = useProtocolContext();
   return (
-    <Section title={intl.formatMessage(messages.label)}>
+    <Section title={intl.formatMessage(labelFieldMessages.label)}>
       <UnconnectedField
         name="label"
-        label={intl.formatMessage(messages.label)}
+        label={intl.formatMessage(labelFieldMessages.label)}
         labelHidden
         hint={intl.formatMessage(messages.hint)}
         component={CodebookTextField}

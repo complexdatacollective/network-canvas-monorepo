@@ -17,7 +17,11 @@ import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { ValueEditorProps } from '../fields/dynamicText/codebookDefinitionSlot.ts';
 import { useDynamicTextEnvironment } from '../fields/dynamicText/editorEnvironment.ts';
-import { labelDraftOf, LabelField } from '../fields/dynamicText/LabelField.tsx';
+import {
+  labelDraftOf,
+  LabelField,
+  labelFieldMessages,
+} from '../fields/dynamicText/LabelField.tsx';
 import {
   nodeTypeChoiceMessages,
   NodeTypeChoices,
@@ -32,12 +36,6 @@ import { ownerWithDefinitions, recordOf } from './codebookOwners.ts';
 import { focusTextOf } from './focusTextOf.ts';
 
 const messages = defineMessages({
-  label: {
-    id: 'protocolBuilder.labelDialog.label',
-    defaultMessage: 'Label',
-    description:
-      'Name of the field of the dialog in which the researcher edits the label of a node type: the text shown on each of its nodes during the interview. The dialog opens when the researcher selects a label pill in a text editor.',
-  },
   placeholder: {
     id: 'protocolBuilder.labelSection.placeholder',
     defaultMessage:
@@ -147,7 +145,7 @@ function NodeTypeLabelDialog({
   );
   const field = {
     name: 'label',
-    label: intl.formatMessage(messages.label),
+    label: intl.formatMessage(labelFieldMessages.label),
     placeholder: intl.formatMessage(messages.placeholder),
     nodeType,
     stored,
