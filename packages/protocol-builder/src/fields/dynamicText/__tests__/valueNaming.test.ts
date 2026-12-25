@@ -11,6 +11,7 @@ import {
 import {
   dynamicAttributeName,
   functionName,
+  nodeTypeFixture,
 } from '@codaco/protocol-validation/testing';
 
 import { enIntl } from '../../../testing/i18n.ts';
@@ -155,4 +156,22 @@ describe('the names of the uses of functions', () => {
       kind: 'text',
     });
   });
+});
+
+// The schema accepts an empty name, which would leave a gap in a sentence.
+it('names a node type by its id where it has no name', () => {
+  const { nodeTypeName } = namingFor(enIntl, {
+    context,
+    codebook: {
+      node: {
+        person: nodeTypeFixture({ name: 'Person' }),
+        unnamed: nodeTypeFixture({ name: '' }),
+      },
+    },
+  });
+  expect(['person', 'unnamed', 'gone'].map(nodeTypeName)).toEqual([
+    'Person',
+    'unnamed',
+    'gone',
+  ]);
 });
