@@ -162,6 +162,68 @@ describe('the fields for the name and description of a protocol', () => {
     expect(isUnsaved()).toBe(true);
   });
 
+  it('withdraw a failed save when the person changes the value or discards it', async () => {
+    const withdraw = vi.fn();
+    const { discard } = open({
+      edit: vi.fn(
+        async () => ({ status: 'failed', retryable: true, withdraw }) as const,
+      ),
+    });
+    const fail = async (value: string) => {
+      type(nameField(), value);
+      fireEvent.blur(nameField());
+      await screen.findByRole('alert');
+      expect(withdraw).not.toHaveBeenCalled();
+    };
+
+    await fail('Renamed');
+    type(nameField(), 'Original protocol');
+    fireEvent.blur(nameField());
+    expect(withdraw).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    withdraw.mockClear();
+    await fail('Renamed');
+    discard();
+    expect(withdraw).toHaveBeenCalledOnce();
+  });
+
+  it('withdraw a save that fails after the person has discarded the value', async () => {
+    const withdraw = vi.fn();
+    let fail = () => {};
+    const { discard } = open({
+      edit: () =>
+        new Promise((resolve) => {
+          fail = () => resolve({ status: 'failed', retryable: true, withdraw });
+        }),
+    });
+    type(nameField(), 'Renamed');
+    fireEvent.blur(nameField());
+    discard();
+    await act(async () => fail());
+    expect(withdraw).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(nameField()).toHaveValue('Original protocol');
+  });
+
+  it('withdraw a save that failed after the person had typed the stored value again', async () => {
+    const withdraw = vi.fn();
+    let fail = () => {};
+    open({
+      edit: () =>
+        new Promise((resolve) => {
+          fail = () => resolve({ status: 'failed', retryable: true, withdraw });
+        }),
+    });
+    type(nameField(), 'Renamed');
+    fireEvent.blur(nameField());
+    type(nameField(), 'Original protocol');
+    await act(async () => fail());
+    fireEvent.blur(nameField());
+    expect(withdraw).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('show a change that was made elsewhere, such as an undo', async () => {
     const { host } = open();
     type(nameField(), 'Renamed');

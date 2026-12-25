@@ -5,6 +5,7 @@ import { Effect, Layer, Redacted } from 'effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { Readable } from '@codaco/protocol-builder/host/editorHost';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
@@ -88,6 +89,7 @@ vi.mock('~/lib/storage/layers/StorageLayer', () => ({
 }));
 
 const LINEAGE = 'study';
+const COPY_ID = '00000000-0000-4000-8000-000000000002';
 const logins = new AsyncLocalStorage<string>();
 /** The person who is signed in where each tab is open. */
 const people = new Map<string, string>();
@@ -149,19 +151,20 @@ const open = async (person: string) => {
   };
 };
 
-/** Makes an undo that the server does, but whose answer is lost. */
+/** Makes a change that the server does, but whose answer is lost. */
 const withoutAnswer = async (
-  undo: () => Promise<unknown>,
+  change: () => Promise<unknown>,
   beforeLoss: () => Promise<void> = () => Promise.resolve(),
+  procedure: 'Undo' | 'Apply' = 'Undo',
 ) => {
   const connected = fetch;
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const answer = await connected(input, init);
-    if (!bodies.at(-1)?.includes('"Undo"')) return answer;
+    if (!bodies.at(-1)?.includes(`"${procedure}"`)) return answer;
     await beforeLoss();
     throw new TypeError('offline');
   });
-  await undo();
+  await change();
   vi.stubGlobal('fetch', connected);
 };
 
@@ -264,7 +267,7 @@ describe('one person who edits', () => {
     client.saves.subscribe(() => states.push(client.saves.getSnapshot()));
     const editing = host.edit({ type: 'setDetails', name: 'Friends' });
     expect(await client.saves.settled()).toBe(false);
-    expect(await editing).toEqual({ status: 'failed', retryable: true });
+    expect(await editing).toMatchObject({ status: 'failed', retryable: true });
     expect(states).not.toContain('saved');
 
     vi.stubGlobal('fetch', connected);
@@ -384,26 +387,85 @@ describe('one person who edits', () => {
     }
   });
 
-  it('adds one copy of a stage when copying it is tried again', async () => {
+  it.each<[string, (stageIds: readonly string[]) => ProtocolOperation]>([
+    [
+      'a move of a stage',
+      ([stageId = '']) => ({ type: 'moveStage', stageId, beforeStageId: null }),
+    ],
+    [
+      'a copy of a stage',
+      ([stageId = '']) => ({
+        type: 'duplicateStage',
+        stageId,
+        newStageId: COPY_ID,
+        label: 'Copy',
+      }),
+    ],
+    ['reviews', () => ({ type: 'enableProtocolReview' })],
+    ['a new language', () => ({ type: 'addLocales', locales: ['fr'] })],
+  ])(
+    'never makes %s after the person was told that it failed',
+    async (_, operationFor) => {
+      const { client, host, lost, nameNow } = await open('ada');
+      await until(client.lease, isStatus('editing'));
+      await host.edit({
+        type: 'duplicateStage',
+        stageId: host.protocol.getSnapshot().protocol.stages[0]?.id ?? '',
+        newStageId: '00000000-0000-4000-8000-000000000001',
+        label: 'Second',
+      });
+      const before = host.protocol.getSnapshot().protocol;
+      const operation = operationFor(before.stages.map(({ id }) => id));
+
+      const editing = offline(() => host.edit(operation));
+      const settled = client.saves.settled();
+      expect(await editing).toEqual({ status: 'failed', retryable: true });
+      // What waits for the change must not go on as if it had been made.
+      expect(await settled).toBe(false);
+      expect(client.saves.getSnapshot()).toBe('saved');
+      expect(lost.getSnapshot()).toBe(false);
+
+      await host.edit({ type: 'setDetails', name: 'Friends' });
+      expect(nameNow()).toBe('Friends');
+      expect(host.protocol.getSnapshot().protocol).toEqual({
+        ...before,
+        name: 'Friends',
+      });
+      expect(await client.saves.settled()).toBe(true);
+    },
+  );
+
+  it('shows a change that the server made although its answer was lost, and can undo it', async () => {
     const { client, host } = await open('ada');
     await until(client.lease, isStatus('editing'));
-    const stages = () => host.protocol.getSnapshot().protocol.stages;
-    const before = stages().length;
-    const [stage] = stages();
-    if (stage === undefined) throw new Error('There is no stage');
-    const copy = (newStageId: string) =>
-      host.edit({
-        type: 'duplicateStage',
-        stageId: stage.id,
-        newStageId,
-        label: 'Copy',
-      });
-    await offline(() => copy('00000000-0000-4000-8000-000000000001'));
-    expect(await copy('00000000-0000-4000-8000-000000000002')).toMatchObject({
-      status: 'saved',
-    });
+    const isReviewed = () =>
+      host.protocol.getSnapshot().protocol.experiments?.protocolReview;
+    expect(isReviewed()).toBeUndefined();
+    await withoutAnswer(
+      () => host.edit({ type: 'enableProtocolReview' }),
+      undefined,
+      'Apply',
+    );
+    wake();
+    await vi.waitFor(() => expect(isReviewed()).toBeDefined());
+    await until(host.history.state, ({ canUndo }) => canUndo);
+  });
+
+  it('does not send a typed value again after the person took it back', async () => {
+    const { client, host, nameNow } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const outcome = await offline(() =>
+      host.edit({ type: 'setDetails', name: 'Taken back' }),
+    );
+    if (outcome.status !== 'failed') throw new Error('The change was saved');
+    expect(client.saves.getSnapshot()).not.toBe('saved');
+    outcome.withdraw?.();
     expect(client.saves.getSnapshot()).toBe('saved');
-    expect(stages()).toHaveLength(before + 1);
+    await host.edit({ type: 'setDetails', description: 'Another change' });
+    expect(nameNow()).toBe('Study');
+    await host.history.undo();
+    expect(host.protocol.getSnapshot().protocol.description).toBeUndefined();
+    expect(nameNow()).toBe('Study');
   });
 
   it('says that a change is lost when it is refused at the next attempt', async () => {
@@ -857,10 +919,9 @@ describe('the connection', () => {
       await vi.waitFor(() => expect(bodies.length).toBeGreaterThan(before));
       await until(signedOut, Boolean);
     }
-    expect(await host.edit({ type: 'setDetails', name: 'Kept' })).toEqual({
-      status: 'failed',
-      retryable: true,
-    });
+    expect(await host.edit({ type: 'setDetails', name: 'Kept' })).toMatchObject(
+      { status: 'failed', retryable: true },
+    );
     expect(states).toEqual([true]);
     expect(nameNow()).toBe('Study');
 

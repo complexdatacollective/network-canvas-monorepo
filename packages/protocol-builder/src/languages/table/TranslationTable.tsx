@@ -87,6 +87,7 @@ import {
   ReadOnlyReason,
   useReadOnlyReason,
 } from '../../host/ReadOnlyReason.tsx';
+import { useWithdrawableEdit } from '../../host/useWithdrawableEdit.ts';
 import {
   localeDirection,
   translationText,
@@ -608,11 +609,14 @@ const TranslationTableForm = ({
   const intl = useAppIntl();
   const languageName = useLanguageName();
   const {
-    edit,
+    edit: send,
     links,
     numbersStages,
     protocol: liveProtocol,
   } = useEditorHost();
+  const { edit, abandon } = useWithdrawableEdit(send);
+  // Nothing typed is left on the screen once the table is closed.
+  useEffect(() => abandon, [abandon]);
   const readOnly = useReadOnlyReason();
   const access = useEditorAccess();
   const startEditing =
@@ -695,11 +699,12 @@ const TranslationTableForm = ({
       const refusal = saveRefusal(liveProtocol.getSnapshot().access);
       if (refusal !== null) return { success: false, formErrors: [refusal] };
       if (!formStore) return { success: false };
+      abandon();
       const result = await saveTranslations({
         values,
         formStore,
         getProtocol: () => liveProtocol.getSnapshot().protocol,
-        edit,
+        edit: async (operation) => (await edit(operation)).outcome,
         getWords: () => ({ intl, languageName, numbersStages }),
       });
       if (result.success) {

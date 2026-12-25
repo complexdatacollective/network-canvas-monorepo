@@ -1,13 +1,16 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import { makeProtocol } from '@codaco/protocol-builder-core/testing/reviewFixtures';
 
 import { createValue } from '../../host/createValue.ts';
-import type { EditorAccess } from '../../host/editorHost.ts';
+import type {
+  EditorAccess,
+  ProtocolEditorHost,
+} from '../../host/editorHost.ts';
 import {
   createMemoryEditorHost,
   type MemoryEditorHostOptions,
@@ -42,11 +45,19 @@ function AskForReview({ of }: Readonly<{ of: ReviewSession }>) {
 const open = async (
   review: MemoryEditorHostOptions['review'],
   ui: (session: ReviewSession) => ReactNode,
-  options: Pick<MemoryEditorHostOptions, 'access' | 'numbersStages'> = {},
+  {
+    edit,
+    ...options
+  }: Pick<MemoryEditorHostOptions, 'access' | 'numbersStages'> &
+    Partial<Pick<ProtocolEditorHost, 'edit'>> = {},
 ) => {
   const memoryHost = createMemoryEditorHost({ protocol, review, ...options });
   const snapshot = createValue(memoryHost.protocol.getSnapshot());
-  const host = { ...memoryHost, protocol: snapshot.readable };
+  const host = {
+    ...memoryHost,
+    protocol: snapshot.readable,
+    ...(edit && { edit }),
+  };
   const opened = createReviewSession(host, { locale: () => 'en' });
   session = opened;
   await waitFor(() => expect(opened.getSnapshot().recordRead).toBe(true));
@@ -81,8 +92,11 @@ const openPanel = (
     options,
   );
 
-const openDialog = async (review: MemoryEditorHostOptions['review']) => {
-  await open(review, (opened) => <AskForReview of={opened} />);
+const openDialog = async (
+  review: MemoryEditorHostOptions['review'],
+  options?: Parameters<typeof open>[2],
+) => {
+  await open(review, (opened) => <AskForReview of={opened} />, options);
   await userEvent.click(
     screen.getByRole('button', { name: 'Ask for a review' }),
   );
@@ -141,6 +155,29 @@ describe('what a host without its own service offers', () => {
     });
     await toLastStep(dialog);
     expect(dialog.getAllByRole('option')).toHaveLength(3);
+  });
+});
+
+describe('study details that could not be saved', () => {
+  it('stay in the dialog, and are not saved later when the person goes back', async () => {
+    const withdraw = vi.fn();
+    const dialog = await openDialog(
+      { hosted: hostedService().service, settings: ownModel },
+      {
+        edit: () =>
+          Promise.resolve({ status: 'failed', retryable: true, withdraw }),
+      },
+    );
+    await toLastStep(dialog);
+    await userEvent.click(dialog.getByRole('button', { name: 'Start review' }));
+    expect(await dialog.findByText(/Nothing was saved/)).toBeInTheDocument();
+    expect(withdraw).not.toHaveBeenCalled();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Back' }));
+    await dialog.findByRole('heading', {
+      name: 'What are your research questions?',
+    });
+    expect(withdraw).toHaveBeenCalledOnce();
   });
 });
 

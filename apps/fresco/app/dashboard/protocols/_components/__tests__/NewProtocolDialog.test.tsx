@@ -205,6 +205,49 @@ describe('closing the dialog for a new protocol', () => {
   });
 });
 
+describe('a new protocol in a regional language', () => {
+  const createInMexicanSpanish = async () => {
+    createBlankProtocol.mockResolvedValue({ lineageId: 'new' });
+    show();
+    await typeName('Friendship study');
+    const languages = screen.getByRole('combobox', {
+      name: 'Protocol languages',
+    });
+    fireEvent.click(languages);
+    const list = within(await screen.findByRole('listbox'));
+    fireEvent.click(list.getByRole('option', { name: /\(es-MX\)/ }));
+    fireEvent.click(list.getByRole('option', { name: /\(en\)/ }));
+    fireEvent.keyDown(languages, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+    );
+    press('Create Protocol');
+    const asked = await screen.findByRole('dialog', {
+      name: 'Also add Spanish?',
+    });
+    expect(createBlankProtocol).not.toHaveBeenCalled();
+    return within(asked);
+  };
+
+  it.each([
+    { answer: 'Add Spanish', locales: ['es-MX', 'es'] },
+    { answer: 'Don’t add Spanish', locales: ['es-MX'] },
+  ])(
+    'offers the base language, and creates the protocol after “$answer”',
+    async ({ answer, locales }) => {
+      const asked = await createInMexicanSpanish();
+      fireEvent.click(asked.getByRole('button', { name: answer }));
+      await expectClosed();
+      expect(createBlankProtocol).toHaveBeenCalledExactlyOnceWith({
+        name: 'Friendship study',
+        locales,
+        defaultLocale: 'es-MX',
+      });
+      expect(visited()).toEqual(['/dashboard/interviews']);
+    },
+  );
+});
+
 describe('leaving the page while the dialog for a new protocol is open', () => {
   it('asks when a name was typed, and leaves only after the answer', async () => {
     show();

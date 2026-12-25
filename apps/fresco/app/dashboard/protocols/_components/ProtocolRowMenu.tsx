@@ -170,7 +170,7 @@ export default function ProtocolRowMenu({
           icon={edit.kind === 'viewDraft' ? <Eye /> : <PencilLine />}
           {...(edit.href
             ? { render: <GuardedLink href={edit.href} /> }
-            : { onClick: edit.start })}
+            : { onClick: edit.start, disabled: edit.isStarting })}
         >
           {intl.formatMessage(messages[edit.kind])}
         </DropdownMenuItem>

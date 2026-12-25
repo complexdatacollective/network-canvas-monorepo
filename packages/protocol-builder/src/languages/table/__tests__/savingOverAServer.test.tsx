@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { Redacted } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -104,6 +104,38 @@ describe('saving the translation table over a server', () => {
     expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
     expect(contentOf(host, 0)).toEqual({ en: 'Hello', fr: 'Bonjour' });
     expect(contentOf(host, 1)).toEqual({ en: 'Goodbye', es: 'Adiós' });
+  });
+
+  it('withdraws a failed save when the person takes the change back', async () => {
+    const withdraw = vi.fn();
+    const { edit, onSaved, user } = renderOverServer(
+      () => () =>
+        Promise.resolve({ status: 'failed', retryable: true, withdraw }),
+    );
+    const editor = await openCell(user, cell('1', 'French'));
+    await user.type(editor, 'Bonjour');
+    await user.click(saveButton());
+    expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
+    expect(withdraw).not.toHaveBeenCalled();
+
+    await pressUndo(user, await openCell(user, cell('1', 'French')));
+    await user.click(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(edit).toHaveBeenCalledOnce();
+    expect(withdraw).toHaveBeenCalledOnce();
+  });
+
+  it('withdraws a failed save when the table closes', async () => {
+    const withdraw = vi.fn();
+    const { user } = renderOverServer(
+      () => () =>
+        Promise.resolve({ status: 'failed', retryable: true, withdraw }),
+    );
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.click(saveButton());
+    expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
+    cleanup();
+    expect(withdraw).toHaveBeenCalledOnce();
   });
 
   it('keeps another person’s change to the same string when the protocol changes during the save', async () => {

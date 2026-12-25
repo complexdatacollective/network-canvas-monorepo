@@ -2,6 +2,7 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
@@ -10,6 +11,7 @@ import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { duplicateProtocol, startDraft } from '~/actions/createProtocol';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { useCopyLink } from '~/hooks/useCopyLink';
+import { useIsMounted } from '~/hooks/useIsMounted';
 import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
 import {
   participantPath,
@@ -65,25 +67,30 @@ export function useProtocolActions(
   const { download } = useDownloadFile();
   const copyToClipboard = useCopyLink();
   const tellLostNames = useLostNamesNotice();
+  const isMounted = useIsMounted();
+  const [isStarting, setIsStarting] = useState(false);
 
   const isOlderSchema =
     live !== null && live.schemaVersion < CURRENT_SCHEMA_VERSION;
   const draftPath = protocolPath(lineageId, 'draft', { page: 'stages' });
 
   const startEditing = async () => {
+    setIsStarting(true);
     try {
       const opened = await startDraft(lineageId);
       if (opened.status !== 'open') {
         throw new Error(`Not opened: ${opened.status}`);
       }
       await tellLostNames(opened);
-      void push(draftPath);
+      if (isMounted.current) void push(draftPath);
     } catch {
       add({
         variant: 'destructive',
         title: <AppMessage message={messages.notEdited} />,
         description: <AppMessage message={messages.notEditedDescription} />,
       });
+    } finally {
+      setIsStarting(false);
     }
   };
 
@@ -92,6 +99,7 @@ export function useProtocolActions(
     /** Without one, there is no draft yet, and `start` makes it. */
     href?: Route;
     start: () => void;
+    isStarting: boolean;
   }> = {
     kind:
       draft === null
@@ -106,6 +114,7 @@ export function useProtocolActions(
           ? upgradePath(lineageId, live.versionNumber)
           : undefined,
     start: () => void startEditing(),
+    isStarting,
   };
 
   const copyLink = () =>

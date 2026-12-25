@@ -277,7 +277,7 @@ export default function ProtocolDetailsCard({
     // pasted, rather than refused.
     const next = stripXmlIllegalCharacters(raw.replace(/\n/g, ' '));
     const nextCount = countGraphemes(next);
-    nameCommits.clearFailure();
+    nameCommits.withdrawFailure();
 
     // Refuse only edits that push the count FURTHER past the limit. A name that
     // arrived over it (imported, or authored before this cap existed) stays
@@ -479,6 +479,7 @@ export default function ProtocolDetailsCard({
               if (!trimmed) {
                 setLocalName(nameCommits.latest);
                 resyncNameChannels(nameCommits.latest);
+                nameCommits.withdrawFailure();
                 return;
               }
               // Resync unconditionally, before the dispatch guard. A
@@ -508,6 +509,8 @@ export default function ProtocolDetailsCard({
                   type: 'setDetails',
                   name: trimmed,
                 });
+              } else {
+                nameCommits.withdrawFailure();
               }
             }}
             placeholder={intl.formatMessage(messages.enterProtocolName)}
@@ -566,13 +569,16 @@ export default function ProtocolDetailsCard({
           value={localDescription}
           onChange={(value) => {
             setLocalDescription(value ?? '');
-            descriptionCommits.clearFailure();
+            descriptionCommits.withdrawFailure();
           }}
           onBlur={() => {
             if (readOnly) return;
             const next = stripXmlIllegalCharacters(localDescription);
             setLocalDescription(next);
-            if (next === descriptionCommits.latest) return;
+            if (next === descriptionCommits.latest) {
+              descriptionCommits.withdrawFailure();
+              return;
+            }
             void descriptionCommits.commit(next, {
               type: 'setDetails',
               description: next,
@@ -656,23 +662,33 @@ export function ProtocolDetailsFields() {
   }
 
   const isUnsaved = useLatest(nameChanged || descriptionChanged);
-  const latestReset = useLatest(reset);
+  const latestDiscard = useLatest(() => {
+    nameCommits.abandonCommits();
+    descriptionCommits.abandonCommits();
+    reset();
+  });
   useEffect(() => register(isUnsaved), [register, isUnsaved]);
   useEffect(
-    () => onDiscardAll(() => latestReset()()),
-    [onDiscardAll, latestReset],
+    () => onDiscardAll(() => latestDiscard()()),
+    [onDiscardAll, latestDiscard],
   );
 
   const saveName = () => {
     if (readOnly || (nameChanged && nameError !== null)) return;
     setLocalName(nextName);
-    if (!nameChanged) return;
+    if (!nameChanged) {
+      nameCommits.withdrawFailure();
+      return;
+    }
     void nameCommits.commit(nextName, { type: 'setDetails', name: nextName });
   };
   const saveDescription = () => {
     if (readOnly) return;
     setLocalDescription(nextDescription);
-    if (!descriptionChanged) return;
+    if (!descriptionChanged) {
+      descriptionCommits.withdrawFailure();
+      return;
+    }
     void descriptionCommits.commit(nextDescription, {
       type: 'setDetails',
       description: nextDescription,
@@ -690,7 +706,7 @@ export function ProtocolDetailsFields() {
         value={localName}
         onChange={(value) => {
           setLocalName(value ?? '');
-          nameCommits.clearFailure();
+          nameCommits.withdrawFailure();
         }}
         onBlur={saveName}
         onKeyDown={(event) => {
@@ -712,7 +728,7 @@ export function ProtocolDetailsFields() {
         value={localDescription}
         onChange={(value) => {
           setLocalDescription(value ?? '');
-          descriptionCommits.clearFailure();
+          descriptionCommits.withdrawFailure();
         }}
         onBlur={saveDescription}
       />

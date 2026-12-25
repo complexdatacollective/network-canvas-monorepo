@@ -51,6 +51,7 @@ import {
 
 import type { EditOutcome, ProtocolEditorHost } from '../host/editorHost.ts';
 import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import { useWithdrawableEdit } from '../host/useWithdrawableEdit.ts';
 import { describeEditFailure } from '../languages/describeEditFailure.ts';
 import OwnModelFields, { readOwnModelFields } from './OwnModelFields.tsx';
 import { serviceProviderFor } from './reviewRun.ts';
@@ -831,12 +832,15 @@ function ModelStep() {
     readAccess,
   );
   const [failed, setFailed] = useState<EditOutcome | null>(null);
+  const { edit, abandon } = useWithdrawableEdit(host.edit);
+  // What was typed is saved again only from this step.
+  useEffect(() => abandon, [abandon]);
   useEffect(() => {
     setBeforeNext(async () => {
       const studyContext = completeStudyContext(readStudyDetails(data));
       // The earlier steps validated what they contain, so this is complete.
       if (!studyContext) return false;
-      const outcome = await host.edit({
+      const { outcome } = await edit({
         type: 'setReviewStudyContext',
         studyContext,
       });
@@ -845,7 +849,7 @@ function ModelStep() {
       return saved;
     });
     return () => setBeforeNext(null);
-  }, [setBeforeNext, host, data]);
+  }, [setBeforeNext, edit, data]);
   const refusal =
     failed === null ||
     (failed.status === 'readOnly' && access.state === 'editing')
