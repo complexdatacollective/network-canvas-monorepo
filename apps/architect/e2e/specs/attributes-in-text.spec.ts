@@ -91,18 +91,16 @@ test.describe('the Attribute menu', () => {
     await page.keyboard.type('{');
     await expect(attributes.menu()).toBeVisible();
     await expectNames(
-      attributes.menuGroup('Participant, Attributes').getByRole('option'),
+      attributes.menuGroup('Ego, Attributes').getByRole('option'),
       ['first_name', 'age', 'mood'],
     );
     await expectNames(
-      attributes
-        .menuGroup('Participant, Dynamic attributes')
-        .getByRole('option'),
+      attributes.menuGroup('Ego, Dynamic attributes').getByRole('option'),
       [/^Create dynamic attribute/],
     );
     await expectNames(
-      attributes.menuGroup('Participant, Functions').getByRole('option'),
-      ['First letters (attribute, how many)', 'Initials (attribute)'],
+      attributes.menuGroup('Ego, Functions').getByRole('option'),
+      ['First letters (text, how many)', 'Initials (text)'],
     );
     await expectNames(
       attributes.menuGroup('Interview, Attributes').getByRole('option'),
@@ -453,7 +451,7 @@ test.describe('a function', () => {
     await attributes.openMenu(PAGE_TEXT);
     await attributes
       .menu()
-      .getByRole('option', { name: 'First letters (attribute, how many)' })
+      .getByRole('option', { name: 'First letters (text, how many)' })
       .click();
     // The function goes in at once, with the keyboard in its attribute and
     // the menu of values of that attribute's type open.
@@ -524,7 +522,7 @@ test.describe('a dynamic attribute', () => {
     await page.keyboard.type(', ');
     await attributes.openMenu(PAGE_TEXT);
     await attributes
-      .menuGroup('Participant, Dynamic attributes')
+      .menuGroup('Ego, Dynamic attributes')
       .getByRole('option', { name: /^Create dynamic attribute/ })
       .click();
     const dialog = page.getByRole('dialog', {
@@ -532,9 +530,7 @@ test.describe('a dynamic attribute', () => {
     });
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByText(
-        'The new dynamic attribute is added to the participant, and you can use it in any stage.',
-      ),
+      dialog.getByText('The new dynamic attribute is added to the ego.'),
     ).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Mood word');
 

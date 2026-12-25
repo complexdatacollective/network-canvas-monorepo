@@ -53,7 +53,7 @@ export class TextAttributes {
   }
 
   /**
-   * One group of the menu, such as "Participant, Functions": an entity's
+   * One group of the menu, such as "Ego, Functions": an entity's
    * attributes, dynamic attributes or functions, the interview's attributes,
    * or the functions that are about no entity.
    */
