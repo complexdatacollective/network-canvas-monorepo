@@ -10,6 +10,7 @@ import {
   readApiKeyOrigins,
   readVersionForEditor,
 } from '~/actions/protocolEditing';
+import { createPreviewOpener } from '~/components/preview/createPreviewOpener';
 import {
   captureClientEvent,
   captureClientException,
@@ -123,7 +124,7 @@ export function connectProtocolClient({
     links,
     preview: {
       ...createPreviewOptions(),
-      open: () => Promise.reject(new Error('A preview cannot be opened yet')),
+      open: createPreviewOpener({ summary, source }),
     },
     preferences: createPreferences(lineageId),
     review: { storage: reviewStorage },
