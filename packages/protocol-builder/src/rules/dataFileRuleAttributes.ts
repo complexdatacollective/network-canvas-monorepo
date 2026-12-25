@@ -103,6 +103,34 @@ export const withUnmappedAttributesUnavailable = (
 };
 
 /**
+ * The attribute that a rule about a node compares, or nothing where the rule
+ * is about something else, does not name an attribute yet, or names one that
+ * `codebook` does not have.
+ */
+const nodeRuleVariable = (rule: RuleDraft, codebook: Readonly<Codebook>) => {
+  const type = rule.options?.type;
+  const attribute = rule.options?.attribute;
+  if (
+    rule.type !== 'node' ||
+    typeof type !== 'string' ||
+    typeof attribute !== 'string'
+  ) {
+    return undefined;
+  }
+  const variable = ruleVariable(
+    ruleVariables(codebook, 'node', type),
+    attribute,
+  );
+  return variable === undefined ? undefined : { type, attribute, variable };
+};
+
+/** Whether a rule about a node compares one of its dynamic attributes. */
+export const comparesDynamicAttribute = (
+  rule: RuleDraft,
+  codebook: Readonly<Codebook>,
+): boolean => isDynamicRuleVariable(nodeRuleVariable(rule, codebook)?.variable);
+
+/**
  * What is wrong with a rule that reads the rows of a data file, when it is
  * about an attribute that the rows do not carry; `undefined` otherwise.
  * Shown on the rule's row and refused by the rule set's validation alike.
@@ -117,34 +145,13 @@ export const unmappedRuleProblem = (
   intl: IntlShape,
 ): string | undefined => {
   if (rows === undefined) return undefined;
-  if (rule.type !== 'node') return undefined;
-  if (comparesDynamicAttribute(rule, codebook)) {
+  const compared = nodeRuleVariable(rule, codebook);
+  if (compared === undefined) return undefined;
+  const { type, attribute, variable } = compared;
+  if (isDynamicRuleVariable(variable)) {
     return intl.formatMessage(messages.ruleDynamicAttribute);
   }
-  const type = rule.options?.type;
-  const attribute = rule.options?.attribute;
-  if (typeof type !== 'string' || typeof attribute !== 'string') {
-    return undefined;
-  }
-  return ruleVariable(ruleVariables(codebook, 'node', type), attribute) !==
-    undefined && isUnmapped(rows, 'node', type, attribute)
+  return isUnmapped(rows, 'node', type, attribute)
     ? intl.formatMessage(messages.ruleAttributeNotMapped)
     : undefined;
-};
-
-/** Whether a rule about a node compares one of its dynamic attributes. */
-export const comparesDynamicAttribute = (
-  rule: RuleDraft,
-  codebook: Readonly<Codebook>,
-): boolean => {
-  const type = rule.options?.type;
-  const attribute = rule.options?.attribute;
-  return (
-    rule.type === 'node' &&
-    typeof type === 'string' &&
-    typeof attribute === 'string' &&
-    isDynamicRuleVariable(
-      ruleVariable(ruleVariables(codebook, 'node', type), attribute),
-    )
-  );
 };
