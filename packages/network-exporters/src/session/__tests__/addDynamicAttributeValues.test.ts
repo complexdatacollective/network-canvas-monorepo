@@ -83,7 +83,7 @@ describe('addDynamicAttributeValues', () => {
     const added = addDynamicAttributeValues(
       given,
       { ...protocol, ...currentProtocolLanguages },
-      { date: '2025-01-02' },
+      '2025-01-02',
     );
     expect(added.nodes.map(({ attributes }) => attributes)).toEqual([
       { [NAME]: 'Ada', [SHOWN]: 'Ada' },
@@ -100,7 +100,7 @@ describe('addDynamicAttributeValues', () => {
       addDynamicAttributeValues(
         given,
         { ...protocol, schemaVersion: 8 },
-        { date: '2025-01-02' },
+        '2025-01-02',
       ),
     ).toBe(given);
   });

@@ -16,8 +16,6 @@ import {
 import type { ProtocolExportInput } from '../input';
 import { ENCRYPTED_VALUE } from '../utils/encryptedAttribute';
 
-type Definitions = Readonly<Record<string, unknown>> | undefined;
-
 /**
  * The value of each of `definitions`, the dynamic attributes of `subject`, by
  * id, as an answer of its type is stored. One without a value is left out, as
@@ -25,7 +23,7 @@ type Definitions = Readonly<Record<string, unknown>> | undefined;
  * export has no plaintext of, is written as the answer itself is.
  */
 const valuesOf = (
-  definitions: Definitions,
+  definitions: Readonly<Record<string, unknown>> | undefined,
   subject: RuleSubject,
   interview: InterviewReads,
 ): [id: string, value: VariableValue][] =>
@@ -45,16 +43,13 @@ const valuesOf = (
 const withValues = <Entity extends NcEntity>(
   entity: Entity,
   values: readonly [id: string, value: VariableValue][],
-): Entity =>
-  values.length === 0
-    ? entity
-    : {
-        ...entity,
-        [entityAttributesProperty]: {
-          ...entity[entityAttributesProperty],
-          ...Object.fromEntries(values),
-        },
-      };
+): Entity => ({
+  ...entity,
+  [entityAttributesProperty]: {
+    ...entity[entityAttributesProperty],
+    ...Object.fromEntries(values),
+  },
+});
 
 /**
  * `network` with the value of every dynamic attribute of the protocol among
@@ -72,7 +67,7 @@ const withValues = <Entity extends NcEntity>(
 export const addDynamicAttributeValues = (
   network: NcNetwork,
   protocol: ProtocolExportInput,
-  { date }: Readonly<{ date: string | undefined }>,
+  date: string | undefined,
 ): NcNetwork => {
   if (protocol.schemaVersion === 8) return network;
   const { codebook } = protocol;

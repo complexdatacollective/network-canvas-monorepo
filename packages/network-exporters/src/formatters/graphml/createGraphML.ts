@@ -3,9 +3,7 @@ import { XMLSerializer } from '@xmldom/xmldom';
 import {
   caseProperty,
   protocolName,
-  sessionFinishTimeProperty,
   sessionProperty,
-  sessionStartTimeProperty,
 } from '@codaco/shared-consts';
 
 import type { ExportOptions } from '../../options';
@@ -85,10 +83,7 @@ async function graphMLGenerator(
       nodes: network.nodes,
       edges: network.edges,
       ego: network.ego,
-      date: exportedInterviewDate({
-        start: network.sessionVariables[sessionStartTimeProperty],
-        finish: network.sessionVariables[sessionFinishTimeProperty],
-      }),
+      date: exportedInterviewDate(network.sessionVariables),
     }),
   );
   graphElement.appendChild(generateDataElements(network.ego));

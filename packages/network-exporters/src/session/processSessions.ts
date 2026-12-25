@@ -62,24 +62,19 @@ export const processSessions = (
               `unreachable: protocol ${s.protocolHash} dropped earlier`,
             );
           }
-          const parsedSession = {
-            ...s,
-            network: addDynamicAttributeValues(
-              NcNetworkSchema.parse(s.network),
-              protocol,
-              {
-                date: exportedInterviewDate({
-                  start: s.startTime.toISOString(),
-                  finish: s.finishTime?.toISOString(),
-                }),
-              },
-            ),
-          };
-          return formatExportableSession(
-            parsedSession,
+          const session = formatExportableSession(
+            { ...s, network: NcNetworkSchema.parse(s.network) },
             protocol,
             exportOptions,
           );
+          return {
+            ...session,
+            ...addDynamicAttributeValues(
+              session,
+              protocol,
+              exportedInterviewDate(session.sessionVariables),
+            ),
+          };
         }),
       getInterviewId,
     )(resolvable).pipe(Effect.withSpan('format.buildVariables'));

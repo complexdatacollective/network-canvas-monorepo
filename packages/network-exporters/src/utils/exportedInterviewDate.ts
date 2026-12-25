@@ -1,3 +1,10 @@
+import {
+  sessionFinishTimeProperty,
+  sessionStartTimeProperty,
+} from '@codaco/shared-consts';
+
+import type { SessionVariables } from '../input';
+
 /**
  * The date of an interview, as a calendar date in UTC (`2025-01-02`): the day
  * on which it finished, or on which it started if it has not finished. It is
@@ -13,12 +20,12 @@
  * time zone (`interviewDate` in @codaco/interview).
  */
 export const exportedInterviewDate = ({
-  start,
-  finish,
-}: Readonly<{
-  start: string | undefined;
-  finish: string | undefined;
-}>): string | undefined => {
+  [sessionStartTimeProperty]: start,
+  [sessionFinishTimeProperty]: finish,
+}: Pick<
+  SessionVariables,
+  typeof sessionStartTimeProperty | typeof sessionFinishTimeProperty
+>): string | undefined => {
   const instant = finish ?? start;
   if (instant === undefined) return undefined;
   const date = new Date(instant);
