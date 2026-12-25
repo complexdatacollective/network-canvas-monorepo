@@ -375,6 +375,37 @@ export const KeptAsItsContentIsPutIn: Story = {
   },
 };
 
+/**
+ * A case that had no rules as the settings opened is shown as a problem. One
+ * that is added while they are open is not, until its rules are changed.
+ */
+export const ProblemsOfItsCases: Story = {
+  ...JustPutIn,
+  play: async (context) => {
+    await KeptAsItsContentIsPutIn.play?.(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText('Thank you for taking part.'));
+    await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());
+    const section = await select(canvasElement);
+    await waitFor(() =>
+      expect(within(section).getByText('Add at least one rule.')).toHaveClass(
+        'text-destructive-ink',
+      ),
+    );
+    await userEvent.click(
+      within(section).getByRole('button', { name: 'Add case' }),
+    );
+    const [before, added] = await waitFor(() => {
+      const found = within(section).getAllByText('Add at least one rule.');
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    await expect(before).toHaveClass('text-destructive-ink');
+    await expect(added).not.toHaveClass('text-destructive-ink');
+  },
+};
+
 /** Left before anything is chosen, by a press elsewhere, it is taken back. */
 export const LeftWithoutChoosing: Story = {
   ...JustPutIn,
@@ -434,6 +465,24 @@ export const StaysInPlace: Story = {
     await expect(
       Math.abs((await settledAt(below)).top - shown.top),
     ).toBeLessThanOrEqual(2);
+  },
+};
+
+/**
+ * The settings are shown once a press has ended, not as it begins, so that
+ * nothing moves between the press and its click, or as text is selected.
+ */
+export const ShownOnceThePressHasEnded: Story = {
+  play: async ({ canvasElement }) => {
+    const target = await within(canvasElement).findByText(ADULT_CONTENT);
+    // One user, who still has the button down when it is released.
+    const user = userEvent.setup();
+    await user.pointer({ keys: '[MouseLeft>]', target });
+    // The caret is in the section, which its frame shows.
+    await frameIn(canvasElement);
+    await expect(settingsIn(canvasElement)).toBeNull();
+    await user.pointer({ keys: '[/MouseLeft]', target });
+    await waitFor(() => expect(settingsIn(canvasElement)).not.toBeNull());
   },
 };
 
