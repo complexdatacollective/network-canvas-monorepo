@@ -13,7 +13,7 @@ import {
 /**
  * Files that the protocol declares but whose bytes the app could not read.
  *
- * The download fails. Leaving a file out would leave the stages that use it
+ * The download fails, unless the caller asks for a file without them. Leaving a file out would leave the stages that use it
  * referring to nothing, and the schema rejects such a reference, so the
  * researcher would receive a file that does not open anywhere.
  */
@@ -66,7 +66,7 @@ type ResolvedAsset = {
   id: string;
   // Collision-free entry name derived from the asset id (see `entryNameFor`).
   entryName: string;
-  data: Blob;
+  data: Blob | null;
 };
 
 // Two uploads can share a filename (`source` is set to `file.name`), so keying
@@ -116,9 +116,15 @@ export type BundledManifestEntry = {
 /** Reads the bytes of one file. Resolves `null` when there are none. */
 type AssetLookup = (assetId: string) => Promise<Blob | null>;
 
+type ZipOptions = {
+  /** Leaves out missing files, whose manifest entries stay, and still zips. */
+  skipMissing?: boolean;
+};
+
 const resolveManifestAssets = async (
   manifest: Record<string, BundledManifestEntry>,
   lookup: AssetLookup,
+  skipMissing: boolean,
 ): Promise<ResolvedAsset[]> => {
   const resolved: ResolvedAsset[] = [];
   const unresolved: string[] = [];
@@ -133,7 +139,7 @@ const resolveManifestAssets = async (
 
     const data = await lookup(assetId);
 
-    if (!data) {
+    if (!data && !skipMissing) {
       unresolved.push(assetDefinition.name);
       continue;
     }
@@ -161,9 +167,8 @@ const resolveManifestAssets = async (
 // Produce the manifest to write into the exported protocol.json: point each
 // resolved asset's `source` at its collision-free zip entry name.
 //
-// Every file entry is present in `resolved` — `resolveManifestAssets` refuses
-// the export otherwise — so nothing is dropped here and the manifest and the
-// zip cannot disagree.
+// Every file entry is present in `resolved`, also one whose file is left out: its
+// original `source` could be the entry name of another asset.
 const rewriteManifest = <Entry extends BundledManifestEntry>(
   manifest: Record<string, Entry>,
   resolved: ResolvedAsset[],
@@ -187,11 +192,12 @@ export const zipProtocol = async <Entry extends BundledManifestEntry>(
   document: object,
   manifest: Record<string, Entry> | undefined,
   lookup: AssetLookup,
+  { skipMissing = false }: ZipOptions = {},
 ): Promise<Blob> => {
   const zip = new JSZip();
 
   const resolved = manifest
-    ? await resolveManifestAssets(manifest, lookup)
+    ? await resolveManifestAssets(manifest, lookup, skipMissing)
     : [];
 
   // The exported protocol.json must stay self-consistent with the zip: rewrite
@@ -206,7 +212,7 @@ export const zipProtocol = async <Entry extends BundledManifestEntry>(
     const assetsFolder = zip.folder('assets');
     if (assetsFolder) {
       for (const asset of resolved) {
-        assetsFolder.file(asset.entryName, asset.data);
+        if (asset.data) assetsFolder.file(asset.entryName, asset.data);
       }
     }
   }
