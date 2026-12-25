@@ -203,11 +203,15 @@ export const CodebookForAFollower: Story = {
   parameters: at('codebook'),
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Codebook');
-    for (const button of within(canvasElement).getAllByRole('button', {
+    const [add] = within(canvasElement).getAllByRole('button', {
       name: 'Add attribute',
-    })) {
-      await expect(button).toBeDisabled();
-    }
+    });
+    if (add === undefined) throw new Error('No type is listed');
+    await expect(add).toHaveAttribute('aria-disabled', 'true');
+    add.focus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Ana Ruiz Ortega is editing/,
+    );
   },
 };
 

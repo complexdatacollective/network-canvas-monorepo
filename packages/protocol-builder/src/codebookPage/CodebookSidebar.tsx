@@ -20,7 +20,7 @@ import {
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
-import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
+import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 import SectionOutlineItem from '../stagePage/SectionOutlineItem.tsx';
 import {
   type CodebookFilter,
@@ -133,7 +133,6 @@ type CodebookSidebarProps = Readonly<{
   current: string | undefined;
   onSelect: (sectionKey: string) => void;
   onCreateType: (entity: 'node' | 'edge') => void;
-  readOnly: boolean;
 }>;
 
 /**
@@ -150,7 +149,6 @@ const CodebookSidebar = ({
   current,
   onSelect,
   onCreateType,
-  readOnly,
 }: CodebookSidebarProps) => {
   const intl = useAppIntl();
   const unusedOnlyId = useId();
@@ -226,7 +224,6 @@ const CodebookSidebar = ({
                   group.create && (
                     <CreateTypeButton
                       label={intl.formatMessage(group.create.label)}
-                      disabled={readOnly}
                       onClick={() =>
                         group.create && onCreateType(group.create.entity)
                       }
@@ -296,10 +293,9 @@ const SidebarGroup = ({
 
 const CreateTypeButton = ({
   label,
-  disabled,
   onClick,
-}: Readonly<{ label: string; disabled: boolean; onClick: () => void }>) => {
-  const readOnlyReasonId = useReadOnlyReasonId();
+}: Readonly<{ label: string; onClick: () => void }>) => {
+  const readOnly = useReadOnlyReason();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -309,13 +305,17 @@ const CreateTypeButton = ({
             size="sm"
             aria-label={label}
             icon={<Plus aria-hidden />}
-            disabled={disabled}
-            aria-describedby={readOnlyReasonId}
-            onClick={onClick}
+            aria-disabled={readOnly !== undefined || undefined}
+            aria-describedby={readOnly?.id}
+            onClick={() => {
+              if (readOnly === undefined) onClick();
+            }}
           />
         }
       />
-      <TooltipContent side="inline-end">{label}</TooltipContent>
+      <TooltipContent side="inline-end" className="max-w-64">
+        {readOnly?.text ?? label}
+      </TooltipContent>
     </Tooltip>
   );
 };

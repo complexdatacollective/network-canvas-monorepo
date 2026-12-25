@@ -79,11 +79,16 @@ export const ReadOnly: Story = {
       reason: { kind: 'person', displayName: Redacted.make('Ada') },
     },
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     const create = canvas.getByRole('button', { name: 'Create node type' });
-    await expect(create).toBeDisabled();
+    create.focus();
+    await expect(create).toHaveFocus();
+    await expect(create).toHaveAttribute('aria-disabled', 'true');
     await expect(create).toHaveAccessibleDescription(
       'Ada is editing this protocol, so you can read it but not change it.',
     );
+    await expect(
+      await within(canvasElement.ownerDocument.body).findByRole('tooltip'),
+    ).toHaveTextContent('Ada is editing this protocol');
   },
 };

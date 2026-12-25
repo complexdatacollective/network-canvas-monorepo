@@ -224,7 +224,9 @@ describe('the Codebook page', () => {
       );
     expect(changing.length).toBeGreaterThan(0);
     for (const button of changing) {
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      button.focus();
+      expect(button).toHaveFocus();
       expect(button).toHaveAccessibleDescription(/Ana Ruiz Ortega is editing/);
     }
     const before = host.protocol.getSnapshot().protocol;

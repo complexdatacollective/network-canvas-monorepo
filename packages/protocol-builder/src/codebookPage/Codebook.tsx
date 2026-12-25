@@ -525,7 +525,6 @@ const CodebookContent = ({
           current={current}
           onSelect={goTo}
           onCreateType={(entity) => editEntity(entity)}
-          readOnly={readOnly}
         />
         <div ref={tableRef} className="min-w-0">
           <output aria-live="polite" className="sr-only" lang="en">

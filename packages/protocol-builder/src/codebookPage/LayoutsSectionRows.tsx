@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 
 import {
@@ -12,7 +12,6 @@ import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import type { LayoutWithUsage } from '../display/codebookUsage.ts';
-import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
 import {
   describeUsage,
   Nothing,
@@ -25,6 +24,7 @@ import {
   typeSectionKey,
 } from './codebookSections.ts';
 import { DetailList, DetailRow } from './DetailList.tsx';
+import SectionAddButton from './SectionAddButton.tsx';
 import { useSectionElementIds } from './sectionElements.ts';
 import SectionHeader from './SectionHeader.tsx';
 import type { SectionRowsProps } from './TypeSectionRows.tsx';
@@ -118,7 +118,6 @@ const LayoutsSectionRows = ({
   const { rowControlId, sectionControlId, sectionElementId } =
     useSectionElementIds();
   const intl = useAppIntl();
-  const readOnlyReasonId = useReadOnlyReasonId();
   return (
     <TableBody
       id={sectionElementId(section.key)}
@@ -135,16 +134,10 @@ const LayoutsSectionRows = ({
           intl.formatMessage(messages.count, { count: section.layouts.length }),
         ]}
         actions={
-          <Button
-            variant="text"
-            size="sm"
-            icon={<Plus aria-hidden />}
-            disabled={readOnly}
-            aria-describedby={readOnlyReasonId}
+          <SectionAddButton
+            label={intl.formatMessage(messages.add)}
             onClick={onAddLayout}
-          >
-            {intl.formatMessage(messages.add)}
-          </Button>
+          />
         }
       />
       {expanded && section.layouts.length === 0 && (
