@@ -1,11 +1,16 @@
 import { get } from 'es-toolkit/compat';
 
-import type {
-  EntityDefinition,
-  Variable,
-  VariableType,
+import {
+  type CodebookDynamicAttributes,
+  type EntityDefinition,
+  FUNCTION_DEFINITIONS,
+  type Functions,
+  type VariableType,
 } from '@codaco/protocol-validation';
-import { entityAttributesProperty } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  readOwnProperty,
+} from '@codaco/shared-consts';
 
 // The shape `processProtocolSortRule` actually accepts. Wider than the
 // protocol `SortRule` so that rules carrying their own `type`/`hierarchy` pass
@@ -15,13 +20,19 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 // so an already-processed rule (whose property is a resolved path) is a valid
 // input, letting `processProtocolSortRule` be idempotent. `order` is the
 // protocol's custom order of an attribute's values.
-export type LegacyOrProtocolSortRule = {
+type PropertySortRule = {
   property: string | string[];
-  direction?: 'asc' | 'desc';
+  direction?: Direction;
   order?: (string | number)[];
   type?: SortType;
   hierarchy?: (string | number | boolean)[];
 };
+
+// A protocol rule that sorts by the result of a function: the id of a use of
+// one that the stage declares.
+type FunctionSortRule = { function: string; direction: Direction };
+
+export type LegacyOrProtocolSortRule = PropertySortRule | FunctionSortRule;
 
 /**
  * Creating a collator that is reused by string comparison is significantly faster
@@ -44,40 +55,38 @@ const collatorFor = (locale: string | undefined): Intl.Collator => {
   return collator;
 };
 
-/* Maps a `_createdIndex` index value to all items in an array */
-const withCreatedIndex = (items: Item[]) =>
-  items.map((item, _createdIndex) => ({ ...item, _createdIndex }));
+type SortFns = (a: Item, b: Item) => number;
 
-/* all items without the '_createdIndex' prop */
-const withoutCreatedIndex = (items: Item[]) =>
-  items.map(({ _createdIndex, ...originalItem }) => originalItem);
+/** The least first. */
+const leastFirst = <V>(first: V, second: V) =>
+  -Number(first < second) || Number(first > second);
 
-type PropertyGetter = (item: Item) => unknown;
+/** `compare`, which puts the least first, or its reverse for `desc`. */
+const inDirection = <V>(
+  direction: Direction | undefined,
+  compare: (first: V, second: V) => number,
+) =>
+  direction === 'asc'
+    ? compare
+    : (first: V, second: V) => compare(second, first);
 
 /**
- * Helper that returns a function compatible with Array.sort that uses an
- * arbitrary `propertyGetter` function to fetch values for comparison.
+ * Compares two items by the value that `read` finds on each. An item with no
+ * value comes after every item that has one, whatever the direction, and two
+ * items with no value tie, so that the next rule decides between them.
  */
-const asc = (propertyGetter: PropertyGetter) => (a: Item, b: Item) => {
-  const firstValue = propertyGetter(a);
-  const secondValue = propertyGetter(b);
-
-  if (firstValue === null || firstValue === undefined) {
-    return 1;
-  }
-
-  if (secondValue === null || secondValue === undefined) {
-    return -1;
-  }
-
-  return -Number(firstValue < secondValue) || Number(firstValue > secondValue);
-};
-
-/* As above, but with the items reversed (thereby reversing the sort order) */
-const desc = (propertyGetter: PropertyGetter) => (a: Item, b: Item) =>
-  asc(propertyGetter)(b, a);
-
-type SortFns = (a: Item, b: Item) => number;
+const missingLast =
+  <V>(
+    read: (item: Item) => V | undefined,
+    compare: (first: V, second: V) => number,
+  ): SortFns =>
+  (a, b) => {
+    const first = read(a);
+    const second = read(b);
+    if (first === undefined) return second === undefined ? 0 : 1;
+    if (second === undefined) return -1;
+    return compare(first, second);
+  };
 
 /**
  * Helper function that executes a series of functions in order, passing util
@@ -91,31 +100,44 @@ const chain =
     fns.reduce((diff, fn) => diff || fn(a, b), 0);
 
 /**
- * Generates a sort function for strings that handles null/undefined values by
- * placing them at the end of the list.
- *
- * Also places non-strings at the end of the sorting order.
+ * Generates a sort function for strings. A value that is not a string counts
+ * as missing.
  */
-const stringFunction =
-  ({ property, direction }: ProcessedSortRule, collator: Intl.Collator) =>
-  (a: Item, b: Item) => {
-    const firstValue: unknown = get(a, property, null);
-    const secondValue: unknown = get(b, property, null);
+const stringFunction = (
+  { property, direction }: ProcessedSortRule,
+  collator: Intl.Collator,
+) =>
+  missingLast(
+    (item) => {
+      const value: unknown = get(item, property);
+      return typeof value === 'string' ? value : undefined;
+    },
+    inDirection(direction, (first, second) => collator.compare(first, second)),
+  );
 
-    if (firstValue === null || typeof firstValue !== 'string') {
-      return 1;
-    }
+/**
+ * Generates a sort function for booleans: false first, or true first for
+ * `desc`. An attribute that was never answered sorts as the first of the two
+ * does, and one stored as null sorts last, or first for `desc`.
+ */
+const booleanFunction = ({
+  property,
+  direction = 'asc',
+}: ProcessedSortRule): SortFns => {
+  const unanswered = direction !== 'asc';
+  const compare = missingLast(
+    (item) => (get(item, property, unanswered) as unknown) ?? undefined,
+    leastFirst,
+  );
+  return direction === 'asc' ? compare : (a, b) => compare(b, a);
+};
 
-    if (secondValue === null || typeof secondValue !== 'string') {
-      return -1;
-    }
-
-    if (direction === 'asc') {
-      return collator.compare(firstValue, secondValue);
-    }
-
-    return collator.compare(secondValue, firstValue);
-  };
+/** Generates a sort function for numbers. */
+const numberFunction = ({ property, direction = 'asc' }: ProcessedSortRule) =>
+  missingLast(
+    (item) => (get(item, property) as unknown) ?? undefined,
+    inDirection(direction, leastFirst),
+  );
 
 /* The selected option values of a stored categorical attribute, or an empty
  * array when nothing is selected. Categorical attributes are stored as arrays
@@ -138,86 +160,51 @@ const bestHierarchyIndex = (
     return index < best ? index : best;
   }, Number.POSITIVE_INFINITY);
 
-const categoricalFunction =
-  ({ property, direction, hierarchy = [] }: ProcessedSortRule) =>
-  (a: Item, b: Item): number => {
-    // hierarchy is whatever order the options were specified in the variable
-    // definition. Compare the full selection set rather than only the first
-    // option, so distinct sets that share a first option are ordered correctly.
-    const firstValues = toCategoricalValues(get(a, property));
-    const secondValues = toCategoricalValues(get(b, property));
-
-    if (firstValues.length === 0 && secondValues.length === 0) {
-      return 0;
-    }
-    if (firstValues.length === 0) {
-      return 1;
-    }
-    if (secondValues.length === 0) {
-      return -1;
-    }
-
-    const firstIndex = bestHierarchyIndex(firstValues, hierarchy);
-    const secondIndex = bestHierarchyIndex(secondValues, hierarchy);
-
-    if (direction === 'asc') {
-      return firstIndex - secondIndex;
-    }
-    return secondIndex - firstIndex; // desc
-  };
+const categoricalFunction = ({
+  property,
+  direction,
+  hierarchy = [],
+}: ProcessedSortRule) =>
+  // hierarchy is whatever order the options were specified in the variable
+  // definition. Compare the full selection set rather than only the first
+  // option, so distinct sets that share a first option are ordered correctly.
+  missingLast(
+    (item) => {
+      const values = toCategoricalValues(get(item, property));
+      return values.length === 0
+        ? undefined
+        : bestHierarchyIndex(values, hierarchy);
+    },
+    inDirection(direction, leastFirst),
+  );
 
 /**
  * Creates a sort function that sorts items according to the index of their
- * property value in a hierarchy array.
+ * property value in a hierarchy array. A value that is not in the hierarchy
+ * comes after every value that is, and before no value.
  */
-const hierarchyFunction =
-  ({ property, direction = 'desc', hierarchy = [] }: ProcessedSortRule) =>
-  (a: Item, b: Item) => {
-    const firstValue: unknown = get(a, property, null);
-    const secondValue: unknown = get(b, property, null);
-    // Explicit null/undefined check (not a falsy guard) so option values of 0
-    // or false sort by their hierarchy index rather than being treated as
-    // missing and forced to the end.
-    if (firstValue === null || firstValue === undefined) {
-      return 1;
-    }
-    if (secondValue === null || secondValue === undefined) {
-      return -1;
-    }
-
-    // Widened so that any stored value can be looked up: one that is not in
-    // the hierarchy is simply not found.
-    const ranked: readonly unknown[] = hierarchy;
-    const firstIndex = ranked.indexOf(firstValue);
-    const secondIndex = ranked.indexOf(secondValue);
-
-    // If the value is not in the hierarchy, it is sorted to the end of the list
-    if (firstIndex === -1) {
-      return 1;
-    }
-    if (secondIndex === -1) {
-      return -1;
-    }
-
-    if (direction === 'asc') {
-      if (firstIndex > secondIndex) {
-        return -1;
-      }
-
-      if (firstIndex < secondIndex) {
-        return 1;
-      }
-    } else {
-      if (firstIndex < secondIndex) {
-        return -1;
-      }
-
-      if (firstIndex > secondIndex) {
-        return 1;
-      }
-    }
-    return 0;
-  };
+const hierarchyFunction = ({
+  property,
+  direction = 'desc',
+  hierarchy = [],
+}: ProcessedSortRule) => {
+  // Widened so that any stored value can be looked up: one that is not in
+  // the hierarchy is simply not found.
+  const ranked: readonly unknown[] = hierarchy;
+  // Only null and undefined are missing, so that the option values 0 and false
+  // sort by their index.
+  const valueOf = (item: Item) => (get(item, property) as unknown) ?? undefined;
+  return chain(
+    missingLast(valueOf, () => 0),
+    missingLast(
+      (item) => {
+        const index = ranked.indexOf(valueOf(item));
+        return index === -1 ? undefined : index;
+      },
+      inDirection(direction === 'asc' ? 'desc' : 'asc', leastFirst),
+    ),
+  );
+};
 
 /* The text of a value a custom order can list, or `undefined` for anything
  * else (a missing value among them). */
@@ -247,13 +234,10 @@ const orderPosition = (value: unknown, ranked: readonly string[]) => {
  */
 const orderFunction = ({ property, hierarchy = [] }: ProcessedSortRule) => {
   const ranked = hierarchy.map(String);
-  return (a: Item, b: Item) => {
-    const first = orderPosition(get(a, property), ranked);
-    const second = orderPosition(get(b, property), ranked);
-    if (first === undefined) return second === undefined ? 0 : 1;
-    if (second === undefined) return -1;
-    return first - second;
-  };
+  return missingLast(
+    (item) => orderPosition(get(item, property), ranked),
+    leastFirst,
+  );
 };
 
 /**
@@ -270,34 +254,16 @@ const onlyForNodeType =
     return 0;
   };
 
-const dateFunction =
-  ({ property, direction }: ProcessedSortRule) =>
-  (a: Item, b: Item) => {
-    // `Date.parse` reads its argument as text, so a missing or non-text value
-    // is read as the text it converts to, which is not a date.
-    const firstValueDate = Date.parse(String(get(a, property, null)));
-    const secondValueDate = Date.parse(String(get(b, property, null)));
-
-    if (Number.isNaN(firstValueDate)) {
-      return 1;
-    }
-
-    if (Number.isNaN(secondValueDate)) {
-      return -1;
-    }
-
-    if (direction === 'asc') {
-      return (
-        -Number(firstValueDate < secondValueDate) ||
-        Number(firstValueDate > secondValueDate)
-      );
-    }
-
-    return (
-      -Number(firstValueDate > secondValueDate) ||
-      Number(firstValueDate < secondValueDate)
-    );
-  };
+const dateFunction = ({ property, direction }: ProcessedSortRule) =>
+  missingLast(
+    (item) => {
+      // `Date.parse` reads its argument as text, so a missing or non-text
+      // value is read as the text it converts to, which is not a date.
+      const date = Date.parse(String(get(item, property, null)));
+      return Number.isNaN(date) ? undefined : date;
+    },
+    inDirection(direction, leastFirst),
+  );
 
 type Item = Record<string, unknown>;
 
@@ -313,33 +279,19 @@ const getRuleSortFunction = (
   rule: ProcessedSortRule,
   collator: Intl.Collator,
 ) => {
-  const {
-    property,
-    direction = 'asc',
-    type, // REQUIRED! number, boolean, string, date, hierarchy, categorical, order
-  } = rule;
-
-  // LIFO/FIFO rule sorted by _createdIndex
-  if (property === '*') {
-    return direction === 'asc'
-      ? asc((item: Item) => get(item, '_createdIndex'))
-      : desc((item) => get(item, '_createdIndex'));
-  }
+  // REQUIRED! number, boolean, string, date, hierarchy, categorical, order
+  const { type } = rule;
 
   if (type === 'string') {
     return stringFunction(rule, collator);
   }
 
   if (type === 'boolean') {
-    return direction === 'asc'
-      ? asc((item) => get(item, property, false))
-      : desc((item) => get(item, property, true));
+    return booleanFunction(rule);
   }
 
   if (type === 'number') {
-    return direction === 'asc'
-      ? asc((item) => get(item, property, Number.POSITIVE_INFINITY))
-      : desc((item) => get(item, property, Number.NEGATIVE_INFINITY));
+    return numberFunction(rule);
   }
 
   if (type === 'date') {
@@ -394,11 +346,7 @@ const createSorter = <T extends Item = Item>(
   const sortFunctions = sortRules.map((rule) =>
     getSortFunction(rule, collator),
   );
-  return (items: T[]) =>
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the sort only reorders; stripping `_createdIndex` returns the same items, typed as records by the spread
-    withoutCreatedIndex(
-      withCreatedIndex(items).toSorted(chain(...sortFunctions)),
-    ) as T[];
+  return (items: T[]): T[] => items.toSorted(chain(...sortFunctions));
 };
 
 type SortType =
@@ -468,6 +416,14 @@ const propertyWithAttributePath = (rule: {
   return [entityAttributesProperty, rule.property];
 };
 
+/** What a rule can sort by, besides an attribute. */
+export type SortDefinitions = Readonly<{
+  /** The dynamic attributes that a rule's `property` can name, by id. */
+  dynamicAttributes?: CodebookDynamicAttributes | undefined;
+  /** The uses of functions of the stage whose rules they are, by id. */
+  functions?: Functions | undefined;
+}>;
+
 /**
  * Function that provides a compatibility layer between the old and new sort
  * systems.
@@ -480,10 +436,29 @@ const propertyWithAttributePath = (rule: {
  * The new system uses a 'type' property to do this. This function maps the
  * variable type to the new type by looking up the variable definition in the
  * codebook.
+ *
+ * A rule by a dynamic attribute or a function becomes a rule by an attribute
+ * with its id, of the type of its value. The nodes store no such attribute, so
+ * the rule says what gives its value (`workedOut`), and `sortNodes` puts the
+ * value there before it sorts.
  */
 export const processProtocolSortRule =
-  (codebookVariables: EntityDefinition['variables']) =>
+  (
+    codebookVariables: EntityDefinition['variables'],
+    { dynamicAttributes, functions }: SortDefinitions = {},
+  ) =>
   (sortRule: LegacyOrProtocolSortRule): ProcessedSortRule => {
+    if ('function' in sortRule) {
+      const { function: id, direction } = sortRule;
+      const use = readOwnProperty(functions, id);
+      return {
+        property: [entityAttributesProperty, id],
+        direction,
+        type: mapNCType(use && FUNCTION_DEFINITIONS[use.function].result),
+        workedOut: { kind: 'function', id },
+      };
+    }
+
     // Idempotency guard: a rule that already carries a `type` has either been
     // processed by this function or was hand-authored with sorter-ready fields
     // (e.g. dashboard rules). Re-running the codebook lookup would resolve
@@ -493,50 +468,54 @@ export const processProtocolSortRule =
       return { ...sortRule, type: sortRule.type };
     }
 
+    const { property, order } = sortRule;
     // An own-property lookup, not a lodash path: the property is not checked
-    // against the codebook, and may be '*', 'type' or a roster column, so a
-    // name such as `constructor` or `a.b` must not reach the prototype or be
-    // read as a path.
-    const variableDefinition: Variable | null =
-      codebookVariables !== undefined &&
-      typeof sortRule.property === 'string' &&
-      Object.hasOwn(codebookVariables, sortRule.property)
-        ? (codebookVariables[sortRule.property] ?? null)
-        : null;
+    // against the codebook, so a name such as `constructor` or `a.b` must not
+    // reach the prototype or be read as a path.
+    const id = typeof property === 'string' ? property : undefined;
+    const attribute = readOwnProperty(codebookVariables, id);
+    const dynamicAttribute =
+      attribute === undefined
+        ? readOwnProperty(dynamicAttributes, id)
+        : undefined;
+    const definition = attribute ?? dynamicAttribute;
+    const workedOut: Pick<ProcessedSortRule, 'workedOut'> =
+      id === undefined || dynamicAttribute === undefined
+        ? {}
+        : { workedOut: { kind: 'dynamicAttribute', id } };
 
-    if (sortRule.order !== undefined) {
+    if (order !== undefined) {
       return {
         property:
-          variableDefinition === null
-            ? sortRule.property
+          definition === undefined
+            ? property
             : propertyWithAttributePath(sortRule),
         type: 'order',
-        hierarchy: sortRule.order,
+        hierarchy: order,
+        ...workedOut,
       };
     }
 
     // Don't modify the rule if there is no variable definition matching the
     // property. Assume string
-    if (variableDefinition === null) {
+    if (definition === undefined) {
       return {
         ...sortRule,
         type: 'string',
       };
     }
 
-    const { type } = variableDefinition;
-
     return {
       ...sortRule,
       property: propertyWithAttributePath(sortRule),
-      type: mapNCType(type),
-      // Generate a hierarchy if the variable is ordinal based on the ordinal options
-      ...(type === 'ordinal' && {
-        hierarchy: variableDefinition.options.map((option) => option.value),
+      type: mapNCType(definition.type),
+      // Generate a hierarchy from the options of an ordinal or a categorical
+      // definition, in the order the options are in.
+      ...((definition.type === 'ordinal' ||
+        definition.type === 'categorical') && {
+        hierarchy: definition.options.map((option) => option.value),
       }),
-      ...(type === 'categorical' && {
-        hierarchy: variableDefinition.options.map((option) => option.value),
-      }),
+      ...workedOut,
     };
   };
 
@@ -550,6 +529,9 @@ export type ProcessedSortRule = {
   // Only nodes of this type are separated by the rule; they come before
   // nodes of any other type, whatever the direction.
   nodeType?: string;
+  // Set where the nodes do not store the value that the rule compares, because
+  // it is that of a dynamic attribute or a function: which one gives it.
+  workedOut?: Readonly<{ kind: 'dynamicAttribute' | 'function'; id: string }>;
 };
 
 export default createSorter;

@@ -46,6 +46,12 @@ import { ENGLISH_FORMS } from './englishForms.ts';
 
 const anObjectId = expect.toSatisfy(isProtocolObjectId);
 
+/** The id of a use of Existing order, as a stage's `functions` stores it. */
+const EXISTING_ORDER = '0d4f7a6e-2b1c-4c3d-8e5f-9a0b1c2d3e4f';
+const existingOrder = {
+  [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+} as const;
+
 /**
  * Validates a built protocol against the current schema. The builder emits the
  * interview payload's `id` and `assets` in place of a protocol file's `name`.
@@ -2460,22 +2466,23 @@ describe('e2e-matrix builder extensions', () => {
     const soc = synth.addStage('Sociogram', {
       subject: { entity: 'node', types: [person.id, place.id] },
       initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
+      functions: existingOrder,
     });
     soc.addPrompt({
       sortOrder: [
         { property: '@type', order: [place.id, person.id] },
         { type: place.id, property: 'name', direction: 'desc' },
-        { property: '*', direction: 'asc' },
+        { function: EXISTING_ORDER, direction: 'asc' },
       ],
     });
-    // The rules by node type and by nomination order name no node type.
+    // The rules by node type and by a function name no node type.
     const stage = synth.getProtocol().stages[0] as {
       prompts: { sortOrder?: unknown }[];
     };
     expect(stage.prompts[0]?.sortOrder).toEqual([
       { id: anObjectId, property: '@type', order: [place.id, person.id] },
       { id: anObjectId, type: place.id, property: 'name', direction: 'desc' },
-      { id: anObjectId, property: '*', direction: 'asc' },
+      { id: anObjectId, function: EXISTING_ORDER, direction: 'asc' },
     ]);
     expect(synth.getNetwork().nodes.map(({ type }) => type)).toEqual([
       person.id,
@@ -2532,6 +2539,44 @@ describe('e2e-matrix builder extensions', () => {
       ],
     });
     expectValid(synth);
+  });
+
+  it('sorts bins and a roster by a function of the stage', async () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const sortOrder = [
+      { function: EXISTING_ORDER, direction: 'desc' as const },
+    ];
+    const subject = { entity: 'node' as const, types: [person.id] };
+    const options = { subject, functions: existingOrder };
+    synth.addStage('OrdinalBin', options).addPrompt({
+      bucketSortOrder: sortOrder,
+    });
+    synth.addStage('CategoricalBin', options).addPrompt({
+      binSortOrder: sortOrder,
+    });
+    synth
+      .addStage('NameGeneratorRoster', {
+        ...options,
+        sortOptions: { sortOrder },
+      })
+      .addPrompt();
+
+    const written = [{ id: anObjectId, ...sortOrder[0] }];
+    expect(synth.getProtocol().stages).toMatchObject([
+      {
+        functions: existingOrder,
+        prompts: [{ bucketSortOrder: written }],
+      },
+      { functions: existingOrder, prompts: [{ binSortOrder: written }] },
+      { functions: existingOrder, sortOptions: { sortOrder: written } },
+      { type: 'FinishSession' },
+    ]);
+    // The roster's data file is only a name here, and is reported as missing.
+    const { error } = await validateSynthetic(synth.getProtocol());
+    expect(
+      (error?.issues ?? []).filter(({ path }) => !path.includes('dataSource')),
+    ).toEqual([]);
   });
 
   it('defaults the node types of a One-to-Many prompt to those that the edge type connects', () => {

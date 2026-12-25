@@ -34,7 +34,6 @@ import {
   isVariableId,
   messageText,
   NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
   type ProtocolObjectId,
   stageWithoutUnshownWording,
   suppliedStageSettingPaths,
@@ -584,15 +583,13 @@ const withRowIds = <Row extends object>(
   }));
 
 // A sort rule that names no node type sorts the stage's first node type,
-// unless it sorts by nomination order or by node type.
+// unless it sorts by a function or by node type.
 const typedSortRules = (
   rules: readonly NodeTypeSortRuleInput[],
   nodeType: string,
 ): NodeTypeSortRuleEntry[] =>
   rules.map((rule): NodeTypeSortRuleEntry => {
-    if (rule.property === NOMINATION_ORDER_SORT_KEY && 'direction' in rule) {
-      return { property: NOMINATION_ORDER_SORT_KEY, direction: rule.direction };
-    }
+    if ('function' in rule) return rule;
     if (rule.property === NODE_TYPE_SORT_KEY && 'order' in rule) {
       return { property: NODE_TYPE_SORT_KEY, order: rule.order.map(String) };
     }

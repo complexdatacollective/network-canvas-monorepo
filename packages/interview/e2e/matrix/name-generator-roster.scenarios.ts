@@ -6,6 +6,10 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 import { AnonymisationFixture } from '../fixtures/anonymisation-fixture.js';
 import { expect } from '../fixtures/matrix-test.js';
 import { NameGeneratorRosterFixture } from '../fixtures/name-generator-roster-fixture.js';
+import {
+  EXISTING_ORDER,
+  EXISTING_ORDER_FUNCTIONS,
+} from '../helpers/existing-order.js';
 import { DEV_PROTOCOL_ASSETS_DIR } from '../helpers/protocol-paths.js';
 import type { SyntheticAssetSpec } from '../helpers/synthetic-payload.js';
 import type { InterfaceScenarios } from './types.js';
@@ -404,7 +408,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
 
     {
       id: 'roster-sort-order-omitted-desc-and-insertion',
-      covers: ['sortOptions.sortOrder', 'sortOptions.sortOrder=*'],
+      covers: ['sortOptions.sortOrder', 'sortOptions.sortOrder=existingOrder'],
       build: () => {
         const synth = new SyntheticInterview();
         const personType = synth.addNodeType({ name: 'Person' });
@@ -440,14 +444,15 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
           })
           .addPrompt({ text: 'Please add anyone you recognise.' });
 
-        // Stage 3: '*' (insertion-order scalar) descending.
+        // Stage 3: Existing order, descending.
         synth
           .addStage('NameGeneratorRoster', {
             label: 'Insertion descending',
             subject: { entity: 'node', types: [personType.id] },
             dataSource: 'jsonRoster',
+            functions: EXISTING_ORDER_FUNCTIONS,
             sortOptions: {
-              sortOrder: [{ property: '*', direction: 'desc' }],
+              sortOrder: [{ function: EXISTING_ORDER, direction: 'desc' }],
             },
           })
           .addPrompt({ text: 'Please add anyone you recognise.' });
@@ -486,7 +491,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
 
         await interview.next();
 
-        // Stage 3: insertion order reversed ('*' descending).
+        // Stage 3: the reverse of the order of the rows in the data file.
         await expect
           .poll(() => roster.sourceLabels())
           .toEqual([

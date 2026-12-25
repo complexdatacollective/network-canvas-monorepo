@@ -167,6 +167,12 @@
       "id": "c34971a5-e8bb-5897-b430-7053ba7c3b8b",
       "label": "One to Many Dyad Census",
       "type": "OneToManyDyadCensus",
+      "functions": {
+        "cef7ee01-ce36-4dcc-9f65-90624af720e9": {
+          "function": "existingOrder",
+          "about": "node"
+        }
+      },
       "prompts": [
         {
           "id": "97256bc5-631c-5ae2-8b7e-18ded744279a",
@@ -180,7 +186,7 @@
           "bucketSortOrder": [
             {
               "id": "865e2c77-0079-5936-a3b8-e2e55f73179d",
-              "property": "*",
+              "function": "cef7ee01-ce36-4dcc-9f65-90624af720e9",
               "direction": "desc"
             }
           ],
@@ -963,6 +969,12 @@
       "behaviours": {
         "automaticLayout": true
       },
+      "functions": {
+        "f49ea13b-6c6d-4a7f-a606-1b0d25c0c18c": {
+          "function": "existingOrder",
+          "about": "node"
+        }
+      },
       "prompts": [
         {
           "id": "c1085b44-fcd2-5a7b-841d-2720fa91fe0f",
@@ -973,7 +985,7 @@
           "sortOrder": [
             {
               "id": "5c1200a6-8b5b-5162-903c-cff604ca6295",
-              "property": "*",
+              "function": "f49ea13b-6c6d-4a7f-a606-1b0d25c0c18c",
               "direction": "desc"
             }
           ],
@@ -1064,6 +1076,12 @@
         "image": "quadrant-1",
         "skewedTowardCenter": true
       },
+      "functions": {
+        "0e043ceb-fbfd-40e8-9178-99362d267d7e": {
+          "function": "existingOrder",
+          "about": "node"
+        }
+      },
       "prompts": [
         {
           "id": "f5f073b1-a1f3-55a7-ba69-bfafaa332223",
@@ -1074,7 +1092,7 @@
           "sortOrder": [
             {
               "id": "5e5faa44-52eb-5121-b841-990a6a5b7774",
-              "property": "*",
+              "function": "0e043ceb-fbfd-40e8-9178-99362d267d7e",
               "direction": "desc"
             }
           ]

@@ -3,7 +3,12 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
-import type { NodeTypeSortRule, Variable } from '@codaco/protocol-validation';
+import type {
+  Functions,
+  NodeTypeSortRule,
+  ValuesCodebook,
+  Variable,
+} from '@codaco/protocol-validation';
 import type { NcNode } from '@codaco/shared-consts';
 
 import {
@@ -13,29 +18,38 @@ import {
 } from '../interfaces/Anonymisation/useDecryptionScope';
 import { useContentLocale } from '../localization/ProtocolLocalizationProvider';
 import { makeGetCodebookVariablesForNodeType } from '../selectors/protocol';
+import { getStageRuleReads } from '../selectors/session';
 import {
   type ProcessedSortRule,
   processProtocolSortRule,
 } from '../utils/createSorter';
 import {
   comparedEncryptedValues,
+  nodeDynamicAttributes,
+  readsForSorting,
   sortNodes,
   useKeptOrder,
 } from './useSortedNodeList';
+import { useStageSelector } from './useStageSelector';
 
 /**
  * A protocol rule in the form the sorter reads. A rule's `type` is a node
  * type, while the sorter reads `type` as the kind of comparison it makes, so
  * the node type becomes the rule's `nodeType` and the attribute is resolved
- * against that type's own variables.
+ * against that type's own attributes and dynamic attributes. A rule by a
+ * function names no node type, and compares every node.
  */
 const processNodeTypeSortRule = (
   rule: NodeTypeSortRule,
   variablesForType: (type: string) => Record<string, Variable>,
+  codebook: ValuesCodebook | undefined,
+  functions: Functions | undefined,
 ): ProcessedSortRule => {
   if ('type' in rule) {
     const { type, property } = rule;
-    const process = processProtocolSortRule(variablesForType(type));
+    const process = processProtocolSortRule(variablesForType(type), {
+      dynamicAttributes: nodeDynamicAttributes(codebook, type),
+    });
     return {
       ...('order' in rule
         ? process({ property, order: rule.order })
@@ -43,21 +57,19 @@ const processNodeTypeSortRule = (
       nodeType: type,
     };
   }
-  if ('order' in rule) {
-    return { property: 'type', type: 'order', hierarchy: rule.order };
+  if ('function' in rule) {
+    return processProtocolSortRule(undefined, { functions })(rule);
   }
-  return processProtocolSortRule(undefined)({
-    property: rule.property,
-    direction: rule.direction,
-  });
+  return { property: 'type', type: 'order', hierarchy: rule.order };
 };
 
 /**
  * The nodes of a stage showing several node types, sorted by `rules` in list
  * order, each rule breaking the ties the earlier ones leave.
  *
- * A rule about an attribute separates only the nodes of its node type, and
- * puts them before the nodes of every other type. Nodes the rules do not
+ * A rule about an attribute or a dynamic attribute separates only the nodes of
+ * its node type, and puts them before the nodes of every other type. A rule by
+ * a function separates the nodes of every type. Nodes the rules do not
  * separate are grouped by type in the order of the stage's `subjectTypes`,
  * and otherwise keep the order they came in.
  */
@@ -95,16 +107,21 @@ function useNodeTypeSorting<T extends NcNode>(
 ): { sorted: T[]; settling: boolean } {
   const variablesForType = useSelector(makeGetCodebookVariablesForNodeType);
   const locale = useContentLocale();
+  const stageReads = useStageSelector(getStageRuleReads);
+  const { functions, interview } = stageReads;
+  const { codebook } = interview;
 
   const processed = useMemo(
     (): ProcessedSortRule[] => [
       ...(rules ?? []).map((rule) =>
-        processNodeTypeSortRule(rule, variablesForType),
+        processNodeTypeSortRule(rule, variablesForType, codebook, functions),
       ),
       { property: 'type', type: 'order', hierarchy: [...subjectTypes] },
     ],
-    [rules, subjectTypes, variablesForType],
+    [rules, subjectTypes, variablesForType, codebook, functions],
   );
+
+  const reads = readsForSorting(processed, stageReads);
 
   const values = useMemo(
     () => comparedEncryptedValues(nodes, processed, variablesForType),
@@ -115,8 +132,9 @@ function useNodeTypeSorting<T extends NcNode>(
   const outcomeOf = useMemo(() => outcomesIn(scope), [scope]);
 
   const sorted = useMemo(
-    () => sortNodes(nodes, processed, variablesForType, outcomeOf, locale),
-    [nodes, processed, variablesForType, outcomeOf, locale],
+    () =>
+      sortNodes(nodes, processed, variablesForType, outcomeOf, locale, reads),
+    [nodes, processed, variablesForType, outcomeOf, locale, reads],
   );
   return { sorted, settling: keyInForce && scope === undefined };
 }

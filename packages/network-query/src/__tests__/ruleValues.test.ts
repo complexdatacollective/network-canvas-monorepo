@@ -22,7 +22,11 @@ import type { RuleReads } from '../interviewReads.ts';
 import { logicInputsFor, readDynamicValue } from '../logicInputs.ts';
 import { networkPanelNodes } from '../panelNodes.ts';
 import getQuery from '../query.ts';
-import { dynamicAttributeReading, type RuleSubject } from '../ruleValues.ts';
+import {
+  dynamicAttributeReading,
+  functionReading,
+  type RuleSubject,
+} from '../ruleValues.ts';
 import { isStageSkipped } from '../skipLogic.ts';
 import { holds, readsOf, stageSourcesOf } from './helpers.ts';
 import {
@@ -462,6 +466,38 @@ describe('rules about functions', () => {
   it('match nothing but "has no answer" where the stage does not declare the function', () => {
     expect(met([functionRule(STAGE_COUNT, 'EXACTLY', 3)])).toBe(false);
     expect(met([functionRule(STAGE_COUNT, 'NOT_EXISTS')])).toBe(true);
+  });
+
+  it('give a node its place in the whole network, whatever order a filter returns the nodes in', () => {
+    const EXISTING_ORDER = testId('stage existing order');
+    const withOrder = readsOf(network, codebook, {
+      ...functions,
+      [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+    });
+    // The first rule finds the people added later, so they come first.
+    const { nodes } = filter(
+      {
+        join: 'OR',
+        rules: [
+          functionRule(NODE_NUMBER, 'GREATER_THAN', 1),
+          functionRule(NODE_NUMBER, 'EXACTLY', 1),
+        ],
+      },
+      withOrder,
+    )(network);
+    const placeOf = (of: NcNode) => {
+      const reading = functionReading(
+        EXISTING_ORDER,
+        { entity: 'node', of },
+        withOrder,
+      );
+      return reading.missing ? undefined : reading.value;
+    };
+    const inNetwork = network.nodes.map(({ _uid }) => _uid);
+    expect(nodes.map(({ _uid }) => _uid)).not.toEqual(inNetwork);
+    expect(nodes.map(placeOf)).toEqual(
+      nodes.map(({ _uid }) => inNetwork.indexOf(_uid) + 1),
+    );
   });
 
   it('are asked once in skip logic, by the date that the interview gives', () => {

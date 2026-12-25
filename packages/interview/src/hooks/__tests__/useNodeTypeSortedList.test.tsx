@@ -9,7 +9,11 @@ import {
   getLocaleMetadata,
   type NodeTypeSortRule,
 } from '@codaco/protocol-validation';
-import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  functionName,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -17,6 +21,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
+import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { createInitialNetwork } from '../../contract/network';
 import type { InterviewPayload } from '../../contract/types';
 import { store as createStore } from '../../store/store';
@@ -30,6 +35,10 @@ const AGE = testVariableId('age');
 const COLOURS = testVariableId('colours');
 const RANK = testVariableId('rank');
 const TITLE = testVariableId('title');
+const NEXT_AGE = testId('dynamic next age');
+const AGE_PLUS_ONE = testId('function age plus one');
+const EXISTING_ORDER = testId('function existing order');
+const NODE_NUMBER = testId('function node number');
 
 const option = (value: string | number) => ({
   id: testId(`option ${value}`),
@@ -37,7 +46,7 @@ const option = (value: string | number) => ({
   value,
 });
 
-const payload: InterviewPayload = {
+const payloadWith = (nodes: NcNode[]): InterviewPayload => ({
   session: {
     id: 'session-1',
     startTime: '2026-01-01T00:00:00.000Z',
@@ -45,7 +54,7 @@ const payload: InterviewPayload = {
     exportTime: null,
     lastUpdated: '2026-01-01T00:00:00.000Z',
     localeOptions: [getLocaleMetadata('en')],
-    network: createInitialNetwork(),
+    network: { ...createInitialNetwork(), nodes },
   },
   protocol: {
     id: 'protocol-1',
@@ -77,6 +86,19 @@ const payload: InterviewPayload = {
               options: [option(1), option(2), option(3)],
             },
           },
+          functions: {
+            [AGE_PLUS_ONE]: {
+              function: 'add',
+              values: [{ value: attributeName('node', AGE) }, { number: 1 }],
+            },
+          },
+          dynamicAttributes: {
+            [NEXT_AGE]: {
+              name: 'next age',
+              type: 'number',
+              value: { value: functionName(AGE_PLUS_ONE) },
+            },
+          },
         }),
         [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Place',
@@ -88,14 +110,20 @@ const payload: InterviewPayload = {
         }),
       },
     },
-    stages: [],
+    stages: [
+      {
+        id: testId('stage'),
+        type: 'Information',
+        label: 'Information',
+        content: { en: 'Hello' },
+        functions: {
+          [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+          [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+        },
+      },
+    ],
   },
-};
-const store = createStore(payload, { onSync: () => Promise.resolve() });
-
-const wrapper = ({ children }: { children: ReactNode }) => (
-  <Provider store={store}>{children}</Provider>
-);
+});
 
 const node = (
   id: string,
@@ -135,9 +163,12 @@ const nodeTypeRule = (order: string[]): NodeTypeSortRule => ({
   order,
 });
 
-const nominationRule = (direction: 'asc' | 'desc'): NodeTypeSortRule => ({
-  id: testId('sort by nomination'),
-  property: '*',
+const functionRule = (
+  id: string,
+  direction: 'asc' | 'desc',
+): NodeTypeSortRule => ({
+  id: testId(`sort by ${id}`),
+  function: id,
   direction,
 });
 
@@ -151,15 +182,26 @@ const nodes = [
   node('amir', PERSON, { [NAME]: 'Amir', [AGE]: 10 }),
 ];
 
+/** The order in which `rules` put `list`, in an interview with `network`. */
 const sorted = (
   rules: NodeTypeSortRule[] | undefined,
   list: NcNode[] = nodes,
-) =>
-  ids(
+  network: NcNode[] = list,
+) => {
+  const store = createStore(payloadWith(network), {
+    onSync: () => Promise.resolve(),
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <Provider store={store}>
+      <CurrentStepProvider>{children}</CurrentStepProvider>
+    </Provider>
+  );
+  return ids(
     renderHook(() => useNodeTypeSortedList(list, rules, [PERSON, PLACE]), {
       wrapper,
     }).result.current,
   );
+};
 
 describe('useNodeTypeSortedList', () => {
   it('applies the rules in list order, each breaking the ties the earlier ones leave', () => {
@@ -201,18 +243,36 @@ describe('useNodeTypeSortedList', () => {
     ]);
   });
 
-  it('sorts every node by nomination order, whatever its type', () => {
-    expect(sorted([nominationRule('desc')])).toEqual([
-      'amir',
-      'cafe',
-      'zoe',
+  it('sorts every node by the existing order, whatever its type and its place in the list', () => {
+    const list = nodes.toSorted((a, b) => a.type.localeCompare(b.type));
+    expect(ids(list)).not.toEqual(ids(nodes));
+    expect(sorted([functionRule(EXISTING_ORDER, 'desc')], list, nodes)).toEqual(
+      ['amir', 'cafe', 'zoe', 'park'],
+    );
+    expect(sorted([functionRule(EXISTING_ORDER, 'asc')], list, nodes)).toEqual([
       'park',
+      'zoe',
+      'cafe',
+      'amir',
     ]);
-    expect(sorted([nominationRule('asc')])).toEqual([
-      'park',
-      'zoe',
-      'cafe',
+  });
+
+  it('sorts the nodes of every type by a function, and leaves its ties to the next rule', () => {
+    // Each type has a first and a second node.
+    expect(
+      sorted([
+        functionRule(NODE_NUMBER, 'desc'),
+        nodeTypeRule([PLACE, PERSON]),
+      ]),
+    ).toEqual(['cafe', 'amir', 'park', 'zoe']);
+  });
+
+  it('sorts only the nodes of its type by a dynamic attribute', () => {
+    expect(sorted([rule(PERSON, NEXT_AGE, 'desc')])).toEqual([
       'amir',
+      'zoe',
+      'park',
+      'cafe',
     ]);
   });
 

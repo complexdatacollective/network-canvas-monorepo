@@ -211,6 +211,14 @@ const resultOf = (
     }
     case 'today':
       return present(sources.today);
+    case 'existingOrder': {
+      const id = sources.entityIds?.[use.about];
+      return present(
+        id === undefined
+          ? undefined
+          : sources.networkIndex?.overallPositionOf(id),
+      );
+    }
     default: {
       const unhandled: never = use;
       throw new Error('Unhandled function', { cause: unhandled });
@@ -235,7 +243,9 @@ const resultOf = (
  *   (`calculated`);
  * - Years since: how many whole years are completed from the date to today,
  *   and nothing for a date after today (`completedYears`);
- * - Today's date: the date that `sources` gives.
+ * - Today's date: the date that `sources` gives;
+ * - Existing order: the node's position among all the nodes of the network,
+ *   whatever their type, so that no two nodes have the same one.
  */
 export const functionResult = (
   use: FunctionUse,

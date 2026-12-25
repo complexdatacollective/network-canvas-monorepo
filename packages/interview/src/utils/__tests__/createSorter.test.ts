@@ -5,6 +5,7 @@ import {
   type EntityDefinition,
   type SortRule,
 } from '@codaco/protocol-validation';
+import { attributeName } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
@@ -1183,44 +1184,6 @@ describe('Special cases', () => {
     });
   });
 
-  it('treats "*" property as fifo/lifo ordering', () => {
-    let sorter: ReturnType<typeof createSorter>;
-    const mockItems = [
-      {
-        position: 1,
-      },
-      {
-        position: 2,
-      },
-      {
-        position: 3,
-      },
-    ];
-
-    sorter = createSorter([
-      {
-        property: '*',
-        type: 'number',
-        direction: 'asc',
-      },
-    ]);
-
-    const resultPositionsAsc = sorter(mockItems).map((item) => item.position);
-
-    sorter = createSorter([
-      {
-        property: '*',
-        type: 'number',
-        direction: 'desc',
-      },
-    ]);
-
-    const resultPositionsDesc = sorter(mockItems).map((item) => item.position);
-
-    expect(resultPositionsAsc).toEqual([1, 2, 3]);
-    expect(resultPositionsDesc).toEqual([3, 2, 1]);
-  });
-
   it('handles values of conflicting types', () => {
     const mockItems = [
       {
@@ -1253,6 +1216,117 @@ describe('Special cases', () => {
     const resultNames = result.map((item) => item.name);
 
     expect(resultNames).toEqual(['abigail', 'benjamin', 1, 2]);
+  });
+});
+
+describe('Missing values', () => {
+  const sortedIds = (
+    rules: Parameters<typeof createSorter>[0],
+    items: Record<string, unknown>[],
+  ) => createSorter(rules)(items).map((item) => item.id);
+
+  // What one item has for each type, beside two items that have nothing.
+  const answered: {
+    type: NonNullable<Parameters<typeof createSorter>[0]>[number]['type'];
+    value: unknown;
+    hierarchy?: string[];
+  }[] = [
+    { type: 'string', value: 'text' },
+    { type: 'number', value: 0 },
+    { type: 'date', value: '2020-01-01' },
+    { type: 'hierarchy', value: 'low', hierarchy: ['low', 'high'] },
+    { type: 'categorical', value: ['low'], hierarchy: ['low', 'high'] },
+    { type: 'order', value: 'low', hierarchy: ['low', 'high'] },
+  ];
+
+  describe.each(answered)('in a $type rule', ({ type, value, hierarchy }) => {
+    it.each(['asc', 'desc'] as const)(
+      'come last and leave the order to the next rule (%s)',
+      (direction) => {
+        const items = [
+          { id: 'missing-3', next: 3 },
+          { id: 'null-1', value: null, next: 1 },
+          { id: 'answered', value, next: 4 },
+          { id: 'missing-2', next: 2 },
+        ];
+        const rules = [
+          { property: 'value', type, direction, hierarchy },
+          {
+            property: 'next',
+            type: 'number' as const,
+            direction: 'asc' as const,
+          },
+        ];
+        expect(sortedIds(rules, items)).toEqual([
+          'answered',
+          'null-1',
+          'missing-2',
+          'missing-3',
+        ]);
+      },
+    );
+  });
+
+  it('leave two values that a hierarchy does not list to the next rule', () => {
+    const items = [
+      { id: 'missing', next: 0 },
+      { id: 'unlisted-2', value: 'gone', next: 2 },
+      { id: 'unlisted-1', value: 'removed', next: 1 },
+      { id: 'listed', value: 'low', next: 3 },
+    ];
+    expect(
+      sortedIds(
+        [
+          { property: 'value', type: 'hierarchy', hierarchy: ['low'] },
+          { property: 'next', type: 'number' },
+        ],
+        items,
+      ),
+    ).toEqual(['listed', 'unlisted-1', 'unlisted-2', 'missing']);
+  });
+
+  it('leave a Boolean that was never answered where it is: with false, or with true in descending order', () => {
+    const items = [
+      { id: 'yes', value: true },
+      { id: 'unanswered' },
+      { id: 'no', value: false },
+    ];
+    expect(sortedIds([{ property: 'value', type: 'boolean' }], items)).toEqual([
+      'unanswered',
+      'no',
+      'yes',
+    ]);
+    expect(
+      sortedIds(
+        [{ property: 'value', type: 'boolean', direction: 'desc' }],
+        items,
+      ),
+    ).toEqual(['yes', 'unanswered', 'no']);
+  });
+
+  it('leave a Boolean stored as null where it is: last, or first in descending order', () => {
+    const items = [
+      { id: 'null-2', value: null, next: 2 },
+      { id: 'yes', value: true, next: 3 },
+      { id: 'null-1', value: null, next: 1 },
+      { id: 'no', value: false, next: 4 },
+    ];
+    const rules = (direction: 'asc' | 'desc') => [
+      { property: 'value', type: 'boolean' as const, direction },
+      { property: 'next', type: 'number' as const },
+    ];
+    expect(sortedIds(rules('asc'), items)).toEqual([
+      'no',
+      'yes',
+      'null-1',
+      'null-2',
+    ]);
+    expect(sortedIds(rules('desc'), items)).toEqual([
+      'null-1',
+      'null-2',
+      'yes',
+      'no',
+    ]);
   });
 });
 
@@ -1389,17 +1463,6 @@ describe('processProtocolSortRule', () => {
       },
       [SCALE]: { type: 'scalar', name: 'scale' },
     };
-
-    it('ignores fifo (*) rules', () => {
-      const rule = {
-        property: '*',
-        direction: 'asc',
-      } as SortRule;
-      expect(processProtocolSortRule(codebookVariables)(rule)).toEqual({
-        ...rule,
-        type: 'string',
-      });
-    });
 
     it('string', () => {
       const rule = {
@@ -1866,5 +1929,73 @@ describe('processProtocolSortRule with an order of values', () => {
         order: ['b'],
       }),
     ).toEqual({ property: NAME, type: 'order', hierarchy: ['b'] });
+  });
+});
+
+describe('processProtocolSortRule with dynamic attributes and functions', () => {
+  const GROUP = testId('dynamic group');
+  const NEXT_AGE = testId('dynamic next age');
+  const INITIALS = testId('function initials');
+  const process = processProtocolSortRule(
+    { [AGE]: { type: 'number', name: 'age' } },
+    {
+      dynamicAttributes: {
+        [NEXT_AGE]: { name: 'next age', type: 'number', value: { number: 1 } },
+        [GROUP]: {
+          name: 'group',
+          type: 'categorical',
+          options: [
+            { id: testId('group a'), label: { en: 'A' }, value: 'a' },
+            { id: testId('group b'), label: { en: 'B' }, value: 'b' },
+          ],
+          value: { cases: [], otherwise: { option: testId('group a') } },
+        },
+      },
+      functions: {
+        [INITIALS]: {
+          function: 'initials',
+          from: { value: attributeName('node', NAME) },
+        },
+      },
+    },
+  );
+
+  it('compares a dynamic attribute as an attribute of its type, by the value that is worked out', () => {
+    expect(process({ property: NEXT_AGE, direction: 'desc' })).toEqual({
+      property: [entityAttributesProperty, NEXT_AGE],
+      type: 'number',
+      direction: 'desc',
+      workedOut: { kind: 'dynamicAttribute', id: NEXT_AGE },
+    });
+    expect(process({ property: GROUP, direction: 'asc' })).toEqual({
+      property: [entityAttributesProperty, GROUP],
+      type: 'categorical',
+      direction: 'asc',
+      hierarchy: ['a', 'b'],
+      workedOut: { kind: 'dynamicAttribute', id: GROUP },
+    });
+    expect(process({ property: GROUP, order: ['b', 'a'] })).toEqual({
+      property: [entityAttributesProperty, GROUP],
+      type: 'order',
+      hierarchy: ['b', 'a'],
+      workedOut: { kind: 'dynamicAttribute', id: GROUP },
+    });
+  });
+
+  it('compares the result of a function by its type', () => {
+    expect(process({ function: INITIALS, direction: 'asc' })).toEqual({
+      property: [entityAttributesProperty, INITIALS],
+      type: 'string',
+      direction: 'asc',
+      workedOut: { kind: 'function', id: INITIALS },
+    });
+  });
+
+  it('leaves the rules about attributes as they are', () => {
+    expect(process({ property: AGE, direction: 'asc' })).toEqual({
+      property: [entityAttributesProperty, AGE],
+      type: 'number',
+      direction: 'asc',
+    });
   });
 });

@@ -14,6 +14,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testId, testVariableId } from '../../__tests__/testIds';
+import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import {
   AGE_VARIABLE,
   createEncryptionStore,
@@ -113,7 +114,9 @@ function renderSorted(
 ) {
   const seen: string[][] = [];
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <Provider store={store}>{children}</Provider>
+    <Provider store={store}>
+      <CurrentStepProvider>{children}</CurrentStepProvider>
+    </Provider>
   );
   const rendered = renderHook(
     () => {
