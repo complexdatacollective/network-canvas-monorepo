@@ -3427,10 +3427,6 @@
     "defaultMessage": "Protocol Summary Document",
     "description": "Title across the top of the cover page of the printable protocol summary."
   },
-  "architect.protocolSummary.dynamicAttributes.usedIn": {
-    "defaultMessage": "Used In",
-    "description": "Column header in the table of dynamic attributes of the printable protocol summary; each row lists the stages and the parts of the codebook that use the dynamic attribute."
-  },
   "architect.protocolSummary.entity.dynamicAttributes": {
     "defaultMessage": "Dynamic attributes",
     "description": "Heading of the table of the dynamic attributes of a node type, an edge type, the participant or the interview in the printable protocol summary. A dynamic attribute is an attribute whose value is worked out during the interview."
@@ -3857,7 +3853,7 @@
   },
   "architect.protocolSummary.variables.usedIn": {
     "defaultMessage": "Used In",
-    "description": "Column header in the table of variables of the printable protocol summary; each row lists the stages that use the variable."
+    "description": "Column header in the tables of attributes and of dynamic attributes of the printable protocol summary; each row lists the stages and the parts of the codebook that use the attribute."
   },
   "architect.protocolValidationDialogReporter.returnToStartScreen": {
     "defaultMessage": "Return to Start Screen",

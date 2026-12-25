@@ -7,13 +7,20 @@ const defaultIntl = createAppIntl({ locale: 'en' });
 import { createSelector } from '@reduxjs/toolkit';
 
 import {
+  type DynamicAttributeEntry,
+  dynamicAttributeEntries,
+} from '@codaco/protocol-builder/codebook/dynamicAttributeEntries';
+import { definitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/describeDefinition';
+import {
   type DefinitionUse,
   definitionsUsing,
   type DynamicAttributeUse,
 } from '@codaco/protocol-builder/codebook/dynamicAttributeUses';
 import {
   type Codebook,
+  type CodebookDynamicAttribute,
   type ColorReference,
+  type CurrentProtocol,
   type EdgeDefinition,
   type EgoDefinition,
   type NodeDefinition,
@@ -23,6 +30,7 @@ import {
   type Variables,
   ownerDefinitionOf,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 import type { RootState } from '~/ducks/store';
 import { getAllVariablesByUUID, getType } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
@@ -33,6 +41,9 @@ import {
   utils,
 } from '~/selectors/indexes';
 import { getCodebook, getProtocol } from '~/selectors/protocol';
+
+import type { OwnerRef } from './codebookLinks';
+
 const extraMessages = defineMessages({
   ego: {
     id: 'architect.codebook.entity.ego',
@@ -203,7 +214,7 @@ const describeDefinitionUse = (
  * What uses a dynamic attribute (`dynamicAttributeUses`), described as the
  * uses of an attribute are (`getUsageAsStageMeta`).
  */
-export const describeDynamicAttributeUses = (
+const describeDynamicAttributeUses = (
   uses: readonly DynamicAttributeUse[],
   codebook: Codebook,
   intl: IntlShape,
@@ -217,6 +228,54 @@ export const describeDynamicAttributeUses = (
           : describeDefinitionUse(use, codebook, intl),
     };
   });
+
+type DescribedDynamicAttribute = DynamicAttributeEntry &
+  Readonly<{
+    definition: CodebookDynamicAttribute;
+    /** What its value is, in words, where that can be said. */
+    value?: string;
+    usage: UsageMeta[];
+  }>;
+
+/**
+ * The dynamic attributes of a node type, an edge type, the participant or the
+ * interview, by name, each with what its value is and what uses it in words.
+ * `uses` is what `dynamicAttributeUses` finds in the protocol.
+ */
+export const describeDynamicAttributes = (
+  {
+    codebook,
+    localization,
+  }: Pick<CurrentProtocol, 'codebook' | 'localization'>,
+  owner: OwnerRef,
+  uses: ReadonlyMap<string, readonly DynamicAttributeUse[]>,
+  intl: IntlShape,
+): DescribedDynamicAttribute[] => {
+  const stored = ownerDefinitionOf(codebook, owner);
+  return dynamicAttributeEntries(stored, intl.locale).flatMap(
+    (entry): DescribedDynamicAttribute[] => {
+      const definition = readOwnProperty(stored?.dynamicAttributes, entry.id);
+      if (definition === undefined) return [];
+      const value = definitionSummary(intl, definition, {
+        codebook,
+        owner,
+        localization,
+      });
+      return [
+        {
+          ...entry,
+          definition,
+          ...(value === undefined ? {} : { value }),
+          usage: describeDynamicAttributeUses(
+            uses.get(entry.id) ?? [],
+            codebook,
+            intl,
+          ),
+        },
+      ];
+    },
+  );
+};
 
 /** Whether `part` of an entity type is, or is used by, its definitions. */
 const isDefinitionPart = (part: unknown): boolean =>

@@ -17,6 +17,7 @@ import { AttributeRow, DynamicAttributeRow, LabelRow } from './AttributeRows';
 import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
+  inStagesOnly,
   stagesAmong,
   type TypeSection,
 } from './codebookSections';
@@ -325,7 +326,7 @@ const TypeSectionRows = ({
                 unavailableReason={
                   section.inUse
                     ? intl.formatMessage(
-                        stageCount === usage.length
+                        inStagesOnly(usage)
                           ? messages.removeFromStages
                           : messages.removeFromPlaces,
                       )

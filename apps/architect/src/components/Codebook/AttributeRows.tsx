@@ -29,7 +29,7 @@ import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
   type LabelRow as LabelRowData,
-  stagesAmong,
+  inStagesOnly,
 } from './codebookSections';
 import type { UsageMeta } from './helpers';
 import SectionIconButton from './SectionIconButton';
@@ -267,12 +267,16 @@ export const describeUsage = (
     );
   }
   return intl.formatMessage(
-    stagesAmong(usage).length === usage.length
-      ? messages.usedInStages
-      : messages.usedInPlaces,
+    inStagesOnly(usage) ? messages.usedInStages : messages.usedInPlaces,
     { count: usage.length },
   );
 };
+
+/** What has to be done before something with these uses can be deleted. */
+const removeFirst = (usage: readonly UsageMeta[], intl: IntlShape): string =>
+  intl.formatMessage(
+    inStagesOnly(usage) ? messages.removeFromStages : messages.removeFromPlaces,
+  );
 
 const describeMatchedOptions = (
   matchedOptions: readonly string[] | undefined,
@@ -326,7 +330,6 @@ export const AttributeRow = ({
   // keeps what was typed, and refuses to save it.
   const editorReadOnly = useProtocolReadOnly();
   const { name, type, matchedOptions, validation, inUse, usage } = attribute;
-  const inStagesOnly = stagesAmong(usage).length === usage.length;
   return (
     <>
       <RowFrame
@@ -387,11 +390,7 @@ export const AttributeRow = ({
                     margin="none"
                     className="mt-3 text-sm"
                   >
-                    {intl.formatMessage(
-                      inStagesOnly
-                        ? messages.removeFromStages
-                        : messages.removeFromPlaces,
-                    )}
+                    {removeFirst(usage, intl)}
                   </Paragraph>
                 </>
               ) : (
@@ -554,15 +553,7 @@ export const DynamicAttributeRow = ({
               tooltip={intl.formatMessage(deletionMessages.deleteAttribute)}
               color="destructive"
               icon={<Trash2 aria-hidden />}
-              unavailableReason={
-                inUse
-                  ? intl.formatMessage(
-                      stagesAmong(usage).length === usage.length
-                        ? messages.removeFromStages
-                        : messages.removeFromPlaces,
-                    )
-                  : undefined
-              }
+              unavailableReason={inUse ? removeFirst(usage, intl) : undefined}
               disabled={readOnly}
               onClick={onDelete}
             />

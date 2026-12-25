@@ -1,10 +1,6 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
-import {
-  dynamicAttributeEntries,
-  nodeLabelNameMessages,
-} from '@codaco/protocol-builder/codebook/dynamicAttributeEntries';
-import { definitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/describeDefinition';
+import { nodeLabelNameMessages } from '@codaco/protocol-builder/codebook/dynamicAttributeEntries';
 import {
   getValidationLabel,
   isValidationWithListValue,
@@ -20,17 +16,15 @@ import {
   type NodeDefinition,
   type NodeShapeReference,
   type Variable,
-  ownerDefinitionOf,
 } from '@codaco/protocol-validation';
-import { readOwnProperty } from '@codaco/shared-consts';
 import type { RootState } from '~/ducks/store';
 import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
 import { getEdgeIndex, getNodeIndex } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 
-import type { EntityRef, OwnerRef } from './codebookLinks';
+import type { OwnerRef } from './codebookLinks';
 import {
-  describeDynamicAttributeUses,
+  describeDynamicAttributes,
   egoName,
   getEntityProperties,
   interviewName,
@@ -208,34 +202,20 @@ const labelRow = (intl: IntlShape): LabelRow => ({
 
 const dynamicAttributeRows = (
   state: RootState,
-  { codebook, localization }: CurrentProtocol,
+  protocol: CurrentProtocol,
   owner: OwnerRef,
   intl: IntlShape,
-): DynamicAttributeRow[] => {
-  const uses = getDynamicAttributeUses(state);
-  const stored = ownerDefinitionOf(codebook, owner);
-  return dynamicAttributeEntries(stored, intl.locale).flatMap(
-    (entry): DynamicAttributeRow[] => {
-      const definition = readOwnProperty(stored?.dynamicAttributes, entry.id);
-      if (definition === undefined) return [];
-      const value = definitionSummary(intl, definition, {
-        codebook,
-        owner,
-        localization,
-      });
-      const places = uses.get(entry.id) ?? [];
-      return [
-        {
-          ...entry,
-          options: optionLabels(definition, localization),
-          ...(value === undefined ? {} : { value }),
-          inUse: places.length > 0,
-          usage: describeDynamicAttributeUses(places, codebook, intl),
-        },
-      ];
-    },
-  );
-};
+): DynamicAttributeRow[] =>
+  describeDynamicAttributes(
+    protocol,
+    owner,
+    getDynamicAttributeUses(state),
+    intl,
+  ).map(({ definition, ...row }) => ({
+    ...row,
+    options: optionLabels(definition, protocol.localization),
+    inUse: row.usage.length > 0,
+  }));
 
 /** The stages among `usages`, each once, in the order they are first named. */
 export const stagesAmong = (usages: readonly UsageMeta[]): UsageMeta[] => [
@@ -245,6 +225,10 @@ export const stagesAmong = (usages: readonly UsageMeta[]): UsageMeta[] => [
     ),
   ).values(),
 ];
+
+/** Whether each of `usages` is a stage, and no two are the same one. */
+export const inStagesOnly = (usages: readonly UsageMeta[]): boolean =>
+  stagesAmong(usages).length === usages.length;
 
 /** The stages among `usages`, and then the other places, each once. */
 const placesAmong = (usages: readonly UsageMeta[]): UsageMeta[] => [
@@ -259,11 +243,14 @@ const placesAmong = (usages: readonly UsageMeta[]): UsageMeta[] => [
 const typeSection = (
   state: RootState,
   protocol: CurrentProtocol,
-  subject: EntityRef,
+  subject: OwnerRef,
   use: Readonly<{ inUse: boolean; usage: readonly UsageMeta[] }> | undefined,
   intl: IntlShape,
 ): TypeSection => {
-  const properties = getEntityProperties(state, subject, intl);
+  const properties =
+    subject.entity === 'interview'
+      ? null
+      : getEntityProperties(state, subject, intl);
   const variables = properties?.variables ?? {};
   const attributes = Object.values(variables)
     .map((variable): AttributeRow => ({
@@ -286,13 +273,17 @@ const typeSection = (
     kind: 'type',
     key: typeSectionKey(subject),
     subject,
-    name: properties?.name ?? subject.type ?? egoName(intl),
+    name:
+      properties?.name ??
+      subject.type ??
+      (subject.entity === 'interview' ? interviewName(intl) : egoName(intl)),
     ...(properties?.color === undefined ? {} : { color: properties.color }),
     ...(properties?.shape === undefined ? {} : { shape: properties.shape }),
     ...(properties?.customShapes === undefined
       ? {}
       : { customShapes: properties.customShapes }),
-    // The participant is part of every protocol, whatever uses it.
+    // The participant and the interview are part of every protocol, whatever
+    // uses them.
     inUse: use?.inUse ?? true,
     usage:
       use?.usage ??
@@ -301,32 +292,6 @@ const typeSection = (
       ),
     ...(subject.entity === 'node' ? { label: labelRow(intl) } : {}),
     attributes,
-    dynamicAttributes,
-  };
-};
-
-const INTERVIEW: OwnerRef = { entity: 'interview' };
-
-/** The interview, which every protocol has, whether or not it has any. */
-const interviewSection = (
-  state: RootState,
-  protocol: CurrentProtocol,
-  intl: IntlShape,
-): TypeSection => {
-  const dynamicAttributes = dynamicAttributeRows(
-    state,
-    protocol,
-    INTERVIEW,
-    intl,
-  );
-  return {
-    kind: 'type',
-    key: typeSectionKey(INTERVIEW),
-    subject: INTERVIEW,
-    name: interviewName(intl),
-    inUse: true,
-    usage: placesAmong(dynamicAttributes.flatMap(({ usage }) => usage)),
-    attributes: [],
     dynamicAttributes,
   };
 };
@@ -361,7 +326,7 @@ const buildCodebookSections = (
         intl,
       ),
     ),
-    interviewSection(state, protocol, intl),
+    typeSection(state, protocol, { entity: 'interview' }, undefined, intl),
     {
       kind: 'layouts',
       key: LAYOUTS_KEY,
