@@ -945,8 +945,9 @@ describe('the dynamic attributes of an entity type', () => {
     ...NODE_DOCUMENT,
     label: { en: `{${mood}}` },
     dynamicAttributes: {
-      [MOOD]: MOOD_ATTRIBUTE,
+      // Not in the order of their names, in which the editor lists them.
       [UNUSED]: { name: 'Unused', type: 'number', value: { number: 1 } },
+      [MOOD]: MOOD_ATTRIBUTE,
     },
   };
 

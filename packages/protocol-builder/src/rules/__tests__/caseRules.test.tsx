@@ -509,18 +509,24 @@ describe('a rule that compares the result of a function', () => {
     return <Harness scope={{ ...NODE_SCOPE, functionRules }} />;
   }
 
-  it('is built by choosing the function, then the comparison and the value', async () => {
-    const user = userEvent.setup();
+  /** Opens the rule editor and chooses the function Node number. */
+  const chooseNodeNumber = async (user: ReturnType<typeof userEvent.setup>) => {
     latest = { rules: [] };
     render(
       <RuleEditorHost sections={ruleSections()}>
         <OwnedHarness />
       </RuleEditorHost>,
     );
-
     await user.click(screen.getByRole('button', { name: 'Add a rule' }));
     const dialog = await findRuleEditor();
     await chooseFunction(user, dialog, /Node number/);
+    await within(dialog).findByRole('button', { name: 'Change function' });
+    return dialog;
+  };
+
+  it('is built by choosing the function, then the comparison and the value', async () => {
+    const user = userEvent.setup();
+    const dialog = await chooseNodeNumber(user);
 
     // Node number gives a number, so the rule compares a number.
     expect(await offeredOperators()).toEqual(
@@ -544,21 +550,6 @@ describe('a rule that compares the result of a function', () => {
     // The condition is about the node only through its other rules.
     expect(latest).not.toHaveProperty('about');
   });
-
-  /** Opens the rule editor and chooses the function Node number. */
-  const chooseNodeNumber = async (user: ReturnType<typeof userEvent.setup>) => {
-    latest = { rules: [] };
-    render(
-      <RuleEditorHost sections={ruleSections()}>
-        <OwnedHarness />
-      </RuleEditorHost>,
-    );
-    await user.click(screen.getByRole('button', { name: 'Add a rule' }));
-    const dialog = await findRuleEditor();
-    await chooseFunction(user, dialog, /Node number/);
-    await within(dialog).findByRole('button', { name: 'Change function' });
-    return dialog;
-  };
 
   it('adds the chosen function to the owner only when the rule is saved, and nothing when it is cancelled', async () => {
     const user = userEvent.setup();
