@@ -21,11 +21,10 @@ import {
   presentationalTextValue,
 } from '@codaco/fresco-ui/PresentationalText';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { readOwnProperty } from '@codaco/shared-consts';
 
 import {
-  asConditionDraft,
   type ConditionDraft,
+  conditionIn,
 } from '../../localization/conditionText.ts';
 import {
   type ConditionVersionMeta,
@@ -170,12 +169,6 @@ export const writeConditionsTo = (
   }
   environment.conditions.set?.({ ...environment.conditions.values, ...stored });
 };
-
-/** The condition `id` of `conditions` (the owner's), or one without rules. */
-const conditionIn = (
-  conditions: Readonly<Record<string, unknown>>,
-  id: string,
-): ConditionDraft => asConditionDraft(readOwnProperty(conditions, id));
 
 /**
  * Whether the cases depend on rules and none of them has a rule in

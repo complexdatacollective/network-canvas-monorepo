@@ -12,7 +12,7 @@ import {
 } from '../../fields/dynamicText/LogicSettingsControls.tsx';
 import { useDefinitionsDraft } from '../../fields/dynamicText/useDefinitionsDraft.ts';
 import {
-  asConditionDraft,
+  conditionIn,
   type ConditionDraft,
 } from '../../localization/conditionText.ts';
 import {
@@ -93,7 +93,7 @@ function CaseRows<Outcome>({
   const [isNew] = useState(() =>
     cases.conditionVersions.every(
       ({ conditionId }) =>
-        asConditionDraft(cases.conditions[conditionId]).rules.length === 0,
+        conditionIn(cases.conditions, conditionId).rules.length === 0,
     ),
   );
   const state: LogicState = {

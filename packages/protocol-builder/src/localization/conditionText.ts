@@ -5,6 +5,7 @@ import {
   type DynamicValueSiteContext,
   isConditionRole,
 } from '@codaco/protocol-validation';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import { isRuleDraft, type RuleDraft } from '../rules/rule.ts';
 import type { RuleTargetType } from '../rules/ruleCodebook.ts';
@@ -20,10 +21,7 @@ export type ConditionDraft = Readonly<{
   rules: readonly RuleDraft[];
 }>;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-export const asConditionDraft = (value: unknown): ConditionDraft => {
+const asConditionDraft = (value: unknown): ConditionDraft => {
   if (!isRecord(value)) return { rules: [] };
   return {
     ...(isConditionRole(value.about) && { about: value.about }),
@@ -31,6 +29,12 @@ export const asConditionDraft = (value: unknown): ConditionDraft => {
     rules: Array.isArray(value.rules) ? value.rules.filter(isRuleDraft) : [],
   };
 };
+
+/** The condition `id` of `conditions` (their owner's), or one without rules. */
+export const conditionIn = (
+  conditions: Readonly<Record<string, unknown>>,
+  id: string,
+): ConditionDraft => asConditionDraft(readOwnProperty(conditions, id));
 
 /**
  * What a condition's node and edge rules can be asked of, and of what type.

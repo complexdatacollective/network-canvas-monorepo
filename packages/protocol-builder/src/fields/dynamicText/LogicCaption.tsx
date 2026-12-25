@@ -27,8 +27,7 @@ export function LogicCaption({
       naming,
       locale,
       conditionSentence,
-      hasCondition: (conditionId) =>
-        Object.hasOwn(conditions.values, conditionId),
+      conditions: conditions.values,
     },
     conditionalSectionMetaOf(blockMeta) ?? { kind: 'conditions' },
     branch.key,

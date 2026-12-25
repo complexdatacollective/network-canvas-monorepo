@@ -34,7 +34,7 @@ import { noValueMessage } from '../../codebook/dynamicAttributes/ValuePicker.tsx
 import { ValueRows } from '../../codebook/dynamicAttributes/ValueRows.tsx';
 import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
 import type { OptionValue } from '../../form/arrayFields/Options.tsx';
-import { asConditionDraft } from '../../localization/conditionText.ts';
+import { conditionIn } from '../../localization/conditionText.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { CaseRules } from '../dynamicText/CaseRules.tsx';
@@ -445,7 +445,7 @@ function ConditionRules({
   return (
     <CaseRules
       name={name}
-      condition={asConditionDraft(environment.conditions.values[conditionId])}
+      condition={conditionIn(environment.conditions.values, conditionId)}
       readOnly={disabled}
       showsProblem={showsProblem}
       onChange={(condition) =>

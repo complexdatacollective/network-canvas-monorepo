@@ -34,12 +34,11 @@ import {
   isRecord,
   keepWithWords,
   type WordPieces,
-  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import {
-  asConditionDraft,
   conditionAboutChoices,
+  conditionIn,
 } from '../../localization/conditionText.ts';
 import { resolveTranslation } from '../../localization/localizedText.ts';
 import {
@@ -700,9 +699,7 @@ export function DynamicMessageSummary({
     naming,
   });
   const sentence = (conditionId: string) => {
-    const condition = asConditionDraft(
-      readOwnProperty(conditionValues, conditionId),
-    );
+    const condition = conditionIn(conditionValues, conditionId);
     return shortConditionSentence(intl, condition, {
       codebook: site.conditions?.codebook ?? {},
       localization,
@@ -786,8 +783,7 @@ export function DynamicMessageSummary({
                           naming,
                           locale,
                           conditionSentence: sentence,
-                          hasCondition: (conditionId) =>
-                            Object.hasOwn(conditionValues, conditionId),
+                          conditions: conditionValues,
                         },
                         meta,
                         branch.key,

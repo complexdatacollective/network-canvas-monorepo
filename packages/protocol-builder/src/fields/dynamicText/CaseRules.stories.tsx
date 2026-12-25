@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 
-import { asConditionDraft } from '../../localization/conditionText.ts';
+import { conditionIn } from '../../localization/conditionText.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import type { ConditionScope } from '../../rules/conditionScope.ts';
 import {
@@ -30,7 +30,7 @@ function Rules({ readOnly }: Readonly<{ readOnly: boolean }>) {
   return (
     <CaseRules
       name="story-rules"
-      condition={asConditionDraft(environment.conditions.values[id])}
+      condition={conditionIn(environment.conditions.values, id)}
       onChange={(condition) =>
         writeConditionsTo(environment, { [id]: condition })
       }

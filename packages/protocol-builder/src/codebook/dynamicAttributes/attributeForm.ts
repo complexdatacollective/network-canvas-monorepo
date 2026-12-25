@@ -35,7 +35,7 @@ import {
   isOptionList,
   type OptionValue,
 } from '../../form/arrayFields/Options.tsx';
-import { asConditionDraft } from '../../localization/conditionText.ts';
+import { conditionIn } from '../../localization/conditionText.ts';
 import {
   type ConditionVersionMeta,
   conditionVersionKey,
@@ -189,7 +189,7 @@ export const caseKeysIn = ({
 export const hasRules = (
   { conditions }: TextDefinitions,
   conditionId: string,
-): boolean => asConditionDraft(conditions[conditionId]).rules.length > 0;
+): boolean => conditionIn(conditions, conditionId).rules.length > 0;
 
 /** Whether each case has at least one rule. */
 export const everyCaseHasRules = (cases: CasesDraft<unknown>): boolean =>

@@ -172,8 +172,8 @@ type CaseCaptionSources = CaseLabelSources &
   Readonly<{
     /** The condition's rules as one phrase; empty for one with no rules. */
     conditionSentence: (conditionId: string) => string;
-    /** Whether a condition is still declared beside the text. */
-    hasCondition: (conditionId: string) => boolean;
+    /** The conditions of the text's owner: a deleted one is not among them. */
+    conditions: Readonly<Record<string, unknown>>;
   }>;
 
 /**
@@ -201,11 +201,11 @@ const valueCaseLabel = (
 
 /** “If Age is at least 18”, “Else if not …”: the caption of a case by rules. */
 const ruleCaseCaption = (
-  { intl, conditionSentence, hasCondition }: CaseCaptionSources,
+  { intl, conditionSentence, conditions }: CaseCaptionSources,
   { conditionId, when }: ConditionVersionMeta,
   index: number,
 ): string => {
-  const sentence = hasCondition(conditionId)
+  const sentence = Object.hasOwn(conditions, conditionId)
     ? conditionSentence(conditionId)
     : intl.formatMessage(valueNamingMessages.deletedCondition);
   const notMet = when === 'notMet';

@@ -10,12 +10,11 @@ import {
   type Functions,
   type LocaleTag,
 } from '@codaco/protocol-validation';
-import { readOwnProperty } from '@codaco/shared-consts';
 
 import {
-  asConditionDraft,
   type ConditionDraft,
   conditionAboutChoices,
+  conditionIn,
 } from '../../localization/conditionText.ts';
 import {
   type DynamicValueChoice,
@@ -282,9 +281,7 @@ export function useEditorEnvironment({
     changesLogic: editable && !ownerOnlyRead,
     labelText,
     conditionSentence: (conditionId) =>
-      sentenceOf(
-        asConditionDraft(readOwnProperty(conditionValues, conditionId)),
-      ),
+      sentenceOf(conditionIn(conditionValues, conditionId)),
     newSections,
     casesAtOpening,
     setCasesAtOpening,

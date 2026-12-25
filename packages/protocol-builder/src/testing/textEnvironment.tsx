@@ -13,7 +13,7 @@ import {
 import { createNewConditionalSections } from '../fields/dynamicText/newConditionalSections.ts';
 import { entitiesInContext } from '../fields/dynamicText/useEditorEnvironment.ts';
 import { namingFor } from '../fields/dynamicText/valueNaming.ts';
-import { asConditionDraft } from '../localization/conditionText.ts';
+import { conditionIn } from '../localization/conditionText.ts';
 import { dynamicValueChoices } from '../localization/dynamicValueCatalog.ts';
 import { resolveTranslation } from '../localization/localizedText.ts';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
@@ -102,7 +102,7 @@ export function TextEnvironment({
     changesLogic,
     labelText,
     conditionSentence: (id) => {
-      const condition = asConditionDraft(conditions[id]);
+      const condition = conditionIn(conditions, id);
       return shortConditionSentence(
         intl,
         condition,

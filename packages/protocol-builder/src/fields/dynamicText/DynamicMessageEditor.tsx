@@ -712,8 +712,7 @@ export function DynamicMessageEditor({
                       naming,
                       locale,
                       conditionSentence: environment.conditionSentence,
-                      hasCondition: (conditionId) =>
-                        Object.hasOwn(conditionValues, conditionId),
+                      conditions: conditionValues,
                     },
                     logic,
                     key,

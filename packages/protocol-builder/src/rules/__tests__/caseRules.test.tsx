@@ -21,7 +21,7 @@ import { LogicCaseRows } from '../../fields/dynamicText/LogicSettingsControls.ts
 import { entitiesInContext } from '../../fields/dynamicText/useEditorEnvironment.ts';
 import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
 import {
-  asConditionDraft,
+  conditionIn,
   type ConditionDraft,
 } from '../../localization/conditionText.ts';
 import { dynamicValueChoices } from '../../localization/dynamicValueCatalog.ts';
@@ -73,7 +73,7 @@ function Harness({
         initialConditions: { [CONDITION]: condition },
       })}
       onConditions={(conditions) => {
-        latest = asConditionDraft(conditions[CONDITION]);
+        latest = conditionIn(conditions, CONDITION);
       }}
     >
       <LogicCaseRows
