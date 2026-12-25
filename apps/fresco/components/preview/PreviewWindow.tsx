@@ -1,6 +1,5 @@
 'use client';
 
-import { once } from 'es-toolkit';
 import type { ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { z } from 'zod/mini';
@@ -60,6 +59,18 @@ async function readResources({
   return ResourcesSchema.parse(await response.json());
 }
 
+/** Reads them once, but again after a failure. */
+const readOnce = (payload: FrescoPreviewPayload) => {
+  let reading: Promise<Resources> | undefined;
+  return () => {
+    reading ??= readResources(payload).catch((error: unknown) => {
+      reading = undefined;
+      throw error;
+    });
+    return reading;
+  };
+};
+
 const reportError = (error: unknown, context: string) => {
   captureClientException(error, { context });
 };
@@ -104,7 +115,7 @@ export default function PreviewWindow() {
 
   const receive = (payload: PreviewPayload) => {
     if (!isFrescoPreviewPayload(payload)) return;
-    resources.current = once(() => readResources(payload));
+    resources.current = readOnce(payload);
     window.sessionStorage.setItem(LINEAGE_KEY, payload.lineageId);
     setLaunch(payload);
   };
@@ -133,7 +144,7 @@ export default function PreviewWindow() {
       ended={<Ended />}
       renderPage={({ content, restart }) => (
         <div className="flex h-dvh flex-col">
-          {launch !== null && (
+          {launch !== null && restart !== null && (
             <PreviewHeader launch={launch} onRestart={restart} />
           )}
           <ThemedRegion theme="interview" className="min-h-0 flex-1">

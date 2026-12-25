@@ -131,6 +131,22 @@ describe('the preview window', () => {
     ]);
   });
 
+  it('asks for the resources again after the server failed once', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    open();
+    const payload = withResources();
+    // Without an API key, the first file asks for the resources.
+    deliver({
+      ...payload,
+      protocol: { ...payload.protocol, assetManifest: {} },
+    });
+    const { onRequestAsset } = await interview();
+    await expect(onRequestAsset(photo)).rejects.toThrow();
+    await expect(onRequestAsset(photo)).resolves.toBe('/api/assets/photo.png');
+    await onRequestAsset(photo);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('uses the people in the stored file of a roster as example data', async () => {
     const stored = 'https://files.example/roster.json';
     const files: Record<string, () => Response> = {
@@ -270,6 +286,18 @@ describe('the preview window', () => {
       'href',
       '/dashboard/protocols/study',
     );
+  });
+
+  it('leads to the protocol, without its header, when the page that opened it goes away', async () => {
+    open();
+    deliver(withResources());
+    const { onStepChange } = await interview();
+    setOpener(null);
+    act(() => onStepChange?.(1));
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This preview has ended' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   });
 
   it('leads to the protocols when it was never given one', () => {

@@ -391,6 +391,16 @@ function postPayload(
   });
 }
 
+const pageWithRestart: ComponentProps<typeof PreviewSession>['renderPage'] = ({
+  content,
+  restart,
+}) => (
+  <main>
+    {restart && <button onClick={restart}>Start again</button>}
+    {content}
+  </main>
+);
+
 describe('PreviewSession', () => {
   let originalOpener: Window | null;
   let openerStub: { postMessage: ReturnType<typeof vi.fn> };
@@ -1012,6 +1022,8 @@ describe('PreviewSession', () => {
     expect(lastShellProps().payload.protocol.assets).toEqual([
       { assetId: key, name: 'Map', type: 'apikey', value: 'real-value' },
     ]);
+    // The development tools write the whole state to the log.
+    expect(lastShellProps().flags?.isDevelopment).toBe(false);
   });
 
   it('does not ask for the values of API keys when the protocol has none', async () => {
@@ -1052,12 +1064,7 @@ describe('PreviewSession', () => {
         readBlob={readBlob}
         appName="Example app"
         reportError={reportError}
-        renderPage={({ content, restart }) => (
-          <main>
-            <button onClick={restart}>Start again</button>
-            {content}
-          </main>
-        )}
+        renderPage={pageWithRestart}
       />,
     );
     postPayload(openerStub, makePayload());
@@ -1090,6 +1097,53 @@ describe('PreviewSession', () => {
     );
     expect(screen.getByText('Open it from the study')).toBeInTheDocument();
     expect(screen.queryByText(/preview has ended/i)).not.toBeInTheDocument();
+  });
+
+  it('shows what the app says when the page that opened the preview never answers', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <PreviewSession
+          readBlob={readBlob}
+          appName="Example app"
+          reportError={reportError}
+          ended={<p>Open it from the study</p>}
+          renderPage={pageWithRestart}
+        />,
+      );
+      expect(
+        screen.getByRole('button', { name: 'Start again' }),
+      ).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      expect(screen.getByText('Open it from the study')).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers no restart when the page that opened the preview goes away', async () => {
+    const page = (
+      <PreviewSession
+        readBlob={readBlob}
+        appName="Example app"
+        reportError={reportError}
+        ended={<p>Open it from the study</p>}
+        renderPage={pageWithRestart}
+      />
+    );
+    render(page);
+    postPayload(openerStub, makePayload());
+    await screen.findByTestId('shell-mounted');
+    Object.defineProperty(window, 'opener', {
+      value: null,
+      configurable: true,
+    });
+    act(() => lastShellProps().onStepChange?.(1));
+    expect(screen.getByText('Open it from the study')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('ignores payload messages from a non-opener source', () => {

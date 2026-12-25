@@ -303,14 +303,18 @@ type PreviewSessionProps = Readonly<{
    * server. Without it, the interview gets the files from `readBlob`.
    */
   assetUrl?: AssetRequestHandler;
-  /** Replaces the page that is shown when the opener of the preview has gone. */
+  /**
+   * Replaces the pages that are shown when the opener of the preview has gone or
+   * does not answer.
+   */
   ended?: ReactNode;
   /**
    * Draws the page around the interview, for example with a header. `content`
-   * fills the height of its container.
+   * fills the height of its container. `restart` is null when the content is
+   * `ended`, because the preview cannot start again.
    */
   renderPage?: (
-    page: Readonly<{ content: ReactNode; restart: () => void }>,
+    page: Readonly<{ content: ReactNode; restart: (() => void) | null }>,
   ) => ReactNode;
 }>;
 
@@ -473,8 +477,11 @@ export function PreviewSession({
           </Button>
         </div>
       ),
-      restart: restartPreview,
+      restart: null,
     });
+  }
+  if (!interviewPayload && failure?.kind === 'timeout' && ended !== undefined) {
+    return renderPage({ content: ended, restart: null });
   }
   const drawContent = () => {
     if (!interviewPayload && failure?.kind === 'timeout') {
@@ -584,7 +591,11 @@ export function PreviewSession({
           onRequestAsset={assetUrl ?? readBlobUrl}
           currentStep={currentStep}
           onStepChange={setCurrentStep}
-          flags={{ isDevelopment: import.meta.env?.DEV ?? false }}
+          flags={{
+            // These tools write the whole state to the log, with the API keys.
+            isDevelopment:
+              readApiKeys === undefined && (import.meta.env?.DEV ?? false),
+          }}
           initialStageOverrideIndex={initialStageOverrideIndex ?? undefined}
           allowStageNavigation
           disableAnalytics
