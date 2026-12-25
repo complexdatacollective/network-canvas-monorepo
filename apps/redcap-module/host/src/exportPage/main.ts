@@ -34,8 +34,11 @@ import {
   repairEmptyObjects,
 } from '../redcap/networkFile';
 import { buildPlan } from '../redcap/perTypeInstruments';
-import { type RebuiltNetwork, rowsToNetwork } from '../redcap/rowsToNetwork';
+import { rowsToNetwork } from '../redcap/rowsToNetwork';
+import { supplementFromFile } from './supplementFromFile';
 import {
+  mayLackEncryptedAnswers,
+  withoutEncryptedAnswers,
   withoutTodaysDate,
   withoutWithheldAttributes,
 } from './withheldAttributes';
@@ -129,78 +132,6 @@ async function ajax<T>(action: string, payload: unknown): Promise<T> {
   if (res && typeof res === 'object' && 'error' in res && res.error)
     throw new Error(res.error);
   return res;
-}
-
-/** `items` in the order of `ref`; items that `ref` does not contain go last. */
-function order<T extends { _uid: string }>(
-  items: T[],
-  ref: readonly { _uid: string }[],
-): T[] {
-  const pos = new Map(ref.map((r, i) => [r._uid, i]));
-  return items
-    .map((x, i) => ({ x, k: pos.get(x._uid) ?? ref.length + i }))
-    .toSorted((a, b) => a.k - b.k)
-    .map(({ x }) => x);
-}
-
-/**
- * The "fields" source with the network file at hand: the fields stay the
- * authority for every codebook variable and for which nodes and edges exist;
- * the file adds what REDCap fields do not hold: attributes that are not in the
- * codebook (data from external rosters), and the order of nodes and edges
- * across types (the exporter numbers nodes in network order).
- */
-function supplementFromFile(
-  rebuilt: RebuiltNetwork,
-  file: InterviewExportInput['network'],
-  plan: ReturnType<typeof buildPlan>,
-): RebuiltNetwork {
-  const declared = new Map<string, Set<string>>();
-  for (const e of plan.entities)
-    declared.set(
-      e.typeId ?? 'ego',
-      new Set(e.variables.map((v) => v.variableId)),
-    );
-  const extra = <E extends { attributes: Record<string, unknown> }>(
-    e: E,
-    from: { attributes: unknown } | undefined,
-    type: string,
-  ): E => {
-    if (
-      !from ||
-      typeof from.attributes !== 'object' ||
-      from.attributes === null
-    )
-      return e;
-    const known = declared.get(type) ?? new Set<string>();
-    // In the file's order (GraphML writes <data> in attribute order): codebook
-    // variables take the fields' value, other attributes the file's.
-    const attributes: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(from.attributes)) {
-      if (!known.has(k)) attributes[k] = v;
-      else if (k in e.attributes) attributes[k] = e.attributes[k];
-    }
-    for (const [k, v] of Object.entries(e.attributes))
-      if (!(k in attributes)) attributes[k] = v;
-    return { ...e, attributes };
-  };
-  const fileNodes = new Map(file.nodes.map((n) => [n._uid, n]));
-  const fileEdges = new Map(file.edges.map((n) => [n._uid, n]));
-  return {
-    ego: extra(
-      rebuilt.ego,
-      file.ego?._uid === rebuilt.ego._uid ? file.ego : undefined,
-      'ego',
-    ),
-    nodes: order(
-      rebuilt.nodes.map((n) => extra(n, fileNodes.get(n._uid), n.type)),
-      file.nodes,
-    ),
-    edges: order(
-      rebuilt.edges.map((n) => extra(n, fileEdges.get(n._uid), n.type)),
-      file.edges,
-    ),
-  };
 }
 
 function blankSentinel(
@@ -352,6 +283,7 @@ async function run(
   const warnings: string[] = [];
   const sessions: InterviewExportInput[] = [];
   let datesWithheld = false;
+  let encryptedAnswersMissing = false;
   for (const [key, rows] of byRecord) {
     const base = rows.find((r) => !r.redcap_repeat_instrument) ?? {};
     const record = base[ctx.recordIdField] ?? key;
@@ -379,6 +311,11 @@ async function run(
     } else {
       const rebuilt = rowsToNetwork(plan, rows, record);
       warnings.push(...rebuilt.warnings);
+      if (
+        !stored &&
+        mayLackEncryptedAnswers(rebuilt.network, version.input.codebook)
+      )
+        encryptedAnswersMissing = true;
       // With full rights, the network file supplies what fields cannot hold.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- rowsToNetwork builds the network that the exporter reads; RebuiltNetwork declares only the parts that it sets
       network = (stored
@@ -386,6 +323,7 @@ async function run(
             rebuilt.network,
             repairEmptyObjects(stored.session.network),
             plan,
+            version.input.codebook,
           )
         : rebuilt.network) as unknown as InterviewExportInput['network'];
     }
@@ -415,6 +353,19 @@ async function run(
     warnings.push(
       'the protocol is in an earlier schema version, so the version of the protocol that each interview used cannot be identified: the interviews are exported with the current version',
     );
+
+  if (encryptedAnswersMissing) {
+    const blank = new Set<string>();
+    for (const [hash, input] of Object.entries(protocols)) {
+      const without = withoutEncryptedAnswers(input.codebook);
+      protocols[hash] = { ...input, codebook: without.codebook };
+      for (const name of without.withheld) withheld.add(name);
+      for (const name of without.blank) blank.add(name);
+    }
+    warnings.push(
+      `Encrypted answers are not stored in the record fields. The dynamic attributes that read them are left out, and these attributes are blank for each node whose answer is encrypted: ${[...blank].join(', ')}.`,
+    );
+  }
 
   // The date of an interview is what Today's date is in its export.
   if (datesWithheld) {
@@ -563,7 +514,7 @@ function main() {
         h(
           'label',
           { class: 'form-check-label', for: 'nc-supplement' },
-          'Add what REDCap fields do not contain from the network file: data from external sources such as rosters, and the order of the nodes.',
+          'Add what REDCap fields do not contain from the network file: data from external sources such as rosters, encrypted answers (exported as ENCRYPTED), and the order of the nodes.',
         ),
       ),
     ),

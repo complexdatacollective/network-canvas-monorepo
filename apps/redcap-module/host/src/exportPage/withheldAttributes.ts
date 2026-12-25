@@ -1,7 +1,8 @@
 /*
  * What an export leaves out of the codebook because REDCap withholds it from
- * the user: attributes, and the dynamic attributes that would be worked out
- * without them. A dynamic attribute that reads an answer which was not sent to
+ * the user, or because REDCap's fields do not contain it (encrypted answers):
+ * attributes, and the dynamic attributes that would be worked out without
+ * them. A dynamic attribute that reads an answer which was not sent to
  * the browser would have a wrong value ("has a phone number" would be false),
  * so it has no column, as the attribute itself has none.
  *
@@ -21,8 +22,9 @@ import {
 } from '@codaco/protocol-validation';
 
 import type { EntityPlan } from '../redcap/perTypeInstruments';
+import type { RebuiltNetwork } from '../redcap/rowsToNetwork';
 
-type ExportedCodebook = ProtocolExportInput['codebook'];
+export type ExportedCodebook = ProtocolExportInput['codebook'];
 
 /** A codebook, with the names of what was left out of it. */
 type CodebookWithout = {
@@ -144,6 +146,43 @@ const readsOneOf = (read: DefinitionRead, ids: ReadonlySet<string>): boolean =>
     read.ref.kind === 'dynamicAttribute' &&
     ids.has(read.ref.id));
 
+/** An attribute that an export leaves out, or whose answers it does not have. */
+type AttributeWithout = Readonly<{
+  entity: EntityPlan['entity'];
+  typeId?: string;
+  variableId: string;
+  variableName: string;
+}>;
+
+/**
+ * `codebook` without `attributes`, without the dynamic attributes that make a
+ * read for which `reads` is true, and with Labels that show none of these
+ * values.
+ */
+function withoutAttributes(
+  codebook: ExportedCodebook,
+  attributes: readonly AttributeWithout[],
+  reads: (read: DefinitionRead) => boolean,
+): { codebook: ExportedCodebook; names: string[]; dynamicNames: string[] } {
+  // Judged before any attribute is deleted, so that Find attribute is judged
+  // by every attribute that it could find.
+  const {
+    codebook: without,
+    withheld: dynamicNames,
+    ids,
+  } = withoutDynamicAttributesReading(codebook, reads);
+  const names = attributes.flatMap(
+    ({ entity, typeId, variableId, variableName }) => {
+      const definition = ownerIn(without, entity, typeId);
+      if (definition?.variables === undefined) return [];
+      delete definition.variables[variableId];
+      return [`${definition.name}.${variableName}`];
+    },
+  );
+  removeFromLabels(without, (read) => reads(read) || readsOneOf(read, ids));
+  return { codebook: without, names, dynamicNames };
+}
+
 /**
  * `codebook` without the attributes whose fields REDCap withholds from the
  * user, as REDCap's own export leaves them out, and without the dynamic
@@ -222,23 +261,73 @@ export function withoutWithheldAttributes(
       }
     }
   };
-  // Judged before any attribute is deleted, so that Find attribute is judged
-  // by every attribute that it could find.
   const {
     codebook: without,
-    withheld,
-    ids,
-  } = withoutDynamicAttributesReading(codebook, reads);
-  const names = attributes.flatMap(
-    ({ entity, typeId, variableId, variableName }) => {
-      const definition = ownerIn(without, entity, typeId);
-      if (definition?.variables === undefined) return [];
-      delete definition.variables[variableId];
-      return [`${definition.name}.${variableName}`];
-    },
+    names,
+    dynamicNames,
+  } = withoutAttributes(codebook, attributes, reads);
+  return { codebook: without, withheld: [...names, ...dynamicNames] };
+}
+
+/** The encrypted attributes of `codebook`. Only a node type can have them. */
+const encryptedAttributes = (codebook: ExportedCodebook) =>
+  Object.entries(codebook.node ?? {}).flatMap(([typeId, { variables }]) =>
+    Object.entries(variables ?? {})
+      .filter(([, { encrypted }]) => encrypted === true)
+      .map(([variableId, { name }]) => ({
+        entity: 'node' as const,
+        typeId,
+        variableId,
+        variableName: name,
+      })),
   );
-  removeFromLabels(without, (read) => reads(read) || readsOneOf(read, ids));
-  return { codebook: without, withheld: [...names, ...withheld] };
+
+/**
+ * Whether a network that is rebuilt from REDCap fields, without the network
+ * file, may lack an encrypted answer: a node has no value for an encrypted
+ * attribute. The module writes the field of an encrypted answer blank, as the
+ * field of a question that was not answered is.
+ */
+export const mayLackEncryptedAnswers = (
+  { nodes }: Pick<RebuiltNetwork, 'nodes'>,
+  codebook: ExportedCodebook,
+): boolean => {
+  const attributes = encryptedAttributes(codebook);
+  return nodes.some((node) =>
+    attributes.some(
+      ({ typeId, variableId }) =>
+        typeId === node.type && node.attributes[variableId] === undefined,
+    ),
+  );
+};
+
+/**
+ * `codebook` without the dynamic attributes that read an encrypted answer,
+ * including those that only test whether there is one, and with Labels that
+ * show none of these values. For an export that may lack encrypted answers
+ * (`mayLackEncryptedAnswers`). The encrypted attributes themselves are kept,
+ * with the values that REDCap's fields contain; `blank` names them.
+ */
+export function withoutEncryptedAnswers(
+  codebook: ExportedCodebook,
+): CodebookWithout & { blank: string[] } {
+  const attributes = encryptedAttributes(codebook);
+  const ids = new Set(attributes.map(({ variableId }) => variableId));
+  // Find attribute passes over an attribute without a value, so each Label is
+  // judged as if the encrypted attributes were not in the codebook.
+  const {
+    codebook: without,
+    names,
+    dynamicNames,
+  } = withoutAttributes(
+    codebook,
+    attributes,
+    (read) => read.kind === 'attribute' && ids.has(read.id),
+  );
+  for (const [type, definition] of Object.entries(without.node ?? {})) {
+    definition.variables = structuredClone(codebook.node?.[type]?.variables);
+  }
+  return { codebook: without, withheld: dynamicNames, blank: names };
 }
 
 const readsToday = ({ kind }: DefinitionRead) => kind === 'today';

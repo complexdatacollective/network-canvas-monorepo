@@ -11,15 +11,26 @@ import { test } from 'node:test';
 
 import type { ProtocolExportInput } from '@codaco/network-exporters/input';
 import {
+  createInterviewReads,
+  dynamicAttributeReading,
+} from '@codaco/network-query/label-reading';
+import {
   dynamicValueNameFor,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
+import { supplementFromFile } from '../src/exportPage/supplementFromFile.ts';
 import {
+  mayLackEncryptedAnswers,
+  withoutEncryptedAnswers,
   withoutTodaysDate,
   withoutWithheldAttributes,
 } from '../src/exportPage/withheldAttributes.ts';
-import { buildPlan } from '../src/redcap/perTypeInstruments.ts';
+import {
+  buildPlan,
+  perTypeInstruments,
+} from '../src/redcap/perTypeInstruments.ts';
+import { rowsToNetwork } from '../src/redcap/rowsToNetwork.ts';
 
 type Codebook = ProtocolExportInput['codebook'];
 
@@ -436,4 +447,171 @@ test('the starting Label looks among the attributes that are exported', () => {
   // With no name to find, it shows the number of the node.
   assert.equal(labelIn(kept), starting);
   assert.equal(kept.node?.[PERSON]?.variables?.[NAME], undefined);
+});
+
+/** The codebook with an encrypted phone number, and `message` as the Label. */
+const encrypting = (message: string): Codebook => {
+  const from = labelled(message);
+  const phone = from.node?.[PERSON]?.variables?.[PHONE];
+  if (phone?.type !== 'text') throw new Error('No phone');
+  phone.encrypted = true;
+  return from;
+};
+
+const secured = { iv: [4, 5, 6] };
+/** What the network file contains: Ada's phone number is encrypted. */
+const recorded = {
+  ego: { _uid: 'ego', attributes: {} },
+  nodes: [
+    {
+      _uid: 'ada',
+      type: PERSON,
+      attributes: { [PHONE]: [1, 2, 3], [NAME]: 'Ada' },
+      _secureAttributes: { [PHONE]: secured },
+    },
+    { _uid: 'ben', type: PERSON, attributes: { [NAME]: 'Ben' } },
+  ],
+  edges: [],
+};
+
+/** `recorded` as it is rebuilt from the fields that the module writes. */
+const rebuiltFrom = (from: Codebook, edited?: { phone: string }) => {
+  const { rows } = perTypeInstruments.records(
+    { name: 'Study', codebook: from, stages: [] },
+    recorded,
+    { hostInstrument: 'interview', recordIdField: 'record_id', record: '1' },
+  );
+  const field = fieldOf(PERSON, PHONE);
+  return rowsToNetwork(
+    plan,
+    rows.map((row) =>
+      edited && row.redcap_repeat_instance === '1' && field in row
+        ? { ...row, [field]: edited.phone }
+        : row,
+    ),
+    '1',
+  ).network;
+};
+
+/** The value of a dynamic attribute of each node, or whether it is encrypted. */
+const valuesIn = (
+  network: ReturnType<typeof rebuiltFrom>,
+  from: Codebook,
+  attribute: string,
+) => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as the export page passes it to the exporter
+  const read = network as unknown as Parameters<
+    typeof createInterviewReads
+  >[0]['network'];
+  const interview = createInterviewReads({
+    network: read,
+    codebook: from,
+    today: '2026-03-09',
+  });
+  return read.nodes.map((node) => {
+    const reading = dynamicAttributeReading(
+      { entity: 'node', node },
+      attribute,
+      interview,
+    );
+    if (reading.missing) return undefined;
+    return reading.encrypted === undefined ? reading.value : 'encrypted';
+  });
+};
+
+test('the network file supplies the encrypted answers that the fields do not contain', () => {
+  const from = encrypting(showsName);
+  const rebuilt = rebuiltFrom(from);
+  assert.equal(rebuilt.nodes[0]?.attributes[PHONE], undefined);
+  const network = supplementFromFile(rebuilt, recorded, plan, from);
+  assert.deepEqual(network.nodes, recorded.nodes);
+  assert.deepEqual(valuesIn(network, from, HAS_PHONE), [true, false]);
+  assert.deepEqual(valuesIn(network, from, FOUND), ['encrypted', undefined]);
+});
+
+test('a value entered in REDCap takes the place of an encrypted answer', () => {
+  const from = encrypting(showsName);
+  const network = supplementFromFile(
+    rebuiltFrom(from, { phone: '555' }),
+    recorded,
+    plan,
+    from,
+  );
+  assert.equal(network.nodes[0]?.attributes[PHONE], '555');
+  assert.equal(network.nodes[0]?._secureAttributes, undefined);
+});
+
+test('an answer that is not encrypted and was cleared in REDCap stays cleared', () => {
+  const from = structuredClone(codebook);
+  const cleared = rebuiltFrom(from);
+  delete cleared.nodes[1]?.attributes[NAME];
+  const network = supplementFromFile(cleared, recorded, plan, from);
+  assert.deepEqual(network.nodes[1]?.attributes, {});
+});
+
+test('without the network file, what reads an encrypted answer is left out', () => {
+  const showsPosition = shown({
+    kind: 'dynamicAttribute',
+    role: 'node',
+    id: POSITION,
+  });
+  const from = encrypting(
+    [
+      showsName,
+      showsPhone,
+      shown({ kind: 'dynamicAttribute', role: 'node', id: FOUND_AGAIN }),
+      cases(id(41), 'has a phone', 'has no phone'),
+      showsPosition,
+    ].join(' / '),
+  );
+  const rebuilt = rebuiltFrom(from);
+  assert.equal(mayLackEncryptedAnswers(rebuilt, from), true);
+  const { codebook: kept, withheld, blank } = withoutEncryptedAnswers(from);
+  assert.deepEqual(withheld, [
+    'Person.has_phone',
+    'Person.found',
+    'Person.found_again',
+    'Person.reachable',
+  ]);
+  assert.deepEqual(blank, ['Person.phone']);
+  // The attribute keeps its column, in its place.
+  assert.deepEqual(namesIn(kept), {
+    ...everything,
+    person: [
+      'name',
+      'phone',
+      'born',
+      'shown_name',
+      'age',
+      'position',
+      'knows_someone',
+    ],
+  });
+  assert.deepEqual(
+    kept.node?.[PERSON]?.variables,
+    from.node?.[PERSON]?.variables,
+  );
+  assert.equal(labelIn(kept), `${showsName} /  /  /  / ${showsPosition}`);
+});
+
+test('an export is taken to lack encrypted answers only where a node has no value for one', () => {
+  const from = encrypting(showsName);
+  const rebuilt = rebuiltFrom(from);
+  assert.equal(mayLackEncryptedAnswers(rebuilt, codebook), false);
+  assert.equal(mayLackEncryptedAnswers({ nodes: [] }, from), false);
+  for (const node of rebuilt.nodes) node.attributes[PHONE] = '555';
+  assert.equal(mayLackEncryptedAnswers(rebuilt, from), false);
+});
+
+test('the starting Label passes over an encrypted name that the export lacks', () => {
+  const from = structuredClone(codebook);
+  const person = from.node?.[PERSON];
+  const name = person?.variables?.[NAME];
+  if (from.node === undefined || !person || name?.type !== 'text') {
+    throw new Error('No Person');
+  }
+  name.encrypted = true;
+  from.node[PERSON] = withDefaultNodeLabel(person);
+  const starting = labelIn(from);
+  assert.equal(labelIn(withoutEncryptedAnswers(from).codebook), starting);
 });

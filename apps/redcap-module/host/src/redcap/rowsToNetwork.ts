@@ -6,6 +6,7 @@
  *
  * What the fields cannot give back exactly (see `lossy`):
  * - external attributes (roster data not in the codebook) are not stored;
+ * - encrypted answers are stored as blank fields: read back as unanswered;
  * - an empty categorical answer ([]) and an unanswered one are both all-0
  *   checkboxes: read back as unanswered;
  * - scalars were stored ×100 rounded;
@@ -25,14 +26,25 @@ import type {
 type Row = Readonly<Record<string, string>>;
 type Attributes = Record<string, unknown>;
 export type RebuiltNetwork = {
-  ego: { _uid: string; attributes: Attributes };
-  nodes: { _uid: string; type: string; attributes: Attributes }[];
+  ego: {
+    _uid: string;
+    attributes: Attributes;
+    _secureAttributes?: Attributes;
+  };
+  nodes: {
+    _uid: string;
+    type: string;
+    attributes: Attributes;
+    /** How each encrypted answer that the network file supplies was encrypted. */
+    _secureAttributes?: Attributes;
+  }[];
   edges: {
     _uid: string;
     type: string;
     from: string;
     to: string;
     attributes: Attributes;
+    _secureAttributes?: Attributes;
   }[];
 };
 
