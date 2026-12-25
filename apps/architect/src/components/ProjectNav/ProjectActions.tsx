@@ -29,7 +29,7 @@ import {
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
-import { ProtocolFailureDetails } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
+import ProtocolFailureDetails from '@codaco/protocol-builder/protocolFile/ProtocolFailureDetails';
 import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { useProtocolIssuesToolbarControl } from '~/components/Issues';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';

@@ -12,7 +12,7 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import { describeProtocolProblems } from '@codaco/protocol-builder/issues/describeProtocolProblems';
-import { ProblemPlaces } from '@codaco/protocol-builder/protocolFile/ImportRefusal';
+import ProblemPlaces from '@codaco/protocol-builder/issues/ProblemPlaces';
 import type { MigrationRefusal } from '~/lib/protocol-draft/migrateForEditing';
 import type {
   Missing,
@@ -192,7 +192,9 @@ function ContentProblems({
           count: places.reduce((sum, { problems }) => sum + problems.length, 0),
         })}
       </Paragraph>
-      <ProblemPlaces places={places} />
+      <div className="bg-surface-1 text-surface-1-contrast publish-colors mb-4 rounded-sm px-5 py-4">
+        <ProblemPlaces places={places} />
+      </div>
     </>
   );
 }
