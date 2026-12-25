@@ -7,6 +7,7 @@ import type { ConfirmOptions } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 
+import { readsDynamicAttribute } from '../../fields/dynamicText/definitionReads.ts';
 import {
   parameterSourceOf,
   useDynamicTextEnvironment,
@@ -17,7 +18,6 @@ import {
   nestedIdOf,
   parameterProblemOf,
   parameterProblemText,
-  readsDynamicAttribute,
   type ValueDraft,
 } from '../../fields/dynamicText/functionPill.ts';
 import {

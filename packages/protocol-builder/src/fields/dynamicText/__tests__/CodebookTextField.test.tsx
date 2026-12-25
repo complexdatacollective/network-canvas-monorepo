@@ -9,6 +9,7 @@ import {
   heldTranslations,
   type LocalizedString,
 } from '@codaco/protocol-validation';
+import { dynamicAttributeName } from '@codaco/protocol-validation/testing';
 
 import { CodebookEditorHost } from '../../../codebook/__tests__/codebookEditorHost.tsx';
 import { recordOf } from '../../../codebook/codebookOwners.ts';
@@ -29,12 +30,26 @@ const attribute = dynamicValueNameFor({
   variableId: NAME,
 });
 
+/** Why logic by a number cannot be chosen. */
+const NO_NUMBER = 'No number attribute can be used here.';
+
 type Held = { current: Readonly<Record<string, unknown>> };
 
 /** The Label of a Person, whose text is `text`, as the type's editor has it. */
 const renderField = (
   text: LocalizedString,
-  conditions: Readonly<Record<string, unknown>> = {},
+  {
+    conditions = {},
+    functions = {},
+    dynamicAttributes = {},
+  }: Readonly<
+    Partial<
+      Record<
+        'conditions' | 'functions' | 'dynamicAttributes',
+        Readonly<Record<string, unknown>>
+      >
+    >
+  > = {},
 ) => {
   const held: Held = { current: {} };
   function Host() {
@@ -53,8 +68,10 @@ const renderField = (
           type: 'text',
           value: { value: attribute },
         },
+        ...dynamicAttributes,
       },
       conditions,
+      functions,
     });
     useEffect(() => {
       held.current = definition;
@@ -112,6 +129,37 @@ describe('CodebookTextField', () => {
     expect(screen.queryByText('Create dynamic attribute')).toBeNull();
   });
 
+  it.each([
+    ['reads the label', { value: label }, true],
+    ['does not read the label', { number: 1 }, false],
+  ])(
+    'offers logic by a number where the only function gives one that %s',
+    async (_name, value, unavailable) => {
+      const SIZE = testId('dynamic attribute/size');
+      const { user } = renderField(
+        { en: 'Pal' },
+        {
+          dynamicAttributes: {
+            [SIZE]: { name: 'Size', type: 'number', value },
+          },
+          functions: {
+            [testId('function/larger')]: {
+              function: 'add',
+              values: [
+                { value: dynamicAttributeName('node', SIZE) },
+                { number: 1 },
+              ],
+            },
+          },
+        },
+      );
+      await user.click(await screen.findByRole('textbox', { name: 'Label' }));
+      await chooseFromInsertMenu(user, /^Conditional text/);
+      const byNumber = await screen.findByRole('option', { name: /^A number/ });
+      expect(byNumber.textContent.includes(NO_NUMBER)).toBe(unavailable);
+    },
+  );
+
   it('writes the text that the researcher types', async () => {
     const { user, held } = renderField({ en: 'Pal' });
     await user.click(await screen.findByRole('textbox', { name: 'Label' }));
@@ -151,7 +199,9 @@ describe('CodebookTextField', () => {
     });
     const { user, held } = renderField(
       { en: `{${named}, select, true {Pal} other {Friend}}` },
-      { [NAMED]: { join: 'OR', rules: [HAS_NAME, HAS_NO_NAME] } },
+      {
+        conditions: { [NAMED]: { join: 'OR', rules: [HAS_NAME, HAS_NO_NAME] } },
+      },
     );
     const rulesHeld = () =>
       (held.current.conditions as Record<string, { rules: unknown[] }>)[NAMED]

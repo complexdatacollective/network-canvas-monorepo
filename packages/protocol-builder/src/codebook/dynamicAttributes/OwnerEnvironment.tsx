@@ -1,12 +1,12 @@
 import { type ReactNode, useMemo } from 'react';
 
+import { readsDynamicAttribute } from '../../fields/dynamicText/definitionReads.ts';
 import {
   DynamicTextEnvironmentContext,
   type EditorOwner,
   EditorOwnerContext,
   type TextDefinitions,
 } from '../../fields/dynamicText/editorEnvironment.ts';
-import { readsDynamicAttribute } from '../../fields/dynamicText/functionPill.ts';
 import { useEditorEnvironment } from '../../fields/dynamicText/useEditorEnvironment.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import {

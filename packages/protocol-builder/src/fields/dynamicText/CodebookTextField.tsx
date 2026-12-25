@@ -5,8 +5,6 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import {
   type Codebook,
-  definitionMayRead,
-  type DefinitionRef,
   dynamicValueNamesIn,
   labelRef,
   labelValueContext,
@@ -22,6 +20,7 @@ import {
   type CodebookDefinitionSlot,
   CodebookDefinitionSlotContext,
 } from './codebookDefinitionSlot.ts';
+import { mayReadValue } from './definitionReads.ts';
 import { textDefinitionsHistory } from './definitionsHistory.ts';
 import { DynamicMessageEditor } from './DynamicMessageEditor.tsx';
 import {
@@ -146,29 +145,11 @@ export function CodebookTextField({
     const shown = new Set(
       Object.values(value ?? {}).flatMap(dynamicValueNamesIn),
     );
-    return (valueName: string): boolean => {
-      if (shown.has(valueName)) return true;
-      const parsed = parseDynamicValueName(valueName);
-      if (parsed?.kind === 'label') return false;
-      const read: DefinitionRef | undefined =
-        parsed?.kind === 'dynamicAttribute'
-          ? {
-              owner: { entity: 'node', type: nodeType },
-              kind: 'dynamicAttribute',
-              id: parsed.id,
-            }
-          : parsed?.kind === 'interviewDynamicAttribute'
-            ? {
-                owner: { entity: 'interview' },
-                kind: 'dynamicAttribute',
-                id: parsed.id,
-              }
-            : undefined;
-      return (
-        read === undefined ||
-        definitionMayRead(edited, labelRef(nodeType), read)
-      );
-    };
+    const mayRead = mayReadValue(edited, labelRef(nodeType));
+    return (valueName: string): boolean =>
+      shown.has(valueName) ||
+      (parseDynamicValueName(valueName)?.kind !== 'label' &&
+        mayRead(valueName));
   }, [edited, nodeType, value]);
 
   const writable = !readOnly && !disabled;

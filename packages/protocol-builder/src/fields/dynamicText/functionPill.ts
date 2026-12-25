@@ -12,9 +12,6 @@ import type {
 import {
   type Codebook,
   createFunctionId,
-  definitionMayRead,
-  type DefinitionOwner,
-  type DefinitionRef,
   type DynamicValueRole,
   dynamicValueNameFor,
   FUNCTION_DEFINITIONS,
@@ -34,6 +31,7 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
+import { definitionOwnerOf, mayReadValue } from './definitionReads.ts';
 import type { TextOwner } from './editorEnvironment.ts';
 import {
   type FunctionValueNames,
@@ -489,48 +487,6 @@ export const subjectRoleOf = (
   return parsed !== undefined && 'role' in parsed ? parsed.role : undefined;
 };
 
-/** The codebook's owner that a text belongs to; undefined for a stage. */
-const definitionOwnerOf = (owner: TextOwner): DefinitionOwner | undefined => {
-  if (owner.kind !== 'codebook') return undefined;
-  if (owner.entity === 'ego' || owner.entity === 'interview') {
-    return { entity: owner.entity };
-  }
-  return owner.type === undefined
-    ? undefined
-    : { entity: owner.entity, type: owner.type };
-};
-
-/** The definition that `name` names in a text of the codebook's `owner`. */
-const definitionNamed = (
-  owner: DefinitionOwner,
-  name: string,
-): DefinitionRef | undefined => {
-  const parsed = parseDynamicValueName(name);
-  switch (parsed?.kind) {
-    case 'function':
-      return { owner, kind: 'function', id: parsed.id };
-    case 'dynamicAttribute':
-      return parsed.role === owner.entity
-        ? { owner, kind: 'dynamicAttribute', id: parsed.id }
-        : undefined;
-    case 'interviewDynamicAttribute':
-      return {
-        owner: { entity: 'interview' },
-        kind: 'dynamicAttribute',
-        id: parsed.id,
-      };
-    // No parameter can read a Label.
-    case 'label':
-    case 'attribute':
-    case 'condition':
-    case 'contextual':
-    case 'intrinsic':
-    case undefined:
-    default:
-      return undefined;
-  }
-};
-
 /**
  * Whether a value reads the pill `rootId`, so that none of the pill's
  * parameters can read it: the function itself, a function that reads it, or,
@@ -547,33 +503,13 @@ export const readsPill =
   (name: string): boolean => {
     if (valueReadsFunction(name, rootId, functions)) return true;
     const definitionOwner = definitionOwnerOf(owner);
-    if (definitionOwner === undefined) return false;
-    const read = definitionNamed(definitionOwner, name);
     return (
-      read !== undefined &&
-      !definitionMayRead(
-        codebook ?? {},
-        { owner: definitionOwner, kind: 'function', id: rootId },
-        read,
-      )
-    );
-  };
-
-/**
- * Whether a value reads the dynamic attribute `id` of `owner`, directly or
- * through others, so that its own value cannot be that value.
- */
-export const readsDynamicAttribute =
-  (codebook: Readonly<Codebook>, owner: DefinitionOwner, id: string) =>
-  (name: string): boolean => {
-    const read = definitionNamed(owner, name);
-    return (
-      read !== undefined &&
-      !definitionMayRead(
-        codebook,
-        { owner, kind: 'dynamicAttribute', id },
-        read,
-      )
+      definitionOwner !== undefined &&
+      !mayReadValue(codebook ?? {}, {
+        owner: definitionOwner,
+        kind: 'function',
+        id: rootId,
+      })(name)
     );
   };
 
