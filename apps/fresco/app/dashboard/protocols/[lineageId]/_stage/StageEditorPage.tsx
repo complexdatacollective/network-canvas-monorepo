@@ -264,7 +264,8 @@ const useStageLeaveCheck = (hasUnsavedWork: () => boolean) => {
  * the editor starts again, because the draft may have changed meanwhile.
  */
 const useStageSession = (hasUnsavedWork: () => boolean) => {
-  const { status } = useProtocol().lease;
+  const { lease, protocol } = useProtocol();
+  const { status } = lease;
   const [wasStatus, setWasStatus] = useState(status);
   const [isConnected, setIsConnected] = useState(status !== 'connecting');
   const [isKept, setIsKept] = useState(false);
@@ -277,7 +278,13 @@ const useStageSession = (hasUnsavedWork: () => boolean) => {
     else if (isConnected && !isKept) restart();
   }
   const release = useCallback(() => setIsKept(false), []);
-  return { session, restart, isKept, release };
+  // Nobody else can change the shared wording while this person may edit.
+  const wording = protocol?.interfaceText;
+  const [openedWording, setOpenedWording] = useState(wording);
+  if (wasStatus !== 'editing' && !isKept && wording !== openedWording) {
+    setOpenedWording(wording);
+  }
+  return { session, restart, isKept, release, openedWording };
 };
 
 const renderHeader = () => <StageHeader />;
@@ -309,6 +316,7 @@ function StageWorkspace({
     restart,
     isKept: isTakenOver,
     release,
+    openedWording,
   } = useStageSession(hasUnsavedWork);
   const isKept = isTakenOver || rescuedFrom !== null;
   const isRemoved = rescuedFrom === 'removed';
@@ -395,6 +403,7 @@ function StageWorkspace({
           <KeptChanges
             protocol={protocol}
             sections={sections}
+            openedWording={openedWording}
             rescuedFrom={rescuedFrom}
             onResolved={resolve}
             onDiscard={discard}

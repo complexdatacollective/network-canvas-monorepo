@@ -84,13 +84,22 @@ export function changedSettings({
 /**
  * The changes, each with what the draft of the protocol has for the setting
  * now. `stored` is the stage in the draft, or null if it is not in there.
+ * `isSharedChanged` is about the changes that the stage shares with others.
  */
 export const besideDraft = (
   changes: readonly ChangedSetting[],
   stored: StageFormDraft | null,
+  isSharedChanged: boolean,
 ): readonly SettingBesideDraft[] =>
   changes.map((change) => {
-    if (stored === null || change.name === null) {
+    if (change.name === null) {
+      return {
+        ...change,
+        inDraft: change.saved,
+        isChangedTwice: isSharedChanged,
+      };
+    }
+    if (stored === null) {
       return { ...change, inDraft: change.saved, isChangedTwice: false };
     }
     const inDraft = get(stored, change.name);
