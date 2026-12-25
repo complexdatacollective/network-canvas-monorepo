@@ -1,14 +1,13 @@
 'use client';
 
 import { FileX2 } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import type { ReactNode } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import { describeProtocolProblems } from '@codaco/protocol-builder/issues/describeProtocolProblems';
@@ -19,6 +18,7 @@ import type {
   MissingFile,
 } from '~/lib/protocol-import/resolveResources';
 
+import ChangeList from './upgrade/ChangeList';
 import MigrationProblems from './upgrade/MigrationProblems';
 
 const messages = defineMessages({
@@ -199,28 +199,15 @@ function ContentProblems({
 
 function MissingFiles({ files }: Readonly<{ files: readonly MissingFile[] }>) {
   const intl = useAppIntl();
-  const id = useId();
   return (
-    <>
-      <Heading id={id} level="h3" className="text-base">
-        {intl.formatMessage(messages.missingFiles)}
-      </Heading>
-      <ul
-        aria-labelledby={id}
-        className="border-outline divide-outline mb-6 divide-y rounded border"
-      >
-        {files.map(({ assetId, name }) => (
-          <li key={assetId} className="flex items-start gap-3 px-4 py-3">
-            <FileX2
-              aria-hidden
-              className="text-destructive mt-0.5 size-5 shrink-0"
-            />
-            <span dir="auto" className="text-match-parent wrap-anywhere">
-              {name}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </>
+    <ChangeList
+      title={intl.formatMessage(messages.missingFiles)}
+      icon={FileX2}
+      isProblem
+      items={files.map(({ assetId, name }) => ({
+        key: assetId,
+        content: <bdi>{name}</bdi>,
+      }))}
+    />
   );
 }

@@ -18,6 +18,7 @@ import StatusBadge from '~/app/dashboard/protocols/_components/status/StatusBadg
 import type { ProtocolVersionOption } from '~/queries/interviews';
 
 import type { ProtocolVersions } from './InterviewsTable/searchParams';
+import { protocolWithVersions } from './protocolWithVersions';
 
 const messages = defineMessages({
   title: {
@@ -37,13 +38,6 @@ const messages = defineMessages({
     defaultMessage: 'Protocol and version: {selection}',
     description:
       'Accessible name of the button of the protocol filter when something is chosen. selection is the name of the chosen protocol with its versions, or the number of chosen protocols.',
-  },
-  someVersions: {
-    id: 'fresco.ProtocolVersionFilter.someVersions',
-    defaultMessage:
-      '{name}, {count, plural, one {version} other {versions}} {versions}',
-    description:
-      'Label of the button of the protocol filter when only some versions of one protocol are chosen. name is the name of the protocol, versions is a list of version numbers such as “2 and 3”, count is how many numbers the list has.',
   },
   severalProtocols: {
     id: 'fresco.ProtocolVersionFilter.severalProtocols',
@@ -122,13 +116,7 @@ export default function ProtocolVersionFilter({
     selection =
       first.versions === 'all'
         ? only.name
-        : intl.formatMessage(messages.someVersions, {
-            name: only.name,
-            count: first.versions.length,
-            versions: intl.formatList(
-              first.versions.map((version) => intl.formatNumber(version)),
-            ),
-          });
+        : protocolWithVersions(intl, only.name, first.versions);
   } else if (first) {
     selection = intl.formatMessage(messages.severalProtocols, {
       count: value.length,
