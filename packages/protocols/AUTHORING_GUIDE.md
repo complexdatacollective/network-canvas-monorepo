@@ -169,7 +169,11 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   - `{"id", "type": "interview", "options": {"attribute": "<dynamic attribute id>", "operator", "value"?}}`:
     compares a dynamic attribute of the interview.
   - `{"id", "type": "function", "options": {"function": "<function id>", "operator": "EXISTS", "value"?}}`:
-    compares the result of one of the stage's `functions`.
+    compares the result of one of the stage's `functions`. For the function `numberOfEdges`, the
+    operator can also be `MOST` or `FEWEST`, with no `value`: the node has the highest, or the
+    lowest, number of edges among all the nodes of its type in the interview. Nodes that tie all
+    match, and no node matches when all of them have the same number. No other function has these
+    operators.
 
   Skip logic, filters and the filters of side panels use the same rules, with these limits:
 
@@ -183,6 +187,8 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   A use of a function is declared in the stage's `functions`, keyed by a UUID, with its
   parameters: `{"function": "findAttribute", "about": "node", "search": {"text": "name"}}`,
   `{"function": "nodeNumber", "about": "node"}`, `{"function": "numberOfNodes", "nodeType": "<node key>"}`,
+  `{"function": "numberOfEdges", "about": "node", "edgeType"?: "<edge key>"}` (without `edgeType`,
+  it counts the node's edges of every type),
   `{"function": "firstLetters", "from": {"value": "<value name, such as node_<id>>"}, "count": {"number": 1}}`,
   `{"function": "initials", "from": {"value": "<value name>"}}`,
   `{"function": "add", "values": [{"value": "function_<id>"}, {"number": 1}]}` (`multiply` and
@@ -190,15 +196,15 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   `{"function": "subtract", "from": {…}, "subtract": {…}}`,
   `{"function": "divide", "dividend": {…}, "divisor": {…}}`,
   `{"function": "yearsSince", "date": {…}}` or `{"function": "today"}`. Every parameter except
-  `about` and `nodeType` is an object with one key: `{"text": …}`, `{"pattern": …}` (a regular
-  expression in JavaScript syntax, always matched with the flags `iu`), `{"number": …}`,
+  `about`, `nodeType` and `edgeType` is an object with one key: `{"text": …}`, `{"pattern": …}` (a
+  regular expression in JavaScript syntax, always matched with the flags `iu`), `{"number": …}`,
   `{"date": "YYYY-MM-DD"}` or `{"value": "<value name>"}`. `search` takes text or a pattern, of at
-  most 100 characters, and not a value; `from` of `firstLetters` and `initials` takes a text value;
-  `count` takes a whole number from 1 to 100 or a number value; the parameters of the arithmetic
-  functions take a number or a number value; `date` takes a date or a date value. `divisor` cannot
-  be the number 0. `{"function": "existingOrder", "about": "node"}` can be used only by a sort
-  rule (see **Sociogram** in §5). No function can read a node's label. The result of one use can be
-  a parameter of only one other use.
+  most 100 characters, and not a value; `from` of `firstLetters` and `initials` takes a text
+  value; `count` takes a whole number from 1 to 100 or a number value; the parameters of the
+  arithmetic functions take a number or a number value; `date` takes a date or a date value.
+  `divisor` cannot be the number 0. `{"function": "existingOrder", "about": "node"}` can be used
+  only by a sort rule (see **Sociogram** in §5). No function can read a node's label. The result
+  of one use can be a parameter of only one other use.
 
   The validator refuses a name, an answer or a shape that the stage cannot use.
 
@@ -298,8 +304,9 @@ All five are optional, but you must define any type or layout a stage references
 - **Definitions of the codebook entity.** The conditions and functions of the label or a dynamic
   attribute are declared in the entity's own `conditions` and `functions`, in the same shapes as a
   stage's (§2.1), with `"about": "node"` for a node type. They can read that entity, the dynamic
-  attributes of the interview, and `numberOfNodes`, which counts the nodes of a type. A dynamic
-  attribute cannot read its own value, either directly or through another dynamic attribute.
+  attributes of the interview, and `numberOfNodes`, which counts the nodes of a type. The
+  definitions of a node type can also use `numberOfEdges`, which counts the edges of the node. A
+  dynamic attribute cannot read its own value, either directly or through another dynamic attribute.
 
 An edge of a **directed** type goes from a source node to a target node, so the edge from A to B
 and the edge from B to A are different edges. An edge of an undirected type joins two nodes in no
