@@ -1,12 +1,15 @@
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
-
-import { testId, testTypeId, testVariableId } from './testId.ts';
 
 const ENGLISH = { defaultLocale: 'en', locales: ['en'] };
 

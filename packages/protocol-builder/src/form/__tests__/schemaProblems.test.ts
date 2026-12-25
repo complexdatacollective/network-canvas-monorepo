@@ -3,12 +3,12 @@ import { z } from 'zod';
 
 import { getValue } from '@codaco/fresco-ui/form/utils/objectPath';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { CurrentProtocolSchema } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { readMessage } from '../../testing/i18n.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import { schemaProblemSentence } from '../schemaProblems.ts';
 
 /**

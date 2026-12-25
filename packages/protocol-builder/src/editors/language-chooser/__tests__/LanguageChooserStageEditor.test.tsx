@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import {
   mountedAs,
   stageNameInput,

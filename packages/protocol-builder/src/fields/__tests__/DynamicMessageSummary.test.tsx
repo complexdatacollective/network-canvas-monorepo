@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   type LocaleTag,
@@ -8,7 +9,6 @@ import {
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testVariableId } from '../../testing/testId.ts';
 import { DynamicMessageSummary } from '../dynamicText/DynamicMessageSummary.tsx';
 import type { DynamicMessageSite } from '../dynamicText/messageSite.ts';
 

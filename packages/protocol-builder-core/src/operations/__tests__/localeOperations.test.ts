@@ -35,7 +35,7 @@ import {
   testOptionId,
   testTypeId,
   testVariableId,
-} from '../../__tests__/testId.ts';
+} from '../../testing/testId.ts';
 import {
   addLocales,
   changeLocale,

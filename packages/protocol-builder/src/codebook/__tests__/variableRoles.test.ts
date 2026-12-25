@@ -9,6 +9,11 @@ import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
   fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
@@ -17,7 +22,6 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { VariablePickerOption } from '../../fields/VariablePickerField.tsx';
 import { protocolContextFromSections } from '../../protocol-context.ts';
 import { enIntl, readMessage } from '../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   markCrossClassUses,
   markInterfaceOwned,

@@ -5,7 +5,7 @@ import {
   withInterfaceText,
   withSuppliedWording,
 } from '@codaco/interview/supplied-wording';
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   ProtocolObjectIdSchema,

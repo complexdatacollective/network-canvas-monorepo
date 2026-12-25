@@ -2,10 +2,13 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testTypeId, testVariableId } from '../../../../testing/testId.ts';
 import SummaryContext from '../../SummaryContext.tsx';
 import NarrativePedigree from '../NarrativePedigree.tsx';
 

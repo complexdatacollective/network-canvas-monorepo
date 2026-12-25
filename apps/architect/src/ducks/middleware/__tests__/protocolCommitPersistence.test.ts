@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,

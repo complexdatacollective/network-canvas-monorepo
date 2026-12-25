@@ -8,6 +8,7 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { PromotionFailed } from '@codaco/protocol-builder-core/contract/errors';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
@@ -22,7 +23,6 @@ import type {
   HandlerOverrides,
   InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import CodebookEntityEditor from '../components/CodebookEntityEditor.tsx';
 import { useCodebookSectionWrite } from '../writes.ts';
 

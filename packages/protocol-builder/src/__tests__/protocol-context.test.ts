@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -12,7 +17,6 @@ import {
   variablesForSubject,
 } from '../protocol-context.ts';
 import { readMessage } from '../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../testing/testId.ts';
 
 const PERSON = testTypeId('person');
 const KNOWS = testTypeId('knows');

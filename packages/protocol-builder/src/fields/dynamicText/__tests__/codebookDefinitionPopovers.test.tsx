@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import {
@@ -11,7 +12,6 @@ import {
   PillHarness,
 } from '../../../codebook/codebookDefinitionStoryHost.tsx';
 import { useCodebookDynamicAttributes } from '../../../localization/useCodebookDynamicAttributes.ts';
-import { testId } from '../../../testing/testId.ts';
 import type { ValuePopoverProps } from '../codebookDefinitionSlot.ts';
 import { DynamicAttributePopover } from '../DynamicAttributePopover.tsx';
 import { LabelPopover } from '../LabelPopover.tsx';

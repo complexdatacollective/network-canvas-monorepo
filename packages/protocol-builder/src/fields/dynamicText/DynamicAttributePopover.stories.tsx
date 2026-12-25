@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import {
@@ -8,7 +9,6 @@ import {
   PERSON,
   PillHarness,
 } from '../../codebook/codebookDefinitionStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import { DynamicAttributePopover } from './DynamicAttributePopover.tsx';
 
 const NICKNAME = testId('story/dynamic-attribute/nickname');

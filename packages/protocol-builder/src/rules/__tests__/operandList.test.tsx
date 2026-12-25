@@ -4,10 +4,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { createAppIntl, withoutIsolates } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { describeRule } from '../ruleDescription.ts';
 import RulePreview from '../RulePreview.tsx';
 

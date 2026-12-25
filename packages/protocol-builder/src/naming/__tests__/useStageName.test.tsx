@@ -15,6 +15,11 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { StageType } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -32,7 +37,6 @@ import {
   HARNESS_PRINCIPAL,
   SeedProtocolCache,
 } from '../../testing/seedProtocolCache.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { StageLabelPanel } from '../proposeStageLabel.ts';
 import { type StageName, useStageName } from '../useStageName.ts';
 import { useStageNameField } from '../useStageNameField.ts';

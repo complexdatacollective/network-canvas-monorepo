@@ -5,6 +5,7 @@ import { expect, screen, userEvent, within } from 'storybook/test';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditorShell from '../form/StageEditorShell.tsx';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
@@ -22,7 +23,6 @@ import BuilderSection from '../sections/BuilderSection.tsx';
 import { StageEditSession } from '../stageEdit.tsx';
 import { buttonPaint, TRANSPARENT } from '../testing/buttonPaint.ts';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
-import { testId } from '../testing/testId.ts';
 import AssetPickerField from './AssetPickerField.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');

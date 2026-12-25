@@ -48,6 +48,11 @@ import {
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   InProcessHostClient,
   makeInProcessClient,
 } from '@codaco/protocol-builder/host/inProcess';
@@ -59,11 +64,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
-import {
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
 import {
   createProtocolObjectId,
   CurrentProtocolSchema,

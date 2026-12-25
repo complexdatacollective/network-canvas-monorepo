@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { op } from '../../testing/reviewFixtures.ts';
 import type { FixOperation } from '../contract.ts';
 import { applyOperations, planFix, writtenHolds } from '../fixEngine.ts';
 import { isJsonObject } from '../fixPath.ts';
-import { op } from './fixtures.ts';
 
 /**
  * Rule B over the family of operation sequences a fix can contain, not the

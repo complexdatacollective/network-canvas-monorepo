@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   type LocalizedString,
@@ -14,7 +15,6 @@ import {
   PERSON,
 } from '../../codebook/codebookDefinitionStoryHost.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
-import { testId } from '../../testing/testId.ts';
 import { CodebookTextField } from './CodebookTextField.tsx';
 import type { TextDefinitions } from './editorEnvironment.ts';
 

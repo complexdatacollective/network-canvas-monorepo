@@ -13,6 +13,17 @@ import {
   type ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
 import { FINDING_DECISIONS } from '@codaco/protocol-builder-core/review/record';
+import {
+  makeFinding,
+  makeProtocol,
+  op,
+  STUDY_CONTEXT,
+  WELCOME_STAGE_ID,
+  NAMES_STAGE_ID,
+  NAMES_PROMPT_ID,
+  FINISH_STAGE_ID,
+  PERSON,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
 import { WITHHELD_API_KEY } from '@codaco/protocol-builder/review/reviewSession';
 import { type ReviewEvent } from '@codaco/protocol-review-worker/contract';
 import { posthog } from '~/analytics';
@@ -29,17 +40,6 @@ import {
 } from '~/ducks/modules/app';
 import { test as stagesTest } from '~/ducks/modules/protocol/stages';
 import { openStage } from '~/protocolBuilder/editorDrafts';
-import {
-  makeFinding,
-  makeProtocol,
-  op,
-  STUDY_CONTEXT,
-  WELCOME_STAGE_ID,
-  NAMES_STAGE_ID,
-  NAMES_PROMPT_ID,
-  FINISH_STAGE_ID,
-  PERSON,
-} from '~/protocolReview/__tests__/fixtures';
 import { reviewSessionOf } from '~/protocolReview/reviewListener';
 import {
   clearReviewRecords,

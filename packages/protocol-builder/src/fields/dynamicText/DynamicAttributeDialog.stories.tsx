@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import {
@@ -10,7 +11,6 @@ import {
   PERSON,
   StoredPerson,
 } from '../../codebook/codebookDefinitionStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import { CreateDynamicAttributeDialog } from './DynamicAttributeDialog.tsx';
 
 const CREATED = testId('story/dynamic-attribute/created');

@@ -68,7 +68,9 @@
     "./sections/references": "./src/sections/references.ts",
     "./sections/taxonomy": "./src/sections/taxonomy.ts",
     "./sections/validation": "./src/sections/validation.ts",
-    "./stages/stageGuards": "./src/stages/stageGuards.ts"
+    "./stages/stageGuards": "./src/stages/stageGuards.ts",
+    "./testing/reviewFixtures": "./src/testing/reviewFixtures.ts",
+    "./testing/testId": "./src/testing/testId.ts"
   },
   "scripts": {
     "test": "vitest run",

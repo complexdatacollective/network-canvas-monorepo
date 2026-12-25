@@ -4,15 +4,15 @@ import { isEqual } from 'es-toolkit';
 import { describe, expect, it } from 'vitest';
 
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
-import { createProtocolObjectId } from '@codaco/protocol-validation';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
-
 import {
   testOptionId,
   testTypeId,
   testVariableId,
-} from '../../../testing/testId.ts';
+} from '@codaco/protocol-builder-core/testing/testId';
+import { createProtocolObjectId } from '@codaco/protocol-validation';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+
 import {
   cellToolbar,
   closedCell,

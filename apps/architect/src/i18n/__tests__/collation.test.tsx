@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { makeCodebookSectionsOf } from '@codaco/protocol-builder/codebookPage/codebookSections';
 import { sortByLabel } from '@codaco/protocol-builder/display/codebookUsage';
-import { testVariableId } from '@codaco/protocol-builder/testing/testId';
 import { testProtocol } from '~/__tests__/helpers';
 
 it('lists the attributes of a type in the order of the interface language', () => {

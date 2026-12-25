@@ -5,6 +5,10 @@ import {
   type ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
 import {
+  makeFinding,
+  STUDY_CONTEXT,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import {
   PROTOCOL_REVIEW_SERVICE_URL,
   type ReviewEvent,
 } from '@codaco/protocol-review-worker/contract';
@@ -14,7 +18,6 @@ import {
   requestReview,
   reviewServiceUrl,
 } from '../reviewClient';
-import { makeFinding, STUDY_CONTEXT } from './fixtures';
 
 const REQUEST: ReviewRequest = {
   installationId: '6a1f0e1c-2c1e-4c55-9e0a-6d3f4f2b9a10',

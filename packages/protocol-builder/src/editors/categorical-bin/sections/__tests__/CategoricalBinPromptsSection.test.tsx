@@ -1,6 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testOptionId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { CATEGORICAL_BIN_MAX_BINS } from '@codaco/protocol-validation';
 
 import {
@@ -16,11 +21,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../../testing/renderStageEditor.tsx';
-import {
-  testId,
-  testOptionId,
-  testVariableId,
-} from '../../../../testing/testId.ts';
 import { switchOnValidation } from '../../../../testing/validationSection.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import CategoricalBinPromptsSection from '../CategoricalBinPromptsSection.tsx';

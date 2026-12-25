@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { testVariableId } from '@codaco/protocol-builder/testing/testId';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { expect, test } from '../fixtures/architect-test.js';
 import {

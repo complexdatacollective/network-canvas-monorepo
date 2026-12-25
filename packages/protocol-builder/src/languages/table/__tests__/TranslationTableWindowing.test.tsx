@@ -10,9 +10,9 @@ import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { translationGroupsOf } from '@codaco/protocol-builder-core/derived/translationRows';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import { testVariableId } from '../../../testing/testId.ts';
 import { FIRST_NAME } from './dynamicValuesProtocol.ts';
 import { largeTranslationProtocol } from './largeTranslationProtocol.ts';
 import {

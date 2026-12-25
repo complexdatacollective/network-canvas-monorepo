@@ -11,7 +11,7 @@ vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 import { Toast } from '@base-ui/react/toast';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import { testId } from '@codaco/protocol-builder/testing/testId';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import ProjectActions from '~/components/ProjectNav/ProjectActions';

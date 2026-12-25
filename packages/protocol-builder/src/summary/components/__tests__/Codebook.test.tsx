@@ -2,6 +2,11 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   asEntityAttributeReference,
   type CurrentProtocol,
   dynamicValueNameFor,
@@ -17,7 +22,6 @@ import {
   SHOWN_ONLY_LAYOUT,
   typeId,
 } from '../../../codebookPage/__tests__/developmentProtocol.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { getCodebookIndex } from '../../helpers.ts';
 import Codebook from '../Codebook.tsx';
 import Contents from '../Contents.tsx';

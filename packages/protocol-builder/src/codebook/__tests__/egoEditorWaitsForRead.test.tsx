@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
@@ -12,7 +13,6 @@ import {
   fixtureLocalization,
   fixtureProtocolSections,
 } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import CodebookEntityEditorDialog from '../components/CodebookEntityEditorDialog.tsx';
 
 const EGO = sectionId({ kind: 'codebookEgo' });

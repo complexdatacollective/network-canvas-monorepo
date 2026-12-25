@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { testOptionId } from '../../__tests__/testId.ts';
+import {
+  makeProtocol,
+  op,
+  FREQ,
+  PERSON,
+} from '../../testing/reviewFixtures.ts';
+import { testOptionId } from '../../testing/testId.ts';
 import { applyOperations, fixFits, writtenHolds } from '../fixEngine.ts';
 import { readPath } from '../fixPath.ts';
 import { editProtocol, recordFix } from '../protocolFix.ts';
-import { makeProtocol, op, FREQ, PERSON } from './fixtures.ts';
 
 /**
  * The engine's rules, each checked at every place that has to keep it.

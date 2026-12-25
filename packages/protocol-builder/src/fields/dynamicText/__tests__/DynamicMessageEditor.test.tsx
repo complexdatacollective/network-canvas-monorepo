@@ -6,6 +6,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   type ContextualBinding,
   type LocaleTag,
@@ -17,7 +21,6 @@ import { conditionVersionKey } from '../../../localization/messageDocument.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import { selectBlock } from '../../../testing/selectBlock.ts';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   type CodebookDefinitionSlot,
   CodebookDefinitionSlotContext,

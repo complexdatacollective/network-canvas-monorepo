@@ -1,8 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import ResourcesPage from '../ResourcesPage.tsx';
 import { protocolWith } from './resourcesFixture.tsx';
 

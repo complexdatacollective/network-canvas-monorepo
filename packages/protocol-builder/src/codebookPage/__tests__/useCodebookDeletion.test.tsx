@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { expect, it } from 'vitest';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import {
@@ -11,7 +12,6 @@ import {
   type MemoryEditorHost,
 } from '../../testing/memoryEditorHost.tsx';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import { makeCodebookSectionsOf } from '../codebookSections.ts';
 import {
   type UndoScope,

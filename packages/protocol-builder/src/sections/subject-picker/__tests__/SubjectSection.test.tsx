@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { COLOR_SEQUENCE_HUE_NAMES } from '@codaco/fresco-ui/form/fields/ColorPicker';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   englishNodeLabelWording,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
@@ -20,7 +24,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import {
   TestPromptEditor,
   TestPromptPreview,

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   testId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   dynamicValueNameFor,

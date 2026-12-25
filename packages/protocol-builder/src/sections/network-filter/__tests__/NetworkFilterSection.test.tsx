@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 
 import {
@@ -22,7 +23,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import NetworkFilterSection from '../NetworkFilterSection.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');

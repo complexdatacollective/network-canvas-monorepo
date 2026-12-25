@@ -5,7 +5,7 @@ import {
   testId,
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   asEntityAttributeReference,
   type Codebook,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+
 import { documentFromSubmission } from '../documentFromSubmission.ts';
 
 const FAMILY_MEMBER = testTypeId('family_member');

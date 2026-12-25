@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import { testVariableId } from '@codaco/protocol-builder/testing/testId';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   createProtocolObjectId,
   CurrentProtocolSchema,

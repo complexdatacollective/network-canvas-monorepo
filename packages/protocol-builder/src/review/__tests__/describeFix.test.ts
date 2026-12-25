@@ -6,16 +6,6 @@ import {
   normalizeOperations,
   recordFix,
 } from '@codaco/protocol-builder-core/review/protocolFix';
-import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
-
-import { testOptionId, testVariableId } from '../../testing/testId.ts';
-import {
-  applyFixEdits,
-  describeFixTextEdits,
-  placeholdersReplaceable,
-  resolveFindingLocation,
-  resolveFixPlace,
-} from '../describeFix.ts';
 import {
   makeFinding,
   makeProtocol,
@@ -26,7 +16,20 @@ import {
   FINISH_STAGE_ID,
   FREQ,
   PERSON,
-} from './fixtures.ts';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import {
+  testOptionId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
+
+import {
+  applyFixEdits,
+  describeFixTextEdits,
+  placeholdersReplaceable,
+  resolveFindingLocation,
+  resolveFixPlace,
+} from '../describeFix.ts';
 
 /** JSON nested deeper than a recursive walk of it can go. */
 const DEEP = `${'['.repeat(100_000)}${']'.repeat(100_000)}`;

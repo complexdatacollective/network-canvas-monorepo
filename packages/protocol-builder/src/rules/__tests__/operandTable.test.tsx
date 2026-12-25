@@ -8,6 +8,11 @@ import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   createDefaultFinishSessionStage,
   createProtocolObjectId,
   type FilterOperator,
@@ -24,7 +29,6 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import {
   type OperandControl,
   operandRequirement,

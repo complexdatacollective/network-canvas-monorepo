@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+import { makeProtocol } from '@codaco/protocol-builder-core/testing/reviewFixtures';
 
 import { createValue } from '../../host/createValue.ts';
 import type { EditorAccess } from '../../host/editorHost.ts';
@@ -15,7 +16,6 @@ import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
 import ReviewPopoverContent from '../ReviewPopoverContent.tsx';
 import { createReviewSession, type ReviewSession } from '../reviewSession.ts';
 import { useStartReviewWizard } from '../StartReviewWizard.tsx';
-import { makeProtocol } from './fixtures.ts';
 import {
   FEEDBACK,
   FINDINGS,

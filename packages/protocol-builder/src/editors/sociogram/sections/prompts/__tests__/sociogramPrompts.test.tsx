@@ -1,6 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { validatedElsewhereMessage } from '../../../../../form/arrayFields/crossClassPick.ts';
@@ -22,11 +27,6 @@ import {
   loadFixtureStage,
 } from '../../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../../testing/renderStageEditor.tsx';
-import {
-  testId,
-  testTypeId,
-  testVariableId,
-} from '../../../../../testing/testId.ts';
 import { writeInto } from '../../../../__tests__/writeInto.ts';
 import { sociogramPromptMessages } from '../sociogramPromptMessages.ts';
 import {

@@ -1,6 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+
 import FramingSection from '../editors/family-pedigree/sections/FramingSection.tsx';
 import NodeConfigurationSection from '../editors/family-pedigree/sections/NodeConfigurationSection.tsx';
 import NominationPromptsSection from '../editors/family-pedigree/sections/NominationPromptsSection.tsx';
@@ -27,7 +32,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../testing/renderStageEditor.tsx';
-import { testTypeId, testVariableId } from '../testing/testId.ts';
 
 const PERSON = testTypeId('person');
 const NAME = testVariableId('name');

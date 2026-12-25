@@ -5,12 +5,12 @@ import { expect, fn, screen, waitFor, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { EditorAccess } from '../host/editorHost.ts';
 import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import { createMemoryEditorHost } from '../testing/memoryEditorHost.tsx';
-import { testId } from '../testing/testId.ts';
 import LanguagesPage from './LanguagesPage.tsx';
 
 const protocol: CurrentProtocol = {

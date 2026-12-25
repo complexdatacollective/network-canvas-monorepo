@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+
 import { variableRoleKey } from '../../codebook/variableRoles.ts';
 import { enIntl } from '../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   ruleOutOptionsManagedElsewhere,
   ruleOutValuesOutsideOwnedSet,

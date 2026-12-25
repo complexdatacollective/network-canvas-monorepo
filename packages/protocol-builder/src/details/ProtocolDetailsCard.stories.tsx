@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import Surface from '@codaco/fresco-ui/layout/Surface';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import { createMemoryEditorHost } from '../testing/memoryEditorHost.tsx';
-import { testId } from '../testing/testId.ts';
 import ProtocolDetailsCard, {
   ProtocolDetailsFields,
 } from './ProtocolDetailsCard.tsx';

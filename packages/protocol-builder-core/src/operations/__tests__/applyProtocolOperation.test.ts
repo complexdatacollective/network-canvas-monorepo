@@ -10,7 +10,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { developmentProtocol } from '../../__tests__/developmentProtocol.ts';
-import { testId } from '../../__tests__/testId.ts';
+import { testId } from '../../testing/testId.ts';
 import { applyProtocolOperation } from '../applyProtocolOperation.ts';
 import type { ProtocolOperation } from '../types.ts';
 

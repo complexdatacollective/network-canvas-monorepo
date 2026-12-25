@@ -2,11 +2,15 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { LABEL_DEFINITION_KEY } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import CodebookSurface from '../CodebookSurface.tsx';
 
 const PERSON = testTypeId('person');

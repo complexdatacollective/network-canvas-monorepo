@@ -4,6 +4,10 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type {
   DynamicValueRole,
   DynamicValueSiteContext,
@@ -23,7 +27,6 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   type ConditionScope,
   ConditionRulesControl,

@@ -1,10 +1,13 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook, CurrentProtocol } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
-import { testTypeId, testVariableId } from '../../../testing/testId.ts';
 import Rule from '../Rule.tsx';
 import SummaryContext from '../SummaryContext.tsx';
 

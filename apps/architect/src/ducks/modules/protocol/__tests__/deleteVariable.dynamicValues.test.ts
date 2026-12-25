@@ -2,8 +2,8 @@ import { configureStore } from '@reduxjs/toolkit';
 import { assert, describe, expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { entityPropertiesOf } from '@codaco/protocol-builder/display/codebookUsage';
-import { testVariableId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
   dynamicValueNameFor,

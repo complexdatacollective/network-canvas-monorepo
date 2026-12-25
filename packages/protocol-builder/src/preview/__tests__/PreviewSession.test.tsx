@@ -18,6 +18,7 @@ import {
   InterviewI18nProvider,
   ProtocolLocalizationProvider,
 } from '@codaco/interview';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   DEFAULT_SYNTHETIC_SEED,
   generateNetwork,
@@ -33,7 +34,7 @@ import {
 import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
-import { testVariableId, withTestCodebookIds } from '../../testing/testId.ts';
+import { withTestCodebookIds } from '../../testing/testId.ts';
 import type { PreviewPayload } from '../messages.ts';
 
 type ShellProps = ComponentProps<typeof import('@codaco/interview').Shell>;

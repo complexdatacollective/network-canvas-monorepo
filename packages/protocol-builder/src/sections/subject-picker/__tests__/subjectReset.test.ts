@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { testVariableId } from '../../../testing/testId.ts';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   fitPresetsToNodeTypes,
   fitPromptsToNodeTypes,

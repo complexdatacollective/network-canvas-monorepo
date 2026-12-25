@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type {
@@ -25,7 +26,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
-import { testId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
   CurrentProtocolSchema,

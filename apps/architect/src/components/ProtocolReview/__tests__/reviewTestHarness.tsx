@@ -11,6 +11,14 @@ import type {
   Finding,
   ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
+import {
+  makeFinding,
+  op,
+  WELCOME_STAGE_ID,
+  NAMES_STAGE_ID,
+  NAMES_PROMPT_ID,
+  PERSON,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
 import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
 import {
   ActionToolbarProvider,
@@ -19,14 +27,6 @@ import {
 import type { ProjectActionsMode } from '~/components/ProjectNav/ProjectActions';
 import type { ReviewStore } from '~/ducks/modules/__tests__/protocolReviewStore';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
-import {
-  makeFinding,
-  op,
-  WELCOME_STAGE_ID,
-  NAMES_STAGE_ID,
-  NAMES_PROMPT_ID,
-  PERSON,
-} from '~/protocolReview/__tests__/fixtures';
 
 import { useReviewProtocolToolbarAction } from '../ReviewProtocolAction';
 

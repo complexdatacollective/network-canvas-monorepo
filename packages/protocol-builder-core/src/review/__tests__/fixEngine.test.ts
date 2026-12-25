@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { op } from '../../testing/reviewFixtures.ts';
 import {
   applyOperations,
   fixFits,
@@ -11,7 +12,6 @@ import {
 } from '../fixEngine.ts';
 import { formatPath, parsePath, readPath } from '../fixPath.ts';
 import type { StoredOperation } from '../record.ts';
-import { op } from './fixtures.ts';
 
 const doc = () => ({
   'stages': [

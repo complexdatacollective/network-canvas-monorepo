@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { enIntl as intl, readMessage } from '../../testing/i18n.ts';
-import { testId } from '../../testing/testId.ts';
 import {
   exportColumnRefusals,
   layoutNameRefusal,

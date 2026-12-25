@@ -1,4 +1,4 @@
-import { testId } from '@codaco/protocol-builder/testing/testId';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { CurrentProtocolSchema } from '@codaco/protocol-validation';
 import sample from '@codaco/protocols/sample';
 

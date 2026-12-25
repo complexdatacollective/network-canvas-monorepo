@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { getAllVariablesByUUID } from '@codaco/protocol-builder-core/derived/usage';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type CurrentProtocol,
   CurrentProtocolSchema,
   dynamicValueNameFor,
@@ -10,7 +15,6 @@ import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import development from '@codaco/protocols/development';
 
 import { enIntl } from '../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { EntityRef } from '../codebookLinks.ts';
 import {
   entityPropertiesOf,

@@ -10,8 +10,8 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Form from '@codaco/fresco-ui/form/Form';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
-import { testVariableId } from '../../testing/testId.ts';
 import { DialogDraftRegistrarContext } from '../dialogDraftRegistrar.ts';
 import DialogForm, {
   type DialogFormErrors,

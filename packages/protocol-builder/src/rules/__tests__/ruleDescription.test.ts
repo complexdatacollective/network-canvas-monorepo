@@ -6,13 +6,17 @@ import {
   POP_DIRECTIONAL_ISOLATE,
 } from '@codaco/app-i18n/messages';
 import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import { functionRuleReadingOf } from '../ruleCodebookSource.ts';
 import { describeRule, type FunctionRuleReading } from '../ruleDescription.ts';
 import { testCodebook } from './fixtures.ts';

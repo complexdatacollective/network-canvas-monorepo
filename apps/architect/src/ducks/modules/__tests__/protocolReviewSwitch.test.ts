@@ -6,14 +6,14 @@ import type {
   Finding,
   ReviewResult,
 } from '@codaco/protocol-builder-core/review/contract';
-import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
-import { setProtocolLockState } from '~/ducks/modules/app';
 import {
   makeFinding,
   makeProtocol,
   op,
   WELCOME_STAGE_ID,
-} from '~/protocolReview/__tests__/fixtures';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
+import { setProtocolLockState } from '~/ducks/modules/app';
 import {
   readReviewRecord,
   writeReviewRecord,

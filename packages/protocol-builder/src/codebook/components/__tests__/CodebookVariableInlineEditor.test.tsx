@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
 import { createInMemoryHost } from '../../../testing/host/createInMemoryHost.ts';
@@ -13,7 +14,6 @@ import {
   fixtureProtocolSections,
   fixtureTypeId,
 } from '../../../testing/protocolFixture.ts';
-import { testId } from '../../../testing/testId.ts';
 import CodebookVariableInlineEditor, {
   type CodebookVariableInlineEditorHandle,
 } from '../CodebookVariableInlineEditor.tsx';

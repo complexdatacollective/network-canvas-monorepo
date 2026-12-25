@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueContextFor,
   type DynamicValueRole,
@@ -12,7 +13,6 @@ import {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
-import { testId } from '../../../testing/testId.ts';
 import {
   type EditorOwner,
   EditorOwnerContext,

@@ -7,6 +7,7 @@ import {
 } from '@codaco/app-i18n/messages';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import {
@@ -19,7 +20,6 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
-import { testId } from '../../testing/testId.ts';
 
 const meta = {
   title: 'Protocol Builder/Fields/Dynamic text/Logic block',

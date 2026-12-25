@@ -5,6 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type CurrentProtocol,
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -13,12 +19,6 @@ import {
 } from '@codaco/protocol-validation';
 import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import {
-  testId,
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../../../testing/testId.ts';
 import SummaryContext from '../../SummaryContext.tsx';
 import Stage from '../Stage.tsx';
 

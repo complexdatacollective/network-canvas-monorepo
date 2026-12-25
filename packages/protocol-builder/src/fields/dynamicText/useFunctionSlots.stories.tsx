@@ -4,6 +4,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import InlineValueControl from '@codaco/fresco-ui/form/fields/InlineValueControl';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type DynamicValueRole,
   type DynamicValueSiteContext,
@@ -12,7 +17,6 @@ import {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   type EditorOwner,
   EditorOwnerContext,

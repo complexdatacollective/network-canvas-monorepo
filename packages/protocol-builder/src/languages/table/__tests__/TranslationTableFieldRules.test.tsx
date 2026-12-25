@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testOptionId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
@@ -10,7 +11,6 @@ import {
 } from '@codaco/protocol-validation';
 import ecoGenetic from '@codaco/protocols/templates/eco-genetic-relationship-maps';
 
-import { testOptionId } from '../../../testing/testId.ts';
 import { cellValue } from '../cellNames.ts';
 import {
   closedCell,

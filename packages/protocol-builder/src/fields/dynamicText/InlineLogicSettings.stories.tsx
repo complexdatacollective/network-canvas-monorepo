@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   parseDynamicValueName,
@@ -18,7 +19,6 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
-import { testId } from '../../testing/testId.ts';
 import { hostBarsStyle } from '../hostBars.ts';
 
 const NAME_GIVEN = testId('story/condition/inline-name-given');

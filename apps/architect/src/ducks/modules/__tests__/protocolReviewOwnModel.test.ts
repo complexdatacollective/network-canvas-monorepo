@@ -6,12 +6,12 @@ import {
   OWN_MODEL,
   type OwnModelSettings,
 } from '@codaco/protocol-builder-core/review/ownModel';
-import { posthog } from '~/analytics';
 import {
   chatChunk,
   makeFinding,
   op,
-} from '~/protocolReview/__tests__/fixtures';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import { posthog } from '~/analytics';
 import { readReviewRecord } from '~/protocolReview/reviewStore';
 import {
   PROTOCOL_REVIEW_OWN_MODEL_KEY,

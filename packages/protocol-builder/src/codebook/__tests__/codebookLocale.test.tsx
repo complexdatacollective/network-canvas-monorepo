@@ -9,6 +9,11 @@ import { createAppIntl, type IntlShape } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -25,7 +30,6 @@ import {
   expectNoLocaleLeaks,
   protocolStrings,
 } from '../../testing/localeSweep.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import CodebookEntityEditor from '../components/CodebookEntityEditor.tsx';
 import CodebookSurface from '../components/CodebookSurface.tsx';
 import VariableEditor from '../components/VariableEditor.tsx';

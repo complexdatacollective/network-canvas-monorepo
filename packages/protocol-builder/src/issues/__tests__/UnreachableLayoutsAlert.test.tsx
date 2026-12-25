@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import {
@@ -12,7 +13,6 @@ import {
   UNPLACED_NODES_PROTOCOL,
 } from '../../testing/issueProtocols.ts';
 import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import UnreachableLayoutsAlert from '../UnreachableLayoutsAlert.tsx';
 
 type Stage = CurrentProtocol['stages'][number];

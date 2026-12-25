@@ -8,8 +8,8 @@ import { memoryLocation } from 'wouter/memory-location';
 import { labelCollisionsOf } from '@codaco/protocol-builder-core/derived/issues';
 import { DownloadRefusedError } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { findDownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
+import { testOptionId } from '@codaco/protocol-builder-core/testing/testId';
 import ProtocolIssueList from '@codaco/protocol-builder/issues/ProtocolIssueList';
-import { testOptionId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
   validateProtocol,

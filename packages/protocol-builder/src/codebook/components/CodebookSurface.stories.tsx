@@ -3,6 +3,10 @@ import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type {
@@ -10,7 +14,6 @@ import type {
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { buttonPaint, TRANSPARENT } from '../../testing/buttonPaint.ts';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import CodebookSurface from './CodebookSurface.tsx';
 
 const PERSON = testTypeId('person');
