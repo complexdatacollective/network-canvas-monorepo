@@ -326,16 +326,33 @@ export const useBlockShelfOpener = (): Readonly<{
  * list, drawn over the page. A list in the shelf itself, such as the list of
  * attributes under its search box, is part of the shelf.
  */
-export function opensListOutside(
-  control: Element,
-  shelf: HTMLElement,
-): boolean {
+function opensListOutside(control: Element, shelf: HTMLElement): boolean {
   if (control.getAttribute('aria-expanded') !== 'true') return false;
   const listId = control.getAttribute('aria-controls');
   const list =
     listId === null ? null : control.ownerDocument.getElementById(listId);
   return list === null || !shelf.contains(list);
 }
+
+/**
+ * Whether a key pressed in settings drawn in the page (`event.currentTarget`)
+ * is an Escape that closes them, and not one in a list that they opened over
+ * the page, which closes first by itself. A control whose list is open over
+ * the page counts as that list: the keyboard can still be on the control
+ * while its list opens. Heard through React, after what is inside the
+ * settings, so that a row being edited there can cancel its edit and keep the
+ * key. A rich text editor in the settings prevents the default of every
+ * Escape, and stops the ones that it has a use for (a list at its caret) from
+ * coming here.
+ */
+export const isEscapeIn = (event: KeyboardEvent<HTMLElement>): boolean =>
+  event.key === 'Escape' &&
+  !event.nativeEvent.isComposing &&
+  event.target instanceof Element &&
+  (!event.defaultPrevented ||
+    event.target.matches('[contenteditable="true"]')) &&
+  event.currentTarget.contains(event.target) &&
+  !opensListOutside(event.target, event.currentTarget);
 
 /**
  * The shelf itself: the block's settings, drawn in the page's flow where the
@@ -451,29 +468,11 @@ function ShelfBody({
     firstSettingsControlIn(drawn)?.focus({ preventScroll: true });
   }, []);
 
-  // Escape in the shelf, and not in a list that it opened over the page,
-  // which closes first by itself. A control whose list is open over the page
-  // counts as that list: the keyboard can still be on the control while its
-  // list opens. Heard through React, after what is inside the shelf, so that
-  // a row being edited there can cancel its edit and keep the key. A rich
-  // text editor in the shelf prevents the default of every Escape, and stops
-  // the ones that it has a use for (a list at its caret) from coming here.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const drawn = event.currentTarget;
-    if (
-      event.key !== 'Escape' ||
-      event.nativeEvent.isComposing ||
-      !(event.target instanceof Element) ||
-      (event.defaultPrevented &&
-        !event.target.matches('[contenteditable="true"]')) ||
-      !drawn.contains(event.target) ||
-      opensListOutside(event.target, drawn)
-    ) {
-      return;
-    }
+    if (!isEscapeIn(event)) return;
     event.preventDefault();
     event.stopPropagation();
-    escape(drawn);
+    escape(event.currentTarget);
   };
 
   // Once it is open, the row of the control that took focus is shown whole.

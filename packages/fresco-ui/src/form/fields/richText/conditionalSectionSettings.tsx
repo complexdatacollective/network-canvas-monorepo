@@ -17,7 +17,7 @@ import {
   BlockChromeContext,
   selectBlock,
 } from './blockFrames';
-import { opensListOutside } from './blockShelf';
+import { isEscapeIn } from './blockShelf';
 import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
 import { pressedOnIn } from './conditionalSectionOpen';
 import { scrollByDifference, topOf } from './holdStill';
@@ -67,17 +67,7 @@ export function ConditionalSectionSettingsRow({
   const nameId = useId();
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const drawn = event.currentTarget;
-    if (
-      event.key !== 'Escape' ||
-      event.defaultPrevented ||
-      event.nativeEvent.isComposing ||
-      !(event.target instanceof Element) ||
-      !drawn.contains(event.target) ||
-      opensListOutside(event.target, drawn)
-    ) {
-      return;
-    }
+    if (!isEscapeIn(event)) return;
     // Spent here: a dialog around the text must not also close.
     event.preventDefault();
     event.stopPropagation();

@@ -5,6 +5,8 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it, vi } from 'vitest';
 
 import { setConditionalSection } from '../richText/conditionalSectionNode';
+import { ConditionalSectionSettingsRow } from '../richText/conditionalSectionSettings';
+import RichTextEditorField from '../RichTextEditor';
 import {
   branch,
   doc,
@@ -543,5 +545,31 @@ describe('the settings of a conditional section', () => {
       expect(shownBy()).toBe('outer');
     }
     expect(json(editor)).toEqual(before);
+  });
+
+  it('close with Escape from a rich text field in them, which prevents the default of the key', async () => {
+    const view = renderSections({
+      value: NESTED,
+      conditionalSections: {
+        BranchSettings: ({ branch: { key } }) => (
+          <ConditionalSectionSettingsRow place="branch" name="Case settings">
+            <RichTextEditorField aria-label={`Words of ${key}`} singleLine />
+          </ConditionalSectionSettingsRow>
+        ),
+      },
+    });
+    const editor = await view.editor();
+    act(() => {
+      editor.view.focus();
+      editor.commands.setTextSelection(positionOf(editor, 'In inner'));
+    });
+    const [words] = await screen.findAllByRole('textbox', {
+      name: /^Words of/,
+    });
+    if (words === undefined) throw new Error('no field in the settings');
+    act(() => words.focus());
+    expect(pressEscape(words)).toBe(false);
+    expect(selectionOf(editor)).toBe('inner');
+    expect(editor.view.dom).toHaveFocus();
   });
 });
