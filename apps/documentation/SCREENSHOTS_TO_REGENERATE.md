@@ -42,7 +42,7 @@ navigation bar. These images show the previous interface:
 | `fresco-images/interviews-filtering.png` | `collect-data/fresco/using-fresco.en.mdx`                    | The table has a **Version** column and a **Protocol and version** filter.                                          |
 | `fresco-images/participants-page.png`    | `collect-data/fresco/using-fresco.en.mdx`                    | New navigation bar.                                                                                                |
 | `fresco-images/settings-page.png`        | `collect-data/fresco/using-fresco.en.mdx`                    | New navigation bar.                                                                                                |
-| `fresco-images/activity-feed.png`        | `collect-data/fresco/using-fresco.en.mdx`                    | New navigation bar.                                                                                                |
+| `fresco-images/activity-feed.png`        | `collect-data/fresco/using-fresco.en.mdx`                    | The table is now on its own page, **Recent activity**, below the new navigation bar.                               |
 | `fresco-images/fresco3.png`              | `collect-data/fresco/guide.en.mdx` and `guide-vercel.en.mdx` | The setup step is called **Add a protocol**, and offers a new protocol, templates, the sample protocol and import. |
 
 `collect-data/fresco/editing-protocols.en.mdx` has no images yet. It needs pictures of the
