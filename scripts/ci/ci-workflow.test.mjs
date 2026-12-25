@@ -1037,6 +1037,34 @@ test('the visual suite of Fresco makes the Prisma client before it builds', () =
   );
 });
 
+// Turbo replays an earlier result when no input changed. A folder that is
+// missing here lets the end-to-end suite test the previous application.
+// `schema-8` is installed as the package `fresco-schema-8` from that folder.
+test('the build and typecheck of Fresco have its source folders as inputs', () => {
+  const { tasks } = JSON.parse(
+    readFromRoot('turbo.json').replace(/^\s*\/\/.*$/gm, ''),
+  );
+  for (const task of ['fresco#build', 'fresco#typecheck']) {
+    const missing = [
+      'actions/**',
+      'app/**',
+      'components/**',
+      'hooks/**',
+      'i18n/**',
+      'lib/**',
+      'queries/**',
+      'schema-8/**',
+      'schemas/**',
+      'scripts/**',
+      'src/**',
+      'styles/**',
+      'types/**',
+      'utils/**',
+    ].filter((input) => !tasks[task].inputs.includes(input));
+    assert.deepEqual(missing, [], `${task} does not have these inputs`);
+  }
+});
+
 test('e2e-policy can query the Actions API for release-PR reuse', () => {
   const policyJob = ciJob('e2e-policy');
   assert.equal(
