@@ -12,6 +12,7 @@ import {
   isDynamicAttributeHit,
   walkSchemaReferences,
 } from '../utils/schemaReferenceWalk.ts';
+import { codebookOwnersIn } from '../utils/textOwners.ts';
 import {
   type MessageNode,
   messageStructure,
@@ -54,19 +55,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * The records of `codebook` that contain attributes or dynamic attributes with
- * options: the participant, every node and edge type, and the interview. What
+ * options: every node and edge type, the participant, and the interview. What
  * `withoutVersionsForRemovedOptions` compares of a codebook before and after a
  * change.
  */
-export const codebookOptionOwners = (codebook: unknown): unknown[] => {
-  if (!isRecord(codebook)) return [];
-  return [
-    codebook.ego,
-    ...Object.values(isRecord(codebook.node) ? codebook.node : {}),
-    ...Object.values(isRecord(codebook.edge) ? codebook.edge : {}),
-    codebook.interview,
-  ];
-};
+export const codebookOptionOwners = (codebook: unknown): unknown[] =>
+  codebookOwnersIn(codebook).map(({ definition }) => definition);
 
 /**
  * The ids of the options of each attribute and dynamic attribute, by its id,

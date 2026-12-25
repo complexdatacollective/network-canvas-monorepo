@@ -24,6 +24,7 @@ import {
   collectLocalizedStringSites,
   type LocalizedStringSite,
 } from '../../utils/collectLocalizedStrings.ts';
+import { codebookOwnersIn } from '../../utils/textOwners.ts';
 import {
   type DataFileColumns,
   mapDataFileColumns,
@@ -665,13 +666,7 @@ const removeEdgeDirection = (codebook: unknown) => {
 const removeCodebookDefinitions = (codebook: unknown) => {
   if (!isRecord(codebook)) return;
   delete codebook.interview;
-  const nodeTypes = isRecord(codebook.node) ? codebook.node : {};
-  for (const definition of [
-    ...Object.values(nodeTypes),
-    ...Object.values(edgeTypesOf(codebook)),
-    codebook.ego,
-  ]) {
-    if (!isRecord(definition)) continue;
+  for (const { definition } of codebookOwnersIn(codebook)) {
     delete definition.dynamicAttributes;
     delete definition.conditions;
     delete definition.functions;

@@ -1,5 +1,8 @@
 import { isRecord } from '@codaco/shared-consts';
 
+// Only its type: this module loads no schema.
+import type { DefinitionOwner } from '../schemas/9/codebook/owners.ts';
+
 /**
  * Where an owner of definitions sits in the codebook: a node type
  * (`['codebook', 'node', type]`), an edge type (`['codebook', 'edge', type]`),
@@ -64,6 +67,34 @@ export const ownerOfTextPath = (
     : undefined;
 };
 
+/** An owner in a codebook that is read leniently, with its definition there. */
+type CodebookOwner = Readonly<{
+  owner: DefinitionOwner;
+  definition: Record<string, unknown>;
+}>;
+
+/**
+ * Every owner of definitions in `codebook`, read leniently: each node type,
+ * each edge type, the ego and the interview. One whose definition is not a
+ * record is left out. `definitionOwnersOf` lists those of a valid codebook.
+ */
+export const codebookOwnersIn = (codebook: unknown): CodebookOwner[] => {
+  if (!isRecord(codebook)) return [];
+  return [
+    ...(['node', 'edge'] as const).flatMap((entity) => {
+      const types = codebook[entity];
+      return Object.entries(isRecord(types) ? types : {}).flatMap(
+        ([type, definition]) =>
+          isRecord(definition) ? [{ owner: { entity, type }, definition }] : [],
+      );
+    }),
+    ...(['ego', 'interview'] as const).flatMap((entity) => {
+      const definition = codebook[entity];
+      return isRecord(definition) ? [{ owner: { entity }, definition }] : [];
+    }),
+  ];
+};
+
 /**
  * Every owner of text in `protocol` that can declare conditions and
  * functions: each stage, each node type (every one has a Label), each edge
@@ -72,22 +103,12 @@ export const ownerOfTextPath = (
 export const textOwnersOf = (protocol: unknown): TextOwnerPath[] => {
   if (!isRecord(protocol)) return [];
   const stages = Array.isArray(protocol.stages) ? protocol.stages : [];
-  const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
-  const nodeTypes = isRecord(codebook.node) ? codebook.node : {};
-  const edgeTypes = isRecord(codebook.edge) ? codebook.edge : {};
   return [
     ...stages.map((_stage, index): TextOwnerPath => ['stages', index]),
-    ...Object.entries(nodeTypes).flatMap(
-      ([type, definition]): TextOwnerPath[] =>
-        isRecord(definition) ? [['codebook', 'node', type]] : [],
+    ...codebookOwnersIn(protocol.codebook).map(({ owner }): TextOwnerPath =>
+      'type' in owner
+        ? ['codebook', owner.entity, owner.type]
+        : ['codebook', owner.entity],
     ),
-    ...Object.entries(edgeTypes).flatMap(
-      ([type, definition]): TextOwnerPath[] =>
-        isRecord(definition) ? [['codebook', 'edge', type]] : [],
-    ),
-    ...(isRecord(codebook.ego) ? [['codebook', 'ego'] as const] : []),
-    ...(isRecord(codebook.interview)
-      ? [['codebook', 'interview'] as const]
-      : []),
   ];
 };

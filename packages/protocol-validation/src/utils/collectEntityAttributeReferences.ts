@@ -23,6 +23,7 @@ import {
   type StageReferenceHit,
   walkSchemaReferences,
 } from './schemaReferenceWalk.ts';
+import { codebookOwnersIn } from './textOwners.ts';
 
 export const collectEntityAttributeReferencesFromSchema = (
   schema: z.ZodType,
@@ -124,17 +125,13 @@ export const entityTypeWithAttributes = (
   };
 };
 
-const entityTypesOf = (protocol: unknown): EntityTypeWithAttributes[] => {
-  const codebook = isRecord(protocol) ? protocol.codebook : undefined;
-  if (!isRecord(codebook)) return [];
-  return (['node', 'edge'] as const).flatMap((entity) => {
-    const types = codebook[entity];
-    return Object.entries(isRecord(types) ? types : {}).map(
-      ([typeId, definition]) =>
-        entityTypeWithAttributes(entity, typeId, definition),
-    );
-  });
-};
+const entityTypesOf = (protocol: unknown): EntityTypeWithAttributes[] =>
+  codebookOwnersIn(isRecord(protocol) ? protocol.codebook : undefined).flatMap(
+    ({ owner, definition }) =>
+      'type' in owner
+        ? [entityTypeWithAttributes(owner.entity, owner.type, definition)]
+        : [],
+  );
 
 /**
  * Every use of a node or edge type in a protocol, in document order: each

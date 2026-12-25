@@ -45,6 +45,7 @@ import {
   type StageSubjectResolution,
 } from '../schemas/9/stage-subject-resolution.ts';
 import type { VariableType } from '../schemas/9/variables/types.ts';
+import { codebookOwnersIn } from './textOwners.ts';
 
 export type EntityAttributeReferenceHit = {
   path: (string | number)[];
@@ -693,46 +694,25 @@ const dynamicTextHits = (
 /** The owner of each dynamic attribute of the codebook in `value`, by id. */
 const dynamicAttributeOwnersIn = (
   value: unknown,
-): ReadonlyMap<string, DefinitionOwner> => {
-  const codebook = isRecord(value) ? value.codebook : undefined;
-  const owners = new Map<string, DefinitionOwner>();
-  if (!isRecord(codebook)) return owners;
-  const add = (definition: unknown, owner: DefinitionOwner) => {
-    if (!isRecord(definition) || !isRecord(definition.dynamicAttributes)) {
-      return;
-    }
-    for (const id of Object.keys(definition.dynamicAttributes)) {
-      owners.set(id, owner);
-    }
-  };
-  for (const entity of ['node', 'edge'] as const) {
-    const types = codebook[entity];
-    for (const [type, definition] of Object.entries(
-      isRecord(types) ? types : {},
-    )) {
-      add(definition, { entity, type });
-    }
-  }
-  for (const entity of ['ego', 'interview'] as const) {
-    add(codebook[entity], { entity });
-  }
-  return owners;
-};
+): ReadonlyMap<string, DefinitionOwner> =>
+  new Map(
+    codebookOwnersIn(isRecord(value) ? value.codebook : undefined).flatMap(
+      ({ owner, definition: { dynamicAttributes } }) =>
+        isRecord(dynamicAttributes)
+          ? Object.keys(dynamicAttributes).map((id) => [id, owner] as const)
+          : [],
+    ),
+  );
 
 /** The node and edge types that have each attribute of the codebook in `value`. */
 const attributeOwnersIn = (value: unknown): AttributeOwners | undefined => {
   const codebook = isRecord(value) ? value.codebook : undefined;
   if (!isRecord(codebook)) return undefined;
   const owners = new Map<string, EntityTypeSubject[]>();
-  for (const entity of ['node', 'edge'] as const) {
-    const types = codebook[entity];
-    for (const [type, definition] of Object.entries(
-      isRecord(types) ? types : {},
-    )) {
-      if (!isRecord(definition) || !isRecord(definition.variables)) continue;
-      for (const id of Object.keys(definition.variables)) {
-        owners.set(id, [...(owners.get(id) ?? []), { entity, type }]);
-      }
+  for (const { owner, definition } of codebookOwnersIn(codebook)) {
+    if (!('type' in owner) || !isRecord(definition.variables)) continue;
+    for (const id of Object.keys(definition.variables)) {
+      owners.set(id, [...(owners.get(id) ?? []), owner]);
     }
   }
   return owners;
