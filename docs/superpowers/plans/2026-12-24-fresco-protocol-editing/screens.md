@@ -597,7 +597,7 @@ Order: **0 → {1, 2, 3, 4, 5, 6, 7, 8} → 9.** Inside the parallel set, 3 wait
      - A change that was made while the follower was offline arrives when the follower is online again.
      - The same journey passes on the standalone server (`.next/standalone`), which is what the Docker image runs.
   6. `upgrade`: schema 8 to a draft, and one refusal of each form.
-  7. `import-export`: an import whose files are read back from the object storage, match, resemblance, missing files, archive with `protocols.csv`.
+  7. `import-export`: an import whose files are read back from the object storage, match, resemblance, missing files, archive with `protocols.csv`. Export once with the default choices and once with "Include protocol files" turned on in the dialog, and read the downloaded archives: only the second contains the `.netcanvas` file of each version.
   8. `versions`: read only, compare, use for new interviews, delete with counts.
   9. `preview`: unsaved stage, no interview row in the database.
   10. `accessibility`: axe on each route; the whole of `edit-and-publish` with the keyboard only.
