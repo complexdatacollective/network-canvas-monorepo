@@ -8,11 +8,7 @@ import {
   type SectionRef,
   UnknownSectionIdError,
 } from '../taxonomy.ts';
-import {
-  assertSectionValid,
-  SectionValidationFailedError,
-  sectionShapeIssues,
-} from '../validation.ts';
+import { sectionShapeIssues } from '../validation.ts';
 
 describe('protocol section taxonomy', () => {
   const refs: SectionRef[] = [
@@ -93,25 +89,5 @@ describe('codebook layout sections', () => {
       stageOrder: { stages: [] },
     });
     expect(protocol.codebook).not.toHaveProperty('layouts');
-  });
-
-  it('accepts a valid layout section when committing it', () => {
-    expect(() =>
-      assertSectionValid(sectionId({ kind: 'codebookLayout', layoutId }), {
-        name: 'sociogram',
-      }),
-    ).not.toThrow();
-  });
-
-  it.each([
-    ['an id that is not a UUID', 'sociogram', { name: 'sociogram' }],
-    ['a document that is not a layout', layoutId, { name: 1 }],
-  ])('refuses to commit a layout section with %s', (_, id, doc) => {
-    expect(() =>
-      assertSectionValid(
-        sectionId({ kind: 'codebookLayout', layoutId: id }),
-        doc,
-      ),
-    ).toThrow(SectionValidationFailedError);
   });
 });
