@@ -1011,12 +1011,26 @@ describe('a draft that somebody discards while no other draft remains', () => {
 
   it('leads to the protocol without a question about the lost change', async () => {
     await seeDiscarded();
-    fireEvent.click(screen.getByRole('link', { name: 'Open the protocol' }));
-    await waitFor(() =>
-      expect(router.push).toHaveBeenCalledWith(
-        `/dashboard/protocols/${studySummary.lineageId}`,
-      ),
+    const link = screen.getByRole('link', { name: 'Open the protocol' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/dashboard/protocols/${studySummary.lineageId}`,
     );
+    // The browser loads the page: the router can show this one again.
+    let isLeftToBrowser = false;
+    window.addEventListener(
+      'click',
+      (event) => {
+        isLeftToBrowser = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    fireEvent.click(link);
+    expect(isLeftToBrowser).toBe(true);
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

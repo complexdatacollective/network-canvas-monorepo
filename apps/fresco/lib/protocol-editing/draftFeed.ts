@@ -210,6 +210,8 @@ export function createDraftFeed({
     },
     poll,
     refresh,
+    /** Whether the feed no longer asks for changes, because the draft is gone. */
+    hasEnded: () => ended,
     /** Follows the draft until the returned function is called. */
     connect: () => {
       connections += 1;

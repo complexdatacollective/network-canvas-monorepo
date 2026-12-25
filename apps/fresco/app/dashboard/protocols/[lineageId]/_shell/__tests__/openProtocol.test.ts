@@ -15,6 +15,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');
   },
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  },
 }));
 vi.mock('~/lib/auth/guards', () => ({
   requirePageAuth: () => {
@@ -92,9 +95,14 @@ describe('requireSource', () => {
     expect(requireSource(drafted, 'v1')).toBe('v1');
   });
 
+  it('leads to the live version when the draft was discarded', () => {
+    expect(() => requireSource(published, 'draft')).toThrow(
+      'REDIRECT /dashboard/protocols/a/v2/overview',
+    );
+  });
+
   it.each([
     ['a version that does not exist', drafted, 'v4'],
-    ['a draft that does not exist', published, 'draft'],
     ['anything else', drafted, 'latest'],
   ])('is not found for %s', (_, summary, source) => {
     expect(() => requireSource(summary, source)).toThrow('NOT_FOUND');

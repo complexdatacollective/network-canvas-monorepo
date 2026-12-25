@@ -70,6 +70,9 @@ const messages = defineMessages({
   },
 });
 
+const linkClass =
+  'focusable text-link rounded-xs font-bold underline underline-offset-2';
+
 /** In place of the whole editor, after somebody has deleted or discarded it. */
 export default function ProtocolDeleted() {
   const intl = useAppIntl();
@@ -113,16 +116,17 @@ export default function ProtocolDeleted() {
         >
           {intl.formatMessage(messages.download)}
         </Button>
-        <GuardedLink
-          href={
-            isDiscarded
-              ? protocolHomePath(summary.lineageId)
-              : '/dashboard/protocols'
-          }
-          className="focusable text-link rounded-xs font-bold underline underline-offset-2"
-        >
-          {intl.formatMessage(isDiscarded ? messages.open : messages.back)}
-        </GuardedLink>
+        {isDiscarded ? (
+          // The browser loads the page. The router can keep this page when the
+          // protocol has a new draft, which has the same address.
+          <a href={protocolHomePath(summary.lineageId)} className={linkClass}>
+            {intl.formatMessage(messages.open)}
+          </a>
+        ) : (
+          <GuardedLink href="/dashboard/protocols" className={linkClass}>
+            {intl.formatMessage(messages.back)}
+          </GuardedLink>
+        )}
       </div>
     </main>
   );

@@ -1,5 +1,5 @@
 import type { Route } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { requirePageAuth } from '~/lib/auth/guards';
 import { parseSource, protocolPath } from '~/lib/protocol-editing/paths';
@@ -18,17 +18,29 @@ export async function readProtocol(
   return (await getProtocolSummary(lineageId)) ?? notFound();
 }
 
+/**
+ * The source that an address names. A draft that was discarded leads to the
+ * live version, because pages and links can still name it. That version has an
+ * older schema, or there would be a draft, so its stages cannot be shown.
+ */
 export function requireSource(
-  { draft, versions }: ProtocolSummary,
+  summary: ProtocolSummary,
   value: string,
 ): SourceId {
+  const { lineageId, draft, live, versions } = summary;
   const source = parseSource(value);
   if (source === null) notFound();
   const exists =
     source === 'draft'
       ? draft !== null
       : versions.some(({ versionNumber }) => source === `v${versionNumber}`);
-  return exists ? source : notFound();
+  if (exists) return source;
+  if (source === 'draft' && live !== null) {
+    redirect(
+      protocolPath(lineageId, `v${live.versionNumber}`, { page: 'overview' }),
+    );
+  }
+  return notFound();
 }
 
 /** Where a link that names only the protocol leads. */

@@ -1,6 +1,8 @@
 import { Stream } from 'effect';
+import { redirect } from 'next/navigation';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
 import type {
   ProtocolEditorHost,
   Readable,
@@ -30,6 +32,7 @@ import {
 import { createDraftWriter } from '~/lib/protocol-editing/draftWriter';
 import { createLeaseClient } from '~/lib/protocol-editing/leaseClient';
 import { noAnswer } from '~/lib/protocol-editing/noAnswer';
+import { protocolHomePath } from '~/lib/protocol-editing/paths';
 import { createPublisher } from '~/lib/protocol-editing/publisher';
 import { createRemoteAdapter } from '~/lib/protocol-editing/remoteAdapter';
 import {
@@ -99,6 +102,11 @@ type ProtocolConnection = Readonly<{
   moved: (address: string) => void;
   /** The language of the sentences from now on. */
   setIntl: (intl: IntlShape) => void;
+  /**
+   * Whether the draft that this connection followed is no longer stored. It
+   * does not follow a draft that is made later.
+   */
+  hasEnded: () => boolean;
   /** Follows the protocol until the returned function is called. */
   connect: () => () => void;
 }>;
@@ -233,7 +241,15 @@ function connectDraft({
 
   let host: ProtocolEditorHost | undefined;
   const load = async () => {
-    await feed.ready;
+    try {
+      await feed.ready;
+    } catch (error) {
+      // Next can show a page again whose draft is gone by now.
+      if (error instanceof ProtocolNotFound) {
+        redirect(protocolHomePath(lineageId));
+      }
+      throw error;
+    }
     host = createDraftHost({
       lineageId,
       basics,
@@ -305,8 +321,13 @@ function connectDraft({
       host: () => hostOf(host),
       lease: {
         ...lease.view,
-        acquire: lease.acquire,
-        release: lease.release,
+        // A later draft is edited by a later connection of the same tab.
+        acquire: () => {
+          if (!feed.hasEnded()) lease.acquire();
+        },
+        release: () => {
+          if (!feed.hasEnded()) lease.release();
+        },
         request: () => done(lease.request),
         answer: (request, give) => done(() => lease.answer(request, give)),
         startNow,
@@ -336,6 +357,7 @@ function connectDraft({
     loaded,
     signedOut: remote.signedOut,
     lost: writer.lost,
+    hasEnded: feed.hasEnded,
     connect: () => {
       const stopFeed = feed.connect();
       const stopPresence = feed.subscribe((events) => {
@@ -438,6 +460,7 @@ function connectVersion({
       ...createValue(false).readable,
       dismiss: () => undefined,
     },
+    hasEnded: () => false,
     connect: () => {
       void load();
       return () => undefined;

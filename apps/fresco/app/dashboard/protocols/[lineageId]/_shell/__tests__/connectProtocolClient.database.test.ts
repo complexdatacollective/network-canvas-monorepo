@@ -17,6 +17,7 @@ import {
   createDraft,
   expireLease,
 } from '~/lib/protocol-draft/__tests__/draftFixture';
+import { confirmMigration } from '~/lib/protocol-draft/openDraft';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
@@ -435,11 +436,12 @@ describe('discarding the draft', () => {
       },
     });
   const discard = async () => {
-    const { client, host, nameNow } = await open('ada');
+    const tab = await open('ada');
+    const { client, host } = tab;
     await until(client.lease, isStatus('editing'));
     await host.edit({ type: 'setDetails', name: 'Friends' });
     const outcome = await logins.run('login-ada', client.versions.discard);
-    return { client, nameNow, outcome };
+    return { ...tab, outcome };
   };
 
   it('shows the live version when Fresco can edit it', async () => {
@@ -491,6 +493,51 @@ describe('discarding the draft', () => {
     expect(await client.lease.request()).toMatchObject({ error: null });
     expect(client.lease.getSnapshot().status).toBe('discarded');
     expect(ada.client.lease.getSnapshot().status).toBe('editing');
+  });
+
+  it('ends in every tab, and a new connection has the draft that is made later', async () => {
+    await publish(8, []);
+    const ben = await open('ben');
+    await until(ben.client.lease, isStatus('editing'));
+    ben.leaves();
+    await until(ben.client.lease, isStatus('free'));
+    cleanups.push(ben.connect());
+    const ada = await discard();
+    wake();
+    await vi.waitFor(() => expect(ben.hasEnded()).toBe(true));
+    expect(ada.hasEnded()).toBe(true);
+    ada.disconnect();
+    bodies = [];
+    ada.client.lease.acquire();
+    ada.client.lease.release();
+    await Promise.resolve();
+    // Calls about the lease are sent in turn, so an earlier one is sent by now.
+    await ada.client.lease.request();
+    expect(bodies.join()).toContain('RequestLease');
+    expect(bodies.join()).not.toMatch(/AcquireLease|ReleaseLease/);
+    await expireLease(LINEAGE);
+
+    expect(
+      await confirmMigration({ lineageId: LINEAGE, authoringLocale: 'en' }),
+    ).toEqual({ status: 'open' });
+    for (const person of ['ada', 'ben']) {
+      const again = await open(person);
+      await until(again.client.lease, isStatus('editing'));
+      expect(again.nameNow()).toBe('Published');
+      expect(again.hasEnded()).toBe(false);
+      again.leaves();
+      await until(again.client.lease, isStatus('free'));
+    }
+  });
+
+  it('leads to the protocol when no draft is stored', async () => {
+    await publish(8, []);
+    await discard();
+    await expect(open('ben')).rejects.toMatchObject({
+      digest: expect.stringMatching(
+        /^NEXT_REDIRECT;.*;\/dashboard\/protocols\/study;/,
+      ),
+    });
   });
 
   it('does not say that somebody deleted a protocol that this tab deleted', async () => {
