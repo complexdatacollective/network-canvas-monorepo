@@ -3,6 +3,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { parseDynamicValueName } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { ValueEditorProps } from '../../fields/dynamicText/codebookDefinitionSlot.ts';
 import {
@@ -11,7 +12,7 @@ import {
 } from '../../fields/dynamicText/editorEnvironment.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { codebookOwnerOf, entryOf } from '../codebookOwners.ts';
+import { codebookOwnerOf } from '../codebookOwners.ts';
 import { focusTextOf } from '../focusTextOf.ts';
 import { DynamicAttributeRow } from './DynamicAttributeRow.tsx';
 import { StoredAttributeEditor } from './StoredAttributeEditor.tsx';
@@ -53,7 +54,7 @@ export function AttributePillDialog({
   const attribute =
     named === undefined
       ? undefined
-      : entryOf(
+      : readOwnProperty(
           codebookOwnerOf(codebook, named.owner)?.dynamicAttributes,
           named.id,
         );

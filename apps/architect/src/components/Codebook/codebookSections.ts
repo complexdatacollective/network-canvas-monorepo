@@ -1,9 +1,6 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
-import {
-  codebookOwnerOf,
-  entryOf,
-} from '@codaco/protocol-builder/codebook/codebookOwners';
+import { codebookOwnerOf } from '@codaco/protocol-builder/codebook/codebookOwners';
 import {
   dynamicAttributeEntries,
   nodeLabelNameMessages,
@@ -25,6 +22,7 @@ import {
   type NodeShapeReference,
   type Variable,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 import type { RootState } from '~/ducks/store';
 import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
 import { getEdgeIndex, getNodeIndex } from '~/selectors/indexes';
@@ -218,7 +216,7 @@ const dynamicAttributeRows = (
   const stored = codebookOwnerOf(codebook, owner);
   return dynamicAttributeEntries(stored, intl.locale).flatMap(
     (entry): DynamicAttributeRow[] => {
-      const definition = entryOf(stored?.dynamicAttributes, entry.id);
+      const definition = readOwnProperty(stored?.dynamicAttributes, entry.id);
       if (definition === undefined) return [];
       const value = definitionSummary(intl, definition, {
         codebook,

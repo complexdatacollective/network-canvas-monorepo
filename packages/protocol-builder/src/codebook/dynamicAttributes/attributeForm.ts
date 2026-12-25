@@ -4,7 +4,7 @@ import {
   type CodebookDynamicAttribute,
   createConditionId,
   type DateValue,
-  DYNAMIC_ATTRIBUTE_TYPES,
+  isDynamicAttributeType,
   type DynamicAttributeType,
   type DynamicAttributeValue,
   type FunctionParameterDefinition,
@@ -93,11 +93,6 @@ export const FORM_FIELDS = [
 
 export type FormField = (typeof FORM_FIELDS)[number];
 export type AttributeForm = Readonly<Partial<Record<FormField, unknown>>>;
-
-const types: ReadonlySet<unknown> = new Set(DYNAMIC_ATTRIBUTE_TYPES);
-export const isDynamicAttributeType = (
-  value: unknown,
-): value is DynamicAttributeType => types.has(value);
 
 /**
  * The value of an attribute of each type, as the parameter of a function that

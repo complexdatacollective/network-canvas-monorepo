@@ -3,20 +3,12 @@ import type {
   CodebookDynamicAttributes,
   InterviewDefinition,
 } from '@codaco/protocol-validation';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../protocol-context.ts';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 export const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
   isRecord(value) ? value : {};
-
-export const entryOf = <T>(
-  record: Readonly<Record<string, T>> | undefined,
-  key: string,
-): T | undefined =>
-  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
 
 /** What every owner in the codebook has, and the attributes of all but one. */
 type OwnedDefinitions = Readonly<{
@@ -39,9 +31,9 @@ export const codebookOwnerOf = (
 ): OwnedDefinitions | undefined => {
   switch (owner.entity) {
     case 'node':
-      return entryOf(codebook.node, owner.type);
+      return readOwnProperty(codebook.node, owner.type);
     case 'edge':
-      return entryOf(codebook.edge, owner.type);
+      return readOwnProperty(codebook.edge, owner.type);
     case 'ego':
       return codebook.ego;
     case 'interview':

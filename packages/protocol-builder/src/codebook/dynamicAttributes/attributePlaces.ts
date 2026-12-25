@@ -1,8 +1,9 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import type { Codebook } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
-import { entryOf, isSameOwner } from '../codebookOwners.ts';
+import { isSameOwner } from '../codebookOwners.ts';
 import {
   type DynamicAttributeUse,
   dynamicAttributeUses,
@@ -97,8 +98,8 @@ export const ownerTypeName = (
   owner: CodebookSubject,
 ): string =>
   'type' in owner
-    ? (entryOf<{ name: string }>(codebook[owner.entity], owner.type)?.name ??
-      '')
+    ? (readOwnProperty<{ name: string }>(codebook[owner.entity], owner.type)
+        ?.name ?? '')
     : '';
 
 /** What uses a dynamic attribute of `owner`, joined into one phrase. */

@@ -15,8 +15,9 @@ import {
   type RuleSite,
   valueTypeFits,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
-import { codebookOwnerOf, entryOf } from '../../codebook/codebookOwners.ts';
+import { codebookOwnerOf } from '../../codebook/codebookOwners.ts';
 import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import type {
@@ -702,7 +703,7 @@ const readsEncrypted = (
     const definition = codebookOwnerOf(codebook, owner);
     if (choice.kind === 'dynamicAttribute') {
       return (
-        entryOf(definition?.dynamicAttributes, choice.variableId) !==
+        readOwnProperty(definition?.dynamicAttributes, choice.variableId) !==
           undefined &&
         dynamicAttributeReadsEncrypted(codebook, {
           owner,
@@ -713,7 +714,8 @@ const readsEncrypted = (
     }
     return (
       choice.kind === 'attribute' &&
-      entryOf(definition?.variables, choice.variableId)?.encrypted === true
+      readOwnProperty(definition?.variables, choice.variableId)?.encrypted ===
+        true
     );
   });
 };

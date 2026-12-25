@@ -3,14 +3,12 @@ import { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import {
-  codebookOwnerOf,
-  entryOf,
-} from '@codaco/protocol-builder/codebook/codebookOwners';
+import { codebookOwnerOf } from '@codaco/protocol-builder/codebook/codebookOwners';
 import { dynamicAttributeEntries } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
 import { definitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/describeDefinition';
 import { dynamicAttributeUses } from '@codaco/protocol-builder/codebook/dynamicAttributeUses';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
+import { readOwnProperty } from '@codaco/shared-consts';
 import type { OwnerRef } from '~/components/Codebook/codebookLinks';
 import { describeDynamicAttributeUses } from '~/components/Codebook/helpers';
 import { VARIABLE_TYPES } from '~/config/variables';
@@ -52,7 +50,7 @@ const DynamicAttributes = ({ owner }: Readonly<{ owner: OwnerRef }>) => {
   const stored = codebookOwnerOf(codebook, owner);
   const rows = dynamicAttributeEntries(stored, intl.locale).flatMap(
     ({ id, name, type, description }) => {
-      const definition = entryOf(stored?.dynamicAttributes, id);
+      const definition = readOwnProperty(stored?.dynamicAttributes, id);
       if (definition === undefined) return [];
       return [
         [

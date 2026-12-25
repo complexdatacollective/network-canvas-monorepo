@@ -13,6 +13,7 @@ import {
   codebookTextOf,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { ValueEditorProps } from '../fields/dynamicText/codebookDefinitionSlot.ts';
 import { useDynamicTextEnvironment } from '../fields/dynamicText/editorEnvironment.ts';
@@ -26,7 +27,7 @@ import DialogForm, { type DialogFormErrors } from '../form/DialogForm.tsx';
 import { codebookDefinitionProblems } from '../localization/dynamicAttributeProblems.ts';
 import { useCodebookDynamicAttributes } from '../localization/useCodebookDynamicAttributes.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
-import { entryOf, recordOf } from './codebookOwners.ts';
+import { recordOf } from './codebookOwners.ts';
 import { focusTextOf } from './focusTextOf.ts';
 import { ownDefinitions } from './ownDefinitions.ts';
 
@@ -130,7 +131,7 @@ function NodeTypeLabelDialog({
   const { saveLabel } = useCodebookDynamicAttributes();
   // Text that cannot be edited opens its Labels to read only.
   const { editable } = useDynamicTextEnvironment();
-  const stored = recordOf(entryOf<unknown>(codebook.node, nodeType));
+  const stored = recordOf(readOwnProperty<unknown>(codebook.node, nodeType));
   // The Label as the dialog opened. Only the researcher's own changes are
   // written: `stored` is read again on every render, and a change made
   // elsewhere meanwhile is not one of them.

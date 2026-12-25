@@ -11,6 +11,7 @@ import {
   type OptionValue,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import { dateText } from '../../fields/dynamicText/functionCatalog.ts';
 import {
@@ -20,7 +21,7 @@ import {
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { FunctionRuleReading } from '../../rules/ruleDescription.ts';
 import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
-import { codebookOwnerOf, entryOf } from '../codebookOwners.ts';
+import { codebookOwnerOf } from '../codebookOwners.ts';
 
 const messages = defineMessages({
   boolean: {
@@ -226,7 +227,7 @@ class Describer {
   }
 
   #use(id: string): FunctionUse | undefined {
-    return entryOf(ownerOf(this.#context)?.functions, id);
+    return readOwnProperty(ownerOf(this.#context)?.functions, id);
   }
 
   /** The function that gives a value, if one does. */
@@ -241,11 +242,11 @@ class Describer {
     const owner = ownerOf(this.#context);
     switch (parsed?.kind) {
       case 'attribute':
-        return entryOf(owner?.variables, parsed.variableId)?.name;
+        return readOwnProperty(owner?.variables, parsed.variableId)?.name;
       case 'dynamicAttribute':
-        return entryOf(owner?.dynamicAttributes, parsed.id)?.name;
+        return readOwnProperty(owner?.dynamicAttributes, parsed.id)?.name;
       case 'interviewDynamicAttribute':
-        return entryOf(
+        return readOwnProperty(
           this.#context.codebook.interview?.dynamicAttributes,
           parsed.id,
         )?.name;
@@ -385,7 +386,10 @@ class Describer {
           : intl.formatMessage(messages.findAttribute, { text });
       }
       case 'numberOfNodes': {
-        const type = entryOf(this.#context.codebook.node, use.nodeType)?.name;
+        const type = readOwnProperty(
+          this.#context.codebook.node,
+          use.nodeType,
+        )?.name;
         return type === undefined
           ? undefined
           : intl.formatMessage(messages.numberOfNodes, { type });
@@ -400,7 +404,7 @@ class Describer {
 
   /** The rules of the owner's condition `id`, joined as it combines them. */
   rules(id: string): string | undefined {
-    const condition = entryOf(ownerOf(this.#context)?.conditions, id);
+    const condition = readOwnProperty(ownerOf(this.#context)?.conditions, id);
     if (condition === undefined || condition.rules.length === 0) {
       return undefined;
     }

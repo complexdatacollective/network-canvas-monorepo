@@ -9,8 +9,9 @@ import {
   readsReachedFrom,
   type Stage,
   withoutUnusedTextDefinitions,
+  isDynamicAttributeType,
 } from '@codaco/protocol-validation';
-import { normalizeForComparison } from '@codaco/shared-consts';
+import { normalizeForComparison, readOwnProperty } from '@codaco/shared-consts';
 
 import { encryptionBlockersOf } from '../../editors/anonymisation/encryptionBlockers.ts';
 import type { TextDefinitions } from '../../fields/dynamicText/editorEnvironment.ts';
@@ -29,11 +30,7 @@ import { isOptionList } from '../../form/arrayFields/Options.tsx';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import type { DynamicAttributeResult } from '../../localization/useCodebookDynamicAttributes.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
-import {
-  codebookOwnerOf,
-  codebookWithOwner,
-  entryOf,
-} from '../codebookOwners.ts';
+import { codebookOwnerOf, codebookWithOwner } from '../codebookOwners.ts';
 import {
   asBooleanDraft,
   asOptionCases,
@@ -49,7 +46,6 @@ import {
   everyCaseHasRules,
   type FormField,
   isCompleteValue,
-  isDynamicAttributeType,
   isNoValue,
   UNCHOSEN,
   VALUE_PARAMETERS,
@@ -340,7 +336,7 @@ export const encryptedUseProblem = (
     definitionReads(codebook, { owner, kind: 'dynamicAttribute', id }),
   )) {
     if (read.kind !== 'attribute' || read.presenceOnly) continue;
-    const variable = entryOf(
+    const variable = readOwnProperty(
       codebookOwnerOf(codebook, read.subject)?.variables,
       read.id,
     );

@@ -7,6 +7,7 @@ import type {
   Codebook,
   DynamicAttributeType,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import {
   VariablePill,
@@ -15,7 +16,7 @@ import {
 } from '../../fields/VariablePill.tsx';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
-import { codebookOwnerOf, entryOf } from '../codebookOwners.ts';
+import { codebookOwnerOf } from '../codebookOwners.ts';
 import { definitionSummary } from './describeDefinition.ts';
 
 /** One of the dynamic attributes of a codebook owner, for a list of them. */
@@ -134,7 +135,7 @@ export function DynamicAttributeRow({
   const intl = useAppIntl();
   const localization = useProtocolLocalization();
   const id = useId();
-  const definition = entryOf(
+  const definition = readOwnProperty(
     codebookOwnerOf(codebook, owner)?.dynamicAttributes,
     attribute.id,
   );

@@ -18,7 +18,6 @@ import {
   type DynamicValueRole,
   dynamicValueNameFor,
   FUNCTION_DEFINITIONS,
-  FUNCTION_KINDS,
   type FunctionDefinition,
   type FunctionKind,
   type FunctionNodeRole,
@@ -42,6 +41,7 @@ import {
   functionPieces,
   functionReading,
   functionUseWords,
+  isFunctionKind,
   parameterValueText,
 } from './functionCatalog.ts';
 
@@ -103,10 +103,6 @@ export type ValueDraft = FunctionPillData &
 
 const definitionOf = (kind: FunctionKind): FunctionDefinition =>
   FUNCTION_DEFINITIONS[kind];
-
-const kinds: ReadonlySet<unknown> = new Set(FUNCTION_KINDS);
-const isFunctionKind = (value: unknown): value is FunctionKind =>
-  kinds.has(value);
 
 const asNodeRole = (role: unknown): FunctionNodeRole | undefined => {
   const parsed = FunctionNodeRoleSchema.safeParse(role);

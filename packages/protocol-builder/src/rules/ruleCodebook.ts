@@ -24,9 +24,10 @@ import {
   datePickerWindows,
   relativeDatePickerWindow,
   todayYmd,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { codebookOwnerOf, entryOf } from '../codebook/codebookOwners.ts';
+import { codebookOwnerOf } from '../codebook/codebookOwners.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import {
   canAuthorRuleForType,
@@ -206,7 +207,7 @@ const variablesOf = (
       ? EMPTY_VARIABLES
       : ((owner.entity === 'ego'
           ? codebook.ego
-          : entryOf<Readonly<{ variables?: Readonly<Variables> }>>(
+          : readOwnProperty<Readonly<{ variables?: Readonly<Variables> }>>(
               codebook[owner.entity],
               owner.type,
             )

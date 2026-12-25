@@ -8,9 +8,10 @@ import {
   parseDynamicValueName,
   valueNamesIn,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../protocol-context.ts';
-import { codebookOwnerOf, entryOf } from './codebookOwners.ts';
+import { codebookOwnerOf } from './codebookOwners.ts';
 
 /**
  * One place that reads a dynamic attribute directly:
@@ -131,12 +132,12 @@ const pathsUsedBy = (
     kind === 'label'
       ? [
           owner.entity === 'node'
-            ? entryOf(codebook.node, owner.type)?.label
+            ? readOwnProperty(codebook.node, owner.type)?.label
             : undefined,
           [...inOwner, 'label'],
         ]
       : [
-          entryOf(stored?.dynamicAttributes, id),
+          readOwnProperty(stored?.dynamicAttributes, id),
           [...inOwner, 'dynamicAttributes', id],
         ];
   return [

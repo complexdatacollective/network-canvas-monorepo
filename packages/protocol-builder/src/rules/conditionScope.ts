@@ -1,6 +1,10 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
-import type { Codebook, ConditionRole } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  type ConditionRole,
+  isConditionRole,
+} from '@codaco/protocol-validation';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import {
@@ -55,10 +59,6 @@ export const ABOUT_LABELS = defineMessages({
       'Choice in the “Check rules against” control, for text that is shown while the participant is asked about one particular node: that node.',
   },
 }) satisfies Record<ConditionRole, MessageDescriptor>;
-
-const conditionRoles: ReadonlySet<unknown> = new Set(Object.keys(ABOUT_LABELS));
-export const isConditionRole = (value: unknown): value is ConditionRole =>
-  conditionRoles.has(value);
 
 /** Where a condition's rules are asked, and what they can be about. */
 export type ConditionScope = Readonly<{

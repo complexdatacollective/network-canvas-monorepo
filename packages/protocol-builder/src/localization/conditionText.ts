@@ -3,6 +3,7 @@ import {
   CONDITION_ROLES,
   type ConditionRole,
   type DynamicValueSiteContext,
+  isConditionRole,
 } from '@codaco/protocol-validation';
 
 import { isRuleDraft, type RuleDraft } from '../rules/rule.ts';
@@ -21,10 +22,6 @@ export type ConditionDraft = Readonly<{
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const conditionRoles: ReadonlySet<unknown> = new Set(CONDITION_ROLES);
-const isConditionRole = (value: unknown): value is ConditionRole =>
-  conditionRoles.has(value);
 
 export const asConditionDraft = (value: unknown): ConditionDraft => {
   if (!isRecord(value)) return { rules: [] };

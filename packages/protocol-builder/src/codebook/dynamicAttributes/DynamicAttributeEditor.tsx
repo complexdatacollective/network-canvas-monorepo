@@ -15,8 +15,9 @@ import {
   type Codebook,
   createDynamicAttributeId,
   type DynamicAttributeType,
+  isDynamicAttributeType,
 } from '@codaco/protocol-validation';
-import { normalizeCodebookName } from '@codaco/shared-consts';
+import { normalizeCodebookName, readOwnProperty } from '@codaco/shared-consts';
 
 import {
   BooleanRulesField,
@@ -45,7 +46,7 @@ import {
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { OptionsFieldSection } from '../../sections/OptionsSection.tsx';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { codebookOwnerOf, entryOf, recordOf } from '../codebookOwners.ts';
+import { codebookOwnerOf, recordOf } from '../codebookOwners.ts';
 import { dynamicAttributeUses } from '../dynamicAttributeUses.ts';
 import { ownDefinitions } from '../ownDefinitions.ts';
 import { useStageUnderEdit } from '../useStageUnderEdit.ts';
@@ -60,7 +61,6 @@ import {
   formFromAttribute,
   hasValue,
   isChosen,
-  isDynamicAttributeType,
   isNoValue,
   startingCases,
   startingRules,
@@ -259,7 +259,7 @@ export function DynamicAttributeEditor({
   // The attribute as the dialog opened. Only the researcher's own changes are
   // written: a change made elsewhere meanwhile is not one of them.
   const [opened] = useState(() => {
-    const attribute = entryOf(stored?.dynamicAttributes, id);
+    const attribute = readOwnProperty(stored?.dynamicAttributes, id);
     const definitions: TextDefinitions = {
       conditions: recordOf(stored?.conditions),
       functions: recordOf(stored?.functions),
