@@ -27,6 +27,11 @@ import {
   RELATIVE,
 } from '../../testing/dynamicAttributeProtocol.ts';
 import { DynamicAttributeStoryHost } from '../../testing/DynamicAttributeStoryHost.tsx';
+import {
+  expectLevel,
+  expectPillNotCutShort,
+  IN_A_NARROW_WINDOW,
+} from '../../testing/layoutStories.ts';
 import { expectNotClipped } from '../../testing/logicStories.tsx';
 import { testId } from '../../testing/testId.ts';
 import { codebookOwnerOf } from '../codebookOwners.ts';
@@ -428,6 +433,24 @@ export const NumberWithCases: Story = {
   },
 };
 
+/** In a narrow window, what a value is stays legible beside a number. */
+export const NumberWithCasesInANarrowWindow: Story = {
+  ...IN_A_NARROW_WINDOW,
+  args: NumberWithCases.args,
+  play: async ({ canvasElement }) => {
+    const dialog = await openedDialog(
+      canvasElement,
+      'Dynamic attribute for the ego',
+    );
+    const [picker] = dialog.getAllByRole('combobox', { name: /^Value/ });
+    if (picker === undefined) throw new Error('No value');
+    await expect(picker).toHaveTextContent('A number');
+    await expectPillNotCutShort(picker);
+    // The number is beside it.
+    await expectLevel(picker, dialog.getByDisplayValue('40'));
+  },
+};
+
 /** “Otherwise” without a value is chosen, and is not the same as a gap. */
 export const NoValueOtherwise: Story = {
   args: NumberWithCases.args,
@@ -664,6 +687,40 @@ export const Categorical: Story = {
     await expect(sentenceOf(dialog)).toHaveTextContent(
       'The value is Group 1 if hours worked is less than 10, Group 2 if hours worked is less than 20, and Group 3 otherwise.',
     );
+    // Rules choose the option, not a participant.
+    await expect(
+      dialog.getByText(
+        'Define the values that this dynamic attribute can have.',
+      ),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * In a narrow window, the button that adds a rule is beside a short rule in
+ * every case, and the button that removes a case is beside “Else if”.
+ */
+export const CategoricalInANarrowWindow: Story = {
+  ...IN_A_NARROW_WINDOW,
+  args: Categorical.args,
+  play: async ({ canvasElement }) => {
+    const dialog = await openedDialog(
+      canvasElement,
+      'Dynamic attribute for the ego',
+    );
+    const rules = dialog.getAllByRole('button', {
+      name: /^hours worked is less than/,
+    });
+    const adds = dialog.getAllByRole('button', { name: 'Add another rule' });
+    await expect(rules).toHaveLength(2);
+    await expect(adds).toHaveLength(2);
+    for (const [index, rule] of rules.entries()) {
+      await expectLevel(rule, adds[index]);
+    }
+    await expectLevel(
+      dialog.getByRole('button', { name: 'Remove case 2' }),
+      dialog.getByRole('combobox', { name: 'When case 2 is shown' }),
+    );
   },
 };
 
@@ -717,6 +774,12 @@ export const Invalid: Story = {
       await dialog.findByText('Give each case at least one rule and a value.'),
     ).toBeVisible();
     await expect(dialog.getAllByText('Choose a value.')).toHaveLength(2);
+    // The name of the last case is level with its control, not with the control
+    // and what is wrong with it.
+    await expectLevel(
+      dialog.getByText('Otherwise', { exact: true }),
+      dialog.getAllByRole('combobox', { name: /^Value/ }).at(-1),
+    );
     await expect(canvas.getByTestId('stored')).not.toHaveTextContent(
       'dynamicAttributes',
     );

@@ -363,7 +363,7 @@ export function ValuePicker({
   };
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
-      <div className="min-w-0 grow basis-48">
+      <div className="min-w-0 grow basis-56">
         <VariablePickerField
           {...labelled}
           id={controlId}
@@ -418,7 +418,7 @@ export function ValuePicker({
           <div
             className={
               literal.literal === 'number'
-                ? 'min-w-0 basis-36'
+                ? 'min-w-0 basis-28'
                 : 'min-w-0 grow basis-48'
             }
           >
