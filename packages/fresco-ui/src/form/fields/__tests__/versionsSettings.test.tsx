@@ -185,7 +185,7 @@ describe('a set of versions inside a version of another', () => {
       expect(screen.getAllByRole('group', SETTINGS)).toHaveLength(2),
     );
     const [first, second] = view.onActivate.mock.calls.map(
-      ([{ handle }]) => handle,
+      ([handle]) => handle,
     );
     if (first === undefined || second === undefined) throw new Error('None');
     expect(second.isInside(first)).toBe(true);

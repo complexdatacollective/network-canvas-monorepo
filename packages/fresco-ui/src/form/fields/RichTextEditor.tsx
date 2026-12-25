@@ -2678,9 +2678,7 @@ export default function RichTextEditorField({
     onActivateRef.current = onActivateVersions;
   });
   const [activateVersions] = useState(
-    (): RichTextVersionsActivate =>
-      (...activation) =>
-        onActivateRef.current?.(...activation),
+    (): RichTextVersionsActivate => (handle) => onActivateRef.current?.(handle),
   );
   // What a case is called, read when a pill's tooltip is drawn.
   const caseLabelRef = useRef(versionsOption?.caseLabel);

@@ -77,7 +77,7 @@ describe('conditional text in a line of text (versions in settings mode)', () =>
   it('tells whoever follows its handle of each change, with the same attributes until they change', async () => {
     const view = renderHost();
     await view.user.click(await view.pill());
-    const handle = view.onActivate.mock.lastCall?.[0].handle;
+    const handle = view.onActivate.mock.lastCall?.[0];
     if (handle === undefined) throw new Error('the pill was not activated');
     const seen: unknown[] = [];
     // Read by the listener itself: nothing here is drawn again for it.
@@ -139,10 +139,10 @@ describe('conditional text in a line of text (versions in settings mode)', () =>
     await view.user.click(await view.pill());
 
     expect(view.onActivate).toHaveBeenCalledTimes(1);
-    const [opened] = view.onActivate.mock.lastCall ?? [];
-    expect(opened?.meta).toEqual(META);
-    expect(opened?.position).toBe(1);
-    expect(opened?.element).toBe(await view.pill());
+    const [handle] = view.onActivate.mock.lastCall ?? [];
+    expect(handle?.attributes()?.meta).toEqual(META);
+    expect(handle?.position()).toBe(1);
+    expect(handle?.element()).toBe(await view.pill());
     // Selected in its line, without the line taking focus from the settings.
     const editor = await view.editor();
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
@@ -151,12 +151,12 @@ describe('conditional text in a line of text (versions in settings mode)', () =>
   it('stays selected while its settings change it', async () => {
     const view = renderHost();
     await view.user.click(await view.pill());
-    const [opened] = view.onActivate.mock.lastCall ?? [];
+    const [handle] = view.onActivate.mock.lastCall ?? [];
     const editor = await view.editor();
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
 
     act(() => {
-      opened?.handle.update({ label: 'Changed' });
+      handle?.update({ label: 'Changed' });
     });
 
     expect(versionsIn(editor.getJSON())?.attrs?.label).toBe('Changed');
@@ -557,12 +557,12 @@ describe('the handle the settings are given', () => {
   it('deletes the element, and goes dead once it has gone', async () => {
     const view = renderHost();
     await view.user.click(await view.pill());
-    const [opened] = view.onActivate.mock.lastCall ?? [];
+    const [handle] = view.onActivate.mock.lastCall ?? [];
     await view.user.click(screen.getByRole('button', { name: 'Delete logic' }));
 
     expect(versionsIn(view.onChange.mock.lastCall?.[0])).toBeUndefined();
-    await waitFor(() => expect(opened?.handle.attributes()).toBeUndefined());
-    expect(opened?.handle.position()).toBeUndefined();
+    await waitFor(() => expect(handle?.attributes()).toBeUndefined());
+    expect(handle?.position()).toBeUndefined();
     expect(
       screen.queryByRole('textbox', { name: 'Show for other' }),
     ).toBeNull();
@@ -612,7 +612,7 @@ describe('insertVersions', () => {
     );
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     await waitFor(() => expect(view.onActivate).toHaveBeenCalledTimes(1));
-    expect(view.onActivate.mock.lastCall?.[0].position).toBe(1);
+    expect(view.onActivate.mock.lastCall?.[0].position()).toBe(1);
   });
 
   it('is taken back by Undo, as if it had never been put in, and Redo can bring it back', async () => {

@@ -181,15 +181,8 @@ type NestedEditing = Readonly<{
 
 export const NestedEditingContext = createContext<NestedEditing | null>(null);
 
-/**
- * Asks the consumer to open the settings of an element: its `meta`, the pill
- * as drawn (for anchoring), where the element is in its editor's document,
- * and the element itself, to read and change while the settings are open.
- */
+/** Asks the consumer to open the settings of an element. */
 export type RichTextVersionsActivate = (
-  meta: unknown,
-  element: HTMLElement,
-  position: number,
   versions: RichTextVersionsHandle,
 ) => void;
 
@@ -943,11 +936,9 @@ function ConditionalTextView({ node, editor, getPos }: ReactNodeViewProps) {
 
   // Asks the consumer for the settings, whose place in the page is there.
   const askForSettings = () => {
-    const position = getPos();
-    const element = pill.current;
     const handle = handleRef.current;
-    if (position === undefined || element === null || handle === null) return;
-    nested?.onActivate?.(node.attrs.meta as unknown, element, position, handle);
+    if (handle === null || getPos() === undefined) return;
+    nested?.onActivate?.(handle);
   };
   const activate = () => {
     const position = getPos();

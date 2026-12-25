@@ -1804,7 +1804,7 @@ function ConditionalTextEditor({ initial }: { initial: JSONContent }) {
         singleLine
         inlineValues={offeredValues}
         versions={{
-          onActivate: (_meta, _element, _position, handle) => setOpened(handle),
+          onActivate: setOpened,
           settings:
             opened === null
               ? []
@@ -1846,7 +1846,7 @@ function ConditionalTextEditor({ initial }: { initial: JSONContent }) {
  * <RichTextEditorField
  *   singleLine
  *   versions={{
- *     onActivate: (meta, element, position, handle) => setOpened(handle),
+ *     onActivate: setOpened,
  *     settings: opened === null ? [] : [{ handle: opened, name, onClose, children }],
  *   }}
  *   insertTools={{

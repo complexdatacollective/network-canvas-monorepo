@@ -58,13 +58,6 @@ export const LIVING = doc(paragraph(logic(), text(' living or deceased?')));
 export const versionsIn = (reported: JSONContent | undefined) =>
   reported?.content?.[0]?.content?.find((node) => node.type === 'versions');
 
-type Opened = Readonly<{
-  meta: unknown;
-  element: HTMLElement;
-  position: number;
-  handle: RichTextVersionsHandle;
-}>;
-
 /** What the settings that `Host` gives are called. */
 export const SETTINGS = { name: 'Conditional text settings' };
 
@@ -152,7 +145,7 @@ function Host({
 }: {
   initial: JSONContent;
   onChange: (value: JSONContent | undefined) => void;
-  onActivate?: (opened: Opened) => void;
+  onActivate?: RichTextVersionsActivate;
   commandsRef?: React.Ref<RichTextCommands>;
   changeMode?: 'input' | 'blur';
   multiLine?: boolean;
@@ -162,13 +155,8 @@ function Host({
 }) {
   const [current, setCurrent] = useState<JSONContent | undefined>(initial);
   const [open, setOpen] = useState<readonly RichTextVersionsHandle[]>([]);
-  const activate: RichTextVersionsActivate = (
-    meta,
-    element,
-    position,
-    handle,
-  ) => {
-    onActivate?.({ meta, element, position, handle });
+  const activate: RichTextVersionsActivate = (handle) => {
+    onActivate?.(handle);
     setOpen((opened) => [
       ...opened.filter((each) => handle.isInside(each)),
       handle,
@@ -217,7 +205,7 @@ export const renderHost = (
   props: Partial<Parameters<typeof Host>[0]> = {},
 ) => {
   const onChange = vi.fn<(value: JSONContent | undefined) => void>();
-  const onActivate = vi.fn<(opened: Opened) => void>();
+  const onActivate = vi.fn<RichTextVersionsActivate>();
   const onClose = vi.fn<(closed: Close) => void>();
   const commandsRef = createRef<RichTextCommands>();
   const user = withSafeTypingIntoRichText(userEvent.setup());

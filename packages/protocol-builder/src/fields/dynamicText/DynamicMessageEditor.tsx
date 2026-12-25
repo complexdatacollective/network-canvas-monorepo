@@ -698,8 +698,7 @@ export function DynamicMessageEditor({
           emojiMenu={emojiMenu}
           inlineValues={inlineValues}
           versions={{
-            onActivate: (_meta, _element, _position, handle) =>
-              onActivateLogic(handle),
+            onActivate: onActivateLogic,
             settings: logicSettings,
             caseLabel: (meta, key) => {
               const logic = conditionalTextMetaOf(meta);
