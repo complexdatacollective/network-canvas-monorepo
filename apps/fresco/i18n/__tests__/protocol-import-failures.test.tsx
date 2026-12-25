@@ -617,6 +617,28 @@ describe('importing a protocol with files', () => {
     expect(importProtocol).not.toHaveBeenCalled();
   });
 
+  it('lists the problems of a file that becomes the next version by the stage that has them', async () => {
+    inspectImport.mockResolvedValue(resembles);
+    importNextVersion.mockResolvedValue({
+      status: 'draftReplaced',
+      lineageId: 'stored-lineage',
+      missing: {
+        files: [],
+        issues: [{ path: ['stages', 0, 'label'], message: 'Required' }],
+      },
+      savedCopy: null,
+    });
+    await start();
+    await choose();
+
+    const dialog = await screen.findByRole('dialog', {
+      name: '“Stored protocol” was imported as a draft',
+    });
+    expect(
+      within(dialog).getByRole('list', { name: 'Stage 1: Finish Interview' }),
+    ).toBeVisible();
+  });
+
   it('imports a file that resembles a protocol as a separate one', async () => {
     inspectImport.mockResolvedValue(resembles);
     await start();
