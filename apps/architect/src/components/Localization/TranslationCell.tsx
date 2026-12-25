@@ -24,6 +24,7 @@ import {
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
+import { codebookWithOwner } from '@codaco/protocol-builder/codebook/codebookOwners';
 import {
   AssetBlockLine,
   createAssetBlockImages,
@@ -61,7 +62,9 @@ import {
 } from '@codaco/protocol-builder/sections/form-document/formDocumentValue';
 import {
   assetBlockFile,
+  type Codebook,
   type ContextualBinding,
+  ownerDefinitionOf,
   ownerOfTextPath,
   parseDynamicValueName,
   type DynamicValueSite,
@@ -1175,25 +1178,6 @@ const labelledTypeAt = (path: TranslationRow['path']): string | undefined => {
 };
 
 /**
- * `codebook`, with the conditions and uses of functions of the node type
- * `type` as the table holds them (`definitions`), or as it is when the table
- * holds none.
- */
-const codebookWithDefinitions = (
-  codebook: unknown,
-  type: string,
-  definitions: TextDefinitions | undefined,
-): unknown => {
-  if (definitions === undefined || !isRecord(codebook)) return codebook;
-  const types = isRecord(codebook.node) ? codebook.node : {};
-  const definition = isRecord(types[type]) ? types[type] : {};
-  return {
-    ...codebook,
-    node: { ...types, [type]: { ...definition, ...definitions } },
-  };
-};
-
-/**
  * What a stage's conditions are asked of, as the stage's check asks them:
  * the node types it shows (a Network Composer's node entries' included), or
  * the edge type it is about.
@@ -1280,16 +1264,23 @@ const useDynamicSite = (
     const labelled =
       site === 'codebookDefinition' ? labelledTypeAt(stablePath) : undefined;
     if (labelled !== undefined) {
+      const labelOwner = { entity: 'node', type: labelled } as const;
       return {
         context: labelValueContext({
-          codebook: codebookWithDefinitions(codebook, labelled, held),
+          codebook:
+            codebook === undefined || held === undefined
+              ? codebook
+              : codebookWithOwner(codebook, labelOwner, {
+                  ...ownerDefinitionOf(codebook, labelOwner),
+                  ...held,
+                }),
           type: labelled,
         }),
         conditions: {
           values: conditionValues,
           ...setConditions,
           codebook,
-          subject: { entity: 'node', type: labelled },
+          subject: labelOwner,
           // Only a stage's text reads the participant.
           allowEgoRules: false,
         },
@@ -1751,13 +1742,6 @@ const WordingEditorFor = ({
   );
 };
 
-/** The definition of the node type `type`, if the codebook has it. */
-const nodeTypeIn = (codebook: unknown, type: string) => {
-  const types = isRecord(codebook) ? codebook.node : undefined;
-  const definition = isRecord(types) ? types[type] : undefined;
-  return isRecord(definition) ? definition : undefined;
-};
-
 /**
  * What the Label pills in the editor of a cell in `locale` open (see
  * `CellWordingSlot`).
@@ -1768,7 +1752,7 @@ const cellWordingSource =
     locale,
     localization,
   }: Readonly<{
-    codebook: unknown;
+    codebook: Codebook | undefined;
     locale: LocaleTag;
     localization: ProtocolLocalization;
   }>): WordingSource =>
@@ -1779,10 +1763,12 @@ const cellWordingSource =
       (entity) => entity.role === parsed.role && entity.entity === 'node',
     )?.type;
     const definition =
-      type === undefined ? undefined : nodeTypeIn(codebook, type);
+      type === undefined
+        ? undefined
+        : ownerDefinitionOf(codebook, { entity: 'node', type });
     if (type === undefined || definition === undefined) return undefined;
     return {
-      typeName: typeof definition.name === 'string' ? definition.name : '',
+      typeName: definition.name ?? '',
       editor: (labelledBy) => (
         <WordingEditor
           target={{ path: ['codebook', 'node', type, 'label'], locale }}
