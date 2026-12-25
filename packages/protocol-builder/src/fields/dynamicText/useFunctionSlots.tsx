@@ -11,6 +11,7 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Codebook, Functions } from '@codaco/protocol-validation';
 
 import { nodeTypeColor } from '../attributeGroups.ts';
+import { edgeTypeColor } from '../EdgeTypeChip.tsx';
 import {
   type VariablePillSize,
   variablePillFrameSpec,
@@ -81,8 +82,34 @@ const NODE_MARK_SHAPES: Readonly<Record<string, string>> = {
 };
 
 /**
- * A node type chosen for a function's parameter, inside the function's pill:
- * a small mark in the type's colour and shape, and its name. A custom shape,
+ * A type chosen for a function's parameter, inside the function's pill: a small
+ * mark in the type's colour, and its name. `attributes` say which type it is.
+ */
+const typeSpec = (
+  attributes: Readonly<Record<string, string>>,
+  name: string,
+  color: string | undefined,
+  mark: string,
+): SlotSpec => {
+  const text = ['span', { dir: 'auto' }, name] as const;
+  if (color === undefined) return ['span', attributes, text];
+  return [
+    'span',
+    attributes,
+    [
+      'span',
+      {
+        'aria-hidden': 'true',
+        'class': cx('me-[0.35em] inline-block', mark),
+        'style': `background-color: ${color}`,
+      },
+    ],
+    text,
+  ];
+};
+
+/**
+ * A node type in a pill (`typeSpec`), marked with its shape. A custom shape,
  * too detailed for the size of a letter, is marked with a circle.
  */
 const nodeTypeSpec = (
@@ -90,27 +117,27 @@ const nodeTypeSpec = (
   type: string,
   name: string,
 ): SlotSpec => {
-  const color = nodeTypeColor(codebook, type);
   const shape = codebook?.node?.[type]?.shape.default ?? 'circle';
-  const text = ['span', { dir: 'auto' }, name] as const;
-  if (color === undefined) return ['span', { 'data-node-type': type }, text];
-  return [
-    'span',
+  return typeSpec(
     { 'data-node-type': type },
-    [
-      'span',
-      {
-        'aria-hidden': 'true',
-        'class': cx(
-          'me-[0.35em] inline-block size-[0.75em]',
-          NODE_MARK_SHAPES[shape] ?? NODE_MARK_SHAPES.circle,
-        ),
-        'style': `background-color: ${color}`,
-      },
-    ],
-    text,
-  ];
+    name,
+    nodeTypeColor(codebook, type),
+    cx('size-[0.75em]', NODE_MARK_SHAPES[shape] ?? NODE_MARK_SHAPES.circle),
+  );
 };
+
+/** An edge type in a pill (`typeSpec`), marked with a short line. */
+const edgeTypeSpec = (
+  codebook: Readonly<Codebook> | undefined,
+  type: string,
+  name: string,
+): SlotSpec =>
+  typeSpec(
+    { 'data-edge-type': type },
+    name,
+    edgeTypeColor(codebook, type),
+    'h-[0.2em] w-[1em] rounded-full align-middle',
+  );
 
 /** Finds a pill by its name, with its data as it is shown now. */
 type PillNamed = (name: string) => FunctionPill | undefined;
@@ -165,6 +192,7 @@ export function useFunctionSlots({
   const names: FunctionValueNames = {
     valueName: (name) => naming.pillFor(name).name,
     nodeTypeName: naming.nodeTypeName,
+    edgeTypeName: naming.edgeTypeName,
   };
   const ofEntity: PillDrawing['ofEntity'] = (role, text) =>
     presentationalTextValue(naming.ofEntity(role, text));
@@ -173,8 +201,10 @@ export function useFunctionSlots({
     names,
     valueSpec: (name) =>
       variablePillSpec({ ...naming.pillFor(name), size: 'inline' }),
-    nodeTypeSpec: (type) =>
-      nodeTypeSpec(codebook, type, naming.nodeTypeName(type)),
+    entityTypeSpec: (entity, type) =>
+      entity === 'node'
+        ? nodeTypeSpec(codebook, type, naming.nodeTypeName(type))
+        : edgeTypeSpec(codebook, type, naming.edgeTypeName(type)),
     nestedFrame: () =>
       variablePillFrameSpec({ kind: 'function', size: 'inline' }),
     ofEntity,

@@ -28,7 +28,6 @@ import {
 } from '../../rules/conditionScope.ts';
 import type { RuleDraft } from '../../rules/rule.ts';
 import {
-  EdgeCountRulesProvider,
   FunctionRulesProvider,
   RuleCodebookProvider,
 } from '../../rules/ruleCodebookSource.ts';
@@ -67,9 +66,9 @@ const messages = defineMessages({
       'Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute of the node (network member) that the text refers to.',
   },
   targetEdges: {
-    id: 'protocolBuilder.ruleSet.conditionTargetEdge',
+    id: 'protocolBuilder.ruleSet.conditionTargetNodeEdges',
     defaultMessage:
-      'Edges - whether the node has an edge, how many it has, or an attribute of one.',
+      'Edges - whether the node has an edge, or an attribute of one.',
     description:
       'Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes.',
   },
@@ -331,32 +330,29 @@ export function CaseRules({
       </div>
       <RuleCodebookProvider value={ruleCodebook}>
         <FunctionRulesProvider value={functionRules}>
-          {/* Edges are counted for a node, so only its rules may count them. */}
-          <EdgeCountRulesProvider value={about !== 'edge'}>
-            {session !== null && (
-              <RuleEditorDialog
-                key={session.id}
-                open={session.open}
-                seed={session.seed}
-                ruleTypes={ruleTypes}
-                allowedTargets={targets}
-                onSave={(rule) => {
-                  writeRules(
-                    session.index === null
-                      ? [...rules, rule]
-                      : rules.map((each, index) =>
-                          index === session.index ? rule : each,
-                        ),
-                  );
-                  closeRule();
-                }}
-                onCancel={closeRule}
-                finalFocus={() =>
-                  ruleButton(session.index ?? Math.max(rules.length - 1, 0))
-                }
-              />
-            )}
-          </EdgeCountRulesProvider>
+          {session !== null && (
+            <RuleEditorDialog
+              key={session.id}
+              open={session.open}
+              seed={session.seed}
+              ruleTypes={ruleTypes}
+              allowedTargets={targets}
+              onSave={(rule) => {
+                writeRules(
+                  session.index === null
+                    ? [...rules, rule]
+                    : rules.map((each, index) =>
+                        index === session.index ? rule : each,
+                      ),
+                );
+                closeRule();
+              }}
+              onCancel={closeRule}
+              finalFocus={() =>
+                ruleButton(session.index ?? Math.max(rules.length - 1, 0))
+              }
+            />
+          )}
         </FunctionRulesProvider>
       </RuleCodebookProvider>
     </div>

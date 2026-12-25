@@ -241,6 +241,7 @@ const descriptionOf = (
           });
     }
     case 'numberOfNodes':
+    case 'numberOfEdges':
     case 'firstLetters':
     case 'initials':
     case 'add':

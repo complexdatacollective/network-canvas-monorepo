@@ -182,6 +182,26 @@ describe('the names of the uses of functions', () => {
   });
 });
 
+it('names an edge type by its id where it has no name', () => {
+  const { edgeTypeName } = namingFor(enIntl, {
+    context,
+    codebook: {
+      edge: {
+        friend: { name: 'Friend', color: 'edge-color-seq-1' },
+        unnamed: { name: '', color: 'edge-color-seq-1' },
+      },
+      // A node type's key is never read as an edge type's.
+      node: { person: nodeTypeFixture({ name: 'Person' }) },
+    },
+  });
+  expect(['friend', 'unnamed', 'gone', 'person'].map(edgeTypeName)).toEqual([
+    'Friend',
+    'unnamed',
+    'gone',
+    'person',
+  ]);
+});
+
 // The schema accepts an empty name, which would leave a gap in a sentence.
 it('names a node type by its id where it has no name', () => {
   const { nodeTypeName } = namingFor(enIntl, {

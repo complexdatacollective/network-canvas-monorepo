@@ -13,10 +13,7 @@ import {
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import {
-  dateText,
-  functionResult,
-} from '../../fields/dynamicText/functionCatalog.ts';
+import { dateText } from '../../fields/dynamicText/functionCatalog.ts';
 import {
   type ProtocolLocalization,
   resolveTranslation,
@@ -73,6 +70,18 @@ const messages = defineMessages({
     defaultMessage: 'the number of {type} nodes',
     description:
       'The value of a dynamic attribute in words, such as “the number of Friend nodes”. type is the name of a node type.',
+  },
+  edgesOfType: {
+    id: 'protocolBuilder.dynamicAttribute.edgesOfTypePhrase',
+    defaultMessage: 'the node’s number of {type} edges',
+    description:
+      'The value of a dynamic attribute in words, such as “the node’s number of Friend edges”: the result of the function Number of edges, which counts the edges (relationships) that join the node to other nodes. type is the name of an edge type. It can also be the subject of a comparison, such as “the node’s number of Friend edges is greater than 2”.',
+  },
+  edgesOfAnyType: {
+    id: 'protocolBuilder.dynamicAttribute.edgesOfAnyTypePhrase',
+    defaultMessage: 'the node’s number of edges',
+    description:
+      'The value of a dynamic attribute in words: the result of the function Number of edges, where it counts the edges (relationships) of every type that join the node to other nodes. It can also be the subject of a comparison, such as “the node’s number of edges is greater than 2”.',
   },
   nodeNumber: {
     id: 'protocolBuilder.dynamicAttribute.nodeNumberPhrase',
@@ -389,6 +398,18 @@ class Describer {
           ? undefined
           : intl.formatMessage(messages.numberOfNodes, { type });
       }
+      case 'numberOfEdges': {
+        if (use.edgeType === undefined) {
+          return intl.formatMessage(messages.edgesOfAnyType);
+        }
+        const type = readOwnProperty(
+          this.#context.codebook.edge,
+          use.edgeType,
+        )?.name;
+        return type === undefined
+          ? undefined
+          : intl.formatMessage(messages.edgesOfType, { type });
+      }
       case 'nodeNumber':
         return intl.formatMessage(messages.nodeNumber);
       case 'today':
@@ -409,10 +430,7 @@ class Describer {
     const { codebook, owner, localization, locale } = this.#context;
     const functions: FunctionRuleReading = {
       label: (functionId) => this.functionPhrase(functionId),
-      resultType: (functionId) => {
-        const use = this.#use(functionId);
-        return use === undefined ? undefined : functionResult(use.function);
-      },
+      kind: (functionId) => this.#use(functionId)?.function,
     };
     return shortConditionSentence(this.#intl, condition, {
       codebook,

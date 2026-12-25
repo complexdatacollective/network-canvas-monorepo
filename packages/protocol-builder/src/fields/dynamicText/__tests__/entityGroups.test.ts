@@ -68,6 +68,10 @@ const sourceAtContext = (
   },
 });
 
+const EDGE_TYPES = {
+  [testTypeId('friend')]: { name: 'Friend', color: 'edge-color-seq-1' },
+} as const satisfies Codebook['edge'];
+
 const sourceAt = (
   roles: readonly DynamicValueRole[] = ['node', 'ego'],
 ): FunctionParameterSource => {
@@ -527,6 +531,64 @@ describe('the values that a parameter of a function can read', () => {
     expect(of('text')).toContain('Nickname');
     expect(of('text')).not.toContain('Adult');
     expect(of('datetime')).toEqual(['Interview date']);
+  });
+});
+
+describe('Number of edges', () => {
+  const NUMBER_OF_EDGES = 'Number of edges (any type)';
+  const labelsOf = (
+    source: FunctionParameterSource,
+    accepts?: Parameters<typeof entityGroups>[2]['accepts'],
+  ) =>
+    entityGroups(enIntl, source, {
+      values: true,
+      functions: true,
+      ...(accepts !== undefined && { accepts }),
+    }).map(({ id, options }) => [id, options.map(({ label }) => label)]);
+  const withEdges = (
+    roles?: readonly DynamicValueRole[],
+  ): FunctionParameterSource => ({
+    ...sourceAt(roles),
+    codebook: { ...CODEBOOK, edge: EDGE_TYPES },
+  });
+
+  it('is listed after Node number for each node, and never for the ego or the interview', () => {
+    const groups = Object.fromEntries(
+      labelsOf(withEdges(['dyadSource', 'dyadTarget', 'ego'])),
+    ) as Record<string, string[]>;
+    expect(groups['dyadSource-functions']?.slice(0, 2)).toEqual([
+      'Node number',
+      NUMBER_OF_EDGES,
+    ]);
+    expect(groups['dyadTarget-functions']).toContain(NUMBER_OF_EDGES);
+    expect(groups['ego-functions']).not.toContain(NUMBER_OF_EDGES);
+    expect(groups['interview-functions']).not.toContain(NUMBER_OF_EDGES);
+  });
+
+  it('is offered where a number is, and not where text is', () => {
+    const offered = (type: 'number' | 'text') =>
+      labelsOf(withEdges(), { type }).flat(2);
+    expect(offered('number')).toContain(NUMBER_OF_EDGES);
+    expect(offered('text')).not.toContain(NUMBER_OF_EDGES);
+  });
+
+  it('is hidden while the codebook has no edge type', () => {
+    expect(labelsOf(sourceAt()).flat(2)).toContain('Node number');
+    expect(labelsOf(sourceAt()).flat(2)).not.toContain(NUMBER_OF_EDGES);
+  });
+
+  it('can be sorted by, in several rules, each for its own edge type', () => {
+    const sorted = (source: FunctionParameterSource) =>
+      sortFunctionOptions(enIntl, source, 'nodes').map(
+        ({ option, repeatable }) => [option.label, repeatable],
+      );
+    expect(sorted(withEdges())).toContainEqual([NUMBER_OF_EDGES, true]);
+    expect(sorted(sourceAt())).not.toContainEqual([NUMBER_OF_EDGES, true]);
+    expect(
+      sortFunctionOptions(enIntl, withEdges(), 'dataFile').map(
+        ({ option }) => option.label,
+      ),
+    ).toEqual(['Existing order']);
   });
 });
 

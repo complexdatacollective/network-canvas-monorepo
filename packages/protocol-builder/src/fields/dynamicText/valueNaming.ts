@@ -230,6 +230,8 @@ export type ValueNaming = Readonly<{
   ) => PresentationalText;
   /** What a node type is called: its name, or its key where it has none. */
   nodeTypeName: (type: string) => string;
+  /** What an edge type is called: its name, or its key where it has none. */
+  edgeTypeName: (type: string) => string;
 }>;
 
 /** What each value that the interview knows is called. */
@@ -335,6 +337,8 @@ export const namingFor = (
   };
   const nodeTypeName = (type: string): string =>
     codebookLabel(sources.codebook?.node?.[type]?.name, type);
+  const edgeTypeName = (type: string): string =>
+    codebookLabel(sources.codebook?.edge?.[type]?.name, type);
   // A use of a function, with its parameters, said of the node that it is
   // read on where that is one of two nodes. The values that it reads are
   // named as they are anywhere else, so each says whose it is.
@@ -357,6 +361,7 @@ export const namingFor = (
         );
       },
       nodeTypeName,
+      edgeTypeName,
     });
     return 'about' in use ? ofEntity(use.about, text) : text;
   };
@@ -539,5 +544,6 @@ export const namingFor = (
     pillFor,
     ofEntity,
     nodeTypeName,
+    edgeTypeName,
   };
 };

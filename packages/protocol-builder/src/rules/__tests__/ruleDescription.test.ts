@@ -26,7 +26,6 @@ const CLOSENESS = testVariableId('closeness');
 const CONSENT = testVariableId('consent');
 const EGO_NAME = testVariableId('egoName');
 const FAVOURITE_COLOUR = testVariableId('favouriteColour');
-const GONE = testVariableId('gone');
 const HOME = testVariableId('home');
 const MET = testVariableId('met');
 const MOOD = testVariableId('mood');
@@ -1123,70 +1122,18 @@ describe('a problem beside an operator that negates its comparison', () => {
   });
 });
 
-describe('a rule that counts edges', () => {
-  const edgeType = Object.keys(codebook.edge ?? {})[0] ?? '';
-  const edgeName = codebook.edge?.[edgeType]?.name ?? '';
-
-  it('reads as what it counts, how, and the number', () => {
-    const description = describeRule({
-      rule: {
-        id: 'count-1',
-        type: 'edge',
-        options: { type: edgeType, count: 'GREATER_THAN', value: 3 },
-      },
-      codebook,
-    });
-    expect(description.text).toBe(
-      `Number of “${edgeName}” edges is more than 3`,
-    );
-    // One sentence, with nothing beside it for a row to draw apart.
-    expect(description.entity).toBeUndefined();
-    expect(description.operand).toBeUndefined();
-    expect(description.problems).toEqual([]);
-  });
-
-  it('counts every edge when it names no type, which is not a missing type', () => {
-    const description = describeRule({
-      rule: { id: 'count-2', type: 'edge', options: { count: 'MOST' } },
-      codebook,
-    });
-    expect(description.text).toBe(
-      'Has the highest number of edges of any type among nodes of its type',
-    );
-    expect(description.operand).toBeUndefined();
-    expect(description.problems).toEqual([]);
-  });
-
-  it('is unfinished without the number its comparison needs', () => {
-    const description = describeRule({
-      rule: { id: 'count-3', type: 'edge', options: { count: 'EXACTLY' } },
-      codebook,
-    });
-    expect(description.problems.map((problem) => problem.code)).toEqual([
-      'incomplete',
-    ]);
-  });
-
-  it('reports an edge type that has left the codebook', () => {
-    const description = describeRule({
-      rule: {
-        id: 'count-4',
-        type: 'edge',
-        options: { type: GONE, count: 'FEWEST' },
-      },
-      codebook,
-    });
-    expect(description.problems.map((problem) => problem.code)).toEqual([
-      'missingEntityType',
-    ]);
-  });
-});
-
 describe('a rule that compares the result of a function', () => {
   const NUMBER = testId('function/number');
+  const EDGES = testId('function/edges');
   const functions: FunctionRuleReading = {
-    label: (id) => (id === NUMBER ? 'Node number' : undefined),
-    resultType: (id) => (id === NUMBER ? 'number' : undefined),
+    label: (id) =>
+      id === NUMBER
+        ? 'Node number'
+        : id === EDGES
+          ? 'Number of edges (Friend)'
+          : undefined,
+    kind: (id) =>
+      id === NUMBER ? 'nodeNumber' : id === EDGES ? 'numberOfEdges' : undefined,
   };
   const rule = (options: Record<string, unknown>) => ({
     id: testId('rule/function'),
@@ -1229,6 +1176,46 @@ describe('a rule that compares the result of a function', () => {
         functions,
       }).problems.map((problem) => problem.code),
     ).toEqual(['invalidOperator']);
+  });
+
+  it.each([
+    ['MOST', 'highest'],
+    ['FEWEST', 'lowest'],
+  ])(
+    'compares the node with the others of its type, with no value: %s',
+    (operator, words) => {
+      const description = describeRule({
+        // A value stored beside it is never read, so it is not shown.
+        rule: rule({ function: EDGES, operator, value: 3 }),
+        codebook,
+        functions,
+      });
+      expect(description.text).toBe(
+        `Number of edges (Friend) is the ${words} among nodes of its type`,
+      );
+      expect(description.operand).toBeUndefined();
+      expect(description.problems).toEqual([]);
+    },
+  );
+
+  it('refuses to compare the nodes of a type by a function that cannot', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'MOST' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['invalidOperator']);
+  });
+
+  it('is unfinished without the number that its comparison needs', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: EDGES, operator: 'EXACTLY' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['incomplete']);
   });
 
   it('only checks for an answer from a function that reads an encrypted attribute', () => {

@@ -33,14 +33,16 @@ import type {
   FunctionParameterSource,
   TextOwner,
 } from '../editorEnvironment.ts';
-import type { FunctionPillData } from '../functionDraft.ts';
+import { type FunctionPillData, pillUses } from '../functionDraft.ts';
 import { FunctionParameters } from '../FunctionParameterField.tsx';
-import { parameterMenuGroups } from '../FunctionParameterMenu.tsx';
+import { choiceOfRow, parameterMenuGroups } from '../FunctionParameterMenu.tsx';
 import { newPill, readsPill } from '../functionPill.ts';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
 import { namingFor } from '../valueNaming.ts';
 
 const PERSON = testTypeId('person');
+const FRIEND = testTypeId('friend');
+const COLLEAGUE = testTypeId('colleague');
 const NAME = testVariableId('name');
 const NICKNAME = testId('dynamic/nickname');
 const TITLE = testId('dynamic/title');
@@ -133,6 +135,41 @@ const LABEL_OWNER: TextOwner = {
   entity: 'node',
   type: PERSON,
 };
+
+/** The codebook, with two edge types, which are not in the order of names. */
+const WITH_EDGES: Codebook = {
+  ...CODEBOOK,
+  edge: {
+    [FRIEND]: { name: 'Friend', color: 'edge-color-seq-1' },
+    [COLLEAGUE]: { name: 'Colleague', color: 'edge-color-seq-2' },
+  },
+};
+
+it('lists any type, then the edge types by name, for the edge type of Number of edges', () => {
+  const [edgeType] = FUNCTION_DEFINITIONS.numberOfEdges.parameters;
+  const groups = parameterMenuGroups(
+    enIntl,
+    sourceWith(WITH_EDGES),
+    edgeType,
+    undefined,
+    { role: 'node' },
+  );
+  expect(
+    groups.map(({ label, options }) => [
+      label,
+      options.map((option) => [option.label, choiceOfRow(option.value)]),
+    ]),
+  ).toEqual([
+    [
+      'Edge types',
+      [
+        ['any type', { kind: 'entityType', type: undefined }],
+        ['Colleague', { kind: 'entityType', type: COLLEAGUE }],
+        ['Friend', { kind: 'entityType', type: FRIEND }],
+      ],
+    ],
+  ]);
+});
 
 describe('the values that read a function’s pill', () => {
   it('are the functions that read its use, directly or through another', () => {
@@ -433,6 +470,40 @@ describe('the parameters of a function', () => {
     expect(
       screen.getByText('The parameters are the same in every language.'),
     ).toBeVisible();
+  });
+
+  it('choose the edge type that Number of edges counts, or any type, which stores none', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Parameters
+        kind="numberOfEdges"
+        onChange={onChange}
+        from={sourceWith(WITH_EDGES)}
+      />,
+    );
+    // Any type is a choice, so there is nothing to put right.
+    const box = () => screen.getByRole('combobox', { name: /^Edge type/ });
+    expect(box()).toHaveTextContent('any type');
+    expect(box()).not.toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(box());
+    const choices = await screen.findAllByRole('option');
+    expect(choices.map((option) => option.textContent)).toEqual([
+      'any type',
+      'Colleague',
+      'Friend',
+    ]);
+    await user.click(choices[2]!);
+    expect(lastUse(onChange)?.parameters).toEqual({ edgeType: FRIEND });
+
+    await user.click(box());
+    await user.click(await screen.findByRole('option', { name: 'any type' }));
+    const data = onChange.mock.lastCall?.[0] as FunctionPillData;
+    const [id = ''] = Object.keys(data.uses);
+    expect(pillUses(id, data)).toStrictEqual({
+      [id]: { function: 'numberOfEdges', about: 'node' },
+    });
   });
 
   it('say that a function with none has no parameters', () => {

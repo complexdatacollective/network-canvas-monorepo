@@ -67,6 +67,7 @@ describe('a use of a function', () => {
     const names = {
       valueName: () => 'Nickname',
       nodeTypeName: () => 'Person',
+      edgeTypeName: () => 'Friend',
     };
     expect(
       functionUseText(
@@ -115,6 +116,25 @@ describe('a use of a function', () => {
         names,
       ),
     ).toBe('Number of nodes (Person)');
+    expect(
+      functionUseText(
+        enIntl,
+        draftOfUse({
+          function: 'numberOfEdges',
+          about: 'node',
+          edgeType: 'friend',
+        }),
+        names,
+      ),
+    ).toBe('Number of edges (Friend)');
+    // Without a type, the edges of every type are counted.
+    expect(
+      functionUseText(
+        enIntl,
+        draftOfUse({ function: 'numberOfEdges', about: 'node' }),
+        names,
+      ),
+    ).toBe('Number of edges (any type)');
     expect(functionUseText(enIntl, draftOfUse(nodeNumber), names)).toBe(
       'Node number',
     );
@@ -134,6 +154,7 @@ describe('a use of a function', () => {
         {
           valueName: (name) => (name === 'node_name' ? 'Nombre' : count),
           nodeTypeName: () => 'Persona',
+          edgeTypeName: () => 'Friend',
         },
       );
 
@@ -154,7 +175,11 @@ describe('a use of a function', () => {
   });
 
   it('is named with every value of a list, and with a decimal and a date', () => {
-    const names = { valueName: () => 'Age', nodeTypeName: () => 'Person' };
+    const names = {
+      valueName: () => 'Age',
+      nodeTypeName: () => 'Person',
+      edgeTypeName: () => 'Friend',
+    };
     const text = (kind: FunctionUse['function'], parameters: object) =>
       functionUseText(
         enIntl,
@@ -206,6 +231,7 @@ describe('the parameters of a function in a sentence of another direction', () =
   const names = {
     valueName: (name: string) => name,
     nodeTypeName: () => 'Person',
+    edgeTypeName: () => 'Friend',
   };
   const search = (text: string) =>
     draftOfUse({ function: 'findAttribute', about: 'node', search: { text } });

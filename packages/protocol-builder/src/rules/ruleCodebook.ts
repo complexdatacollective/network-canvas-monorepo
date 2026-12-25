@@ -32,6 +32,7 @@ import type { CodebookSubject } from '../protocol-context.ts';
 import {
   canAuthorRuleForType,
   isFilterOperator,
+  isFunctionRuleOperator,
   isVariableType,
   operandDrawsOnOptions,
   operandIsDate,
@@ -607,7 +608,7 @@ export const ruleOperatorSubject = (
  * The operators offered for a rule's subject: an attribute of a given type,
  * an encrypted one, or — for a rule with no attribute yet, a presence rule or
  * a variable rule mid-authoring — the existence operators the `exists`
- * subject holds.
+ * subject holds. For the result of a function, the operators of that function.
  *
  * The operator the rule ALREADY holds is added to the list when the list does
  * not contain it, in the same way `stageDestinationOptions` keeps an
@@ -635,9 +636,12 @@ export const ruleOperatorOptions = (
   const options = operatorsAsOptions(intl).filter((option) =>
     allowed.has(option.value),
   );
-  if (!isFilterOperator(operator) || allowed.has(operator)) return options;
+  if (!isFunctionRuleOperator(operator) || allowed.has(operator)) {
+    return options;
+  }
 
   const stillValid =
+    typeof subject === 'string' &&
     subject !== 'encrypted' &&
     isOperatorValidForAttributeType(
       operator,

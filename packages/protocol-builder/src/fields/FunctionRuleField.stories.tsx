@@ -25,6 +25,7 @@ import {
 } from './functionRuleValue.ts';
 
 const PERSON = testTypeId('person');
+const FRIEND = testTypeId('friend');
 const NUMBER = testId('function/number');
 const FIND = testId('function/find');
 const NODE_VARIABLES = {
@@ -35,6 +36,7 @@ const CODEBOOK: Codebook = {
   node: {
     [PERSON]: nodeTypeFixture({ name: 'Person', variables: NODE_VARIABLES }),
   },
+  edge: { [FRIEND]: { name: 'Friend', color: 'edge-color-seq-1' } },
 };
 
 /** The field, for a rule of a condition of a stage about a Person node. */
@@ -195,6 +197,43 @@ export const WritingParameters: Story = {
       ),
     );
     await expect(search).toHaveFocus();
+  },
+};
+
+/**
+ * Number of edges counts the edges of any type until an edge type is chosen in
+ * its slot, so it is complete as soon as it is put in.
+ */
+export const ChoosingAnEdgeType: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await canvas.findByRole('option', { name: /^Number of edges/ }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('functions')).toHaveTextContent(
+        /\{"function":"numberOfEdges","about":"node"\}\}$/,
+      ),
+    );
+    // The menu of the first slot opens as the function is put in.
+    const menu = within(
+      await body.findByRole('listbox', { name: 'Choose a value' }),
+    );
+    await expect(
+      menu.getByRole('option', { name: 'any type' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(menu.getByRole('option', { name: 'Friend' }));
+    await waitFor(() =>
+      expect(canvas.getByTestId('functions')).toHaveTextContent(
+        `"edgeType":"${FRIEND}"`,
+      ),
+    );
+    await expect(
+      canvas.getByRole('button', {
+        name: /^Edge type, Number of edges: Friend/,
+      }),
+    ).toHaveTextContent('Friend');
   },
 };
 

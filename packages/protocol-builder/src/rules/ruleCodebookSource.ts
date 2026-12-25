@@ -14,7 +14,6 @@ import {
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
-import { functionResult } from '../fields/dynamicText/functionCatalog.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
 import type { FunctionRuleReading } from './ruleDescription.ts';
@@ -74,19 +73,6 @@ export function useRuleStages(): readonly Readonly<Stage>[] | undefined {
  */
 export function useHasGivenRuleCodebook(): boolean {
   return useContext(RuleCodebookContext) !== undefined;
-}
-
-const EdgeCountRulesContext = createContext(false);
-
-/**
- * Lets the rule editors beneath build rules that count the edges joining a
- * node to others. Only a condition holds one: a filter keeps or drops
- * entities and has no one node to count for.
- */
-export const EdgeCountRulesProvider = EdgeCountRulesContext.Provider;
-
-export function useOffersEdgeCountRules(): boolean {
-  return useContext(EdgeCountRulesContext);
 }
 
 const DataFileRowAttributesContext = createContext<
@@ -160,10 +146,7 @@ export const functionRuleReadingOf = (
               dynamicValueNameFor({ kind: 'function', id }),
             ),
           ),
-    resultType: (id) => {
-      const use = functionUseOf(id);
-      return use === undefined ? undefined : functionResult(use.function);
-    },
+    kind: (id) => functionUseOf(id)?.function,
     refusedBy: (id) => {
       const { site } = source;
       if (site === undefined) return undefined;

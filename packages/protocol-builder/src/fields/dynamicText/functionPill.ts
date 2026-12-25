@@ -16,6 +16,7 @@ import {
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
+import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import { definitionOwnerOf, mayReadValue } from './definitionReads.ts';
 import type { TextOwner } from './editorEnvironment.ts';
 import {
@@ -49,6 +50,7 @@ import {
   pillUses,
   reachedUses,
   typedDraft,
+  typedEntityOf,
   typedLiterals,
   type ValueDraft,
   withoutUnreached,
@@ -129,8 +131,9 @@ export const readsPill =
  * A new use of `kind`, read on the entity `role` (its `about`, or the entity
  * whose values its subject parameter offers), with the initial values of its
  * parameters. A node type to count is chosen already where the codebook has
- * only one. A list starts with as many empty values as the function needs
- * (`parameterValuesOf`).
+ * only one; an edge type never is, because Number of edges counts the edges of
+ * every type until one is chosen. A list starts with as many empty values as
+ * the function needs (`parameterValuesOf`).
  */
 const newUseDraft = (
   kind: FunctionKind,
@@ -302,22 +305,28 @@ const parseSlotKey = (
 
 /**
  * What a slot is: an input for a literal of the kind it is written as, a
- * chip for a value or a node type, or a nested function.
+ * chip for a value, a node type or an edge type, or a nested function.
  */
 export type SlotShape =
   | Readonly<{ kind: 'literal'; literal: LiteralKind; text: string }>
   | Readonly<{ kind: 'value'; name: string | undefined }>
   | Readonly<{ kind: 'nested'; id: string }>
-  | Readonly<{ kind: 'nodeType'; type: string | undefined }>;
+  | Readonly<{
+      kind: 'entityType';
+      entity: RuleEntityTarget;
+      type: string | undefined;
+    }>;
 
 export const slotShapeOf = (
   parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
   data: FunctionPillData,
 ): SlotShape => {
-  if (parameter.literals.includes('nodeType')) {
+  const entity = typedEntityOf(parameter);
+  if (entity !== undefined) {
     return {
-      kind: 'nodeType',
+      kind: 'entityType',
+      entity,
       type: typeof value === 'string' && value !== '' ? value : undefined,
     };
   }
@@ -498,7 +507,8 @@ export type SlotChoice =
       function: FunctionKind;
       role: DynamicValueRole | undefined;
     }>
-  | Readonly<{ kind: 'nodeType'; type: string }>;
+  /** A node type or an edge type; undefined for one of any type. */
+  | Readonly<{ kind: 'entityType'; type: string | undefined }>;
 
 /**
  * The value `draft` of `parameter` after `choice` is made for it.
@@ -524,7 +534,7 @@ export const chosenValue = (
       };
     case 'value':
       return { uses: {}, value: { value: choice.name } };
-    case 'nodeType':
+    case 'entityType':
       return { uses: {}, value: choice.type };
     case 'function':
     default: {
@@ -697,8 +707,8 @@ export type PillDrawing = Readonly<{
   names: FunctionValueNames;
   /** How a chosen value is drawn in its chip. */
   valueSpec: (name: string) => SlotSpec;
-  /** How a node type is drawn in its chip. */
-  nodeTypeSpec: (type: string) => SlotSpec;
+  /** How a node type or an edge type is drawn in its chip. */
+  entityTypeSpec: (entity: RuleEntityTarget, type: string) => SlotSpec;
   /** The frame of a nested function's pill, with a content hole. */
   nestedFrame: () => SlotSpec;
   /** A function read on one of two nodes: its words, said of that node. */
@@ -801,7 +811,7 @@ export const pillSlots = (
       const menu =
         parameter.values !== undefined ||
         typedLiterals(parameter).length > 1 ||
-        parameter.literals.includes('nodeType');
+        typedEntityOf(parameter) !== undefined;
       const common = {
         key,
         menu,
@@ -847,32 +857,31 @@ export const pillSlots = (
           }
           break;
         }
-        case 'nodeType':
+        case 'entityType':
         case 'value':
         default: {
-          const chosen = shape.kind === 'nodeType' ? shape.type : shape.name;
+          const chosen = shape.kind === 'entityType' ? shape.type : shape.name;
           const valueText =
             chosen === undefined
               ? undefined
-              : parameterValueText(
-                  intl,
-                  shape.kind === 'nodeType' ? chosen : { value: chosen },
-                  names,
-                );
+              : parameterValueText(intl, parameter, value, names);
           slots.push({
             ...common,
             label:
-              valueText === undefined
-                ? `${label}. Press Enter or Alt+Down Arrow to choose it.`
-                : `${label}: ${valueText}. Press Enter or Alt+Down Arrow to change it, or Delete to clear it.`,
+              valueText !== undefined
+                ? `${label}: ${valueText}. Press Enter or Alt+Down Arrow to change it, or Delete to clear it.`
+                : parameter.optional === true
+                  ? // Its placeholder says what it means to leave it empty.
+                    `${label}: ${placeholder}. Press Enter or Alt+Down Arrow to change it.`
+                  : `${label}. Press Enter or Alt+Down Arrow to choose it.`,
             ...(problemText !== undefined && { problem: problemText }),
             entry: {
               kind: 'chip',
               display:
                 chosen === undefined
                   ? null
-                  : shape.kind === 'nodeType'
-                    ? drawing.nodeTypeSpec(chosen)
+                  : shape.kind === 'entityType'
+                    ? drawing.entityTypeSpec(shape.entity, chosen)
                     : drawing.valueSpec(chosen),
               placeholder,
             },

@@ -14,11 +14,13 @@ import {
   definitionOf,
   type FunctionParameterDraft,
   type FunctionPillData,
+  isEmptyDraft,
   numberIn,
   parameterValuesOf,
   pillDataFor,
   pillUses,
   reachedUses,
+  typedEntityOf,
   typedLiterals,
 } from './functionDraft.ts';
 
@@ -43,13 +45,17 @@ export type ParameterProblem = Readonly<{
   limits?: FunctionParameterDefinition['limits'];
 }>;
 
-/** Why a parameter's draft value is refused, or undefined when it is not. */
+/**
+ * Why a parameter's draft value is refused, or undefined when it is not. An
+ * optional parameter can be left empty.
+ */
 export const parameterProblemOf = (
   parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
 ): ParameterProblem | undefined => {
   const { limits } = parameter;
-  if (parameter.literals.includes('nodeType')) {
+  if (parameter.optional === true && isEmptyDraft(value)) return undefined;
+  if (typedEntityOf(parameter) !== undefined) {
     return typeof value === 'string' && value !== ''
       ? undefined
       : { code: 'nodeTypeRequired' };

@@ -1955,7 +1955,7 @@ describe('an edge type’s direction and allowed connections', () => {
     ).toBe(false);
   });
 
-  it('does not list or rewrite a stage whose only use of the type is a stage filter or a condition', async () => {
+  it('does not list or rewrite a stage whose only use of the type is a stage filter or a function', async () => {
     const alterForm = stageSection('alter-form-1');
     const ordinalBin = stageSection('ordinal-bin-1');
     const sections = seededSections((seeded) => {
@@ -1965,14 +1965,24 @@ describe('an edge type’s direction and allowed connections', () => {
         filter: { join: 'OR', rules: [KNOWS_EDGE_RULE] },
       });
       layOver(seeded, ordinalBin, {
+        functions: {
+          [testId('function/knows')]: {
+            function: 'numberOfEdges',
+            about: 'node',
+            edgeType: KNOWS,
+          },
+        },
         conditions: {
           [testId('condition/knows-most')]: {
             about: 'node',
             rules: [
               {
-                type: 'edge',
+                type: 'function',
                 id: testId('rule/knows-most'),
-                options: { type: KNOWS, count: 'MOST' },
+                options: {
+                  function: testId('function/knows'),
+                  operator: 'MOST',
+                },
               },
             ],
           },

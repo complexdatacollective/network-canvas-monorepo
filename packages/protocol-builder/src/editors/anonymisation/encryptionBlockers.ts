@@ -20,8 +20,6 @@ import { isRecord } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 
-type Rule = FilterRule | Condition['rules'][number];
-
 /**
  * What keeps one attribute from being encrypted. The protocol schema refuses
  * each of them once it is, wherever it is in the protocol:
@@ -47,7 +45,8 @@ export type EncryptionBlockers = Readonly<{
 
 const conditionRules = (
   conditions: Readonly<Record<string, Condition>> | undefined,
-): Rule[] => Object.values(conditions ?? {}).flatMap(({ rules }) => rules);
+): FilterRule[] =>
+  Object.values(conditions ?? {}).flatMap(({ rules }) => rules);
 
 export const encryptionBlockersOf = (
   stages: readonly Readonly<Stage>[],
@@ -73,7 +72,10 @@ export const encryptionBlockersOf = (
     variableId,
     ...reading.map(({ id }) => id),
   ]);
-  const comparing = (rules: readonly Rule[], place: TextReadPlace): number =>
+  const comparing = (
+    rules: readonly FilterRule[],
+    place: TextReadPlace,
+  ): number =>
     rules.filter((rule) => {
       if (
         !('operator' in rule.options) ||

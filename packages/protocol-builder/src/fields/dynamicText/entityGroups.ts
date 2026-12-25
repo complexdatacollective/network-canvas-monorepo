@@ -24,6 +24,7 @@ import type {
   AttributeSubject,
   CodebookSubject,
 } from '../../protocol-context.ts';
+import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import {
   attributeGroupMessages,
   entityGroupMessages,
@@ -286,14 +287,29 @@ const readableBySubject = (choice: DynamicValueChoice): boolean =>
   choice.kind === 'dynamicAttribute' ||
   choice.kind === 'function';
 
-/** The functions read on an entity that the menu offers for it. */
+/** Whether the codebook has a type of `entity`. */
+const hasTypes = (
+  { codebook }: FunctionParameterSource,
+  entity: RuleEntityTarget,
+): boolean => Object.keys(codebook?.[entity] ?? {}).length > 0;
+
+/**
+ * The functions read on an entity that the menu offers for it. Number of edges
+ * only where the codebook has an edge type, as Number of nodes only where it
+ * has a node type.
+ */
 const entityFunctions = (
   source: FunctionParameterSource,
   entity: EditorEntity,
 ): FunctionKind[] =>
   ENTITY_FUNCTIONS.filter((kind) => {
     const reads = functionReading(kind);
-    if (reads === 'node') return entity.entity === 'node';
+    if (reads === 'node') {
+      return (
+        entity.entity === 'node' &&
+        (kind !== 'numberOfEdges' || hasTypes(source, 'edge'))
+      );
+    }
     // First letters and Initials, where there is some text on the entity that
     // they can read. The ends of an edge can be of any type, so none of their
     // attributes is offered, and nor are these functions.
@@ -609,7 +625,6 @@ export const entityGroups = (
         : [];
     });
   if (accepts?.role !== undefined) return ofEntities.filter(hasRows);
-  const hasNodeTypes = Object.keys(source.codebook?.node ?? {}).length > 0;
   return [
     // In a function's parameter, only the contextual values of the type that
     // it accepts (`choicesOf`): never a Boolean or categorical one.
@@ -652,7 +667,7 @@ export const entityGroups = (
       'interview-functions',
       functionOptionsOf(
         CONTEXT_FREE_FUNCTIONS.filter(
-          (kind) => kind !== 'numberOfNodes' || hasNodeTypes,
+          (kind) => kind !== 'numberOfNodes' || hasTypes(source, 'node'),
         ),
         undefined,
       ),

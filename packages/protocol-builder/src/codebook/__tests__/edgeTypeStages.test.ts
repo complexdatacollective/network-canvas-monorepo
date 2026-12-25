@@ -86,6 +86,43 @@ const codebook: Codebook = {
 };
 
 describe('the stages that a change of direction changes', () => {
+  it('leaves out a stage that only counts edges of the type', () => {
+    const EDGES = testId('edges');
+    const counter = asStage({
+      id: UNDER_EDIT,
+      type: 'Sociogram',
+      label: 'Map',
+      subject: { entity: 'node', types: [PERSON] },
+      layout: testVariableId('layout'),
+      background: { concentricCircles: 4 },
+      functions: {
+        [EDGES]: { function: 'numberOfEdges', about: 'node', edgeType: EDGE },
+      },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('rule'),
+            options: { function: EDGES, operator: 'MOST' },
+          },
+        ],
+      },
+      prompts: [{ id: testId('prompt'), text: { 'en-US': 'Place them' } }],
+    });
+    const stages = [counter, OTHER_STAGE];
+    // The stage names the type all the same, so the type cannot be deleted.
+    expect(
+      collectEntityTypeUses({ codebook, stages }).some(
+        ({ typeId, path }) => typeId === EDGE && path[1] === 0,
+      ),
+    ).toBe(true);
+    expect(
+      stagesUsingEdgeType(stages, codebook, EDGE, ({ id }) => id).map(
+        ({ id }) => id,
+      ),
+    ).toEqual([OTHER]);
+  });
+
   it('leaves out a stage that only reads the edge type’s attribute through a function', () => {
     const DURATION = testVariableId('duration');
     const SUM = testId('sum');
