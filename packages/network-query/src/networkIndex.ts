@@ -22,7 +22,8 @@ export type NetworkIndex = Readonly<{
   orderSignature: (type: string) => string;
 }>;
 
-const buildNetworkIndex = (nodes: readonly NcNode[]): NetworkIndex => {
+/** The position of each node by id, and the ids of the nodes of each type. */
+const orderOf = (nodes: readonly NcNode[]) => {
   const positions = new Map<string, number>();
   const idsByType = new Map<string, string[]>();
   // The network lists its nodes in the order they were added.
@@ -37,15 +38,21 @@ const buildNetworkIndex = (nodes: readonly NcNode[]): NetworkIndex => {
       positions.set(id, ids.length);
     }
   }
+  return { positions, idsByType };
+};
+
+const buildNetworkIndex = (nodes: readonly NcNode[]): NetworkIndex => {
+  let known: ReturnType<typeof orderOf> | undefined;
+  const order = () => (known ??= orderOf(nodes));
   const signatures = new Map<string, string>();
   return {
-    positionOf: (nodeId) => positions.get(nodeId),
-    countOf: (type) => idsByType.get(type)?.length ?? 0,
+    positionOf: (nodeId) => order().positions.get(nodeId),
+    countOf: (type) => order().idsByType.get(type)?.length ?? 0,
     orderSignature: (type) => {
       let signature = signatures.get(type);
       if (signature === undefined) {
         // No node id contains a space, so the ids in order are unambiguous.
-        signature = (idsByType.get(type) ?? []).join(' ');
+        signature = (order().idsByType.get(type) ?? []).join(' ');
         signatures.set(type, signature);
       }
       return signature;
@@ -56,8 +63,10 @@ const buildNetworkIndex = (nodes: readonly NcNode[]): NetworkIndex => {
 const indexes = new WeakMap<readonly NcNode[], NetworkIndex>();
 
 /**
- * The index of `nodes`, the network's nodes in the order they were added.
- * Built once for each list of nodes and kept while the list is.
+ * The index of `nodes`, the network's nodes in the order they were added. There
+ * is one for each list of nodes, kept while the list is. It is worked out the
+ * first time that it is asked for anything, so code that adds to a list in place
+ * must give a copy of it.
  */
 export const createNetworkIndex = (nodes: readonly NcNode[]): NetworkIndex => {
   const known = indexes.get(nodes);

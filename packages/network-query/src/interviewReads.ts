@@ -1,5 +1,5 @@
 import type { Functions, ValuesCodebook } from '@codaco/protocol-validation';
-import type { NcEdge, NcNetwork, NcNode } from '@codaco/shared-consts';
+import type { NcNetwork } from '@codaco/shared-consts';
 
 import {
   buildConnectivityIndex,
@@ -35,36 +35,12 @@ export type RuleReads = Readonly<{
   functions: Functions | undefined;
 }>;
 
-/** `createNetworkIndex`, built only when something first reads it. */
-const lazyNetworkIndex = (nodes: readonly NcNode[]): NetworkIndex => {
-  const built = () => createNetworkIndex(nodes);
-  return {
-    positionOf: (nodeId) => built().positionOf(nodeId),
-    countOf: (type) => built().countOf(type),
-    orderSignature: (type) => built().orderSignature(type),
-  };
-};
-
-/** `buildConnectivityIndex`, built only when something first reads it. */
-const lazyConnectivity = (
-  nodes: readonly NcNode[],
-  edges: readonly NcEdge[],
-): ConnectivityIndex => {
-  let index: ConnectivityIndex | undefined;
-  const built = () => (index ??= buildConnectivityIndex(nodes, edges));
-  return {
-    edgesOf: (nodeId) => built().edgesOf(nodeId),
-    degree: (nodeId, edgeType) => built().degree(nodeId, edgeType),
-    typeOf: (nodeId) => built().typeOf(nodeId),
-    extremes: (nodeType, edgeType) => built().extremes(nodeType, edgeType),
-  };
-};
-
 /**
  * What can be read of an interview whose whole network is `network`. The
- * indexes of the network are built only when something first reads them, so
- * code that adds to the network's lists in place must give copies of them, and
- * must make new reads after it changes an answer in place.
+ * indexes of the network are worked out only when something first reads them,
+ * and are kept for its lists of nodes and edges, so code that adds to the lists
+ * in place must give copies of them, and must make new reads after it changes an
+ * answer in place.
  */
 export const createInterviewReads = ({
   network,
@@ -78,7 +54,7 @@ export const createInterviewReads = ({
   network,
   codebook,
   today,
-  index: lazyNetworkIndex(network.nodes),
-  connectivity: lazyConnectivity(network.nodes, network.edges),
+  index: createNetworkIndex(network.nodes),
+  connectivity: buildConnectivityIndex(network.nodes, network.edges),
   values: createValueCache(),
 });
