@@ -65,7 +65,7 @@ export default function AddProtocol({
     parseAsInteger.withDefault(1),
   );
   const [isBrowsing, setIsBrowsing] = useState(false);
-  const { importProtocols, dialogs } = useProtocolImport({ storageReady });
+  const { importProtocols } = useProtocolImport({ storageReady });
 
   const showCreated = () => {
     setIsBrowsing(false);
@@ -137,7 +137,6 @@ export default function AddProtocol({
               {intl.formatMessage(commonMessages.continue)}
             </Button>
           </div>
-          {dialogs}
         </>
       )}
     </ProtocolDropZone>

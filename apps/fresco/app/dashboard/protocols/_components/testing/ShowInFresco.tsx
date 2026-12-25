@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { Toaster } from '@codaco/fresco-ui/Toast';
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
+import ImportDialogsProvider from '~/components/ProtocolImport/ImportDialogsProvider';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 
 /** What the pages of Fresco have around them, for tests. */
@@ -22,7 +23,9 @@ export default function ShowInFresco({
     >
       <Toast.Provider>
         <TooltipProvider>
-          <DialogProvider>{children}</DialogProvider>
+          <DialogProvider>
+            <ImportDialogsProvider>{children}</ImportDialogsProvider>
+          </DialogProvider>
           <Toaster />
         </TooltipProvider>
       </Toast.Provider>

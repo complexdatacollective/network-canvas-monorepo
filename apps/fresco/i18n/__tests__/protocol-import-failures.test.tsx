@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 
-import { Toast } from '@base-ui/react/toast';
 import {
   fireEvent,
   render,
@@ -9,15 +8,18 @@ import {
   within,
 } from '@testing-library/react';
 import JSZip from 'jszip';
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
+import { Activity } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
-import { Toaster } from '@codaco/fresco-ui/Toast';
+import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
   createDefaultFinishSessionStage,
   createProtocolObjectId,
 } from '@codaco/protocol-validation';
+import Providers from '~/components/Providers';
 import { useProtocolImport } from '~/hooks/useProtocolImport';
 import { frescoLocales } from '~/i18n/locales';
 import {
@@ -68,17 +70,12 @@ function ImportButton({
   files: File[];
   target?: { lineageId: string; name: string };
 }) {
-  const { importProtocols, dialogs } = useProtocolImport({
+  const { importProtocols } = useProtocolImport({
     storageReady: storage.ready,
     onOpenDraft,
   });
   return (
-    <>
-      <button onClick={() => importProtocols(files, target)}>
-        Start import
-      </button>
-      {dialogs}
-    </>
+    <button onClick={() => importProtocols(files, target)}>Start import</button>
   );
 }
 // Loaded up front, so every render and formatter below has Spanish
@@ -89,19 +86,24 @@ const view = (
   locale: string,
   file: File | File[],
   target?: { lineageId: string; name: string },
+  page: 'here' | 'gone' | 'hidden' = 'here',
 ) => (
   <AppI18nProvider
     locale={locale}
     locales={frescoLocales}
     messages={frescoCatalogSource.peek(locale)}
   >
-    <Toast.Provider>
-      <ImportButton
-        files={Array.isArray(file) ? file : [file]}
-        target={target}
-      />
-      <Toaster />
-    </Toast.Provider>
+    <Providers nuqsAdapter={NuqsTestingAdapter}>
+      {page !== 'here' && <h1 {...routeFocusTargetProps}>Another page</h1>}
+      {page !== 'gone' && (
+        <Activity mode={page === 'hidden' ? 'hidden' : 'visible'}>
+          <ImportButton
+            files={Array.isArray(file) ? file : [file]}
+            target={target}
+          />
+        </Activity>
+      )}
+    </Providers>
   </AppI18nProvider>
 );
 
@@ -863,4 +865,241 @@ describe('importing a protocol with files', () => {
     expect(cleanupUploadedFiles).toHaveBeenCalledOnce();
     expect(captureClientException).toHaveBeenCalledOnce();
   });
+
+  describe('after the person has left the page that started the import', () => {
+    const missing = {
+      files: [{ assetId: 'stored', name: 'Map of the town', type: 'image' }],
+      issues: [],
+    };
+    /** Starts an import, and leaves before Fresco has compared the file. */
+    const leaveDuringImport = async (
+      page: 'gone' | 'hidden',
+      inspection: unknown,
+      target?: { lineageId: string; name: string },
+    ) => {
+      const compared = Promise.withResolvers<unknown>();
+      inspectImport.mockReturnValue(compared.promise);
+      const file = await fileWithImages();
+      const { rerender } = render(view('en', file, target));
+      const button = screen.getByRole('button', { name: 'Start import' });
+      // jsdom has no `checkVisibility`, and leaves the focus on a hidden button.
+      button.checkVisibility = () => page !== 'hidden';
+      button.focus();
+      fireEvent.click(button);
+      await waitFor(() => expect(inspectImport).toHaveBeenCalledOnce());
+      rerender(view('en', file, target, page));
+      compared.resolve(inspection);
+      return { comeBack: () => rerender(view('en', file, target)) };
+    };
+
+    it.each(['gone', 'hidden'] as const)(
+      'still asks how to import the file, and imports it (page %s)',
+      async (page) => {
+        await leaveDuringImport(page, resembles);
+        await choose(/^As a separate protocol/);
+        expect(
+          await screen.findByText('Protocol imported successfully'),
+        ).toBeVisible();
+        expect(importProtocol).toHaveBeenCalledOnce();
+        await waitFor(() =>
+          expect(
+            screen.getByRole('heading', { name: 'Another page' }),
+          ).toHaveFocus(),
+        );
+      },
+    );
+
+    it('says what the file lacks, and opens the draft only from its page', async () => {
+      importProtocol.mockResolvedValue({
+        status: 'draftCreated',
+        lineageId: 'new-lineage',
+        name: 'Fixture',
+        missing,
+      });
+      const { comeBack } = await leaveDuringImport('hidden', {
+        status: 'draftOnly',
+        missing,
+        candidates: [],
+        filesToUpload: ['fresh'],
+      });
+      const dialog = await screen.findByRole('dialog', {
+        name: '“Fixture” was imported as a draft',
+      });
+      expect(dialog).toHaveTextContent('Map of the town');
+      expect(
+        within(dialog).queryByRole('button', { name: 'Open the draft' }),
+      ).not.toBeInTheDocument();
+      comeBack();
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Open the draft' }),
+      );
+      expect(onOpenDraft).toHaveBeenCalledExactlyOnceWith('new-lineage');
+    });
+
+    it('says that a file was not imported', async () => {
+      await leaveDuringImport('gone', {
+        status: 'filesMissing',
+        files: missing.files,
+      });
+      expect(
+        await screen.findByRole('dialog', {
+          name: '“fixture” was not imported',
+        }),
+      ).toBeVisible();
+    });
+
+    it('does not open the draft of a corrected file', async () => {
+      importNextVersion.mockResolvedValue({
+        status: 'draftReplaced',
+        lineageId: 'stored-lineage',
+        missing: nothingMissing,
+        savedCopy: null,
+      });
+      await leaveDuringImport(
+        'gone',
+        { status: 'new', filesToUpload: [] },
+        { lineageId: 'stored-lineage', name: 'Stored protocol' },
+      );
+      expect(
+        await screen.findByText('Protocol imported successfully'),
+      ).toBeVisible();
+      expect(onOpenDraft).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('trying again after the answer of the server was lost', () => {
+    const other = { ...stored, lineageId: 'other', name: 'Other protocol' };
+    const imported = {
+      status: 'repeated',
+      lineageId: 'stored-lineage',
+      missing: nothingMissing,
+      savedCopy: null,
+    };
+    const answerQuestion = async (option: RegExp) => {
+      const dialog = await screen.findByRole('dialog', {
+        name: 'This file resembles 2 protocols',
+      });
+      fireEvent.click(within(dialog).getByRole('option', { name: option }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
+    };
+    const retry = async () =>
+      fireEvent.click(
+        await screen.findByRole('button', { name: /try again|retry/i }),
+      );
+    const requestIds = () =>
+      importNextVersion.mock.calls.map(([request]) => request.requestId);
+
+    beforeEach(() => {
+      inspectImport.mockResolvedValue({
+        ...resembles,
+        candidates: [stored, other],
+      });
+      importNextVersion.mockRejectedValueOnce(new Error('Connection lost'));
+    });
+
+    it('sends the same request for the same protocol', async () => {
+      importNextVersion.mockResolvedValueOnce(imported);
+      await start();
+      await answerQuestion(/“Stored protocol”/);
+      await retry();
+      await answerQuestion(/“Stored protocol”/);
+      expect(
+        await screen.findByText('Protocol imported successfully'),
+      ).toBeVisible();
+      const [first, second] = requestIds();
+      expect(first).toEqual(expect.any(String));
+      expect(second).toBe(first);
+      // The files of each attempt, because the first one may not have arrived.
+      expect(cleanupUploadedFiles).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends another request for another protocol', async () => {
+      importNextVersion.mockResolvedValueOnce(imported);
+      await start();
+      await answerQuestion(/“Stored protocol”/);
+      await retry();
+      await answerQuestion(/“Other protocol”/);
+      await waitFor(() => expect(importNextVersion).toHaveBeenCalledTimes(2));
+      expect(new Set(requestIds()).size).toBe(2);
+    });
+
+    it('sends the same request for the same separate protocol', async () => {
+      importProtocol.mockRejectedValueOnce(new Error('Connection lost'));
+      await start();
+      await answerQuestion(/^As a separate protocol/);
+      await retry();
+      await answerQuestion(/^As a separate protocol/);
+      await waitFor(() => expect(importProtocol).toHaveBeenCalledTimes(2));
+      const [first, second] = importProtocol.mock.calls.map(
+        ([request]) => request.target.requestId,
+      );
+      expect(second).toBe(first);
+    });
+
+    it('sends another request for another language of the protocol', async () => {
+      const needsMigration = {
+        status: 'needsMigration',
+        preview: {
+          stageChanges: [],
+          optionValueChanges: [],
+          dataFileAttributes: [],
+        },
+      };
+      const answerInLanguage = async (name: RegExp) => {
+        const dialog = await screen.findByRole('dialog', {
+          name: 'Upgrade “fixture.netcanvas”',
+        });
+        fireEvent.click(
+          within(dialog).getByRole('combobox', {
+            name: 'Language of the protocol',
+          }),
+        );
+        fireEvent.click(await screen.findByRole('option', { name }));
+        fireEvent.click(
+          within(dialog).getByRole('button', { name: 'Upgrade and import' }),
+        );
+      };
+      importNextVersion
+        .mockReset()
+        .mockResolvedValueOnce(needsMigration)
+        .mockRejectedValueOnce(new Error('Connection lost'))
+        .mockResolvedValueOnce(needsMigration)
+        .mockRejectedValueOnce(new Error('Connection lost'))
+        .mockResolvedValueOnce(needsMigration)
+        .mockResolvedValueOnce(imported);
+      await start();
+      await answerQuestion(/“Stored protocol”/);
+      await answerInLanguage(/^Spanish \(es\)/);
+      await retry();
+      await answerQuestion(/“Stored protocol”/);
+      await answerInLanguage(/^Spanish \(es\)/);
+      await retry();
+      await answerQuestion(/“Stored protocol”/);
+      await answerInLanguage(/^French \(fr\)/);
+      await waitFor(() => expect(importNextVersion).toHaveBeenCalledTimes(6));
+      const [, spanish, , again, , french] = requestIds();
+      expect(again).toBe(spanish);
+      expect(french).not.toBe(spanish);
+    });
+  });
+
+  it.each([true, false])(
+    'suggests a separate import after a refused upgrade only when it is possible: %s',
+    async (canBeSeparate) => {
+      inspectImport.mockResolvedValue({ ...resembles, canBeSeparate });
+      importNextVersion.mockResolvedValue({
+        status: 'refused',
+        refusal: { kind: 'other', message: 'Not possible', reason: 'why' },
+      });
+      await start();
+      await choose();
+      const dialog = await screen.findByRole('dialog', {
+        name: '“fixture” was not imported',
+      });
+      expect(dialog).toHaveTextContent('it could not be upgraded');
+      expect(/as a separate protocol/.test(dialog.textContent)).toBe(
+        canBeSeparate,
+      );
+    },
+  );
 });

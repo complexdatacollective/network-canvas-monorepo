@@ -69,7 +69,7 @@ vi.mock('~/components/ExportProgressProvider', () => ({
   useExportProgress: () => ({ startExport: vi.fn() }),
 }));
 vi.mock('~/hooks/useProtocolImport', () => ({
-  useProtocolImport: () => ({ importProtocols, dialogs: null }),
+  useProtocolImport: () => ({ importProtocols, isAsking: false }),
 }));
 
 const show = (

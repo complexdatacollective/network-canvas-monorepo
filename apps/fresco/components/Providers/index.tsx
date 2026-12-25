@@ -11,6 +11,7 @@ import LocaleDirectionProvider from '@codaco/fresco-ui/LocaleDirectionProvider';
 import LocaleLoadFailureToast from '@codaco/fresco-ui/LocaleLoadFailureToast';
 import { Toaster } from '@codaco/fresco-ui/Toast';
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
+import ImportDialogsProvider from '~/components/ProtocolImport/ImportDialogsProvider';
 import { captureClientException } from '~/lib/posthog-client';
 
 export default function Providers({
@@ -34,7 +35,9 @@ export default function Providers({
           <Toast.Provider limit={7}>
             <TooltipProvider>
               <DndStoreProvider>
-                <DialogProvider>{children}</DialogProvider>
+                <DialogProvider>
+                  <ImportDialogsProvider>{children}</ImportDialogsProvider>
+                </DialogProvider>
               </DndStoreProvider>
             </TooltipProvider>
             <LocaleLoadFailureToast

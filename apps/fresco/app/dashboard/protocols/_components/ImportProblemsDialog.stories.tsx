@@ -107,6 +107,7 @@ export const NotImported: Story = {
   args: {
     problems: {
       kind: 'refused',
+      canBeSeparate: true,
       name: 'Health Study 2024',
       refusal: {
         kind: 'content',
@@ -119,5 +120,29 @@ export const NotImported: Story = {
         ],
       },
     },
+  },
+};
+
+/** Fresco has a schema 8 protocol with the same content already. */
+export const NotImportedAndNotSeparate: Story = {
+  args: {
+    problems: {
+      kind: 'refused',
+      canBeSeparate: false,
+      name: 'Health Study 2024',
+      refusal: {
+        kind: 'other',
+        message: 'Two attributes on “Person” are both named “support”.',
+        reason: 'Duplicate name',
+      },
+    },
+  },
+  play: async () => {
+    await expect(
+      await screen.findByText(/import the corrected file/),
+    ).toBeVisible();
+    await expect(
+      screen.queryByText(/as a separate protocol/),
+    ).not.toBeInTheDocument();
   },
 };

@@ -139,7 +139,7 @@ export default function ProtocolsList({
 
   const openDraft = (lineageId: string) =>
     void push(protocolPath(lineageId, 'draft', { page: 'stages' }));
-  const { importProtocols, dialogs } = useProtocolImport({
+  const { importProtocols } = useProtocolImport({
     storageReady,
     onOpenDraft: openDraft,
   });
@@ -318,7 +318,6 @@ export default function ProtocolsList({
           finalFocus={focusAfterDeletion}
         />
       )}
-      {dialogs}
     </>
   );
 }
