@@ -1050,7 +1050,7 @@ describe('decisions', () => {
     await sessionOf(store).decide('dropWelcome', 'fix');
     expect(findingOf(store, 'finishCopy')).toMatchObject({
       title: 'Stage 2 · Finish is abrupt.',
-      explanation: 'Welcome promises more than Stage 2 · Finish.',
+      explanation: 'Stage Welcome promises more than Stage 2 · Finish.',
       fixSummary: 'Reword Stage 2 · Finish.',
       fixChanges: ['Stage 2 · Finish: say the interview is over.'],
       location: { kind: 'stage', position: 2 },
@@ -1125,7 +1125,7 @@ describe('stage numbers in the review’s text', () => {
 
     expect(texts()).toEqual({
       title: 'Stage 1 · Names asks too little',
-      explanation: 'Stage 1 · Names comes after Welcome.',
+      explanation: 'Stage 1 · Names comes after Stage Welcome.',
       summary: 'Reword Stage 1 · Names.',
       changes: ['Stage 1 · Names: reword the first prompt'],
       position: 1,
