@@ -45,7 +45,8 @@ import {
   focusAfterCaseRemoval,
   useFocusAfterCaseRemoval,
 } from './caseFocus.ts';
-import { CaseRules, VersionLabel } from './CaseRules.tsx';
+import { CaseLabel } from './CaseLabel.tsx';
+import { CaseRules } from './CaseRules.tsx';
 import { conditionalTextOf } from './conditionalTextModel.ts';
 import {
   type DynamicTextEnvironment,
@@ -500,7 +501,7 @@ export function LogicCaseControl({
           besideContent ? 'min-h-12 self-start' : 'min-h-10',
         )}
       >
-        <VersionLabel
+        <CaseLabel
           label={label}
           className="min-w-0 flex-1 font-bold wrap-break-word"
         />
@@ -634,7 +635,7 @@ const useAddCase = ({
               })
             }
           >
-            <VersionLabel label={labels.versionLabel(meta, key)} />
+            <CaseLabel label={labels.versionLabel(meta, key)} />
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

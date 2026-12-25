@@ -13,14 +13,14 @@ import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
 
 const messages = defineMessages({
-  insideBlock: {
+  insideSection: {
     id: 'protocolBuilder.formAnswers.insideBlock',
     defaultMessage:
       'A field inside this conditional section collects the answer to this attribute, so the cases of the section cannot depend on this attribute.',
     description:
       'Why an attribute cannot be chosen in the settings of a conditional section of a form: the question that collects it is inside the same section, so that question is shown only in the case that contains it.',
   },
-  otherVersion: {
+  otherCase: {
     id: 'protocolBuilder.formAnswers.otherVersion',
     defaultMessage:
       'The answer to this attribute is collected only by fields in another case of the larger conditional section that contains this one, so those fields are never shown together with this conditional section.',
@@ -30,12 +30,12 @@ const messages = defineMessages({
 });
 
 /**
- * Which attributes the fields of a form collect, seen from one conditional section
- * in the form's text: the fields outside the block, whose answers a rule of
- * the block reads as the participant types them; the fields inside it,
- * which cannot decide what the block shows; and the fields in another
- * version of a conditional section that contains it, which are never shown with it.
- * An attribute is in one set only: one that a field outside the block
+ * Which attributes the fields of a form collect, seen from one conditional
+ * section in the form's text: the fields outside the section, whose answers a
+ * rule of the section reads as the participant types them; the fields inside
+ * it, which cannot decide what the section shows; and the fields in another
+ * case of a conditional section that contains it, which are never shown with
+ * it. An attribute is in one set only: one that a field outside the section
  * collects is `outside`, whatever other fields collect it.
  */
 export type FormAnswerScope = Readonly<{
@@ -49,8 +49,9 @@ const FormAnswerScopeContext = createContext<FormAnswerScope | undefined>(
 );
 
 /**
- * Gives the rule editors beneath it the form answers of the conditional section that
- * their rules belong to, so their attribute lists put those answers first.
+ * Gives the rule editors beneath it the form answers of the conditional
+ * section that their rules belong to, so their attribute lists put those
+ * answers first.
  */
 export const FormAnswerScopeProvider = FormAnswerScopeContext.Provider;
 
@@ -77,8 +78,8 @@ export const formAnswerScopeOf = (
       }),
     );
   const outside = variablesOf(scope.outside);
-  // An attribute that a field outside the block also collects is answered
-  // there, so the block can read it.
+  // An attribute that a field outside the section also collects is answered
+  // there, so the section can read it.
   const inside = new Set(
     [...variablesOf(scope.inside)].filter((variable) => !outside.has(variable)),
   );
@@ -94,14 +95,13 @@ export const formAnswerScopeOf = (
 };
 
 /**
- * An attribute list for a rule of a conditional section in a form: the answers on
- * the form first, then the attributes recorded before it, then the dynamic
+ * An attribute list for a rule of a conditional section in a form: the answers
+ * on the form first, then the attributes recorded before it, then the dynamic
  * attributes (`VariablePickerOption.dynamic`), then the functions, in the order
- * of the Insert attribute menu. An attribute that
- * only a field inside the block, or in another version of a block that
- * contains it, collects is listed with the form's answers, with the reason
- * that it cannot be chosen. `variableOf` names the attribute
- * that an option stands for.
+ * of the Insert attribute menu. An attribute that only a field inside the
+ * section, or in another case of a section that contains it, collects is
+ * listed with the form's answers, with the reason that it cannot be chosen.
+ * `variableOf` names the attribute that an option stands for.
  */
 export const formAnswerGroups = (
   options: readonly VariablePickerOption[],
@@ -122,13 +122,14 @@ export const formAnswerGroups = (
       onForm.push({
         ...option,
         unavailableReason:
-          option.unavailableReason ?? intl.formatMessage(messages.insideBlock),
+          option.unavailableReason ??
+          intl.formatMessage(messages.insideSection),
       });
     } else if (scope.elsewhere.has(variable)) {
       onForm.push({
         ...option,
         unavailableReason:
-          option.unavailableReason ?? intl.formatMessage(messages.otherVersion),
+          option.unavailableReason ?? intl.formatMessage(messages.otherCase),
       });
     } else if (option.dynamic === true) {
       dynamic.push(option);

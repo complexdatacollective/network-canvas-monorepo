@@ -215,11 +215,11 @@ describe('formAnswerScopeOf', () => {
   const intl = createAppIntl({ locale: 'en', messages: {} });
 
   /**
-   * Age is asked above an outer conditional section. One version of the outer block
-   * contains an inner block, which asks Flag; the other version asks Note.
-   * Seen from the inner block (as fresco-ui's `fieldScope()` gives it):
+   * Age is asked above an outer conditional section. One case of the outer
+   * section contains an inner section, which asks Flag; the other case asks
+   * Note. Seen from the inner section (as fresco-ui's `fieldScope()` gives it):
    */
-  const innerBlockScope = {
+  const innerSectionScope = {
     inside: ['flag-field'],
     otherVersions: ['note-field'],
     outside: ['age-field'],
@@ -230,8 +230,8 @@ describe('formAnswerScopeOf', () => {
     'note-field': NOTE,
   };
 
-  it('treats a field in another version of an enclosing conditional section as never shown with the nested block', () => {
-    const scope = formAnswerScopeOf(innerBlockScope, (id) => variables[id]);
+  it('treats a field in another case of an enclosing conditional section as never shown with the nested section', () => {
+    const scope = formAnswerScopeOf(innerSectionScope, (id) => variables[id]);
 
     expect(scope).toEqual({
       outside: new Set([AGE]),
@@ -271,8 +271,8 @@ describe('formAnswerScopeOf', () => {
     ]);
   });
 
-  it('puts each attribute in one set only, the fields outside the block first', () => {
-    // Two fields collect Age: one outside the block, one inside it. A field
+  it('puts each attribute in one set only, the fields outside the section first', () => {
+    // Two fields collect Age: one outside the section, one inside it. A field
     // without an attribute yet is left out.
     const scope = formAnswerScopeOf(
       {

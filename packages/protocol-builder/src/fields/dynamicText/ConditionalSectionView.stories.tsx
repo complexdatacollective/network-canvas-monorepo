@@ -73,7 +73,7 @@ export const ABlockOfThePage: Story = {
 const SETTINGS = sectionId({ kind: 'settings' });
 const EGO_CODEBOOK = sectionId({ kind: 'codebookEgo' });
 
-/** A number attribute of the participant, for a block with number forms. */
+/** A number attribute of the participant, for a section with a case for each number form. */
 const CHILDREN = testId('story/ego/children');
 
 /**
@@ -209,7 +209,7 @@ export const CaptionsInTheInterfaceLanguage: Story = {
   },
 };
 
-/** A categorical attribute of the participant, for a block with rules. */
+/** A categorical attribute of the participant, for a section with rules. */
 const CONTACT = testId('story/ego/contact');
 const CONTACT_DAILY = 'daily';
 /** The label of one of its options, in Arabic, ending in a full stop. */

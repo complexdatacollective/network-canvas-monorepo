@@ -7,11 +7,6 @@ import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import { useRemovalConfirmation } from '@codaco/fresco-ui/form/fields/ArrayField/useRemovalConfirmation';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
-import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
-import {
-  type PresentationalText,
-  presentationalTextValue,
-} from '@codaco/fresco-ui/PresentationalText';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   type ConditionRole,
@@ -85,24 +80,6 @@ const messages = defineMessages({
       'Choice offered when a researcher starts a rule for a case of text that refers to one edge (a relationship between two network members): the rule compares an attribute of that edge.',
   },
 });
-
-/**
- * What a version of logic is called, drawn among words in another language
- * (the protocol's text, or the settings of its logic): the interface's words
- * in the interface's language, and an answer (an option's label) in the
- * language that the protocol words it in.
- */
-export function VersionLabel({
-  label,
-  className,
-}: Readonly<{ label: PresentationalText; className?: string }>) {
-  const language = useInterfaceLanguage(label);
-  return (
-    <span {...language} className={className}>
-      {presentationalTextValue(label)}
-    </span>
-  );
-}
 
 type CaseRulesProps = Readonly<{
   /** Unique among the controls on screen. */

@@ -5,7 +5,7 @@ import {
   conditionVersionMetaOf,
   conditionalSectionMetaOf,
 } from '../../localization/messageDocument.ts';
-import { VersionLabel } from './CaseRules.tsx';
+import { CaseLabel } from './CaseLabel.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import { logicCaseCaption } from './versionLabels.ts';
 
@@ -35,7 +35,7 @@ export function LogicCaption({
     index,
   );
   return (
-    <VersionLabel
+    <CaseLabel
       label={label}
       className="text-info inline-block max-w-full rounded-sm bg-[color-mix(in_oklab,var(--info)_10%,var(--input))] px-3.5 py-1 text-sm font-bold wrap-break-word"
     />

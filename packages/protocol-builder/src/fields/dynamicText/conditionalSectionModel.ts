@@ -26,7 +26,10 @@ export const conditionalSectionStateOf = (
     branches.flatMap((branch) => conditionVersionMetaOf(branch.meta) ?? []),
   );
 
-/** The plural categories of `locale`, as a number block's branches use them. */
+/**
+ * The plural categories of `locale`, as the cases of a section that depends on
+ * a number use them.
+ */
 const categoriesOf = (locale: LocaleTag): PluralCategory[] => [
   ...pluralCategoriesOf(locale),
 ];
@@ -67,10 +70,10 @@ export const conditionalSectionOf = (
 };
 
 /**
- * The plural forms of `locale` that a number block's `branches` have no
- * version for, as a block written in another language and pasted here
- * lacks: Arabic has versions for zero, two, few and many, which English does
- * not.
+ * The plural forms of `locale` for which the `branches` of a section that
+ * depends on a number have no case, as a section written in another language
+ * and pasted here lacks some: Arabic has cases for zero, two, few and many,
+ * which English does not.
  */
 export const missingNumberCategories = (
   branches: readonly Readonly<{ key: string }>[],
@@ -81,10 +84,10 @@ export const missingNumberCategories = (
   );
 
 /**
- * A number block's `branches` with a version for each plural form of
- * `locale`, in that language's order. A version that the block has for a
- * form that the language does not use is kept, before “Any other number”,
- * so that its content is not lost.
+ * The `branches` of a section that depends on a number, with a case for each
+ * plural form of `locale`, in that language's order. A case that the section
+ * has for a form that the language does not use is kept, before “Any other
+ * number”, so that its content is not lost.
  */
 export const numberBranchesIn = (
   value: string,
@@ -92,7 +95,7 @@ export const numberBranchesIn = (
   locale: LocaleTag,
 ): LogicBranch[] => {
   const wanted = numberBranches(value, categoriesOf(locale));
-  // A number block's branches carry no meta of their own.
+  // The cases of a section that depends on a number have no meta of their own.
   const extra: LogicBranch[] = branches
     .filter(({ key }) => !wanted.some((branch) => branch.key === key))
     .map(({ key }) => ({ key, meta: null }));

@@ -94,7 +94,10 @@ function ConditionalSectionView({
       branchesWithContent,
     },
   );
-  const removeBlock = useConditionalSectionRemoval(remove, branchesWithContent);
+  const removeSection = useConditionalSectionRemoval(
+    remove,
+    branchesWithContent,
+  );
   const root = useRef<HTMLDivElement>(null);
   const phase = useSyncExternalStore(
     newSections.subscribe,
@@ -102,7 +105,7 @@ function ConditionalSectionView({
   );
   const choosing = phase === 'choosing';
 
-  // Part of putting the block in, for the stage's Undo, not a deletion.
+  // Part of putting the section in, for the stage's Undo, not a deletion.
   const join = useJoinStageStep();
   const withoutRules = logicWithoutRules(state, environment.conditions.values);
   useFinishStageStep(choosing || (phase === 'settings' && withoutRules));
@@ -124,8 +127,8 @@ function ConditionalSectionView({
     if (open) setCasesAtOpening(new Set(isNew ? [] : latestKeys.current));
   }, [open, isNew, setCasesAtOpening]);
 
-  // A block just put in takes the keyboard to the choice, and then to the
-  // settings that take its place: once each, so not as the block is moved.
+  // A section just put in takes the keyboard to the choice, and then to the
+  // settings that take its place: once each, so not as the section is moved.
   const shown = choosing ? 'choice' : open ? 'settings' : null;
   useEffect(() => {
     if (phase === null || shown === null || root.current === null) return;
@@ -146,7 +149,7 @@ function ConditionalSectionView({
   const apply: Parameters<typeof LogicKindRow>[0]['apply'] = (next, written) =>
     void change(next, written);
 
-  // Each language is its own text, so a block copied from another language
+  // Each language is its own text, so a section copied from another language
   // has that language's number forms.
   const missingNumbers =
     state.kind === 'number'
@@ -225,7 +228,7 @@ function ConditionalSectionView({
                 color="destructive"
                 wrap
                 icon={<Trash2 aria-hidden />}
-                onClick={() => void removeBlock()}
+                onClick={() => void removeSection()}
               >
                 {intl.formatMessage(sectionMessages.remove)}
               </Button>

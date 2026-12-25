@@ -45,7 +45,7 @@ import {
   metaOfLogic,
 } from '../../localization/messageDocument.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
-import { VersionLabel } from './CaseRules.tsx';
+import { CaseLabel } from './CaseLabel.tsx';
 import { logicMessages, type LogicSubject } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { useSiteReading } from './useSiteReading.ts';
@@ -423,7 +423,7 @@ export function MessageNodesSummary({
                 data-version-summary={version.key}
                 className="flex flex-col"
               >
-                <VersionLabel
+                <CaseLabel
                   label={versionLabel(whole, version.key)}
                   className="text-xs font-semibold text-current/70"
                 />
@@ -746,7 +746,7 @@ export function DynamicMessageSummary({
                     data-branch-summary={branch.key}
                     className="flex flex-col"
                   >
-                    <VersionLabel
+                    <CaseLabel
                       label={logicCaseCaption(
                         {
                           intl,
