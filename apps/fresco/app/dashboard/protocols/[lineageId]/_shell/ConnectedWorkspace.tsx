@@ -122,7 +122,7 @@ function LoadedWorkspace({
   const { summary, source, client } = workspace;
   const [dialog, setDialog] = useProtocolDialog();
   const { version, isOlder } = openVersion(summary, source);
-  const editFromVersion = useEditFromVersion({
+  const { editFromVersion, isStarting } = useEditFromVersion({
     client,
     lineageId: summary.lineageId,
   });
@@ -138,6 +138,7 @@ function LoadedWorkspace({
       {...workspace}
       onPublish={() => void setDialog('publish')}
       onEditFromVersion={canEditFrom ? onEditFromVersion : undefined}
+      isStartingEdit={isStarting}
     >
       {children}
       {source === 'draft' && (

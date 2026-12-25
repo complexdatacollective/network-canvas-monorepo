@@ -1,11 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
+import { useIsMounted } from '~/hooks/useIsMounted';
 import type { ProtocolEditingClient } from '~/lib/protocol-editing/client';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 import type { VersionSummary } from '~/lib/protocol-editing/viewModels';
@@ -52,11 +54,15 @@ export function useEditFromVersion({
   const router = useRouter();
   const { push } = useGuardedRouter();
 
-  return async ({ rowId, versionNumber }: Version) => {
+  const isMounted = useIsMounted();
+  const [isStarting, setIsStarting] = useState(false);
+
+  const start = async ({ rowId, versionNumber }: Version) => {
     const { data, error } = await client.versions.editFrom({
       rowId,
       replaceChanges: false,
     });
+    if (!isMounted.current) return;
     if (error !== null) {
       await openDialog({
         type: 'acknowledge',
@@ -81,9 +87,19 @@ export function useEditFromVersion({
           );
         },
       });
-      if (isConfirmed !== true) return;
+      if (isConfirmed !== true || !isMounted.current) return;
     }
     await push(protocolPath(lineageId, 'draft', { page: 'stages' }));
     router.refresh();
   };
+
+  const editFromVersion = async (version: Version) => {
+    setIsStarting(true);
+    try {
+      await start(version);
+    } finally {
+      setIsStarting(false);
+    }
+  };
+  return { editFromVersion, isStarting };
 }

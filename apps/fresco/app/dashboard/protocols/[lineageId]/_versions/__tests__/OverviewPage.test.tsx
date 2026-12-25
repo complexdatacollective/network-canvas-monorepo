@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
@@ -55,7 +61,7 @@ const open = ({
       allowsAnonymous={allowsAnonymous}
     />
   );
-  const { show } = renderInWorkspace(page, {
+  const { show, unmount } = renderInWorkspace(page, {
     client,
     summary,
     source,
@@ -64,6 +70,7 @@ const open = ({
   return {
     client,
     onSearch,
+    leave: unmount,
     update: (next: ProtocolSummary) => show(page, next),
   };
 };
@@ -277,6 +284,26 @@ describe('the overview of a protocol', () => {
       [{ rowId: 'row-2', replaceChanges: false }],
       [{ rowId: 'row-2', replaceChanges: true }],
     ]);
+  });
+
+  it('shows that the draft is being made, and stays where the person went meanwhile', async () => {
+    const { client, leave } = open();
+    let answer = () => {};
+    vi.spyOn(client.versions, 'editFrom').mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve({ data: 'open', error: null });
+      }),
+    );
+    await choose('Version 2', 'Edit from this version');
+    const actions = rowOf('Version 2').getByRole('button', {
+      name: 'Actions: Version 2',
+      hidden: true,
+    });
+    await waitFor(() => expect(actions).toHaveAttribute('aria-busy', 'true'));
+
+    leave();
+    await act(async () => answer());
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('compares the draft with the live version', async () => {

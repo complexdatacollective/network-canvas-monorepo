@@ -1,10 +1,12 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import { Activity } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -198,6 +200,65 @@ describe('the actions of a protocol', () => {
       ),
     );
     expect(startDraft).toHaveBeenCalledExactlyOnceWith('care');
+  });
+
+  it('shows that a draft is being made, and makes only one', async () => {
+    let answer = (_: { status: string }) => {};
+    startDraft.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    show([care]);
+    const button = rowOf(care).getByRole('button', {
+      name: 'Edit Care & Support Networks',
+    });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(
+      (await openMenuOf(care)).getByRole('menuitem', { name: 'Edit' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(startDraft).toHaveBeenCalledOnce();
+
+    await act(async () => answer({ status: 'open' }));
+    expect(push).toHaveBeenCalledOnce();
+    expect(button).not.toHaveAttribute('aria-busy');
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('does not open a draft after the person has left the page', async () => {
+    let answer = (_: { status: string }) => {};
+    startDraft.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const page = (mode: 'visible' | 'hidden') => (
+      <ShowInFresco>
+        <LeaveGuardProvider>
+          <Activity mode={mode}>
+            <ProtocolsList
+              protocols={[care]}
+              viewerId={viewer.userId}
+              allowAnonymousRecruitment
+              storageReady
+              templates={exampleTemplates}
+            />
+          </Activity>
+        </LeaveGuardProvider>
+      </ShowInFresco>
+    );
+    const { rerender } = render(page('visible'));
+    fireEvent.click(
+      rowOf(care).getByRole('button', { name: 'Edit Care & Support Networks' }),
+    );
+    await waitFor(() => expect(startDraft).toHaveBeenCalledOnce());
+    rerender(page('hidden'));
+    await act(async () => answer({ status: 'open' }));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('asks before it opens a draft while something on the page is unsaved', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, Ellipsis } from 'lucide-react';
+import { Download, Ellipsis, LoaderCircle } from 'lucide-react';
 import { type ReactNode, type Ref, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -224,10 +224,13 @@ const DownloadButton = ({
 const Actions = ({
   source,
   triggerRef,
+  isBusy = false,
   children,
 }: Readonly<{
   source: string;
   triggerRef?: Ref<HTMLButtonElement>;
+  /** Whether an action from the menu is running. */
+  isBusy?: boolean;
   children: ReactNode;
 }>) => {
   const intl = useAppIntl();
@@ -238,7 +241,14 @@ const Actions = ({
         render={
           <IconButton
             variant="text"
-            icon={<Ellipsis />}
+            icon={
+              isBusy ? (
+                <LoaderCircle className="motion-safe:animate-spin" />
+              ) : (
+                <Ellipsis />
+              )
+            }
+            aria-busy={isBusy || undefined}
             aria-label={intl.formatMessage(messages.actions, { source })}
           />
         }
@@ -386,7 +396,10 @@ export default function VersionRow({
   const isOlder = schemaVersion < CURRENT_SCHEMA_VERSION;
   const menu = useRef<HTMLButtonElement>(null);
   const makeLive = useMakeLive();
-  const editFromVersion = useEditFromVersion({ client, lineageId });
+  const { editFromVersion, isStarting } = useEditFromVersion({
+    client,
+    lineageId,
+  });
   const date =
     publishedAt === null
       ? null
@@ -424,7 +437,7 @@ export default function VersionRow({
     >
       <Interviews interviews={interviews} />
       <DownloadButton source={name} url={versionFileUrl(rowId)} />
-      <Actions source={name} triggerRef={menu}>
+      <Actions source={name} triggerRef={menu} isBusy={isStarting}>
         <DropdownMenuItem
           onClick={() =>
             void push(protocolPath(lineageId, source, { page: 'stages' }))
@@ -448,6 +461,7 @@ export default function VersionRow({
         )}
         {(!isOlder || draft === null) && (
           <DropdownMenuItem
+            disabled={isStarting}
             onClick={() =>
               void (isOlder
                 ? push(upgradePath(lineageId, versionNumber))

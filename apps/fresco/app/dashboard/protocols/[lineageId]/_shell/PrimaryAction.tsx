@@ -90,7 +90,12 @@ const Action = (props: ComponentProps<typeof ReasonButton>) => (
 export default function PrimaryAction({
   onPublish,
   onEditFromVersion,
-}: Readonly<{ onPublish?: () => void; onEditFromVersion?: () => void }>) {
+  isStartingEdit = false,
+}: Readonly<{
+  onPublish?: () => void;
+  onEditFromVersion?: () => void;
+  isStartingEdit?: boolean;
+}>) {
   const intl = useAppIntl();
   const { openDialog } = useDialog();
   const { client, lease, source, readOnlyReason } = useProtocol();
@@ -111,14 +116,15 @@ export default function PrimaryAction({
       description: error,
     });
   };
-  const busy = isBusy ? intl.formatMessage(messages.busy) : null;
+  const busy =
+    isBusy || isStartingEdit ? intl.formatMessage(messages.busy) : null;
 
   if (source !== 'draft') {
     return (
       <Action
         icon={<PencilLine />}
         unavailable={
-          onEditFromVersion ? null : intl.formatMessage(messages.draftExists)
+          onEditFromVersion ? busy : intl.formatMessage(messages.draftExists)
         }
         onClick={onEditFromVersion}
       >

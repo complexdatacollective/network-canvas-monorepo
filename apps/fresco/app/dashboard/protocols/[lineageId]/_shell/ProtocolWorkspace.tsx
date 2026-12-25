@@ -42,6 +42,8 @@ type ProtocolWorkspaceProps = Readonly<{
   client: ProtocolEditingClient;
   onPublish?: () => void;
   onEditFromVersion?: () => void;
+  /** Whether `onEditFromVersion` is running. */
+  isStartingEdit?: boolean;
   children: ReactNode;
 }>;
 
@@ -122,10 +124,11 @@ function Workspace({
 function Layout({
   onPublish,
   onEditFromVersion,
+  isStartingEdit,
   children,
 }: Pick<
   ProtocolWorkspaceProps,
-  'onPublish' | 'onEditFromVersion' | 'children'
+  'onPublish' | 'onEditFromVersion' | 'isStartingEdit' | 'children'
 >) {
   const { summary } = useProtocol();
   const issues = useIssues();
@@ -146,6 +149,7 @@ function Layout({
       <PrimaryAction
         onPublish={onPublish}
         onEditFromVersion={onEditFromVersion}
+        isStartingEdit={isStartingEdit}
       />
     ),
   };

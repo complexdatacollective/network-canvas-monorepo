@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Link2, PencilLine } from 'lucide-react';
+import { Eye, Link2, LoaderCircle, PencilLine } from 'lucide-react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -231,8 +231,16 @@ export default function ProtocolRow({
             variant="text"
             size="sm"
             aria-label={editLabel}
-            icon={editIcon}
-            onClick={edit.start}
+            icon={
+              edit.isStarting ? (
+                <LoaderCircle className="motion-safe:animate-spin" />
+              ) : (
+                editIcon
+              )
+            }
+            aria-busy={edit.isStarting || undefined}
+            aria-disabled={edit.isStarting || undefined}
+            onClick={edit.isStarting ? undefined : edit.start}
           />
         )}
         <ProtocolRowMenu
