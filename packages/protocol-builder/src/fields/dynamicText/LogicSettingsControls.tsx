@@ -188,36 +188,72 @@ export const logicWithoutRules = (
   );
 
 /**
- * Asks before a change to logic deletes cases that contain something:
- * content (a conditional section) or words (conditional text), as `subject`
- * says. Resolves to whether the change may go ahead. The question takes the
- * keyboard but not the selection of the text, so the settings stay open
- * behind it.
+ * Asks before something that the logic contains is deleted, in the words that it
+ * is given, and resolves to whether it may be. The question takes the keyboard
+ * but not the selection of the text, and is answered without leaving the form
+ * that the logic may be in, so the settings stay open behind it.
  */
-export const useVersionDropConfirmation = (
-  subject: LogicSubject,
-): ((dropped: number) => Promise<boolean>) => {
+export const useLogicDeletionQuestion = () => {
   const intl = useAppIntl();
   const { confirm } = useDialog();
-  const asked = dropMessagesFor(subject);
-  return async (dropped) => {
-    if (dropped === 0) return true;
-    const finalFocus = focusAfterCaseRemoval(document.activeElement);
+  return async (
+    words: Readonly<{ title: string; description: string; confirm: string }>,
+    finalFocus?: ReturnType<typeof focusAfterCaseRemoval>,
+  ): Promise<boolean> => {
     const confirmed = await confirm({
-      title: intl.formatMessage(asked.title),
-      description: intl.formatMessage(asked.description, {
-        count: dropped,
-      }),
-      confirmLabel: intl.formatMessage(asked.confirm),
+      title: words.title,
+      description: words.description,
+      confirmLabel: words.confirm,
       cancelLabel: intl.formatMessage(commonMessages.cancel),
       intent: 'destructive',
-      // Answered without leaving the form that the logic may be in.
       dataAttributes: FORM_DOCUMENT_POPUP.attributes,
       ...(finalFocus !== undefined && { finalFocus }),
       onConfirm: () => undefined,
     });
     return confirmed === true;
   };
+};
+
+/**
+ * Asks before a change to logic deletes cases that contain something:
+ * content (a conditional section) or words (conditional text), as `subject`
+ * says. Resolves to whether the change may go ahead.
+ */
+export const useVersionDropConfirmation = (
+  subject: LogicSubject,
+): ((dropped: number) => Promise<boolean>) => {
+  const intl = useAppIntl();
+  const ask = useLogicDeletionQuestion();
+  const asked = dropMessagesFor(subject);
+  return async (dropped) =>
+    dropped === 0 ||
+    ask(
+      {
+        title: intl.formatMessage(asked.title),
+        description: intl.formatMessage(asked.description, { count: dropped }),
+        confirm: intl.formatMessage(asked.confirm),
+      },
+      // Found before the question opens.
+      focusAfterCaseRemoval(document.activeElement),
+    );
+};
+
+/**
+ * Makes the cases of logic just put in depend on `kind`, and resolves to
+ * whether they now do: `change` can ask first, and be refused.
+ */
+export const changeLogicKind = async (
+  kind: LogicKind,
+  state: LogicState,
+  choices: DynamicTextEnvironment['choices'],
+  change: (
+    next: LogicState,
+    written: Readonly<Record<string, ConditionDraft>>,
+  ) => Promise<boolean>,
+): Promise<boolean> => {
+  if (kind === state.kind) return true;
+  const changed = logicWithKind(state, kind, choices);
+  return change(changed.state, changed.written);
 };
 
 /** The attribute options of logic that reads an attribute's answers or number. */

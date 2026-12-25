@@ -1,11 +1,9 @@
 import { Trash2 } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
-import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
   firstSettingsControlIn,
   type RichTextInsertState,
@@ -18,7 +16,6 @@ import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import { useFinishStageStep } from '../../form/StageHistoryProvider.tsx';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { conditionalTextMetaOf } from '../../localization/messageDocument.ts';
-import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import { attributeInsertItem } from './attributeInsertItem.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import {
@@ -27,17 +24,15 @@ import {
   conditionalTextStateOf,
 } from './conditionalTextModel.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
-import {
-  contentAfterChange,
-  type LogicState,
-  logicWithKind,
-} from './logicModel.ts';
+import { contentAfterChange, type LogicState } from './logicModel.ts';
 import type { LogicKind } from './logicOptions.ts';
 import {
+  changeLogicKind,
   LogicKindChoice,
   LogicSettingsControls,
   LogicWordingOnly,
   logicWithoutRules,
+  useLogicDeletionQuestion,
   useVersionDropConfirmation,
   writeConditionsTo,
 } from './LogicSettingsControls.tsx';
@@ -112,7 +107,7 @@ export function ConditionalTextSettings({
   onChosen,
 }: ConditionalTextSettingsProps) {
   const intl = useAppIntl();
-  const { confirm } = useDialog();
+  const ask = useLogicDeletionQuestion();
   const environment = useDynamicTextEnvironment();
   const confirmDrop = useVersionDropConfirmation('wording');
   const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
@@ -185,25 +180,21 @@ export function ConditionalTextSettings({
   };
 
   const choose = async (kind: LogicKind) => {
-    if (kind !== state.kind) {
-      const changed = logicWithKind(state, kind, environment.choices);
-      if (!(await apply(changed.state, changed.written))) return;
+    if (await changeLogicKind(kind, state, environment.choices, apply)) {
+      onChosen();
     }
-    onChosen();
   };
 
   const remove = async () => {
-    if (hasContent(handle)) {
-      const confirmed = await confirm({
+    if (
+      hasContent(handle) &&
+      !(await ask({
         title: intl.formatMessage(messages.removeTitle),
         description: intl.formatMessage(messages.removeDescription),
-        confirmLabel: intl.formatMessage(messages.remove),
-        cancelLabel: intl.formatMessage(commonMessages.cancel),
-        intent: 'destructive',
-        dataAttributes: FORM_DOCUMENT_POPUP.attributes,
-        onConfirm: () => undefined,
-      });
-      if (confirmed !== true) return;
+        confirm: intl.formatMessage(messages.remove),
+      }))
+    ) {
+      return;
     }
     // The settings close with it.
     handle.remove();

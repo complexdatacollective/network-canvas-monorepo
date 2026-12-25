@@ -1,7 +1,5 @@
-import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
   ConditionalSectionSettingsRow,
   type RichTextConditionalSectionActions,
@@ -15,7 +13,6 @@ import {
   formAnswerScopeOf,
   FormAnswerScopeProvider,
 } from '../../rules/formAnswerScope.ts';
-import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import {
   conditionalSectionOf,
   conditionalSectionStateOf,
@@ -24,6 +21,7 @@ import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import { contentAfterChange, type LogicState } from './logicModel.ts';
 import {
   LogicCaseControl,
+  useLogicDeletionQuestion,
   useVersionDropConfirmation,
   writeConditionsTo,
 } from './LogicSettingsControls.tsx';
@@ -60,20 +58,17 @@ export const useConditionalSectionRemoval = (
   branchesWithContent: () => readonly string[],
 ): (() => Promise<void>) => {
   const intl = useAppIntl();
-  const { confirm } = useDialog();
+  const ask = useLogicDeletionQuestion();
   return async () => {
-    if (branchesWithContent().length > 0) {
-      const confirmed = await confirm({
+    if (
+      branchesWithContent().length > 0 &&
+      !(await ask({
         title: intl.formatMessage(sectionMessages.removeTitle),
         description: intl.formatMessage(sectionMessages.removeDescription),
-        confirmLabel: intl.formatMessage(sectionMessages.remove),
-        cancelLabel: intl.formatMessage(commonMessages.cancel),
-        intent: 'destructive',
-        // Answered without leaving the form that the section may be in.
-        dataAttributes: FORM_DOCUMENT_POPUP.attributes,
-        onConfirm: () => undefined,
-      });
-      if (confirmed !== true) return;
+        confirm: intl.formatMessage(sectionMessages.remove),
+      }))
+    ) {
+      return;
     }
     remove();
   };

@@ -34,9 +34,9 @@ import {
 } from './ConditionalSectionSettings.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import { LogicCaption } from './LogicCaption.tsx';
-import { logicWithKind } from './logicModel.ts';
 import { type LogicKind, logicMessages } from './logicOptions.ts';
 import {
+  changeLogicKind,
   LogicFooter,
   LogicKindChoice,
   LogicKindRow,
@@ -139,11 +139,9 @@ function ConditionalSectionView({
   }, [newSections, meta, phase, shown]);
 
   const choose = async (kind: LogicKind) => {
-    if (kind !== state.kind) {
-      const changed = logicWithKind(state, kind, environment.choices);
-      if (!(await change(changed.state, changed.written))) return;
+    if (await changeLogicKind(kind, state, environment.choices, change)) {
+      newSections.record(meta, { phase: 'settings' });
     }
-    newSections.record(meta, { phase: 'settings' });
   };
   const apply: Parameters<typeof LogicKindRow>[0]['apply'] = (next, written) =>
     void change(next, written);
