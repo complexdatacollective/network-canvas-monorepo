@@ -560,9 +560,12 @@ export const variablePillSpec = (
  * A pill whose name the rich text editor draws itself, as a DOM
  * specification with a content hole (`0`) in the name's place: a function's
  * pill, whose name contains the slots of its parameters. The name is not
- * cut short, and the focus ring of a slot shows outside it. In a line narrower
- * than the name, it continues on another line inside the pill, and the pill
- * leaves room for the space beside it, so that it is not moved to a line below.
+ * cut short, and the focus ring of a slot shows outside it. In a place narrower
+ * than the name, it continues on another line inside the pill, which grows with
+ * it. In a line of text, the pill leaves room for the margins that the editor
+ * puts beside it, so that it is not moved to a line below. In a form, or inside
+ * another pill, nothing is beside it, and what it is in is as wide as the pill
+ * itself: with room left there, every name would be broken.
  */
 type VariablePillFrameSpec = readonly [
   tag: string,
@@ -583,7 +586,12 @@ export const variablePillFrameSpec = (
   return [
     'data',
     {
-      class: cx(classes.root, 'max-w-[calc(100%-0.25rem)]'),
+      class: cx(
+        classes.root,
+        props.size === 'inline' &&
+          'max-w-[calc(100%-0.25rem)] in-[.variable-pill]:max-w-full',
+        props.size === 'md' && 'h-auto min-h-9',
+      ),
       ...rootAttributes({ ...props, name: '' }),
     },
     [

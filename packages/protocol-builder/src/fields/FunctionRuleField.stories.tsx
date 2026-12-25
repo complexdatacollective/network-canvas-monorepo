@@ -17,6 +17,7 @@ import {
   type TextDefinitions,
 } from './dynamicText/editorEnvironment.ts';
 import { functionsOf } from './dynamicText/functionCatalog.ts';
+import { functionValueName } from './dynamicText/functionDraft.ts';
 import { useEditorEnvironment } from './dynamicText/useEditorEnvironment.ts';
 import FunctionRuleField from './FunctionRuleField.tsx';
 import {
@@ -28,6 +29,8 @@ const PERSON = testTypeId('person');
 const FRIEND = testTypeId('friend');
 const NUMBER = testId('function/number');
 const FIND = testId('function/find');
+const PEOPLE = testId('function/people');
+const PEOPLE_AND_ONE = testId('function/people-and-one');
 const NODE_VARIABLES = {
   [testVariableId('name')]: { name: 'Name', type: 'text' },
   [testVariableId('age')]: { name: 'Age', type: 'number' },
@@ -98,7 +101,8 @@ function TheField({
 function Harness({
   initialValue,
   readOnly = false,
-}: Readonly<{ initialValue?: string; readOnly?: boolean }>) {
+  narrow = false,
+}: Readonly<{ initialValue?: string; readOnly?: boolean; narrow?: boolean }>) {
   const [definitions, setDefinitions] = useState<TextDefinitions>({
     conditions: {},
     functions: {
@@ -107,6 +111,11 @@ function Harness({
         function: 'findAttribute',
         about: 'node',
         search: { text: 'name' },
+      },
+      [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
+      [PEOPLE_AND_ONE]: {
+        function: 'add',
+        values: [{ value: functionValueName(PEOPLE) }, { number: 1 }],
       },
     },
   });
@@ -120,7 +129,7 @@ function Harness({
       localization={{ defaultLocale: 'en', locales: ['en'] }}
     >
       <EditorOwnerContext value={owner}>
-        <div className="max-w-xl p-8">
+        <div className={narrow ? 'w-56' : 'max-w-xl p-8'}>
           <TheField
             definitions={definitions}
             initialValue={initialValue}
@@ -149,6 +158,51 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** The pills in the story: the function's, and any inside it. */
+const pillsIn = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const pills = [
+      ...canvasElement.querySelectorAll<HTMLElement>('.variable-pill'),
+    ];
+    if (pills.length === 0) throw new Error('No pill is shown yet.');
+    return pills;
+  });
+
+/** Where the words in a pill are drawn, one box for each piece of each line. */
+const wordsIn = (pill: HTMLElement) => {
+  const boxes: DOMRect[] = [];
+  const walker = document.createTreeWalker(pill, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    // What only a screen reader reads is not drawn.
+    if (walker.currentNode.parentElement?.closest('.sr-only')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    boxes.push(...range.getClientRects());
+  }
+  return boxes;
+};
+
+/** Every word of a pill, its closing bracket included, is drawn inside it. */
+const expectWordsInside = async (pill: HTMLElement) => {
+  const frame = pill.getBoundingClientRect();
+  const words = wordsIn(pill);
+  await expect(words.length).toBeGreaterThan(0);
+  for (const word of words) {
+    await expect(word.top).toBeGreaterThanOrEqual(frame.top);
+    await expect(word.bottom).toBeLessThanOrEqual(frame.bottom);
+    await expect(word.left).toBeGreaterThanOrEqual(frame.left);
+    await expect(word.right).toBeLessThanOrEqual(frame.right);
+  }
+};
+
+/** The words of a pill are on one line: each starts above where any ends. */
+const expectOneLine = async (pill: HTMLElement) => {
+  const words = wordsIn(pill);
+  await expect(Math.max(...words.map((word) => word.top))).toBeLessThan(
+    Math.min(...words.map((word) => word.bottom)),
+  );
+};
 
 /**
  * No function chosen yet: the list of functions. Choosing one replaces the
@@ -278,5 +332,51 @@ export const ReadOnly: Story = {
     await expect(
       canvas.queryByRole('button', { name: 'Change function' }),
     ).toBeNull();
+  },
+};
+
+/** A type chosen for a parameter: the whole function is on one line. */
+export const ATypeInTheFunction: Story = {
+  args: { initialValue: PEOPLE },
+  play: async ({ canvasElement }) => {
+    const [pill] = await pillsIn(canvasElement);
+    if (pill === undefined) throw new Error('No pill is shown.');
+    await expect(pill).toHaveTextContent('Number of nodes (Person)');
+    await expectWordsInside(pill);
+    await expectOneLine(pill);
+  },
+};
+
+/** A function given as a parameter: both pills are on one line. */
+export const AFunctionInTheFunction: Story = {
+  args: { initialValue: PEOPLE_AND_ONE },
+  play: async ({ canvasElement }) => {
+    const pills = await pillsIn(canvasElement);
+    await expect(pills).toHaveLength(2);
+    for (const pill of pills) {
+      await expectWordsInside(pill);
+      await expectOneLine(pill);
+    }
+  },
+};
+
+/**
+ * In a container narrower than the function, its words continue on another
+ * line inside the pill, which grows with them and stays in the container, as
+ * does the pill of a function given as a parameter.
+ */
+export const InANarrowContainer: Story = {
+  args: { initialValue: PEOPLE_AND_ONE, narrow: true },
+  play: async ({ canvasElement }) => {
+    const pills = await pillsIn(canvasElement);
+    const field = canvasElement.querySelector('#function-rule');
+    if (field === null) throw new Error('No field is shown.');
+    await expect(pills).toHaveLength(2);
+    for (const pill of pills) {
+      await expect(pill.getBoundingClientRect().right).toBeLessThanOrEqual(
+        field.getBoundingClientRect().right,
+      );
+      await expectWordsInside(pill);
+    }
   },
 };
