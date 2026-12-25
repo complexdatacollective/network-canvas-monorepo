@@ -974,7 +974,6 @@ function ConditionalTextView({ node, editor, getPos }: ReactNodeViewProps) {
       ref={wrapperRef}
       as="span"
       data-versions-element=""
-      data-versions-mode="settings"
       // In place of TipTap's own `normal`: the pill's words wrap where it
       // sets them to (`ConditionalTextPillContent`), and never straight after
       // its last run of words, so a character that touches the pill's end
@@ -1061,19 +1060,9 @@ const readsRightToLeft = (element: HTMLElement): boolean => {
  * ProseMirror, stays on an element at the start of a line.
  */
 const stepOff = (editor: Editor, arrow: 'left' | 'right'): boolean => {
-  const { selection, doc } = editor.state;
-  if (
-    !(selection instanceof NodeSelection) ||
-    selection.node.type.name !== VERSIONS_NODE
-  ) {
-    return false;
-  }
-  const drawn = editor.view.nodeDOM(selection.from);
-  const element =
-    drawn instanceof HTMLElement
-      ? drawn.querySelector<HTMLElement>('[data-versions-mode="settings"]')
-      : null;
+  const element = selectedElement(editor);
   if (element === null) return false;
+  const { selection, doc } = editor.state;
   const forward = (arrow === 'right') !== readsRightToLeft(element);
   editor.view.dispatch(
     editor.state.tr.setSelection(

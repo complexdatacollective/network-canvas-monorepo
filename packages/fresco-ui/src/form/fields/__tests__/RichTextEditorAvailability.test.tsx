@@ -973,8 +973,8 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
         });
       });
     },
-    // A set of versions pasted over a selected block is the content the
-    // conditional text control puts in, so it is checked there too.
+    // A set of versions pasted over a selected block is what the
+    // Conditional text control puts in, so it is checked here too.
     paste: {
       html: (main) =>
         inlineHtml(main, [

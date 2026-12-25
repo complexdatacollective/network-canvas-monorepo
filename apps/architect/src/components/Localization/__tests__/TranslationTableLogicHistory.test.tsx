@@ -132,7 +132,7 @@ const deleteSamuelRuleIn = async (
   editor: HTMLElement,
 ) => {
   const logic = editor.querySelector<HTMLElement>(
-    '[data-versions-mode="settings"] [data-versions-pill]',
+    '[data-versions-element] [data-versions-pill]',
   );
   if (logic === null) throw new Error('The editor shows no conditional text.');
   await user.click(logic);

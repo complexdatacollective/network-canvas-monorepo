@@ -1027,7 +1027,7 @@ describe('TranslationTable: conditional text', () => {
     });
     await waitFor(() => expect(editor).toHaveFocus());
     const logic = editor.querySelector<HTMLElement>(
-      '[data-versions-mode="settings"] [data-versions-pill]',
+      '[data-versions-element] [data-versions-pill]',
     );
     if (logic === null)
       throw new Error('The editor shows no conditional text.');
@@ -1118,7 +1118,7 @@ describe('TranslationTable: conditional text', () => {
     });
     await waitFor(() => expect(editor).toHaveFocus());
     const logic = editor.querySelector<HTMLElement>(
-      '[data-versions-mode="settings"] [data-versions-pill]',
+      '[data-versions-element] [data-versions-pill]',
     );
     if (logic === null)
       throw new Error('The editor shows no conditional text.');
@@ -1192,7 +1192,7 @@ describe('TranslationTable: conditional text', () => {
       });
       await waitFor(() => expect(editor).toHaveFocus());
       const logic = editor.querySelector<HTMLElement>(
-        '[data-versions-mode="settings"] [data-versions-pill]',
+        '[data-versions-element] [data-versions-pill]',
       );
       if (logic === null)
         throw new Error('The editor shows no conditional text.');

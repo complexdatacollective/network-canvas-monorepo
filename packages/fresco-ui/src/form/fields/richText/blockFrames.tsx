@@ -623,8 +623,7 @@ export const edgeTabTopOf = ({
 export type BlockTabPlace = 'gutter' | 'top-edge';
 
 /**
- * The tab of a block with buttons of its own (a file, a field, a conditional
- * section): a pill that contains what the block's consumer puts in it: the
+ * The tab of a block with buttons of its own (a file or a field): a pill that contains what the block's consumer puts in it: the
  * settings button (`BlockSettingsButton`) and then the delete button
  * (`BlockDeleteButton`). It is drawn only while its block shows its chrome
  * (`BlockFrameStore.chromed`), by the block's own view, so that its buttons
