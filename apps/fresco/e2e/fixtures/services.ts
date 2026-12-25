@@ -8,6 +8,8 @@ import { promisify } from 'node:util';
 
 import playwright from 'playwright/package.json' with { type: 'json' };
 
+import { garageComposeEnvironment } from '~/scripts/garage';
+
 const run = promisify(execFile);
 
 export const APP_DIRECTORY = fileURLToPath(new URL('../../', import.meta.url));
@@ -15,13 +17,6 @@ export const SERVER_DIRECTORY = path.join(
   APP_DIRECTORY,
   '.next/standalone/apps/fresco',
 );
-
-// The development store's credentials, which are committed and safe.
-export const S3_ACCESS_KEY_ID = 'GK7264a84895442c56d7af713e';
-export const S3_SECRET_ACCESS_KEY =
-  '44ddf3da7d056e03767853bba63c422fd60365b6a613c6d367b2b83ab94e55eb';
-export const S3_BUCKET = 'assets';
-export const S3_REGION = 'us-east-1';
 
 const { resolve } = createRequire(import.meta.url);
 const PACKAGE_STORE = realpathSync(
@@ -49,12 +44,7 @@ export async function compose(...args: string[]) {
     {
       env: {
         ...env,
-        // Compose checks the variables of every service, also of those that
-        // the suite does not start.
-        FRESCO_DOMAIN: 'fresco.invalid',
-        ACME_EMAIL: 'nobody@fresco.invalid',
-        GARAGE_ACCESS_KEY_ID: S3_ACCESS_KEY_ID,
-        GARAGE_SECRET_ACCESS_KEY: S3_SECRET_ACCESS_KEY,
+        ...garageComposeEnvironment,
         E2E_PLAYWRIGHT_IMAGE: `mcr.microsoft.com/playwright:v${playwright.version}-noble`,
         E2E_PACKAGE_STORE: PACKAGE_STORE,
         E2E_PLAYWRIGHT_CLI: path.relative(PACKAGE_STORE, PLAYWRIGHT_CLI),

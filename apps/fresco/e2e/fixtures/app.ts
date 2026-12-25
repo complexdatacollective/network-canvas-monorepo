@@ -15,16 +15,15 @@ import {
   createDatabase,
   dropDatabase,
 } from '~/lib/db/__tests__/database/testDatabase';
-
-import { createSession, type Database } from './db';
 import {
   S3_ACCESS_KEY_ID,
   S3_BUCKET,
   S3_REGION,
   S3_SECRET_ACCESS_KEY,
-  SERVER_DIRECTORY,
-  services,
-} from './services';
+} from '~/scripts/garage';
+
+import { createSession, type Database } from './db';
+import { SERVER_DIRECTORY, services } from './services';
 
 const FIRST_PORT = 3101;
 
