@@ -20,7 +20,7 @@ export const IN_A_NARROW_WINDOW = {
 } as const;
 
 /** How far down the page the middle of `element` is. */
-export const middleOf = (element: Element | null | undefined): number => {
+const middleOf = (element: Element | null | undefined): number => {
   if (element === null || element === undefined) throw new Error('Not drawn');
   const { top, height } = element.getBoundingClientRect();
   return top + height / 2;
