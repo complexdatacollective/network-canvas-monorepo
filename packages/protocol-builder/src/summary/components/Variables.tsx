@@ -156,7 +156,10 @@ const Variables = ({ variables }: VariablesProps) => {
                     return (
                       <React.Fragment key={id ?? `codebook-${usageIndex}`}>
                         {stage ? (
-                          <DualLink to={`#stage-${stage.id}`}>
+                          <DualLink
+                            to={`#stage-${stage.id}`}
+                            className="inline-block min-h-6"
+                          >
                             {/* A stage name may be one long word; it breaks
                                 rather than widening the table. */}
                             <bdi className="wrap-anywhere">{stage.label}</bdi>
