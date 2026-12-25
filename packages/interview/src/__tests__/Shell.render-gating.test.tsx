@@ -9,6 +9,7 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
+import type { AnalyticsClient } from '../analytics/tracker';
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
 import { testId } from './testIds';
@@ -113,10 +114,15 @@ function ControlledShell({
   payload: shown,
   opensAt,
   storedStep,
+  onStepChange,
+  posthogClient,
 }: {
   payload: InterviewPayload;
   opensAt: number;
   storedStep?: number;
+  onStepChange?: (step: number) => void;
+  /** Receives the analytics, which are off without it. */
+  posthogClient?: AnalyticsClient;
 }) {
   const [currentStep, setCurrentStep] = useState(opensAt);
 
@@ -129,13 +135,17 @@ function ControlledShell({
         payload={shown}
         currentStep={currentStep}
         storedStep={storedStep}
-        onStepChange={setCurrentStep}
+        onStepChange={(step) => {
+          onStepChange?.(step);
+          setCurrentStep(step);
+        }}
         onSync={() => Promise.resolve()}
         requestedLocales={[]}
         onFinish={() => Promise.resolve()}
         onRequestAsset={() => Promise.resolve('')}
         analytics={{ installationId: 'test', hostApp: 'test' }}
-        disableAnalytics
+        posthogClient={posthogClient}
+        disableAnalytics={!posthogClient}
         hideNavigation
       />
     </>
@@ -284,6 +294,35 @@ describe('Shell render gating', () => {
         ),
     );
     expect(ids).toEqual(new Set([AVAILABLE, testId('last-stage')]));
+  });
+
+  it('records one entry to a stage that the participant is sent back to at once', async () => {
+    const capture = vi.fn();
+    const onStepChange = vi.fn();
+    render(
+      <ControlledShell
+        payload={payload}
+        opensAt={0}
+        onStepChange={onStepChange}
+        posthogClient={{
+          capture,
+          captureException: vi.fn(),
+          register: vi.fn(),
+        }}
+      />,
+    );
+    const recorded = () =>
+      capture.mock.calls
+        .map(([name]) => name)
+        .filter((name) => String(name).startsWith('stage_'));
+    await waitFor(() => expect(recorded()).toEqual(['stage_entered']));
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Host moves to 1' }),
+    );
+    await waitFor(() => expect(onStepChange).toHaveBeenCalledWith(0));
+
+    expect(recorded()).toEqual(['stage_entered']);
   });
 
   it.each([

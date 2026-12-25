@@ -57,24 +57,23 @@ export function useStageNavigationAnalytics({
     }
 
     const previousIndex = lastIndexRef.current;
+
+    // The host can set a step that the participant is sent back from. The stage
+    // on screen was never left, so it is not entered again, and its time keeps
+    // running.
+    if (previousIndex === stage_index) {
+      return;
+    }
+
     const previousEnteredAt = lastEnteredAtRef.current;
 
-    if (
-      previousIndex !== null &&
-      previousEnteredAt !== null &&
-      previousIndex !== stage_index
-    ) {
+    if (previousIndex !== null && previousEnteredAt !== null) {
       const previousType = stages?.[previousIndex]?.type;
       track('stage_exited', {
         [SUPER_PROPS.STAGE_TYPE]: previousType,
         [SUPER_PROPS.STAGE_INDEX]: previousIndex,
         duration_ms: elapsedMs(previousEnteredAt, now),
-        exit_direction:
-          stage_index > previousIndex
-            ? 'forward'
-            : stage_index < previousIndex
-              ? 'back'
-              : 'jumped',
+        exit_direction: stage_index > previousIndex ? 'forward' : 'back',
       });
     }
 
@@ -85,9 +84,7 @@ export function useStageNavigationAnalytics({
           ? 'forward'
           : stage_index === previousIndex - 1
             ? 'back'
-            : stage_index === previousIndex
-              ? 'initial'
-              : 'jumped';
+            : 'jumped';
 
     track('stage_entered', {
       [SUPER_PROPS.STAGE_TYPE]: stage_type,
