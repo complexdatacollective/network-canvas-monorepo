@@ -1141,7 +1141,9 @@ describe('PreviewSession', () => {
       value: null,
       configurable: true,
     });
-    act(() => lastShellProps().onStepChange?.(1));
+    act(() =>
+      lastShellProps().onStepChange?.(1, { progress: 0, totalSteps: 1 }),
+    );
     expect(screen.getByText('Open it from the study')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

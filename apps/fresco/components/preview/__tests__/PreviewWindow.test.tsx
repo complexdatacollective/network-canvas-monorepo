@@ -293,7 +293,7 @@ describe('the preview window', () => {
     deliver(withResources());
     const { onStepChange } = await interview();
     setOpener(null);
-    act(() => onStepChange?.(1));
+    act(() => onStepChange?.(1, { progress: 0, totalSteps: 1 }));
     expect(
       screen.getByRole('heading', { level: 1, name: 'This preview has ended' }),
     ).toBeInTheDocument();
