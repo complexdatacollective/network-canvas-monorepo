@@ -7,6 +7,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
 import CreateDialog from '@codaco/protocol-builder/protocolFile/NewProtocolDialog';
 import {
   createBlankProtocol,
@@ -96,6 +97,7 @@ function Creation({
   const isInsideGuard = useLeaveGuard() !== null;
   const [hasInput, setHasInput] = useState(false);
   const isMounted = useIsMounted();
+  const offerBaseLanguage = useBaseLanguageOffer();
 
   const ask = async () =>
     (await openDialog({
@@ -158,9 +160,10 @@ function Creation({
       {...shared}
       title={intl.formatMessage(messages.title)}
       onCreate={async ({ name, locales, defaultLocale }) => {
+        const bases = await offerBaseLanguage(locales, [], defaultLocale);
         const { lineageId } = await createBlankProtocol({
           name,
-          locales: [...locales],
+          locales: [...locales, ...bases],
           defaultLocale,
         });
         created(lineageId);
