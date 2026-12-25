@@ -116,9 +116,15 @@ export const isValueCases = <V extends DynamicAttributeValue | OptionValue>(
   value: V | ValueCases<V>,
 ): value is ValueCases<V> => 'cases' in value;
 
+/**
+ * The problem with a value that is not chosen yet, which the schema and
+ * `findDynamicAttributeValueProblems` both report.
+ */
+export const VALUE_NOT_CHOSEN = 'Choose the value of this dynamic attribute.';
+
 const NamedValueSchema: z.ZodType<NamedValue> = z.strictObject({
   value: dynamicValueNameReference().refine((name) => name !== '', {
-    error: 'Choose the value of this dynamic attribute.',
+    error: VALUE_NOT_CHOSEN,
   }),
 });
 

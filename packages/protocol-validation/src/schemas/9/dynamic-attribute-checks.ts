@@ -13,6 +13,7 @@ import {
   type DynamicAttributeValue,
   isValueCases,
   type OptionValue,
+  VALUE_NOT_CHOSEN,
   type ValueCases,
 } from './dynamic-attributes.ts';
 import { VALUE_TYPE_NAMES } from './dynamic-values.ts';
@@ -165,13 +166,7 @@ export const findDynamicAttributeValueProblems = (
       if (!('value' in value)) return [];
       const at = [...path, 'value'];
       if (value.value === '') {
-        return [
-          problem(
-            at,
-            'valueMissing',
-            'Choose the value of this dynamic attribute.',
-          ),
-        ];
+        return [problem(at, 'valueMissing', VALUE_NOT_CHOSEN)];
       }
       const read = ownerValueOf(codebook, owner, value.value);
       if ('problem' in read) {
