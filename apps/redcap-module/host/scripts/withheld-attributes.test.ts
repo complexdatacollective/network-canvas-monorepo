@@ -21,6 +21,7 @@ import {
 
 import { supplementFromFile } from '../src/exportPage/supplementFromFile.ts';
 import {
+  interviewDateWithheld,
   mayLackEncryptedAnswers,
   withoutEncryptedAnswers,
   withoutTodaysDate,
@@ -447,6 +448,34 @@ test('the starting Label looks among the attributes that are exported', () => {
   // With no name to find, it shows the number of the node.
   assert.equal(labelIn(kept), starting);
   assert.equal(kept.node?.[PERSON]?.variables?.[NAME], undefined);
+});
+
+test("today's date is withheld when the date that it would be is missing", () => {
+  const started = '2026-03-01T10:00:00Z';
+  const finished = '2026-03-09T10:00:00Z';
+  const removedFields = ['nc_finished'];
+  const withheld = (
+    given: Partial<Parameters<typeof interviewDateWithheld>[0]>,
+  ) =>
+    interviewDateWithheld({
+      started,
+      finished: undefined,
+      status: '2',
+      removedFields: [],
+      ...given,
+    });
+  assert.equal(withheld({ finished }), false);
+  assert.equal(withheld({ started: undefined, finished }), true);
+  assert.equal(withheld({ removedFields }), true);
+  // Finished, without a finish date.
+  assert.equal(withheld({}), true);
+  // An unfinished interview has its start date, also when REDCap withholds
+  // the field of the finish date that it does not have.
+  assert.equal(withheld({ status: '1' }), false);
+  assert.equal(withheld({ status: '1', removedFields }), false);
+  // Whether the interview is finished is withheld too.
+  assert.equal(withheld({ status: undefined, removedFields }), true);
+  assert.equal(withheld({ status: undefined }), false);
 });
 
 /** The codebook with an encrypted phone number, and `message` as the Label. */

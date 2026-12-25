@@ -37,6 +37,7 @@ import { buildPlan } from '../redcap/perTypeInstruments';
 import { rowsToNetwork } from '../redcap/rowsToNetwork';
 import { supplementFromFile } from './supplementFromFile';
 import {
+  interviewDateWithheld,
   mayLackEncryptedAnswers,
   withoutEncryptedAnswers,
   withoutTodaysDate,
@@ -282,7 +283,9 @@ async function run(
   }
   const warnings: string[] = [];
   const sessions: InterviewExportInput[] = [];
+  // A start date is missing, so its columns are written blank.
   let datesWithheld = false;
+  let todayWithheld = false;
   let encryptedAnswersMissing = false;
   for (const [key, rows] of byRecord) {
     const base = rows.find((r) => !r.redcap_repeat_instrument) ?? {};
@@ -337,6 +340,15 @@ async function run(
       base.nc_started_iso;
     const finished = (file?.session.finishTime ?? null) || base.nc_finished_iso;
     if (!started) datesWithheld = true;
+    if (
+      interviewDateWithheld({
+        started,
+        finished,
+        status: base.nc_status,
+        removedFields: ctx.removedFields,
+      })
+    )
+      todayWithheld = true;
     const outcome = base.nc_outcome || file?.finish?.outcome || null;
     sessions.push({
       id: base.nc_session_id || file?.session.id || `redcap-${ctx.pid}-${key}`,
@@ -368,7 +380,7 @@ async function run(
   }
 
   // The date of an interview is what Today's date is in its export.
-  if (datesWithheld) {
+  if (todayWithheld) {
     for (const [hash, input] of Object.entries(protocols)) {
       const without = withoutTodaysDate(input.codebook);
       protocols[hash] = { ...input, codebook: without.codebook };

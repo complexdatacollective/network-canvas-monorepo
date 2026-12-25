@@ -330,6 +330,30 @@ export function withoutEncryptedAnswers(
   return { codebook: without, withheld: dynamicNames, blank: names };
 }
 
+/**
+ * Whether the date of an interview, which is what Today's date is in its
+ * export, is not known: its start date is missing, or it is finished and its
+ * finish date is missing. An unfinished interview has its start date.
+ *
+ * `status` is that of the interview (nc_status), in which 2 is "Finished".
+ * Where REDCap withholds that too, the finish date is taken to be withheld if
+ * its field is.
+ */
+export const interviewDateWithheld = ({
+  started,
+  finished,
+  status,
+  removedFields,
+}: {
+  started: string | undefined;
+  finished: string | undefined;
+  status: string | undefined;
+  removedFields: readonly string[];
+}): boolean =>
+  !started ||
+  (!finished &&
+    (status ? status === '2' : removedFields.includes('nc_finished')));
+
 const readsToday = ({ kind }: DefinitionRead) => kind === 'today';
 
 /**
