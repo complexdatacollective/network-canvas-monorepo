@@ -375,6 +375,10 @@ describe('a sort rule by a function', () => {
     ],
     ['Add', sumOf(attributeName('ego', testVariableId('egoAge')))],
     ['Add', sumOf(attributeName('dyadSource', testVariableId('age')))],
+    [
+      'Add',
+      sumOf(node('age'), attributeName('edge', testVariableId('duration'))),
+    ],
   ])('is refused for %s when it does not read only the node', (name, use) => {
     expect(problemsWith('OrdinalBin', [byOther], { [OTHER]: use })).toEqual([
       {
