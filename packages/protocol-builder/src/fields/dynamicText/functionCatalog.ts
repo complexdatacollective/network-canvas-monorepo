@@ -6,6 +6,7 @@ import {
 } from '@codaco/app-i18n/messages';
 import {
   FUNCTION_DEFINITIONS,
+  FUNCTION_KINDS,
   type FunctionDefinition,
   type FunctionKind,
   type FunctionParameterDefinition,
@@ -31,7 +32,7 @@ import {
  * What a function is read on, which decides where the Insert attribute menu
  * lists it, derived from its definition (`FUNCTION_DEFINITIONS`):
  * - `node`: a node in context, which the use names as its `about` (Find
- *   attribute, Node number), listed in that node's group;
+ *   attribute, Node number, Existing order), listed in that node's group;
  * - `value`: a value of an entity in context, which its `subject` parameter
  *   has to read, because it takes no literal (First letters, Initials), listed
  *   in that entity's group;
@@ -64,7 +65,8 @@ export const functionResult = (kind: FunctionKind): FunctionValueType =>
 /**
  * The functions read on an entity, in the order in which an entity's group
  * lists them (mockup 04): Node number, Find attribute, First letters,
- * Initials.
+ * Initials. "Existing order" is not among them, because only a sort rule can
+ * use it (`isSortOnly`).
  */
 export const ENTITY_FUNCTIONS: readonly FunctionKind[] = [
   'nodeNumber',
@@ -87,6 +89,13 @@ export const CONTEXT_FREE_FUNCTIONS: readonly FunctionKind[] = [
   'yearsSince',
   'today',
 ];
+
+/** The functions that only a sort rule can use. */
+export const SORT_ONLY_FUNCTIONS: readonly FunctionKind[] =
+  FUNCTION_KINDS.filter((kind) => {
+    const definition: FunctionDefinition = FUNCTION_DEFINITIONS[kind];
+    return definition.sortOnly === true;
+  });
 
 const functionDescriptionMessages = defineMessages({
   nodeNumber: {
@@ -165,6 +174,12 @@ const functionDescriptionMessages = defineMessages({
     defaultMessage: 'The date on which the interview takes place.',
     description:
       'Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes.',
+  },
+  existingOrder: {
+    id: 'protocolBuilder.functions.existingOrderDescription',
+    defaultMessage: 'The order in which the nodes were added to the interview.',
+    description:
+      'Says what the function Existing order gives, under its name in the list of what a sort rule can sort by. Only a sort rule can use this function. The nodes of every type are counted together.',
   },
 }) satisfies Record<FunctionKind, unknown>;
 

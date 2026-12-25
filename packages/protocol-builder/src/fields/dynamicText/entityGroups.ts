@@ -12,6 +12,8 @@ import {
   isLabelledDynamicValueRole,
   RULE_SITES,
   type RuleSite,
+  type SortSite,
+  sortSiteAllowsFunction,
   valueTypeFits,
   ownerDefinitionOf,
 } from '@codaco/protocol-validation';
@@ -51,6 +53,7 @@ import {
   functionParameters,
   functionReading,
   functionResult,
+  SORT_ONLY_FUNCTIONS,
 } from './functionCatalog.ts';
 import { entityRank } from './useEditorEnvironment.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
@@ -303,6 +306,13 @@ const entityFunctions = (
   });
 
 /**
+ * Whether some parameter of the function `kind` can read a value, so that its
+ * result can be about an entity although it is listed under none (Add).
+ */
+const canReadValues = (kind: FunctionKind): boolean =>
+  functionParameters(kind).some(({ values }) => values !== undefined);
+
+/**
  * Whether a rule at `site` could compare the result of the function `kind`,
  * read on the entity `role` or on none: a filter of nodes and edges compares
  * only one that reads the node or the edge (`RULE_SITES`), so never one about the
@@ -316,9 +326,45 @@ const canBeCompared = (
 ): boolean =>
   site === undefined ||
   RULE_SITES[site].function !== 'entity' ||
-  (role === undefined
-    ? functionParameters(kind).some(({ values }) => values !== undefined)
-    : role !== 'ego');
+  (role === undefined ? canReadValues(kind) : role !== 'ego');
+
+/**
+ * The functions that a sort rule at `site` can sort by, in one group: those
+ * that only a sort rule can use (Existing order), those read on the node that is
+ * sorted, and those that a parameter can make read it (Add). Never one whose
+ * result is the same for every node (Number of nodes, Today's date). What the
+ * chosen parameters read is checked with the rule. One with parameters is
+ * `repeatable`: each rule can give it others.
+ */
+export const sortFunctionOptions = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+  site: SortSite,
+): readonly Readonly<{
+  option: VariablePickerOption;
+  repeatable: boolean;
+}>[] => {
+  const node = source.entities.find(({ role }) => role === 'node');
+  if (node === undefined) return [];
+  return [
+    ...SORT_ONLY_FUNCTIONS,
+    ...entityFunctions(source, node),
+    ...CONTEXT_FREE_FUNCTIONS,
+  ].flatMap((kind) => {
+    const role = functionReading(kind) === 'none' ? undefined : node.role;
+    const reads: ReadonlySet<DynamicValueRole> = new Set(
+      role !== undefined || canReadValues(kind) ? [node.role] : [],
+    );
+    return sortSiteAllowsFunction(site, kind, reads)
+      ? [
+          {
+            option: functionOption(intl, kind, role),
+            repeatable: functionParameters(kind).length > 0,
+          },
+        ]
+      : [];
+  });
+};
 
 /**
  * For the value menu of a function's parameter

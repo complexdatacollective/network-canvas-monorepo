@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { functionRowValue } from '../../../../fields/dynamicText/entityGroups.ts';
 import {
   attributeField,
   chooseAttribute,
@@ -159,9 +160,9 @@ describe('the questions a one-to-many dyad census asks', () => {
 
     const offered = await offeredAttributes(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
     );
-    expect(offered).toContain('*');
+    expect(offered).toContain(functionRowValue('existingOrder', 'node'));
     expect(offered).toContain(JSON.stringify([PERSON, NAME]));
   });
 
@@ -178,7 +179,7 @@ describe('the questions a one-to-many dyad census asks', () => {
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
       'name',
     );
     await harness.user.selectOptions(
@@ -775,7 +776,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       );
       await chooseAttributeById(
         harness.user,
-        attributeField('Attribute', group),
+        attributeField('Sort by', group),
         '@type',
       );
       within(within(group).getByRole('list', { name: 'Order of node types' }))
@@ -864,7 +865,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
       'fm_name',
     );
     await harness.user.selectOptions(

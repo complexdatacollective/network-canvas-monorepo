@@ -97,6 +97,30 @@ describe('the names of a node’s label and dynamic attributes', () => {
   });
 });
 
+describe('the names of a dynamic attribute that the place does not offer', () => {
+  it('names one that a node type in the codebook has by its name', () => {
+    const named = namingFor(enIntl, {
+      context,
+      codebook: {
+        node: {
+          [testId('type/person')]: nodeTypeFixture({
+            name: 'Person',
+            dynamicAttributes: {
+              [GONE]: {
+                name: 'Age',
+                type: 'number',
+                value: { value: functionName(testId('function/age')) },
+              },
+            },
+          }),
+        },
+      },
+    }).pillFor(dynamicAttributeName('node', GONE));
+    expect(named).toMatchObject({ name: 'Age', kind: 'number', dynamic: true });
+    expect(named).not.toHaveProperty('missing');
+  });
+});
+
 describe('the names of the uses of functions', () => {
   const NUMBER = testId('function/number');
   const LETTERS = testId('function/letters');

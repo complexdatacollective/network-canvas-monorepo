@@ -6,13 +6,17 @@ import {
   dynamicAttributesReading,
   type FilterRule,
   functionNamesInRules,
+  functionNamesInSortRules,
   isPresenceOperator,
+  isStoredFunctionSortRule,
   ownerDefinitionOf,
   type Stage,
   stageRulesOf,
+  stageSortRulesOf,
   stageTextPlace,
   type TextReadPlace,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 
@@ -21,9 +25,10 @@ type Rule = FilterRule | Condition['rules'][number];
 /**
  * What keeps one attribute from being encrypted. The protocol schema refuses
  * each of them once it is, wherever it is in the protocol:
- * - `stageRules`, the stages with rules that compare its answers, and how many
- *   each has: in its skip logic, its filter, the filter of a side panel or a
- *   preset, or a condition;
+ * - `stageRules`, the stages with rules that use its answers, and how many each
+ *   has: rules that compare them, in its skip logic, its filter, the filter of a
+ *   side panel or a preset, or a condition; and sort rules by a dynamic
+ *   attribute or a function that reads them;
  * - `ownerRules`, the same of the owners in the codebook, whose conditions the
  *   Label and the dynamic attributes read;
  * - `dynamicAttributes`, the names of the dynamic attributes that read its
@@ -31,7 +36,8 @@ type Rule = FilterRule | Condition['rules'][number];
  *
  * Its answers may be read directly, or through dynamic attributes and
  * functions. Something that only tests whether there is an answer still works
- * once it is encrypted, so it does not count.
+ * once it is encrypted, so it does not count. A sort rule by the attribute
+ * itself is allowed when it is encrypted, so it does not count either.
  */
 export type EncryptionBlockers = Readonly<{
   stageRules: readonly Readonly<{ stage: Readonly<Stage>; count: number }>[];
@@ -84,6 +90,15 @@ export const encryptionBlockersOf = (
         compared.has(rule.options.attribute)
       );
     }).length;
+  const calculated: ReadonlySet<string> = new Set(reading.map(({ id }) => id));
+  const sorting = (rules: readonly unknown[], place: TextReadPlace): number =>
+    rules.filter((rule) =>
+      isStoredFunctionSortRule(rule)
+        ? functionNamesInSortRules([rule]).some((name) => reads(name, place))
+        : isRecord(rule) &&
+          typeof rule.property === 'string' &&
+          calculated.has(rule.property),
+    ).length;
   const stageRules = [];
   for (const stage of stages) {
     const { conditions, functions } = stage;
@@ -94,7 +109,11 @@ export const encryptionBlockersOf = (
     const filterRules = stageRulesOf(stage).flatMap(({ rules }) => rules);
     const count =
       comparing(conditionRules(conditions), inText) +
-      comparing(filterRules, inRules);
+      comparing(filterRules, inRules) +
+      sorting(
+        stageSortRulesOf(stage).flatMap(({ rules }) => rules),
+        inRules,
+      );
     if (count > 0) stageRules.push({ stage, count });
   }
 

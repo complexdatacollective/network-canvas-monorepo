@@ -157,7 +157,7 @@ export const AttributeARuleReads: Story = {
 
     await expect(
       await canvas.findByText(
-        '"name" cannot be encrypted while a rule in "Anonymisation" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+        '"name" cannot be encrypted while a rule in "Anonymisation" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.',
       ),
     ).toBeInTheDocument();
     await expect(name).not.toBeChecked();

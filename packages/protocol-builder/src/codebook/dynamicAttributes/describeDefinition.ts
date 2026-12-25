@@ -393,6 +393,9 @@ class Describer {
         return intl.formatMessage(messages.nodeNumber);
       case 'today':
         return intl.formatMessage(messages.today);
+      // Only a sort rule can use it, so no value of the codebook reads it.
+      case 'existingOrder':
+        return undefined;
     }
     return use satisfies never;
   }

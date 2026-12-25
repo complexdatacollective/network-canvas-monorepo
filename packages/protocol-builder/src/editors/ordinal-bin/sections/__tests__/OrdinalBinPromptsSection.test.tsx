@@ -307,7 +307,7 @@ describe('the questions an ordinal bin asks', () => {
     await chooseAttribute(
       harness.user,
       attributeField(
-        'Attribute',
+        'Sort by',
         await screen.findByRole('region', { name: 'Bin order' }),
       ),
       'age',
@@ -356,7 +356,7 @@ describe('the questions an ordinal bin asks', () => {
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', bucketOrder),
+      attributeField('Sort by', bucketOrder),
       'contactFreq',
     );
     within(within(bucketOrder).getByRole('list', { name: 'Order of values' }))

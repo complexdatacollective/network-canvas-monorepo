@@ -12,12 +12,14 @@ import {
   type Codebook,
   type ContextualBindingEntry,
   CONTEXTUAL_VALUES,
+  definitionOwnersOf,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   FALSE_CASE,
   type FunctionUse,
   type IntrinsicDynamicValue,
   optionIdFromCaseKey,
+  ownerDefinitionOf,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   TRUE_CASE,
@@ -141,6 +143,26 @@ const codebookVariable = (
   return undefined;
 };
 
+/**
+ * The dynamic attribute with this id, whichever owner in the codebook it
+ * belongs to: a place about nodes of several types offers those of none, but a
+ * rule there can name one.
+ */
+const storedDynamicAttribute = (
+  codebook: Readonly<Codebook> | undefined,
+  id: string,
+) =>
+  codebook === undefined
+    ? undefined
+    : definitionOwnersOf(codebook)
+        .map((owner) =>
+          readOwnProperty(
+            ownerDefinitionOf(codebook, owner)?.dynamicAttributes,
+            id,
+          ),
+        )
+        .find((definition) => definition !== undefined);
+
 /** A translatable string as it is read, with its language where known. */
 type LabelTranslation = Readonly<{
   text: string;
@@ -259,7 +281,10 @@ export const namingFor = (
       parsed.kind === 'dynamicAttribute'
         ? sources.context.dynamicAttributesFor?.(parsed.role)
         : sources.context.interviewDynamicAttributes;
-    return readOwnProperty(definitions, parsed.id);
+    return (
+      readOwnProperty(definitions, parsed.id) ??
+      storedDynamicAttribute(sources.codebook, parsed.id)
+    );
   };
   const variableOfParsed = (
     parsed: ParsedDynamicValuePath | undefined,
@@ -275,12 +300,16 @@ export const namingFor = (
   /** The options of the attribute or the dynamic attribute that `name` names. */
   const optionsOf = (name: string): readonly unknown[] => {
     const parsed = parseDynamicValueName(name);
-    const options =
+    const definition =
       parsed?.kind === 'dynamicAttribute' ||
       parsed?.kind === 'interviewDynamicAttribute'
-        ? codebookDynamicAttribute(parsed)?.options
-        : variableOfParsed(parsed)?.options;
-    return Array.isArray(options) ? options : [];
+        ? codebookDynamicAttribute(parsed)
+        : variableOfParsed(parsed);
+    return definition !== undefined &&
+      'options' in definition &&
+      Array.isArray(definition.options)
+      ? definition.options
+      : [];
   };
   // An option's label as the protocol words it, in the language that it is
   // read in, or the researcher's own words where nobody recorded one.

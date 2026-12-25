@@ -58,6 +58,7 @@ export function attributeField(
 const SEARCH_BOX_NAMES = new Set([
   'Find or create an attribute',
   'Find an attribute',
+  'Find an attribute or function',
   'Find or create a layout',
   'Find a layout',
 ]);
@@ -171,12 +172,14 @@ const waitForThePopupToClose = async (): Promise<void> => {
 export async function chooseAttribute(
   user: HarnessUser,
   field: HTMLElement,
-  attributeName: string,
+  attributeName: string | RegExp,
 ): Promise<void> {
   const popup = await openAttributePicker(user, field);
   const row = within(popup).getByRole('option', { name: attributeName });
   if (row.dataset.unavailable !== undefined) {
-    throw new Error(`“${attributeName}” is listed, but cannot be chosen here.`);
+    throw new Error(
+      `“${String(attributeName)}” is listed, but cannot be chosen here.`,
+    );
   }
   await user.click(row);
   await waitForThePopupToClose();

@@ -365,7 +365,7 @@ describe('a prompt’s sort rules, read in Spanish', () => {
     ),
   });
 
-  it('names both controls and both directions', async () => {
+  it('shows the rule, and names the direction control and both directions', async () => {
     const harness = renderStageEditor(sociogramWithADanglingRule());
 
     await harness.user.click(
@@ -375,7 +375,9 @@ describe('a prompt’s sort rules, read in Spanish', () => {
 
     // The dangling rule is shown by the stored attribute id that it names.
     expect(
-      await screen.findByRole('combobox', { name: /^Atributo/u }),
+      await screen.findByRole('combobox', {
+        name: new RegExp(ORPHANED_PROPERTY, 'u'),
+      }),
     ).toHaveTextContent(ORPHANED_PROPERTY);
     const direction = screen.getByRole('combobox', { name: 'Dirección' });
     expect(

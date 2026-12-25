@@ -454,16 +454,19 @@ export default function EncryptedAttributesSection() {
     const { orderedStages, codebook } = protocolContext;
     const blockers = encryptionBlockersOf(orderedStages, codebook, variableId);
     if (blockers.stageRules.length > 0) {
-      return createMessageError(anonymisationMessages.attributeUsedByRule, {
-        attributeName,
-        ruleCount: blockers.stageRules.reduce(
-          (total, { count }) => total + count,
-          0,
-        ),
-        stageNames: quotedNameListValue(
-          blockers.stageRules.map(({ stage }) => stage.label),
-        ),
-      });
+      return createMessageError(
+        anonymisationMessages.attributeUsedByStageRule,
+        {
+          attributeName,
+          ruleCount: blockers.stageRules.reduce(
+            (total, { count }) => total + count,
+            0,
+          ),
+          stageNames: quotedNameListValue(
+            blockers.stageRules.map(({ stage }) => stage.label),
+          ),
+        },
+      );
     }
     // A data file is stored in the protocol without encryption, so the
     // schema refuses a column mapped to an encrypted attribute

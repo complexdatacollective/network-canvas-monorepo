@@ -2,23 +2,47 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import type { NodeColorSequence } from '@codaco/fresco-ui/Node';
 import {
+  type Functions,
   NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
   type ResolvedNodeShape,
+  type SortSite,
   type VariableType,
 } from '@codaco/protocol-validation';
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
+import type { ColumnOption } from '../form/arrayFields/MultiSelect.tsx';
+import { protocolColor } from '../protocolColor.ts';
 import {
-  MISSING_SORT_PROPERTY_MESSAGE,
-  missingSortPropertyReason,
-} from './sortOrderOptions.ts';
+  attributeGroupMessages,
+  entityGroupMessages,
+} from './attributeGroups.ts';
+import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
+import {
+  functionRowValue,
+  sortFunctionOptions,
+} from './dynamicText/entityGroups.ts';
+import { functionReading } from './dynamicText/functionCatalog.ts';
+import {
+  type FunctionPillData,
+  functionPillDataOf,
+  functionValueName,
+  pillDataFor,
+} from './dynamicText/functionDraft.ts';
+import { valueNamingMessages } from './dynamicText/valueNaming.ts';
+import type { PickerGroupHeadings } from './VariablePickerList.tsx';
 
 export const sortRuleMessages = defineMessages({
-  attributeLabel: {
-    id: 'protocolBuilder.sortOrder.attributeLabel',
-    defaultMessage: 'Attribute',
+  sortByLabel: {
+    id: 'protocolBuilder.sortOrder.sortByLabel',
+    defaultMessage: 'Sort by',
     description:
-      'Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute of a node type, the order of nomination, or the node type.',
+      'Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute, a dynamic attribute, a function such as Existing order, or the node type.',
+  },
+  placeholder: {
+    id: 'protocolBuilder.sortOrder.placeholder',
+    defaultMessage: 'Select an attribute or function',
+    description:
+      'Shown in the “Sort by” control of a sort rule while nothing has been chosen. Pressing the control opens a list of attributes, dynamic attributes and functions.',
   },
   directionLabel: {
     id: 'protocolBuilder.sortOrder.directionLabel',
@@ -26,23 +50,35 @@ export const sortRuleMessages = defineMessages({
     description:
       'Visible text and accessible name of the column of a sort rule that chooses whether it sorts ascending or descending.',
   },
-  nominationOrder: {
-    id: 'protocolBuilder.sortOrder.nominationOrder',
-    defaultMessage: 'Order of nomination',
+  descending: {
+    id: 'protocolBuilder.sortOrder.descending',
+    defaultMessage: 'Descending',
     description:
-      'A choice in the Attribute control of a sort rule. It sorts nodes by the order in which the participant added them, rather than by an attribute.',
+      'Direction offered for one sort rule: highest or latest first.',
+  },
+  ascending: {
+    id: 'protocolBuilder.sortOrder.ascending',
+    defaultMessage: 'Ascending',
+    description:
+      'Direction offered for one sort rule: lowest or earliest first.',
+  },
+  existingOrderOfRows: {
+    id: 'protocolBuilder.sortOrder.existingOrderOfRows',
+    defaultMessage: 'The order of the rows in the data file.',
+    description:
+      'Says what the function Existing order gives, under its name in the “Sort by” list of a roster stage’s starting order. A roster is a list of people imported from a data file.',
   },
   nodeType: {
     id: 'protocolBuilder.sortOrder.nodeType',
     defaultMessage: 'Node type',
     description:
-      'A choice in the Attribute control of a sort rule, offered on a stage that shows several node types. It sorts nodes by their node type, in an order that the researcher chooses.',
+      'A choice in the “Sort by” control of a sort rule, offered on a stage that shows several node types. It sorts nodes by their node type, in an order that the researcher chooses.',
   },
   valueOrderLabel: {
     id: 'protocolBuilder.sortOrder.valueOrderLabel',
     defaultMessage: 'Order of values',
     description:
-      'Visible text and accessible name of the reorderable list in a sort rule that puts the options of a categorical or ordinal attribute in order. Nodes with the first option in the list come first.',
+      'Visible text and accessible name of the reorderable list in a sort rule that puts the options of a categorical or ordinal attribute, or of a categorical dynamic attribute, in order. Nodes with the first option in the list come first.',
   },
   nodeTypeOrderLabel: {
     id: 'protocolBuilder.sortOrder.nodeTypeOrderLabel',
@@ -55,7 +91,7 @@ export const sortRuleMessages = defineMessages({
     defaultMessage:
       'Rules apply in the order that they are listed. A rule about an attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.',
     description:
-      'Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the Attribute picker that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol.',
+      'Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the “Sort by” list that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol.',
   },
   reorderValue: {
     id: 'protocolBuilder.sortOrder.reorderValue',
@@ -73,15 +109,56 @@ export const sortRuleMessages = defineMessages({
     id: 'protocolBuilder.sortOrder.usedByAnotherRule',
     defaultMessage: 'Another sort rule in this list already sorts by this.',
     description:
-      'Shown in the Attribute picker of one sort rule, under a choice that cannot be made because another rule in the same list already sorts by it. The choice can be an attribute, the order of nomination or the node type.',
+      'Shown in the “Sort by” list of one sort rule, under a choice that cannot be made because another rule in the same list already sorts by it. The choice can be an attribute, a dynamic attribute, a function such as Existing order, or the node type.',
   },
-  incompleteRule: {
-    id: 'protocolBuilder.sortOrder.incompleteRule',
-    defaultMessage: 'Choose an attribute and a direction for every sort rule.',
+  encryptedValue: {
+    id: 'protocolBuilder.sortOrder.encryptedValue',
+    defaultMessage:
+      'This value uses an encrypted answer, so it cannot be used to sort.',
     description:
-      'Shown above a list of sort rules when the researcher tries to save with a rule that has no attribute, or that sorts in a direction and has no direction chosen.',
+      'Shown in the “Sort by” list of a sort rule, under a dynamic attribute that cannot be chosen, and under a function that a rule sorts by, because its value comes from the answer to an encrypted attribute. The answers to an encrypted attribute can be read only with the passphrase that the participant chose, and nodes are sorted without it.',
+  },
+  functionWithoutNode: {
+    id: 'protocolBuilder.sortOrder.functionWithoutNode',
+    defaultMessage:
+      'The result of this function is the same for every node, so it cannot be used to sort. Choose a value of the node for one of its parameters.',
+    description:
+      'Shown under a function that a sort rule sorts by, such as Add, when none of the values chosen for its parameters belongs to the node that is sorted.',
+  },
+  missingFunction: {
+    id: 'protocolBuilder.sortOrder.missingFunction',
+    defaultMessage:
+      'The function that this rule sorts by is no longer in the protocol. Choose another one or delete the rule.',
+    description:
+      'Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that has been deleted from the stage. A function is a calculation that Network Canvas provides, such as Existing order.',
+  },
+  missingPropertyRefusal: {
+    id: 'protocolBuilder.sortOrder.missingPropertyRefusal',
+    defaultMessage:
+      'This rule points at an attribute no longer in the codebook. Choose another or delete the rule.',
+    description:
+      'Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Names both ways out, because the rule looks complete and is not.',
+  },
+  incompleteSortRule: {
+    id: 'protocolBuilder.sortOrder.incompleteSortRule',
+    defaultMessage:
+      'Choose what to sort by, and a direction, for every sort rule.',
+    description:
+      'Shown above a list of sort rules when the researcher tries to save with a rule that has nothing chosen in its “Sort by” control, or that sorts in a direction and has no direction chosen.',
+  },
+  incompleteFunction: {
+    id: 'protocolBuilder.sortOrder.incompleteFunction',
+    defaultMessage: 'Complete the function in every sort rule.',
+    description:
+      'Shown above a list of sort rules when the researcher tries to save with a rule whose function has a parameter with no value, or with a value that is not allowed. The parameter itself says what is wrong.',
   },
 });
+
+/** The directions of a rule that sorts in one, as the options of a select. */
+export const directionOptions = (intl: IntlShape): ColumnOption[] => [
+  { value: 'desc', label: intl.formatMessage(sortRuleMessages.descending) },
+  { value: 'asc', label: intl.formatMessage(sortRuleMessages.ascending) },
+];
 
 /** One option of a categorical or ordinal attribute, as a sort rule orders it. */
 export type SortValueChoice = Readonly<{
@@ -89,15 +166,24 @@ export type SortValueChoice = Readonly<{
   label: string;
 }>;
 
+/** An attribute or a dynamic attribute of a node type. */
 export type SortAttributeChoice = Readonly<{
   id: string;
   label: string;
-  /** The kind of answer that the attribute records. */
+  /** The type of its value. */
   type?: VariableType;
+  /** Whether it is a dynamic attribute, which is listed apart. */
+  dynamic?: true;
+  /** The researcher's description of a dynamic attribute that has one. */
+  description?: string;
   /**
-   * The attribute's options, for an attribute whose values are put in an
-   * order of the researcher's choosing. Absent for an attribute that sorts in
-   * a direction.
+   * Whether it is a dynamic attribute that reads an encrypted answer, so that
+   * nothing can be sorted by it.
+   */
+  readsEncrypted?: boolean;
+  /**
+   * Its options, where its values are put in an order of the researcher's
+   * choosing. Absent for one that sorts in a direction.
    */
   values?: readonly SortValueChoice[];
 }>;
@@ -123,36 +209,60 @@ export type SortOrderEntry = Readonly<{
 }>;
 
 /**
- * One choice of a rule's Attribute control.
- *
- * `key` is what the control holds. On a list whose rules name a node type it
- * names the type as well as the attribute, because the stage's types can each
- * have an attribute of the same name.
+ * Why nothing can be sorted by a choice: `reason` as the list shows it under
+ * the choice, and `refusal`, encoded, as the list of rules shows it when a rule
+ * that names the choice is saved.
  */
-export type SortAttributeOption = Readonly<{
+export type UnusableSortChoice = Readonly<{ reason: string; refusal: string }>;
+
+const unusableBecause = (
+  intl: IntlShape,
+  message:
+    | typeof sortRuleMessages.encryptedValue
+    | typeof sortRuleMessages.missingFunction
+    | typeof sortRuleMessages.missingPropertyRefusal,
+): UnusableSortChoice => ({
+  reason: intl.formatMessage(message),
+  refusal: createMessageError(message),
+});
+
+/** One choice of a rule's “Sort by” control. */
+export type SortRuleOption = Readonly<{
+  /**
+   * What the control stores. On a list whose rules name a node type it names
+   * the type as well as the attribute, because the stage's types can each have
+   * an attribute of the same name. The key of a function is the row that
+   * chooses it (`functionRowValue`).
+   */
   key: string;
   label: string;
-  /** The kind of answer that an attribute records. */
+  /** The type of an attribute or a dynamic attribute. */
   type?: VariableType;
+  dynamic?: true;
+  /** Whether it is a function, whose use is created when it is chosen. */
+  isFunction?: true;
+  description?: string;
   /**
-   * The node type that an attribute belongs to. The order of nomination and
-   * the node type have none, so they are listed first.
+   * Whether several rules in one list can make this choice: a function whose
+   * parameters can be different in each of them.
    */
-  group?: Readonly<{ id: string; label: string }>;
-  /**
-   * Why a rule that still names this value can never choose it again: an
-   * attribute that has been deleted, or a node type that the stage no longer
-   * shows.
-   */
-  unusableReason?: string;
-  /** The rule this choice starts, without its id. */
+  repeatable?: true;
+  /** Why nothing can be sorted by it, where that is so. */
+  unusable?: UnusableSortChoice;
+  /** The rule this choice starts, without its id. Empty for a function. */
   rule: Readonly<Record<string, unknown>>;
   /** For a rule that sorts by an order, every entry it can order. */
   entries?: readonly SortOrderEntry[];
 }>;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+/** The choices under one heading of the “Sort by” list. */
+export type SortRuleGroup = PickerGroupHeadings &
+  Readonly<{
+    id: string;
+    /** Whether the choices keep their order rather than being sorted by name. */
+    ordered?: true;
+    options: readonly SortRuleOption[];
+  }>;
 
 const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
@@ -160,24 +270,53 @@ const textOf = (value: unknown): string | undefined =>
 const attributeKey = (type: string, property: string) =>
   JSON.stringify([type, property]);
 
+/** The function that a rule sorts by: the id of its use, if it names one. */
+export const sortFunctionIdOf = (rule: unknown): string | undefined =>
+  isRecord(rule) ? textOf(rule.function) : undefined;
+
 /**
- * The Attribute control's value for a rule, or `undefined` while the rule has
- * none.
+ * The function that a rule sorts by with the functions in its parameters, as
+ * they are edited: those kept in the rule (`uses`) while a parameter is missing
+ * or refused, or else the stage's. Undefined where neither has it.
+ */
+export const sortFunctionDraft = (
+  rule: unknown,
+  functions: Functions,
+): FunctionPillData | undefined => {
+  const id = sortFunctionIdOf(rule);
+  if (id === undefined || !isRecord(rule)) return undefined;
+  if (rule.uses === undefined) return pillDataFor(id, functions);
+  const draft = functionPillDataOf({ uses: rule.uses });
+  return readOwnProperty(draft?.uses, id) === undefined ? undefined : draft;
+};
+
+/**
+ * The “Sort by” control's value for a rule, or `undefined` while the rule has
+ * none. A function that the stage no longer has is named by its id.
  */
 export const sortRuleKey = (
   rule: unknown,
   typed: boolean,
+  functions: Functions,
 ): string | undefined => {
   if (!isRecord(rule)) return undefined;
+  const functionId = sortFunctionIdOf(rule);
+  if (functionId !== undefined) {
+    const use = readOwnProperty(
+      sortFunctionDraft(rule, functions)?.uses,
+      functionId,
+    );
+    return use === undefined
+      ? functionValueName(functionId)
+      : functionRowValue(
+          use.function,
+          functionReading(use.function) === 'none' ? undefined : 'node',
+        );
+  }
   const property = textOf(rule.property);
-  if (property === undefined) return undefined;
-  if (
-    property === NOMINATION_ORDER_SORT_KEY ||
-    property === NODE_TYPE_SORT_KEY
-  ) {
+  if (property === undefined || property === NODE_TYPE_SORT_KEY || !typed) {
     return property;
   }
-  if (!typed) return property;
   const type = textOf(rule.type);
   return type === undefined ? undefined : attributeKey(type, property);
 };
@@ -188,9 +327,11 @@ export const sortsByOrder = (rule: unknown): boolean =>
   (Array.isArray(rule.order) || rule.property === NODE_TYPE_SORT_KEY);
 
 /**
- * Every choice that a rule's Attribute control offers: the order of
- * nomination, the node type on a list that can sort by it, and the attributes
- * of each node type the stage shows.
+ * Every choice of a rule's “Sort by” control, in the groups of the lists of
+ * attributes and functions elsewhere: the functions that a rule at `site` can
+ * sort by, “Existing order” first; the node type, on a list that can sort by
+ * it; then the attributes and the dynamic attributes of each node type that the
+ * stage shows.
  *
  * A categorical or ordinal attribute always starts a rule that orders its
  * options, in the order the codebook lists them. Ascending or descending
@@ -201,23 +342,36 @@ export const sortsByOrder = (rule: unknown): boolean =>
  * shows several types, and also when `nodeTypeRuleExists`, so that a rule the
  * list already has is shown as it is.
  */
-export const sortAttributeOptions = ({
+export const sortRuleGroups = ({
+  site,
   subjects,
+  source,
   typed,
   nodeTypeRuleExists,
   intl,
 }: Readonly<{
+  site: SortSite;
   subjects: readonly SortSubjectChoice[];
+  /** The stage's functions; undefined where nothing owns the rules. */
+  source: FunctionRuleSource | undefined;
   typed: boolean;
   nodeTypeRuleExists: boolean;
   intl: IntlShape;
-}>): SortAttributeOption[] => {
-  const nomination: SortAttributeOption = {
-    key: NOMINATION_ORDER_SORT_KEY,
-    label: intl.formatMessage(sortRuleMessages.nominationOrder),
-    rule: { property: NOMINATION_ORDER_SORT_KEY, direction: undefined },
-  };
-  const nodeTypes: SortAttributeOption[] =
+}>): SortRuleGroup[] => {
+  const functions = (
+    source === undefined ? [] : sortFunctionOptions(intl, source, site)
+  ).map(({ option, repeatable }): SortRuleOption => ({
+    key: option.value,
+    label: option.label,
+    isFunction: true,
+    ...(repeatable && { repeatable }),
+    description:
+      site === 'dataFile'
+        ? intl.formatMessage(sortRuleMessages.existingOrderOfRows)
+        : option.description,
+    rule: {},
+  }));
+  const nodeTypes: SortRuleOption[] =
     typed && (subjects.length > 1 || nodeTypeRuleExists)
       ? [
           {
@@ -235,55 +389,137 @@ export const sortAttributeOptions = ({
           },
         ]
       : [];
-  const attributes = subjects.flatMap(({ nodeType, attributes: choices }) =>
-    choices.map((attribute): SortAttributeOption => {
-      const named = typed
-        ? { type: nodeType.id, property: attribute.id }
-        : { property: attribute.id };
-      return {
-        key: typed ? attributeKey(nodeType.id, attribute.id) : attribute.id,
-        label: attribute.label,
-        ...(attribute.type === undefined ? {} : { type: attribute.type }),
-        group: { id: nodeType.id, label: nodeType.label },
-        ...(attribute.values === undefined
-          ? { rule: { ...named, direction: undefined } }
-          : {
-              rule: {
-                ...named,
-                order: attribute.values.map(({ value }) => value),
-              },
-              entries: attribute.values,
-            }),
+  const attributeOption = (
+    type: string,
+    attribute: SortAttributeChoice,
+  ): SortRuleOption => {
+    const named = typed
+      ? { type, property: attribute.id }
+      : { property: attribute.id };
+    return {
+      key: typed ? attributeKey(type, attribute.id) : attribute.id,
+      label: attribute.label,
+      ...(attribute.type !== undefined && { type: attribute.type }),
+      ...(attribute.dynamic === true && { dynamic: true }),
+      ...(attribute.description !== undefined && {
+        description: attribute.description,
+      }),
+      ...(attribute.readsEncrypted === true && {
+        unusable: unusableBecause(intl, sortRuleMessages.encryptedValue),
+      }),
+      ...(attribute.values === undefined
+        ? { rule: { ...named, direction: undefined } }
+        : {
+            rule: {
+              ...named,
+              order: attribute.values.map(({ value }) => value),
+            },
+            entries: attribute.values,
+          }),
+    };
+  };
+  const ofNodeTypes = subjects.flatMap(
+    ({ nodeType, attributes }): SortRuleGroup[] => {
+      const color =
+        nodeType.color === 'custom' ? undefined : protocolColor(nodeType.color);
+      const entity = {
+        id: nodeType.id,
+        label: nodeType.label,
+        ...(color !== undefined && { color }),
       };
-    }),
+      const optionsOf = (dynamic: boolean) =>
+        attributes
+          .filter((attribute) => (attribute.dynamic === true) === dynamic)
+          .map((attribute) => attributeOption(nodeType.id, attribute));
+      return [
+        {
+          id: `${nodeType.id}-attributes`,
+          label: intl.formatMessage(entityGroupMessages.attributes),
+          entity,
+          options: optionsOf(false),
+        },
+        {
+          id: `${nodeType.id}-dynamic`,
+          label: intl.formatMessage(attributeGroupMessages.dynamic),
+          entity,
+          options: optionsOf(true),
+        },
+      ];
+    },
   );
-  return [nomination, ...nodeTypes, ...attributes];
+  const groups: SortRuleGroup[] = [
+    {
+      id: 'functions',
+      label: intl.formatMessage(entityGroupMessages.functions),
+      ordered: true,
+      options: functions,
+    },
+    {
+      id: 'node-type',
+      label: intl.formatMessage(entityGroupMessages.attributes),
+      options: nodeTypes,
+    },
+    ...ofNodeTypes,
+  ];
+  return groups.filter(({ options }) => options.length > 0);
 };
+
+/** What an attribute that a rule names, and that is not offered, is called. */
+export type UnofferedAttribute = UnusableSortChoice &
+  Readonly<{ label: string }>;
 
 /**
  * The choices that rules name and that are not offered: an attribute that has
- * been deleted, or one of a node type that the stage no longer shows. Each is
- * shown as the rule's current choice, and can never be chosen again.
+ * been deleted, one of a node type that the stage no longer shows, or a
+ * function that the stage no longer has. Each is shown as the rule's current
+ * choice, and can never be chosen again. `attributeOf` says what such an
+ * attribute is called, and why it cannot be used, where that is not because it
+ * was deleted.
  */
-export const unusableSortAttributeOptions = (
-  rules: readonly unknown[],
-  offered: readonly SortAttributeOption[],
-  typed: boolean,
-  intl: IntlShape,
-): SortAttributeOption[] => {
+export const unofferedSortOptions = ({
+  rules,
+  offered,
+  typed,
+  functions,
+  intl,
+  attributeOf = (id) => ({
+    label: id,
+    ...unusableBecause(intl, sortRuleMessages.missingPropertyRefusal),
+  }),
+}: Readonly<{
+  rules: readonly unknown[];
+  offered: readonly SortRuleOption[];
+  typed: boolean;
+  functions: Functions;
+  intl: IntlShape;
+  attributeOf?: (id: string) => UnofferedAttribute;
+}>): SortRuleOption[] => {
   const offeredKeys = new Set(offered.map(({ key }) => key));
-  const unusable = new Map<string, SortAttributeOption>();
+  const unoffered = new Map<string, SortRuleOption>();
   for (const rule of rules) {
-    const key = sortRuleKey(rule, typed);
+    const key = sortRuleKey(rule, typed, functions);
     if (key === undefined || offeredKeys.has(key) || !isRecord(rule)) continue;
-    unusable.set(key, {
+    if (sortFunctionIdOf(rule) !== undefined) {
+      unoffered.set(key, {
+        key,
+        label: intl.formatMessage(valueNamingMessages.deletedFunction),
+        isFunction: true,
+        unusable: unusableBecause(intl, sortRuleMessages.missingFunction),
+        rule: {},
+      });
+      continue;
+    }
+    const { label, reason, refusal } = attributeOf(
+      textOf(rule.property) ?? key,
+    );
+    unoffered.set(key, {
       key,
-      label: textOf(rule.property) ?? key,
-      unusableReason: missingSortPropertyReason(intl),
+      label,
+      unusable: { reason, refusal },
       rule: {},
     });
   }
-  return [...unusable.values()];
+  return [...unoffered.values()];
 };
 
 /**
@@ -308,30 +544,46 @@ export const orderedEntries = (
   ];
 };
 
-const isComplete = (rule: unknown, typed: boolean): boolean => {
-  if (sortRuleKey(rule, typed) === undefined || !isRecord(rule)) return false;
-  return sortsByOrder(rule) || textOf(rule.direction) !== undefined;
-};
-
 /**
- * The rule that refuses to save a list of sort rules: every rule needs an
- * attribute, and a rule that sorts in a direction needs one. A rule naming a
- * choice in `unusableKeys` is refused too, because it looks complete and is
- * not.
+ * The rule that refuses to save a list of sort rules: every rule needs
+ * something to sort by, and a rule that sorts in a direction needs one. A
+ * function needs all its parameters: while one is missing or refused, the
+ * function is kept in the rule (`uses`), which is never saved. A rule that
+ * looks complete is refused too, where `refusalOf` says that nothing can be
+ * sorted by what it names.
  */
 export const sortRulesIssue =
-  (typed: boolean, unusableKeys: ReadonlySet<string>) =>
+  (
+    typed: boolean,
+    {
+      functions,
+      refusalOf,
+    }: Readonly<{
+      /** The stage's functions, as they are when the list is saved. */
+      functions: () => Functions;
+      /** Why a rule cannot sort by what it names, encoded, if it cannot. */
+      refusalOf: (rule: unknown, functions: Functions) => string | undefined;
+    }>,
+  ) =>
   (value: unknown): string | undefined => {
-    const rules = Array.isArray(value) ? value : [];
-    if (rules.some((rule) => !isComplete(rule, typed))) {
-      return createMessageError(sortRuleMessages.incompleteRule);
+    const rules: unknown[] = Array.isArray(value) ? value : [];
+    const current = functions();
+    if (
+      rules.some(
+        (rule) =>
+          sortRuleKey(rule, typed, current) === undefined ||
+          !isRecord(rule) ||
+          (!sortsByOrder(rule) && textOf(rule.direction) === undefined),
+      )
+    ) {
+      return createMessageError(sortRuleMessages.incompleteSortRule);
     }
-    return rules.some((rule) => {
-      const key = sortRuleKey(rule, typed);
-      return key !== undefined && unusableKeys.has(key);
-    })
-      ? MISSING_SORT_PROPERTY_MESSAGE
-      : undefined;
+    if (rules.some((rule) => isRecord(rule) && rule.uses !== undefined)) {
+      return createMessageError(sortRuleMessages.incompleteFunction);
+    }
+    return rules
+      .map((rule) => refusalOf(rule, current))
+      .find((refusal) => refusal !== undefined);
   };
 
 /**

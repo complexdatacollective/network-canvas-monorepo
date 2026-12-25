@@ -86,11 +86,4 @@ export const censusMessages = defineMessages({
     description:
       'Error under the edge type picker in the prompt dialog of a Dyad Census or a Tie-Strength Census, when the prompt is saved with an edge type whose allowed connections include no pair of the node types ticked for the prompt. count is how many node types are ticked; nodeType is the name of the only ticked node type when count is 1. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
   },
-  sortRulesAddedHint: {
-    id: 'protocolBuilder.censusPrompts.sortRulesAddedHint',
-    defaultMessage:
-      'Add one or more rules to determine the order in which nodes are displayed in the bucket before they are placed. Use the asterisk property to sort by the order that nodes were created.',
-    description:
-      'Guidance under a list of sort rules whose fallback is the order the people were added to the network. The asterisk is the wildcard option offered in the rule’s own property picker.',
-  },
 });

@@ -249,6 +249,7 @@ const descriptionOf = (
     case 'average':
     case 'yearsSince':
     case 'today':
+    case 'existingOrder':
     default:
       return functionDescription(intl, use.function);
   }

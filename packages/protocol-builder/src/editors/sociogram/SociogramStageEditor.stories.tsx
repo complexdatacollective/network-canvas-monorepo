@@ -338,10 +338,10 @@ export const SeveralNodeTypes: Story = {
       dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).toBeChecked();
     const sortAttributes = dialog.getAllByRole('combobox', {
-      name: /^Attribute/u,
+      name: /^Sort by/u,
     });
-    await expect(sortAttributes[0]).toHaveAccessibleName('Attribute fm_name');
-    await expect(sortAttributes[1]).toHaveAccessibleName('Attribute Node type');
+    await expect(sortAttributes[0]).toHaveAccessibleName('Sort by fm_name');
+    await expect(sortAttributes[1]).toHaveAccessibleName('Sort by Node type');
     await expect(
       dialog.getByRole('list', { name: 'Order of node types' }),
     ).toBeVisible();

@@ -18,6 +18,7 @@ import {
   entityGroups,
   functionRowValue,
   parseFunctionRow,
+  sortFunctionOptions,
 } from '../entityGroups.ts';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
 import { namingFor } from '../valueNaming.ts';
@@ -526,6 +527,48 @@ describe('the values that a parameter of a function can read', () => {
     expect(of('text')).toContain('Nickname');
     expect(of('text')).not.toContain('Adult');
     expect(of('datetime')).toEqual(['Interview date']);
+  });
+});
+
+describe('the functions that a sort rule can sort by', () => {
+  const offeredTo = (site: 'nodes' | 'dataFile') =>
+    sortFunctionOptions(enIntl, sourceAt(), site).map(
+      ({ option, repeatable }) => [option.label, repeatable],
+    );
+
+  it('are Existing order first, then those that can read the node, each with whether several rules can use it', () => {
+    expect(offeredTo('nodes')).toEqual([
+      ['Existing order', false],
+      ['Node number', false],
+      ['Find attribute (text to look for)', true],
+      ['First letters (text, how many)', true],
+      ['Initials (text)', true],
+      ['Add (value, value)', true],
+      ['Subtract (subtract from, value to subtract)', true],
+      ['Multiply (value, value)', true],
+      ['Divide (value to divide, divide by)', true],
+      ['Average (value, value)', true],
+      ['Years since (date)', true],
+    ]);
+  });
+
+  it('are Existing order alone for the rows of a data file', () => {
+    expect(offeredTo('dataFile')).toEqual([['Existing order', false]]);
+  });
+
+  it.each([
+    ['the Insert menu', { values: true, functions: true }],
+    ['a rule of a filter', { values: false, functions: true }],
+    [
+      'a parameter or the value of a dynamic attribute',
+      { values: true, functions: true, accepts: { type: 'number' } },
+    ],
+  ] as const)('leave Existing order out of %s', (_place, options) => {
+    const labels = entityGroups(enIntl, sourceAt(), options).flatMap((group) =>
+      group.options.map((option) => option.label),
+    );
+    expect(labels).toContain('Node number');
+    expect(labels).not.toContain('Existing order');
   });
 });
 

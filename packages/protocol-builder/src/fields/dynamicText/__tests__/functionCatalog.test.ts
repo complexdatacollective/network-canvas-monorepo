@@ -20,6 +20,7 @@ import {
   functionsOf,
   functionPieces,
   functionUseText,
+  SORT_ONLY_FUNCTIONS,
   initialsOf,
 } from '../functionCatalog.ts';
 import { draftOfUse } from '../functionDraft.ts';
@@ -176,9 +177,13 @@ describe('a use of a function', () => {
 
 describe('the functions', () => {
   it('are each in one group of the menu, by what they are read on', () => {
-    expect([...ENTITY_FUNCTIONS, ...CONTEXT_FREE_FUNCTIONS].toSorted()).toEqual(
-      [...FUNCTION_KINDS].toSorted(),
+    const inMenu = FUNCTION_KINDS.filter(
+      (kind) => !SORT_ONLY_FUNCTIONS.includes(kind),
     );
+    expect([...ENTITY_FUNCTIONS, ...CONTEXT_FREE_FUNCTIONS].toSorted()).toEqual(
+      inMenu.toSorted(),
+    );
+    expect(SORT_ONLY_FUNCTIONS).toEqual(['existingOrder']);
     expect(
       FUNCTION_KINDS.filter(
         (kind) => functionReading(kind) === 'none',

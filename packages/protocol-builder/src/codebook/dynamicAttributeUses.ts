@@ -17,8 +17,8 @@ import type { CodebookSubject } from '../protocol-context.ts';
 
 /**
  * One place that reads a dynamic attribute directly:
- * - `stage`, a stage: its text, a condition, a function, its skip logic, or a
- *   filter of its own, of a side panel or of a preset;
+ * - `stage`, a stage: its text, a condition, a function, its skip logic, a
+ *   filter of its own, of a side panel or of a preset, or a sort rule;
  * - `interfaceText`, the interface text of the protocol, which belongs to no
  *   stage;
  * - `label`, the Label of the node type `type`, whose name is `name`;

@@ -128,6 +128,9 @@ export const noValueMessage = defineMessages({
   },
 }).noValue;
 
+/** Said by a list of attributes and functions in which nothing matches. */
+export const nothingMatchesMessage = messages.noMatches;
+
 const WORDING = {
   placeholder: messages.placeholder,
   searchOnlyPlaceholder: messages.search,

@@ -146,7 +146,7 @@ const ofRules = (
 
 const FUNCTION_SUMMARIES: Record<
   (typeof FUNCTION_KINDS)[number],
-  readonly [string | undefined, string]
+  readonly [string | undefined, string | undefined]
 > = {
   add: [
     ofFunction({
@@ -225,6 +225,11 @@ const FUNCTION_SUMMARIES: Record<
       'text',
     ),
     'the answer to the Text attribute with “name” in its name',
+  ],
+  // Only a sort rule can use it, so a dynamic attribute never does.
+  existingOrder: [
+    ofFunction({ function: 'existingOrder', about: 'node' }),
+    undefined,
   ],
 };
 

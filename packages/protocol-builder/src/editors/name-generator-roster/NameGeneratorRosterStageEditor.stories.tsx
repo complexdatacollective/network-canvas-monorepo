@@ -82,6 +82,39 @@ export const OrderingTheRoster: Story = {
   },
 };
 
+/**
+ * Starting the roster in the order of the rows in its data file, from the last
+ * to the first: the function Existing order, which the stage then has.
+ */
+export const StartingInTheOrderOfTheFile: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await canvas.findByRole('table');
+
+    const rules = await canvas.findByRole('list', { name: /Sort rule/ });
+    const sortBy = within(rules).getByRole('combobox', { name: /^Sort by/ });
+    await chooseOption(canvasElement, sortBy, 'Existing order');
+    await waitFor(() =>
+      expect(sortBy).toHaveAccessibleName('Sort by Existing order'),
+    );
+    await userEvent.selectOptions(
+      within(rules).getByRole('combobox', { name: 'Direction' }),
+      'desc',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
+
+    await waitFor(async () => {
+      await expect(
+        canvas.getByRole('status', { name: 'Save status' }),
+      ).toHaveTextContent('Saved “Name Generator Roster”.');
+    });
+    await expect(
+      canvas.getByRole('region', { name: 'What the host was asked to commit' }),
+    ).toHaveTextContent('"function": "existingOrder"');
+  },
+};
+
 /** Someone else holds the stage: every control is inert. */
 export const Spectating: Story = {
   args: { readOnly: true },
