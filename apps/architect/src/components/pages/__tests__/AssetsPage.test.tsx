@@ -90,6 +90,16 @@ it('deletes an unused resource from the protocol, and Undo brings it back', asyn
   ).toBeInTheDocument();
 });
 
+it('names each resource with a heading below that of the library', () => {
+  renderPage('owned');
+  expect(
+    within(screen.getByRole('grid', { name: 'Resource library' })).getByRole(
+      'heading',
+      { level: 3, name: 'Spare photo' },
+    ),
+  ).toBeInTheDocument();
+});
+
 it('changes nothing while the protocol is open in another tab', async () => {
   const { user } = renderPage('open-elsewhere');
   expect(await openMenu(user)).toHaveAttribute('aria-disabled', 'true');
