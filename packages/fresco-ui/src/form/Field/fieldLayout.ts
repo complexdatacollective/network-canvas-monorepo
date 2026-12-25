@@ -11,7 +11,11 @@ import { cx } from '../../utils/cva';
  *   scale, which would otherwise be drawn with almost no width.
  * - `'fill'`: the label is as wide as its words, and the control takes the
  *   rest. For a control that fills the width it is given beside a short
- *   label, such as a select in a row of settings.
+ *   label, such as a select in a row of settings. The label is centred on the
+ *   control alone, not on what a control draws under itself. Fields that are
+ *   one above the other can give their labels the same least width, and so
+ *   line up their controls, with the property `--inline-label-width`, set on
+ *   an element around them.
  *
  * Halves are side by side in a slightly narrower field than a label and a
  * control with a width of its own, since neither can squeeze the other. Both
@@ -41,9 +45,11 @@ const INLINE_CLASSES: Record<
     control: 'min-w-0 @min-2xs:flex-1',
   },
   fill: {
-    row: '@min-xs:flex-row @min-xs:items-center @min-xs:gap-4',
-    // A long label wraps before it leaves the control without room.
-    label: '@max-xs:mb-2 @min-xs:max-w-2/3 @min-xs:shrink-0',
+    row: '@min-xs:flex-row @min-xs:items-start @min-xs:gap-4',
+    // As high as a control, with its words in the middle. A long label wraps
+    // before it leaves the control without room.
+    label:
+      '@max-xs:mb-2 @min-xs:flex @min-xs:min-h-12 @min-xs:max-w-2/3 @min-xs:min-w-(--inline-label-width,0px) @min-xs:shrink-0 @min-xs:flex-col @min-xs:justify-center',
     control: 'min-w-0 @min-xs:flex-1',
   },
 };
