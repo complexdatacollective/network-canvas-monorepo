@@ -32,6 +32,8 @@ export type EditedRowScope = Readonly<{
    * takes, and its store is live behind whatever asks.
    */
   read: () => Record<string, unknown>;
+  /** `read`, in the shape that the stage stores (the list's `normalize`). */
+  committed: () => Record<string, unknown>;
 }>;
 
 export const EditedRowContext = createContext<EditedRowScope | null>(null);

@@ -733,6 +733,27 @@ const walkText = (
   });
 };
 
+/**
+ * What `value` refers to when read as each of `options`. De-duped on the full
+ * hit (path AND resolved subject/requireType): two branches can expose the
+ * same path with different validation metadata, and those are distinct
+ * references that must both survive.
+ */
+const walkAsEach = (
+  options: readonly z.ZodType[],
+  value: unknown,
+  path: (string | number)[],
+  ctx: WalkContext,
+): ReferenceHit[] => {
+  const merged = new Map<string, ReferenceHit>();
+  for (const option of options) {
+    for (const hit of walk(option, value, path, ctx)) {
+      merged.set(JSON.stringify(hit), hit);
+    }
+  }
+  return [...merged.values()];
+};
+
 const walkUnion = (
   plan: UnionPlan,
   value: unknown,
@@ -740,9 +761,13 @@ const walkUnion = (
   ctx: WalkContext,
 ): ReferenceHit[] => {
   if (plan.discriminated && isRecord(value)) {
-    const match = plan.discriminated.branches.get(
-      value[plan.discriminated.discriminator],
-    );
+    const named = value[plan.discriminated.discriminator];
+    // Not chosen yet, as in a form field with a question and no input control:
+    // what it refers to counts, whichever branch it becomes.
+    if (named === undefined) {
+      return walkAsEach(plan.refOptions, value, path, ctx);
+    }
+    const match = plan.discriminated.branches.get(named);
     return match ? walk(match, value, path, ctx) : [];
   }
   // plain union: only reference-bearing branches can yield hits, so restrict
@@ -766,19 +791,10 @@ const walkUnion = (
     (option) => option.safeParse(value).success,
   );
   if (matchesRefFreeBranch) return [];
-  // De-dupe on the full hit (path AND resolved subject/requireType): two
-  // branches can expose the same path with different validation metadata,
-  // and those are distinct references that must both survive. A value whose
-  // discriminator names its branches is read only through those: a yes/no
-  // variable with an invalid name must not have its options read as a
-  // categorical variable's.
-  const merged = new Map<string, ReferenceHit>();
-  for (const option of searchOptions) {
-    for (const hit of walk(option, value, path, ctx)) {
-      merged.set(JSON.stringify(hit), hit);
-    }
-  }
-  return [...merged.values()];
+  // A value whose discriminator names its branches is read only through
+  // those: a yes/no variable with an invalid name must not have its options
+  // read as a categorical variable's.
+  return walkAsEach(searchOptions, value, path, ctx);
 };
 
 const walk = (

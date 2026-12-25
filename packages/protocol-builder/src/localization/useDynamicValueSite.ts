@@ -25,6 +25,7 @@ import type {
   TextDefinitions,
 } from '../fields/dynamicText/editorEnvironment.ts';
 import { EditedRowContext } from '../form/editedRow.ts';
+import { withRowInStage } from '../form/rowInStage.ts';
 import {
   StageEditorFormContext,
   useStageEditorForm,
@@ -103,28 +104,11 @@ const subjectOf = (
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const segment = (key: string): string | number =>
-  /^\d+$/.test(key) ? Number(key) : key;
-
-/**
- * `container` with `value` written at `path`, copying what it passes through.
- */
-const withValueAt = (
-  container: unknown,
-  path: readonly (string | number)[],
-  value: unknown,
-): unknown => {
-  const [head, ...rest] = path;
-  if (head === undefined) return value;
-  if (typeof head === 'number') {
-    const list = Array.isArray(container) ? [...container] : [];
-    list[head] = withValueAt(list[head], rest, value);
-    return list;
-  }
-  const record = isRecord(container) ? { ...container } : {};
-  record[head] = withValueAt(record[head], rest, value);
-  return record;
-};
+/** The entity that a form of its own describes, and its type. */
+export type FormOfItsOwn = Readonly<{
+  entity: 'node' | 'edge';
+  type: string | undefined;
+}>;
 
 /**
  * Inside a form that describes an entity of its own rather than the stage's
@@ -135,10 +119,7 @@ const withValueAt = (
  * captions show what needs none: the participant, today's date and the
  * labels of the two nodes it joins.
  */
-export const FormOfItsOwnContext = createContext<Readonly<{
-  entity: 'node' | 'edge';
-  type: string | undefined;
-}> | null>(null);
+export const FormOfItsOwnContext = createContext<FormOfItsOwn | null>(null);
 
 /**
  * Registers the stage's conditions with the stage form, so a condition a
@@ -288,28 +269,15 @@ export function useDynamicValueSite(
     };
     let sitePath: (string | number)[] = [];
     if (row !== null && listRoot !== undefined) {
-      const listPath = row.listPath.map(segment);
-      let list: unknown = listRootValue;
-      for (const key of listPath.slice(1)) {
-        list =
-          isRecord(list) || Array.isArray(list)
-            ? Reflect.get(list, key)
-            : undefined;
-      }
-      const fields = Array.isArray(list) ? [...list] : [];
-      const edited = row.read();
-      const at = fields.findIndex(
-        (field) => isRecord(field) && field.id === edited.id,
+      const placement = withRowInStage(
+        { ...stage, [listRoot]: listRootValue },
+        [listRoot, ...row.listPath.slice(1)],
+        row.read(),
       );
-      const index = at === -1 ? fields.length : at;
-      fields[index] = edited;
-      stage = {
-        ...stage,
-        [listRoot]: withValueAt(listRootValue, listPath.slice(1), fields),
-      };
+      stage = placement.stage;
       sitePath = [
-        ...listPath,
-        index,
+        ...row.listPath,
+        placement.index,
         ...(site === 'formField' ? fieldPath : []),
       ];
     }

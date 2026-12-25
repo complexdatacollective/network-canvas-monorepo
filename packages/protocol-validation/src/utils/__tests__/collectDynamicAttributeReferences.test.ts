@@ -188,3 +188,36 @@ describe('collectDynamicAttributeReferences', () => {
     ).toEqual([]);
   });
 });
+
+describe('a form field that is not finished', () => {
+  it('reads what its question shows before its input control is chosen', () => {
+    const { codebook } = protocol();
+    const composer = (field: Record<string, unknown>) => ({
+      codebook,
+      stages: [
+        {
+          id: testId('composer'),
+          type: 'NetworkComposer',
+          nodes: [
+            {
+              id: testId('entry'),
+              subject: { entity: 'node', type: PERSON },
+              form: { fields: [{ id: testId('field'), ...field }] },
+            },
+          ],
+        },
+      ],
+    });
+    const usesIn = (field: Record<string, unknown>) =>
+      collectDynamicAttributeReferences(composer(field)).filter(
+        ({ path }) => path[0] === 'stages',
+      );
+    const label = localized(`About {${wave}}`);
+
+    expect(usesIn({ label })).toEqual([
+      expect.objectContaining({ dynamicAttributeId: WAVE }),
+    ]);
+    expect(usesIn({ label, component: 'Text' })).toHaveLength(1);
+    expect(usesIn({ label: localized('About them') })).toEqual([]);
+  });
+});

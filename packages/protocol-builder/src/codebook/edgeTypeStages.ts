@@ -156,16 +156,20 @@ export const withStage = <S extends { id: string }>(
  * the stage under edit as the researcher has it now (`draft`), in place of the
  * copy the protocol holds. A draft that is not a valid stage yet, which is the
  * usual state of a stage mid-edit, cannot be judged as one, so the stored copy
- * stays in its place; a new stage is added only once its draft is valid.
+ * stays in its place; a new stage is added only once its draft is valid. Of
+ * several drafts, the first that is a valid stage is judged.
  * `heldByDraft` reads what the locks need from a draft of any shape.
  */
 export const stagesWithDraft = (
   stages: readonly Readonly<Stage>[],
   stageId: string,
-  draft: SectionDoc,
+  ...drafts: readonly SectionDoc[]
 ): Readonly<Stage>[] => {
-  const parsed = stageSchema.safeParse(draft);
-  return withStage(stages, stageId, parsed.success ? parsed.data : undefined);
+  for (const draft of drafts) {
+    const parsed = stageSchema.safeParse(draft);
+    if (parsed.success) return withStage(stages, stageId, parsed.data);
+  }
+  return [...stages];
 };
 
 /**
