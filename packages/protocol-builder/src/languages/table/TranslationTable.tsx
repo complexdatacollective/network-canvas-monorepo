@@ -75,7 +75,9 @@ import {
 import { useLanguageName } from '../../display/useLanguageName.ts';
 import type { EditorPlace, MissingFilter } from '../../host/editorHost.ts';
 import {
+  useEditorAccess,
   useEditorHost,
+  useStageNumbers,
   useEditorProtocol,
 } from '../../host/EditorHostProvider.tsx';
 import {
@@ -182,6 +184,12 @@ const messages = defineMessages({
     defaultMessage: 'One language is always shown.',
     description:
       'Note in the menu of language columns when only one language is shown, which therefore cannot be hidden.',
+  },
+  startEditing: {
+    id: 'protocolBuilder.translationTable.startEditing',
+    defaultMessage: 'Start editing',
+    description:
+      'Button beside the sentence that says that the researcher is not editing the protocol. It lets the researcher edit the protocol, so that the translations in the table can be saved.',
   },
   savedEarlier: {
     id: 'protocolBuilder.languages.translationTable.savedEarlier',
@@ -356,9 +364,10 @@ const describeGroups = (
   intl: ReturnType<typeof useAppIntl>,
   protocol: CurrentProtocol,
   groups: readonly TranslationGroup[],
+  stageNumbers: boolean,
 ): readonly ShownGroup[] =>
   groups.map((group) => {
-    const details = describePlace(intl, protocol, group.place);
+    const details = describePlace(intl, protocol, group.place, stageNumbers);
     const { heading } = details;
     const rows =
       group.place.kind === 'codebook' || group.place.kind === 'ego'
@@ -604,7 +613,12 @@ const TranslationTableForm = ({
   const intl = useAppIntl();
   const languageName = useLanguageName();
   const { edit, links, protocol: liveProtocol } = useEditorHost();
+  const stageNumbers = useStageNumbers();
   const readOnly = useReadOnlyReason();
+  const access = useEditorAccess();
+  const startEditing =
+    access.state === 'readOnly' ? access.startEditing : undefined;
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
   const protocol = useEditorProtocol(wholeProtocol);
   const groups = useEditorProtocol(translationGroupsOf);
   const coverage = useEditorProtocol(localizationCoverageOf);
@@ -687,7 +701,7 @@ const TranslationTableForm = ({
         formStore,
         getProtocol: () => liveProtocol.getSnapshot().protocol,
         edit,
-        getWords: () => ({ intl, languageName }),
+        getWords: () => ({ intl, languageName, stageNumbers }),
       });
       if (result.success) {
         const allSaved = settleSavedCells(
@@ -718,8 +732,8 @@ const TranslationTableForm = ({
     [place.missing, locales],
   );
   const described = useMemo(
-    () => describeGroups(intl, protocol, groups),
-    [intl, protocol, groups],
+    () => describeGroups(intl, protocol, groups, stageNumbers),
+    [intl, protocol, groups, stageNumbers],
   );
   const total = described.reduce((sum, group) => sum + group.rows.length, 0);
 
@@ -1226,6 +1240,7 @@ const TranslationTableForm = ({
             <TooltipTrigger
               render={
                 <Button
+                  ref={saveButtonRef}
                   size="sm"
                   color="primary"
                   aria-disabled={saveUnavailable !== undefined || undefined}
@@ -1253,7 +1268,24 @@ const TranslationTableForm = ({
       {readOnly !== undefined && (
         <div className="px-6 pb-4">
           <Alert variant="info">
-            <AlertDescription>{readOnly.text}</AlertDescription>
+            <AlertDescription>
+              <span className="flex flex-wrap items-center justify-between gap-3">
+                {readOnly.text}
+                {startEditing && (
+                  <Button
+                    size="sm"
+                    color="primary"
+                    onClick={() => {
+                      // This button goes away once editing has started.
+                      saveButtonRef.current?.focus();
+                      startEditing();
+                    }}
+                  >
+                    {intl.formatMessage(messages.startEditing)}
+                  </Button>
+                )}
+              </span>
+            </AlertDescription>
           </Alert>
         </div>
       )}

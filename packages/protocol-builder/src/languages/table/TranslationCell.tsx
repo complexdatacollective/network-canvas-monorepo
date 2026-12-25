@@ -850,7 +850,7 @@ const CellOpener = ({
     aria-disabled={readOnly || undefined}
     data-row={rowIndex}
     data-col={colIndex}
-    className="absolute inset-0 cursor-text scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top) outline-none aria-disabled:cursor-default"
+    className="absolute inset-0 cursor-text scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top) outline-none aria-disabled:pointer-events-none"
   />
 );
 

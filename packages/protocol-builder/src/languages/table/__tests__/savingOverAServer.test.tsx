@@ -165,7 +165,7 @@ describe('saving the translation table over a server', () => {
     reason: { kind: 'person', displayName: Redacted.make('Example Person') },
   };
 
-  /** A table that can be edited until `loseAccess` is called. */
+  /** A table that can be edited until `setAccess` is called. */
   const renderUntilAccessIsLost = () => {
     const memory = createMemoryEditorHost({ protocol });
     let snapshot = memory.protocol.getSnapshot();
@@ -184,7 +184,7 @@ describe('saving the translation table over a server', () => {
     });
     return {
       ...rendered,
-      loseAccess: (access: EditorAccess) =>
+      setAccess: (access: EditorAccess) =>
         act(() => {
           snapshot = { ...snapshot, access };
           for (const listener of listeners) listener();
@@ -210,10 +210,10 @@ describe('saving the translation table over a server', () => {
   ])(
     'refuses to save what was typed before the protocol could only be read, naming %s',
     async (_, access, sentence) => {
-      const { host, loseAccess, onSaved, user } = renderUntilAccessIsLost();
+      const { host, setAccess, onSaved, user } = renderUntilAccessIsLost();
       await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
 
-      loseAccess(access);
+      setAccess(access);
       await user.click(saveButton());
 
       expect(await screen.findByText(sentence)).toBeInTheDocument();
@@ -225,12 +225,47 @@ describe('saving the translation table over a server', () => {
     },
   );
 
+  it('offers to start editing again when nobody is editing, and then saves what was typed', async () => {
+    const { host, setAccess, onSaved, user } = renderUntilAccessIsLost();
+    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    const startEditing = vi.fn(() => setAccess({ state: 'editing' }));
+
+    setAccess({
+      state: 'readOnly',
+      reason: { kind: 'unavailable' },
+      startEditing,
+    });
+    expect(
+      screen.getByText('You are not editing this protocol at the moment.', {
+        selector: '[role=status] *',
+      }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start editing' }));
+
+    expect(startEditing).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByRole('button', { name: 'Start editing' }),
+    ).not.toBeInTheDocument();
+    expect(saveButton()).toHaveFocus();
+    await user.click(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(host.operations).toHaveLength(1);
+  });
+
+  it('does not offer to start editing while another person is editing', async () => {
+    const { setAccess } = renderUntilAccessIsLost();
+    setAccess(byPerson);
+    expect(
+      screen.queryByRole('button', { name: 'Start editing' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps what was typed when the protocol can no longer be changed, and opens no other cell', async () => {
-    const { host, loseAccess, user } = renderUntilAccessIsLost();
+    const { host, setAccess, user } = renderUntilAccessIsLost();
     const editor = await openCell(user, cell('1', 'French'));
     await user.type(editor, 'Bonjour');
 
-    loseAccess(byPerson);
+    setAccess(byPerson);
 
     expect(editor).toHaveFocus();
     expect(

@@ -184,7 +184,8 @@ export const ReadOnlyTranslationTable: Story = {
       }),
     ).toBeVisible();
     const cell = await table.findByRole('button', { name: SPANISH_WELCOME });
-    await userEvent.click(cell);
+    cell.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(cell).toHaveFocus();
     await expect(table.queryByRole('textbox')).not.toBeInTheDocument();
     const save = table.getByRole('button', { name: 'Save' });
@@ -196,6 +197,35 @@ export const ReadOnlyTranslationTable: Story = {
 };
 
 /** Opened with the page, so the check of the mirrored layout includes it. */
+/** When nobody edits, the table itself offers to edit, as it covers the page. */
+export const TranslationTableNotEdited: Story = {
+  args: {
+    access: {
+      state: 'readOnly',
+      reason: { kind: 'unavailable' },
+      startEditing: fn(),
+    },
+    tableOpen: true,
+  },
+  play: async ({ args, userEvent }) => {
+    const table = within(
+      await screen.findByRole('dialog', { name: 'Translation table' }),
+    );
+    const start = await table.findByRole('button', { name: 'Start editing' });
+    await expect(start).toBeVisible();
+    // The strings can be selected and copied.
+    const text = await table.findByText('Puede cerrar esta ventana.');
+    const { left, top, height } = text.getBoundingClientRect();
+    await expect(
+      text.contains(document.elementFromPoint(left + 4, top + height / 2)),
+    ).toBe(true);
+    await userEvent.click(start);
+    await expect(
+      args.access.state === 'readOnly' && args.access.startEditing,
+    ).toHaveBeenCalledOnce();
+  },
+};
+
 export const TranslationTable: Story = {
   args: { tableOpen: true },
   play: async () => {

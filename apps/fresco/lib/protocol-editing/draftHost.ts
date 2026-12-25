@@ -26,6 +26,7 @@ import type { RemoteConnection } from './remoteConnection';
 export type HostBasics = Pick<
   ProtocolEditorHost,
   | 'appName'
+  | 'hidesStageNumbers'
   | 'preview'
   | 'preferences'
   | 'review'
@@ -41,7 +42,7 @@ type DraftHostOptions = Readonly<{
   connection: Pick<RemoteConnection, 'ask' | 'run'>;
   feed: DraftFeed;
   writer: DraftWriter;
-  lease: Pick<LeaseClient, 'view'>;
+  lease: Pick<LeaseClient, 'view' | 'acquire'>;
   readApiKeyOrigins: Parameters<
     typeof createReadResources
   >[0]['readApiKeyOrigins'];
@@ -51,6 +52,7 @@ type DraftHostOptions = Readonly<{
 const accessKey = (access: EditorAccess) => {
   if (access.state !== 'readOnly') return access.state;
   const { reason } = access;
+  if (access.startEditing !== undefined) return 'free';
   return reason.kind === 'person' && reason.displayName !== undefined
     ? `person ${Redacted.value(reason.displayName)}`
     : reason.kind;
@@ -82,11 +84,21 @@ export function createDraftHost({
       ),
     );
 
+  const readAccess = (): EditorAccess => {
+    const view = lease.view.getSnapshot();
+    if (view.status !== 'free') return accessFor(view);
+    return {
+      state: 'readOnly',
+      reason: { kind: 'unavailable' },
+      startEditing: lease.acquire,
+    };
+  };
+
   const snapshot = createValue<ProtocolSnapshot>({
     protocolId: lineageId,
     revision: feed.cursor(),
     protocol: assemble(),
-    access: accessFor(lease.view.getSnapshot()),
+    access: readAccess(),
   });
   const protocol = () => snapshot.readable.getSnapshot().protocol;
 
@@ -112,7 +124,7 @@ export function createDraftHost({
 
   lease.view.subscribe(() => {
     const current = snapshot.readable.getSnapshot();
-    const access = accessFor(lease.view.getSnapshot());
+    const access = readAccess();
     if (accessKey(access) === accessKey(current.access)) return;
     snapshot.set({ ...current, access });
   });
