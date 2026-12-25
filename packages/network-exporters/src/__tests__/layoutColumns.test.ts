@@ -8,22 +8,11 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
-import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { ExportCodebook, InterviewExportInput } from '../input';
-import type { ExportOptions } from '../options';
-import { runRecordedExport } from './exportHarness';
+import { csvFile, fileFor, runRecordedExport } from './exportHarness';
 import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testTypeId, testVariableId } from './testIds';
-
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
 
 const layoutId = testVariableId('map');
 const personType = testTypeId('person');
@@ -64,33 +53,27 @@ const interview: InterviewExportInput = {
   },
 };
 
-const fileEndingWith = (files: Map<string, string>, ending: string) => {
-  const found = [...files].find(([name]) => name.endsWith(ending));
-  if (!found) throw new Error(`No ${ending} file`);
-  return found[1];
-};
-
 describe('an export of a layout no node holds a position in', () => {
   it('writes the columns and keys of the layout for the node types a stage places in it', async () => {
-    const { files } = await runRecordedExport(options, [interview], {
-      hash: 'protocol-1',
-      name: 'Layouts',
-      codebook,
-      layoutNodeTypes: { [layoutId]: [personType] },
-      ...currentProtocolLanguages,
-    });
+    const { files } = await runRecordedExport(
+      exportOptions(false),
+      [interview],
+      {
+        hash: 'protocol-1',
+        name: 'Layouts',
+        codebook,
+        layoutNodeTypes: { [layoutId]: [personType] },
+        ...currentProtocolLanguages,
+      },
+    );
 
-    const [headerRow = ''] = fileEndingWith(files, 'Person.csv').split('\r\n');
-    expect(parseCsvRecord(headerRow)).toEqual(
+    expect(csvFile(files, 'Person.csv').headers).toEqual(
       expect.arrayContaining(['map_x', 'map_y']),
     );
 
     const keys = Array.from(
       new DOMParser()
-        .parseFromString(
-          fileEndingWith(files, '.graphml'),
-          MIME_TYPE.XML_APPLICATION,
-        )
+        .parseFromString(fileFor(files, '.graphml'), MIME_TYPE.XML_APPLICATION)
         .getElementsByTagName('key'),
     );
     expect(

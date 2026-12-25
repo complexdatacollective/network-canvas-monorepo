@@ -11,9 +11,9 @@ import {
 
 import { OutputError } from '../errors';
 import type { ExportEvent } from '../events';
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
 import { makeZipOutput } from '../layers/ZipOutput';
-import type { ExportOptions } from '../options';
 import type { OutputEntry } from '../output';
 import { exportPipeline } from '../pipeline';
 import { InterviewRepository } from '../services/InterviewRepository';
@@ -22,15 +22,7 @@ import { ProtocolRepository } from '../services/ProtocolRepository';
 import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testVariableId } from './testIds';
 
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options = exportOptions(false);
 
 // Type ids stay restricted; every name below is one a researcher could type
 // once names are free, and several become the same file name.

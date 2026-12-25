@@ -18,23 +18,16 @@ import {
   ncUUIDProperty,
 } from '@codaco/shared-consts';
 
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type {
   CurrentProtocolExportInput,
   InterviewExportInput,
 } from '../input';
 import type { ExportOptions } from '../options';
-import { runRecordedExport } from './exportHarness';
+import { runRecordedExport, withTimeZone } from './exportHarness';
 import { testObjectId, testTypeId, testVariableId } from './testIds';
 
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: false,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options: ExportOptions = { ...exportOptions(false), exportCSV: false };
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -323,19 +316,14 @@ describe("a GraphML label that shows Today's date", () => {
     },
   };
 
-  const labelIn = async (timeZone: string) => {
-    const before = process.env.TZ;
-    process.env.TZ = timeZone;
-    try {
-      return (await exportedLabels({ codebook: datedCodebook }, lateEvening))[
-        'person-1'
-      ];
-    } finally {
-      // Assigning undefined to process.env stores the string 'undefined'.
-      if (before === undefined) delete process.env.TZ;
-      else process.env.TZ = before;
-    }
-  };
+  const labelIn = (timeZone: string) =>
+    withTimeZone(
+      timeZone,
+      async () =>
+        (await exportedLabels({ codebook: datedCodebook }, lateEvening))[
+          'person-1'
+        ],
+    );
 
   it('shows the date of the interview in UTC, wherever the export runs', async () => {
     expect(await labelIn('America/Chicago')).toBe('Ada (seen January 2, 2025)');

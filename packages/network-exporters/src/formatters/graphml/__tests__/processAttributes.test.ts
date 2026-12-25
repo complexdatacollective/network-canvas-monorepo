@@ -13,20 +13,12 @@ import {
 
 import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
-import type { ExportOptions } from '../../../options';
 import { columnCodebook } from '../../../utils/columnCodebook';
+import { exportOptions } from '../../__tests__/namesFixture';
 import getKeyElementGenerator from '../generateKeyElements';
 import processAttributes from '../processAttributes';
 
-const mockExportOptions: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options = exportOptions(false);
 
 const attributesOf = async (
   node: NodeWithResequencedID,
@@ -36,9 +28,9 @@ const attributesOf = async (
   const { keyIds } = await getKeyElementGenerator(
     codebook,
     columns,
-    mockExportOptions,
+    options,
   )({ ego: [], node: [node], edge: [] });
-  return processAttributes(node, columns, mockExportOptions, keyIds);
+  return processAttributes(node, columns, options, keyIds);
 };
 
 // Helper to extract data elements from the document fragment

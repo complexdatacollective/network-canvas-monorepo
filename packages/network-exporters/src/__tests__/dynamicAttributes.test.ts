@@ -17,10 +17,15 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput, ProtocolExportInput } from '../input';
-import type { ExportOptions } from '../options';
-import { runRecordedExport } from './exportHarness';
+import {
+  cellsOf,
+  csvFile,
+  fileFor,
+  runRecordedExport,
+  withTimeZone,
+} from './exportHarness';
 import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import {
   testObjectId,
@@ -29,15 +34,7 @@ import {
   testVariableId,
 } from './testIds';
 
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options = exportOptions(false);
 
 const FRIEND = testTypeId('friend');
 const FAMILY = testTypeId('family');
@@ -459,42 +456,12 @@ const protocolWith = (exported: Codebook): ProtocolExportInput => ({
   ...currentProtocolLanguages,
 });
 
-/** The rows of a CSV file, each as a map from header to cell. */
-const csvFile = (files: ReadonlyMap<string, string>, ending: string) => {
-  const found = [...files].find(([name]) => name.endsWith(ending));
-  if (!found) {
-    throw new Error(`No ${ending} among ${[...files.keys()].join(', ')}`);
-  }
-  // No cell here contains a line break.
-  const [headerRow = '', ...rows] = found[1].split('\r\n').filter(Boolean);
-  const headers = parseCsvRecord(headerRow);
-  return {
-    headers,
-    rows: rows.map((row) => {
-      const cells = parseCsvRecord(row);
-      return new Map(headers.map((header, index) => [header, cells[index]]));
-    }),
-  };
-};
-
-const cellsOf = (
-  { rows }: ReturnType<typeof csvFile>,
-  id: string,
-  ...columns: string[]
-) => {
-  const row = rows.find((each) => each.get('networkCanvasUUID') === id);
-  if (!row) throw new Error(`No row for ${id}`);
-  return columns.map((column) => row.get(column));
-};
-
 type Datum = Readonly<{ domain: string; type: string; value: string }>;
 
 /** The keys of a GraphML file, and the data of its graph, nodes and edges by name. */
 const graphmlFile = (files: ReadonlyMap<string, string>) => {
-  const found = [...files].find(([name]) => name.endsWith('.graphml'));
-  if (!found) throw new Error('No GraphML file was written');
   const document = new DOMParser().parseFromString(
-    found[1],
+    fileFor(files, '.graphml'),
     MIME_TYPE.XML_APPLICATION,
   );
   const keys = Array.from(document.getElementsByTagName('key')).map((key) => ({
@@ -745,9 +712,9 @@ describe('the dynamic attributes in the CSV files', () => {
     const [ego] = csvFile(empty, '_ego.csv').rows;
     expect(ego?.get('network_size')).toBe('0');
     expect(ego?.get('home')).toBe('');
-    const headers = [...empty]
-      .filter(([name]) => name.endsWith('.csv'))
-      .flatMap(([, csv]) => parseCsvRecord(csv));
+    const headers = [...empty.keys()]
+      .filter((name) => name.endsWith('.csv'))
+      .flatMap((name) => csvFile(empty, name).headers);
     for (const header of [
       'age',
       'generation_older',
@@ -762,8 +729,12 @@ describe('the dynamic attributes in the CSV files', () => {
 });
 
 describe('the dynamic attributes in the GraphML file', () => {
-  it('declares a key for each, for the element of its owner', async () => {
-    const graphml = graphmlFile((await exportOf(interview)).files);
+  let graphml: ReturnType<typeof graphmlFile>;
+  beforeAll(async () => {
+    graphml = graphmlFile((await exportOf(interview)).files);
+  });
+
+  it('declares a key for each, for the element of its owner', () => {
     expect(graphml.keysNamed('shown_name')).toEqual([
       { type: 'string', domain: 'node' },
     ]);
@@ -788,8 +759,7 @@ describe('the dynamic attributes in the GraphML file', () => {
     ]);
   });
 
-  it('writes the values that the CSV files have', async () => {
-    const graphml = graphmlFile((await exportOf(interview)).files);
+  it('writes the values that the CSV files have', () => {
     const valuesIn = (data: Map<string, Datum>, ...names: string[]) =>
       names.map((name) => data.get(name)?.value);
     expect(
@@ -822,7 +792,6 @@ describe('the dynamic attributes in the GraphML file', () => {
   });
 
   it('writes no data for one without a value, but declares its key', async () => {
-    const graphml = graphmlFile((await exportOf(interview)).files);
     const data = graphml.node('cy');
     for (const name of [
       'shown_name',
@@ -904,22 +873,15 @@ describe('a dynamic attribute that reads an encrypted answer', () => {
 });
 
 describe("today's date in the dynamic attributes of an export", () => {
-  const datesIn = async (timeZone: string, exported: InterviewExportInput) => {
-    const before = process.env.TZ;
-    process.env.TZ = timeZone;
-    try {
+  const datesIn = (timeZone: string, exported: InterviewExportInput) =>
+    withTimeZone(timeZone, async () => {
       const { files } = await exportOf(exported);
       return {
         day: csvFile(files, '_ego.csv').rows[0]?.get('day'),
         age: cellsOf(csvFile(files, 'Friend.csv'), 'ada', 'age')[0],
         label: graphmlFile(files).node('ada').get('label')?.value,
       };
-    } finally {
-      // Assigning undefined to process.env stores the string 'undefined'.
-      if (before === undefined) delete process.env.TZ;
-      else process.env.TZ = before;
-    }
-  };
+    });
 
   it.each(['America/Chicago', 'Pacific/Auckland', 'UTC'])(
     'is the day on which the interview finished, in UTC, in the time zone %s',
@@ -960,22 +922,17 @@ describe('a dynamic attribute whose column has the name of another', () => {
 
   it('keeps both values, and reports the renamed column of an interview attribute as one of the participant', async () => {
     const { files, warnings } = await exportOf(
-      { ...emptyInterview, network: interview.network },
-      {
-        ...codebook,
-        ...clashing(
-          { variables: { [EGO_AGE]: { name: 'age', type: 'number' } } },
-          {
-            [attribute('interview age')]: {
-              name: 'age',
-              type: 'number',
-              value: { number: 99 },
-            },
+      interview,
+      clashing(
+        { variables: { [EGO_AGE]: { name: 'age', type: 'number' } } },
+        {
+          [attribute('interview age')]: {
+            name: 'age',
+            type: 'number',
+            value: { number: 99 },
           },
-        ),
-        node: undefined,
-        edge: undefined,
-      },
+        },
+      ),
     );
     const [ego] = csvFile(files, '_ego.csv').rows;
     expect(ego?.get('age')).toBe('17');

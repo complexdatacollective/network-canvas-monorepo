@@ -26,21 +26,13 @@ import {
   testVariableId,
 } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
-import type { ExportOptions } from '../../../options';
 import { columnCodebook } from '../../../utils/columnCodebook';
+import { exportOptions } from '../../__tests__/namesFixture';
 import getDataElementGenerator from '../generateDataElements';
 import getKeyElementGenerator from '../generateKeyElements';
 import { type LabelledProtocol, nodeLabeller } from '../nodeLabel';
 
-const exportOptions: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: false,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options = exportOptions(false);
 
 const PERSON = testTypeId('person');
 const NAME = testVariableId('name-uuid');
@@ -86,12 +78,12 @@ const labelsOf = async (
   const { keyIds } = await getKeyElementGenerator(
     protocol.codebook,
     columns,
-    exportOptions,
+    options,
   )({ ego: [], node: nodes, edge: [] });
   const fragment = getDataElementGenerator(
     protocol.codebook,
     columns,
-    exportOptions,
+    options,
     keyIds,
     nodeLabeller(protocol, {
       nodes,
