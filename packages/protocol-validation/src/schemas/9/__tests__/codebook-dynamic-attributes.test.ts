@@ -86,6 +86,7 @@ const OPTIONS = [
   { id: OTHER, value: 'other', label: { en: 'Other', fr: 'Autre' } },
 ];
 const NAMED = { value: NICKNAME };
+const FIXED_NUMBER = { number: 1 };
 
 /** A case for when a condition is met, and the value otherwise, if any. */
 const casesOf = (value: unknown, otherwise?: unknown) => ({
@@ -260,6 +261,64 @@ describe('a dynamic attribute', () => {
       },
     ]);
   });
+
+  it.each<readonly [string, Draft, string]>([
+    ['a value of Text', { type: 'text', value: { value: '' } }, 'value.value'],
+    [
+      'a value of Number',
+      { type: 'number', value: { value: '' } },
+      'value.value',
+    ],
+    [
+      'a value of Date',
+      { type: 'datetime', value: { value: '' } },
+      'value.value',
+    ],
+    [
+      'the value of a case',
+      { type: 'number', value: casesOf({ value: '' }, FIXED_NUMBER) },
+      'value.cases.0.value.value',
+    ],
+    [
+      'the value otherwise',
+      { type: 'number', value: casesOf(FIXED_NUMBER, { value: '' }) },
+      'value.otherwise.value',
+    ],
+  ])(
+    'is reported once in a protocol when it does not have %s yet',
+    (_, definition, path) => {
+      const EMPTY = testId('empty');
+      const problems = problemsOf(
+        protocolWithDefinitions({
+          person: {
+            conditions: {
+              [KNOWN]: {
+                about: 'node',
+                rules: [
+                  {
+                    type: 'node',
+                    id: testId('known rule'),
+                    options: {
+                      type: PERSON,
+                      attribute: testVariableId('name'),
+                      operator: 'EXISTS',
+                    },
+                  },
+                ],
+              },
+            },
+            dynamicAttributes: { [EMPTY]: { name: 'Empty', ...definition } },
+          },
+        }),
+      );
+      expect(problems).toEqual([
+        {
+          path: `codebook.node.${PERSON}.dynamicAttributes.${EMPTY}.${path}`,
+          message: 'Choose the value of this dynamic attribute.',
+        },
+      ]);
+    },
+  );
 
   it('has a name, and may have a note that is not blank', () => {
     const value = { type: 'text', value: NAMED };

@@ -780,6 +780,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         owner,
         id,
       )) {
+        // The definition's own schema reports a value that is not chosen yet.
+        if (problem.code === 'valueMissing') continue;
         reportIssue({ ...problem, path: [...path, ...problem.path] });
       }
     }
