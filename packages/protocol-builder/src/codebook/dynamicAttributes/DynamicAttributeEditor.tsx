@@ -237,6 +237,8 @@ type DynamicAttributeEditorProps = Readonly<{
     id: string,
     result: DynamicAttributeResult,
   ) => void | DialogFormErrors | Promise<void | DialogFormErrors>;
+  /** Why the attribute cannot be saved at the moment (see `DialogForm`). */
+  unavailable?: string | undefined;
   finalFocus?: DialogProps['finalFocus'];
 }>;
 
@@ -253,6 +255,7 @@ export function DynamicAttributeEditor({
   owner,
   attributeId,
   onSave,
+  unavailable,
   finalFocus,
 }: DynamicAttributeEditorProps) {
   const intl = useAppIntl();
@@ -313,6 +316,7 @@ export function DynamicAttributeEditor({
       formId="dynamic-attribute"
       document={opened.form}
       submitLabel={intl.formatMessage(commonMessages.save)}
+      unavailable={unavailable}
       finalFocus={finalFocus}
       validate={(values) => {
         const result = resultOf(values);

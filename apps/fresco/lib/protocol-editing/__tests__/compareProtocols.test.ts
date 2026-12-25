@@ -316,9 +316,44 @@ describe('the changes between two versions of a protocol', () => {
         kind: 'removed',
         label: 'old',
         what,
+        affectsData: true,
         place: null,
       }),
     ]);
+  });
+
+  it('name the function that skip logic compares, in each version', () => {
+    const functionId = createProtocolObjectId();
+    const skippingWith = (protocol: CurrentProtocol, nodeType: string) =>
+      Object.assign(stageOf(protocol, sociogram), {
+        functions: { [functionId]: { function: 'numberOfNodes', nodeType } },
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            join: 'AND',
+            rules: [
+              {
+                id: createProtocolObjectId(),
+                type: 'function',
+                options: {
+                  function: functionId,
+                  operator: 'GREATER_THAN',
+                  value: 2,
+                },
+              },
+            ],
+          },
+        },
+      });
+    const from = fixtureProtocol();
+    skippingWith(from, person);
+    const to = fixtureProtocol();
+    skippingWith(to, fixtureTypeId('node', 'family member'));
+    const change = compareProtocols({ from, to, intl }).find(
+      ({ area }) => area === 'path',
+    );
+    expect(change?.before).toMatch(/person.* is greater than 2/u);
+    expect(change?.after).toMatch(/family member.* is greater than 2/u);
   });
 
   it('include the resources, the languages and the details', () => {

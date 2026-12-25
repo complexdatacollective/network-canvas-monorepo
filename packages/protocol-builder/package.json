@@ -81,6 +81,7 @@
     "./review/useReviewAvailability": "./src/review/useReviewAvailability.ts",
     "./review/useReviewControl": "./src/review/useReviewControl.ts",
     "./review/useReviewSessionState": "./src/review/useReviewSessionState.ts",
+    "./rules/functionReadingAtSite": "./src/rules/functionReadingAtSite.ts",
     "./rules/ruleDescription": "./src/rules/ruleDescription.ts",
     "./rules/RulePreview": "./src/rules/RulePreview.tsx",
     "./stage-editor-contract": "./src/stage-editor-contract.ts",

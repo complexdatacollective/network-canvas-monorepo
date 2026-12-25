@@ -79,7 +79,8 @@ export function planCommitResources(
   ]);
 }
 
-function changedSections(
+/** The sections that differ, and those that `after` no longer has. */
+export function changedSections(
   before: ReadonlyMap<ProtocolSectionId, SectionDoc>,
   after: ReadonlyMap<ProtocolSectionId, SectionDoc>,
 ): SectionWrite[] {

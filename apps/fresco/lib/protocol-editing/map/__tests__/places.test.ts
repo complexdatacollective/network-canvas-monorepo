@@ -4,8 +4,15 @@ import {
   getSkipDestinationDependentStages,
   stagesBlockingMove,
 } from '@codaco/protocol-builder-core/stages/stageGuards';
-import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import {
+  fixtureProtocol,
+  fixtureTypeId,
+} from '@codaco/protocol-builder/testing/protocolFixture';
+import {
+  type CurrentProtocol,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 
 import {
   deletionBlock,
@@ -181,5 +188,33 @@ describe('withoutSkipLogic', () => {
     );
     const { skipLogic: _, ...expected } = one;
     expect(changed.stages.find(({ id }) => id === one.id)).toEqual(expected);
+  });
+
+  it('removes a function that only the skip logic compares', () => {
+    const [ONLY_SKIP, ALSO_TEXT] = [testId('skip'), testId('text')];
+    const protocol = fixtureProtocol();
+    const stage = protocol.stages.find(({ type }) => type === 'Information');
+    const nodeType = fixtureTypeId('node', 'person');
+    if (stage?.type !== 'Information') throw new Error('No Information stage');
+    const use = { function: 'numberOfNodes', nodeType } as const;
+    const rule = (id: string) => ({
+      id: testId(`rule ${id}`),
+      type: 'function' as const,
+      options: { function: id, operator: 'GREATER_THAN' as const, value: 2 },
+    });
+    const shown = dynamicValueNameFor({ kind: 'function', id: ALSO_TEXT });
+    stage.functions = { [ONLY_SKIP]: use, [ALSO_TEXT]: use };
+    stage.content = { 'en-US': `There are {${shown}}.` };
+    stage.skipLogic = {
+      action: 'SKIP',
+      filter: { join: 'AND', rules: [rule(ONLY_SKIP), rule(ALSO_TEXT)] },
+    };
+
+    const changed = withoutSkipLogic(protocol, stage.id);
+
+    expect(changed.stages.find(({ id }) => id === stage.id)).toMatchObject({
+      functions: { [ALSO_TEXT]: use },
+    });
+    expect(JSON.stringify(changed)).not.toContain(ONLY_SKIP);
   });
 });

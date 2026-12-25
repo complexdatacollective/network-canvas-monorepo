@@ -201,8 +201,8 @@ export const useMapText = (
     const nameOfStage = (stageId: string) =>
       stageName(labels.get(stageId) ?? '', intl);
 
-    const condition = (filter: Filter) =>
-      describeCondition(filter, protocol, intl);
+    const condition = (filter: Filter, stageId: string) =>
+      describeCondition(filter, stageId, protocol, intl);
 
     /** The stage that a path leads to: a decision point is part of a stage. */
     const destinationOf = ({ to }: MapLink) => {
@@ -219,7 +219,7 @@ export const useMapText = (
           ? intl.formatMessage(messages.otherwiseContinues, { stage: next })
           : intl.formatMessage(messages.showsWhen, {
               stage: next,
-              condition: condition(link.when),
+              condition: condition(link.when, decision.guards),
             });
       }
       const stage = destinationOf(link);
@@ -230,11 +230,11 @@ export const useMapText = (
       }
       return stage === null
         ? intl.formatMessage(messages.endsWhen, {
-            condition: condition(link.when),
+            condition: condition(link.when, decision.guards),
           })
         : intl.formatMessage(messages.skipsWhen, {
             stage,
-            condition: condition(link.when),
+            condition: condition(link.when, decision.guards),
           });
     };
 
@@ -333,7 +333,7 @@ export const useMapText = (
         const isShown = rule === links.at(-1);
         return intl.formatMessage(
           isShown ? messages.shownWhen : messages.skippedWhen,
-          { condition: condition(rule.when) },
+          { condition: condition(rule.when, item.id) },
         );
       },
       describePath,

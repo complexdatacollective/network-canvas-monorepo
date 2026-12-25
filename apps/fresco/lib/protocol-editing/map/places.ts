@@ -5,7 +5,10 @@ import {
   isLastFinishStage,
   stagesBlockingMove,
 } from '@codaco/protocol-builder-core/stages/stageGuards';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  withoutUnusedTextDefinitions,
+} from '@codaco/protocol-validation';
 
 type Stages = CurrentProtocol['stages'];
 
@@ -75,6 +78,7 @@ export const withMoves = (
       : { ...current, stages: others.toSpliced(at, 0, moved) };
   }, protocol);
 
+/** Also removes the functions of the stage that only its skip logic compares. */
 export const withoutSkipLogic = (
   protocol: CurrentProtocol,
   stageId: string,
@@ -83,7 +87,7 @@ export const withoutSkipLogic = (
   stages: protocol.stages.map((stage) => {
     if (stage.id !== stageId || !('skipLogic' in stage)) return stage;
     const { skipLogic: _, ...rest } = stage;
-    return rest;
+    return withoutUnusedTextDefinitions(rest, protocol.localization);
   }),
 });
 

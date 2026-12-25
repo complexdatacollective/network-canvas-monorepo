@@ -11,11 +11,13 @@ import type {
   CreateInputSchema,
   StageCodebookSection,
 } from '../contract/schemas.ts';
+import { withoutVersionsForCodebookChange } from '../operations/removedOptionVersions.ts';
 import { retirableAssetsInSections } from '../retiredAssets.ts';
 import type { SectionDoc } from '../sections/apply.ts';
 import { isEmptyInterviewSection } from '../sections/protocolDocument.ts';
 import {
   ASSETS_SECTION,
+  protocolSections,
   SETTINGS_SECTION,
   STAGE_ORDER_SECTION,
 } from '../sections/protocolSections.ts';
@@ -28,8 +30,10 @@ import {
 import { sectionShapeIssues } from '../sections/validation.ts';
 import { clearEncryptedAttributes } from '../stages/encryptedAttributes.ts';
 import { isLastAnonymisationStage } from '../stages/stageGuards.ts';
+import { assembledCurrentProtocol } from './assembledCurrentProtocol.ts';
 import { documentsAfter } from './documentsAfter.ts';
 import { nodeTypeWrites } from './nodeTypeWrites.ts';
+import { changedSections } from './operationPlans.ts';
 import type {
   Blocked,
   InvalidSection,
@@ -233,15 +237,58 @@ function planCarried(
     assetEntries,
     retire,
   );
+  return withoutRemovedOptions({ documents, access }, [
+    ...writes,
+    ...(manifest === undefined ? [] : [[ASSETS_SECTION, manifest] as const]),
+    ...(settings === undefined ? [] : [[SETTINGS_SECTION, settings] as const]),
+    ...carried.writes,
+  ]);
+}
+
+/**
+ * `writes`, and what else has to be written so that no text in the protocol has
+ * a version for an option that they delete from the codebook (see
+ * `withoutVersionsForCodebookChange`).
+ */
+function withoutRemovedOptions(
+  { documents, access }: PlanContext,
+  writes: readonly SectionWrite[],
+): PlannedWrites | Blocked {
+  if (!writes.some(([id]) => parseSectionId(id).kind.startsWith('codebook'))) {
+    return { status: 'ok', writes };
+  }
+  const tolerant = { tolerateStageOrder: true };
+  const next = documentsAfter(documents, writes);
+  const { interfaceText } = next[SETTINGS_SECTION] ?? {};
+  // Assembling a protocol leaves out the interface text that no stage shows,
+  // which must stay stored.
+  const after = {
+    ...assembledCurrentProtocol(next, tolerant),
+    ...(interfaceText === undefined ? {} : { interfaceText }),
+  };
+  const pruned = withoutVersionsForCodebookChange(
+    assembledCurrentProtocol(documents, tolerant),
+    after,
+  );
+  if (pruned === after) return { status: 'ok', writes };
+  const changed = new Map(
+    changedSections(protocolSections(after), protocolSections(pruned)),
+  );
+  const written = new Set(writes.map(([id]) => id));
+  const others = [...changed].filter(([id]) => !written.has(id));
+  const blocked = access.blockedBy(
+    others.map(([id]) => id),
+    written,
+  );
+  if (blocked.length > 0) return { status: 'blocked', blocked };
   return {
     status: 'ok',
     writes: [
-      ...writes,
-      ...(manifest === undefined ? [] : [[ASSETS_SECTION, manifest] as const]),
-      ...(settings === undefined
-        ? []
-        : [[SETTINGS_SECTION, settings] as const]),
-      ...carried.writes,
+      ...writes.map(([id, document]): SectionWrite => [
+        id,
+        changed.get(id) ?? document,
+      ]),
+      ...others,
     ],
   };
 }

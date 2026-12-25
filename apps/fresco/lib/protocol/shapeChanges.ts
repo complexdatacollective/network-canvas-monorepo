@@ -7,6 +7,7 @@ type Attribute = Readonly<{
 type Entity = Readonly<{
   name?: string;
   variables?: Readonly<Record<string, Attribute>>;
+  dynamicAttributes?: Readonly<Record<string, Attribute>>;
 }>;
 
 /** What is compared of a codebook, of schema 8 or 9. */
@@ -14,13 +15,14 @@ export type CodebookShape = Readonly<{
   node?: Readonly<Record<string, Entity>>;
   edge?: Readonly<Record<string, Entity>>;
   ego?: Entity;
+  interview?: Entity;
   layouts?: Readonly<Record<string, Readonly<{ name: string }>>>;
 }>;
 
-/** An entity type and its attributes. Ego has no type. */
+/** An entity type and its attributes. Ego and the interview have no type. */
 type Owner =
   | { entity: 'node' | 'edge'; typeId: string; typeName: string }
-  | { entity: 'ego' };
+  | { entity: 'ego' | 'interview' };
 
 type ChangedAttribute = Owner & { attributeId: string; attributeName: string };
 
@@ -43,16 +45,22 @@ export type ShapeChange =
     } & ChangedAttribute)
   | { kind: 'layoutRemoved'; layoutId: string; layoutName: string };
 
+const attributesOf = ({ variables, dynamicAttributes }: Entity) => ({
+  ...variables,
+  ...dynamicAttributes,
+});
+
 function attributeChanges(
   owner: Owner,
   before: Entity,
   after: Entity,
   layouts: CodebookShape['layouts'] = {},
 ): ShapeChange[] {
-  return Object.entries(before.variables ?? {}).flatMap(
+  const kept = attributesOf(after);
+  return Object.entries(attributesOf(before)).flatMap(
     ([attributeId, attribute]): ShapeChange[] => {
       const changed = { ...owner, attributeId, attributeName: attribute.name };
-      const next = after.variables?.[attributeId];
+      const next = kept[attributeId];
       if (!next) {
         // A schema 8 layout attribute is a layout with the same id in schema 9.
         const moved = attribute.type === 'layout' && attributeId in layouts;
@@ -68,9 +76,9 @@ function attributeChanges(
           },
         ];
       }
-      const kept = new Set(next.options?.map(({ value }) => value));
+      const values = new Set(next.options?.map(({ value }) => value));
       return (attribute.options ?? [])
-        .filter(({ value }) => !kept.has(value))
+        .filter(({ value }) => !values.has(value))
         .map(({ value }) => ({ kind: 'optionRemoved', ...changed, value }));
     },
   );
@@ -104,7 +112,9 @@ export function shapeChanges(
     }));
   return [
     ...ofTypes,
-    ...attributeChanges({ entity: 'ego' }, from.ego ?? {}, to.ego ?? {}),
+    ...(['ego', 'interview'] as const).flatMap((entity) =>
+      attributeChanges({ entity }, from[entity] ?? {}, to[entity] ?? {}),
+    ),
     ...ofLayouts,
   ];
 }

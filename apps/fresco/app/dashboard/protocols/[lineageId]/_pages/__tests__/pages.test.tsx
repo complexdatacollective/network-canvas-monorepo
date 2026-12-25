@@ -812,7 +812,9 @@ describe('the Details page', () => {
         expect.anything(),
       ),
     );
-    expect(nameField()).toHaveValue(fixtureProtocol().name);
+    await waitFor(() =>
+      expect(nameField()).toHaveValue(fixtureProtocol().name),
+    );
   });
 
   it('turns the review on and off with one change each', async () => {

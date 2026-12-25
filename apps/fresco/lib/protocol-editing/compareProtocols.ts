@@ -281,6 +281,7 @@ const renamed = (before: string | undefined, after: string | undefined) =>
 
 const describeSkipLogic = (
   { action, filter, destination }: SkipLogic,
+  stageId: string,
   protocol: CurrentProtocol,
   intl: IntlShape,
 ) => {
@@ -290,7 +291,7 @@ const describeSkipLogic = (
   return intl.formatMessage(
     action === 'SKIP' ? messages.skippedWhen : messages.shownWhen,
     {
-      condition: describeCondition(filter, protocol, intl),
+      condition: describeCondition(filter, stageId, protocol, intl),
       destination: destination?.type ?? 'next',
       stage: stage === undefined ? '' : stageName(stage.label, intl),
     },
@@ -350,11 +351,11 @@ const pathChanges = ({ from, to, intl }: Comparison): ProtocolChange[] => {
           before:
             before.skipLogic === undefined
               ? null
-              : describeSkipLogic(before.skipLogic, from, intl),
+              : describeSkipLogic(before.skipLogic, id, from, intl),
           after:
             skipLogic === undefined
               ? null
-              : describeSkipLogic(skipLogic, to, intl),
+              : describeSkipLogic(skipLogic, id, to, intl),
           place,
         }),
       );
@@ -590,6 +591,7 @@ const ownerChanges = (
       what: intl.formatMessage(messages.dynamicAttribute, names),
       ...renamed(old?.name, current?.name),
       detail: old && current ? dynamicAttributeDetail(old, current, intl) : [],
+      affectsData: affected.has(id),
       place: current
         ? { page: 'codebook', link: { ...owner, attribute: id } }
         : null,

@@ -72,6 +72,32 @@ describe('the data changes of a publication', () => {
       data: { dataChanges: [expect.stringContaining('layout “Circle”')] },
     });
   });
+
+  it('name the interview as the owner of its dynamic attributes', async () => {
+    const attribute = {
+      entity: 'interview',
+      attributeId: 'season',
+      attributeName: 'season',
+    } as const;
+    vi.mocked(reviewPublication).mockResolvedValue({
+      ...review,
+      dataChanges: [
+        { kind: 'attributeRemoved', ...attribute },
+        {
+          kind: 'attributeTypeChanged',
+          ...attribute,
+          from: 'text',
+          to: 'number',
+        },
+        { kind: 'optionRemoved', ...attribute, value: 'winter' },
+      ],
+    });
+    expect((await publisher.review()).data?.dataChanges).toEqual([
+      'New interviews will not include the attribute “season” of the interview.',
+      'The attribute “season” of the interview will have a different attribute type in new interviews.',
+      'The attribute “season” of the interview will not have the option “winter” in new interviews.',
+    ]);
+  });
 });
 
 describe('the changes of a publication', () => {
@@ -97,6 +123,24 @@ describe('the changes of a publication', () => {
     readVersion.mockResolvedValue({ data: null, error: null });
     vi.mocked(reviewPublication).mockResolvedValue({ ...review, live });
     expect((await publisher.review()).data?.changes).toBeNull();
+  });
+});
+
+describe('a problem that blocks a publication', () => {
+  it('leads to the page of the languages when it is in the interface text', async () => {
+    vi.mocked(reviewPublication).mockResolvedValue({
+      ...review,
+      issues: [
+        {
+          code: 'custom',
+          path: ['interfaceText', 'navigation', 'back', 'en'],
+          message: 'A problem',
+        },
+      ],
+    });
+    expect((await publisher.review()).data?.issues).toEqual([
+      expect.objectContaining({ place: { page: 'languages' } }),
+    ]);
   });
 });
 

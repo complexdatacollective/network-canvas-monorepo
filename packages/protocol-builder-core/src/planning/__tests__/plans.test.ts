@@ -5,6 +5,9 @@ import { withoutSuppliedWording } from '@codaco/interview/supplied-wording';
 import {
   type CurrentProtocol,
   CurrentProtocolSchema,
+  dynamicValueNameFor,
+  optionCaseKey,
+  validateProtocol,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
@@ -19,6 +22,7 @@ import {
 } from '../../sections/protocolSections.ts';
 import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
 import { sectionShapeIssues } from '../../sections/validation.ts';
+import { interviewCategoricalAttribute } from '../../testing/categoricalDynamicAttribute.ts';
 import { testId, testVariableId } from '../../testing/testId.ts';
 import { assembledCurrentProtocol } from '../assembledCurrentProtocol.ts';
 import {
@@ -170,6 +174,145 @@ describe('planSubmit', () => {
         planSubmit(held, { sectionId: INTERVIEW, document: interviewDocument }),
       ).writes,
     ).toEqual([[INTERVIEW, interviewDocument]]);
+  });
+});
+
+describe('deleting an option that text has a version for', () => {
+  const WEATHER = testId('dynamic/weather');
+  const [SUN, RAIN, SNOW] = ['sun', 'rain', 'snow'].map((value) => ({
+    id: testId(`option/${value}`),
+    value,
+    label: { en: value },
+  }));
+  const [nodeType] = Object.keys(development.codebook.node ?? {});
+  if (!SUN || !RAIN || !SNOW || !nodeType) throw new Error('Nothing to test');
+  const weather = { id: WEATHER, name: 'weather', nodeType };
+  const before = interviewCategoricalAttribute({
+    ...weather,
+    options: [SUN, RAIN, SNOW],
+  });
+  const after = interviewCategoricalAttribute({
+    ...weather,
+    options: [SUN, SNOW],
+  });
+  const name = dynamicValueNameFor({
+    kind: 'interviewDynamicAttribute',
+    id: WEATHER,
+  });
+  const text = (...options: { id: string; value: string }[]) =>
+    `{${name}, select, missing {Hello} ${options
+      .map(({ id, value }) => `${optionCaseKey(id)} {${value}}`)
+      .join(' ')} other {Hello}}`;
+  const settings = documents[SETTINGS_SECTION] ?? {};
+  // No stage shows this wording, so the assembled protocol leaves it out.
+  const unshown = { notShown: { heading: { en: 'Kept' } } };
+  const chosen: PlanContext['documents'] = {
+    ...documents,
+    [INTERVIEW]: before,
+    [STAGE]: { ...stageDocument, content: { en: text(SUN, RAIN) } },
+    [SETTINGS_SECTION]: {
+      ...settings,
+      interfaceText: {
+        ...unshown,
+        navigation: { back: { en: text(SUN, RAIN) } },
+      },
+    },
+  };
+  const validity = async (
+    writes: Parameters<typeof documentsAfter>[1],
+  ): Promise<unknown> => {
+    const result = await validateProtocol(
+      assembledCurrentProtocol(documentsAfter(chosen, writes)),
+    );
+    return result.success ? 'valid' : result.error;
+  };
+
+  it('starts from a valid protocol', async () => {
+    expect(await validity([])).toBe('valid');
+  });
+
+  it('takes the versions out of the stages and the interface text', async () => {
+    const plan = planned(
+      planSubmit(
+        { documents: chosen, access: LEASE },
+        { sectionId: INTERVIEW, document: after },
+      ),
+    );
+    expect(new Set(idsOf(plan.writes))).toEqual(
+      new Set([INTERVIEW, STAGE, SETTINGS_SECTION]),
+    );
+    const written = documentsAfter(chosen, plan.writes);
+    expect(written[STAGE]?.content).toEqual({ en: text(SUN) });
+    expect(written[SETTINGS_SECTION]).toEqual({
+      ...settings,
+      interfaceText: {
+        ...unshown,
+        navigation: { back: { en: text(SUN) } },
+      },
+    });
+    expect(await validity(plan.writes)).toBe('valid');
+  });
+
+  it('writes each section once when the option is deleted from a stage editor', async () => {
+    const request = {
+      document: chosen[STAGE] ?? {},
+      codebook: [{ sectionId: INTERVIEW, document: Redacted.make(after) }],
+    };
+    const submitted = planned(
+      planSubmit(
+        { documents: chosen, access: LEASE },
+        { ...request, sectionId: STAGE },
+      ),
+    );
+    expect(idsOf(submitted.writes)).toEqual([
+      STAGE,
+      INTERVIEW,
+      SETTINGS_SECTION,
+    ]);
+    expect(await validity(submitted.writes)).toBe('valid');
+
+    const created = planned(
+      planCreate(
+        { documents: chosen, access: LEASE },
+        {
+          ...request,
+          kind: 'stage',
+          document: {
+            type: 'Information',
+            label: 'Weather',
+            content: { en: text(SUN, RAIN) },
+          },
+          nextId: () => testId('created'),
+        },
+      ),
+    );
+    expect(idsOf(created.writes)).toEqual([
+      created.sectionId,
+      STAGE_ORDER_SECTION,
+      INTERVIEW,
+      STAGE,
+      SETTINGS_SECTION,
+    ]);
+    expect(await validity(created.writes)).toBe('valid');
+  });
+
+  it('is refused while somebody edits a section that has the versions', () => {
+    expect(
+      planSubmit(
+        { documents: chosen, access: heldElsewhere(STAGE) },
+        { sectionId: INTERVIEW, document: after },
+      ),
+    ).toEqual({ status: 'blocked', blocked: [{ sectionId: STAGE }] });
+  });
+
+  it('writes no other section when no option is deleted', () => {
+    const plan = planned(
+      planSubmit(
+        { documents: chosen, access: LEASE },
+        { sectionId: INTERVIEW, document: before },
+      ),
+    );
+    expect(plan.writes).toEqual([[INTERVIEW, before]]);
   });
 });
 

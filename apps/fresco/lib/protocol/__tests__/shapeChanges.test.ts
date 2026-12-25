@@ -138,4 +138,51 @@ describe('shapeChanges', () => {
     ]);
     expect(shapeChanges(from, base)).toHaveLength(2);
   });
+
+  it('compares the dynamic attributes of each type, of ego and of the interview', () => {
+    const attribute = { name: 'size', type: 'number' };
+    const owner = { dynamicAttributes: { size: attribute } };
+    const from: CodebookShape = {
+      node: { person: { name: 'Person', ...owner } },
+      edge: { friend: { name: 'Friend', ...owner } },
+      ego: owner,
+      interview: {
+        dynamicAttributes: {
+          size: attribute,
+          season: {
+            name: 'season',
+            type: 'categorical',
+            options: [{ value: 'summer' }, { value: 'winter' }],
+          },
+        },
+      },
+    };
+    expect(shapeChanges(from, from)).toEqual([]);
+    expect(
+      shapeChanges(from, {
+        node: { person: { name: 'Person' } },
+        edge: {
+          friend: {
+            name: 'Friend',
+            dynamicAttributes: { size: { name: 'size', type: 'text' } },
+          },
+        },
+        interview: {
+          dynamicAttributes: {
+            season: {
+              name: 'season',
+              type: 'categorical',
+              options: [{ value: 'summer' }],
+            },
+          },
+        },
+      }),
+    ).toMatchObject([
+      { kind: 'attributeRemoved', entity: 'node', attributeId: 'size' },
+      { kind: 'attributeTypeChanged', entity: 'edge', from: 'number' },
+      { kind: 'attributeRemoved', entity: 'ego', attributeId: 'size' },
+      { kind: 'attributeRemoved', entity: 'interview', attributeId: 'size' },
+      { kind: 'optionRemoved', entity: 'interview', value: 'winter' },
+    ]);
+  });
 });

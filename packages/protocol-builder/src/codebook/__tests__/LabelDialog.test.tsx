@@ -58,23 +58,29 @@ const saveAdultElsewhere = (age: number) =>
     );
   });
 
-const renderPill = () => {
+const pill = (readOnly: boolean) => (
+  <CodebookDefinitionStoryHost
+    person={(person) => ({ ...person, label: { 'en-US': 'Somebody' } })}
+  >
+    <PillHarness
+      roles={['node']}
+      types={{ node: PERSON }}
+      valueName={dynamicValueNameFor({ kind: 'label', role: 'node' })}
+      Editor={LabelDialog}
+      readOnly={readOnly}
+    />
+    <ElsewhereWriter />
+  </CodebookDefinitionStoryHost>
+);
+
+/** Shows the pill; `loseEditing` makes its text read-only, as a takeover does. */
+const renderEditablePill = () => {
   const user = userEvent.setup();
-  render(
-    <CodebookDefinitionStoryHost
-      person={(person) => ({ ...person, label: { 'en-US': 'Somebody' } })}
-    >
-      <PillHarness
-        roles={['node']}
-        types={{ node: PERSON }}
-        valueName={dynamicValueNameFor({ kind: 'label', role: 'node' })}
-        Editor={LabelDialog}
-      />
-      <ElsewhereWriter />
-    </CodebookDefinitionStoryHost>,
-  );
-  return user;
+  const { rerender } = render(pill(false));
+  return { user, loseEditing: () => rerender(pill(true)) };
 };
+
+const renderPill = () => renderEditablePill().user;
 
 const stored = () => screen.getByTestId('stored');
 
@@ -164,5 +170,22 @@ describe('the dialog of a node’s label pill', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(stored()).toHaveTextContent('Someone else');
+  });
+
+  it('keeps what was typed when editing is lost, and refuses to save it', async () => {
+    const { user, loseEditing } = renderEditablePill();
+    const dialog = await openPill(user);
+    await typeInLabel(user, dialog, 'ZZZ');
+
+    loseEditing();
+
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('ZZZ');
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).toHaveAccessibleDescription(/./);
+    await user.click(save);
+    expect(dialog).toHaveTextContent('ZZZ');
+    expect(stored()).not.toHaveTextContent('ZZZ');
   });
 });

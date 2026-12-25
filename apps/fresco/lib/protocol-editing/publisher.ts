@@ -36,23 +36,23 @@ const messages = defineMessages({
   attributeRemoved: {
     id: 'fresco.publisher.attributeRemoved',
     defaultMessage:
-      '{entity, select, node {New interviews will not collect the attribute “{attribute}” of the node type “{type}”.} edge {New interviews will not collect the attribute “{attribute}” of the edge type “{type}”.} other {New interviews will not collect the attribute “{attribute}” of ego.}}',
+      '{entity, select, node {New interviews will not include the attribute “{attribute}” of the node type “{type}”.} edge {New interviews will not include the attribute “{attribute}” of the edge type “{type}”.} interview {New interviews will not include the attribute “{attribute}” of the interview.} other {New interviews will not include the attribute “{attribute}” of ego.}}',
     description:
-      'Shown before a protocol is published. An attribute of the version that is used now is not in the draft. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant.',
+      'Shown before a protocol is published. An attribute of the version that is used now is not in the draft. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant. An attribute of the interview describes the whole interview, and its value is calculated from the answers.',
   },
   attributeTypeChanged: {
     id: 'fresco.publisher.attributeTypeChanged',
     defaultMessage:
-      '{entity, select, node {The attribute “{attribute}” of the node type “{type}” will have a different attribute type in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will have a different attribute type in new interviews.} other {The attribute “{attribute}” of ego will have a different attribute type in new interviews.}}',
+      '{entity, select, node {The attribute “{attribute}” of the node type “{type}” will have a different attribute type in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will have a different attribute type in new interviews.} interview {The attribute “{attribute}” of the interview will have a different attribute type in new interviews.} other {The attribute “{attribute}” of ego will have a different attribute type in new interviews.}}',
     description:
-      'Shown before a protocol is published. An attribute has another type, for example number in place of text, in the draft than in the version that is used now. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant.',
+      'Shown before a protocol is published. An attribute has another type, for example number in place of text, in the draft than in the version that is used now. attribute is its name, and type is the name of the node type or edge type that it belongs to. Ego is the participant. An attribute of the interview describes the whole interview, and its value is calculated from the answers.',
   },
   optionRemoved: {
     id: 'fresco.publisher.optionRemoved',
     defaultMessage:
-      '{entity, select, node {The attribute “{attribute}” of the node type “{type}” will not have the option “{value}” in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will not have the option “{value}” in new interviews.} other {The attribute “{attribute}” of ego will not have the option “{value}” in new interviews.}}',
+      '{entity, select, node {The attribute “{attribute}” of the node type “{type}” will not have the option “{value}” in new interviews.} edge {The attribute “{attribute}” of the edge type “{type}” will not have the option “{value}” in new interviews.} interview {The attribute “{attribute}” of the interview will not have the option “{value}” in new interviews.} other {The attribute “{attribute}” of ego will not have the option “{value}” in new interviews.}}',
     description:
-      'Shown before a protocol is published. An option of an attribute in the version that is used now is not in the draft. value is the stored value of the option, attribute is the name of the attribute, and type is the name of the node type or edge type that it belongs to. Ego is the participant.',
+      'Shown before a protocol is published. An option of an attribute in the version that is used now is not in the draft. value is the stored value of the option, attribute is the name of the attribute, and type is the name of the node type or edge type that it belongs to. Ego is the participant. An attribute of the interview describes the whole interview, and its value is calculated from the answers.',
   },
   layoutRemoved: {
     id: 'fresco.publisher.layoutRemoved',
@@ -71,7 +71,7 @@ const describeDataChange = (change: ShapeChange, intl: IntlShape) => {
   }
   return intl.formatMessage(messages[change.kind], {
     entity: change.entity,
-    type: change.entity === 'ego' ? '' : change.typeName,
+    type: 'typeName' in change ? change.typeName : '',
     attribute: change.kind === 'typeRemoved' ? '' : change.attributeName,
     value: change.kind === 'optionRemoved' ? String(change.value) : '',
   });
@@ -94,6 +94,7 @@ const placeOfIssue = (
     case 'assetManifest':
       return { page: 'resources' };
     case 'localization':
+    case 'interfaceText':
       return { page: 'languages' };
     case undefined:
     default:
