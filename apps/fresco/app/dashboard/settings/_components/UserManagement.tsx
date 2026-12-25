@@ -1021,7 +1021,6 @@ export default function UserManagement({
                 onClick={() => setIsChangingPassword(true)}
                 size="sm"
                 className="tablet-landscape:w-auto w-full"
-                color="primary"
               >
                 {intl.formatMessage(messages.changePassword)}
               </Button>
@@ -1113,7 +1112,6 @@ export default function UserManagement({
           <Button
             onClick={() => setIsCreating(true)}
             size="sm"
-            color="primary"
             icon={<Plus />}
             className="shrink-0"
           >
@@ -1129,6 +1127,7 @@ export default function UserManagement({
           floatingBar={
             <DataTableFloatingBar table={table}>
               <Button
+                size="sm"
                 onClick={() =>
                   handleDeleteSelected(
                     table.getSelectedRowModel().rows.map((r) => r.original),

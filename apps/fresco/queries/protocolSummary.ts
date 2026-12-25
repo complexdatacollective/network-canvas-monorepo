@@ -1,7 +1,9 @@
 import { maxBy, sumBy } from 'es-toolkit';
 
+import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
+import { isSameAsPublished } from '~/lib/protocol-draft/isSameAsPublished';
 import type {
   DraftSummary,
   ProtocolListItem,
@@ -66,7 +68,7 @@ const readDrafts = async (lineageId?: string) => {
       sequence: true,
       cleanSequence: true,
       updatedAt: true,
-      baseVersion: { select: { versionNumber: true } },
+      baseVersion: { select: { versionNumber: true, schemaVersion: true } },
       events: {
         select: { authorName: true },
         orderBy: { sequence: 'desc' },
@@ -82,32 +84,39 @@ const readDrafts = async (lineageId?: string) => {
         lease?.userId && lease.expiresAt > new Date()
           ? { userId: lease.userId, username: lease.username }
           : null;
+      const isUpgraded =
+        draft.baseVersion !== null &&
+        draft.baseVersion.schemaVersion < CURRENT_SCHEMA_VERSION;
       const summary: DraftSummary = {
         basedOnVersion:
           draft.baseVersion === null
             ? null
             : versionNumberOf(draft.baseVersion),
         sequence: Number(draft.sequence),
-        changedSincePublish: Number(draft.sequence - draft.cleanSequence),
+        changedSincePublish:
+          Number(draft.sequence - draft.cleanSequence) + (isUpgraded ? 1 : 0),
         lastEditedAt: draft.updatedAt.toISOString(),
         lastEditedBy: draft.events[0]?.authorName ?? null,
         editor,
       };
-      return [draft.lineageId, { name: draft.name, summary }] as const;
+      return [draft.lineageId, { ...draft, summary }] as const;
     }),
   );
 };
 
-/** The stored draft of a protocol, or null when it has none. */
-export const getDraftSummary = async (
-  lineageId: string,
-): Promise<DraftSummary | null> =>
-  (await readDrafts(lineageId)).get(lineageId)?.summary ?? null;
-
 type Read = ProtocolSummary & Readonly<{ lastEditedAt: string }>;
 
+type ReadOptions = Readonly<{
+  lineageId?: string;
+  /** Whether to give also a draft that is the same as a published version. */
+  withUnchangedDraft?: boolean;
+}>;
+
 /** All the protocols, or one, with their drafts and versions. */
-async function readSummaries(lineageId?: string): Promise<Read[]> {
+async function readSummaries({
+  lineageId,
+  withUnchangedDraft = false,
+}: ReadOptions = {}): Promise<Read[]> {
   const [rows, drafts] = await Promise.all([
     prisma.protocol.findMany({
       where: lineageId === undefined ? {} : lineageWhere(lineageId),
@@ -140,7 +149,11 @@ async function readSummaries(lineageId?: string): Promise<Read[]> {
 
   return [...new Set([...lineages.keys(), ...drafts.keys()])].map((id) => {
     const lineage = lineages.get(id);
-    const draft = drafts.get(id);
+    const stored = drafts.get(id);
+    const draft =
+      stored && (withUnchangedDraft || !isSameAsPublished(stored))
+        ? stored
+        : null;
     const rowsOfLineage = lineage?.versions ?? [];
     const counts = rowsOfLineage.flatMap(
       (version) => countsOf.get(version.id) ?? [],
@@ -184,11 +197,14 @@ async function readSummaries(lineageId?: string): Promise<Read[]> {
  * One protocol, with its draft and its versions, the newest first. Null when
  * `lineageId` is not the id of a protocol. It is not cached, because it says
  * who is editing now.
+ *
+ * A draft without changes is left out, unless `withUnchangedDraft` asks for it.
  */
 export async function getProtocolSummary(
   lineageId: string,
+  options?: Pick<ReadOptions, 'withUnchangedDraft'>,
 ): Promise<ProtocolSummary | null> {
-  const summaries = await readSummaries(lineageId);
+  const summaries = await readSummaries({ ...options, lineageId });
   return summaries.find((summary) => summary.lineageId === lineageId) ?? null;
 }
 

@@ -103,6 +103,36 @@ test('a link asks, and then goes where it leads', async ({ page, db }) => {
   ).toBeVisible();
 });
 
+test('the way out of the protocol asks, and then shows all protocols', async ({
+  page,
+  db,
+}) => {
+  const { editor, shell, stage } = await typeInStage(page, db);
+  await shell.allProtocols.click();
+  await editor.keepEditing();
+  expect(page.url()).toBe(stage);
+  await expect(editor.name).toHaveValue('Unsaved name');
+
+  await shell.allProtocols.click();
+  await editor.discardAndLeave();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Protocols' }),
+  ).toBeVisible();
+});
+
+test('on a phone the way out is shown while the menu is closed', async ({
+  page,
+  db,
+}) => {
+  const lineageId = await createDraft(db, protocolWith('Small study', []));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/dashboard/protocols/${lineageId}/draft/stages`);
+  await page.getByRole('link', { name: 'All protocols' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Protocols' }),
+  ).toBeVisible();
+});
+
 test('a reload asks only while the stage is not saved', async ({
   page,
   db,

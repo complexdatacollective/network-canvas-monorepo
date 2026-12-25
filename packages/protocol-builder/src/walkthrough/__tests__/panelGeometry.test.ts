@@ -7,6 +7,7 @@ import {
   ringAround,
   scrollToCentre,
   scrollToTop,
+  tallestBeside,
 } from '../panelGeometry.ts';
 
 const room = { top: 100, left: 0, width: 1200, height: 700 };
@@ -81,6 +82,26 @@ describe('besideTarget', () => {
     const placed = besideTarget(target, room, fit, 400, MIN_TALL);
     expect(placed.width).toBe(300);
     expect(placed.tall).toBe(400);
+  });
+
+  describe('in a room no wider than the panel', () => {
+    const narrow = { ...room, width: 320 };
+
+    it('leaves the start of a long section in view', () => {
+      const target = { top: 100, left: 10, width: 300, height: 2000 };
+      expect(besideTarget(target, narrow, fit, 600, MIN_TALL)).toEqual({
+        left: 10,
+        top: 450,
+        width: 300,
+        tall: 350,
+      });
+    });
+
+    it('does not let a longer step about the section cover it', () => {
+      const target = { top: 100, left: 10, width: 300, height: 2000 };
+      expect(besideTarget(target, narrow, fit, 120, MIN_TALL).tall).toBe(120);
+      expect(tallestBeside(target, narrow, fit, MIN_TALL)).toBe(350);
+    });
   });
 });
 

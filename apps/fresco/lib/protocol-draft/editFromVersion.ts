@@ -70,12 +70,15 @@ export async function editFromVersion({
   if (source === null) return { status: 'unavailable' };
   const { document, assets, lostNames } = source;
 
-  if (savedCopyName === null) {
-    // Before the lease is taken, so that nobody edits while the person decides.
-    const existing = await readDraft(lineageId);
-    if (existing && hasChanges(existing)) return { status: 'hasChanges' };
+  const existing = await readDraft(lineageId);
+  // Before the lease is taken, so that nobody edits while the person decides.
+  if (existing && hasChanges(existing) && savedCopyName === null) {
+    return { status: 'hasChanges' };
   }
-  const opened = await openDraft(lineageId, versionId);
+  // A draft that exists is replaced below, when this person has the lease.
+  const opened: Awaited<ReturnType<typeof openDraft>> = existing
+    ? { status: 'open' }
+    : await openDraft(lineageId, versionId);
   if (opened.status !== 'open') return { status: 'unavailable' };
   const lease = await acquireLease(lineageId, person, { takeOver: false });
   if (lease.status === 'held') return lease;

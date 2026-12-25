@@ -53,14 +53,14 @@ const messages = defineMessages({
  */
 export default function WalkthroughButton() {
   const intl = useAppIntl();
-  const { identity } = useStageEdit();
+  const { identity, formId } = useStageEdit();
   const ref = useRef<HTMLButtonElement>(null);
   const descriptionId = useId();
   const open = useWalkthroughState((state) => state.open);
   const collapsed = useWalkthroughState((state) => state.collapsed);
   const step = useWalkthroughState((state) => state.step);
   const steps = useWalkthrough(identity?.type)?.steps;
-  const shown = useShownSteps(steps);
+  const shown = useShownSteps(steps, formId);
   const panelOpen = open && !collapsed;
 
   // Minimizing the walkthrough hands focus to this button, and so does closing

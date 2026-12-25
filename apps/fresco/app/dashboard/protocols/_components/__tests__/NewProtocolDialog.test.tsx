@@ -184,7 +184,7 @@ describe('closing the dialog for a new protocol', () => {
     await expectClosed();
   });
 
-  it('asks also where no page is guarded, as in the setup of Fresco', async () => {
+  it('asks also where no page is guarded', async () => {
     render(
       <ShowInFresco>
         <Page />

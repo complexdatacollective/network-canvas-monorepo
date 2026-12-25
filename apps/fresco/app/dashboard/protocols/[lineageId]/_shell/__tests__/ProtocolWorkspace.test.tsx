@@ -129,6 +129,18 @@ describe('the menu of a protocol', () => {
     expect(screen.getByRole('main')).not.toContainElement(aside);
   });
 
+  it('starts with the way out to all protocols', async () => {
+    const { menu } = await open();
+    const exit = menu.getByRole('link', { name: 'All protocols' });
+    expect(exit).toHaveAttribute('href', '/dashboard/protocols');
+    expect(menu.getAllByRole('link')[0]).toBe(exit);
+  });
+
+  it('has the way out of a version that can only be read', async () => {
+    const { menu } = await open({ source: 'v2' });
+    expect(menu.getByRole('link', { name: 'All protocols' })).toBeVisible();
+  });
+
   it('leads to the sections, and marks the one that is open', async () => {
     const { menu } = await open({ page: 'codebook' });
     const links = within(menu.getByRole('navigation', { name: 'Sections' }))
@@ -166,7 +178,7 @@ describe('the menu of a protocol', () => {
         .getAllByRole('menuitemradio')
         .map((item) => item.textContent),
     ).toEqual([
-      expect.stringMatching(/^Draft of version 4.*6 changes since version 3/),
+      expect.stringMatching(/^Draft of version 4.*Changed since version 3/),
       expect.stringMatching(/^Version 3.*Live.*9 interviews/),
       expect.stringMatching(/^Version 2.*9 interviews/),
       expect.stringMatching(/^Version 1.*9 interviews/),
@@ -190,7 +202,7 @@ describe('the menu of a protocol', () => {
     });
   };
 
-  it('counts the changes again when the sources open, after the last one is saved', async () => {
+  it('reads the state of the draft again when the sources open, after the last change is saved', async () => {
     const { client, menu } = await open();
     let settle: (saved: boolean) => void = () => undefined;
     vi.spyOn(client.saves, 'settled').mockReturnValue(
@@ -201,27 +213,27 @@ describe('the menu of a protocol', () => {
     readDraftSummary.mockResolvedValue({
       ...studySummary.draft,
       sequence: 14,
-      changedSincePublish: 8,
+      changedSincePublish: 0,
     });
     const draft = await openSources(menu);
     await act(async () => Promise.resolve());
     expect(readDraftSummary).not.toHaveBeenCalled();
-    expect(draft).toHaveTextContent('6 changes since version 3');
+    expect(draft).toHaveTextContent('Changed since version 3');
 
     act(() => settle(true));
     await waitFor(() =>
-      expect(draft).toHaveTextContent('8 changes since version 3'),
+      expect(draft).toHaveTextContent('No changes since version 3'),
     );
-    expect(readDraftSummary).toHaveBeenCalledExactlyOnceWith('study');
+    expect(readDraftSummary).toHaveBeenCalledExactlyOnceWith('study', 'draft');
   });
 
-  it('keeps the number that it has when the server does not answer', async () => {
+  it('keeps the state that it has when the server does not answer', async () => {
     readDraftSummary.mockRejectedValue(new Error('offline'));
     const { menu } = await open();
     const draft = await openSources(menu);
     await waitFor(() => expect(readDraftSummary).toHaveBeenCalledOnce());
     await act(async () => Promise.resolve());
-    expect(draft).toHaveTextContent('6 changes since version 3');
+    expect(draft).toHaveTextContent('Changed since version 3');
   });
 
   it('opens the menu of the protocol from a button on a narrow screen', async () => {
@@ -269,6 +281,12 @@ describe('the bar on a narrow screen', () => {
     if (around === null) throw new Error('The button is not in a bar');
     return within(around);
   };
+
+  it('has the way out beside the button that opens the menu', async () => {
+    await open();
+    fireEvent.click(bar().getByRole('link', { name: 'All protocols' }));
+    expect(router.push).toHaveBeenCalledWith('/dashboard/protocols');
+  });
 
   it('shows and announces whether the draft is saved', async () => {
     const retry = vi.fn();
@@ -390,6 +408,57 @@ describe('the lease', () => {
     expect(client.lease.getSnapshot().status).toBe('editing');
     view.unmount();
     expect(client.lease.getSnapshot().status).toBe('free');
+  });
+
+  it.each(['overview', 'compare', 'summary', 'review'])(
+    'is not taken by a person who opens the %s of the draft',
+    async (page) => {
+      const client = createFakeClient({
+        protocol: fixtureProtocol(),
+        lease: { status: 'free' },
+      });
+      const acquire = vi.spyOn(client.lease, 'acquire');
+      await open({ client, page });
+      expect(acquire).not.toHaveBeenCalled();
+    },
+  );
+
+  it('is taken on the overview by the dialog that publishes', async () => {
+    const client = createFakeClient({
+      protocol: fixtureProtocol(),
+      lease: { status: 'free' },
+    });
+    pathname.current = '/dashboard/protocols/study/draft/overview';
+    renderInWorkspace(null, { client, search: '?dialog=publish' });
+    await screen.findByRole('button', { name: 'Publish' });
+    expect(client.lease.getSnapshot().status).toBe('editing');
+  });
+
+  it('stays when the person goes from a page that they edited to the overview', async () => {
+    const client = createFakeClient({
+      protocol: fixtureProtocol(),
+      lease: { status: 'free' },
+    });
+    const release = vi.spyOn(client.lease, 'release');
+    const { show } = await open({ client, page: 'codebook' });
+    pathname.current = '/dashboard/protocols/study/draft/overview';
+    show(null);
+    expect(client.lease.getSnapshot().status).toBe('editing');
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  it('begins from the overview by opening the stages', async () => {
+    const client = createFakeClient({
+      protocol: fixtureProtocol(),
+      lease: { status: 'free' },
+    });
+    const { menu } = await open({ client, page: 'overview' });
+    fireEvent.click(menu.getByRole('button', { name: 'Start editing' }));
+    await waitFor(() =>
+      expect(router.push.mock.calls[0]?.[0]).toBe(
+        '/dashboard/protocols/study/draft/stages',
+      ),
+    );
   });
 
   it('is not taken by a person who reads a version', async () => {
@@ -891,7 +960,7 @@ describe('two people', () => {
     expect(
       screen.getByRole('button', { name: 'Download a copy' }),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole('link', { name: 'Show all protocols' }));
+    fireEvent.click(screen.getByRole('link', { name: 'All protocols' }));
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith('/dashboard/protocols'),
     );
@@ -911,6 +980,10 @@ describe('a draft that somebody discards while no other draft remains', () => {
 
   it('offers a copy, and says that the protocol still exists', async () => {
     await seeDiscarded();
+    expect(screen.getByRole('link', { name: 'All protocols' })).toHaveAttribute(
+      'href',
+      '/dashboard/protocols',
+    );
     expect(
       screen.getByText(/The published versions of the protocol stay/),
     ).toBeVisible();

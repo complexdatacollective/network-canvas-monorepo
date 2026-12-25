@@ -79,7 +79,7 @@ export default function StagesPage({
                 {intl.formatMessage(messages.addFirstDescription)}
               </Paragraph>
               <Button
-                color="primary"
+                size="md"
                 icon={<Plus />}
                 onClick={() =>
                   void push(chooseInterfacePath(summary.lineageId, 0))

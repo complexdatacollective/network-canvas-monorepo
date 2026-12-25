@@ -8,7 +8,7 @@ import { StagesMap } from '../pageobjects/StagesMap';
 test.describe('a new installation', () => {
   test.use({ configured: false });
 
-  test('leads from the setup to a new protocol, and then to the dashboard', async ({
+  test('leads from the setup, with an imported protocol, to the dashboard', async ({
     page,
     db,
   }) => {
@@ -33,26 +33,32 @@ test.describe('a new installation', () => {
     const next = page.getByRole('button', { name: 'Continue', exact: true });
     await next.click();
     await expect(
-      page.getByRole('heading', { name: 'Add a protocol' }),
+      page.getByRole('heading', { name: 'Import Protocols', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'New protocol' }).click();
-    const dialog = page.getByRole('dialog', { name: 'New protocol' });
-    await dialog
-      .getByRole('textbox', { name: 'Protocol Name' })
-      .fill('First study');
-    await dialog.getByRole('button', { name: 'Create Protocol' }).click();
-    await expect(page.getByText('First study')).toBeVisible();
-    expect(await db.protocolDraft.count()).toBe(1);
+    await expect(
+      page.getByRole('button', { name: /new protocol|template|sample/iu }),
+    ).toHaveCount(0);
+    const protocols = new ProtocolsPage(page);
+    const { document, files } = await readProtocol('e2e/release-offline');
+    const choosing = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Browse files' }).click();
+    await (
+      await choosing
+    ).setFiles(await netcanvas('Release Offline.netcanvas', document, files));
+    await expect(
+      protocols.notice('Protocol imported successfully'),
+    ).toBeVisible();
+    expect(await db.protocol.count()).toBe(1);
     await next.click();
     await page.getByRole('button', { name: 'Go to the dashboard!' }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Dashboard' }),
     ).toBeVisible();
 
-    const protocols = new ProtocolsPage(page);
     await protocols.open();
-    await protocols.openDraft('First study');
-    await new StagesMap(page).expectStages('Finish Interview');
+    await expect(
+      page.getByRole('link', { name: 'Release Offline' }),
+    ).toBeVisible();
   });
 });
 
@@ -112,7 +118,9 @@ test('the sample protocol, a template, a copy and a file each become a draft wit
     'Choose from a list',
     'Finish Interview',
   );
+  // Nothing was changed, so the list has no draft to go on with.
   await protocols.open();
-  await protocols.openDraft('Release Offline');
+  await protocols.choose('Release Offline', 'Edit');
+  await new ProtocolShell(page).expectEditing();
   await expectStoredFiles(page, db, files);
 });

@@ -349,10 +349,26 @@ describe('deleting protocols', () => {
       ]);
     });
 
+    it('has unpublished changes when the draft is an upgrade of its version', async () => {
+      const { id } = await storeProtocol('older', [], { schemaVersion: 8 });
+      await prisma.protocolDraft.create({
+        data: { lineageId: id, sections: {}, baseVersionId: id },
+      });
+      expect(await getDeletionSummary([id])).toMatchObject([
+        { hasUnpublishedChanges: true },
+      ]);
+    });
+
     it('has no unpublished changes when the draft equals its version', async () => {
       const { id } = await storeProtocol('first', []);
       await prisma.protocolDraft.create({
-        data: { lineageId: id, sections: {}, sequence: 3, cleanSequence: 3 },
+        data: {
+          lineageId: id,
+          sections: {},
+          baseVersionId: id,
+          sequence: 3,
+          cleanSequence: 3,
+        },
       });
       expect(await getDeletionSummary([id])).toMatchObject([
         { hasUnpublishedChanges: false, editor: null },

@@ -207,7 +207,10 @@ describe('LiveProtocolsList', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(
       screen.getByRole('link', { name: 'Transnational Networks' }),
-    ).toHaveAttribute('href', '/dashboard/protocols/transnational');
+    ).toHaveAttribute(
+      'href',
+      '/dashboard/protocols/transnational/draft/overview',
+    );
     expect(screen.getByRole('img', { name: 'Version 3' })).toBeVisible();
     expect(screen.getByText('Schema 8')).toBeVisible();
     expect(screen.queryByText(isolation.name)).toBeNull();

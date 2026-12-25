@@ -1,128 +1,29 @@
-import { Plus, Search } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import { Plus } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-import {
-  defineMessages,
-  type MessageDescriptor,
-} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Badge } from '@codaco/fresco-ui/Badge';
-import CheckboxField from '@codaco/fresco-ui/form/fields/Checkbox';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import { Label } from '@codaco/fresco-ui/Label';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import SectionOutlineItem from '../stagePage/SectionOutlineItem.tsx';
-import {
-  type CodebookFilter,
-  type CodebookSection,
-  sectionRows,
-  unusedRowCount,
-} from './codebookSections.ts';
-import { SectionIcon } from './SectionIcon.tsx';
+import CodebookFilters, {
+  type CodebookFiltersProps,
+} from './CodebookFilters.tsx';
+import type { CodebookSection } from './codebookSections.ts';
+import SectionEntry from './SectionEntry.tsx';
+import { SECTION_GROUPS, sectionGroupOf } from './sectionGroups.ts';
 import SectionIconButton from './SectionIconButton.tsx';
 
-const messages = defineMessages({
-  search: {
-    id: 'protocolBuilder.codebook.sidebar.search',
-    defaultMessage: 'Search the codebook',
-    description:
-      'Placeholder and name of the search field at the top of the list of sections on the Codebook page. The field finds node types, edge types, layouts, attributes and the options of attributes. Read by the researcher who designs the protocol.',
-  },
-  showUnusedOnly: {
-    id: 'protocolBuilder.codebook.codebook.showUnusedOnly',
-    defaultMessage: 'Show unused only',
-    description:
-      'Label of the checkbox at the top of the Codebook page, read by the researcher. When it is ticked, the page lists only the node types, edge types, variables and layouts that are not in use.',
-  },
-  nodeTypes: {
-    id: 'protocolBuilder.codebook.sidebar.nodeTypes',
-    defaultMessage: 'Node types',
-    description:
-      'Heading of the group of node types in the list of sections on the Codebook page. A node type is a kind of person or thing that participants name, such as Person. Read by the researcher who designs the protocol.',
-  },
-  edgeTypes: {
-    id: 'protocolBuilder.codebook.sidebar.edgeTypes',
-    defaultMessage: 'Edge types',
-    description:
-      'Heading of the group of edge types in the list of sections on the Codebook page. An edge type is a kind of relationship between two nodes, such as Friend. Read by the researcher who designs the protocol.',
-  },
-  createNodeType: {
-    id: 'protocolBuilder.codebook.codebook.createNodeType',
-    defaultMessage: 'Create node type',
-    description:
-      'Button beside the Node Types heading on the Codebook page that opens a dialog for creating a new node type. Create is a verb.',
-  },
-  createEdgeType: {
-    id: 'protocolBuilder.codebook.codebook.createEdgeType',
-    defaultMessage: 'Create edge type',
-    description:
-      'Button beside the Edge Types heading on the Codebook page that opens a dialog for creating a new edge type. Create is a verb.',
-  },
-  noNodeTypesYet: {
-    id: 'protocolBuilder.codebook.codebook.noNodeTypesYet',
-    defaultMessage: 'No node types yet.',
-    description:
-      'Message under the Node Types heading on the Codebook page when the protocol has no node types.',
-  },
-  noEdgeTypesYet: {
-    id: 'protocolBuilder.codebook.codebook.noEdgeTypesYet',
-    defaultMessage: 'No edge types yet.',
-    description:
-      'Message under the Edge Types heading on the Codebook page when the protocol has no edge types.',
-  },
-  unused: {
-    id: 'protocolBuilder.codebook.sidebar.unused',
-    defaultMessage: '{count, number} unused',
-    description:
-      'Badge on a node type, an edge type or the participant in the list of sections on the Codebook page: how many of its attributes, or how many layouts, nothing in the protocol uses. count is that number, which is at least one. Read by the researcher who designs the protocol.',
-  },
-});
-
-type Group = Readonly<{
-  id: 'ego' | 'node' | 'edge' | 'interview' | 'layouts';
-  heading?: MessageDescriptor;
-  /** Says that the codebook has none of these. */
-  empty?: MessageDescriptor;
-  create?: Readonly<{ entity: 'node' | 'edge'; label: MessageDescriptor }>;
-}>;
-
-const GROUPS: readonly Group[] = [
-  // The sections of the ego, the interview and the layouts name themselves.
-  { id: 'ego' },
-  {
-    id: 'node',
-    heading: messages.nodeTypes,
-    empty: messages.noNodeTypesYet,
-    create: { entity: 'node', label: messages.createNodeType },
-  },
-  {
-    id: 'edge',
-    heading: messages.edgeTypes,
-    empty: messages.noEdgeTypesYet,
-    create: { entity: 'edge', label: messages.createEdgeType },
-  },
-  { id: 'interview' },
-  { id: 'layouts' },
-];
-
-const groupOf = (section: CodebookSection): Group['id'] =>
-  section.kind === 'layouts' ? 'layouts' : section.subject.entity;
-
-type CodebookSidebarProps = Readonly<{
-  /** The sections that the page lists, narrowed by its filters. */
-  sections: readonly CodebookSection[];
-  filter: CodebookFilter;
-  onFilterChange: (filter: CodebookFilter) => void;
-  /** How many attributes and layouts of the whole codebook nothing uses. */
-  unusedCount: number;
-  /** The key of the section being read. */
-  current: string | undefined;
-  onSelect: (sectionKey: string) => void;
-  onCreateType: (entity: 'node' | 'edge') => void;
-}>;
+export type CodebookSidebarProps = CodebookFiltersProps &
+  Readonly<{
+    /** The sections that the page lists, narrowed by its filters. */
+    sections: readonly CodebookSection[];
+    /** The key of the section being read. */
+    current: string | undefined;
+    onSelect: (sectionKey: string) => void;
+    onCreateType: (entity: 'node' | 'edge') => void;
+  }>;
 
 /**
  * The Codebook page's filters, and the list of its sections, which moves to
@@ -140,7 +41,6 @@ const CodebookSidebar = ({
   onCreateType,
 }: CodebookSidebarProps) => {
   const intl = useAppIntl();
-  const unusedOnlyId = useId();
   const searching = filter.search.trim() !== '' || filter.unusedOnly;
 
   return (
@@ -156,52 +56,21 @@ const CodebookSidebar = ({
         shadow="sm"
         className="flex flex-col @min-[60rem]:max-h-[calc(var(--protocol-builder-page-height)-var(--protocol-builder-covered-top,0px)-max(8rem,var(--protocol-builder-covered-bottom,0px)+0.75rem))]"
       >
-        <search className="flex flex-wrap items-center gap-x-6 gap-y-3 @min-[60rem]:flex-col @min-[60rem]:items-stretch">
-          <div className="min-w-60 flex-1">
-            <InputField
-              type="search"
-              size="sm"
-              aria-label={intl.formatMessage(messages.search)}
-              placeholder={intl.formatMessage(messages.search)}
-              prefixComponent={<Search aria-hidden className="size-4" />}
-              value={filter.search}
-              onChange={(value) =>
-                onFilterChange({ ...filter, search: value ?? '' })
-              }
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <CheckboxField
-              id={unusedOnlyId}
-              size="sm"
-              value={filter.unusedOnly}
-              onChange={(value) =>
-                onFilterChange({ ...filter, unusedOnly: Boolean(value) })
-              }
-            />
-            <Label htmlFor={unusedOnlyId} className="cursor-pointer text-sm">
-              {intl.formatMessage(messages.showUnusedOnly)}
-            </Label>
-            {unusedCount > 0 && (
-              <Badge tone="warning">
-                {intl.formatNumber(unusedCount)}
-                <span className="sr-only" lang="en">
-                  {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
-                  {' unused attributes and layouts'}
-                </span>
-              </Badge>
-            )}
-          </div>
-        </search>
+        <CodebookFilters
+          filter={filter}
+          onFilterChange={onFilterChange}
+          unusedCount={unusedCount}
+          className="gap-x-6 @min-[60rem]:flex-col @min-[60rem]:items-stretch"
+        />
 
         <nav
           aria-label="Codebook sections"
           // Room for the focus outline of an entry, which would be cut off.
           className="-mx-1 mt-3 -mb-1 flex gap-6 overflow-x-auto p-1 @min-[60rem]:min-h-0 @min-[60rem]:flex-col @min-[60rem]:gap-5 @min-[60rem]:overflow-x-hidden @min-[60rem]:overflow-y-auto"
         >
-          {GROUPS.map((group) => {
+          {SECTION_GROUPS.map((group) => {
             const entries = sections.filter(
-              (section) => groupOf(section) === group.id,
+              (section) => sectionGroupOf(section) === group.id,
             );
             if (entries.length === 0 && (searching || !group.empty))
               return null;
@@ -237,11 +106,14 @@ const CodebookSidebar = ({
                         key={section.key}
                         className="min-w-0 shrink-0 @min-[60rem]:shrink"
                       >
-                        <SidebarEntry
-                          section={section}
-                          current={section.key === current}
-                          onSelect={onSelect}
-                        />
+                        <SectionOutlineItem
+                          onClick={() => onSelect(section.key)}
+                          current={
+                            section.key === current ? 'location' : undefined
+                          }
+                        >
+                          <SectionEntry section={section} />
+                        </SectionOutlineItem>
                       </li>
                     ))}
                   </ul>
@@ -281,44 +153,5 @@ const SidebarGroup = ({
     {children}
   </section>
 );
-
-const SidebarEntry = ({
-  section,
-  current,
-  onSelect,
-}: Readonly<{
-  section: CodebookSection;
-  current: boolean;
-  onSelect: (sectionKey: string) => void;
-}>) => {
-  const intl = useAppIntl();
-  const unused = unusedRowCount(section);
-  return (
-    <SectionOutlineItem
-      onClick={() => onSelect(section.key)}
-      current={current ? 'location' : undefined}
-    >
-      <SectionIcon section={section} />
-      <span
-        dir="auto"
-        className="text-match-parent max-w-60 min-w-0 flex-1 truncate"
-      >
-        {section.name}
-      </span>
-      {unused > 0 && (
-        <Badge tone="warning" className="shrink-0">
-          {intl.formatMessage(messages.unused, { count: unused })}
-        </Badge>
-      )}
-      <span className="shrink-0 text-current/70 tabular-nums">
-        {intl.formatNumber(sectionRows(section).length)}
-        <span className="sr-only" lang="en">
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
-          {section.kind === 'layouts' ? ' layouts' : ' attributes'}
-        </span>
-      </span>
-    </SectionOutlineItem>
-  );
-};
 
 export default CodebookSidebar;

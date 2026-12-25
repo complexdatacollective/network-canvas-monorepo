@@ -77,10 +77,19 @@ function Connection({
     onEnded: () => void;
   }>) {
   const router = useGuardedRouter();
+  const nextRouter = useRouter();
   const intl = useAppIntl();
   const address = `${usePathname()}?${useSearchParams().toString()}`;
   const [connection] = useState(() =>
-    connectProtocolClient({ userId, summary, source, router, intl }),
+    connectProtocolClient({
+      userId,
+      summary,
+      source,
+      router,
+      // The page after the draft may have been read before the lease was free.
+      onReleased: () => nextRouter.refresh(),
+      intl,
+    }),
   );
 
   // Before the browser paints, so that the earlier draft is not seen again.

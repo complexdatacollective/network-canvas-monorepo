@@ -27,6 +27,8 @@ import {
   type WriteRequest,
   writeOnce,
 } from '~/lib/protocol-draft/draftStore';
+import { isSameAsPublished } from '~/lib/protocol-draft/isSameAsPublished';
+import { readLease } from '~/lib/protocol-draft/lease';
 import {
   migrateForEditing,
   type MigrationPreview,
@@ -167,6 +169,27 @@ async function findVersion(
   return live?.lineageId === lineageId ? live : null;
 }
 
+/**
+ * Whether opening `versionId` replaces the draft. It does when the draft is
+ * without changes and from another version, because such a draft is shown to
+ * nobody. The draft stays while somebody has it open to edit it.
+ */
+async function isReplaceable(
+  draft: Draft,
+  versionId: string,
+  client: TransactionClient = prisma,
+): Promise<boolean> {
+  const { lineageId, baseVersionId } = draft;
+  if (baseVersionId === null || baseVersionId === versionId) return false;
+  const baseVersion = await client.protocol.findUnique({
+    where: { id: baseVersionId },
+    select: { schemaVersion: true },
+  });
+  if (!isSameAsPublished({ ...draft, baseVersion })) return false;
+  const nobody = { userId: '', tabId: '' };
+  return (await readLease(lineageId, nobody, client)).holder === null;
+}
+
 /** Without `authoringLocale`, a schema 8 version is only previewed. */
 async function openVersion(
   lineageId: string,
@@ -177,9 +200,11 @@ async function openVersion(
   | ({ status: 'needsMigration'; preview: MigrationPreview } & LostNames)
   | Refused
 > {
-  if (await readDraft(lineageId)) return { status: 'open' };
-
+  const existing = await readDraft(lineageId);
   const version = await findVersion(lineageId, versionId);
+  if (existing && !(version && (await isReplaceable(existing, version.id)))) {
+    return { status: 'open' };
+  }
   if (!version) return refuse('The protocol has no such version');
   const source = await readVersionDocument(version.id);
   requireStorage(source);
@@ -204,6 +229,13 @@ async function openVersion(
     // Another version can be live by now, or the protocol can be deleted.
     const found = await findVersion(lineageId, versionId, tx);
     if (found?.id !== version.id) return false;
+    const draft = await readDraft(lineageId, tx);
+    if (draft && (await isReplaceable(draft, version.id, tx))) {
+      await tx.protocolDraft.update({
+        where: { lineageId },
+        data: { sections: Prisma.DbNull },
+      });
+    }
     await createDraft(tx, lineageId, current, version.id);
     return true;
   });
@@ -214,7 +246,8 @@ async function openVersion(
 
 /**
  * Makes sure that the protocol has a draft: the one that exists, or a new one
- * from `versionId`, which is the live version by default. A schema 8 version
+ * from `versionId`, which is the live version by default. A draft without
+ * changes that is from another version is replaced. A schema 8 version
  * needs `confirmMigration` instead. Throws while storage cannot give the file
  * that has the names of the resources.
  */

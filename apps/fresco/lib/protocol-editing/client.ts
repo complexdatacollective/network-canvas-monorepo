@@ -30,6 +30,8 @@ export type ProtocolEditingClient = Readonly<{
   lease: Readable<LeaseView> &
     Readonly<{
       acquire: () => void;
+      /** Finds out who edits the draft, without taking the lease. */
+      watch: () => void;
       release: () => void;
       request: () => Promise<Outcome<null>>;
       /**

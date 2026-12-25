@@ -20,8 +20,9 @@
 
 @layer base {
   :root {
-    /* The dashboard's top bar, with the space above and below it. */
-    --top-bar-height: --spacing(16);
+    /* What the navigation bar covers: the space above it, the bar, and a small
+       space below it. */
+    --top-bar-height: --spacing(20);
     /* What the bars cover of a page of a protocol. It is declared here because
        the walkthrough of a stage is drawn outside the page. */
     --protocol-covered-top: calc(var(--top-bar-height) + 4rem);
@@ -30,6 +31,14 @@
     @variant tablet-landscape {
       --protocol-covered-top: var(--top-bar-height);
     }
+  }
+}
+
+/* The summary of a protocol colors the page behind its sheets. In Fresco the
+   page keeps its color, which the area around the navigation bar also has. */
+@media screen {
+  :root.summary-view body {
+    background: var(--background);
   }
 }
 

@@ -140,7 +140,8 @@ const problems: readonly Issue[] = [
   {
     id: 'prompt',
     severity: 'blocks-publishing',
-    message: 'The stage “How these people know each other” has no prompt.',
+    location: ['Stage “How these people know each other”', 'Prompt 2'],
+    message: 'A required value is missing.',
     place: { page: 'stages' },
   },
   {
@@ -363,6 +364,55 @@ export const PublishReady: Story = {
   },
 };
 
+const manyChanges = Array.from({ length: 15 }, (_, index) =>
+  change({
+    id: `stage-${index}`,
+    label: `Questions, part ${index + 1}`,
+    detail: ['1 form field added'],
+  }),
+);
+
+export const PublishManyChanges: Story = {
+  args: {
+    search: '?dialog=publish',
+    review: { ...review, changes: manyChanges, dataChanges: [] },
+  },
+  play: async () => {
+    const dialog = await dialogNamed('Publish version 4');
+    const toggle = dialog.getByRole('button', { name: 'Show all 15 changes' });
+    await userEvent.click(toggle);
+    await expect(dialog.getByText('Questions, part 15')).toBeInTheDocument();
+    await expect(toggle).toHaveFocus();
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAccessibleName('Show all 15 changes');
+  },
+};
+
+/** One change, no data that differs, and no interviews. */
+export const PublishSmallChange: Story = {
+  args: {
+    search: '?dialog=publish',
+    review: {
+      ...review,
+      changes: [
+        change({
+          label: 'About each person that you named',
+          before: 'About each person',
+          after: 'About each person that you named',
+        }),
+      ],
+      dataChanges: [],
+      staying: [],
+    },
+  },
+  play: async () => {
+    const dialog = await dialogNamed('Publish version 4');
+    await expect(
+      dialog.getByText('Previously “About each person”'),
+    ).toBeVisible();
+  },
+};
+
 export const PublishOnPhone: Story = {
   args: { search: '?dialog=publish' },
   globals: { viewport: { value: 'phone' } },
@@ -391,7 +441,8 @@ export const PublishFirstVersion: Story = {
   },
   play: async () => {
     const dialog = await dialogNamed('Publish version 1');
-    await expect(dialog.getByText('This is the first version')).toBeVisible();
+    await expect(dialog.getByText(/^Participants can take part/)).toBeVisible();
+    await expect(dialog.queryByText(/since version/)).not.toBeInTheDocument();
   },
 };
 
@@ -408,13 +459,19 @@ export const PublishRefused: Story = {
   },
 };
 
+/** The height of a medium button, which only primary actions have. */
+const MEDIUM = 48;
+
 export const NothingToPublish: Story = {
   args: {
     search: '?dialog=publish',
     review: { ...review, unchanged: true },
   },
   play: async () => {
-    await dialogNamed('No changes to publish');
+    const dialog = await dialogNamed('No changes to publish');
+    // The dialog is also closed with the icon button, which comes first.
+    const close = dialog.getAllByRole('button', { name: 'Close' }).at(-1);
+    await expect(close?.offsetHeight).toBe(MEDIUM);
   },
 };
 
@@ -424,7 +481,10 @@ export const NoLongerEditing: Story = {
     lease: following,
   },
   play: async () => {
-    await dialogNamed('You are no longer editing');
+    const dialog = await dialogNamed('You are no longer editing');
+    // The dialog is also closed with the icon button, which comes first.
+    const close = dialog.getAllByRole('button', { name: 'Close' }).at(-1);
+    await expect(close?.offsetHeight).toBe(MEDIUM);
   },
 };
 

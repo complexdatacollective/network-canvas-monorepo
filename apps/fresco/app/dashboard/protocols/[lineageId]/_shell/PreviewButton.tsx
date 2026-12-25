@@ -86,6 +86,8 @@ export default function PreviewButton() {
       <ReasonButton
         size="sm"
         icon={<Eye />}
+        // The walkthrough of a stage points at this button.
+        data-walkthrough-control="preview"
         aria-label={pageSource?.label}
         unavailable={unavailable()}
         onClick={() => void openPreview()}

@@ -44,5 +44,6 @@ export class PublishDialog {
     await expect(
       this.#page.getByRole('dialog', { name: /^Publish/u }),
     ).toBeHidden();
+    await this.#page.waitForURL(`**/v${version}/overview`);
   }
 }

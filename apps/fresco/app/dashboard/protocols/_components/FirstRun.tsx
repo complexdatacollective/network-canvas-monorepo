@@ -61,7 +61,7 @@ const messages = defineMessages({
     id: 'fresco.FirstRun.browse',
     defaultMessage: 'Browse templates',
     description:
-      'Link or button that shows the templates from which a new protocol can be made.',
+      'Link that leads to the page with the templates from which a new protocol can be made.',
   },
   sample: {
     id: 'fresco.FirstRun.sample',
@@ -109,8 +109,6 @@ type FirstRunProps = Readonly<{
   onCreated: (lineageId: string) => void;
   /** Opens the file chooser. */
   onImport: () => void;
-  /** Without it, a link leads to the page with the templates. */
-  onBrowseTemplates?: () => void;
 }>;
 
 /** The four ways to add the first protocol. */
@@ -119,7 +117,6 @@ export default function FirstRun({
   templates,
   onCreated,
   onImport,
-  onBrowseTemplates,
 }: FirstRunProps) {
   const intl = useAppIntl();
   const [dialog, setDialog] = useState<{ open: boolean; template?: Template }>({
@@ -130,7 +127,6 @@ export default function FirstRun({
     sample?.hasFiles && !storageReady
       ? intl.formatMessage(storageMessages.noStorage)
       : null;
-  const browse = intl.formatMessage(messages.browse);
 
   return (
     <div className="@container">
@@ -169,15 +165,11 @@ export default function FirstRun({
                   .length,
               })}
             >
-              {onBrowseTemplates ? (
-                <Button size="sm" onClick={onBrowseTemplates}>
-                  {browse}
-                </Button>
-              ) : (
-                <Button size="sm" asChild>
-                  <GuardedLink href={TEMPLATES_PATH}>{browse}</GuardedLink>
-                </Button>
-              )}
+              <Button size="sm" asChild>
+                <GuardedLink href={TEMPLATES_PATH}>
+                  {intl.formatMessage(messages.browse)}
+                </GuardedLink>
+              </Button>
             </Choice>
             {sample && (
               <Choice

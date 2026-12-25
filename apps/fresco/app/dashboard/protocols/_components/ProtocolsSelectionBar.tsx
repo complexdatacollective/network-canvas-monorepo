@@ -63,6 +63,7 @@ export default function ProtocolsSelectionBar({
       onDeselectAll={onDeselectAll}
     >
       <Button
+        size="sm"
         color="destructive"
         icon={<Trash2 aria-hidden />}
         onClick={(event) => onDelete(event.currentTarget)}

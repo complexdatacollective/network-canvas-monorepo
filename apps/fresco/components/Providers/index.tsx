@@ -5,6 +5,7 @@ import { NuqsAdapter as NextNuqsAdapter } from 'nuqs/adapters/next/app';
 import { type ComponentType, type ReactNode } from 'react';
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
+import { ButtonSizeByAction } from '@codaco/fresco-ui/ContainerButtonSize';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import LocaleDirectionProvider from '@codaco/fresco-ui/LocaleDirectionProvider';
@@ -35,9 +36,11 @@ export default function Providers({
           <Toast.Provider limit={7}>
             <TooltipProvider>
               <DndStoreProvider>
-                <DialogProvider>
-                  <ImportDialogsProvider>{children}</ImportDialogsProvider>
-                </DialogProvider>
+                <ButtonSizeByAction>
+                  <DialogProvider>
+                    <ImportDialogsProvider>{children}</ImportDialogsProvider>
+                  </DialogProvider>
+                </ButtonSizeByAction>
               </DndStoreProvider>
             </TooltipProvider>
             <LocaleLoadFailureToast

@@ -41,9 +41,9 @@ const messages = defineMessages({
   changes: {
     id: 'fresco.SourceSelector.changes',
     defaultMessage:
-      '{count, plural, =0 {No changes since version {version, number}} one {# change since version {version, number}} other {# changes since version {version, number}}}',
+      '{count, plural, =0 {No changes since version {version, number}} other {Changed since version {version, number}}}',
     description:
-      'Shown below the draft of a protocol. version is the number of the published version that the draft is based on.',
+      'Shown below the draft of a protocol. version is the number of the published version that the draft is based on. count is 0 when the draft has no changes, and must not be shown.',
   },
   all: {
     id: 'fresco.SourceSelector.all',
@@ -71,15 +71,16 @@ const Choice = ({
  * it was when it opened, and does not follow the edits.
  */
 const useLatestDraft = () => {
-  const { client, summary } = useProtocol();
+  const { client, summary, source } = useProtocol();
   const { lineageId, draft } = summary;
   const [read, setRead] = useState({ from: draft, latest: draft });
 
   const update = async () => {
     try {
       await client.saves.settled();
-      const latest = await readDraftSummary(lineageId);
-      if (latest) setRead({ from: draft, latest });
+      const latest = await readDraftSummary(lineageId, source);
+      // The draft that is open says by itself that somebody removed it.
+      if (latest || source !== 'draft') setRead({ from: draft, latest });
     } catch {
       // Without an answer, the draft that is shown stays.
     }

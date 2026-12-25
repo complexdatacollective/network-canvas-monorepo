@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 import DashboardScrollArea from '~/app/dashboard/_components/DashboardScrollArea';
-import TopBar from '~/app/dashboard/_components/navigation/TopBar';
+import { NavigationBar } from '~/app/dashboard/_components/NavigationBar';
 import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 
 import { studySummary } from '../__tests__/summaries';
@@ -19,7 +19,7 @@ export default function WorkspaceStoryFrame({
   return (
     <LeaveGuardProvider>
       <DashboardScrollArea>
-        <TopBar />
+        <NavigationBar />
         <ProtocolWorkspace
           summary={summary}
           onPublish={() => undefined}

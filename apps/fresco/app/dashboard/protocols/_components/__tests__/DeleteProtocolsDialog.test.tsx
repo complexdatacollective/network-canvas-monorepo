@@ -218,6 +218,28 @@ describe('DeleteProtocolsDialog', () => {
     ).toBeEnabled();
   });
 
+  it('shows a draft without changes only while somebody edits it', async () => {
+    const unchanged = { ...summary(0), draftSequence: '3' };
+    getDeletionSummary.mockResolvedValue([
+      unchanged,
+      {
+        ...unchanged,
+        lineageId: 'other',
+        name: 'Other Protocol',
+        editor: { username: 'Ana Ruiz Ortega', isYou: false },
+      },
+    ]);
+    renderDialog([mine, other]);
+
+    const list = await screen.findByRole('list', { name: 'My Protocol' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(
+      within(screen.getByRole('list', { name: 'Other Protocol' })).getByText(
+        'No unpublished changes',
+      ),
+    ).toBeVisible();
+  });
+
   it('cannot delete before it knows what would be deleted', async () => {
     const loading = Promise.withResolvers<DeletionSummary[]>();
     getDeletionSummary.mockReturnValue(loading.promise);

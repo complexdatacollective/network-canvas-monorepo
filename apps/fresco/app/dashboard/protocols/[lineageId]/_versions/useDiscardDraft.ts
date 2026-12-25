@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
@@ -22,9 +21,9 @@ const messages = defineMessages({
   description: {
     id: 'fresco.useDiscardDraft.description',
     defaultMessage:
-      '{count, plural, one {The # unpublished change is removed.} other {The # unpublished changes are removed.}} The draft is then the same as version {live, number}. All published versions and all interviews stay as they are. You cannot undo this.',
+      'All unpublished changes are removed. All published versions and all interviews stay as they are. You cannot undo this.',
     description:
-      'Explains what happens when the draft of a protocol is discarded. live is the version that new interviews use.',
+      'Explains what happens when the draft of a protocol is discarded.',
   },
   confirm: {
     id: 'fresco.useDiscardDraft.confirm',
@@ -64,7 +63,7 @@ export function useDiscardDraft() {
   const { push } = useGuardedRouter();
   const {
     client,
-    summary: { lineageId, live, draft },
+    summary: { lineageId, live },
   } = useProtocol();
 
   return async () => {
@@ -73,10 +72,7 @@ export function useDiscardDraft() {
       intent: 'destructive',
       title: intl.formatMessage(live ? messages.title : messages.deleteTitle),
       description: live
-        ? intl.formatMessage(messages.description, {
-            count: draft?.changedSincePublish ?? 0,
-            live: live.versionNumber,
-          })
+        ? intl.formatMessage(messages.description)
         : intl.formatMessage(messages.deleteDescription),
       confirmLabel: intl.formatMessage(
         live ? messages.confirm : messages.deleteConfirm,
@@ -84,14 +80,16 @@ export function useDiscardDraft() {
       cancelLabel: intl.formatMessage(messages.cancel),
       describeError: sentenceOf,
       onConfirm: async () => {
+        if (client.lease.getSnapshot().status === 'free') {
+          succeed(await client.lease.startNow());
+        }
         isDeleted = succeed(await client.versions.discard()) === 'deleted';
       },
     });
     if (isConfirmed !== true) return;
     if (isDeleted || live === null) {
       await push('/dashboard/protocols');
-    } else if (live.schemaVersion < CURRENT_SCHEMA_VERSION) {
-      // The protocol then has no draft, because Fresco cannot edit the version.
+    } else {
       await push(
         protocolPath(lineageId, `v${live.versionNumber}`, { page: 'overview' }),
       );

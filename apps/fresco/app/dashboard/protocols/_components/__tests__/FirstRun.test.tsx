@@ -83,6 +83,14 @@ describe('the first protocol', () => {
     }
   });
 
+  it('can be one of the nine templates, on their own page', () => {
+    showFirstRun(true);
+    expect(screen.getByText(/^9 research templates/)).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Browse templates' }),
+    ).toHaveAttribute('href', '/dashboard/protocols/templates');
+  });
+
   it('can be a file', () => {
     showFirstRun(true);
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
@@ -104,20 +112,27 @@ describe('the templates', () => {
   const useButton = () =>
     screen.getByRole('button', { name: 'Use this template' });
 
-  it('can be used without file storage, except the two with files', async () => {
+  it('do not include the sample protocol', async () => {
+    showGallery(true);
+    const list = within(await screen.findByRole('list', { name: 'Templates' }));
+    expect(list.getAllByRole('button')).toHaveLength(9);
+    expect(list.queryByText('Sample Protocol')).not.toBeInTheDocument();
+  });
+
+  it('can be used without file storage, except the one with files', async () => {
     showGallery(false);
     const unavailable: string[] = [];
-    for (const { name } of exampleTemplates) {
-      fireEvent.click(
-        await screen.findByRole('button', { name: new RegExp(`^${name}`) }),
-      );
-      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(name);
+    const list = await screen.findByRole('list', { name: 'Templates' });
+    for (const button of within(list).getAllByRole('button')) {
+      fireEvent.click(button);
+      const name = screen.getByRole('heading', { level: 2 }).textContent;
+      expect(button).toHaveTextContent(name);
       if (useButton().hasAttribute('aria-disabled')) {
         expect(useButton()).toHaveAccessibleDescription(REASON);
         unavailable.push(name);
       }
     }
-    expect(unavailable).toEqual(['Transnational Networks', 'Sample Protocol']);
+    expect(unavailable).toEqual(['Transnational Networks']);
   });
 
   it('describes the template that is chosen, and creates a protocol from it', async () => {

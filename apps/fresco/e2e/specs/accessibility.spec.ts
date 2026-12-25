@@ -170,11 +170,13 @@ test.describe('a new installation', () => {
     await signIn(context, db, fresco, 'ada');
     for (const [step, heading] of [
       [2, 'Configure Storage'],
-      [3, 'Add a protocol'],
+      [3, 'Import Protocols'],
       [4, 'Documentation'],
     ] as const) {
       await page.goto(`/setup?step=${step}`);
-      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: heading, exact: true }),
+      ).toBeVisible();
       await expectAccessible(page, heading);
     }
   });

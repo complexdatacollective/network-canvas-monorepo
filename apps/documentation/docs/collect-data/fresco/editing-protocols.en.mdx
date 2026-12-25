@@ -18,6 +18,8 @@ A protocol in Fresco has a **draft** and numbered **versions**.
 
 A published version never changes, so you can edit a protocol while you are collecting data. The links that you have sent to participants also stay the same, because they always open the live version.
 
+After you publish a protocol, Fresco shows a draft again only when it contains changes that are not published. A draft that you opened but did not change does not appear on the protocols page.
+
 These labels show the state of a draft or a version:
 
 | Label               | Meaning                                                                                |
@@ -52,15 +54,18 @@ A schema 9 file that is not complete, for example because an image is missing, i
 
 ## Editing a protocol
 
-Click the edit button beside a protocol on the protocols page. The protocol opens with a menu at the side:
+To edit a protocol, click the edit button beside it on the protocols page. Its draft opens on the **Stages** page. To see the versions of a protocol and the links for participants, click its name instead. The protocol then opens on its **Overview** page.
+
+Each protocol has a menu at the side, which contains these pages:
 
 - **Overview** contains the draft, every version, the links for participants, and actions such as duplicating the protocol.
 - **Stages** shows a map of the interview.
-- **Codebook**, **Resources** and **Languages** are the same as in Architect.
+- **Codebook** contains the same table as in Architect. A bar above the table contains the search field, the **Show unused only** filter, and the **Go to section** and **Create type** menus.
+- **Resources** and **Languages** are the same as in Architect.
 - **Summary** shows the whole protocol on one page, which you can print or save as a PDF.
 - **Details** contains the name and description of the protocol, and its experimental features.
 
-On a small screen, the menu opens from a button.
+To return to the protocols page, click **All protocols** above the menu. On a small screen, the menu opens from a button.
 
 ### Working with stages
 
@@ -83,10 +88,12 @@ If Fresco finds something that you should look at, such as a missing translation
 ## Publishing a version
 
 1. Click **Publish** in the menu of the protocol. If a stage is open, close it first.
-2. If the draft has problems that prevent publishing, correct them. Each problem has a button that opens the place where you can fix it.
+2. If the draft has problems that prevent publishing, the dialog lists them. Click **Open** beside a problem to go to the place where you can fix it, and then publish again.
 3. Read the list of changes since the live version. Fresco marks the changes that affect the data that you collect, such as an attribute that you removed.
 4. Enter a version note if you want to. Your team sees it in the list of versions.
 5. Click **Publish version**, which is followed by the number of the new version.
+
+The protocol then opens on its **Overview** page, where the new version is marked as live. The draft is no longer shown, because it has no unpublished changes.
 
 <TipBox>
 
@@ -96,11 +103,11 @@ Interviews that use different versions can contain different data. When you expo
 
 ## Working with versions
 
-The **Overview** page lists every version of a protocol. On this page, you can use these actions:
+The **Overview** page lists every version of a protocol, and the draft if it has unpublished changes. On this page, you can use these actions:
 
 - **Compare versions** shows what was added, removed, moved or edited between two versions.
 - **Download** saves a version, or the draft, as a `.netcanvas` file.
-- **Edit from this version** replaces the draft with the content of an earlier version. If the draft has unpublished changes, they are saved as a separate protocol. If the earlier version uses schema 8, this action creates an [upgraded draft](#editing-a-schema-8-protocol), and it is available only while the protocol has no draft.
+- **Edit from this version** replaces the draft with the content of an earlier version. If the draft has unpublished changes, they are saved as a separate protocol. If you do not change the new draft, it is not shown after you leave it, and you can use this action again at any time. If the earlier version uses schema 8, this action creates an [upgraded draft](#editing-a-schema-8-protocol), and it is available only while the protocol has no draft.
 - **Use for new interviews** makes an earlier version live again. Interviews that have already started do not change.
 
 **Discard draft** removes the unpublished changes. The live version and all interviews stay as they are. If no version is published, discarding the draft deletes the protocol.

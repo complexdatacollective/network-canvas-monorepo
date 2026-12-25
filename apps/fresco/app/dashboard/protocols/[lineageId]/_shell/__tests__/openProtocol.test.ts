@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { homeOf } from '~/lib/protocol-editing/paths';
 import type {
   ProtocolSummary,
   VersionSummary,
 } from '~/lib/protocol-editing/viewModels';
 
-import { homeOf, readProtocol, requireSource } from '../openProtocol';
+import { readProtocol, requireSource } from '../openProtocol';
 
 const { getProtocolSummary, order } = vi.hoisted(() => ({
   getProtocolSummary: vi.fn(),
@@ -14,9 +15,6 @@ const { getProtocolSummary, order } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');
-  },
-  redirect: (to: string) => {
-    throw new Error(`REDIRECT ${to}`);
   },
 }));
 vi.mock('~/lib/auth/guards', () => ({
@@ -83,6 +81,18 @@ describe('readProtocol', () => {
     expect(order.calls).toEqual(['expiry', 'auth', 'read']);
   });
 
+  it.each([
+    ['draft', true],
+    ['v2', false],
+    [undefined, false],
+  ])('asks for a draft without changes at %s: %s', async (source, asks) => {
+    getProtocolSummary.mockResolvedValue(published);
+    await readProtocol('a', source);
+    expect(getProtocolSummary).toHaveBeenCalledExactlyOnceWith('a', {
+      withUnchangedDraft: asks,
+    });
+  });
+
   it('is not found for an unknown id', async () => {
     getProtocolSummary.mockResolvedValue(null);
     await expect(readProtocol('other')).rejects.toThrow('NOT_FOUND');
@@ -95,10 +105,8 @@ describe('requireSource', () => {
     expect(requireSource(drafted, 'v1')).toBe('v1');
   });
 
-  it('leads to the live version when the draft was discarded', () => {
-    expect(() => requireSource(published, 'draft')).toThrow(
-      'REDIRECT /dashboard/protocols/a/v2/overview',
-    );
+  it('is null for a draft that was discarded', () => {
+    expect(requireSource(published, 'draft')).toBeNull();
   });
 
   it.each([
@@ -111,10 +119,10 @@ describe('requireSource', () => {
 
 describe('homeOf', () => {
   it('is the draft when there is one', () => {
-    expect(homeOf(drafted)).toBe('/dashboard/protocols/a/draft/stages');
+    expect(homeOf(drafted)).toBe('/dashboard/protocols/a/draft/overview');
   });
 
   it('is the live version, not the newest one, without a draft', () => {
-    expect(homeOf(published)).toBe('/dashboard/protocols/a/v2/stages');
+    expect(homeOf(published)).toBe('/dashboard/protocols/a/v2/overview');
   });
 });

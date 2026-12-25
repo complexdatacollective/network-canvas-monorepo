@@ -134,13 +134,15 @@ export default function ProtocolVersionFilter({
       <PopoverTrigger
         render={
           <Button
+            size="sm"
+            wrap
             icon={<ListFilter aria-hidden />}
             aria-label={
               selection === null
                 ? undefined
                 : intl.formatMessage(messages.buttonName, { selection })
             }
-            className="tablet-landscape:w-auto h-auto min-h-12 w-full max-w-full py-2 text-wrap"
+            className="tablet-landscape:w-auto w-full"
           />
         }
       >

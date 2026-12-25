@@ -89,8 +89,15 @@ export default function TemplateGallery(props: TemplateGalleryProps) {
   );
 }
 
-function Gallery({ templates, storageReady, onCreated }: TemplateGalleryProps) {
+function Gallery({
+  templates: templatesAndSample,
+  storageReady,
+  onCreated,
+}: TemplateGalleryProps) {
   const intl = useAppIntl();
+  const templates = templatesAndSample.filter(
+    ({ kind }) => kind === 'template',
+  );
   const headingId = useId();
   const [chosenId, setChosenId] = useState(templates[0]?.id);
   const [isCreating, setIsCreating] = useState(false);

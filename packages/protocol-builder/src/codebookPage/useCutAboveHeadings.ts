@@ -3,7 +3,8 @@ import { type RefObject, useLayoutEffect } from 'react';
 /** How far the shadow of the table's card reaches beside it. */
 const SHADOW = 12;
 
-const scrollerOf = (element: HTMLElement): HTMLElement | null => {
+/** The element that `element` scrolls in. */
+export const scrollerOf = (element: HTMLElement): HTMLElement | null => {
   let ancestor = element.parentElement;
   while (
     ancestor !== null &&

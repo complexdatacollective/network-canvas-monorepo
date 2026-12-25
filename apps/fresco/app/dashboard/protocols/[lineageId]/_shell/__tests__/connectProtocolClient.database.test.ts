@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+import { createId } from '@paralleldrive/cuid2';
 import { Effect, Layer, Redacted } from 'effect';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
@@ -118,28 +127,37 @@ const signOut = (person: string) =>
   prisma.session.delete({ where: { id: `login-${person}` } });
 
 /** Opens the draft in a tab of its own, as a browser does. */
-const open = async (person: string) => {
+const open = async (person: string, { edits = true, slowly = false } = {}) => {
   if (!signedIn.has(person)) await signIn(person);
   vi.resetModules();
   sessionStorage.clear();
   const { tabId } = await import('~/lib/protocol-editing/tabId');
   people.set(await tabId(), person);
   const { connectProtocolClient } = await import('../connectProtocolClient');
+  const onReleased = vi.fn();
   const connection = connectProtocolClient({
     userId: person,
     summary: { lineageId: LINEAGE, name: 'Study', versions: [] },
     source: 'draft',
     router: { push: vi.fn(), replace: vi.fn() },
+    onReleased,
     intl: createAppIntl({ locale: 'en', messages: {} }),
   });
+  const { client } = connection;
   const disconnect = connection.connect();
   await connection.loaded;
-  const { client } = connection;
-  client.lease.acquire();
+  // As in a browser: the page is there only after the draft was loaded.
+  if (slowly) {
+    wake();
+    await vi.waitFor(() => expect(answering).toBe(0));
+  }
+  if (edits) client.lease.acquire();
+  else client.lease.watch();
   cleanups.push(disconnect);
   const host = client.host('draft');
   return {
     ...connection,
+    onReleased,
     disconnect,
     client,
     host,
@@ -149,6 +167,17 @@ const open = async (person: string) => {
       client.lease.release();
     },
   };
+};
+
+/** Makes every page that `open` opens the same tab, loaded again. */
+const keepOneTab = () => {
+  const id = createId();
+  vi.doMock('~/lib/protocol-editing/tabId', () => ({
+    tabId: () => Promise.resolve(id),
+  }));
+  onTestFinished(() => {
+    vi.doUnmock('~/lib/protocol-editing/tabId');
+  });
 };
 
 /** Makes a change that the server does, but whose answer is lost. */
@@ -309,6 +338,22 @@ describe('one person who edits', () => {
     expect(await client.saves.settled()).toBe(true);
     expect(nameNow()).toBe('Newer');
     expect(lost.getSnapshot()).toBe(false);
+  });
+
+  it('can undo a change after the tab was loaded again, however slowly', async () => {
+    keepOneTab();
+    const before = await open('ada');
+    await until(before.client.lease, isStatus('editing'));
+    await before.host.edit({ type: 'setDetails', name: 'One' });
+    before.disconnect();
+
+    const { client, host, nameNow } = await open('ada', { slowly: true });
+    await until(client.lease, isStatus('editing'));
+    await vi.waitFor(() =>
+      expect(host.history.state.getSnapshot().canUndo).toBe(true),
+    );
+    await host.history.undo();
+    expect(nameNow()).toBe('Study');
   });
 
   it('undoes one step when the answer to the first press was lost', async () => {
@@ -645,14 +690,48 @@ describe('two people', () => {
       'startEditing',
     );
 
+    expect(ada.onReleased).not.toHaveBeenCalled();
     ada.leaves();
     await until(ben.client.lease, isStatus('free'));
+    await vi.waitFor(() => expect(ada.onReleased).toHaveBeenCalledOnce());
     const access = ben.host.protocol.getSnapshot().access;
     if (access.state !== 'readOnly') throw new Error('Ben may already edit');
     access.startEditing?.();
 
     await until(ben.client.lease, isStatus('editing'));
     expect(ben.host.protocol.getSnapshot().access.state).toBe('editing');
+  });
+
+  it('does not make a person who only looks at the draft its editor', async () => {
+    const leases = () => prisma.protocolEditLease.findMany();
+    const ben = await open('ben', { edits: false });
+    await until(ben.client.lease, isStatus('free'));
+    ben.leaves();
+    await vi.waitFor(() => expect(answering).toBe(0));
+    expect(await leases()).toEqual([]);
+
+    const ada = await open('ada');
+    await until(ada.client.lease, isStatus('editing'));
+    const again = await open('ben', { edits: false });
+    await until(again.client.lease, isStatus('following'));
+    ada.leaves();
+    await until(again.client.lease, isStatus('free'));
+    wake();
+    await vi.waitFor(() => expect(answering).toBe(0));
+    // Nobody has had it since: the number is still that of Ada's lease.
+    expect(await leases()).toMatchObject([{ userId: null, fence: 1n }]);
+  });
+
+  it('gives back what a tab still has from before, when it only shows the draft now', async () => {
+    keepOneTab();
+    const before = await open('ada');
+    await until(before.client.lease, isStatus('editing'));
+    before.disconnect();
+    const after = await open('ada', { edits: false });
+    await until(after.client.lease, isStatus('free'));
+    expect(await prisma.protocolEditLease.findMany()).toMatchObject([
+      { userId: null, fence: 1n },
+    ]);
   });
 
   it('gives a second tab of the same person nothing to write with', async () => {

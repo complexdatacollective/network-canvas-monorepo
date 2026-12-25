@@ -1,7 +1,11 @@
+import { uniqBy } from 'es-toolkit';
+
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
-import type {
-  CurrentProtocol,
-  ProtocolValidationIssue,
+import { describeProtocolProblems } from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import {
+  type CurrentProtocol,
+  getLocaleMetadata,
+  type ProtocolValidationIssue,
 } from '@codaco/protocol-validation';
 import { publishProtocol, reviewPublication } from '~/actions/protocolVersions';
 import type { ShapeChange } from '~/lib/protocol/shapeChanges';
@@ -102,6 +106,39 @@ const placeOfIssue = (
   }
 };
 
+/** The problems that the validator found, in the words of the editor. */
+const describeInvalid = (
+  issues: readonly ProtocolValidationIssue[],
+  protocol: CurrentProtocol,
+  intl: IntlShape,
+): Issue[] => {
+  const languageName = (locale: string) =>
+    getLocaleMetadata(locale, intl.locale).label;
+  const described = issues.flatMap((issue) =>
+    describeProtocolProblems(
+      protocol,
+      [issue],
+      intl,
+      languageName,
+      'Fresco',
+      false,
+    ).flatMap(({ name, problems }) =>
+      problems.map(({ steps, sentence, inEnglish }): Issue => ({
+        id: `${issue.code}:${issue.path.join('.')}`,
+        severity: 'blocks-publishing',
+        location: [name, ...steps],
+        message: sentence,
+        inEnglish,
+        place: placeOfIssue(issue.path, protocol),
+      })),
+    ),
+  );
+  // The validator can report one problem several times.
+  return uniqBy(described, ({ location, message, place }) =>
+    JSON.stringify([place, location, message]),
+  );
+};
+
 type PublisherOptions = Readonly<{
   lineageId: string;
   tabId: () => Promise<string>;
@@ -140,12 +177,7 @@ export function createPublisher({
         const before = live && (await readVersion(live.versionId));
         if (before !== null && before.error !== null) return before;
         const from = before && before.data;
-        const invalid = review.issues.map(({ code, path, message }): Issue => ({
-          id: `${code}:${path.join('.')}`,
-          severity: 'blocks-publishing',
-          message,
-          place: placeOfIssue(path, protocol()),
-        }));
+        const invalid = describeInvalid(review.issues, protocol(), intl());
         const missing = review.missingFiles.map(({ assetId, name }): Issue => ({
           id: `missingFile:${assetId}`,
           severity: 'blocks-publishing',

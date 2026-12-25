@@ -202,7 +202,6 @@ export default function EditRequestDialog() {
           <div className="mt-4 flex flex-wrap gap-2">
             <ReasonButton
               size="sm"
-              color="primary"
               unavailable={unavailable}
               onClick={() => void answer(request, true)}
             >

@@ -47,12 +47,18 @@ export default function SelectionBar({
             {labels.selected}
           </Paragraph>
           {selectedCount < totalCount && (
-            <Button variant="text" onClick={onSelectAll} disabled={isBusy}>
+            <Button
+              size="sm"
+              variant="text"
+              onClick={onSelectAll}
+              disabled={isBusy}
+            >
               {labels.selectAll}
             </Button>
           )}
-          <div className="flex gap-2">{children}</div>
+          <div className="flex items-center gap-2">{children}</div>
           <CloseButton
+            size="sm"
             className="grow"
             onClick={onDeselectAll}
             title={labels.deselectAll}

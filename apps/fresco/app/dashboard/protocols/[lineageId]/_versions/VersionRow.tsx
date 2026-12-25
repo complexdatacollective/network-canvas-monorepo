@@ -49,9 +49,9 @@ const messages = defineMessages({
   changes: {
     id: 'fresco.VersionRow.changes',
     defaultMessage:
-      '{count, plural, =0 {No changes since version {version, number}.} one {# change since version {version, number}. Participants cannot see it until you publish.} other {# changes since version {version, number}. Participants cannot see them until you publish.}}',
+      '{count, plural, =0 {No changes since version {version, number}.} other {Changed since version {version, number}. Participants cannot see the changes until you publish them.}}',
     description:
-      'Shown below the draft of a protocol. version is the published version that the draft is based on.',
+      'Shown below the draft of a protocol. version is the published version that the draft is based on. count is 0 when the draft has no changes, and must not be shown.',
   },
   chip: {
     id: 'fresco.VersionRow.chip',
@@ -265,7 +265,7 @@ export function DraftRow({
 }: Readonly<{ draft: DraftSummary; onReview: () => void }>) {
   const intl = useAppIntl();
   const { push } = useGuardedRouter();
-  const { summary, source, readOnlyReason } = useProtocol();
+  const { summary, source, lease, readOnlyReason } = useProtocol();
   const { lineageId, live, versions } = summary;
   const { basedOnVersion, changedSincePublish, lastEditedAt, lastEditedBy } =
     draft;
@@ -311,7 +311,10 @@ export function DraftRow({
       }
     >
       <ReasonButton
-        unavailable={source === 'draft' ? readOnlyReason : null}
+        // While nobody edits, the dialog makes this person the editor.
+        unavailable={
+          source === 'draft' && lease.status !== 'free' ? readOnlyReason : null
+        }
         onClick={onReview}
       >
         {intl.formatMessage(messages.review)}

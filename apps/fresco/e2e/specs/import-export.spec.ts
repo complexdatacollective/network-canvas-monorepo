@@ -139,6 +139,8 @@ test('an export contains the file of each version only when it is asked for', as
     ).toBeVisible();
   };
   await interviewOf(1, randomUUID());
+  await shell.open(lineageId);
+  await shell.expectEditing();
   await new StagesMap(page).deleteStage('Consent');
   await interviewOf(2, randomUUID());
 

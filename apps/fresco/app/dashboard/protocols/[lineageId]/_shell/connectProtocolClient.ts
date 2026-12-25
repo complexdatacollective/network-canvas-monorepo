@@ -88,6 +88,8 @@ type ConnectionOptions = Readonly<{
   summary: Pick<ProtocolSummary, 'lineageId' | 'name' | 'versions'>;
   source: SourceId;
   router: ProtocolRouter;
+  /** Called when this tab no longer edits, because the person left the draft. */
+  onReleased: () => void;
   intl: IntlShape;
 }>;
 
@@ -123,6 +125,7 @@ export function connectProtocolClient({
   summary,
   source,
   router,
+  onReleased,
   intl: initialIntl,
 }: ConnectionOptions): ProtocolConnection {
   let intl = initialIntl;
@@ -152,6 +155,7 @@ export function connectProtocolClient({
     summary,
     source,
     basics,
+    onReleased,
     intl: () => intl,
   });
   return {
@@ -183,6 +187,7 @@ const hostOf = (host: ProtocolEditorHost | undefined) => {
 function connectDraft({
   summary: { lineageId },
   basics,
+  onReleased,
   intl,
 }: SourceOptions): SourceConnection {
   let isDiscarding = false;
@@ -225,6 +230,7 @@ function connectDraft({
       await feed.refresh();
       void writer.loadHistory();
     },
+    onReleased,
   });
   const writer = createDraftWriter({
     protocolId: lineageId,
@@ -325,6 +331,9 @@ function connectDraft({
         // A later draft is edited by a later connection of the same tab.
         acquire: () => {
           if (!feed.hasEnded()) lease.acquire();
+        },
+        watch: () => {
+          if (!feed.hasEnded()) lease.watch();
         },
         release: () => {
           if (!feed.hasEnded()) lease.release();
@@ -431,6 +440,7 @@ function connectVersion({
       lease: {
         ...createValue<LeaseView>({ status: 'version' }).readable,
         acquire: () => undefined,
+        watch: () => undefined,
         release: () => undefined,
         request: refuse,
         answer: refuse,

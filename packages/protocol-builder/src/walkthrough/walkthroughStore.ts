@@ -17,11 +17,18 @@ type WalkthroughState = Readonly<{
 }>;
 
 /**
- * The panel's offset from its home in the corner, and whether the researcher
- * dragged it there, in which case it stays put until a step about another
- * section.
+ * The panel's offset from its home in the corner, its width, the tallest that
+ * it may become beside the section of its step, and whether
+ * the researcher dragged it there, in which case it stays put until a step
+ * about another section.
  */
-type Position = Readonly<{ x: number; y: number; byHand: boolean }>;
+type Position = Readonly<{
+  x: number;
+  y: number;
+  width: number;
+  tallCap: number;
+  byHand: boolean;
+}>;
 
 const CLOSED: WalkthroughState = {
   open: false,

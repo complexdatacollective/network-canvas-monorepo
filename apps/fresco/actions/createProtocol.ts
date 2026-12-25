@@ -88,9 +88,10 @@ export async function duplicateProtocol(
   const intl = await getServerIntl();
   const name = intl.formatMessage(messages.copyName, { name: summary.name });
 
-  const fromDraft = await copyDraft({ lineageId, name });
+  // A draft without changes is not shown, and can be of another version.
+  const fromDraft = summary.draft && (await copyDraft({ lineageId, name }));
   const copy: Awaited<ReturnType<typeof copyLiveVersion>> =
-    fromDraft.status === 'copied'
+    fromDraft?.status === 'copied'
       ? fromDraft
       : await copyLiveVersion({ lineageId, name });
   if (copy.status !== 'copied') return { status: copy.status };

@@ -21,6 +21,7 @@ import {
   declaredTranslationText,
   type ProtocolLocalization,
 } from '@codaco/protocol-builder/localization/localizedText';
+import { useWideLayout } from '@codaco/protocol-builder/stagePage/useWideLayout';
 import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark';
 
 import PrimaryAction from '../_shell/PrimaryAction';
@@ -274,6 +275,7 @@ export default function TakenOverPage({
   const headingId = useId();
   const { openDialog } = useDialog();
   const { lease } = useProtocol();
+  const isWide = useWideLayout();
   const isEditing = lease.status === 'editing';
   const editor =
     lease.status === 'following' && lease.tab === 'other-user'
@@ -361,7 +363,7 @@ export default function TakenOverPage({
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {editor !== null && <PersonMark person={editor} />}
                 <div className="flex">
-                  <PrimaryAction />
+                  <PrimaryAction color={isWide ? 'default' : 'primary'} />
                 </div>
               </div>
             )}
@@ -430,11 +432,11 @@ export default function TakenOverPage({
             })}
           </TableBody>
         </Table>
-        <div className="phone-landscape:px-4 flex flex-wrap gap-2 px-3 py-4">
+        <div className="phone-landscape:px-4 flex flex-wrap items-center gap-2 px-3 py-4">
           {onRestore !== undefined && (
             <ReasonButton
-              size="sm"
-              color="primary"
+              size="md"
+              color={isEditing ? 'primary' : 'default'}
               unavailable={
                 isEditing ? null : intl.formatMessage(messages.restoreLater)
               }

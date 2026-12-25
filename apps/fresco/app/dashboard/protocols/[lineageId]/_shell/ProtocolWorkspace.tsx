@@ -1,8 +1,10 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import {
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useSyncExternalStore,
 } from 'react';
@@ -24,6 +26,7 @@ import { useIssues } from '../_issues/useIssues';
 import { ReviewSessionProvider } from '../_review/ReviewSessionProvider';
 import EditRequestDialog from '../_together/EditRequestDialog';
 import ProtocolDeleted from '../_together/ProtocolDeleted';
+import AllProtocolsLink from './AllProtocolsLink';
 import FloatingToolbars from './FloatingToolbars';
 import IssueNews from './IssueNews';
 import { PageSlotsProvider } from './PageSlots';
@@ -33,7 +36,8 @@ import { ProtocolContextProvider, useProtocol } from './ProtocolContext';
 import ProtocolEditorProviders from './ProtocolEditorProviders';
 import ProtocolMenu from './ProtocolMenu';
 import ProtocolMenuDrawer from './ProtocolMenuDrawer';
-import { sectionOf } from './sections';
+import { placeOf, type Section, sectionOf } from './sections';
+import { useProtocolDialog } from './useProtocolDialog';
 import { useSaveCheck } from './useSaveCheck';
 
 type ProtocolWorkspaceProps = Readonly<{
@@ -56,15 +60,31 @@ export default function ProtocolWorkspace(props: ProtocolWorkspaceProps) {
   );
 }
 
-/** Editing begins with the page and ends when the person leaves it. */
+const readingSections = new Set<Section | null>([null, 'overview', 'summary']);
+
+/**
+ * Editing begins with the first page of the draft that can change it, and ends
+ * when the person leaves the draft. The pages that only show the draft leave it
+ * free for others.
+ */
 const useEditingSession = (
   { lease }: ProtocolEditingClient,
   source: SourceId,
   isEditing: boolean,
 ) => {
-  useEffect(() => {
+  const { section } = placeOf(usePathname());
+  const [dialog] = useProtocolDialog();
+  const canChange =
+    source === 'draft' &&
+    (dialog === 'publish' || !readingSections.has(section));
+
+  // Before the browser paints, so that the draft is not shown as free first.
+  useLayoutEffect(() => {
+    if (canChange) lease.acquire();
+    else lease.watch();
+  }, [lease, canChange]);
+  useLayoutEffect(() => {
     if (source !== 'draft') return undefined;
-    lease.acquire();
     return () => lease.release();
   }, [lease, source]);
 
@@ -176,14 +196,12 @@ function Layout({
           shadow="sm"
           className="flex h-full flex-col overflow-clip rounded"
         >
-          <div
-            aria-hidden
-            className="relative h-14 shrink-0 overflow-clip [@media(max-height:800px)]:h-4"
-          >
+          <div className="relative flex h-16 shrink-0 items-center overflow-clip px-3 [@media(max-height:800px)]:h-13">
             <Pattern
               seed={summary.name}
               className="absolute inset-0 size-full"
             />
+            <AllProtocolsLink className="relative" />
           </div>
           <ProtocolMenu {...menu} issues={isWide ? <IssuesPopover /> : null} />
         </Surface>

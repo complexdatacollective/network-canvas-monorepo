@@ -246,7 +246,7 @@ const InterviewsTableInner = ({
   const exportDropdown = (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button icon={<HardDriveUpload />} />}
+        render={<Button color="primary" icon={<HardDriveUpload />} />}
         disabled={isResolving}
         nativeButton
         data-testid="export-interviews-button"
@@ -317,7 +317,7 @@ const InterviewsTableInner = ({
                 {exportDropdown}
                 <GenerateInterviewURLs
                   protocolsPromise={protocolsPromise}
-                  className="tablet-landscape:w-auto h-auto min-h-12 w-full py-2 text-center text-wrap"
+                  className="tablet-landscape:w-auto w-full text-center"
                 />
                 <NuqsClearFilters paramKeys={clearableFilters} />
               </div>

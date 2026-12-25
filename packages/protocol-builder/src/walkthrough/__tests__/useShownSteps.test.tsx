@@ -12,10 +12,22 @@ const STEPS: readonly WalkthroughStep[] = [
   { title: 'Preview', blocks: [], control: 'preview' },
 ];
 
-function addSection(key: string) {
+const FORM = 'the-stage';
+
+/** The form of a stage, which a section is added to. */
+function formOf(id: string) {
+  const existing = document.getElementById(id);
+  if (existing !== null) return existing;
+  const form = document.createElement('form');
+  form.id = id;
+  document.body.append(form);
+  return form;
+}
+
+function addSection(key: string, form = FORM) {
   const section = document.createElement('section');
   section.setAttribute('data-section-key', key);
-  document.body.append(section);
+  formOf(form).append(section);
   return section;
 }
 
@@ -26,13 +38,20 @@ afterEach(() => {
 describe('useShownSteps', () => {
   it('leaves out a step about a section that is not on the page', () => {
     addSection('prompts');
-    const { result } = renderHook(() => useShownSteps(STEPS));
+    const { result } = renderHook(() => useShownSteps(STEPS, FORM));
+    expect(result.current).toEqual([0, 1, 3]);
+  });
+
+  it('ignores the sections of another stage that is still in the document', () => {
+    addSection('built-in-wording', 'another-stage');
+    addSection('prompts');
+    const { result } = renderHook(() => useShownSteps(STEPS, FORM));
     expect(result.current).toEqual([0, 1, 3]);
   });
 
   it('offers the step once its section appears, and drops it when it goes', async () => {
     addSection('prompts');
-    const { result } = renderHook(() => useShownSteps(STEPS));
+    const { result } = renderHook(() => useShownSteps(STEPS, FORM));
 
     let wording: HTMLElement | undefined;
     act(() => {

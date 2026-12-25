@@ -176,7 +176,11 @@ export default function ProtocolsList({
               actions={
                 isEmpty ? undefined : (
                   <>
-                    <Button asChild icon={<LayoutTemplate aria-hidden />}>
+                    <Button
+                      asChild
+                      size="sm"
+                      icon={<LayoutTemplate aria-hidden />}
+                    >
                       <GuardedLink href={TEMPLATES_PATH}>
                         {intl.formatMessage(messages.templates)}
                       </GuardedLink>

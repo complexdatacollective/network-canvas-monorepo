@@ -134,8 +134,8 @@ export default function ReviewControl({
         render={
           <ReasonButton
             ref={triggerRef}
-            color="primary"
-            className="h-auto min-h-10 py-1.5 whitespace-normal"
+            wrap
+            size="md"
             icon={icon}
             unavailable={nothingToShow ? readOnlyReason : null}
           />

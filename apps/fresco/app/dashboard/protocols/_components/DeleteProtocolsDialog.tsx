@@ -341,7 +341,7 @@ export const DeleteProtocolsDialog = ({
       // The deletion runs to completion once started, so leaving mid-way would
       // look like a cancel while the protocol is still deleted.
       dismissible={!isDeleting}
-      accent="destructive"
+      accent={isGone ? 'default' : 'destructive'}
       finalFocus={finalFocus}
       title={intl.formatMessage(messages.title, {
         count,
@@ -350,7 +350,7 @@ export const DeleteProtocolsDialog = ({
       description={intl.formatMessage(messages.description, { count })}
       footer={
         isGone ? (
-          <Button onClick={close}>
+          <Button color="primary" onClick={close}>
             {intl.formatMessage(commonMessages.close)}
           </Button>
         ) : (
@@ -443,6 +443,9 @@ function DeletedProtocol({
 }: Readonly<{ deletion: DeletionSummary; showName: boolean }>) {
   const intl = useAppIntl();
   const headingId = useId();
+  // A draft without changes is not shown, unless somebody is editing it.
+  const showsDraft =
+    draftSequence !== null && (hasUnpublishedChanges || editor !== null);
   return (
     <>
       {showName && (
@@ -454,7 +457,7 @@ function DeletedProtocol({
         aria-labelledby={showName ? headingId : undefined}
         className="border-outline divide-outline mb-6 divide-y rounded-sm border"
       >
-        {draftSequence !== null && (
+        {showsDraft && (
           <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
             <StatusBadge status="draft" />
             <span className="flex flex-1 basis-40 items-center gap-2 font-bold">

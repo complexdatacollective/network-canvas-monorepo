@@ -186,6 +186,19 @@ describe('the actions of a protocol', () => {
     ).toHaveAttribute('href', '/dashboard/protocols/isolation/draft/stages');
   });
 
+  it('leads to the draft of a protocol, or to its live version', () => {
+    show([transnational, healthStudy]);
+    expect(
+      rowOf(transnational).getByRole('link', { name: transnational.name }),
+    ).toHaveAttribute(
+      'href',
+      '/dashboard/protocols/transnational/draft/overview',
+    );
+    expect(
+      rowOf(healthStudy).getByRole('link', { name: healthStudy.name }),
+    ).toHaveAttribute('href', '/dashboard/protocols/health/v1/overview');
+  });
+
   it('starts a draft for a protocol that has none, and opens it', async () => {
     startDraft.mockResolvedValue({ status: 'open' });
     show([care]);

@@ -48,6 +48,7 @@ export default async function TemplatesPage() {
           actions={
             <Button
               variant="text"
+              size="sm"
               asChild
               icon={<ArrowLeft aria-hidden className="rtl:-scale-x-100" />}
             >

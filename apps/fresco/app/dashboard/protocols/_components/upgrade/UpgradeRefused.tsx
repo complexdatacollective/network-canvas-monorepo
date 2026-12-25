@@ -113,6 +113,7 @@ export default function UpgradeRefused({
             {intl.formatMessage(commonMessages.close)}
           </Button>
           <Button
+            size="md"
             icon={<FileInput aria-hidden />}
             onClick={() => chooser.current?.click()}
           >

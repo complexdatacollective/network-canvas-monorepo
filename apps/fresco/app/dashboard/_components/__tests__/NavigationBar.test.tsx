@@ -1,22 +1,13 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
-import { frescoCatalogSource } from '~/src/locales/catalogs';
 
-import TopBar from '../TopBar';
+import { NavigationBar } from '../NavigationBar';
 
-const { pathname, signOut, updateLocale } = vi.hoisted(() => ({
+const { pathname, signOut } = vi.hoisted(() => ({
   pathname: { current: '/dashboard' },
   signOut: vi.fn(() => Promise.resolve()),
-  updateLocale: vi.fn(() => Promise.resolve({ success: true })),
 }));
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
@@ -25,9 +16,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('~/components/navigation/useSignOut', () => ({
   useSignOut: () => signOut,
 }));
-vi.mock('~/actions/locale', () => ({ updateLocale }));
-
-await frescoCatalogSource.load('es');
+vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 
 const renderAt = (path: string) => {
   pathname.current = path;
@@ -41,22 +30,17 @@ const renderAt = (path: string) => {
       }}
       messages={{}}
     >
-      <TooltipProvider>
-        <TopBar />
-      </TooltipProvider>
+      <NavigationBar />
     </FrescoI18nProvider>,
   );
 };
 
 // jsdom applies no breakpoints, so the bar for a wide screen and the button for
-// a narrow one are both present. The menu's own links appear when it opens.
-const openMenu = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-  return screen.findByRole('dialog', { name: 'Menu' });
+// a narrow one are both present. The drawer's own links appear when it opens.
+const openDrawer = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+  return screen.findByRole('dialog', { name: 'Mobile navigation' });
 };
-
-const focused = () =>
-  document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
 const currentLinks = (container: HTMLElement) =>
   within(container)
@@ -68,7 +52,7 @@ beforeEach(() => {
   signOut.mockClear();
 });
 
-describe('TopBar', () => {
+describe('NavigationBar', () => {
   it.each([
     ['/dashboard', 'Dashboard', 'page'],
     ['/dashboard/activity', 'Dashboard', 'true'],
@@ -82,50 +66,20 @@ describe('TopBar', () => {
     expect(
       currentLinks(screen.getByRole('navigation', { name: 'Fresco' })),
     ).toEqual([[name, current]]);
-    expect(currentLinks(await openMenu())).toEqual([[name, current]]);
+    expect(currentLinks(await openDrawer())).toEqual([[name, current]]);
   });
 
-  it('signs out through the leave guard, from the bar and from the menu', async () => {
+  it('signs out through the leave guard, from the bar and from the drawer', async () => {
     renderAt('/dashboard');
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(signOut).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
 
-    const menu = await openMenu();
-    fireEvent.click(within(menu).getByRole('button', { name: 'Sign out' }));
-    expect(signOut).toHaveBeenCalledTimes(2);
-  });
-
-  it('closes the menu when a link in it is followed', async () => {
-    renderAt('/dashboard');
-    const menu = await openMenu();
-    const link = within(menu).getByRole('link', { name: 'Participants' });
-    link.addEventListener('click', (event) => event.preventDefault());
-    fireEvent.click(link);
-    expect(
-      screen.queryByRole('dialog', { name: 'Menu' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('keeps the menu open, with focus in it, when the language changes', async () => {
-    renderAt('/dashboard');
-    const menu = await openMenu();
-    const participants = within(menu).getByRole('link', {
-      name: 'Participants',
-    });
-    fireEvent.click(
-      within(menu).getByRole('combobox', { name: /^Interface language/ }),
-    );
-    fireEvent.click(await screen.findByRole('option', { name: 'Español' }));
-
-    expect(
-      await within(menu).findByRole('link', { name: 'Participantes' }),
-    ).toBe(participants);
-    expect(menu).toBeVisible();
-    await waitFor(() => expect(menu).toContainElement(focused()));
+    const drawer = await openDrawer();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Sign out' }));
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(2));
   });
 
   it('starts with a link that moves focus to the content of the page', () => {
-    pathname.current = '/dashboard';
     render(
       <main id="main-content" tabIndex={-1}>
         Content

@@ -80,6 +80,7 @@ export const ParticipantsSelectionBar = ({
       onDeselectAll={onDeselectAll}
     >
       <Button
+        size="sm"
         onClick={onDeleteSelected}
         color="destructive"
         disabled={isBusy}
@@ -88,6 +89,7 @@ export const ParticipantsSelectionBar = ({
         {intl.formatMessage(messages.deleteSelected)}
       </Button>
       <Button
+        size="sm"
         onClick={onExportSelected}
         disabled={isBusy}
         icon={<FileUp className="size-4" />}

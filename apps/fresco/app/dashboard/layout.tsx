@@ -13,7 +13,7 @@ import { getStorageProvider } from '~/queries/storageProvider';
 
 import DashboardScrollArea from './_components/DashboardScrollArea';
 import DashboardRouteFocus from './_components/navigation/DashboardRouteFocus';
-import TopBar from './_components/navigation/TopBar';
+import { NavigationBar } from './_components/NavigationBar';
 import UploadThingModal from './_components/UploadThingModal';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +29,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     <LeaveGuardProvider>
       <DashboardRouteFocus />
       <DashboardScrollArea>
-        <TopBar />
+        <NavigationBar />
         <Suspense fallback={null}>
           <UploadThingTokenGate />
         </Suspense>

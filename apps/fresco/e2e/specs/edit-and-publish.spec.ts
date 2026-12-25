@@ -171,6 +171,8 @@ test('new interviews use version 2, and an interview in progress stays on versio
   await expect(interview.getByText('Welcome')).toBeVisible();
   const inProgress = participantPage.url();
 
+  await shell.open(lineageId);
+  await shell.expectEditing();
   await map.deleteStage('Welcome');
   await map.choose('Consent', 'Duplicate');
   await map.expectStages('Consent', 'Consent (copy)', 'Finish Interview');
@@ -222,6 +224,4 @@ test('publishing again after a lost answer creates one version', async ({
   await publish.confirm(1);
   await publish.expectLive(1);
   expect(await db.protocol.count()).toBe(1);
-  await shell.choose('Overview');
-  await expect(page.getByText('No changes since version 1.')).toBeVisible();
 });

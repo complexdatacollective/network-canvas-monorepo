@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixtureProtocol } from '@codaco/protocol-builder/testing/protocolFixture';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type {
+  LeaseView,
   ProtocolSummary,
   SourceId,
 } from '~/lib/protocol-editing/viewModels';
@@ -52,8 +53,9 @@ const open = ({
   source = 'draft' as SourceId,
   allowsAnonymous = true,
   protocol = fixtureProtocol(),
+  lease = undefined as LeaseView | undefined,
 } = {}) => {
-  const client = createFakeClient({ protocol });
+  const client = createFakeClient({ protocol, lease });
   const onSearch = vi.fn<(search: string) => void>();
   const page = (
     <OverviewPage
@@ -140,9 +142,59 @@ describe('the overview of a protocol', () => {
     expect(rowOf('Version 2').getByText('Earlier version')).toBeVisible();
   });
 
-  it('reads the number of changes again when it opens', async () => {
+  it('reads the draft again when it opens', async () => {
     open();
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  });
+
+  const withDraft = (
+    changes: Partial<NonNullable<ProtocolSummary['draft']>>,
+  ) => {
+    const { draft } = studySummary;
+    if (draft === null) throw new Error('The draft is missing');
+    return { ...studySummary, draft: { ...draft, ...changes } };
+  };
+
+  it.each([
+    ['the live version', 3],
+    ['an earlier version', 2],
+  ])(
+    'leads from a draft that is the same as %s to the live version',
+    async (_, basedOnVersion) => {
+      open({
+        summary: withDraft({ changedSincePublish: 0, basedOnVersion }),
+        lease: { status: 'free' },
+      });
+      await waitFor(() =>
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(
+          '/dashboard/protocols/study/v3/overview',
+        ),
+      );
+    },
+  );
+
+  it.each([
+    ['has changes', withDraft({}), { status: 'free' }],
+    ['is edited', withDraft({ changedSincePublish: 0 }), undefined],
+    [
+      'was never published',
+      {
+        ...withDraft({ changedSincePublish: 0, basedOnVersion: null }),
+        live: null,
+      },
+      { status: 'free' },
+    ],
+  ] as const)('stays at a draft that %s', async (_, summary, lease) => {
+    open({ summary, lease });
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('has nothing to discard in a draft from an earlier version without changes', () => {
+    open({ summary: withDraft({ changedSincePublish: 0, basedOnVersion: 2 }) });
+    expect(
+      screen.getByRole('button', { name: 'Discard draft' }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('opens the dialog that publishes the draft from Review changes', async () => {
@@ -349,10 +401,26 @@ describe('the overview of a protocol', () => {
     const dialog = within(
       await screen.findByRole('dialog', { name: 'Discard the draft?' }),
     );
-    expect(dialog.getByText(/6 unpublished changes are removed/)).toBeVisible();
+    expect(
+      dialog.getByText(/All unpublished changes are removed/),
+    ).toBeVisible();
     expect(discard).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole('button', { name: 'Discard draft' }));
     await waitFor(() => expect(discard).toHaveBeenCalledOnce());
+  });
+
+  it('makes the person the editor only when they confirm that the draft is discarded', async () => {
+    const { client } = open({ lease: { status: 'free' } });
+    const discard = vi.spyOn(client.versions, 'discard');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Discard the draft?' }),
+    );
+    expect(client.lease.getSnapshot().status).toBe('free');
+    fireEvent.click(dialog.getByRole('button', { name: 'Discard draft' }));
+    await waitFor(() => expect(discard).toHaveBeenCalledOnce());
+    expect(client.lease.getSnapshot().status).toBe('editing');
+    await pushed('/dashboard/protocols/study/v3/overview');
   });
 
   it('leaves the protocol when discarding the draft deletes it', async () => {

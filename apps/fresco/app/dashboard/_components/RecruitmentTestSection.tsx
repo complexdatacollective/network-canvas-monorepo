@@ -127,6 +127,7 @@ export default function RecruitmentTestSection({
       </div>
       <div className="tablet-landscape:flex-row mt-4 flex flex-col gap-2">
         <Button
+          size="sm"
           disabled={buttonDisabled}
           onClick={() => {
             if (interviewPath) void router.push(interviewPath);
@@ -135,6 +136,7 @@ export default function RecruitmentTestSection({
           {intl.formatMessage(messages.startInterviewWithGET)}
         </Button>
         <Button
+          size="sm"
           disabled={buttonDisabled}
           onClick={async () => {
             if (!interviewPath) return;

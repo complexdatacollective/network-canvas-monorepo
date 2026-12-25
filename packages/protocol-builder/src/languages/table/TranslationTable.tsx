@@ -25,6 +25,7 @@ import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import { useButtonSizeByAction } from '@codaco/fresco-ui/ContainerButtonSize';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -606,6 +607,7 @@ const TranslationTableForm = ({
   onCancel,
 }: TranslationTableProps) => {
   const intl = useAppIntl();
+  const byAction = useButtonSizeByAction();
   const languageName = useLanguageName();
   const {
     edit: send,
@@ -1244,7 +1246,7 @@ const TranslationTableForm = ({
               render={
                 <Button
                   ref={saveButtonRef}
-                  size="sm"
+                  size={byAction ? 'md' : 'sm'}
                   color="primary"
                   aria-disabled={saveUnavailable !== undefined || undefined}
                   aria-describedby={saveUnavailable?.id}
@@ -1277,7 +1279,7 @@ const TranslationTableForm = ({
                 {startEditing && (
                   <Button
                     size="sm"
-                    color="primary"
+                    color={byAction ? 'default' : 'primary'}
                     onClick={() => {
                       // This button goes away once editing has started.
                       saveButtonRef.current?.focus();

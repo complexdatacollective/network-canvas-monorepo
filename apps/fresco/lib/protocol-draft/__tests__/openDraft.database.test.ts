@@ -26,7 +26,7 @@ import {
   readEventsAfter,
   undoState,
 } from '../draftStore';
-import { acquireLease } from '../lease';
+import { acquireLease, releaseLease } from '../lease';
 import {
   confirmMigration,
   copyDraft,
@@ -330,6 +330,124 @@ describe('opening a draft', () => {
     ).toEqual({ status: 'open' });
 
     expect(await draftOf(id)).toEqual(before);
+  });
+
+  describe('while there is a draft without changes', () => {
+    /** Version 2 is live, and the draft was made from it. */
+    const storeUnchanged = async () => {
+      const root = await storeLegacyVersion({ versionNumber: 1 });
+      const second = await storeVersion(
+        createEmptyProtocol({ name: 'Second' }),
+        {
+          lineageId: root.id,
+          versionNumber: 2,
+          liveSince: new Date(Date.now() + 1000),
+        },
+      );
+      await openDraft(root.id);
+      return { root, second };
+    };
+    const upgrade = (id: string) =>
+      confirmMigration({
+        lineageId: id,
+        versionId: id,
+        authoringLocale: 'en',
+      });
+
+    it('offers and makes the upgrade of an earlier version, in place of that draft', async () => {
+      const { root, second } = await storeUnchanged();
+      expect(await openDraft(root.id, root.id)).toMatchObject({
+        status: 'needsMigration',
+      });
+      expect(await draftOf(root.id)).toMatchObject({
+        baseVersionId: second.id,
+      });
+
+      expect(await upgrade(root.id)).toMatchObject({ status: 'open' });
+      const draft = await draftOf(root.id);
+      expect(draft).toMatchObject({
+        name: 'Old study',
+        baseVersionId: root.id,
+        // A tab that shows the earlier draft reads this one as a whole.
+        sequence: 1n,
+        cleanSequence: 1n,
+      });
+      expect(draft.assets.map(({ assetId }) => assetId)).toEqual([
+        'map',
+        'roster',
+        'token',
+      ]);
+    });
+
+    it('starts from the version that is live by now', async () => {
+      const { root, second } = await storeUnchanged();
+      const third = await storeVersion(createEmptyProtocol({ name: 'Third' }), {
+        lineageId: root.id,
+        versionNumber: 3,
+        liveSince: new Date(Date.now() + 2000),
+      });
+      await prisma.protocolDraft.update({
+        where: { lineageId: root.id },
+        data: { baseVersionId: third.id },
+      });
+      await prisma.protocol.update({
+        where: { id: second.id },
+        data: { liveSince: new Date(Date.now() + 3000) },
+      });
+      await openDraft(root.id);
+      expect(await draftOf(root.id)).toMatchObject({
+        name: 'Second',
+        baseVersionId: second.id,
+      });
+    });
+
+    it('starts from the live version in place of a draft from an earlier one', async () => {
+      const { root, second } = await storeUnchanged();
+      const third = await storeVersion(createEmptyProtocol({ name: 'Third' }), {
+        lineageId: root.id,
+        versionNumber: 3,
+        liveSince: new Date(Date.now() + 2000),
+      });
+      expect(await draftOf(root.id)).toMatchObject({
+        baseVersionId: second.id,
+      });
+      expect(await openDraft(root.id)).toEqual({ status: 'open' });
+      expect(await draftOf(root.id)).toMatchObject({
+        name: 'Third',
+        baseVersionId: third.id,
+      });
+    });
+
+    it('keeps an upgrade to the current schema', async () => {
+      const { root } = await storeUnchanged();
+      await upgrade(root.id);
+      expect(await openDraft(root.id)).toEqual({ status: 'open' });
+      expect(await draftOf(root.id)).toMatchObject({
+        name: 'Old study',
+        baseVersionId: root.id,
+      });
+    });
+
+    it('keeps the draft while somebody has it open to edit it', async () => {
+      const { root, second } = await storeUnchanged();
+      await edit(root.id);
+      expect(await upgrade(root.id)).toEqual({ status: 'open' });
+      expect(await draftOf(root.id)).toMatchObject({
+        baseVersionId: second.id,
+      });
+    });
+
+    it('keeps a draft with changes', async () => {
+      const { root, second } = await storeUnchanged();
+      const editor = await edit(root.id);
+      await rename(root.id, editor, 'Changed');
+      await releaseLease(root.id, editor);
+      expect(await upgrade(root.id)).toEqual({ status: 'open' });
+      expect(await draftOf(root.id)).toMatchObject({
+        name: 'Changed',
+        baseVersionId: second.id,
+      });
+    });
   });
 
   it('gives one draft when two people open it at once', async () => {

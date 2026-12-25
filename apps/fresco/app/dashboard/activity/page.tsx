@@ -52,6 +52,7 @@ export default async function ActivityPage({
         actions={
           <Button
             asChild
+            size="sm"
             icon={<ArrowLeft aria-hidden className="rtl:-scale-x-100" />}
           >
             <GuardedLink href="/dashboard">

@@ -94,28 +94,41 @@ const NO_MOTION = { duration: 0 } as const;
 
 /**
  * The room the panel keeps to: below the navigation bar (and any notice
- * above the editor) and above the editor's toolbar. A viewport too short to
+ * above the editor), above the editor's toolbar, and after whatever the host
+ * keeps at the start of the page, such as a menu. A viewport too short to
  * leave a usable panel between the two (a small window, or a page zoomed to
  * 400%) gives the panel the whole viewport instead, over both bars.
  */
 const ROOM =
-  'top-[calc(100dvh-var(--protocol-builder-page-height)+var(--walkthrough-covered-top)+0.75rem)] bottom-24 [@media(max-height:30rem)]:top-3 [@media(max-height:30rem)]:bottom-3';
+  'start-[calc(var(--walkthrough-covered-start)+0.75rem)] end-3 top-[calc(100dvh-var(--protocol-builder-page-height)+var(--walkthrough-covered-top)+0.75rem)] bottom-24 [@media(max-height:30rem)]:top-3 [@media(max-height:30rem)]:bottom-3';
 
-// Given to the box itself: the panel is drawn in the overlay layer, where it
-// does not inherit what the page that scrolls declares.
+/** How much of the page the host's own bars and menus cover: CSS lengths. */
+type Covered = Readonly<{ top: string; start: string }>;
+
 const roomStyle = (
-  coveredTop: string,
-): CSSProperties & Record<'--walkthrough-covered-top', string> => ({
+  covered: Covered,
+): CSSProperties &
+  Record<
+    '--walkthrough-covered-top' | '--walkthrough-covered-start',
+    string
+  > => ({
   'pointerEvents': 'none',
-  '--walkthrough-covered-top': coveredTop,
+  '--walkthrough-covered-top': covered.top,
+  '--walkthrough-covered-start': covered.start,
 });
 
 /** A guide to the stage being edited, in a panel floating over the editor. */
 export default function StageWalkthrough({
   coveredTop,
+  coveredStart = '0px',
 }: Readonly<{
-  /** How much of the top of the page the host's bars cover: a CSS length. */
+  /**
+   * How much of the top of the page the host's bars cover: a CSS length,
+   * which may use any custom property that the page declares.
+   */
   coveredTop: string;
+  /** The same for a menu at the start of the page, if the host has one. */
+  coveredStart?: string;
 }>) {
   const { identity, formId } = useStageEdit();
   const walkthrough = useWalkthrough(identity?.type);
@@ -132,7 +145,7 @@ export default function StageWalkthrough({
     <WalkthroughPanel
       title={walkthrough.title}
       steps={walkthrough.steps}
-      coveredTop={coveredTop}
+      covered={{ top: coveredTop, start: coveredStart }}
       formId={formId}
     />
   );
@@ -141,16 +154,16 @@ export default function StageWalkthrough({
 function WalkthroughPanel({
   title,
   steps,
-  coveredTop,
+  covered,
   formId,
 }: Readonly<{
   title: string;
   steps: readonly WalkthroughStep[];
-  coveredTop: string;
+  covered: Covered;
   formId: string;
 }>) {
   const current = useWalkthroughState((state) => state.step);
-  const shown = useShownSteps(steps);
+  const shown = useShownSteps(steps, formId);
   const index = placeAmong(current, shown);
   const place = shown[index];
   const step = place === undefined ? undefined : steps[place];
@@ -161,7 +174,7 @@ function WalkthroughPanel({
     return () => setWalkthroughSection(undefined);
   }, [section]);
 
-  const target = useStepTarget(section, step?.field, step?.control);
+  const target = useStepTarget(section, step?.field, step?.control, formId);
   if (step === undefined) return null;
 
   const back = shown[index - 1];
@@ -180,7 +193,7 @@ function WalkthroughPanel({
           : () => goToWalkthroughStep(next)
       }
       isLast={next === undefined}
-      coveredTop={coveredTop}
+      covered={covered}
       formId={formId}
     />
   );
@@ -224,7 +237,7 @@ function WalkthroughCard({
   onBack,
   onNext,
   isLast,
-  coveredTop,
+  covered,
   formId,
 }: Readonly<{
   title: string;
@@ -235,7 +248,7 @@ function WalkthroughCard({
   onBack: (() => void) | undefined;
   onNext: () => void;
   isLast: boolean;
-  coveredTop: string;
+  covered: Covered;
   formId: string;
 }>) {
   const intl = useAppIntl();
@@ -254,6 +267,7 @@ function WalkthroughCard({
   }, [focusRequest]);
 
   const {
+    origin,
     card,
     bounds,
     surface,
@@ -276,15 +290,24 @@ function WalkthroughCard({
   return (
     <>
       {/*
-        Rendered in place rather than in the overlay layer, so it stacks with
-        the editor: above the page, below the navigation bar and the toolbar.
+        The room and the ring are rendered in place rather than in the overlay
+        layer. The room inherits what the page declares about the host's bars,
+        and the ring stacks with the editor: above the page, below the
+        navigation bar and the toolbar.
       */}
+      <div
+        ref={bounds}
+        aria-hidden
+        className={cx('fixed', ROOM)}
+        style={roomStyle(covered)}
+      />
       <motion.div
         aria-hidden
+        data-walkthrough-ring
         className={cx(
           'ring-warning pointer-events-none fixed rounded ring-4',
-          // A control in the toolbar is ringed over the toolbar.
-          step.control === undefined ? 'z-10' : 'z-30',
+          // A control in a toolbar or a menu is ringed over it.
+          step.control === undefined ? 'z-10' : 'z-50',
         )}
         style={{
           top: ring.top,
@@ -295,13 +318,9 @@ function WalkthroughCard({
         }}
       />
       {createPortal(
-        <>
-          <div
-            ref={bounds}
-            aria-hidden
-            className={cx('fixed inset-x-3', ROOM)}
-            style={roomStyle(coveredTop)}
-          />
+        // The panel's offset is measured from this box, which never moves.
+        // oxlint-disable-next-line tailwindcss/enforce-logical -- the panel is placed from measured viewport coordinates, which start at the left
+        <div ref={origin} className="pointer-events-none fixed top-0 left-0">
           <motion.div
             ref={card}
             drag
@@ -311,7 +330,7 @@ function WalkthroughCard({
             onDragEnd={settle}
             style={{ x, y, width: sized ? width : undefined }}
             // oxlint-disable-next-line tailwindcss/enforce-logical -- placed from measured viewport coordinates, which start at the left
-            className="pointer-events-auto fixed top-0 left-0 flex w-[min(30rem,calc(100vw-3rem))] flex-col"
+            className="pointer-events-auto absolute top-0 left-0 flex w-[min(30rem,calc(100vw-3rem))] flex-col"
           >
             <MotionSurface
               ref={surface}
@@ -423,7 +442,7 @@ function WalkthroughCard({
               </ContainerButtonSize>
             </MotionSurface>
           </motion.div>
-        </>,
+        </div>,
         portalContainer ?? document.body,
       )}
     </>

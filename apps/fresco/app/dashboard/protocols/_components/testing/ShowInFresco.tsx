@@ -1,6 +1,7 @@
 import { Toast } from '@base-ui/react/toast';
 import type { ReactNode } from 'react';
 
+import { ButtonSizeByAction } from '@codaco/fresco-ui/ContainerButtonSize';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { Toaster } from '@codaco/fresco-ui/Toast';
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
@@ -23,9 +24,11 @@ export default function ShowInFresco({
     >
       <Toast.Provider>
         <TooltipProvider>
-          <DialogProvider>
-            <ImportDialogsProvider>{children}</ImportDialogsProvider>
-          </DialogProvider>
+          <ButtonSizeByAction>
+            <DialogProvider>
+              <ImportDialogsProvider>{children}</ImportDialogsProvider>
+            </DialogProvider>
+          </ButtonSizeByAction>
           <Toaster />
         </TooltipProvider>
       </Toast.Provider>

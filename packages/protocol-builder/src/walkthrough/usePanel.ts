@@ -23,6 +23,7 @@ import {
   ringAround,
   scrollToCentre,
   scrollToTop,
+  tallestBeside,
 } from './panelGeometry.ts';
 import {
   getWalkthroughPosition,
@@ -120,6 +121,7 @@ export function usePanel(
   reducedMotion: boolean,
   formId: string,
 ) {
+  const origin = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const bounds = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLElement>(null);
@@ -133,9 +135,9 @@ export function usePanel(
   const x = useMotionValue(start?.x ?? 0);
   const y = useMotionValue(start?.y ?? 0);
   const height = useMotionValue(0);
-  const width = useMotionValue(0);
-  /** The height the panel was shortened to, to fit above or below a section. */
-  const tallCap = useRef(Number.POSITIVE_INFINITY);
+  const width = useMotionValue(start?.width ?? 0);
+  /** The tallest that a step about the current section may make the panel. */
+  const tallCap = useRef(start?.tallCap ?? Number.POSITIVE_INFINITY);
   // State for the style that switches to the animated height; a ref for the
   // callbacks, so they stay the same functions once it flips.
   const [sized, setSized] = useState(false);
@@ -172,12 +174,16 @@ export function usePanel(
   const unshown = useRef<{ section: HTMLElement | null } | null>(null);
 
   /**
-   * The panel as it is, or, while it moves, as it will be; its room; and the
-   * height the step on screen needs (the panel with nothing to scroll, up to
-   * the room's height).
+   * The panel as it is, and `at`, which while it moves is where it will be;
+   * its room; and the height the step on screen needs (the panel with nothing
+   * to scroll, up to the room's height).
+   *
+   * Its place comes from the motion values, not from its box on screen: they
+   * are drawn only with the next frame, so until then the box is out of date.
    */
   const measure = useCallback(() => {
-    const [c, b, s, h, v, t, f] = [
+    const [o, c, b, s, h, v, t, f] = [
+      origin,
       card,
       bounds,
       surface,
@@ -186,8 +192,15 @@ export function usePanel(
       content,
       footer,
     ].map((part) => part.current);
-    if (!c || !b || !s || !h || !v || !t || !f) return undefined;
-    const rect = c.getBoundingClientRect();
+    if (!o || !c || !b || !s || !h || !v || !t || !f) return undefined;
+    const zero = o.getBoundingClientRect();
+    const unsized = sizedRef.current ? undefined : c.getBoundingClientRect();
+    const drawn: Placement = {
+      left: zero.left + x.get(),
+      top: zero.top + y.get(),
+      width: unsized?.width ?? width.get(),
+      tall: unsized?.height ?? height.get(),
+    };
     const room = b.getBoundingClientRect();
     const padding = getComputedStyle(v);
     const natural =
@@ -201,12 +214,7 @@ export function usePanel(
     const at: Placement =
       moving.current && destination.current !== null
         ? destination.current
-        : {
-            left: rect.left,
-            top: rect.top,
-            width: rect.width,
-            tall: rect.height,
-          };
+        : drawn;
     const rem = remPixels();
     const fit: Fit = {
       preferred: Math.min(PANEL_REM * rem, Math.floor(room.width)),
@@ -214,15 +222,16 @@ export function usePanel(
     };
     const full = Math.min(Math.ceil(natural), Math.floor(room.height));
     return {
-      rect,
+      zero,
       room,
+      drawn,
       at,
       fit,
       minTall: MIN_TALL_REM * rem,
       full,
       tall: Math.min(full, tallCap.current),
     };
-  }, []);
+  }, [height, width, x, y]);
 
   const setRing = useCallback(
     (box: Box) => {
@@ -262,12 +271,16 @@ export function usePanel(
       const now = measure();
       if (now === undefined) return;
       const to = keepInside(plan, now.room);
-      // The motion values hold the panel's live offset, so the move is
-      // measured from where it is drawn now, not from its destination.
-      const toX = x.get() + to.left - now.rect.left;
-      const toY = y.get() + to.top - now.rect.top;
+      const toX = to.left - now.zero.left;
+      const toY = to.top - now.zero.top;
       destination.current = to;
-      setWalkthroughPosition({ x: toX, y: toY, byHand: byHand.current });
+      setWalkthroughPosition({
+        x: toX,
+        y: toY,
+        width: to.width,
+        tallCap: tallCap.current,
+        byHand: byHand.current,
+      });
 
       const finished: Promise<unknown>[] = [];
       const go = (value: MotionValue<number>, end: number) => {
@@ -354,7 +367,8 @@ export function usePanel(
       }
       unshown.current = null;
       const { room, at, fit, minTall, full } = now;
-      let { tall } = now;
+      if (section === null) tallCap.current = Number.POSITIVE_INFINITY;
+      let tall = Math.min(full, tallCap.current);
       const animated = sizedRef.current && !reduced.current;
 
       // Keep the bottom where it is; on first opening, sit at the foot of the
@@ -363,8 +377,14 @@ export function usePanel(
       let left = at.left;
       let top = opening
         ? room.top + room.height - tall
-        : at.top + at.tall - tall;
-      let panelWidth = opening ? fit.preferred : at.width;
+        : restoring.current
+          ? at.top
+          : at.top + at.tall - tall;
+      let panelWidth = opening
+        ? fit.preferred
+        : restoring.current
+          ? width.get()
+          : at.width;
       if (opening) {
         const column = contentColumn(formId);
         const beside =
@@ -410,23 +430,21 @@ export function usePanel(
           height: box.height,
         };
         ring = { from: box, to: there };
+        const beside = besideBox(section, there, formId);
+        const spot = besideTarget(beside, room, fit, full, minTall);
         // Another step about the same section, or a panel being restored,
         // stays where it is.
         if (besideOf.current !== section && !restoring.current) {
-          ({
-            left,
-            top,
-            width: panelWidth,
-            tall,
-          } = besideTarget(
-            besideBox(section, there, formId),
-            room,
-            fit,
-            full,
-            minTall,
-          ));
-          tallCap.current = tall < full ? tall : Number.POSITIVE_INFINITY;
+          ({ left, top, width: panelWidth, tall } = spot);
+          tallCap.current = tallestBeside(beside, room, fit, minTall);
           byHand.current = false;
+        } else if (
+          !restoring.current &&
+          !byHand.current &&
+          spot.top >= beside.top + beside.height
+        ) {
+          // A taller step below the section would grow up over it.
+          top = Math.max(top, spot.top);
         }
         besideOf.current = section;
       } else {
@@ -443,7 +461,7 @@ export function usePanel(
         setSized(true);
       }
     },
-    [formId, measure, moveTogether],
+    [formId, measure, moveTogether, width],
   );
 
   // A step's own layout effect runs before the panel around it has mounted;
@@ -465,15 +483,14 @@ export function usePanel(
       if (section === null || besideOf.current !== section) return false;
       const now = measure();
       if (now === undefined) return false;
-      const spot = besideTarget(
-        besideBox(section, section.getBoundingClientRect(), formId),
-        now.room,
-        now.fit,
-        now.full,
-        now.minTall,
+      const { room, fit, full, minTall } = now;
+      const beside = besideBox(
+        section,
+        section.getBoundingClientRect(),
+        formId,
       );
-      tallCap.current =
-        spot.tall < now.full ? spot.tall : Number.POSITIVE_INFINITY;
+      const spot = besideTarget(beside, room, fit, full, minTall);
+      tallCap.current = tallestBeside(beside, room, fit, minTall);
       moveTogether(spot, { animated: false });
       return true;
     };
@@ -485,16 +502,17 @@ export function usePanel(
       if (moving.current) return;
       const now = measure();
       if (now === undefined) return;
-      const { rect, room, tall } = now;
+      const { drawn, room, tall } = now;
+      const bottom = drawn.top + drawn.tall;
       const inside =
-        rect.left >= room.left &&
-        rect.right <= room.right &&
-        rect.bottom - tall >= room.top &&
-        rect.bottom <= room.bottom;
+        drawn.left >= room.left &&
+        drawn.left + drawn.width <= room.right &&
+        bottom - tall >= room.top &&
+        bottom <= room.bottom;
       const resized = tall !== Math.round(height.get());
       if (!resized && inside) return;
       moveTogether(
-        { left: rect.left, top: rect.bottom - tall, width: rect.width, tall },
+        { left: drawn.left, top: bottom - tall, width: drawn.width, tall },
         // A change of room is the window being resized: keep up with it.
         { animated: resized && !reduced.current },
       );
@@ -554,9 +572,9 @@ export function usePanel(
     if (now === undefined) return;
     moveTogether(
       {
-        left: now.rect.left,
-        top: now.rect.top,
-        width: now.rect.width,
+        left: now.drawn.left,
+        top: now.drawn.top,
+        width: now.at.width,
         tall: now.tall,
       },
       { animated: !reduced.current },
@@ -564,6 +582,7 @@ export function usePanel(
   }, [measure, moveTogether]);
 
   return {
+    origin,
     card,
     bounds,
     surface,

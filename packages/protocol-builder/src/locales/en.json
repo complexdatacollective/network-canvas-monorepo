@@ -1617,7 +1617,7 @@
   },
   "protocolBuilder.codebook.sidebar.search": {
     "defaultMessage": "Search the codebook",
-    "description": "Placeholder and name of the search field at the top of the list of sections on the Codebook page. The field finds node types, edge types, layouts, attributes and the options of attributes. Read by the researcher who designs the protocol."
+    "description": "Placeholder and name of the search field at the top of the Codebook page. The field finds node types, edge types, layouts, attributes and the options of attributes. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.codebook.sidebar.unused": {
     "defaultMessage": "{count, number} unused",
@@ -1634,6 +1634,14 @@
   "protocolBuilder.codebook.table.validation": {
     "defaultMessage": "Validation",
     "description": "Heading of the column of validation rules, such as Required, in the table on the Codebook page. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.codebook.toolbar.createType": {
+    "defaultMessage": "Create type",
+    "description": "Button above the table on the Codebook page that opens a menu with “Create node type” and “Create edge type”. Create is a verb. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.codebook.toolbar.goToSection": {
+    "defaultMessage": "Go to section",
+    "description": "Button above the table on the Codebook page that opens a menu of the sections of the table: the participant, each node type and edge type, the interview and the layouts. The page scrolls to the section that is chosen. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.codebook.usage.dynamicAttribute": {
     "defaultMessage": "Used in the dynamic attribute “{name}” of “{type}”",

@@ -163,6 +163,103 @@ describe('getProtocolSummary', () => {
     expect((await getProtocolSummary('a'))?.draft?.editor).toBeNull();
   });
 
+  describe('with a draft that nobody has changed', () => {
+    const createVersions = async (schemaVersion = 9) => {
+      await createVersion('a', {
+        versionNumber: 1,
+        schemaVersion,
+        liveSince: day(1),
+      });
+      await createVersion('b', {
+        lineageId: 'a',
+        versionNumber: 2,
+        schemaVersion,
+        liveSince: day(2),
+        publishedAt: day(2),
+      });
+    };
+    const createUnchanged = async (baseVersionId: string | null) => {
+      const user = await prisma.user.create({ data: { username: 'Ana Ruiz' } });
+      await prisma.protocolDraft.create({
+        data: {
+          lineageId: 'a',
+          sections: {},
+          baseVersionId,
+          sequence: 5,
+          cleanSequence: 5,
+          updatedAt: day(9),
+          lease: {
+            create: {
+              userId: user.id,
+              username: 'Ana Ruiz',
+              tabId: 'tab',
+              expiresAt: new Date(Date.now() + 60_000),
+              lastActivityAt: new Date(),
+            },
+          },
+        },
+      });
+    };
+
+    it.each([
+      ['the live version', 'b'],
+      ['an earlier version', 'a'],
+    ])(
+      'shows neither the draft from %s nor who has it open',
+      async (_, base) => {
+        await createVersions();
+        await createUnchanged(base);
+        expect((await getProtocolSummary('a'))?.draft).toBeNull();
+        expect(await listProtocols()).toMatchObject([
+          { draft: null, lastEditedAt: day(2).toISOString() },
+        ]);
+      },
+    );
+
+    it('gives it to the page of the draft itself', async () => {
+      await createVersions();
+      await createUnchanged('b');
+      const summary = await getProtocolSummary('a', {
+        withUnchangedDraft: true,
+      });
+      expect(summary?.draft).toMatchObject({
+        basedOnVersion: 2,
+        changedSincePublish: 0,
+        editor: { username: 'Ana Ruiz' },
+      });
+    });
+
+    it.each(['a', 'b'])('shows it once there is a change', async (base) => {
+      await createVersions();
+      await createUnchanged(base);
+      await prisma.protocolDraft.update({
+        where: { lineageId: 'a' },
+        data: { sequence: 6 },
+      });
+      expect(await listProtocols()).toMatchObject([
+        { draft: { changedSincePublish: 1 } },
+      ]);
+    });
+
+    it('does not show one from a later version, when an earlier one is live', async () => {
+      await createVersions();
+      await createUnchanged('b');
+      await prisma.protocol.update({
+        where: { id: 'a' },
+        data: { liveSince: day(3) },
+      });
+      expect((await getProtocolSummary('a'))?.draft).toBeNull();
+    });
+
+    it('shows one that is an upgrade to the current schema', async () => {
+      await createVersions(8);
+      await createUnchanged('b');
+      expect((await getProtocolSummary('a'))?.draft).toMatchObject({
+        changedSincePublish: 1,
+      });
+    });
+  });
+
   it('has no draft when only the empty row of one is left', async () => {
     await createVersion('a');
     await prisma.protocolDraft.create({ data: { lineageId: 'a' } });
@@ -254,7 +351,7 @@ describe('listProtocols', () => {
     for (const lineageId of ['a', 'b']) {
       await createVersion(lineageId);
       await prisma.protocolDraft.create({
-        data: { lineageId, sections: {}, updatedAt: day(8) },
+        data: { lineageId, sections: {}, sequence: 1, updatedAt: day(8) },
       });
     }
     await prisma.protocolEditLease.create({

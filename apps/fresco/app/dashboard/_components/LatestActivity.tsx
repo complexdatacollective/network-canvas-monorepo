@@ -42,7 +42,7 @@ export default function LatestActivity({
       title={intl.formatMessage(messages.title)}
       footer={
         <>
-          <Button asChild>
+          <Button asChild size="sm">
             <GuardedLink href="/dashboard/activity">
               {intl.formatMessage(messages.viewAll)}
             </GuardedLink>

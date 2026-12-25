@@ -47,7 +47,10 @@ import {
   typeSectionKey,
   unusedRowCount,
 } from './codebookSections.ts';
-import CodebookSidebar from './CodebookSidebar.tsx';
+import CodebookSidebar, {
+  type CodebookSidebarProps,
+} from './CodebookSidebar.tsx';
+import CodebookToolbar from './CodebookToolbar.tsx';
 import {
   type CodebookView,
   CodebookViewContext,
@@ -67,7 +70,7 @@ import {
 import { type UndoScope, useCodebookDeletion } from './useCodebookDeletion.tsx';
 import { useCodebookEditors } from './useCodebookEditors.tsx';
 import { useCurrentSection } from './useCurrentSection.ts';
-import { useCutAboveHeadings } from './useCutAboveHeadings.ts';
+import { scrollerOf, useCutAboveHeadings } from './useCutAboveHeadings.ts';
 
 const messages = defineMessages({
   nothingMatches: {
@@ -113,6 +116,13 @@ const COLUMN_WIDTHS: Record<CodebookColumn, string> = {
   attribute: '',
   validation: 'w-[24%]',
   usedIn: 'w-[18%]',
+};
+
+/** Under the toolbar the table is wider, with room for the name of a stage. */
+const TOOLBAR_COLUMN_WIDTHS: Record<CodebookColumn, string> = {
+  attribute: '',
+  validation: 'w-[28%]',
+  usedIn: 'w-[28%]',
 };
 
 /** How long what was just created or linked to stays highlighted. */
@@ -166,6 +176,14 @@ const withAttributes = (
   });
 };
 
+/** The room that the page already leaves above what is scrolled into view. */
+const scrollPaddingAbove = (element: HTMLElement): number => {
+  const scroller = scrollerOf(element);
+  return scroller === null
+    ? 0
+    : Number.parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+};
+
 const hasRow = (
   sections: readonly CodebookSection[],
   { sectionKey, id }: OpenAttribute,
@@ -178,11 +196,11 @@ const hasRow = (
 
 export type CodebookProps = {
   /**
-   * Whether the bars of the host above the page are inside the element that
-   * scrolls. What is above the headings of the table is then not hidden, as
-   * that would hide the bars too.
+   * Where the filters are, with the way to each section: in a sidebar beside
+   * the table, or in a bar on top of the table, for a host that has a sidebar
+   * of its own.
    */
-  barsInScroller?: boolean;
+  layout?: 'sidebar' | 'toolbar';
   /** What the page's URL asked to open. */
   link?: CodebookLink;
   /** Told when the page has done with `link`, so that the URL can drop it. */
@@ -193,7 +211,7 @@ export type CodebookProps = {
 /**
  * The codebook of the open protocol: the participant, the node types and edge
  * types with their attributes, the interview's dynamic attributes, and the
- * layouts, as one table with a list of its sections beside it.
+ * layouts, as one table with the way to each of its sections.
  */
 const Codebook = (props: CodebookProps) => {
   const { adapter, protocol } = useEditorHost();
@@ -233,9 +251,10 @@ const CodebookContent = ({
   link,
   onLinkClosed,
   undoScope,
-  barsInScroller = false,
+  layout = 'sidebar',
 }: CodebookProps) => {
   const intl = useAppIntl();
+  const inToolbar = layout === 'toolbar';
   const { protocol } = useEditorHost();
   const { rowControlId, sectionControlId } = useSectionElementIds();
   const readOnly = useEditorReadOnly();
@@ -295,7 +314,8 @@ const CodebookContent = ({
   const headingRef = useRef<HTMLTableCellElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const columns = useCodebookColumns(tableRef);
-  useCutAboveHeadings(tableRef, headingRef, !barsInScroller);
+  // The toolbar is above the headings, and covers what passes there itself.
+  useCutAboveHeadings(tableRef, headingRef, !inToolbar);
   const { reading, current, choose } = useCurrentSection(
     listed.map(({ key }) => key),
     headingRef,
@@ -360,11 +380,12 @@ const CodebookContent = ({
       // A row is also kept clear of the name line of its section, which can
       // take several lines.
       const nameLine = control.closest('tbody')?.rows[0]?.offsetHeight ?? 0;
+      const padding = scrollPaddingAbove(target);
       scrollBelowBars(
         target,
         isSection
-          ? HEADINGS_HEIGHT
-          : `calc(${HEADINGS_HEIGHT} + ${nameLine}px + 0.5rem)`,
+          ? `calc(${HEADINGS_HEIGHT} - ${padding}px)`
+          : `calc(${HEADINGS_HEIGHT} + ${nameLine}px + 0.5rem - ${padding}px)`,
       );
     }
     control.focus({ preventScroll: true });
@@ -525,195 +546,196 @@ const CodebookContent = ({
     0,
   );
 
+  const navigation: CodebookSidebarProps = {
+    sections: listed,
+    filter: view,
+    onFilterChange: (filter) => {
+      // An editor with nothing to lose is closed rather than coming
+      // and going with what is typed.
+      if (openAttribute !== null && !edited) closeAttribute();
+      setSaved(null);
+      updateView({ search: filter.search, unusedOnly: filter.unusedOnly });
+    },
+    unusedCount,
+    current,
+    onSelect: goTo,
+    onCreateType: createEntity,
+  };
+  const table = (
+    <div ref={tableRef} className="min-w-0">
+      <output aria-live="polite" className="sr-only" lang="en">
+        {/* oxlint-disable formatjs/no-literal-string-in-jsx -- screen-reader text */}
+        {filtering &&
+          (listed.length === 0
+            ? 'Nothing matches'
+            : `Attributes and layouts found: ${resultCount}. Sections shown: ${listed.length}.`)}
+        {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
+      </output>
+      <Table
+        aria-label="Codebook"
+        className="table-fixed"
+        // The page scrolls, not the table, so that the headings and the
+        // header of the section being read can stay in view.
+        surfaceProps={{
+          className: cx(
+            'overflow-clip border-0',
+            inToolbar
+              ? 'rounded-t-none [--codebook-headings-height:2.75rem]'
+              : '[--codebook-headings-height:3.75rem]',
+            // What takes focus is scrolled clear of all that stands over
+            // the rows: the bars of the app at the top and the bottom,
+            // the column headings and a section's name line. A margin of
+            // the rows and not a padding of what scrolls, because the
+            // sidebar scrolls with the page too and is always in view.
+            '[&_tbody_*]:scroll-mt-[calc(var(--protocol-builder-covered-top,0px)+var(--codebook-headings-height)+var(--codebook-name-line-height,4.5rem)+0.5rem)]',
+            '[&_tbody_*]:scroll-mb-[calc(var(--protocol-builder-covered-bottom,0px)+0.5rem)]',
+          ),
+          shadow: 'sm',
+        }}
+        scrollerClassName="overflow-visible"
+      >
+        <colgroup>
+          {columns.map((column) => (
+            <col
+              key={column}
+              className={cx(
+                (inToolbar ? TOOLBAR_COLUMN_WIDTHS : COLUMN_WIDTHS)[column],
+                // Room for "Not used" beside a name on a phone.
+                column === 'usedIn' && columns.length === 2 && 'w-[32%]',
+              )}
+            />
+          ))}
+        </colgroup>
+        <TableHeader>
+          <TableRow className="h-(--codebook-headings-height) border-b-0 transition-none">
+            {columns.map((column, index) => (
+              <TableHead
+                key={column}
+                ref={index === 0 ? headingRef : undefined}
+                scope="col"
+                className="bg-surface text-surface-contrast font-heading sticky top-(--protocol-builder-covered-top,0px) z-3 w-auto px-4 text-sm font-bold whitespace-normal after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current/20"
+              >
+                {intl.formatMessage(COLUMN_HEADINGS[column])}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        {listed.map((section, index) => {
+          const shared = {
+            columns,
+            pinned: section.key === reading,
+            highlighted,
+            readOnly,
+            expanded: !collapsed.has(section.key),
+            onToggle: () => toggleSection(section.key),
+          };
+          const openRowId =
+            openAttribute?.sectionKey === section.key
+              ? openAttribute.id
+              : undefined;
+          const focusAfterDeletion = focusFirstSection([
+            section.key,
+            ...listed.slice(index + 1).map(({ key }) => key),
+            ...listed
+              .slice(0, index)
+              .map(({ key }) => key)
+              .toReversed(),
+          ]);
+          if (section.kind === 'layouts') {
+            return (
+              <LayoutsSectionRows
+                key={section.key}
+                {...shared}
+                section={section}
+                openLayoutId={openRowId}
+                onToggleLayout={(id) => toggleAttribute(section.key, id)}
+                onDeleteLayout={(deleted) =>
+                  deleteLayout(deleted, focusAfterDeletion)
+                }
+                onAddLayout={addLayout}
+                onGoToSection={(key) => goTo(key)}
+              />
+            );
+          }
+          const { subject } = section;
+          return (
+            <TypeSectionRows
+              key={section.key}
+              {...shared}
+              section={section}
+              filtered={filtering}
+              openAttributeId={openRowId}
+              onToggleAttribute={(id) => toggleAttribute(section.key, id)}
+              onCloseAttribute={() => {
+                closeAttribute();
+                if (openAttribute === null) return;
+                // Back to the row, which the editor was opened from.
+                document
+                  .getElementById(rowControlId(section.key, openAttribute.id))
+                  ?.focus();
+              }}
+              onAttributeEditedChange={setEdited}
+              onAttributeSaved={() => setSaved(openAttribute)}
+              editorRef={editorRef}
+              onEditType={(focus) =>
+                editEntity(subject, focus === undefined ? {} : { focus })
+              }
+              onAddAttribute={addVariable}
+              onEditDynamicAttribute={(id) => editDynamicAttribute(subject, id)}
+              onDeleteDynamicAttribute={(attribute) =>
+                deleteDynamicAttribute(subject, attribute, focusAfterDeletion)
+              }
+              onDeleteAttribute={(owner, attribute) =>
+                deleteAttribute(
+                  owner,
+                  attribute,
+                  focusAfterDeletion,
+                  closeAttribute,
+                )
+              }
+              onDeleteType={() => {
+                if (subject.type !== undefined) {
+                  deleteType(subject, section.name, () =>
+                    findRouteFocusTarget(),
+                  );
+                }
+              }}
+            />
+          );
+        })}
+        {listed.length === 0 && (
+          <TableBody>
+            <TableRow>
+              <TableCell
+                colSpan={columns.length}
+                className="w-auto px-4 py-6 text-center whitespace-normal"
+              >
+                <Paragraph emphasis="muted" margin="none">
+                  {intl.formatMessage(
+                    search.trim() === ''
+                      ? messages.nothingUnused
+                      : messages.nothingMatches,
+                  )}
+                </Paragraph>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        )}
+      </Table>
+      {dialogs}
+    </div>
+  );
+
   return (
     <div className="@container w-full">
-      <div className="grid grid-cols-1 items-start gap-5 @min-[60rem]:grid-cols-[17rem_minmax(0,1fr)]">
-        <CodebookSidebar
-          sections={listed}
-          filter={view}
-          onFilterChange={(filter) => {
-            // An editor with nothing to lose is closed rather than coming
-            // and going with what is typed.
-            if (openAttribute !== null && !edited) closeAttribute();
-            setSaved(null);
-            updateView({
-              search: filter.search,
-              unusedOnly: filter.unusedOnly,
-            });
-          }}
-          unusedCount={unusedCount}
-          current={current}
-          onSelect={goTo}
-          onCreateType={createEntity}
-        />
-        <div ref={tableRef} className="min-w-0">
-          <output aria-live="polite" className="sr-only" lang="en">
-            {/* oxlint-disable formatjs/no-literal-string-in-jsx -- screen-reader text */}
-            {filtering &&
-              (listed.length === 0
-                ? 'Nothing matches'
-                : `Attributes and layouts found: ${resultCount}. Sections shown: ${listed.length}.`)}
-            {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
-          </output>
-          <Table
-            aria-label="Codebook"
-            className="table-fixed"
-            // The page scrolls, not the table, so that the headings and the
-            // header of the section being read can stay in view.
-            surfaceProps={{
-              className: cx(
-                'overflow-clip border-0 [--codebook-headings-height:3.75rem]',
-                // What takes focus is scrolled clear of all that stands over
-                // the rows: the bars of the app at the top and the bottom,
-                // the column headings and a section's name line. A margin of
-                // the rows and not a padding of what scrolls, because the
-                // sidebar scrolls with the page too and is always in view.
-                '[&_tbody_*]:scroll-mt-[calc(var(--protocol-builder-covered-top,0px)+var(--codebook-headings-height)+var(--codebook-name-line-height,4.5rem)+0.5rem)]',
-                '[&_tbody_*]:scroll-mb-[calc(var(--protocol-builder-covered-bottom,0px)+0.5rem)]',
-              ),
-              shadow: 'sm',
-            }}
-            scrollerClassName="overflow-visible"
-          >
-            <colgroup>
-              {columns.map((column) => (
-                <col
-                  key={column}
-                  className={cx(
-                    COLUMN_WIDTHS[column],
-                    // Room for "Not used" beside a name on a phone.
-                    column === 'usedIn' && columns.length === 2 && 'w-[32%]',
-                  )}
-                />
-              ))}
-            </colgroup>
-            <TableHeader>
-              <TableRow className="h-(--codebook-headings-height) border-b-0 transition-none">
-                {columns.map((column, index) => (
-                  <TableHead
-                    key={column}
-                    ref={index === 0 ? headingRef : undefined}
-                    scope="col"
-                    className="bg-surface text-surface-contrast font-heading sticky top-(--protocol-builder-covered-top,0px) z-3 w-auto px-4 text-sm font-bold whitespace-normal after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current/20"
-                  >
-                    {intl.formatMessage(COLUMN_HEADINGS[column])}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            {listed.map((section, index) => {
-              const shared = {
-                columns,
-                pinned: section.key === reading,
-                highlighted,
-                readOnly,
-                expanded: !collapsed.has(section.key),
-                onToggle: () => toggleSection(section.key),
-              };
-              const openRowId =
-                openAttribute?.sectionKey === section.key
-                  ? openAttribute.id
-                  : undefined;
-              const focusAfterDeletion = focusFirstSection([
-                section.key,
-                ...listed.slice(index + 1).map(({ key }) => key),
-                ...listed
-                  .slice(0, index)
-                  .map(({ key }) => key)
-                  .toReversed(),
-              ]);
-              if (section.kind === 'layouts') {
-                return (
-                  <LayoutsSectionRows
-                    key={section.key}
-                    {...shared}
-                    section={section}
-                    openLayoutId={openRowId}
-                    onToggleLayout={(id) => toggleAttribute(section.key, id)}
-                    onDeleteLayout={(layout) =>
-                      deleteLayout(layout, focusAfterDeletion)
-                    }
-                    onAddLayout={addLayout}
-                    onGoToSection={(key) => goTo(key)}
-                  />
-                );
-              }
-              const { subject } = section;
-              return (
-                <TypeSectionRows
-                  key={section.key}
-                  {...shared}
-                  section={section}
-                  filtered={filtering}
-                  openAttributeId={openRowId}
-                  onToggleAttribute={(id) => toggleAttribute(section.key, id)}
-                  onCloseAttribute={() => {
-                    closeAttribute();
-                    if (openAttribute === null) return;
-                    // Back to the row, which the editor was opened from.
-                    document
-                      .getElementById(
-                        rowControlId(section.key, openAttribute.id),
-                      )
-                      ?.focus();
-                  }}
-                  onAttributeEditedChange={setEdited}
-                  onAttributeSaved={() => setSaved(openAttribute)}
-                  editorRef={editorRef}
-                  onEditType={(focus) =>
-                    editEntity(subject, focus === undefined ? {} : { focus })
-                  }
-                  onAddAttribute={addVariable}
-                  onEditDynamicAttribute={(id) =>
-                    editDynamicAttribute(subject, id)
-                  }
-                  onDeleteDynamicAttribute={(attribute) =>
-                    deleteDynamicAttribute(
-                      subject,
-                      attribute,
-                      focusAfterDeletion,
-                    )
-                  }
-                  onDeleteAttribute={(owner, attribute) =>
-                    deleteAttribute(
-                      owner,
-                      attribute,
-                      focusAfterDeletion,
-                      closeAttribute,
-                    )
-                  }
-                  onDeleteType={() => {
-                    if (subject.type !== undefined) {
-                      deleteType(subject, section.name, () =>
-                        findRouteFocusTarget(),
-                      );
-                    }
-                  }}
-                />
-              );
-            })}
-            {listed.length === 0 && (
-              <TableBody>
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="w-auto px-4 py-6 text-center whitespace-normal"
-                  >
-                    <Paragraph emphasis="muted" margin="none">
-                      {intl.formatMessage(
-                        search.trim() === ''
-                          ? messages.nothingUnused
-                          : messages.nothingMatches,
-                      )}
-                    </Paragraph>
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            )}
-          </Table>
-          {dialogs}
+      {inToolbar ? (
+        <CodebookToolbar {...navigation}>{table}</CodebookToolbar>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-5 @min-[60rem]:grid-cols-[17rem_minmax(0,1fr)]">
+          <CodebookSidebar {...navigation} />
+          {table}
         </div>
-      </div>
+      )}
     </div>
   );
 };

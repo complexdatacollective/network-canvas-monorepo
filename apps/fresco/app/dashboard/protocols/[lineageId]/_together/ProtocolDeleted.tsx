@@ -10,9 +10,9 @@ import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
-import Link from '~/components/Link';
 import { protocolHomePath } from '~/lib/protocol-editing/paths';
 
+import AllProtocolsLink from '../_shell/AllProtocolsLink';
 import { useStageWorkSlot } from '../_shell/PageSlots';
 import { useProtocol } from '../_shell/ProtocolContext';
 import { useDownloadCopy } from './useDownloadCopy';
@@ -57,12 +57,6 @@ const messages = defineMessages({
     description:
       'Button that downloads a draft that was deleted or discarded. The browser still has it.',
   },
-  back: {
-    id: 'fresco.ProtocolDeleted.back',
-    defaultMessage: 'Show all protocols',
-    description:
-      'Link on the page about a deleted protocol. It leads to the list of all protocols.',
-  },
   open: {
     id: 'fresco.ProtocolDeleted.open',
     defaultMessage: 'Open the protocol',
@@ -89,6 +83,7 @@ export default function ProtocolDeleted() {
 
   return (
     <main className="phone-landscape:px-6 mx-auto w-full max-w-2xl px-4 py-10">
+      <AllProtocolsLink className="mb-8" />
       <Heading level="h1" {...routeFocusTargetProps}>
         {intl.formatMessage(
           isDiscarded ? messages.discardedTitle : messages.title,
@@ -114,16 +109,12 @@ export default function ProtocolDeleted() {
         >
           {intl.formatMessage(messages.download)}
         </Button>
-        {isDiscarded ? (
+        {isDiscarded && (
           // The browser loads the page. The router can keep this page when the
           // protocol has a new draft, which has the same address.
           <NativeLink href={protocolHomePath(summary.lineageId)}>
             {intl.formatMessage(messages.open)}
           </NativeLink>
-        ) : (
-          <Link href="/dashboard/protocols">
-            {intl.formatMessage(messages.back)}
-          </Link>
         )}
       </div>
     </main>

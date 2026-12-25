@@ -370,7 +370,10 @@ function StageWorkspace({
       />
       {outlineHost !== null &&
         createPortal(<StageOutline sections={sections} />, outlineHost)}
-      <StageWalkthrough coveredTop="var(--protocol-covered-top)" />
+      <StageWalkthrough
+        coveredTop="var(--protocol-covered-top)"
+        coveredStart="var(--protocol-covered-start)"
+      />
       {isKept &&
         noticeHost !== null &&
         protocol !== null &&
@@ -416,7 +419,7 @@ function StageWorkspace({
           : intl.formatMessage(messages.newStage)}
       </Heading>
       <div
-        className="@container max-w-5xl"
+        className="tablet-landscape:[--protocol-covered-start:calc(var(--menu-start)+var(--menu))] @container max-w-5xl [--protocol-covered-start:0px]"
         style={hostBarsStyle({
           top: 'var(--protocol-covered-top)',
           bottom: 'var(--protocol-covered-bottom)',

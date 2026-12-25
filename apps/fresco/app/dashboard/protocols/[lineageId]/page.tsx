@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { homeOf, readProtocol } from './_shell/openProtocol';
+import { homeOf } from '~/lib/protocol-editing/paths';
+
+import { readProtocol } from './_shell/openProtocol';
 import ProtocolLoading from './_shell/ProtocolLoading';
 
 type Props = Readonly<{ params: Promise<{ lineageId: string }> }>;

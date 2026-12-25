@@ -21,6 +21,7 @@ import { mapItems, stagesOf } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import FollowerNote from '../_together/FollowerNote';
+import AllProtocolsLink from './AllProtocolsLink';
 import { useProtocol } from './ProtocolContext';
 import SaveStatus from './SaveStatus';
 import { placeOf, type Section, sections } from './sections';
@@ -131,6 +132,11 @@ export default function ProtocolMenu({
 
   return (
     <>
+      {drawer && (
+        <div className="bg-surface sticky top-0 z-10 px-2 pt-1 pb-3">
+          <AllProtocolsLink onSurface className="w-full" />
+        </div>
+      )}
       <div
         className={cx(
           'border-outline shrink-0 border-b',

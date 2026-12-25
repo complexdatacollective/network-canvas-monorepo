@@ -130,7 +130,6 @@ function ExportCSVInterviewURLs({
       disabled={!protocol || isExporting || disabled}
       onClick={handleExport}
       icon={<Download />}
-      color="primary"
     >
       {isExporting
         ? intl.formatMessage(messages.copyExporting)

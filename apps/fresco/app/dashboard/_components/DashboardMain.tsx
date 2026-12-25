@@ -11,7 +11,7 @@ export default function DashboardMain({
     <main
       id="main-content"
       tabIndex={-1}
-      className="tablet-landscape:gap-16 tablet-landscape:px-6 laptop:px-12 flex grow flex-col gap-10 px-2 pt-6 pb-10 outline-none"
+      className="tablet-landscape:gap-16 tablet-landscape:px-6 tablet-landscape:pt-10 laptop:px-12 flex grow flex-col gap-10 px-2 pt-4 pb-10 outline-none"
     >
       {children}
     </main>

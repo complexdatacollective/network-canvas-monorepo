@@ -1,15 +1,19 @@
 'use client';
 
 import { Hand, PencilLine, Rocket } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { type ComponentProps, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
+import { protocolPath } from '~/lib/protocol-editing/paths';
 import type { Outcome } from '~/lib/protocol-editing/viewModels';
 
 import { useProtocol } from './ProtocolContext';
 import ReasonButton from './ReasonButton';
+import { placeOf } from './sections';
 
 const messages = defineMessages({
   publish: {
@@ -78,12 +82,7 @@ const messages = defineMessages({
 });
 
 const Action = (props: ComponentProps<typeof ReasonButton>) => (
-  <ReasonButton
-    {...props}
-    size="sm"
-    color="primary"
-    className="h-auto min-h-10 grow px-4 py-1.5 whitespace-normal [@media(max-height:800px)]:min-h-9"
-  />
+  <ReasonButton {...props} wrap size="md" className="grow px-4" />
 );
 
 /** The one thing to do next with the draft or the version that is shown. */
@@ -91,14 +90,19 @@ export default function PrimaryAction({
   onPublish,
   onEditFromVersion,
   isStartingEdit = false,
+  color = 'primary',
 }: Readonly<{
   onPublish?: () => void;
   onEditFromVersion?: () => void;
   isStartingEdit?: boolean;
+  /** Not primary where the menu, with the same action, is also on the screen. */
+  color?: 'default' | 'primary';
 }>) {
   const intl = useAppIntl();
   const { openDialog } = useDialog();
-  const { client, lease, source, readOnlyReason } = useProtocol();
+  const { push } = useGuardedRouter();
+  const { client, lease, source, summary, readOnlyReason } = useProtocol();
+  const { section } = placeOf(usePathname());
   const [isBusy, setIsBusy] = useState(false);
 
   const attempt = async (action: () => Promise<Outcome<null>>) => {
@@ -122,6 +126,7 @@ export default function PrimaryAction({
   if (source !== 'draft') {
     return (
       <Action
+        color={color}
         icon={<PencilLine />}
         unavailable={
           onEditFromVersion ? busy : intl.formatMessage(messages.draftExists)
@@ -135,9 +140,18 @@ export default function PrimaryAction({
   if (lease.status === 'free') {
     return (
       <Action
+        color={color}
         icon={<PencilLine />}
         unavailable={null}
-        onClick={client.lease.acquire}
+        // Nothing can be changed on the overview, and the stages take the lease.
+        onClick={() => {
+          if (section !== 'overview') client.lease.acquire();
+          else {
+            void push(
+              protocolPath(summary.lineageId, 'draft', { page: 'stages' }),
+            );
+          }
+        }}
       >
         {intl.formatMessage(messages.start)}
       </Action>
@@ -148,6 +162,7 @@ export default function PrimaryAction({
     if (isOwn || lease.canStartNow) {
       return (
         <Action
+          color={color}
           icon={<PencilLine />}
           unavailable={busy}
           onClick={() => void attempt(client.lease.startNow)}
@@ -158,6 +173,7 @@ export default function PrimaryAction({
     }
     return (
       <Action
+        color={color}
         icon={<Hand />}
         unavailable={
           lease.requested
@@ -173,7 +189,12 @@ export default function PrimaryAction({
     );
   }
   return (
-    <Action icon={<Rocket />} unavailable={readOnlyReason} onClick={onPublish}>
+    <Action
+      color={color}
+      icon={<Rocket />}
+      unavailable={readOnlyReason}
+      onClick={onPublish}
+    >
       {intl.formatMessage(messages.publish)}
     </Action>
   );

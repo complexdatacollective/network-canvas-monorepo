@@ -45,7 +45,7 @@ const messages = defineMessages({
   notLive: {
     id: 'fresco.OverviewPage.notLive',
     defaultMessage:
-      'This protocol has only a draft. Publish it when participants can take part.',
+      'This protocol has only a draft. Publish it so that participants can take part.',
     description:
       'Below the title of the overview of a protocol that has no published version.',
   },
@@ -117,7 +117,7 @@ const messages = defineMessages({
   discardText: {
     id: 'fresco.OverviewPage.discardText',
     defaultMessage:
-      '{count, plural, one {Removes the # unpublished change.} other {Removes the # unpublished changes.}} Version {live, number} and all interviews stay as they are.',
+      'Removes all unpublished changes. Version {live, number} and all interviews stay as they are.',
     description:
       'Explains the action that removes the unpublished changes of a protocol. live is the version that new interviews use.',
   },
@@ -182,17 +182,17 @@ const DuplicateRow = () => {
   );
 };
 
-const DiscardRow = ({ count }: Readonly<{ count: number }>) => {
+const DiscardRow = ({ hasChanges }: Readonly<{ hasChanges: boolean }>) => {
   const intl = useAppIntl();
   const discard = useDiscardDraft();
   const {
     summary: { live },
+    lease,
     readOnlyReason,
   } = useProtocol();
-  const nothing =
-    live !== null && count === 0
-      ? intl.formatMessage(messages.nothingToDiscard)
-      : null;
+  const nothing = !hasChanges
+    ? intl.formatMessage(messages.nothingToDiscard)
+    : null;
 
   return (
     <ActionRow
@@ -203,13 +203,15 @@ const DiscardRow = ({ count }: Readonly<{ count: number }>) => {
         (live === null
           ? intl.formatMessage(messages.discardTextFirst)
           : intl.formatMessage(messages.discardText, {
-              count,
               live: live.versionNumber,
             }))
       }
     >
       <ReasonButton
-        unavailable={readOnlyReason ?? nothing}
+        // While nobody edits, this person begins to when they confirm.
+        unavailable={
+          (lease.status === 'free' ? null : readOnlyReason) ?? nothing
+        }
         onClick={() => void discard()}
       >
         {intl.formatMessage(messages.discardButton)}
@@ -233,10 +235,11 @@ export default function OverviewPage(
     client,
     source,
     protocol,
+    lease,
     summary: { lineageId, live, draft, versions, interviews },
   } = useProtocol();
 
-  // The number of changes was counted when the protocol was opened.
+  // The draft was read when the protocol was opened.
   useEffect(() => {
     let isOpen = true;
     const update = async () => {
@@ -248,6 +251,17 @@ export default function OverviewPage(
       isOpen = false;
     };
   }, [client, router]);
+
+  const isUnchanged =
+    draft?.changedSincePublish === 0 && draft.basedOnVersion !== null;
+  // The browser's Back button can lead here, for example after a publication.
+  const isLeftover =
+    source === 'draft' && lease.status === 'free' && isUnchanged;
+  const liveSource = live && (`v${live.versionNumber}` as const);
+  useEffect(() => {
+    if (!isLeftover || liveSource === null) return;
+    router.replace(protocolPath(lineageId, liveSource, { page: 'overview' }));
+  }, [isLeftover, lineageId, liveSource, router]);
 
   const [newest, previous] = versions;
   const comparison =
@@ -320,7 +334,7 @@ export default function OverviewPage(
         <ul className="divide-outline divide-y">
           <DuplicateRow />
           {draft !== null && source === 'draft' && (
-            <DiscardRow count={draft.changedSincePublish} />
+            <DiscardRow hasChanges={!isUnchanged} />
           )}
         </ul>
       </Group>

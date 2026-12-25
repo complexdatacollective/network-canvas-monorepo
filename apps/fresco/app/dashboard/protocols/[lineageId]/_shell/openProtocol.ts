@@ -1,8 +1,7 @@
-import type { Route } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 import { requirePageAuth } from '~/lib/auth/guards';
-import { parseSource, protocolPath } from '~/lib/protocol-editing/paths';
+import { parseSource } from '~/lib/protocol-editing/paths';
 import { findVersion } from '~/lib/protocol-editing/versionOfSource';
 import type {
   ProtocolSummary,
@@ -11,24 +10,32 @@ import type {
 import { requireAppNotExpired } from '~/queries/appSettings';
 import { getProtocolSummary } from '~/queries/protocolSummary';
 
+/**
+ * The protocol of an address. Only the draft itself, named by `source`, shows a
+ * draft without changes.
+ */
 export async function readProtocol(
   lineageId: string,
+  source?: string,
 ): Promise<ProtocolSummary> {
   await requireAppNotExpired();
   await requirePageAuth();
-  return (await getProtocolSummary(lineageId)) ?? notFound();
+  return (
+    (await getProtocolSummary(lineageId, {
+      withUnchangedDraft: source === 'draft',
+    })) ?? notFound()
+  );
 }
 
 /**
- * The source that an address names. A draft that was discarded leads to the
- * live version, because pages and links can still name it. That version has an
- * older schema, or there would be a draft, so its stages cannot be shown.
+ * The source that an address names, or null for a draft that was discarded,
+ * which pages and links can still name.
  */
 export function requireSource(
   summary: ProtocolSummary,
   value: string,
-): SourceId {
-  const { lineageId, draft, live, versions } = summary;
+): SourceId | null {
+  const { draft, live, versions } = summary;
   const source = parseSource(value);
   if (source === null) notFound();
   const exists =
@@ -36,17 +43,6 @@ export function requireSource(
       ? draft !== null
       : findVersion(versions, source) !== undefined;
   if (exists) return source;
-  if (source === 'draft' && live !== null) {
-    redirect(
-      protocolPath(lineageId, `v${live.versionNumber}`, { page: 'overview' }),
-    );
-  }
+  if (source === 'draft' && live !== null) return null;
   return notFound();
-}
-
-/** Where a link that names only the protocol leads. */
-export function homeOf({ lineageId, draft, live }: ProtocolSummary): Route {
-  const source: SourceId =
-    draft !== null || live === null ? 'draft' : `v${live.versionNumber}`;
-  return protocolPath(lineageId, source, { page: 'stages' });
 }

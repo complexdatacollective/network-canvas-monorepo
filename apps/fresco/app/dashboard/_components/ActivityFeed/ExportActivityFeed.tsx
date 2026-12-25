@@ -91,6 +91,7 @@ export default function ExportActivityFeed() {
 
   return (
     <Button
+      size="sm"
       disabled={isPending}
       onClick={exportActivityFeed}
       icon={<FileUp />}

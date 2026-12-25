@@ -10,6 +10,7 @@ import { Pattern } from '@codaco/art';
 import NavDrawer from '@codaco/fresco-ui/navigation/NavDrawer';
 
 import FollowerNote from '../_together/FollowerNote';
+import AllProtocolsLink from './AllProtocolsLink';
 import { useProtocol } from './ProtocolContext';
 import ProtocolMenu, { type ProtocolMenuProps } from './ProtocolMenu';
 import SaveStatus from './SaveStatus';
@@ -54,31 +55,35 @@ export default function ProtocolMenuDrawer({
     <>
       <div
         data-protocol-bar
-        className="tablet-landscape:hidden tablet-portrait:px-6 sticky top-(--top-bar-height) z-40 flex items-stretch gap-2 px-4 pt-2 print:hidden"
+        className="tablet-landscape:hidden tablet-portrait:px-6 bg-background sticky top-(--top-bar-height) z-40 flex items-stretch gap-2 px-2 py-2 print:hidden"
       >
-        <div className="bg-surface text-text flex min-h-12 min-w-0 flex-1 items-center rounded-sm shadow-md">
+        <AllProtocolsLink className="phone-landscape:max-w-none phone-landscape:gap-2 phone-landscape:px-4 phone-landscape:text-sm h-auto max-w-24 shrink-0 gap-1.5 rounded-sm px-2 text-start text-xs leading-tight tracking-normal whitespace-normal shadow-md" />
+        <div className="group/bar bg-surface text-text max-phone-landscape:flex-col max-phone-landscape:items-stretch max-phone-landscape:justify-center flex min-h-12 min-w-0 flex-1 items-center rounded-sm shadow-md">
           <button
             type="button"
             id="protocol-menu"
+            // The walkthrough points here at the Preview button, which is in
+            // the closed menu.
+            data-walkthrough-control="preview"
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-label={intl.formatMessage(messages.open, {
               name: summary.name,
             })}
             onClick={() => setOpen(true)}
-            className="focusable flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-1.5 ps-1.5 pe-2 text-start"
+            className="focusable phone-landscape:flex-1 phone-landscape:py-1.5 phone-landscape:ps-1.5 max-phone-landscape:group-has-[[data-save-status]>*]/bar:pb-6 flex min-h-12 min-w-0 cursor-pointer items-center gap-2 rounded-sm py-1 ps-3 pe-2 text-start"
           >
-            <span className="relative size-8 shrink-0 overflow-clip rounded-xs">
+            <span className="phone-landscape:block relative hidden size-8 shrink-0 overflow-clip rounded-xs">
               <Pattern
                 seed={summary.name}
                 className="absolute inset-0 size-full"
               />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="font-heading line-clamp-2 text-sm leading-tight font-extrabold wrap-anywhere">
+              <span className="font-heading phone-landscape:line-clamp-2 line-clamp-1 text-sm leading-tight font-extrabold wrap-anywhere">
                 <bdi>{summary.name}</bdi>
               </span>
-              <span className="block text-xs leading-tight">
+              <span className="max-phone-landscape:group-has-[[data-save-status]>*]/bar:hidden block truncate text-xs leading-tight">
                 {readOnly
                   ? intl.formatMessage(messages.readOnly, {
                       source: sourceName,
@@ -88,7 +93,11 @@ export default function ProtocolMenuDrawer({
             </span>
             <ChevronDown aria-hidden className="size-5 shrink-0" />
           </button>
-          <div className="max-w-1/3 shrink-0 pe-3 empty:hidden">
+          {/* On a phone it is the second line of the button. */}
+          <div
+            data-save-status
+            className="phone-landscape:max-w-1/3 max-phone-landscape:pointer-events-none max-phone-landscape:-mt-6 max-phone-landscape:ps-3 max-phone-landscape:pb-1 max-phone-landscape:[&>p]:text-xs shrink-0 pe-3 empty:hidden [&_button]:pointer-events-auto"
+          >
             <SaveStatus isStageOpen={isStageOpen} />
           </div>
         </div>
@@ -105,7 +114,7 @@ export default function ProtocolMenuDrawer({
           </div>
         </NavDrawer>
       </div>
-      <div className="tablet-landscape:hidden tablet-portrait:px-6 px-4 print:hidden">
+      <div className="tablet-landscape:hidden tablet-portrait:px-6 px-3 print:hidden">
         <FollowerNote />
       </div>
     </>

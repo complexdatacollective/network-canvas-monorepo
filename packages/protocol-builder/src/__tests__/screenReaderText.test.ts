@@ -18,7 +18,7 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'the same text is the button tooltip',
   'languages/table/TranslationTable.tsx: messages.search':
     'the same text is the search field placeholder',
-  'codebookPage/CodebookSidebar.tsx: messages.search':
+  'codebookPage/CodebookFilters.tsx: messages.search':
     'the same text is the search field placeholder',
   'resources/components/ResourceBrowserDialog.tsx: messages.libraryTitle':
     'the same words are the visible title of the library section the region is named after',

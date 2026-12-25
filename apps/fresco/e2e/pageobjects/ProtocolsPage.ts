@@ -34,6 +34,11 @@ export class ProtocolsPage {
     return this.#page.getByRole('dialog', { name: title });
   }
 
+  /** Opens a protocol with its name in the list. */
+  async openByName(name: string) {
+    await this.#main.getByRole('link', { name, exact: true }).click();
+  }
+
   async choose(name: string, item: string | RegExp) {
     await this.openMenu(name);
     await this.#page.getByRole('menuitem', { name: item }).click();

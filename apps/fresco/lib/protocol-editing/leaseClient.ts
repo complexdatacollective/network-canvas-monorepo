@@ -50,6 +50,8 @@ type LeaseClientOptions = Readonly<{
    * may have changed what the page has.
    */
   catchUp: () => Promise<void>;
+  /** Called when this tab had the lease and has given it back. */
+  onReleased: () => void;
 }>;
 
 /** The right to edit one draft, as this tab has it. */
@@ -57,22 +59,32 @@ export function createLeaseClient({
   protocolId,
   run,
   catchUp,
+  onReleased,
 }: LeaseClientOptions) {
   const view = createValue<LeaseView>({ status: 'connecting' });
   let fence: bigint | null = null;
-  let wanted = false;
+  /** Null until the page says whether it edits the draft or only shows it. */
+  let wanted: boolean | null = null;
+  /** Until the lease is asked for, an answer about who has it is out of date. */
+  let isAcquiring = false;
   let hasEnded = false;
   let active = false;
   let openStageId: string | null = null;
   let last: Promise<unknown> = Promise.resolve();
 
   const accept = async (answer: LeaseAnswer) => {
+    // Left from before the tab was loaded again. `renew` gives it back.
+    if (answer.fence !== null && !wanted && !hasEnded) {
+      fence = answer.fence;
+      return;
+    }
     if (answer.fence !== null && answer.fence !== fence) {
       fence = null;
       await catchUp();
     }
     if (hasEnded) return;
     fence = answer.fence;
+    if (isAcquiring && fence === null) return;
     const next = viewOf(answer);
     if (!isEqual(next, view.readable.getSnapshot())) view.set(next);
   };
@@ -94,13 +106,24 @@ export function createLeaseClient({
     return answered;
   };
 
+  const giveBack = async () => {
+    const hadLease = fence !== null;
+    try {
+      await call(() => run((client) => client('ReleaseLease', { protocolId })));
+    } catch {
+      // The lease then ends by itself.
+      return;
+    }
+    if (hadLease) onReleased();
+  };
+
   const ask = (takeOver: boolean) =>
     run((client) => client('AcquireLease', { protocolId, takeOver }));
 
-  /** Keeps the lease, or asks who has it. Asks for it until an answer comes. */
-  const renew = () =>
-    call(async () => {
-      if (view.readable.getSnapshot().status === 'connecting') {
+  /** Keeps the lease, or asks who has it. Asks for a wanted one until an answer comes. */
+  const renew = async () => {
+    await call(async () => {
+      if (wanted && view.readable.getSnapshot().status === 'connecting') {
         return ask(false);
       }
       const wasActive = active;
@@ -121,30 +144,52 @@ export function createLeaseClient({
         throw error;
       }
     }).catch(() => undefined);
+    if (!wanted && fence !== null) void giveBack();
+  };
 
   return {
     view: view.readable,
     fence: () => fence,
     acquire: () => {
       wanted = true;
+      isAcquiring = true;
+      if (view.readable.getSnapshot().status === 'free') {
+        view.set({ status: 'connecting' });
+      }
       // Without an answer, the next `check` asks again.
-      call(() => ask(false)).catch(() => undefined);
+      call(() => {
+        isAcquiring = false;
+        return ask(false);
+      }).catch(() => undefined);
     },
     release: () => {
+      // A person who only looked at the draft has nothing to give back.
+      if (!wanted && fence === null) return;
       wanted = false;
       // A page that is only drawn again asks for the lease at once.
       queueMicrotask(() => {
-        if (wanted) return;
-        call(() =>
-          run((client) => client('ReleaseLease', { protocolId })),
-        ).catch(() => undefined);
+        if (!wanted) void giveBack();
       });
     },
-    check: async () => {
-      if (wanted) await renew();
+    /** Finds out who has the lease, for a page that only shows the draft. */
+    watch: () => {
+      wanted ??= false;
+      void renew();
     },
-    request: () =>
-      call(() => run((client) => client('RequestLease', { protocolId }))),
+    /**
+     * Keeps the lease, or finds out who has it, without taking it. A tab that
+     * was loaded again still has its lease, and the undo history with it, so
+     * nothing is asked or given back before the page says whether it edits.
+     */
+    check: async () => {
+      if (wanted !== null) await renew();
+    },
+    request: () => {
+      wanted = true;
+      return call(() =>
+        run((client) => client('RequestLease', { protocolId })),
+      );
+    },
     answer: ({ person, requestedAt }: LeaseRequest, give: boolean) =>
       call(() =>
         run((client) =>
@@ -158,7 +203,10 @@ export function createLeaseClient({
           }),
         ),
       ),
-    startNow: () => call(() => ask(true)),
+    startNow: () => {
+      wanted = true;
+      return call(() => ask(true));
+    },
     /** Called when the draft is no longer stored. Nobody can edit it any more. */
     end: (status: 'deleted' | 'discarded') => {
       hasEnded = true;

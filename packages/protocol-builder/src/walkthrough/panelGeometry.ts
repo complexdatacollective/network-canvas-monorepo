@@ -84,7 +84,9 @@ export function besideColumn(
  * above or below it, centred, on the side with more room, shortened to that
  * room down to `minTall` (the step's text scrolls). Where neither leaves the
  * target clear, on the side that covers least of it, as wide and tall as it
- * likes; the caller keeps it inside the room, as close as that allows.
+ * likes; the caller keeps it inside the room, as close as that allows. In a
+ * room so narrow that this would hide most of the target's width, it is
+ * shortened at the foot of the room instead, below the start of the target.
  */
 export function besideTarget(
   target: Box,
@@ -122,6 +124,15 @@ export function besideTarget(
     };
   }
 
+  const besideCovers = width - Math.max(leftRoom, rightRoom) - PANEL_GAP;
+  if (besideCovers > target.width / 2) {
+    const short = Math.min(
+      tall,
+      Math.max(minTall, Math.floor(room.height / 2)),
+    );
+    return { left, top: roomBottom - short, width, tall: short };
+  }
+
   const sides = [
     { side: 'left', spare: leftRoom - width },
     { side: 'right', spare: rightRoom - width },
@@ -148,6 +159,17 @@ export function besideTarget(
     tall,
   };
 }
+
+/**
+ * The tallest that the panel may become where `besideTarget` puts it, also when
+ * a longer step about the same target follows.
+ */
+export const tallestBeside = (
+  target: Box,
+  room: Box,
+  fit: Fit,
+  minTall: number,
+): number => besideTarget(target, room, fit, room.height, minTall).tall;
 
 /**
  * The scroll position that brings `target` into the middle of `room`, or, for

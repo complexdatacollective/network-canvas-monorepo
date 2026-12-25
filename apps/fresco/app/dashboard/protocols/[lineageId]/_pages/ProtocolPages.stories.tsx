@@ -202,6 +202,29 @@ export const Codebook: Story = {
     await expectBarsAboveTheTable(canvasElement, [
       canvas.getByRole('link', { name: 'Interviews' }),
     ]);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Go to section' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /^person/i }),
+    );
+    const section = canvas.getByRole('button', { name: /^person$/i });
+    await waitFor(() => expect(section).toHaveFocus());
+    const top = () => section.getBoundingClientRect().top;
+    // The page scrolls smoothly, and passes the place where it should stop if
+    // it goes too far.
+    await waitFor(async () => {
+      const before = top();
+      await new Promise((resolve) => {
+        setTimeout(resolve, 200);
+      });
+      expect(top()).toBe(before);
+    });
+    const { bottom } = canvas
+      .getByRole('columnheader', { name: 'Attribute' })
+      .getBoundingClientRect();
+    await expect(top()).toBeGreaterThanOrEqual(bottom);
+    await expect(top()).toBeLessThan(bottom + 40);
   },
 };
 
@@ -329,6 +352,11 @@ export const Languages: Story = {
     const canvas = within(canvasElement);
     await waitFor(() =>
       expect(missingTranslations(canvasElement)).toHaveLength(2),
+    );
+    await expect(
+      canvas.getByRole('button', { name: 'Add languages' }).offsetHeight,
+    ).toBe(
+      canvas.getByRole('link', { name: 'Open translation table' }).offsetHeight,
     );
     const table = await openTranslationTable(canvasElement);
     await typeTranslation(table, SPANISH_WELCOME, 'Gracias por participar.');

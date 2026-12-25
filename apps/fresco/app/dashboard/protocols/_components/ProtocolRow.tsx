@@ -8,7 +8,7 @@ import { IconButton, iconButtonVariants } from '@codaco/fresco-ui/Button';
 import Checkbox from '@codaco/fresco-ui/form/fields/Checkbox';
 import TimeAgo from '@codaco/fresco-ui/TimeAgo';
 import GuardedLink from '~/components/navigation/GuardedLink';
-import { protocolHomePath } from '~/lib/protocol-editing/paths';
+import { homeOf } from '~/lib/protocol-editing/paths';
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
 import WithReason from '../[lineageId]/_shell/WithReason';
@@ -112,7 +112,7 @@ export default function ProtocolRow({
   onDelete: (opener: HTMLElement | null) => void;
 }>) {
   const intl = useAppIntl();
-  const { lineageId, name, description, live, draft, interviews } = protocol;
+  const { name, description, live, draft, interviews } = protocol;
   const actions = useProtocolActions(protocol, viewerId);
   const { edit, isOlderSchema, copyLink } = actions;
 
@@ -141,7 +141,7 @@ export default function ProtocolRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <GuardedLink
-              href={protocolHomePath(lineageId)}
+              href={homeOf(protocol)}
               className="font-heading focusable min-w-0 rounded-xs text-lg leading-tight font-bold wrap-anywhere hover:underline"
             >
               <bdi>{name}</bdi>
@@ -158,10 +158,7 @@ export default function ProtocolRow({
             {draft?.editor ? (
               <StatusBadge status="editing" person={draft.editor} />
             ) : (
-              draft &&
-              (live === null || draft.changedSincePublish > 0) && (
-                <StatusBadge status="draft" />
-              )
+              draft && <StatusBadge status="draft" />
             )}
           </div>
           {description && (

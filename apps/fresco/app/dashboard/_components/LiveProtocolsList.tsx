@@ -11,7 +11,7 @@ import StatusBadge from '~/app/dashboard/protocols/_components/status/StatusBadg
 import VersionChip from '~/app/dashboard/protocols/_components/status/VersionChip';
 import { useProtocolActions } from '~/app/dashboard/protocols/_components/useProtocolActions';
 import GuardedLink from '~/components/navigation/GuardedLink';
-import { protocolHomePath } from '~/lib/protocol-editing/paths';
+import { homeOf } from '~/lib/protocol-editing/paths';
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
 import DashboardSection from './DashboardSection';
@@ -89,7 +89,7 @@ function LiveProtocol({
 }: Readonly<{ protocol: ListedProtocol }> & ViewerProps) {
   const intl = useAppIntl();
   const { isOlderSchema, copyLink } = useProtocolActions(protocol, viewerId);
-  const { lineageId, name, live, draft, interviews } = protocol;
+  const { name, live, draft, interviews } = protocol;
 
   return (
     <li className="flex items-start gap-4 px-5 py-4">
@@ -97,7 +97,7 @@ function LiveProtocol({
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <GuardedLink
-            href={protocolHomePath(lineageId)}
+            href={homeOf(protocol)}
             className="font-heading focusable min-w-0 rounded-xs text-lg leading-tight font-bold wrap-anywhere hover:underline"
           >
             <bdi>{name}</bdi>

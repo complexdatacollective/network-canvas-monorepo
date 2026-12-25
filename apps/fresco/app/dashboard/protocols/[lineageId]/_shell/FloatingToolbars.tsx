@@ -268,6 +268,7 @@ const CloseToolbar = ({ slot }: { slot: StageToolbarSlot }) => {
             key="finish"
             form={finish.formId}
             type="submit"
+            size="md"
             variant="default"
             color="primary"
             collapsible="last"

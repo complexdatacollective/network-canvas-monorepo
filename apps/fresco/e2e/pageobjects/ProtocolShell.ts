@@ -3,6 +3,8 @@ import { expect, type Locator, type Page } from 'playwright/test';
 /** The frame around every page of a protocol: its menu and its toolbars. */
 export class ProtocolShell {
   readonly menu: Locator;
+  /** Leaves the protocol. */
+  readonly allProtocols: Locator;
   readonly publish: Locator;
   readonly preview: Locator;
   readonly askToEdit: Locator;
@@ -15,6 +17,7 @@ export class ProtocolShell {
   constructor(page: Page) {
     this.#page = page;
     this.menu = page.getByRole('complementary');
+    this.allProtocols = this.menu.getByRole('link', { name: 'All protocols' });
     this.publish = this.menu.getByRole('button', { name: 'Publish' });
     this.preview = this.menu.getByRole('button', {
       name: /^Preview( this stage)?$/u,

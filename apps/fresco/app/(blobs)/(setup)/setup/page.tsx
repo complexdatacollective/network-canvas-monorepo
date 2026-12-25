@@ -3,14 +3,12 @@ import { Suspense } from 'react';
 import SetupLoading from '~/components/SetupLoading';
 import { env } from '~/env';
 import { getServerSession } from '~/lib/auth/guards';
-import { listTemplates } from '~/lib/protocol-templates/templates';
 import { getStorageEnvStatus } from '~/lib/storage/config';
 import {
   getAppSetting,
   requireAppNotConfigured,
   requireAppNotExpired,
 } from '~/queries/appSettings';
-import { listProtocols } from '~/queries/protocolSummary';
 import { isStorageReady } from '~/queries/storageProvider';
 import { type S3EnvValues } from '~/schemas/s3Settings';
 
@@ -22,11 +20,7 @@ async function getSetupData() {
     'allowAnonymousRecruitment',
   );
   const limitInterviews = await getAppSetting('limitInterviews');
-  const [protocols, templates, storageReady] = await Promise.all([
-    session ? listProtocols() : [],
-    listTemplates(),
-    isStorageReady(),
-  ]);
+  const storageReady = await isStorageReady();
 
   const storageEnv = getStorageEnvStatus();
 
@@ -45,8 +39,6 @@ async function getSetupData() {
     hasAuth: !!session,
     allowAnonymousRecruitment,
     limitInterviews,
-    protocols,
-    templates,
     storageReady,
     storageEnv,
     s3EnvValues,

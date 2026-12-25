@@ -6,7 +6,7 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { createValue } from '@codaco/protocol-builder/host/createValue';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 
-import TopBar from '../../../_components/navigation/TopBar';
+import { NavigationBar } from '../../../_components/NavigationBar';
 import WorkspaceNotices from './WorkspaceNotices';
 
 const signedOut = createValue(false);
@@ -16,7 +16,7 @@ const Example = () => {
   const [notes, setNotes] = useState<string | undefined>('');
   return (
     <div data-testid="dashboard-layout" className="h-dvh">
-      <TopBar />
+      <NavigationBar />
       <WorkspaceNotices
         signedOut={signedOut.readable}
         lost={{ ...lost.readable, dismiss: () => lost.set(false) }}

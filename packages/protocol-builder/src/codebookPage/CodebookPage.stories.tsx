@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Redacted } from 'effect';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { EditorAccess } from '../host/editorHost.ts';
 import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
@@ -11,15 +12,45 @@ import { createMemoryEditorHost } from '../testing/memoryEditorHost.tsx';
 import { fixtureProtocol } from '../testing/protocolFixture.ts';
 import CodebookPage from './CodebookPage.tsx';
 
-function CodebookPageExample({ access }: Readonly<{ access: EditorAccess }>) {
+/** The fixture with many more node types, more than a menu has room for. */
+const withManyTypes = () => {
+  const protocol = fixtureProtocol();
+  const [type] = Object.values(protocol.codebook.node ?? {});
+  if (type === undefined) throw new Error('The fixture has no node type.');
+  protocol.codebook.node = {
+    ...protocol.codebook.node,
+    ...Object.fromEntries(
+      Array.from({ length: 18 }, (_, index) => [
+        testId(`many types/${index}`),
+        { ...type, name: `Type ${index + 1}` },
+      ]),
+    ),
+  };
+  return protocol;
+};
+
+type ExampleProps = Readonly<{
+  access: EditorAccess;
+  layout?: ComponentProps<typeof CodebookPage>['layout'];
+  manyTypes?: boolean;
+}>;
+
+function CodebookPageExample({
+  access,
+  layout,
+  manyTypes = false,
+}: ExampleProps) {
   const [host] = useState(() =>
-    createMemoryEditorHost({ protocol: fixtureProtocol(), access }),
+    createMemoryEditorHost({
+      protocol: manyTypes ? withManyTypes() : fixtureProtocol(),
+      access,
+    }),
   );
   return (
     <DialogProvider>
       <EditorHostProvider host={host}>
         <main className="p-6">
-          <CodebookPage undoScope="whileEditing" />
+          <CodebookPage undoScope="whileEditing" layout={layout} />
         </main>
       </EditorHostProvider>
     </DialogProvider>
@@ -90,5 +121,38 @@ export const ReadOnly: Story = {
     await expect(
       await within(canvasElement.ownerDocument.body).findByRole('tooltip'),
     ).toHaveTextContent('Ada is editing this protocol');
+  },
+};
+
+/**
+ * For a host with a sidebar of its own: the filters are in a bar on top of the
+ * table, and a menu moves to a section, however many there are.
+ */
+export const Toolbar: Story = {
+  args: { access: { state: 'editing' }, layout: 'toolbar', manyTypes: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(
+      canvas.queryByRole('navigation', { name: 'Codebook sections' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Go to section' }),
+    );
+    const menu = within(
+      await within(canvasElement.ownerDocument.body).findByRole('menu'),
+    );
+    await userEvent.click(menu.getByRole('menuitem', { name: /^Type 12\b/ }));
+    const section = canvas.getByRole('button', { name: 'Type 12' });
+    await waitFor(() => expect(section).toHaveFocus());
+    // Under the toolbar and the column headings, which do not cover it.
+    await waitFor(() => {
+      const heading = canvas
+        .getByRole('columnheader', { name: 'Attribute' })
+        .getBoundingClientRect();
+      const bar = canvas.getByRole('searchbox').getBoundingClientRect();
+      const { top } = section.getBoundingClientRect();
+      expect(heading.top).toBeGreaterThanOrEqual(bar.bottom);
+      expect(top).toBeGreaterThanOrEqual(heading.bottom);
+      expect(top).toBeLessThan(heading.bottom + 60);
+    });
   },
 };

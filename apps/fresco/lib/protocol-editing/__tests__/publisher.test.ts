@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
+import type { ProtocolValidationIssue } from '@codaco/protocol-validation';
 import { publishProtocol, reviewPublication } from '~/actions/protocolVersions';
 
 import { createPublisher } from '../publisher';
@@ -13,11 +14,12 @@ vi.mock('~/actions/protocolVersions', () => ({
 
 const readVersion = vi.fn();
 const fence = vi.fn<() => bigint | null>();
+const study = createEmptyProtocol({ name: 'Study' });
 const publisher = createPublisher({
   lineageId: 'study',
   tabId: () => Promise.resolve('tab'),
   fence,
-  protocol: () => createEmptyProtocol({ name: 'Study' }),
+  protocol: () => study,
   readVersion,
   intl: () => createAppIntl({ locale: 'en' }),
   reportError: vi.fn(),
@@ -127,6 +129,45 @@ describe('the changes of a publication', () => {
 });
 
 describe('a problem that blocks a publication', () => {
+  const [stage] = study.stages;
+  if (!stage) throw new Error('There is no stage');
+  const issuesOf = async (...issues: ProtocolValidationIssue[]) => {
+    vi.mocked(reviewPublication).mockResolvedValue({ ...review, issues });
+    return (await publisher.review()).data?.issues;
+  };
+
+  it('names its stage and the parts in it, without the words of the validator', async () => {
+    const issue = {
+      code: 'too_small',
+      path: ['stages', 0, 'prompts', 1, 'fields'],
+      message: 'Too small: expected array to have >=1 items',
+    };
+    expect(await issuesOf(issue, issue)).toEqual([
+      expect.objectContaining({
+        location: [`Stage “${stage.label}”`, 'Prompt 2'],
+        message: 'The required setting “fields” has no value.',
+        inEnglish: false,
+        place: { page: 'stage', stageId: stage.id },
+      }),
+    ]);
+  });
+
+  it('keeps a sentence that the validator wrote for researchers', async () => {
+    expect(
+      await issuesOf({
+        code: 'custom',
+        path: ['stages', 0, 'label'],
+        message: 'This wording cannot be blank.',
+      }),
+    ).toEqual([
+      expect.objectContaining({
+        location: [`Stage “${stage.label}”`, 'Name'],
+        message: 'This wording cannot be blank.',
+        inEnglish: true,
+      }),
+    ]);
+  });
+
   it('leads to the page of the languages when it is in the interface text', async () => {
     vi.mocked(reviewPublication).mockResolvedValue({
       ...review,

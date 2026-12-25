@@ -26,8 +26,8 @@ vi.mock('~/components/ExportProgressProvider', () => ({
     children,
 }));
 vi.mock('../_components/UploadThingModal', () => ({ default: () => null }));
-vi.mock('../_components/navigation/TopBar', () => ({
-  default: () => <header />,
+vi.mock('../_components/NavigationBar', () => ({
+  NavigationBar: () => <header />,
 }));
 
 const page = (name: string) => (

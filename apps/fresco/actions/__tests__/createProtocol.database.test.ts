@@ -307,6 +307,36 @@ describe('a duplicate', () => {
     );
   });
 
+  it('is a copy of the live version when an unchanged draft is of another version', async () => {
+    const { lineageId } = await createBlankProtocol(blank);
+    const { stages, codebook } = await createLiveVersion(lineageId);
+    // Version 2 was live before version 1 was made live again.
+    const second = await prisma.protocol.create({
+      data: {
+        lineageId,
+        versionNumber: 2,
+        name: 'Friends',
+        ownName: 'Friends',
+        hash: 'hash 2',
+        schemaVersion: 9,
+        lastModified: new Date(),
+        liveSince: new Date(0),
+        stages: stages ?? [],
+        codebook: codebook ?? {},
+      },
+    });
+    await prisma.protocolDraft.update({
+      where: { lineageId },
+      data: { baseVersionId: second.id },
+    });
+
+    const outcome = await duplicateProtocol(lineageId);
+
+    if (outcome.status !== 'created') throw new Error(outcome.status);
+    const copy = await readDraft(outcome.lineageId);
+    expect(JSON.stringify(copy?.sections)).toContain('"defaultLocale":"en"');
+  });
+
   it('does not get a resource that the live version lacks from another protocol', async () => {
     await createLiveVersion('study', {
       photo: { type: 'image', name: 'Photo', source: 'photo.png' },

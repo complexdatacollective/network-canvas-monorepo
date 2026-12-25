@@ -1,6 +1,9 @@
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
-import { foldUndoHistory } from '~/lib/protocol-draft/foldUndoHistory';
+import {
+  foldUndoHistory,
+  isBackAt,
+} from '~/lib/protocol-draft/foldUndoHistory';
 import { DraftOperationSchema, type Person } from '~/lib/protocol-draft/types';
 import { DATABASE_NOW } from '~/lib/storage/sweepFiles';
 
@@ -24,11 +27,8 @@ export async function readUndoFrom(
   return lease?.undoFrom ?? null;
 }
 
-/**
- * What can be undone and redone after `undoFrom`. Nothing can when an event is
- * missing, because the events are then not the whole history.
- */
-export async function readUndoHistory(
+/** The events after `undoFrom`, or null when one of them is missing. */
+async function readHistory(
   client: TransactionClient,
   lineageId: string,
   undoFrom: bigint,
@@ -43,13 +43,33 @@ export async function readUndoHistory(
     orderBy: { sequence: 'asc' },
     select: { sequence: true, operation: true },
   });
-  if (BigInt(events.length) !== sequence - undoFrom) {
-    return { undo: [], redo: [] };
-  }
-  return foldUndoHistory(
-    events.map((event) => ({
-      sequence: event.sequence,
-      operation: DraftOperationSchema.parse(event.operation),
-    })),
-  );
+  if (BigInt(events.length) !== sequence - undoFrom) return null;
+  return events.map((event) => ({
+    sequence: event.sequence,
+    operation: DraftOperationSchema.parse(event.operation),
+  }));
+}
+
+/**
+ * What can be undone and redone after `undoFrom`. Nothing can when an event is
+ * missing, because the events are then not the whole history.
+ */
+export const readUndoHistory = async (
+  client: TransactionClient,
+  lineageId: string,
+  undoFrom: bigint,
+) => foldUndoHistory((await readHistory(client, lineageId, undoFrom)) ?? []);
+
+/**
+ * Whether the undo history shows that the draft has the content again that it
+ * had at `sequence`.
+ */
+export async function isUndoneTo(
+  client: TransactionClient,
+  lineageId: string,
+  { undoFrom, sequence }: Readonly<{ undoFrom: bigint; sequence: bigint }>,
+): Promise<boolean> {
+  if (undoFrom > sequence) return false;
+  const events = await readHistory(client, lineageId, undoFrom);
+  return events !== null && isBackAt(events, sequence);
 }

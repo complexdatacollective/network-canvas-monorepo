@@ -32,7 +32,10 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { MotionButton } from '../../../Button';
-import { ContainerButtonSize } from '../../../ContainerButtonSize';
+import {
+  ContainerButtonSize,
+  useButtonSizeByAction,
+} from '../../../ContainerButtonSize';
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
@@ -892,6 +895,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   const [deleteTriggerElements] = useState(
     () => new Map<string, HTMLElement>(),
   );
+  const addButtonColor = useButtonSizeByAction() ? 'default' : 'primary';
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const lastEditingRef = useRef<{ internalId: string; isNew: boolean } | null>(
     null,
@@ -1380,7 +1384,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
               ref={addButtonRef}
               layout="position"
               key="add-button"
-              color="primary"
+              color={addButtonColor}
               onClick={() => {
                 // The one route by which a row reaches a list that has never
                 // rendered one. Set with the add, so the render it schedules

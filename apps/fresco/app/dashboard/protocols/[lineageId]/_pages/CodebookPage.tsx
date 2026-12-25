@@ -38,7 +38,8 @@ export default function CodebookPage() {
   return (
     <ProtocolMain>
       <PageHeader
-        className="max-w-3xl"
+        // Over what the toolbar of the codebook covers above itself.
+        className="relative z-5 max-w-3xl"
         headerText={intl.formatMessage(messages.title)}
         subHeaderText={intl.formatMessage(messages.description)}
       />
@@ -51,7 +52,7 @@ export default function CodebookPage() {
       >
         <Codebook
           showHeading={false}
-          barsInScroller
+          layout="toolbar"
           undoScope="whileEditing"
           link={readCodebookLink(params)}
           onLinkClosed={drop}

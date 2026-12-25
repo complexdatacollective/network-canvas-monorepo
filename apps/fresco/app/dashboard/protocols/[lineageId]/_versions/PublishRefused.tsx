@@ -1,11 +1,12 @@
 'use client';
 
-import { CircleX, Info } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { Fragment } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type {
   FrescoPlace,
@@ -14,24 +15,26 @@ import type {
 } from '~/lib/protocol-editing/viewModels';
 
 const messages = defineMessages({
-  found: {
-    id: 'fresco.PublishRefused.found',
+  saved: {
+    id: 'fresco.PublishRefused.saved',
     defaultMessage:
-      '{count, plural, one {Fresco checked the draft and found # problem that prevents publishing.} other {Fresco checked the draft and found # problems that prevent publishing.}} {live, select, none {Your changes are saved in the draft.} other {Version {live} is still live, and your changes are saved in the draft.}}',
+      '{live, select, none {Your changes are saved in the draft.} other {Version {live} is still live, and your changes are saved in the draft.}}',
     description:
-      'Shown when a draft cannot be published. count is the number of problems. live is the number of the version that new interviews use, or “none” when no version was published yet.',
+      'Shown when a draft cannot be published, above the problems that prevent it. live is the number of the version that new interviews use, or “none” when no version was published yet.',
   },
   blocking: {
     id: 'fresco.PublishRefused.blocking',
-    defaultMessage: 'Fix these before you publish',
+    defaultMessage:
+      '{count, plural, one {Fix this problem before you publish} other {Fix these problems before you publish}}',
     description:
-      'Heading of the list of problems that prevent the publication of a protocol.',
+      'Heading of the list of problems that prevent the publication of a protocol. count is the number of problems.',
   },
   advice: {
     id: 'fresco.PublishRefused.advice',
-    defaultMessage: 'You can publish without fixing this',
+    defaultMessage:
+      '{count, plural, one {This problem does not prevent publishing} other {These problems do not prevent publishing}}',
     description:
-      'Heading of the list of advice about a protocol. It does not prevent the publication.',
+      'Heading of the list of advice about a protocol. It does not prevent the publication. count is the number of problems.',
   },
   open: {
     id: 'fresco.PublishRefused.open',
@@ -40,6 +43,32 @@ const messages = defineMessages({
       'Button beside a problem of a protocol that opens the page where the problem can be corrected.',
   },
 });
+
+const Location = ({ parts }: Readonly<{ parts: readonly string[] }>) => {
+  const [name, ...steps] = parts;
+  return (
+    <>
+      <p dir="auto" className="font-heading text-match-parent font-bold">
+        {name}
+      </p>
+      {steps.length > 0 && (
+        <p className="flex flex-wrap items-center gap-1 text-sm font-semibold">
+          {steps.map((step, position) => (
+            <Fragment key={`${position}-${step}`}>
+              {position > 0 && (
+                <ChevronRight
+                  aria-hidden
+                  className="size-3.5 shrink-0 rtl:-scale-x-100"
+                />
+              )}
+              <bdi>{step}</bdi>
+            </Fragment>
+          ))}
+        </p>
+      )}
+    </>
+  );
+};
 
 /** Problems of the draft, each with the page where it can be corrected. */
 export function IssueGroup({
@@ -55,33 +84,32 @@ export function IssueGroup({
   const shown = issues.filter((issue) => issue.severity === severity);
   if (shown.length === 0) return null;
   const isBlocking = severity === 'blocks-publishing';
-  const Icon = isBlocking ? CircleX : Info;
   return (
-    <section className="mb-6">
-      <Heading level="h3" margin="none" className="mb-1 text-lg">
-        {intl.formatMessage(isBlocking ? messages.blocking : messages.advice)}
-      </Heading>
+    <Alert variant={isBlocking ? 'destructive' : 'info'}>
+      <AlertTitle>
+        {intl.formatMessage(isBlocking ? messages.blocking : messages.advice, {
+          count: shown.length,
+        })}
+      </AlertTitle>
       <ul className="divide-outline divide-y">
-        {shown.map(({ id, message, detail, place }) => (
-          <li key={id} className="flex items-start gap-3.5 py-3">
-            <Icon
-              aria-hidden
-              className={
-                isBlocking
-                  ? 'text-destructive mt-0.5 size-5 shrink-0'
-                  : 'text-info mt-0.5 size-5 shrink-0'
-              }
-            />
-            <div className="min-w-0 flex-1 text-sm">
-              <p
-                id={`issue-${id}`}
-                dir="auto"
-                className="text-match-parent wrap-anywhere"
-              >
-                {message}
-              </p>
+        {shown.map(({ id, location, message, inEnglish, detail, place }) => (
+          <li
+            key={id}
+            className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 py-2.5 last:pb-0"
+          >
+            <div className="min-w-0 flex-1 basis-60">
+              <div id={`issue-${id}`} className="wrap-anywhere">
+                {location !== undefined && <Location parts={location} />}
+                <p
+                  dir="auto"
+                  lang={inEnglish ? 'en' : undefined}
+                  className="text-match-parent"
+                >
+                  {message}
+                </p>
+              </div>
               {detail !== undefined && (
-                <p className="text-text/75 wrap-anywhere">{detail}</p>
+                <p className="text-text/75 text-sm wrap-anywhere">{detail}</p>
               )}
             </div>
             {place !== null && (
@@ -96,7 +124,7 @@ export function IssueGroup({
           </li>
         ))}
       </ul>
-    </section>
+    </Alert>
   );
 }
 
@@ -112,12 +140,7 @@ export default function PublishRefused({
   return (
     <>
       <Paragraph>
-        {intl.formatMessage(messages.found, {
-          count: issues.filter(
-            ({ severity }) => severity === 'blocks-publishing',
-          ).length,
-          live: liveVersion ?? 'none',
-        })}
+        {intl.formatMessage(messages.saved, { live: liveVersion ?? 'none' })}
       </Paragraph>
       <IssueGroup
         severity="blocks-publishing"

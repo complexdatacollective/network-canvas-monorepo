@@ -69,7 +69,8 @@ export default function ProtocolDropZone({
 
   return (
     <div className={className}>
-      <input {...getInputProps()} />
+      {/* `browse` opens it, from a button that has a name. */}
+      <input {...getInputProps({ 'aria-hidden': true })} />
       {children(open)}
       {isDragGlobal && (
         <div

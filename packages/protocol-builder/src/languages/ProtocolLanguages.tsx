@@ -350,7 +350,6 @@ const LanguageControls = ({ draft }: ProtocolLanguagesProps) => {
         <ReadOnlyAddButton
           ref={addButtonRef}
           variant="default"
-          size="md"
           label={intl.formatMessage(messages.addLanguages)}
           onClick={() => void addLanguages()}
         />
@@ -398,8 +397,8 @@ const LanguageRow = ({
   const cannotRemove = readOnly?.text ?? removalBlockedReason;
 
   return (
-    <li className="flex items-start gap-4 py-5">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-5">
+      <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="text-lg font-semibold">{language}</span>
           {own.autonym !== language && (
@@ -450,79 +449,81 @@ const LanguageRow = ({
           </div>
         )}
       </div>
-      {onEdit && (
+      <div className="ms-auto flex gap-4">
+        {onEdit && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <IconButton
+                  variant="text"
+                  aria-label={intl.formatMessage(messages.editTranslations, {
+                    language,
+                  })}
+                  icon={<Pencil aria-hidden />}
+                  onClick={onEdit}
+                />
+              }
+            />
+            <TooltipContent side="inline-start" className="max-w-64">
+              {intl.formatMessage(messages.editTranslations, { language })}
+            </TooltipContent>
+          </Tooltip>
+        )}
         <Tooltip>
           <TooltipTrigger
             render={
               <IconButton
+                ref={changeButtonRef}
                 variant="text"
-                aria-label={intl.formatMessage(messages.editTranslations, {
+                aria-label={intl.formatMessage(messages.changeLanguage, {
                   language,
                 })}
-                icon={<Pencil aria-hidden />}
-                onClick={onEdit}
+                icon={<ArrowRightLeft aria-hidden />}
+                aria-disabled={readOnly !== undefined || undefined}
+                aria-describedby={readOnly?.id}
+                onClick={() => {
+                  if (readOnly !== undefined) return;
+                  void onChange(() => changeButtonRef.current);
+                }}
               />
             }
           />
           <TooltipContent side="inline-start" className="max-w-64">
-            {intl.formatMessage(messages.editTranslations, { language })}
+            {readOnly?.text ??
+              intl.formatMessage(messages.changeLanguage, { language })}
           </TooltipContent>
         </Tooltip>
-      )}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <IconButton
-              ref={changeButtonRef}
-              variant="text"
-              aria-label={intl.formatMessage(messages.changeLanguage, {
-                language,
-              })}
-              icon={<ArrowRightLeft aria-hidden />}
-              aria-disabled={readOnly !== undefined || undefined}
-              aria-describedby={readOnly?.id}
-              onClick={() => {
-                if (readOnly !== undefined) return;
-                void onChange(() => changeButtonRef.current);
-              }}
-            />
-          }
-        />
-        <TooltipContent side="inline-start" className="max-w-64">
-          {readOnly?.text ??
-            intl.formatMessage(messages.changeLanguage, { language })}
-        </TooltipContent>
-      </Tooltip>
-      {/* An unavailable button stays focusable (aria-disabled rather than
+        {/* An unavailable button stays focusable (aria-disabled rather than
           disabled), so its reason reaches keyboard and pointer users as a
           tooltip and screen readers as its description. */}
-      <Tooltip disabled={cannotRemove === null}>
-        <TooltipTrigger
-          render={
-            <IconButton
-              ref={removeButtonRef}
-              variant="text"
-              aria-label={`Remove ${language}`}
-              lang="en"
-              aria-disabled={cannotRemove !== null || undefined}
-              aria-describedby={
-                readOnly?.id ??
-                (removalBlockedReason === null ? undefined : removalReasonId)
-              }
-              icon={<Trash2 aria-hidden />}
-              onClick={() => {
-                if (cannotRemove !== null) return;
-                void onRemove(() => removeButtonRef.current);
-              }}
-            />
-          }
-        />
-        {cannotRemove !== null && (
-          <TooltipContent side="inline-start" className="max-w-64">
-            {cannotRemove}
-          </TooltipContent>
-        )}
-      </Tooltip>
+        <Tooltip disabled={cannotRemove === null}>
+          <TooltipTrigger
+            render={
+              <IconButton
+                ref={removeButtonRef}
+                variant="text"
+                aria-label={`Remove ${language}`}
+                lang="en"
+                aria-disabled={cannotRemove !== null || undefined}
+                aria-describedby={
+                  readOnly?.id ??
+                  (removalBlockedReason === null ? undefined : removalReasonId)
+                }
+                icon={<Trash2 aria-hidden />}
+                onClick={() => {
+                  if (cannotRemove !== null) return;
+                  void onRemove(() => removeButtonRef.current);
+                }}
+              />
+            }
+          />
+          {cannotRemove !== null && (
+            <TooltipContent side="inline-start" className="max-w-64">
+              {cannotRemove}
+            </TooltipContent>
+          )}
+        </Tooltip>
+      </div>
       {removalBlockedReason !== null && (
         <span id={removalReasonId} hidden>
           {removalBlockedReason}

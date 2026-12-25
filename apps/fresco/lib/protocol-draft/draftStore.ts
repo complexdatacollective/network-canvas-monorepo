@@ -41,6 +41,7 @@ import {
   WriteResultSchema,
 } from '~/lib/protocol-draft/types';
 import {
+  isUndoneTo,
   readUndoFrom,
   readUndoHistory,
 } from '~/lib/protocol-draft/undoHistory';
@@ -472,6 +473,12 @@ async function moveInHistory(
         canRedo: operation === 'undo' || redo.length > 1,
       },
     });
+    const sequence = draft.cleanSequence;
+    if (await isUndoneTo(tx, lineageId, { undoFrom, sequence })) {
+      await tx.$executeRaw`
+        UPDATE "ProtocolDraft" SET "cleanSequence" = sequence
+        WHERE "lineageId" = ${lineageId}`;
+    }
     return { status: 'applied' as const, result };
   });
   return outcome.status === 'applied' || outcome.status === 'repeated'

@@ -65,7 +65,7 @@ export default function SummaryPage() {
                 {intl.formatMessage(messages.review)}
               </Link>
             )}
-            <Button color="primary" icon={<Printer />} onClick={print}>
+            <Button size="md" icon={<Printer />} onClick={print}>
               {intl.formatMessage(messages.print)}
             </Button>
           </>

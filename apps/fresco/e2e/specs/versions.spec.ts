@@ -36,6 +36,8 @@ async function publishTwoVersions(
   await shell.expectEditing();
   await publish.publish(1);
   await interview('first');
+  await shell.open(lineageId);
+  await shell.expectEditing();
   await map.deleteStage('Consent');
   await publish.publish(2);
   await interview('second');
@@ -140,4 +142,52 @@ test('the question before a deletion gives the interviews of each version', asyn
   expect(await db.interview.count()).toBe(0);
   expect(await db.protocol.count()).toBe(0);
   expect(await db.protocolDraft.count()).toBe(0);
+});
+
+test('a protocol opens on its overview, and only a changed draft is shown', async ({
+  page,
+  db,
+}) => {
+  const lineageId = await createDraft(
+    db,
+    protocolWith('Small study', ['Welcome', 'Consent']),
+  );
+  const shell = new ProtocolShell(page);
+  const map = new StagesMap(page);
+  const protocols = new ProtocolsPage(page);
+  const main = page.getByRole('main');
+  const editors = () =>
+    db.protocolEditLease.count({ where: { userId: { not: null } } });
+
+  await shell.open(lineageId);
+  await shell.expectEditing();
+  await new PublishDialog(page).publish(1);
+  await expect.poll(editors).toBe(0);
+
+  await protocols.open();
+  await expect(main.getByText('Live', { exact: true })).toBeVisible();
+  await expect(main.getByText('Draft', { exact: true })).toHaveCount(0);
+  await expect(main.getByText(/is editing/u)).toHaveCount(0);
+  await protocols.openByName('Small study');
+  await page.waitForURL(`**/${lineageId}/v1/overview`);
+  await expect(shell.menu).toBeVisible();
+  await expect(main.getByText(/^Draft/u)).toHaveCount(0);
+  expect(await editors()).toBe(0);
+
+  await shell.open(lineageId);
+  await shell.expectEditing();
+  await map.deleteStage('Consent');
+  await shell.expectSaved();
+  await shell.allProtocols.click();
+  await expect(main.getByText('Draft', { exact: true })).toBeVisible();
+  await expect(main.getByText(/is editing/u)).toHaveCount(0);
+  await expect.poll(editors).toBe(0);
+  await protocols.openByName('Small study');
+  await page.waitForURL(`**/${lineageId}/draft/overview`);
+  await expect(shell.startEditing).toBeVisible();
+  expect(await editors()).toBe(0);
+  await shell.startEditing.click();
+  await page.waitForURL(`**/${lineageId}/draft/stages`);
+  await shell.expectEditing();
+  await map.expectStages('Welcome', 'Finish Interview');
 });

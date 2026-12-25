@@ -17,6 +17,14 @@ A researcher can create and edit a protocol inside Fresco, with the capabilities
 
 An earlier version can be made live again with "Use for new interviews". Version numbers only increase.
 
+### When a draft is shown
+
+A draft that has no changes and uses the current schema is not shown outside the pages of the draft, whatever version it started from. The protocols page, the dashboard, the selector and the Overview of a published version treat the protocol as if it had no draft. Nothing is lost, because "Edit from this version" makes the same draft again. These drafts are always shown: a draft with changes, a draft of a protocol without a published version, and an upgrade from an earlier schema.
+
+- Opening a protocol for editing starts from the live version. An unchanged draft from another version is replaced, unless somebody has it open for editing.
+- The Overview of an unchanged draft leads to the live version when nobody is editing the draft, for example after the Back button of the browser is used.
+- The data API, the exports and the participant links use published versions only.
+
 ### Status vocabulary (one glyph, one label, everywhere)
 
 | State           | Glyph (lucide)                    | Tone                    | Label           |
@@ -79,6 +87,8 @@ There are two histories, as in Architect.
 - Runs full validation on the server. Problems that block publication are separated from advice, and each opens the place where it is fixed. A missing resource file blocks publication.
 - "No changes to publish" compares whole documents and resource contents, because the hash ignores the name, description, resource manifest and experiments.
 - Warns when the draft is based on a version older than the live one.
+- A problem names the stage or the part of the protocol, and the prompt or section in it. The sentence comes from `describeProtocolProblems` in `protocol-builder`, which also describes the problems of an import. The messages of the schema validator are not shown, except those that were written for researchers.
+- After a publication, the new live version opens on its Overview.
 
 ## Import and download
 
@@ -96,14 +106,16 @@ There are two histories, as in Architect.
 
 ## First run
 
-The choices are to create a protocol, start from a template, explore the sample protocol, or import a file. The creation dialog asks for the name, the languages and the default language. The sample protocol and the Transnational Networks template contain files, so they are unavailable until file storage is configured, with the reason. The other eight templates need no storage.
+The choices are to create a protocol, start from a template, explore the sample protocol, or import a file. The sample protocol is not a template: it is offered only while there are no protocols, and the Templates page does not list it. The setup wizard only imports protocol files, as before. The creation dialog asks for the name, the languages and the default language. The sample protocol and the Transnational Networks template contain files, so they are unavailable until file storage is configured, with the reason. The other eight templates need no storage.
 
 ## Editor structure
 
 A protocol is a place inside Fresco. Opening one adds a menu for that protocol and changes nothing in the navigation of the app.
 
-- **Fresco navigation** stays in the bar at the top of every signed-in page. It is identical inside and outside a protocol.
+- **Fresco navigation** stays in the bar at the top of every signed-in page. It is identical inside and outside a protocol. On narrow screens it opens as a drawer. There is no second bar for a protocol.
+- **All protocols**, above the protocol menu, leads back to the list. The name of a protocol in that list opens its Overview, and the edit button opens the Stages of its draft.
 - **Protocol menu.** A white panel at the start edge, below the bar, is always expanded. It contains the name of the protocol, a selector for the draft and the published versions, the saved state, and the sections Overview, Stages, Codebook, Resources, Languages, Summary and Details. When a stage is open, the menu lists the stages under Stages. An earlier version opens in the same menu, read only.
+- **Codebook** has a bar above the table, with the search, the filter for unused attributes, a menu that moves to a section, and a menu that creates a type. Architect keeps its sidebar.
 - **Foot of the menu.** Preview with its settings, and Publish. While a stage is open, Publish is hidden.
 - **Issues.** A button with the number of issues appears in the menu only while there are issues. Nothing is shown when there are none. The change is announced in a live region.
 - **Undo and Redo** are in a floating toolbar at the bottom start corner. While a stage is open they act on the stage.
@@ -119,6 +131,17 @@ Two other variations were mocked. In the first, the protocol had a second horizo
 - Preview starts at the first stage from Stages, and at the open stage with its unsaved changes from the stage editor. It has Architect's three options and blocked reasons, and never creates an interview.
 - The stage screen needs parts that `protocol-builder` does not contain: title, outline, documentation link, walkthroughs, toolbar and leave prompts. These move out of Architect. Walkthroughs, templates and the sample need a generated module, because `import.meta.glob` is specific to Vite.
 - `ProjectNav.tsx` and `ProjectActions.tsx` stay in Architect, because the REDCap build replaces them by path.
+
+### Button sizes
+
+The rule applies to every screen of Fresco. A dialog is a screen of its own. A popover or a menu is part of the page from which it opens.
+
+- **Medium** buttons are only for the primary actions of a screen: what a person comes to that screen to do. A screen can have several primary actions.
+- **Primary color** is for the main primary action, so a screen has at most one button with that color. The other primary actions are medium without it.
+- **Small** buttons are for everything else: Cancel, Back, Close, Preview, Compare, Download, Copy link, the actions of a row, filters, toolbars and icon buttons.
+- A button that confirms a deletion is medium and has the destructive color.
+
+In dialogs, `ButtonSizeByAction` from `@codaco/fresco-ui/ContainerButtonSize` applies the rule to buttons that have no size of their own. It also draws the shared editors' small buttons, such as "Create new", in the default color instead of the primary color, so that "Finished Editing" or Publish is the only button with that color. Only Fresco uses it, so Architect, Interviewer and the interview are unchanged.
 
 ### Stages and branching interviews
 

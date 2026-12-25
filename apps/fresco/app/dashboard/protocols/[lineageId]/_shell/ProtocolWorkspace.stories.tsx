@@ -158,6 +158,7 @@ const menuOf = (canvasElement: HTMLElement) =>
 /** The whole foot of the menu is in the window, whatever the sections need. */
 const expectFootInView = async (canvasElement: HTMLElement) => {
   const menu = within(await menuOf(canvasElement));
+  await expect(menu.getByRole('link', { name: 'All protocols' })).toBeVisible();
   const preview = menu.getByRole('button', { name: /^Preview( this stage)?$/ });
   await waitFor(() =>
     expect(preview.getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -249,9 +250,15 @@ export const StageOpen: Story = {
     ).not.toBeInTheDocument();
 
     const outline = canvas.getByRole('navigation', { name: 'Stage sections' });
-    const form = canvasElement.querySelector('form');
+    const form = canvasElement.querySelector('main form');
     if (form === null) throw new Error('The stage has no form');
     await expect(form.getBoundingClientRect().width).toBeGreaterThan(600);
+    await expect(
+      canvas.getByRole('button', { name: 'Finished Editing' }).offsetHeight,
+    ).toBe(48);
+    await expect(
+      canvas.getByRole('button', { name: 'Cancel' }).offsetHeight,
+    ).toBe(40);
     await expect(outline.getBoundingClientRect().top).toBeLessThan(500);
 
     // A section is brought clear of the bar and of the toolbars.
@@ -329,6 +336,9 @@ export const Phone: Story = {
       { timeout: 10_000 },
     );
     await expect(canvas.queryByRole('complementary')).not.toBeInTheDocument();
+    const exit = canvas.getByRole('link', { name: 'All protocols' });
+    await expect(exit).toBeVisible();
+    await expect(exit.scrollWidth).toBeLessThanOrEqual(exit.clientWidth);
 
     canvas.getByRole('link', { name: 'Skip to the protocol menu' }).focus();
     await userEvent.keyboard('{Enter}');
@@ -422,9 +432,13 @@ export const WalkthroughOpen: Story = {
     const bar = within(canvasElement).getByRole('navigation', {
       name: 'Fresco',
     });
+    const menu = within(canvasElement).getByRole('complementary');
     await waitFor(async () => {
       const box = guide.getBoundingClientRect();
       await expect(box.height).toBeGreaterThan(200);
+      await expect(box.left).toBeGreaterThanOrEqual(
+        menu.getBoundingClientRect().right,
+      );
       await expect(box.top).toBeGreaterThanOrEqual(
         bar.getBoundingClientRect().bottom,
       );

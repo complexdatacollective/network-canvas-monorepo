@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
+import { isSameAsPublished } from '~/lib/protocol-draft/isSameAsPublished';
 import { readLease } from '~/lib/protocol-draft/lease';
 import {
   displayNameOf,
@@ -68,6 +69,7 @@ export async function readDeletionSummary(
       name: true,
       sequence: true,
       cleanSequence: true,
+      baseVersion: { select: { schemaVersion: true } },
     },
   });
 
@@ -99,8 +101,7 @@ export async function readDeletionSummary(
       }),
       editor: holder && { username: holder.username, isYou: holder.isYou },
       hasUnpublishedChanges:
-        draft !== undefined &&
-        (!lineage || draft.sequence > draft.cleanSequence),
+        draft !== undefined && (!lineage || !isSameAsPublished(draft)),
       draftSequence: draft ? String(draft.sequence) : null,
     });
   }

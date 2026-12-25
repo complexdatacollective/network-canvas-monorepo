@@ -8,7 +8,7 @@ import type { MissingFilter } from '@codaco/protocol-builder/host/editorHost';
 import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageType } from '@codaco/protocol-validation';
 
-import type { FrescoPlace, SourceId } from './viewModels';
+import type { FrescoPlace, ProtocolListItem, SourceId } from './viewModels';
 
 /** What an address has after `#` when it leads to the skip logic of a stage. */
 export const SKIP_LOGIC_PART = 'skip-logic';
@@ -88,6 +88,22 @@ export const protocolPath = (
   place: FrescoPlace,
 ): Route =>
   toRoute(`${protocolHomePath(lineageId)}/${source}/${pagePath(place)}`);
+
+/**
+ * Where a protocol opens for a person who did not choose a source. Nobody edits
+ * there. A link in a list needs this and not `protocolHomePath`, because the
+ * browser can repeat an earlier redirect of that address.
+ */
+export const homeOf = ({
+  lineageId,
+  draft,
+  live,
+}: Pick<ProtocolListItem, 'lineageId' | 'draft' | 'live'>): Route =>
+  protocolPath(
+    lineageId,
+    draft !== null || live === null ? 'draft' : `v${live.versionNumber}`,
+    { page: 'overview' },
+  );
 
 /** The address of the skip logic of a stage, in the editor of the stage. */
 export const skipLogicPath = (

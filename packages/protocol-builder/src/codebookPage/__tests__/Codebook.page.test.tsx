@@ -1009,3 +1009,73 @@ it('moves to its own section when a page that was left shows the same types', as
   expect(leftSection).not.toHaveFocus();
   left.unmount();
 });
+
+describe('in a host with a sidebar of its own', () => {
+  it('has a bar in place of the sidebar, with a menu that moves to a section', async () => {
+    const { user } = renderCodebook({ layout: 'toolbar' });
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Codebook sections' }),
+    ).not.toBeInTheDocument();
+
+    const go = screen.getByRole('button', { name: 'Go to section' });
+    await user.click(go);
+    await screen.findByRole('menuitem', { name: /^person/ });
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    expect(go).toHaveFocus();
+
+    await user.click(go);
+    await user.click(await screen.findByRole('menuitem', { name: /^person/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    expect(
+      within(sectionNamed('person')).getByRole('button', { name: 'person' }),
+    ).toHaveFocus();
+  });
+
+  it('lists only the sections that match the filters', async () => {
+    const { user } = renderCodebook({ layout: 'toolbar' });
+    const go = screen.getByRole('button', { name: 'Go to section' });
+
+    await user.type(search(), 'layout');
+    await user.click(go);
+    expect(
+      screen.queryByRole('menuitem', { name: /^person/ }),
+    ).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.clear(search());
+    await user.type(search(), 'matches nothing at all');
+    expect(go).toBeDisabled();
+  });
+
+  it('creates a node type or an edge type from one menu', async () => {
+    const { user } = renderCodebook({ layout: 'toolbar' });
+    const create = screen.getByRole('button', { name: 'Create type' });
+
+    await user.click(create);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Create edge type' }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Create node type' }),
+    );
+    expect(await screen.findByRole('dialog')).toHaveAccessibleName(
+      /node type/i,
+    );
+  });
+
+  it('says why no type can be created while the protocol is read-only', () => {
+    renderCodebook({ layout: 'toolbar', readOnly: true });
+    const create = screen.getByRole('button', { name: 'Create type' });
+
+    expect(create).toHaveAttribute('aria-disabled', 'true');
+    expect(create).toHaveAccessibleDescription(/Ada is editing/);
+    fireEvent.click(create);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+});

@@ -529,6 +529,25 @@ describe('undo and redo', () => {
     expect(await nameNow()).toBe('One');
   });
 
+  it('leave no unpublished changes when they lead back to the published content', async () => {
+    const changes = async () => {
+      const { sequence, cleanSequence } = await read();
+      return sequence - cleanSequence;
+    };
+    await rename(editor, 'One');
+    await rename(editor, 'Two');
+    await undo(editor);
+    expect(await changes()).toBe(3n);
+    await undo(editor);
+    expect(await changes()).toBe(0n);
+
+    await redo(editor);
+    expect(await changes()).toBe(1n);
+    await undo(editor);
+    expect(await changes()).toBe(0n);
+    expect(await nameNow()).toBe('Study');
+  });
+
   it('are made once for a repeated request', async () => {
     await rename(editor, 'One');
     await rename(editor, 'Two');

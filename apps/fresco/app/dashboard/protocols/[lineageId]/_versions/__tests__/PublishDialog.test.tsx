@@ -106,23 +106,111 @@ const publishButton = () =>
   screen.findByRole('button', { name: 'Publish version 4' });
 const noteField = () => screen.getByRole('textbox', { name: /Version note/ });
 
+const scrollIntoView = vi.fn();
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // jsdom does not have it.
+  Element.prototype.scrollIntoView = scrollIntoView;
 });
 
 describe('the dialog that publishes the draft', () => {
-  it('says what happens to interviews, version by version', async () => {
+  it('says what happens to interviews', async () => {
     open();
     await publishButton();
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText('6 interviews in progress')).toBeVisible();
-    expect(dialog.getByText('4 on version 3')).toBeVisible();
-    expect(dialog.getByText('2 on version 2')).toBeVisible();
-    expect(dialog.getByText('23 completed interviews')).toBeVisible();
+    expect(dialog.getByText(/^New interviews use version 4/)).toHaveTextContent(
+      '6 interviews in progress and 23 completed interviews stay on the versions that they started with.',
+    );
     expect(dialog.getByText('1 change since version 3')).toBeVisible();
     expect(
       dialog.queryByText('The draft is based on an earlier version'),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      { inProgress: 1, completed: 0 },
+      '1 interview in progress stays on version 3.',
+    ],
+    [
+      { inProgress: 0, completed: 12 },
+      '12 completed interviews stay on version 3.',
+    ],
+    [
+      { inProgress: 3, completed: 12 },
+      '3 interviews in progress and 12 completed interviews stay on version 3.',
+    ],
+  ])('names the version of existing interviews: %o', async (counts, text) => {
+    open({
+      staying: [
+        { versionNumber: 3, ...counts },
+        { versionNumber: 2, inProgress: 0, completed: 0 },
+      ],
+    });
+    await publishButton();
+    expect(screen.getByText(/^New interviews use/)).toHaveTextContent(text);
+  });
+
+  it('does not mention interviews when there are none', async () => {
+    open({ staying: [{ versionNumber: 3, inProgress: 0, completed: 0 }] });
+    await publishButton();
+    expect(screen.getByText(/^New interviews use/).textContent).toBe(
+      'New interviews use version 4 as soon as it is published. Participant links stay the same.',
+    );
+  });
+
+  it('shows a long list of changes on request', async () => {
+    const [moved] = ready.changes ?? [];
+    if (!moved) throw new Error('There is no change');
+    open({
+      changes: Array.from({ length: 15 }, (_, index) => ({
+        ...moved,
+        id: `change-${index}`,
+        label: `Stage ${index + 1}`,
+      })),
+    });
+    await publishButton();
+    expect(screen.getByText('Stage 3')).toBeVisible();
+    expect(screen.queryByText('Stage 4')).not.toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Show all 15 changes' });
+    fireEvent.click(toggle);
+    expect(screen.getByText('Stage 15')).toBeVisible();
+    expect(toggle).toHaveAccessibleName('Show fewer changes');
+  });
+
+  it('shows the earlier name of an item that was renamed', async () => {
+    const [moved] = ready.changes ?? [];
+    if (!moved) throw new Error('There is no change');
+    open({
+      changes: [
+        { ...moved, kind: 'edited', before: 'Family', after: moved.label },
+      ],
+    });
+    await publishButton();
+    expect(screen.getByText('Previously “Family”')).toBeVisible();
+    expect(screen.getAllByText(moved.label)).toHaveLength(1);
+  });
+
+  it('opens the comparison with the live version', async () => {
+    open();
+    await publishButton();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare in detail' }));
+    await waitFor(() =>
+      expect(router.push.mock.calls[0]?.[0]).toBe(
+        '/dashboard/protocols/study/draft/compare?with=v3',
+      ),
+    );
+  });
+
+  it('names the stage of a problem, and the parts in it', async () => {
+    open({
+      issues: [issue({ location: ['Stage “Friends”', 'Prompt 2'] })],
+    });
+    const [button] = await screen.findAllByRole('button', { name: 'Open' });
+    expect(button).toHaveAccessibleDescription(
+      'Stage “Friends” Prompt 2 A stage has no prompt.',
+    );
   });
 
   it('separates problems from advice, and opens the place of each', async () => {
@@ -131,12 +219,12 @@ describe('the dialog that publishes the draft', () => {
       name: 'Version 4 cannot be published yet',
     });
     const group = (name: string) => {
-      const section = screen.getByRole('heading', { name }).closest('section');
-      if (section === null) throw new Error('The heading has no section');
-      return within(section);
+      const notice = screen.getByRole('heading', { name }).parentElement;
+      if (notice === null) throw new Error('The heading has no notice');
+      return within(notice);
     };
-    const problems = group('Fix these before you publish');
-    const suggestions = group('You can publish without fixing this');
+    const problems = group('Fix this problem before you publish');
+    const suggestions = group('These problems do not prevent publishing');
     expect(problems.getAllByRole('listitem')).toHaveLength(1);
     expect(problems.getByText('A stage has no prompt.')).toBeVisible();
     expect(
@@ -172,7 +260,7 @@ describe('the dialog that publishes the draft', () => {
     expect(await publishButton()).toBeVisible();
     expect(
       screen.getByRole('heading', {
-        name: 'You can publish without fixing this',
+        name: 'These problems do not prevent publishing',
       }),
     ).toBeVisible();
   });
@@ -194,8 +282,10 @@ describe('the dialog that publishes the draft', () => {
     });
     await publishButton();
     const suggestions = screen
-      .getByRole('heading', { name: 'You can publish without fixing this' })
-      .closest('section');
+      .getByRole('heading', {
+        name: 'This problem does not prevent publishing',
+      })
+      .closest('[role=status]');
     expect(suggestions).toHaveTextContent(
       '1 resource is not used by any stage.',
     );
@@ -220,6 +310,11 @@ describe('the dialog that publishes the draft', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(router.refresh).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(router.push.mock.calls.map(([to]) => to)).toEqual([
+        '/dashboard/protocols/study/v4/overview',
+      ]),
+    );
   });
 
   it('sends the same request again after the answer was lost', async () => {
@@ -229,6 +324,7 @@ describe('the dialog that publishes the draft', () => {
     expect(await screen.findByText(/No answer\./)).toHaveTextContent(
       'Only one version will be created.',
     );
+    expect(scrollIntoView).toHaveBeenCalledOnce();
     fireEvent.click(await publishButton());
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
     const [first, second] = confirm.mock.calls.map(([request]) => request);
@@ -406,7 +502,9 @@ describe('the dialog that publishes the draft', () => {
 
     expect(await screen.findByText('The draft has changed')).toBeVisible();
     expect(
-      screen.getByText('No changes to the content since version 3'),
+      screen.getByText(
+        'Only the files of resources have changed since version 3.',
+      ),
     ).toBeVisible();
     expect(noteField()).toHaveValue('Shorter consent');
     fireEvent.click(await publishButton());

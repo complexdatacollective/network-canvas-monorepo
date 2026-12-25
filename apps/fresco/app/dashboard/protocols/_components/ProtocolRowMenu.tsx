@@ -23,7 +23,7 @@ import {
   DropdownMenuTrigger,
 } from '@codaco/fresco-ui/DropdownMenu';
 import GuardedLink from '~/components/navigation/GuardedLink';
-import { protocolHomePath } from '~/lib/protocol-editing/paths';
+import { homeOf } from '~/lib/protocol-editing/paths';
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
 import type { useProtocolActions } from './useProtocolActions';
@@ -162,7 +162,7 @@ export default function ProtocolRowMenu({
       <DropdownMenuContent align="end">
         <DropdownMenuItem
           icon={<FolderOpen />}
-          render={<GuardedLink href={protocolHomePath(lineageId)} />}
+          render={<GuardedLink href={homeOf({ lineageId, draft, live })} />}
         >
           {intl.formatMessage(messages.open)}
         </DropdownMenuItem>

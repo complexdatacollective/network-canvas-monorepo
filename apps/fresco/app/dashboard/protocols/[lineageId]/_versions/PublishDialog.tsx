@@ -1,13 +1,7 @@
 'use client';
 
 import { createId } from '@paralleldrive/cuid2';
-import {
-  MessageCircleCheck,
-  MessageCircleMore,
-  MessageCirclePlus,
-  RefreshCw,
-  Rocket,
-} from 'lucide-react';
+import { RefreshCw, Rocket } from 'lucide-react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,7 +23,7 @@ import {
   useGuardedRouter,
   useLeaveCheck,
 } from '~/components/navigation/LeaveGuard';
-import { protocolPath } from '~/lib/protocol-editing/paths';
+import { comparePath, protocolPath } from '~/lib/protocol-editing/paths';
 import type {
   FrescoPlace,
   PublishReview,
@@ -148,56 +142,40 @@ const messages = defineMessages({
     description:
       'Warning before a protocol is published. based is the version that the draft started from, and live is the later version that new interviews use.',
   },
-  interviews: {
-    id: 'fresco.PublishDialog.interviews',
-    defaultMessage: 'What happens to interviews',
-    description:
-      'Heading in the dialog that publishes a protocol, above the effect on new interviews and on interviews that exist.',
-  },
-  new: {
-    id: 'fresco.PublishDialog.new',
-    defaultMessage: 'New interviews',
-    description:
-      'Label in the dialog that publishes a protocol, above what the publication means for interviews that start later.',
-  },
-  newDescription: {
-    id: 'fresco.PublishDialog.newDescription',
+  lead: {
+    id: 'fresco.PublishDialog.lead',
     defaultMessage:
-      'They use version {version, number} as soon as you publish it. Links for participants stay the same.',
+      'New interviews use version {version, number} as soon as it is published. Participant links stay the same.',
     description:
-      'What the publication of a protocol means for new interviews. version is the number that the draft gets.',
+      'First sentence of the dialog that publishes a protocol. version is the number that the draft gets.',
   },
-  inProgress: {
-    id: 'fresco.PublishDialog.inProgress',
+  firstLead: {
+    id: 'fresco.PublishDialog.firstLead',
     defaultMessage:
-      '{count, plural, =0 {No interviews in progress} one {# interview in progress} other {# interviews in progress}}',
+      'Participants can take part as soon as version {version, number} is published. If you change the protocol later, you can publish it again as a new version.',
     description:
-      'Label in the dialog that publishes a protocol, with the number of interviews that have started and are not finished.',
+      'First sentence of the dialog that publishes a protocol when no version was published before. version is the number that the draft gets.',
   },
-  inProgressDescription: {
-    id: 'fresco.PublishDialog.inProgressDescription',
-    defaultMessage: 'They continue on the version that they started with.',
-    description:
-      'What the publication of a protocol means for interviews that are in progress. A list with the number of interviews for each version follows.',
-  },
-  inProgressOn: {
-    id: 'fresco.PublishDialog.inProgressOn',
-    defaultMessage: '{count, number} on version {version, number}',
-    description:
-      'Item of the list of versions with interviews in progress. count is the number of interviews on that version.',
-  },
-  completed: {
-    id: 'fresco.PublishDialog.completed',
+  stayingInProgress: {
+    id: 'fresco.PublishDialog.stayingInProgress',
     defaultMessage:
-      '{count, plural, =0 {No completed interviews} one {# completed interview} other {# completed interviews}}',
+      '{inProgress, plural, one {# interview in progress stays} other {# interviews in progress stay}} on {versions, plural, =1 {version {version, number}} other {the versions that they started with}}.',
     description:
-      'Label in the dialog that publishes a protocol, with the number of interviews that are finished.',
+      'What the publication of a protocol means for interviews that have started and are not finished. inProgress is their number. versions is the number of versions that they use, and version is the version when there is only one.',
   },
-  completedDescription: {
-    id: 'fresco.PublishDialog.completedDescription',
-    defaultMessage: 'They do not change. You can export them as before.',
+  stayingCompleted: {
+    id: 'fresco.PublishDialog.stayingCompleted',
+    defaultMessage:
+      '{completed, plural, one {# completed interview stays} other {# completed interviews stay}} on {versions, plural, =1 {version {version, number}} other {the versions that they started with}}.',
     description:
-      'What the publication of a protocol means for interviews that are finished.',
+      'What the publication of a protocol means for interviews that are finished. completed is their number. versions is the number of versions that they use, and version is the version when there is only one.',
+  },
+  stayingBoth: {
+    id: 'fresco.PublishDialog.stayingBoth',
+    defaultMessage:
+      '{inProgress, plural, one {# interview in progress} other {# interviews in progress}} and {completed, plural, one {# completed interview} other {# completed interviews}} stay on {versions, plural, =1 {version {version, number}} other {the versions that they started with}}.',
+    description:
+      'What the publication of a protocol means for the interviews that exist. inProgress is the number of interviews that have started and are not finished, and completed is the number of finished interviews. versions is the number of versions that they use, and version is the version when there is only one.',
   },
   note: {
     id: 'fresco.PublishDialog.note',
@@ -213,34 +191,29 @@ const messages = defineMessages({
   changes: {
     id: 'fresco.PublishDialog.changes',
     defaultMessage:
-      '{count, plural, =0 {No changes to the content since version {version}} one {# change since version {version}} other {# changes since version {version}}}',
+      '{count, plural, one {# change since version {version, number}} other {# changes since version {version, number}}}',
     description:
-      'Heading of the list of changes in the dialog that publishes a protocol. version is the version that new interviews use now. The number is 0 when only the files of the resources are different.',
+      'Heading of the list of changes in the dialog that publishes a protocol. version is the version that new interviews use now.',
   },
-  first: {
-    id: 'fresco.PublishDialog.first',
-    defaultMessage: 'This is the first version',
+  compare: {
+    id: 'fresco.PublishDialog.compare',
+    defaultMessage: 'Compare in detail',
     description:
-      'Heading in the dialog that publishes a protocol, in place of the list of changes, when no version was published before.',
+      'Button beside the number of changes in the dialog that publishes a protocol. It opens the page that compares the draft with the version that new interviews use now.',
   },
-  firstDescription: {
-    id: 'fresco.PublishDialog.firstDescription',
+  onlyFiles: {
+    id: 'fresco.PublishDialog.onlyFiles',
     defaultMessage:
-      'Participants can take part when it is published. You can continue to edit the draft afterwards, and publish it again.',
-    description: 'Explains the publication of the first version of a protocol.',
+      'Only the files of resources have changed since version {version, number}.',
+    description:
+      'Shown in the dialog that publishes a protocol, in place of the list of changes, when nothing else is different. version is the version that new interviews use now.',
   },
   notCompared: {
     id: 'fresco.PublishDialog.notCompared',
-    defaultMessage: 'The changes cannot be listed',
-    description:
-      'Heading in the dialog that publishes a protocol, in place of the list of changes.',
-  },
-  notComparedDescription: {
-    id: 'fresco.PublishDialog.notComparedDescription',
     defaultMessage:
-      'Version {version, number} uses an older schema, so Fresco cannot compare it with the draft.',
+      'The changes cannot be listed, because version {version, number} uses an older schema.',
     description:
-      'Explains why there is no list of changes in the dialog that publishes a protocol. version is the version that new interviews use now. A schema is the format of a protocol file.',
+      'Shown in the dialog that publishes a protocol, in place of the list of changes. version is the version that new interviews use now. A schema is the format of a protocol file.',
   },
   data: {
     id: 'fresco.PublishDialog.data',
@@ -301,94 +274,73 @@ type State =
 
 const LOADING: State = { status: 'loading' };
 
-const Effects = ({ review }: Readonly<{ review: PublishReview }>) => {
+const Lead = ({
+  review: { nextVersion, liveVersion, staying },
+}: Readonly<{ review: PublishReview }>) => {
   const intl = useAppIntl();
-  const { nextVersion, staying } = review;
+  const used = staying.filter(
+    ({ inProgress, completed }) => inProgress + completed > 0,
+  );
   const countOf = (key: 'inProgress' | 'completed') =>
-    staying.reduce((sum, version) => sum + version[key], 0);
+    used.reduce((sum, version) => sum + version[key], 0);
   const inProgress = countOf('inProgress');
   const completed = countOf('completed');
-  const rows = [
-    {
-      icon: MessageCirclePlus,
-      title: intl.formatMessage(messages.new),
-      text: intl.formatMessage(messages.newDescription, {
-        version: nextVersion,
+  const existing =
+    completed === 0
+      ? messages.stayingInProgress
+      : inProgress === 0
+        ? messages.stayingCompleted
+        : messages.stayingBoth;
+  const sentences = [
+    intl.formatMessage(
+      liveVersion === null ? messages.firstLead : messages.lead,
+      { version: nextVersion },
+    ),
+    used[0] &&
+      intl.formatMessage(existing, {
+        inProgress,
+        completed,
+        versions: used.length,
+        version: used[0].versionNumber,
       }),
-    },
-    {
-      icon: MessageCircleMore,
-      title: intl.formatMessage(messages.inProgress, { count: inProgress }),
-      text:
-        inProgress > 0 && intl.formatMessage(messages.inProgressDescription),
-      versions: staying.filter((version) => version.inProgress > 0),
-    },
-    {
-      icon: MessageCircleCheck,
-      title: intl.formatMessage(messages.completed, { count: completed }),
-      text: completed > 0 && intl.formatMessage(messages.completedDescription),
-    },
   ];
-  return (
-    <ul className="divide-outline mb-7 divide-y">
-      {rows.map(({ icon: Icon, title, text, versions = [] }) => (
-        <li key={title} className="flex gap-3.5 py-3">
-          <Icon aria-hidden className="text-primary mt-1 size-5 shrink-0" />
-          <div className="min-w-0">
-            <p className="font-heading font-bold">{title}</p>
-            {text && <p className="text-sm">{text}</p>}
-            {versions.length > 0 && (
-              <ul className="list-disc ps-5 text-sm">
-                {versions.map(({ versionNumber, inProgress: count }) => (
-                  <li key={versionNumber}>
-                    {intl.formatMessage(messages.inProgressOn, {
-                      count,
-                      version: versionNumber,
-                    })}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
+  return <Paragraph>{sentences.filter(Boolean).join(' ')}</Paragraph>;
 };
 
 const Changes = ({
   review: { changes, liveVersion },
-}: Readonly<{ review: PublishReview }>) => {
+  onCompare,
+}: Readonly<{
+  review: PublishReview;
+  onCompare: (liveVersion: number) => void;
+}>) => {
   const intl = useAppIntl();
-  const explained = (
-    title: 'first' | 'notCompared',
-    text: 'firstDescription' | 'notComparedDescription',
-  ) => (
-    <>
-      <Heading level="h3" margin="none" className="mb-3 text-lg">
-        {intl.formatMessage(messages[title])}
-      </Heading>
-      <Paragraph className="text-sm">
-        {intl.formatMessage(messages[text], { version: liveVersion ?? 0 })}
+  if (liveVersion === null) return null;
+  if (changes === null || changes.length === 0) {
+    return (
+      <Paragraph>
+        {intl.formatMessage(
+          changes === null ? messages.notCompared : messages.onlyFiles,
+          { version: liveVersion },
+        )}
       </Paragraph>
-    </>
-  );
-  if (liveVersion === null) return explained('first', 'firstDescription');
-  if (changes === null) {
-    return explained('notCompared', 'notComparedDescription');
+    );
   }
   return (
-    <>
-      <Heading level="h3" margin="none" className="mb-3 text-lg">
-        {intl.formatMessage(messages.changes, {
-          count: changes.length,
-          version: liveVersion,
-        })}
-      </Heading>
-      <div className="mb-5">
-        <ChangeList changes={changes} />
+    <section className="my-6">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-4">
+        <Heading level="h3" margin="none" className="text-base">
+          {intl.formatMessage(messages.changes, {
+            count: changes.length,
+            version: liveVersion,
+          })}
+        </Heading>
+        <Button size="sm" variant="link" onClick={() => onCompare(liveVersion)}>
+          {intl.formatMessage(messages.compare)}
+        </Button>
       </div>
-    </>
+      <ChangeList changes={changes} />
+    </section>
   );
 };
 
@@ -397,16 +349,20 @@ const Review = ({
   note,
   onNoteChange,
   onOpen,
+  onCompare,
 }: Readonly<{
   review: PublishReview;
   note: string;
   onNoteChange: (note: string) => void;
   onOpen: (place: FrescoPlace) => void;
+  onCompare: (liveVersion: number) => void;
 }>) => {
   const intl = useAppIntl();
   const { basedOnOlderThanLive: older, dataChanges, issues } = review;
   return (
     <>
+      <Lead review={review} />
+      <Changes review={review} onCompare={onCompare} />
       {older && (
         <Alert variant="warning">
           <AlertTitle>{intl.formatMessage(messages.older)}</AlertTitle>
@@ -415,41 +371,31 @@ const Review = ({
           </AlertDescription>
         </Alert>
       )}
-      <div className="tablet-portrait:grid-cols-2 grid gap-x-10 gap-y-6">
-        <div className="min-w-0">
-          <Heading level="h3" margin="none" className="mb-3 text-lg">
-            {intl.formatMessage(messages.interviews)}
-          </Heading>
-          <Effects review={review} />
-          <UnconnectedField
-            name="note"
-            label={intl.formatMessage(messages.note)}
-            hint={intl.formatMessage(messages.noteHint)}
-            component={TextAreaField}
-            value={note}
-            onChange={(value) => onNoteChange(value ?? '')}
-            rows={3}
-          />
-        </div>
-        <div className="min-w-0">
-          <Changes review={review} />
-          {dataChanges.length > 0 && (
-            <Alert variant="warning">
-              <AlertTitle>{intl.formatMessage(messages.data)}</AlertTitle>
-              <AlertDescription className="text-sm">
-                <ul className="list-disc ps-4">
-                  {dataChanges.map((sentence) => (
-                    <li key={sentence} className="wrap-anywhere">
-                      {sentence}
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-          <IssueGroup severity="advice" issues={issues} onOpen={onOpen} />
-        </div>
-      </div>
+      {dataChanges.length > 0 && (
+        <Alert variant="warning">
+          <AlertTitle>{intl.formatMessage(messages.data)}</AlertTitle>
+          <AlertDescription>
+            <ul className="divide-outline divide-y">
+              {dataChanges.map((sentence) => (
+                <li key={sentence} className="py-2.5 wrap-anywhere last:pb-0">
+                  {sentence}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+      <IssueGroup severity="advice" issues={issues} onOpen={onOpen} />
+      <UnconnectedField
+        name="note"
+        label={intl.formatMessage(messages.note)}
+        hint={intl.formatMessage(messages.noteHint)}
+        component={TextAreaField}
+        value={note}
+        onChange={(value) => onNoteChange(value ?? '')}
+        rows={2}
+        className="[&_textarea]:min-h-0"
+      />
     </>
   );
 };
@@ -462,6 +408,10 @@ const titles = {
   refused: messages.refused,
   ready: messages.title,
 } as const;
+
+// The end of a long review can be out of sight when its button is pressed.
+const scrollIntoSight = (element: HTMLElement | null) =>
+  element?.scrollIntoView({ block: 'nearest' });
 
 const viewOf = (state: State): Exclude<keyof typeof titles, 'notEditing'> => {
   if (state.status !== 'reviewed') return state.status;
@@ -549,10 +499,12 @@ export default function PublishDialog({
     void check();
   };
   const close = () => onOpenChange(false);
-  const openPlace = (place: FrescoPlace) => {
-    destination.current = protocolPath(summary.lineageId, source, place);
+  const leaveFor = (to: Route) => {
+    destination.current = to;
     close();
   };
+  const openPlace = (place: FrescoPlace) =>
+    leaveFor(protocolPath(summary.lineageId, source, place));
 
   const publish = async ({ review, requestId }: Reviewed) => {
     if (isPublishing) return;
@@ -573,7 +525,11 @@ export default function PublishDialog({
       setNote('');
       setState(LOADING);
       setNotice(null);
-      close();
+      leaveFor(
+        protocolPath(summary.lineageId, `v${data.versionNumber}`, {
+          page: 'overview',
+        }),
+      );
       add({
         title: (
           <AppMessage
@@ -607,14 +563,14 @@ export default function PublishDialog({
     ...state.review,
     issues: [...state.review.issues, ...advice],
   };
-  const isWide = view === 'loading' || view === 'ready';
+  const canPublish = view === 'loading' || view === 'ready';
+  const isOnlyClose = view === 'notEditing' || view === 'unchanged';
 
   return (
     <Dialog
       open={open}
       closeDialog={close}
       dismissible={!isPublishing}
-      size={isWide ? 'editor' : 'readable'}
       title={intl.formatMessage(titles[view], { version })}
       onExitComplete={() => {
         if (!isUnanswered.current) {
@@ -627,12 +583,16 @@ export default function PublishDialog({
       }}
       footer={
         <>
-          <Button onClick={close} disabled={isPublishing}>
+          <Button
+            color={isOnlyClose ? 'primary' : 'default'}
+            onClick={close}
+            disabled={isPublishing}
+          >
             {intl.formatMessage(
-              isWide ? commonMessages.cancel : commonMessages.close,
+              canPublish ? commonMessages.cancel : commonMessages.close,
             )}
           </Button>
-          {view !== 'notEditing' && view !== 'unchanged' && (
+          {!isOnlyClose && (
             // One button in every state, so that it keeps the focus.
             <Button
               color="primary"
@@ -661,7 +621,7 @@ export default function PublishDialog({
       }
     >
       {view === 'loading' && (
-        <div className="flex min-h-40 items-center justify-center">
+        <div className="flex min-h-64 items-center justify-center">
           <Spinner />
         </div>
       )}
@@ -703,10 +663,15 @@ export default function PublishDialog({
               note={note}
               onNoteChange={setNote}
               onOpen={openPlace}
+              onCompare={(liveVersion) =>
+                leaveFor(
+                  comparePath(summary.lineageId, source, `v${liveVersion}`),
+                )
+              }
             />
           )}
           {notice?.kind === 'failed' && (
-            <Alert variant="destructive">
+            <Alert ref={scrollIntoSight} variant="destructive">
               <AlertTitle>
                 {intl.formatMessage(messages.notPublished)}
               </AlertTitle>

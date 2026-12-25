@@ -86,7 +86,11 @@ export type SaveState =
 export type Issue = Readonly<{
   id: string;
   severity: 'blocks-publishing' | 'advice';
+  /** The part of the protocol, then the parts in it: “Stage 1”, “Prompt 2”. */
+  location?: readonly string[];
   message: string;
+  /** The message is the validator's own, which is always English. */
+  inEnglish?: boolean;
   detail?: string;
   place: FrescoPlace | null;
 }>;

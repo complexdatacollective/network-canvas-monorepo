@@ -14,9 +14,9 @@ import {
   TriangleAlert,
   Waypoints,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button } from '@codaco/fresco-ui/Button';
@@ -122,6 +122,24 @@ const messages = defineMessages({
     defaultMessage: 'Open {name}',
     description:
       'Accessible name of the button that opens the page where a changed item of a protocol is. name is the name of the item, such as a stage.',
+  },
+  previously: {
+    id: 'fresco.ChangeList.previously',
+    defaultMessage: 'Previously “{value}”',
+    description:
+      'Shown below the name of a changed item of a protocol, such as a stage, when the item has another name than before. value is the earlier name.',
+  },
+  showAll: {
+    id: 'fresco.ChangeList.showAll',
+    defaultMessage: 'Show all {count, number} changes',
+    description:
+      'Button below the first changes to a protocol that shows the rest of the list. count is the number of all changes, and is more than four.',
+  },
+  showFewer: {
+    id: 'fresco.ChangeList.showFewer',
+    defaultMessage: 'Show fewer changes',
+    description:
+      'Button below a list of changes to a protocol that hides all but the first ones again.',
   },
   affectsData: {
     id: 'fresco.ChangeList.affectsData',
@@ -337,9 +355,75 @@ const Table = ({
   );
 };
 
-/** The value of a change that matters most, where there is room for only one. */
-const summaryOf = ({ what, before, after, detail }: ProtocolChange) =>
-  [what, after ?? before, ...detail].filter(Boolean).join('\n');
+/** What a change consists of, where there is room for only one of its values. */
+const summaryOf = (
+  { label, before, after, detail }: ProtocolChange,
+  intl: IntlShape,
+) => {
+  // The label of an item that was renamed already shows the later name.
+  const value =
+    after === label && before !== null
+      ? intl.formatMessage(messages.previously, { value: before })
+      : (after ?? before);
+  return [value, ...detail].filter(Boolean).join('\n');
+};
+
+/** How many changes a short list shows before the person asks for the rest. */
+const FIRST = 3;
+
+function ShortList({
+  changes,
+}: Readonly<{ changes: readonly ProtocolChange[] }>) {
+  const intl = useAppIntl();
+  const listId = useId();
+  const [showsAll, setShowsAll] = useState(false);
+  // A button that shows only one more change would save no space.
+  const isLong = changes.length > FIRST + 1;
+  const shown = isLong && !showsAll ? changes.slice(0, FIRST) : changes;
+  return (
+    <>
+      <ul id={listId} className="divide-outline divide-y">
+        {shown.map((change) => (
+          <li
+            key={change.id}
+            className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 py-2.5"
+          >
+            <span>
+              <KindBadge kind={change.kind} />
+            </span>
+            <div className="min-w-0 text-sm">
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span
+                  dir="auto"
+                  className="font-heading text-match-parent font-bold wrap-anywhere"
+                >
+                  {change.label}
+                </span>
+                <span className="text-text/75 wrap-anywhere">
+                  {change.what}
+                </span>
+              </p>
+              <Value isQuiet>{summaryOf(change, intl)}</Value>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {isLong && (
+        <Button
+          size="sm"
+          className="mt-2"
+          aria-expanded={showsAll}
+          aria-controls={listId}
+          onClick={() => setShowsAll(!showsAll)}
+        >
+          {showsAll
+            ? intl.formatMessage(messages.showFewer)
+            : intl.formatMessage(messages.showAll, { count: changes.length })}
+        </Button>
+      )}
+    </>
+  );
+}
 
 /**
  * What is different between two versions of a protocol. With `sides` it is a
@@ -349,28 +433,9 @@ export default function ChangeList({
   changes,
   sides,
 }: Readonly<{ changes: readonly ProtocolChange[]; sides?: Sides }>) {
-  if (sides) return <Table changes={changes} sides={sides} />;
-  return (
-    <ul className="divide-outline divide-y">
-      {changes.map((change) => (
-        <li
-          key={change.id}
-          className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 py-2.5"
-        >
-          <span>
-            <KindBadge kind={change.kind} />
-          </span>
-          <div className="min-w-0">
-            <p
-              dir="auto"
-              className="font-heading text-match-parent text-sm font-bold wrap-anywhere"
-            >
-              {change.label}
-            </p>
-            <Value isQuiet>{summaryOf(change)}</Value>
-          </div>
-        </li>
-      ))}
-    </ul>
+  return sides ? (
+    <Table changes={changes} sides={sides} />
+  ) : (
+    <ShortList changes={changes} />
   );
 }

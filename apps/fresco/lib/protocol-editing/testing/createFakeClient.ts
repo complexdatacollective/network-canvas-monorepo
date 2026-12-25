@@ -137,6 +137,7 @@ export function createFakeClient({
     host: (source) => (source === 'draft' ? draftHost : versionHost(source)),
     lease: {
       ...lease.readable,
+      watch: () => undefined,
       acquire: () => {
         if (lease.readable.getSnapshot().status === 'free') setLease(EDITING);
       },
