@@ -1183,8 +1183,19 @@ describe('preview', () => {
     fireEvent.click(menu.getByRole('button', { name: 'Preview' }));
     expect(
       await screen.findByRole('dialog', {
-        name: 'The preview window was blocked',
+        name: 'Preview popup blocked',
       }),
     ).toBeVisible();
+  });
+
+  it('shows no raw error when the window could not be opened', async () => {
+    const { client, menu } = await open();
+    vi.spyOn(client.host('draft').preview, 'open').mockRejectedValue(
+      new Error('postMessage could not be cloned'),
+    );
+    fireEvent.click(menu.getByRole('button', { name: 'Preview' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Preview Failed' }),
+    ).toHaveTextContent('Failed to open preview');
   });
 });

@@ -496,11 +496,9 @@ const ProjectActions = ({
   const hasStages = (protocol?.stages.length ?? 0) > 0;
   const resolvePreview = useCallback(
     () =>
-      Promise.resolve(
-        protocol && protocol.stages.length > 0
-          ? { protocol, startStage: 0 }
-          : undefined,
-      ),
+      protocol && protocol.stages.length > 0
+        ? { protocol, startStage: 0 }
+        : undefined,
     [protocol],
   );
   const { preview, isOpening: isOpeningPreview } =

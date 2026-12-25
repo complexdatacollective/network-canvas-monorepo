@@ -18,10 +18,6 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'the same text is the button tooltip',
   'languages/table/TranslationTable.tsx: messages.search':
     'the same text is the search field placeholder',
-  'preview/PreviewControls.tsx: previewControlMessages.preview':
-    'the same text is the label of the button in the group',
-  'preview/PreviewControls.tsx: previewControlMessages.previewSettings':
-    'the same message is the tooltip of the settings button in Architect’s toolbar',
   'codebookPage/CodebookSidebar.tsx: messages.search':
     'the same text is the search field placeholder',
   'resources/components/ResourceBrowserDialog.tsx: messages.libraryTitle':

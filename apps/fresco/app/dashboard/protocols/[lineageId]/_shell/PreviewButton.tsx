@@ -1,57 +1,30 @@
 'use client';
 
 import { Eye, Settings2 } from 'lucide-react';
-import { useId, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
-import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@codaco/fresco-ui/Popover';
-import type { PreviewOptions } from '@codaco/protocol-builder/host/editorHost';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import {
+  previewControlMessages,
+  PreviewSettings,
+  usePreviewStartsEmptyReason,
+} from '@codaco/protocol-builder/preview/PreviewControls';
+import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 
 import { usePreviewSourceSlot } from './PageSlots';
 import { useProtocol } from './ProtocolContext';
 import ReasonButton from './ReasonButton';
-import { useOpenPreview } from './useOpenPreview';
 
 const messages = defineMessages({
-  preview: {
-    id: 'fresco.PreviewButton.preview',
-    defaultMessage: 'Preview',
-    description:
-      'Button that opens a preview of the interview in a new window. Also the name of the group with that button and the button for its settings.',
-  },
-  settings: {
-    id: 'fresco.PreviewButton.settings',
-    defaultMessage: 'Preview settings',
-    description:
-      'Accessible name of the icon button beside Preview, and of the panel with the settings that it opens.',
-  },
-  attributes: {
-    id: 'fresco.PreviewButton.attributes',
-    defaultMessage: 'Generate example attributes for all entities',
-    description:
-      'Label of a switch in the preview settings. When it is on, the preview begins with example nodes and edges (entities) that have example values for all of their attributes.',
-  },
-  entities: {
-    id: 'fresco.PreviewButton.entities',
-    defaultMessage: 'Generate example entities',
-    description:
-      'Label of a switch in the preview settings. When it is on, the preview of a stage begins with the example nodes and edges (entities) that the stages before it would add.',
-  },
-  skipLogic: {
-    id: 'fresco.PreviewButton.skipLogic',
-    defaultMessage: 'Respect skip logic',
-    description:
-      'Label of a switch in the preview settings. When it is on, the preview applies the skip logic of the protocol, and so it can skip stages.',
-  },
   olderSchema: {
     id: 'fresco.PreviewButton.olderSchema',
     defaultMessage:
@@ -73,47 +46,22 @@ const messages = defineMessages({
   },
 });
 
-const Setting = ({
-  label,
-  value,
-  disabled,
-  onChange,
-}: Readonly<{
-  label: string;
-  value: boolean;
-  disabled?: boolean;
-  onChange: (value: boolean) => void;
-}>) => {
-  const labelId = useId();
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <span id={labelId}>{label}</span>
-      <ToggleField
-        aria-labelledby={labelId}
-        value={value}
-        disabled={disabled}
-        onChange={(next) => onChange(next ?? false)}
-      />
-    </div>
-  );
-};
-
 /** Opens the protocol as an interview, from the open stage when there is one. */
 export default function PreviewButton() {
   const intl = useAppIntl();
   const { preview } = useEditorHost();
   const { protocol, version } = useProtocol();
   const pageSource = usePreviewSourceSlot();
-  const { isOpening, openPreview } = useOpenPreview();
-  const { subscribe, getSnapshot } = preview.options;
-  const options = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-
-  const start = () => {
-    if (pageSource !== null) {
-      return openPreview(pageSource.startStageId, pageSource.read);
-    }
-    return openPreview(null, () => protocol);
-  };
+  const { isOpening, preview: openPreview } = usePreviewLauncher(
+    () =>
+      pageSource?.read() ??
+      (protocol === null ? undefined : { protocol, startStage: 0 }),
+  );
+  const start = useMemo(() => {
+    if (pageSource !== null) return pageSource.start;
+    return protocol === null ? undefined : { protocol, stageIndex: 0 };
+  }, [pageSource, protocol]);
+  const startsEmptyReason = usePreviewStartsEmptyReason(preview, start);
 
   const unavailable = () => {
     if (protocol === null) {
@@ -125,18 +73,14 @@ export default function PreviewButton() {
     if (pageSource === null && protocol.stages.length === 0) {
       return intl.formatMessage(messages.noStages);
     }
-    return isOpening ? intl.formatMessage(messages.opening) : null;
+    if (isOpening) return intl.formatMessage(messages.opening);
+    return startsEmptyReason ?? null;
   };
-
-  const isFirstStage =
-    pageSource === null || protocol?.stages[0]?.id === pageSource.startStageId;
-  const setOption = (change: Partial<PreviewOptions>) =>
-    preview.setOptions(change);
 
   return (
     <div
       role="group"
-      aria-label={intl.formatMessage(messages.preview)}
+      aria-label={intl.formatMessage(previewControlMessages.preview)}
       className="flex"
     >
       <ReasonButton
@@ -144,10 +88,10 @@ export default function PreviewButton() {
         icon={<Eye />}
         aria-label={pageSource?.label}
         unavailable={unavailable()}
-        onClick={() => void start()}
+        onClick={() => void openPreview()}
         className="h-10 min-w-0 flex-1 rounded-e-none [@media(max-height:800px)]:h-9"
       >
-        {intl.formatMessage(messages.preview)}
+        {intl.formatMessage(previewControlMessages.preview)}
       </ReasonButton>
       <Popover>
         <PopoverTrigger
@@ -155,36 +99,21 @@ export default function PreviewButton() {
             <IconButton
               size="sm"
               icon={<Settings2 />}
-              aria-label={intl.formatMessage(messages.settings)}
+              aria-label={intl.formatMessage(
+                previewControlMessages.previewSettings,
+              )}
               className="border-surface size-10 shrink-0 rounded-s-none border-s-2 [@media(max-height:800px)]:size-9"
             />
           }
         />
         <PopoverContent
-          aria-label={intl.formatMessage(messages.settings)}
+          aria-label={intl.formatMessage(
+            previewControlMessages.previewSettings,
+          )}
           align="end"
           className="max-w-sm"
         >
-          <div className="flex flex-col gap-4 text-sm">
-            <Setting
-              label={intl.formatMessage(messages.attributes)}
-              value={options.useSyntheticData}
-              onChange={(useSyntheticData) => setOption({ useSyntheticData })}
-            />
-            {!isFirstStage && (
-              <Setting
-                label={intl.formatMessage(messages.entities)}
-                value={options.useSyntheticData || options.earlierStageData}
-                disabled={options.useSyntheticData}
-                onChange={(earlierStageData) => setOption({ earlierStageData })}
-              />
-            )}
-            <Setting
-              label={intl.formatMessage(messages.skipLogic)}
-              value={options.respectSkipLogic}
-              onChange={(respectSkipLogic) => setOption({ respectSkipLogic })}
-            />
-          </div>
+          <PreviewSettings preview={preview} start={start} switchesAtEnd />
         </PopoverContent>
       </Popover>
     </div>
