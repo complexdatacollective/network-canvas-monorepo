@@ -189,9 +189,9 @@ export function ConditionalTextSettings({
     if (
       hasContent(handle) &&
       !(await ask({
-        title: intl.formatMessage(messages.removeTitle),
-        description: intl.formatMessage(messages.removeDescription),
-        confirm: intl.formatMessage(messages.remove),
+        title: messages.removeTitle,
+        description: messages.removeDescription,
+        confirm: messages.remove,
       }))
     ) {
       return;

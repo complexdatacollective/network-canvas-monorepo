@@ -1,5 +1,4 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   ConditionalSectionSettingsRow,
   type RichTextConditionalSectionActions,
@@ -57,15 +56,14 @@ export const useConditionalSectionRemoval = (
   remove: () => void,
   branchesWithContent: () => readonly string[],
 ): (() => Promise<void>) => {
-  const intl = useAppIntl();
   const ask = useLogicDeletionQuestion();
   return async () => {
     if (
       branchesWithContent().length > 0 &&
       !(await ask({
-        title: intl.formatMessage(sectionMessages.removeTitle),
-        description: intl.formatMessage(sectionMessages.removeDescription),
-        confirm: intl.formatMessage(sectionMessages.remove),
+        title: sectionMessages.removeTitle,
+        description: sectionMessages.removeDescription,
+        confirm: sectionMessages.remove,
       }))
     ) {
       return;

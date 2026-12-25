@@ -2,7 +2,10 @@ import { Plus, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
@@ -128,7 +131,7 @@ const messages = defineMessages({
 });
 
 /** What the question before removing cases says, by what they contain. */
-const dropMessagesFor = (subject: LogicSubject) =>
+const dropMessagesFor = (subject: LogicSubject): LogicDeletionWords =>
   subject === 'content'
     ? {
         title: messages.dropTitle,
@@ -187,23 +190,37 @@ export const logicWithoutRules = (
       conditionIn(conditions, conditionId).rules.length === 0,
   );
 
+/** What the question before deleting something that the logic contains says. */
+type LogicDeletionWords = Readonly<{
+  title: MessageDescriptor;
+  /** It can name how many cases are deleted, as `count`. */
+  description: MessageDescriptor;
+  confirm: MessageDescriptor;
+}>;
+
 /**
- * Asks before something that the logic contains is deleted, in the words that it
- * is given, and resolves to whether it may be. The question takes the keyboard
- * but not the selection of the text, and is answered without leaving the form
- * that the logic may be in, so the settings stay open behind it.
+ * Asks before something that the logic contains is deleted, and resolves to
+ * whether it may be. The question takes the keyboard but not the selection of
+ * the text, and is answered without leaving the form that the logic may be in,
+ * so the settings stay open behind it.
  */
 export const useLogicDeletionQuestion = () => {
   const intl = useAppIntl();
   const { confirm } = useDialog();
   return async (
-    words: Readonly<{ title: string; description: string; confirm: string }>,
-    finalFocus?: ReturnType<typeof focusAfterCaseRemoval>,
+    words: LogicDeletionWords,
+    {
+      count = 1,
+      finalFocus,
+    }: Readonly<{
+      count?: number;
+      finalFocus?: ReturnType<typeof focusAfterCaseRemoval>;
+    }> = {},
   ): Promise<boolean> => {
     const confirmed = await confirm({
-      title: words.title,
-      description: words.description,
-      confirmLabel: words.confirm,
+      title: intl.formatMessage(words.title),
+      description: intl.formatMessage(words.description, { count }),
+      confirmLabel: intl.formatMessage(words.confirm),
       cancelLabel: intl.formatMessage(commonMessages.cancel),
       intent: 'destructive',
       dataAttributes: FORM_DOCUMENT_POPUP.attributes,
@@ -222,20 +239,14 @@ export const useLogicDeletionQuestion = () => {
 export const useVersionDropConfirmation = (
   subject: LogicSubject,
 ): ((dropped: number) => Promise<boolean>) => {
-  const intl = useAppIntl();
   const ask = useLogicDeletionQuestion();
-  const asked = dropMessagesFor(subject);
   return async (dropped) =>
     dropped === 0 ||
-    ask(
-      {
-        title: intl.formatMessage(asked.title),
-        description: intl.formatMessage(asked.description, { count: dropped }),
-        confirm: intl.formatMessage(asked.confirm),
-      },
+    ask(dropMessagesFor(subject), {
+      count: dropped,
       // Found before the question opens.
-      focusAfterCaseRemoval(document.activeElement),
-    );
+      finalFocus: focusAfterCaseRemoval(document.activeElement),
+    });
 };
 
 /**
