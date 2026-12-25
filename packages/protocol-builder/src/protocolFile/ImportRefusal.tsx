@@ -187,8 +187,8 @@ export default function ImportRefusal({
       )}
       {refusal.kind === 'files' && (
         <ul className={listClass}>
-          {refusal.files.map(({ name, reason }) => (
-            <li key={name} className="m-0 p-0">
+          {refusal.files.map(({ name, reason }, position) => (
+            <li key={`${position}-${name}`} className="m-0 p-0">
               <span className="block font-semibold break-words">
                 <bdi>{name}</bdi>
               </span>

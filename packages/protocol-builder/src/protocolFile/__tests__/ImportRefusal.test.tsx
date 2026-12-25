@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import ImportRefusal, { type ImportRefusalState } from '../ImportRefusal.tsx';
 
@@ -98,6 +98,28 @@ describe('ImportRefusal', () => {
       'map.pngThis file is missing from the protocol.',
       'roster.csvThis file cannot be read.',
     ]);
+  });
+
+  it('lists two files with the same name separately', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    renderRefusal({
+      kind: 'files',
+      files: [
+        { name: 'map.png', reason: 'missing' },
+        { name: 'map.png', reason: 'unreadable' },
+      ],
+    });
+
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'map.pngThis file is missing from the protocol.',
+      'map.pngThis file cannot be read.',
+    ]);
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it('shows the technical details of a protocol that is not valid when asked', async () => {
