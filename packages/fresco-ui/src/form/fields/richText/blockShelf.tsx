@@ -1,7 +1,6 @@
 'use client';
 
 import { Collapsible } from '@base-ui/react/collapsible';
-import type { Editor } from '@tiptap/core';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   createContext,
@@ -34,9 +33,9 @@ import {
   BlockChromeContext,
   type BlockChrome,
   blockElementOf,
-  scrollerOf,
   useBlockSettingsOpen,
 } from './blockFrames';
+import { scrollByDifference, topOf } from './holdStill';
 import { isInPopup } from './popups';
 import { firstSettingsControlIn } from './settingsControls';
 
@@ -159,17 +158,6 @@ export const useSelectionInBlock = (chrome: BlockChrome | null): boolean => {
   });
 };
 
-/** Where the top of the selection is drawn, in the window. */
-export const selectionTopOf = (editor: Editor): number | null => {
-  if (editor.isDestroyed) return null;
-  try {
-    return editor.view.coordsAtPos(editor.state.selection.from).top;
-  } catch {
-    // The selection is somewhere the view does not draw yet.
-    return null;
-  }
-};
-
 /**
  * Holds whether a block's shelf (`BlockShelf`) is open, for the block's
  * view: the view keeps `open` and is told of each change through
@@ -217,7 +205,7 @@ export function BlockShelfRoot({
   // scrolled by the difference.
   useLayoutEffect(() => {
     if (inBlock || !latest.current.open || chrome === null) return;
-    held.current = selectionTopOf(chrome.editor);
+    held.current = topOf(chrome.editor);
     setInstantCloses((count) => count + 1);
     latest.current.onOpenChange(false, {
       takeOut: takeOutWhereMoved,
@@ -229,10 +217,12 @@ export function BlockShelfRoot({
     const before = held.current;
     if (open || before === null || chrome === null) return;
     held.current = null;
-    const after = selectionTopOf(chrome.editor);
-    const block = blockElementOf(chrome.editor, chrome.getPos);
-    if (after === null || Math.abs(after - before) < 0.5) return;
-    scrollerOf(block ?? chrome.editor.view.dom).scrollBy(0, after - before);
+    scrollByDifference(
+      chrome.editor,
+      before,
+      topOf(chrome.editor),
+      blockElementOf(chrome.editor, chrome.getPos) ?? undefined,
+    );
   }, [chrome, open]);
 
   // One open shelf in the editor, which the frames know of: its block keeps

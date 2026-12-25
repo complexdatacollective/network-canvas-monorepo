@@ -7,7 +7,7 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
-import { scrollerOf } from './blockFrames';
+import { scrollByDifference, topOf } from './holdStill';
 import { VERSIONS_NODE } from './versionsNodeName';
 
 /**
@@ -68,16 +68,6 @@ const isSelectedSet = ({ selection }: EditorState, position: number): boolean =>
   selection.from === position &&
   selection.node.type.name === VERSIONS_NODE;
 
-/** Where the top of `position` is drawn, in the window. */
-const topOf = (editor: Editor, position: number): number | null => {
-  try {
-    return editor.view.coordsAtPos(position).top;
-  } catch {
-    // The position is somewhere that the view does not draw.
-    return null;
-  }
-};
-
 /**
  * Holds still what the researcher pressed as the settings close: they stand
  * in the text, so what is below them would otherwise move up under the
@@ -99,10 +89,7 @@ const holdStill = (editor: Editor) => {
   };
   const onAfter = () => {
     if (before === null) return;
-    const after = topOf(editor, editor.state.selection.from);
-    if (after !== null && Math.abs(after - before) >= 0.5) {
-      scrollerOf(editor.view.dom).scrollBy(0, after - before);
-    }
+    scrollByDifference(editor, before, topOf(editor));
     before = null;
   };
   editor.on('beforeTransaction', onBefore);

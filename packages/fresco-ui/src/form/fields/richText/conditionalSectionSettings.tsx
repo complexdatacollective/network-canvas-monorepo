@@ -15,12 +15,12 @@ import { cx } from '../../../utils/cva';
 import {
   type BlockChrome,
   BlockChromeContext,
-  scrollerOf,
   selectBlock,
 } from './blockFrames';
-import { opensListOutside, selectionTopOf } from './blockShelf';
+import { opensListOutside } from './blockShelf';
 import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
 import { pressedOnIn } from './conditionalSectionOpen';
+import { scrollByDifference, topOf } from './holdStill';
 
 /**
  * A press between the controls of a row leaves the caret and the focus where
@@ -144,7 +144,7 @@ export class HoldStill extends Component<HoldStillProps> {
     const top = () =>
       pressed?.isConnected === true
         ? pressed.getBoundingClientRect().top
-        : selectionTopOf(editor);
+        : topOf(editor);
     const before = top();
     return before === null ? null : { top, before };
   }
@@ -155,11 +155,7 @@ export class HoldStill extends Component<HoldStillProps> {
     held?: Held,
   ): void {
     if (held === null || held === undefined) return;
-    const { editor } = this.props.chrome;
-    const after = held.top();
-    if (after === null || Math.abs(after - held.before) < 0.5) return;
-    if (editor.isDestroyed) return;
-    scrollerOf(editor.view.dom).scrollBy(0, after - held.before);
+    scrollByDifference(this.props.chrome.editor, held.before, held.top());
   }
 
   override render() {
