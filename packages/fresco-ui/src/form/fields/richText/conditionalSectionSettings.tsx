@@ -18,7 +18,6 @@ import {
   selectBlock,
 } from './blockFrames';
 import { isEscapeIn } from './blockShelf';
-import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
 import { pressedOnIn } from './conditionalSectionOpen';
 import { scrollByDifference, topOf } from './holdStill';
 
@@ -87,16 +86,12 @@ export function ConditionalSectionSettingsRow({
       // As wide as the frame in the direction of the text, whatever the
       // direction of the interface's language, which its contents have.
       className={cx(
-        'relative flow-root',
-        LOGIC_INSET,
+        'relative flow-root ps-4.5 pe-3.5',
         // The editor's own text styles do not reach the settings.
         'font-body cursor-auto text-base whitespace-normal select-none',
         place === 'case'
           ? 'bg-info/10 group-data-active-case/case:bg-info/25 py-1.5'
-          : cx(
-              LOGIC_BLEED,
-              'bg-surface-1 text-surface-1-contrast publish-colors border-outline py-3',
-            ),
+          : 'bg-surface-1 text-surface-1-contrast publish-colors border-outline -ms-4.5 -me-3.5 py-3',
         // To the inside of the frame, above and below the block too. With the
         // cases hidden, it is the whole of what the frame is round.
         place === 'start' &&

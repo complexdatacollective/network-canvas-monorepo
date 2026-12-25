@@ -16,7 +16,6 @@ import {
   selectBlock,
 } from './blockFrames';
 import { useSelectionInBlock } from './blockShelf';
-import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
 import {
   casesOf,
   casesWithContent,
@@ -78,7 +77,7 @@ const caseClass = ({ first, configured, empty }: CaseState) =>
       );
 
 const caseContentClass = ({ configured, empty }: CaseState) => {
-  if (configured) return cx(LOGIC_INSET, empty ? 'py-2' : 'pt-3 pb-3.5');
+  if (configured) return cx('ps-4.5 pe-3.5', empty ? 'py-2' : 'pt-3 pb-3.5');
   return empty
     ? 'min-w-0 flex-[1_1_8rem]'
     : 'border-info/20 border-s-2 ps-3 pt-3 pb-1';
@@ -129,7 +128,7 @@ export function ConditionalSectionView({
   const content = (
     <NodeViewContent
       data-section-cases=""
-      className={open ? cx('-my-2', LOGIC_BLEED) : '-ms-3'}
+      className={open ? '-my-2 -ms-4.5 -me-3.5' : '-ms-3'}
     />
   );
   return (

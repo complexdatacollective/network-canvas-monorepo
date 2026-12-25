@@ -19,7 +19,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  menuSeparatorClasses,
 } from '../../../DropdownMenu';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import Surface from '../../../layout/Surface';
@@ -375,12 +374,11 @@ export function TypedInsertMenu({
             {items.map((item, index) => (
               <Fragment key={item.key}>
                 {/* A list of options cannot contain a separator, so the line
-                    is only drawn. */}
+                    is hidden from a screen reader. */}
                 {startsGroup(items, index) && (
-                  <div
+                  <DropdownMenuSeparator
                     aria-hidden
                     data-insert-group-line=""
-                    className={menuSeparatorClasses}
                   />
                 )}
                 <TypedOption
