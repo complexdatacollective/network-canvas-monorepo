@@ -250,6 +250,119 @@ function buildLabels(
   return labels;
 }
 
+/** How people who share a text are told apart. */
+type Distinguishing = Readonly<{
+  /** The texts of everyone else, as `comparable` gives them. */
+  used: ReadonlySet<string>;
+  comparable: (text: string) => string;
+}>;
+
+/** Where a relative comes among those who could tell someone apart. */
+const qualifierRank = (relative: Person) => {
+  if (relative.name !== undefined) return 0;
+  return relative.isEgo ? 1 : 2;
+};
+
+/**
+ * A text of their own for each of `members`, who share one, each told apart
+ * by one relative of the same kind (`QUALIFIERS`): the first kind that
+ * separates them all, or undefined where none does. Named relatives are tried
+ * first, then the participant, then relatives without a name, each in the
+ * order they were added. `qualified` gives the text of a member told apart by a
+ * relative, or undefined where the relative cannot be referred to.
+ */
+function throughRelatives(
+  members: readonly Person[],
+  {
+    family,
+    used,
+    comparable,
+    qualified,
+  }: Distinguishing &
+    Readonly<{
+      family: Family;
+      qualified: (
+        memberId: string,
+        relative: Person,
+        qualifier: Qualifier,
+      ) => string | undefined;
+    }>,
+): Map<string, string> | undefined {
+  const memberIds = new Set(members.map((member) => member.id));
+  const through = (qualifier: Qualifier): Map<string, string> | undefined => {
+    const relativesOf = new Map(
+      members.map((member) => [
+        member.id,
+        relativesFor(family, member.id, qualifier),
+      ]),
+    );
+    const taken = new Set(used);
+    const told = new Map<string, string>();
+    for (const member of members) {
+      // A relative tells this member apart only when no one else in the
+      // group has them in the same way; nor are members named after each
+      // other.
+      const text = (relativesOf.get(member.id) ?? [])
+        .filter(
+          (relativeId) =>
+            !memberIds.has(relativeId) &&
+            members.every(
+              (other) =>
+                other.id === member.id ||
+                !(relativesOf.get(other.id) ?? []).includes(relativeId),
+            ),
+        )
+        .flatMap((relativeId) => family.byId.get(relativeId) ?? [])
+        .toSorted((a, b) => qualifierRank(a) - qualifierRank(b))
+        .map((relative) => qualified(member.id, relative, qualifier))
+        .find(
+          (candidate) =>
+            candidate !== undefined && !taken.has(comparable(candidate)),
+        );
+      if (text === undefined) return undefined;
+      taken.add(comparable(text));
+      told.set(member.id, text);
+    }
+    return told;
+  };
+
+  for (const qualifier of QUALIFIERS) {
+    const told = through(qualifier);
+    if (told !== undefined) return told;
+  }
+  return undefined;
+}
+
+/**
+ * A text of their own for each of `members`, who share one (`textOf`), by
+ * number in the order they were added, leaving out a number that would give a
+ * text that someone else has.
+ */
+function byNumber(
+  members: readonly Person[],
+  {
+    used,
+    comparable,
+    textOf,
+    format,
+  }: Distinguishing &
+    Readonly<{
+      textOf: (memberId: string) => string;
+      format: LabelFormat;
+    }>,
+): Map<string, string> {
+  const told = new Map<string, string>();
+  let number = 1;
+  for (const member of members) {
+    let text: string;
+    do {
+      text = `${textOf(member.id)} ${format.formatNumber(number++)}`;
+    } while (used.has(comparable(text)));
+    told.set(member.id, text);
+  }
+  return told;
+}
+
 /** The words for the unnamed people, distinct from each other and from every
  * typed name, from their kinship words and those words' texts. */
 function resolveLabels(
@@ -312,16 +425,14 @@ function resolveLabels(
    * referred to at this stage of the search. */
   const qualified = (
     personId: string,
-    relativeId: string,
+    relative: Person,
     qualifier: Qualifier,
     allowKinWords: boolean,
   ): string | undefined => {
-    const relative = family.byId.get(relativeId);
-    if (!relative) return undefined;
     const term = baseTexts.get(personId) ?? '';
     // A partnership that has ended is named as one.
     const relation =
-      qualifier === 'partnerOf' && !isCurrentPartnership(personId, relativeId)
+      qualifier === 'partnerOf' && !isCurrentPartnership(personId, relative.id)
         ? 'formerPartner'
         : QUALIFIER_RELATION[qualifier];
     if (relative.isEgo) {
@@ -334,7 +445,7 @@ function resolveLabels(
     }
     const name =
       relative.name?.trim() ??
-      (allowKinWords ? kinWordOf(relativeId) : undefined);
+      (allowKinWords ? kinWordOf(relative.id) : undefined);
     if (name === undefined) return undefined;
     return words.text(words.wording.generatedLabelOf, {
       relation,
@@ -344,89 +455,28 @@ function resolveLabels(
     });
   };
 
-  /** Each member qualified through the same kind of relative, or undefined
-   * when that does not give every member a label of their own. */
-  const qualifyGroup = (
-    members: readonly Person[],
-    qualifier: Qualifier,
-    allowKinWords: boolean,
-  ): Map<string, string> | undefined => {
-    const memberIds = new Set(members.map((member) => member.id));
-    const relativesOf = new Map(
-      members.map((member) => [
-        member.id,
-        relativesFor(family, member.id, qualifier),
-      ]),
-    );
-    const taken = new Set(used);
-    const labels = new Map<string, string>();
-    for (const member of members) {
-      // A relative tells this member apart only when no one else in the
-      // group has them in the same way; nor are members named after each
-      // other.
-      const candidates = (relativesOf.get(member.id) ?? []).filter(
-        (relativeId) =>
-          !memberIds.has(relativeId) &&
-          members.every(
-            (other) =>
-              other.id === member.id ||
-              !(relativesOf.get(other.id) ?? []).includes(relativeId),
-          ),
-      );
-      // Named relatives first, then the participant, then — when allowed —
-      // relatives known by a kinship word, each in the order they were added.
-      const ranked = [
-        ...candidates.filter((id) => family.byId.get(id)?.name !== undefined),
-        ...candidates.filter((id) => family.byId.get(id)?.isEgo === true),
-        ...candidates.filter((id) => {
-          const relative = family.byId.get(id);
-          return relative?.name === undefined && relative?.isEgo !== true;
-        }),
-      ];
-      const label = ranked
-        .map((relativeId) =>
-          qualified(member.id, relativeId, qualifier, allowKinWords),
-        )
-        .find(
-          (text): text is string =>
-            text !== undefined && !taken.has(comparable(text)),
-        );
-      if (label === undefined) return undefined;
-      taken.add(comparable(label));
-      labels.set(member.id, label);
-    }
-    return labels;
-  };
-
-  const numberGroup = (members: readonly Person[]) => {
-    const labels = new Map<string, string>();
-    let number = 1;
-    for (const member of members) {
-      let label: string;
-      do {
-        label = `${baseTexts.get(member.id) ?? ''} ${format.formatNumber(number++)}`;
-      } while (used.has(comparable(label)));
-      labels.set(member.id, label);
-      used.add(comparable(label));
-    }
-    return labels;
-  };
-
   for (const members of colliding) {
-    let labels: Map<string, string> | undefined;
-    for (const allowKinWords of [false, true]) {
-      for (const qualifier of QUALIFIERS) {
-        labels = qualifyGroup(members, qualifier, allowKinWords);
-        if (labels) break;
-      }
-      if (labels) break;
+    const through = (allowKinWords: boolean) =>
+      throughRelatives(members, {
+        family,
+        used,
+        comparable,
+        qualified: (personId, relative, qualifier) =>
+          qualified(personId, relative, qualifier, allowKinWords),
+      });
+    const labels =
+      through(false) ??
+      through(true) ??
+      byNumber(members, {
+        used,
+        comparable,
+        textOf: (personId) => baseTexts.get(personId) ?? '',
+        format,
+      });
+    for (const [id, label] of labels) {
+      used.add(comparable(label));
+      result.set(id, label);
     }
-    if (labels) {
-      for (const label of labels.values()) used.add(comparable(label));
-    } else {
-      labels = numberGroup(members);
-    }
-    for (const [id, label] of labels) result.set(id, label);
   }
 
   return result;
@@ -488,74 +538,31 @@ export function distinctNames(
     groups.set(key, [...(groups.get(key) ?? []), person]);
   }
 
-  const throughRelatives = (
-    members: readonly Person[],
+  const qualified = (
+    personId: string,
+    relative: Person,
     qualifier: Qualifier,
-  ): Map<string, string> | undefined => {
-    const memberIds = new Set(members.map((member) => member.id));
-    const relativesOf = new Map(
-      members.map((member) => [
-        member.id,
-        relativesFor(family, member.id, qualifier),
-      ]),
-    );
-    const taken = new Set(used);
-    const told = new Map<string, string>();
-    for (const member of members) {
-      // A relative tells this member apart only when no one else in the
-      // group has them in the same way. Named relatives come first, then the
-      // participant, then relatives without a name.
-      const rank = (id: string) => {
-        const relative = family.byId.get(id);
-        return relative?.name !== undefined ? 0 : relative?.isEgo ? 1 : 2;
-      };
-      const relativeId = (relativesOf.get(member.id) ?? [])
-        .filter(
-          (id) =>
-            !memberIds.has(id) &&
-            labels.has(id) &&
-            members.every(
-              (other) =>
-                other.id === member.id ||
-                !(relativesOf.get(other.id) ?? []).includes(id),
-            ),
-        )
-        .toSorted((a, b) => rank(a) - rank(b))[0];
-      const relative = relativeId ? family.byId.get(relativeId) : undefined;
-      if (!relative) return undefined;
-      const text = words.text(words.wording.generatedLabelOf, {
-        relation: QUALIFIER_RELATION[qualifier],
-        isYou: relative.isEgo,
-        term: labels.get(member.id) ?? '',
-        name: relative.isEgo ? '' : (labels.get(relative.id) ?? ''),
-      });
-      if (taken.has(comparable(text))) return undefined;
-      taken.add(comparable(text));
-      told.set(member.id, text);
-    }
-    return told;
-  };
-
-  const byNumber = (members: readonly Person[]) => {
-    const told = new Map<string, string>();
-    let number = 1;
-    for (const member of members) {
-      let text: string;
-      do {
-        text = `${labels.get(member.id) ?? ''} ${format.formatNumber(number++)}`;
-      } while (used.has(comparable(text)));
-      used.add(comparable(text));
-      told.set(member.id, text);
-    }
-    return told;
+  ): string | undefined => {
+    const name = labels.get(relative.id);
+    if (name === undefined) return undefined;
+    return words.text(words.wording.generatedLabelOf, {
+      relation: QUALIFIER_RELATION[qualifier],
+      isYou: relative.isEgo,
+      term: labels.get(personId) ?? '',
+      name: relative.isEgo ? '' : name,
+    });
   };
 
   for (const [key, members] of groups) {
     if (members.length < 2 && !kept.has(key)) continue;
     const told =
-      QUALIFIERS.map((qualifier) => throughRelatives(members, qualifier)).find(
-        (candidate) => candidate !== undefined,
-      ) ?? byNumber(members);
+      throughRelatives(members, { family, used, comparable, qualified }) ??
+      byNumber(members, {
+        used,
+        comparable,
+        textOf: (personId) => labels.get(personId) ?? '',
+        format,
+      });
     for (const [id, text] of told) {
       used.add(comparable(text));
       result.set(id, text);

@@ -969,6 +969,28 @@ describe('distinctNames', () => {
     expect(names).toMatchObject({ sis1: 'AB (partner of Tom)', sis2: 'AB' });
   });
 
+  test('tries the next relative of the same kind when the text through the first is taken', () => {
+    const names = namesOf(
+      [
+        ...sisters('Ann Bell', 'Amy Boyd'),
+        man('sam', { name: 'Sam' }),
+        man('lee', { name: 'Lee' }),
+        man('friend', { name: 'Kit' }),
+      ],
+      [
+        ...sisterLinks,
+        link('sis1', 'sam', 'partner'),
+        link('sis2', 'lee', 'partner'),
+      ],
+      { sis1: 'AB', sis2: 'AB', friend: 'AB (partner of Tom)' },
+    );
+    expect(names).toMatchObject({
+      sis1: 'AB (partner of Sam)',
+      sis2: 'AB (partner of Lee)',
+      friend: 'AB (partner of Tom)',
+    });
+  });
+
   test('the participant is always "You", and no one else is called so', () => {
     const names = namesOf(
       [person('ego', { isEgo: true, name: 'Ari' }), woman('mum')],
