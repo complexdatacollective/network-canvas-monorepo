@@ -529,6 +529,62 @@ describe('skip logic with rules about dynamic attributes', () => {
   });
 });
 
+describe('a rule about text that has no value', () => {
+  const INITIALS = testId('stage initials');
+  const functions: Functions = {
+    [INITIALS]: {
+      function: 'initials',
+      from: named(attributeName(NAME, 'node')),
+    },
+  };
+  const dee = node('dee', PERSON);
+  const people: NcNetwork = { ...network, nodes: [ben, dee], edges: [] };
+  const from = readsOf(people, codebook, functions);
+  // The word "undefined" matches it, and Ben's values do not.
+  const PATTERN = 'fine';
+
+  it.each<
+    [string, (operator: FilterOperator, value?: FilterValue) => FilterRule]
+  >([
+    ['an ordinary attribute', (...args) => entityRule('node', NAME, ...args)],
+    [
+      'a Text dynamic attribute',
+      (...args) => entityRule('node', NICKNAME, ...args),
+    ],
+    ['a text function', (...args) => functionRule(INITIALS, ...args)],
+  ])('finds that it contains nothing, for %s', (_name, rule) => {
+    const contains = [rule('CONTAINS', PATTERN)];
+    const doesNotContain = [rule('DOES_NOT_CONTAIN', PATTERN)];
+
+    expect(kept([rule('NOT_EXISTS')], 'OR', from).nodes).toEqual(['dee']);
+    expect(kept(contains, 'OR', from).nodes).toEqual([]);
+    expect(kept(doesNotContain, 'OR', from).nodes).toEqual(['ben', 'dee']);
+
+    // Skip logic asks whether any node matches, so this node is alone.
+    const alone = readsOf({ ...people, nodes: [dee] }, codebook, functions);
+    expect(met(contains, 'OR', alone)).toBe(false);
+    expect(met(doesNotContain, 'OR', alone)).toBe(true);
+
+    const { index, connectivity, today } = from.interview;
+    const sources = {
+      attributes: { node: dee.attributes },
+      entityIds: { node: 'dee' },
+      types: { node: PERSON },
+      network: index,
+      connectivity,
+      codebook,
+      functions,
+      today,
+    };
+    expect(conditionHolds({ about: 'node', rules: contains }, sources)).toBe(
+      false,
+    );
+    expect(
+      conditionHolds({ about: 'node', rules: doesNotContain }, sources),
+    ).toBe(true);
+  });
+});
+
 describe('a side panel with rules about dynamic attributes', () => {
   const NODE_NUMBER = testId('stage node number');
   const panelReads = readsOf(network, codebook, {
