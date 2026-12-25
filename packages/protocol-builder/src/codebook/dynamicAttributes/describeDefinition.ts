@@ -2,6 +2,7 @@ import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
   type CodebookDynamicAttribute,
+  type DynamicAttributeType,
   type DynamicAttributeValue,
   FUNCTION_RESULT_TYPES,
   type FunctionUse,
@@ -109,11 +110,84 @@ const messages = defineMessages({
     description:
       'The value of a dynamic attribute in words, such as “the answer to the Text attribute with “name” in its name”. text is what the function Find attribute looks for in the names of the attributes of the node. “Text” is the name of a type of attribute.',
   },
-  grouped: {
-    id: 'protocolBuilder.dynamicAttribute.groupedPhrase',
-    defaultMessage: '({phrase})',
+  subtractFrom: {
+    id: 'protocolBuilder.dynamicAttribute.differenceFromPhrase',
+    defaultMessage: '{first}, minus {second}',
     description:
-      'A value in words inside a longer one, in parentheses, so that it is clear which values are calculated first: “(the sum of a and b) divided by 2”.',
+      'The value of a dynamic attribute in words, such as “the sum of age and height, minus 1”, where first is the result of a function in words. The comma ends the words for first, so that it is clear that the second value is subtracted from all of it. second is a value in words.',
+  },
+  divideFrom: {
+    id: 'protocolBuilder.dynamicAttribute.quotientFromPhrase',
+    defaultMessage: '{first}, divided by {second}',
+    description:
+      'The value of a dynamic attribute in words, such as “the sum of age and height, divided by 2”, where first is the result of a function in words. The comma ends the words for first, so that it is clear that all of it is divided. second is a value in words.',
+  },
+  result: {
+    id: 'protocolBuilder.dynamicAttribute.resultPhrase',
+    defaultMessage: 'the result of {phrase}',
+    description:
+      'A subtraction or a division inside a longer value in words, such as “the sum of age and the result of height minus 1”. phrase is the subtraction or division in words, such as “height minus 1”.',
+  },
+  pair: {
+    id: 'protocolBuilder.dynamicAttribute.pairPhrase',
+    defaultMessage: '{first}, and {second}',
+    description:
+      'Two values in words, joined for “the sum of”, “the product of” or “the average of”, where first is the result of a function in words, such as “the sum of the product of age and 2, and height”. The comma ends the words for first.',
+  },
+  single: {
+    id: 'protocolBuilder.dynamicAttribute.singleSentence',
+    defaultMessage: 'The value is {value}.',
+    description:
+      'Says what the value of a dynamic attribute is, under its settings. value is the value in words, such as “the sum of household size and 1”.',
+  },
+  booleanSentence: {
+    id: 'protocolBuilder.dynamicAttribute.booleanSentence',
+    defaultMessage: 'The value is true when {rules}. Otherwise it is false.',
+    description:
+      'Says what the value of a Boolean dynamic attribute is, under its rules. rules is the rules in words, such as “age is at least 18 and closeness is at least 4”.',
+  },
+  metCase: {
+    id: 'protocolBuilder.dynamicAttribute.metCase',
+    defaultMessage: '{value} if {rules}',
+    description:
+      'One of the values that a dynamic attribute can have, with the rules that choose it, in the sentence “The value is Child if age is less than 18, and Adult otherwise.”',
+  },
+  notMetCase: {
+    id: 'protocolBuilder.dynamicAttribute.notMetCase',
+    defaultMessage: '{value} unless {rules}',
+    description:
+      'One of the values that a dynamic attribute can have, with the rules that must not match for it to be chosen, in a sentence such as “The value is Adult unless age is less than 18, and Child otherwise.”',
+  },
+  otherwiseCase: {
+    id: 'protocolBuilder.dynamicAttribute.otherwiseCase',
+    defaultMessage: '{value} otherwise',
+    description:
+      'The value that a dynamic attribute has when no rules match, last in the sentence “The value is Child if age is less than 18, and Adult otherwise.”',
+  },
+  joinedCases: {
+    id: 'protocolBuilder.dynamicAttribute.joinedCases',
+    defaultMessage: '{cases}, and {last}',
+    description:
+      'Joins the last of the values that a dynamic attribute can have to those before it. cases is one or more values with their rules, separated by commas; last is the value that it has otherwise.',
+  },
+  undescribed: {
+    id: 'protocolBuilder.dynamicAttribute.undescribed',
+    defaultMessage: 'The value is described here when it is complete.',
+    description:
+      'Shown under the settings of a dynamic attribute, in place of the sentence that describes its value, while part of the value is still missing.',
+  },
+  noType: {
+    id: 'protocolBuilder.dynamicAttribute.noType',
+    defaultMessage: 'Select a type to set the value of this attribute.',
+    description:
+      'Shown in the editor of a new dynamic attribute, in place of the settings of its value, before a type has been selected.',
+  },
+  usage: {
+    id: 'protocolBuilder.dynamicAttribute.usage',
+    defaultMessage:
+      'Rules can test this attribute, and it is included in exported data.',
+    description:
+      'Shown under the settings of a dynamic attribute: what it can be used for.',
   },
 });
 
@@ -129,14 +203,13 @@ export type DescribeDefinitionContext = Readonly<{
 const ownerOf = ({ codebook, owner }: DescribeDefinitionContext) =>
   codebookOwnerOf(codebook, owner);
 
-/** The functions that calculate with two or more values. */
-const ARITHMETIC: ReadonlySet<FunctionUse['function']> = new Set([
+const CALCULATIONS: ReadonlySet<FunctionUse['function']> = new Set([
   'add',
   'subtract',
   'multiply',
   'divide',
   'average',
-] as const);
+]);
 
 /**
  * A definition's values in words. `within` is the functions that are being
@@ -156,11 +229,11 @@ class Describer {
     return entryOf(ownerOf(this.#context)?.functions, id);
   }
 
-  #isArithmetic(value: DynamicAttributeValue): boolean {
-    if (!('value' in value)) return false;
+  /** The function that gives a value, if one does. */
+  #giving(value: DynamicAttributeValue): FunctionUse | undefined {
+    if (!('value' in value)) return undefined;
     const parsed = parseDynamicValueName(value.value);
-    const use = parsed?.kind === 'function' ? this.#use(parsed.id) : undefined;
-    return use !== undefined && ARITHMETIC.has(use.function);
+    return parsed?.kind === 'function' ? this.#use(parsed.id) : undefined;
   }
 
   #named(name: string, within: readonly string[]): string | undefined {
@@ -197,30 +270,63 @@ class Describer {
     return this.#named(value.value, within);
   }
 
-  /** Every one of `values` in words, or undefined while one has none. */
-  #values(
+  /** Whether a calculation gives a value, whose words can contain “and”. */
+  #isCalculated(value: DynamicAttributeValue): boolean {
+    const kind = this.#giving(value)?.function;
+    return kind !== undefined && CALCULATIONS.has(kind);
+  }
+
+  /**
+   * A value in words, as a part of a calculation. Of the calculations, only a
+   * subtraction and a division are not a noun with what it is made of (“the sum
+   * of…”), so each is named as a result.
+   */
+  #part(
+    value: DynamicAttributeValue,
+    within: readonly string[],
+  ): string | undefined {
+    const phrase = this.value(value, within);
+    const kind = this.#giving(value)?.function;
+    return phrase !== undefined && (kind === 'subtract' || kind === 'divide')
+      ? this.#intl.formatMessage(messages.result, { phrase })
+      : phrase;
+  }
+
+  /** The values of a calculation, joined, or undefined while one has none. */
+  #joined(
     values: readonly DynamicAttributeValue[],
     within: readonly string[],
-  ): readonly string[] | undefined {
-    const phrases = values.flatMap((value) => {
-      const phrase = this.value(value, within);
-      if (phrase === undefined) return [];
-      return this.#isArithmetic(value)
-        ? [this.#intl.formatMessage(messages.grouped, { phrase })]
-        : [phrase];
-    });
-    return phrases.length === values.length ? phrases : undefined;
+  ): string | undefined {
+    const parts = values.flatMap((value) => this.#part(value, within) ?? []);
+    if (parts.length < values.length) return undefined;
+    const [first, second] = parts;
+    return parts.length === 2 &&
+      values[0] !== undefined &&
+      this.#isCalculated(values[0]) &&
+      first !== undefined &&
+      second !== undefined
+      ? this.#intl.formatMessage(messages.pair, { first, second })
+      : this.#intl.formatList(parts);
   }
 
   #pair(
-    message: typeof messages.subtract | typeof messages.divide,
-    pair: readonly DynamicAttributeValue[],
+    message: 'subtract' | 'divide',
+    first: DynamicAttributeValue,
+    second: DynamicAttributeValue,
     within: readonly string[],
   ): string | undefined {
-    const [first, second] = this.#values(pair, within) ?? [];
-    return first === undefined || second === undefined
+    const before = this.value(first, within);
+    const after = this.#part(second, within);
+    return before === undefined || after === undefined
       ? undefined
-      : this.#intl.formatMessage(message, { first, second });
+      : this.#intl.formatMessage(
+          !this.#isCalculated(first)
+            ? messages[message]
+            : message === 'subtract'
+              ? messages.subtractFrom
+              : messages.divideFrom,
+          { first: before, second: after },
+        );
   }
 
   /** What the owner's use `id` of a function gives, in words. */
@@ -236,17 +342,15 @@ class Describer {
       case 'add':
       case 'multiply':
       case 'average': {
-        const values = this.#values(use.values, within);
+        const values = this.#joined(use.values, within);
         return values === undefined
           ? undefined
-          : intl.formatMessage(messages[use.function], {
-              values: intl.formatList(values),
-            });
+          : intl.formatMessage(messages[use.function], { values });
       }
       case 'subtract':
-        return this.#pair(messages.subtract, [use.from, use.subtract], within);
+        return this.#pair('subtract', use.from, use.subtract, within);
       case 'divide':
-        return this.#pair(messages.divide, [use.dividend, use.divisor], within);
+        return this.#pair('divide', use.dividend, use.divisor, within);
       case 'yearsSince': {
         const date = this.value(use.date, within);
         return date === undefined
@@ -320,6 +424,26 @@ class Describer {
   }
 }
 
+/** What each value or option of a definition is, in words. */
+const outcomesOf = (
+  describer: Describer,
+  definition: CodebookDynamicAttribute,
+  context: DescribeDefinitionContext,
+) => {
+  const options = definition.type === 'categorical' ? definition.options : [];
+  return (value: DynamicAttributeValue | OptionValue): string | undefined => {
+    if (!('option' in value)) return describer.value(value);
+    const option = options.find(({ id }) => id === value.option);
+    if (option === undefined) return undefined;
+    const { text } = resolveTranslation(
+      option.label,
+      context.localization,
+      context.locale,
+    );
+    return text === '' ? String(option.value) : text;
+  };
+};
+
 /**
  * What a dynamic attribute's value is, briefly, for a list of them: “the sum
  * of age and 1”; for a Boolean, when it is true (“True when age is greater
@@ -339,20 +463,7 @@ export const definitionSummary = (
       ? undefined
       : intl.formatMessage(messages.boolean, { rules });
   }
-  const options = definition.type === 'categorical' ? definition.options : [];
-  const outcomeOf = (
-    value: DynamicAttributeValue | OptionValue,
-  ): string | undefined => {
-    if (!('option' in value)) return describer.value(value);
-    const option = options.find(({ id }) => id === value.option);
-    if (option === undefined) return undefined;
-    const { text } = resolveTranslation(
-      option.label,
-      context.localization,
-      context.locale,
-    );
-    return text === '' ? String(option.value) : text;
-  };
+  const outcomeOf = outcomesOf(describer, definition, context);
   const { value } = definition;
   if (!isValueCases<DynamicAttributeValue | OptionValue>(value)) {
     return outcomeOf(value);
@@ -368,3 +479,75 @@ export const definitionSummary = (
     ? undefined
     : intl.formatList([...new Set(complete)], { type: 'disjunction' });
 };
+
+/**
+ * What a dynamic attribute's value is, in a whole sentence, for its editor:
+ * “The value is the sum of age and 1.” Undefined where `definitionSummary` is.
+ */
+const definitionSentence = (
+  intl: IntlShape,
+  definition: CodebookDynamicAttribute,
+  context: DescribeDefinitionContext,
+): string | undefined => {
+  const describer = new Describer(intl, context);
+  if (definition.type === 'boolean') {
+    const rules = describer.rules(definition.conditionId);
+    return rules === undefined
+      ? undefined
+      : intl.formatMessage(messages.booleanSentence, { rules });
+  }
+  const outcomeOf = outcomesOf(describer, definition, context);
+  const { value } = definition;
+  const sentence = (described: string | undefined) =>
+    described === undefined
+      ? undefined
+      : intl.formatMessage(messages.single, { value: described });
+  if (!isValueCases<DynamicAttributeValue | OptionValue>(value)) {
+    return sentence(outcomeOf(value));
+  }
+  const cases = value.cases.flatMap((each) => {
+    const outcome = outcomeOf(each.value);
+    const rules = describer.rules(each.conditionId);
+    return outcome === undefined || rules === undefined
+      ? []
+      : [
+          intl.formatMessage(
+            each.when === 'met' ? messages.metCase : messages.notMetCase,
+            { value: outcome, rules },
+          ),
+        ];
+  });
+  const otherwise =
+    value.otherwise === undefined
+      ? intl.formatMessage(messages.noValue)
+      : outcomeOf(value.otherwise);
+  if (cases.length < value.cases.length || otherwise === undefined) {
+    return undefined;
+  }
+  return sentence(
+    intl.formatMessage(messages.joinedCases, {
+      cases: intl.formatList(cases, { type: 'unit' }),
+      last: intl.formatMessage(messages.otherwiseCase, { value: otherwise }),
+    }),
+  );
+};
+
+/**
+ * What the editor of a dynamic attribute says of the value that its settings
+ * make, or of what they still need, and what the attribute can be used for.
+ */
+export const describedSettings = (
+  intl: IntlShape,
+  type: DynamicAttributeType | undefined,
+  definition: CodebookDynamicAttribute | undefined,
+  context: DescribeDefinitionContext,
+): Readonly<{ sentence: string; usage: string | undefined }> => ({
+  sentence:
+    (definition === undefined
+      ? undefined
+      : definitionSentence(intl, definition, context)) ??
+    intl.formatMessage(
+      type === undefined ? messages.noType : messages.undescribed,
+    ),
+  usage: type === undefined ? undefined : intl.formatMessage(messages.usage),
+});

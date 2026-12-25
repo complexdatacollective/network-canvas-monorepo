@@ -17,7 +17,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../testing/testId.ts';
-import { definitionSummary } from '../describeDefinition.ts';
+import { definitionSummary, describedSettings } from '../describeDefinition.ts';
 
 const PERSON = testTypeId('person');
 const FRIENDS = testTypeId('friends');
@@ -293,18 +293,102 @@ describe('the summary of a dynamic attribute', () => {
     ).toBe('the sum of double age and network size');
   });
 
-  it('puts a calculation inside another in parentheses', () => {
+  const SUM: FunctionUse = {
+    function: 'add',
+    values: [nodeAttribute(AGE), { number: 1 }],
+  };
+  const DIFFERENCE: FunctionUse = {
+    function: 'subtract',
+    from: nodeAttribute(AGE),
+    subtract: { number: 1 },
+  };
+
+  it.each<readonly [string, FunctionUse, FunctionUse]>([
+    [
+      'the sum of age and 1, divided by 2',
+      {
+        function: 'divide',
+        dividend: functionValue(INNER),
+        divisor: { number: 2 },
+      },
+      SUM,
+    ],
+    [
+      'age divided by the sum of age and 1',
+      {
+        function: 'divide',
+        dividend: nodeAttribute(AGE),
+        divisor: functionValue(INNER),
+      },
+      SUM,
+    ],
+    [
+      'the sum of age and 1, minus 2',
+      {
+        function: 'subtract',
+        from: functionValue(INNER),
+        subtract: { number: 2 },
+      },
+      SUM,
+    ],
+    [
+      '2 minus the result of age minus 1',
+      {
+        function: 'subtract',
+        from: { number: 2 },
+        subtract: functionValue(INNER),
+      },
+      DIFFERENCE,
+    ],
+    [
+      'the product of the sum of age and 1, and 2',
+      { function: 'multiply', values: [functionValue(INNER), { number: 2 }] },
+      SUM,
+    ],
+    [
+      'the product of 2 and the result of age minus 1',
+      { function: 'multiply', values: [{ number: 2 }, functionValue(INNER)] },
+      DIFFERENCE,
+    ],
+  ])('describes a calculation inside another as “%s”', (words, use, inner) => {
+    expect(ofFunction(use, 'number', inner)).toBe(words);
+  });
+
+  it('describes calculations two deep without brackets', () => {
+    const DEEPEST = testId('deepest');
+    const described = (outer: FunctionUse, middle: FunctionUse) =>
+      summary(
+        { name: 'x', type: 'number', value: functionValue(FUNCTION) },
+        {
+          functions: { [FUNCTION]: outer, [INNER]: middle, [DEEPEST]: SUM },
+        },
+      );
     expect(
-      ofFunction(
+      described(
+        {
+          function: 'subtract',
+          from: functionValue(INNER),
+          subtract: { number: 3 },
+        },
         {
           function: 'divide',
-          dividend: functionValue(INNER),
+          dividend: functionValue(DEEPEST),
           divisor: { number: 2 },
         },
-        'number',
-        { function: 'add', values: [nodeAttribute(AGE), { number: 1 }] },
       ),
-    ).toBe('(the sum of age and 1) divided by 2');
+    ).toBe('the sum of age and 1, divided by 2, minus 3');
+    expect(
+      described(
+        { function: 'average', values: [functionValue(INNER), { number: 3 }] },
+        {
+          function: 'divide',
+          dividend: functionValue(DEEPEST),
+          divisor: { number: 2 },
+        },
+      ),
+    ).toBe(
+      'the average of the result of the sum of age and 1, divided by 2, and 3',
+    );
   });
 
   it('lists the values of cases once each, with the otherwise value last', () => {
@@ -414,5 +498,91 @@ describe('the summary of a dynamic attribute', () => {
       }),
     ).toBeUndefined();
     expect(ofRules({ rules: [] })).toBeUndefined();
+  });
+});
+
+describe('the sentence of the editor', () => {
+  const sentence = (
+    definition: CodebookDynamicAttribute | undefined,
+    definitions: Parameters<typeof codebook>[0] = {},
+  ) =>
+    describedSettings(enIntl, definition?.type ?? 'number', definition, {
+      codebook: codebook(definitions),
+      owner: PERSON_OWNER,
+    }).sentence;
+
+  it('describes one value', () => {
+    expect(
+      sentence(
+        { name: 'x', type: 'number', value: functionValue(FUNCTION) },
+        {
+          functions: {
+            [FUNCTION]: {
+              function: 'divide',
+              dividend: functionValue(INNER),
+              divisor: { number: 2 },
+            },
+            [INNER]: {
+              function: 'add',
+              values: [nodeAttribute(AGE), { number: 1 }],
+            },
+          },
+        },
+      ),
+    ).toBe('The value is the sum of age and 1, divided by 2.');
+  });
+
+  const conditions = {
+    [CONDITION]: {
+      about: 'node' as const,
+      rules: [rule(AGE, 'LESS_THAN', 18)],
+    },
+  };
+
+  it('describes the rules of a Boolean', () => {
+    expect(
+      sentence(
+        { name: 'x', type: 'boolean', conditionId: CONDITION },
+        { conditions },
+      ),
+    ).toBe(
+      'The value is true when age is less than 18. Otherwise it is false.',
+    );
+  });
+
+  it('describes each case, and no value', () => {
+    const cases = (when: 'met' | 'notMet', otherwise?: { number: number }) =>
+      sentence(
+        {
+          name: 'x',
+          type: 'number',
+          value: {
+            cases: [{ conditionId: CONDITION, when, value: { number: 1 } }],
+            ...(otherwise !== undefined && { otherwise }),
+          },
+        },
+        { conditions },
+      );
+    expect(cases('met', { number: 2 })).toBe(
+      'The value is 1 if age is less than 18, and 2 otherwise.',
+    );
+    expect(cases('notMet')).toBe(
+      'The value is 1 unless age is less than 18, and no value otherwise.',
+    );
+  });
+
+  it('says what is missing', () => {
+    expect(sentence(undefined)).toBe(
+      'The value is described here when it is complete.',
+    );
+    expect(
+      describedSettings(enIntl, undefined, undefined, {
+        codebook: codebook(),
+        owner: PERSON_OWNER,
+      }),
+    ).toEqual({
+      sentence: 'Select a type to set the value of this attribute.',
+      usage: undefined,
+    });
   });
 });
