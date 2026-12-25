@@ -8,6 +8,7 @@ import {
   type Functions,
   type SkipLogic,
 } from '@codaco/protocol-validation';
+import { adultsOnly } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -829,7 +830,6 @@ describe('what skip logic compares', () => {
   const PLACES = testId('function places');
   const EVERYONE = testId('function everyone');
   const SIZE = testId('dynamic size');
-  const YEARS = testId('function years');
   const BORN = testVariableId('born');
   const nodes = (people: number, places: number): NcNetwork => ({
     ...network,
@@ -918,39 +918,7 @@ describe('what skip logic compares', () => {
   });
 
   it('counts the years since an answer to the date it is given', () => {
-    const stages = [
-      {
-        ...stage('s0', {
-          action: 'SKIP',
-          filter: {
-            rules: [
-              {
-                type: 'function',
-                id: testId('rule years'),
-                options: {
-                  function: YEARS,
-                  operator: 'LESS_THAN',
-                  value: 18,
-                },
-              },
-            ],
-          },
-        }),
-        functions: {
-          [YEARS]: {
-            function: 'yearsSince',
-            date: {
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'ego',
-                variableId: BORN,
-              }),
-            },
-          },
-        } satisfies Functions,
-      },
-      finishStage(),
-    ];
+    const stages = [{ id: 's0', ...adultsOnly(BORN) }, finishStage()];
     const codebook = {
       ego: { variables: { [BORN]: { name: 'born', type: 'datetime' } } },
     } as const;

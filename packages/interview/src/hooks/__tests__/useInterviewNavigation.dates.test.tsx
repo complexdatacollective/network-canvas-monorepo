@@ -3,11 +3,8 @@ import { type ReactNode, useState } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  dynamicValueNameFor,
-  getLocaleMetadata,
-  type Stage,
-} from '@codaco/protocol-validation';
+import { getLocaleMetadata, type Stage } from '@codaco/protocol-validation';
+import { adultsOnly } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -23,7 +20,6 @@ import { store as createStore } from '../../store/store';
 import useInterviewNavigation from '../useInterviewNavigation';
 
 const BORN = testVariableId('born');
-const YEARS = testId('function years');
 
 const information = (id: string) => ({
   id: testId(id),
@@ -31,35 +27,6 @@ const information = (id: string) => ({
   label: id,
   content: { en: `# ${id}` },
 });
-
-/** Shown only to participants who are 18 or older. */
-const adultsOnly = {
-  ...information('adults only'),
-  functions: {
-    [YEARS]: {
-      function: 'yearsSince',
-      date: {
-        value: dynamicValueNameFor({
-          kind: 'attribute',
-          role: 'ego',
-          variableId: BORN,
-        }),
-      },
-    },
-  },
-  skipLogic: {
-    action: 'SKIP',
-    filter: {
-      rules: [
-        {
-          type: 'function',
-          id: testId('rule years'),
-          options: { function: YEARS, operator: 'LESS_THAN', value: 18 },
-        },
-      ],
-    },
-  },
-};
 
 const ADULTS_ONLY = 1;
 
@@ -96,7 +63,7 @@ const payload = (finishTime: string | null = null): InterviewPayload => ({
     assets: [],
     stages: [
       information('first'),
-      adultsOnly,
+      { ...information('adults only'), ...adultsOnly(BORN) },
       information('last'),
     ] as unknown as Stage[],
   },

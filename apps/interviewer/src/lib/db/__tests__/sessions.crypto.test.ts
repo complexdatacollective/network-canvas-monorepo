@@ -13,8 +13,8 @@ import {
 import {
   createProtocolObjectId,
   type CurrentProtocol,
-  dynamicValueNameFor,
 } from '@codaco/protocol-validation';
+import { adultsOnly } from '@codaco/protocol-validation/testing';
 import type { NcNetwork } from '@codaco/shared-consts';
 import {
   entityAttributesProperty,
@@ -579,7 +579,6 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
 
   it('resumes by the route of today’s date, not of the date of the finish', async () => {
     const born = createProtocolObjectId();
-    const years = createProtocolObjectId();
     const [first] = authoredStages;
     if (first === undefined) throw new Error('No authored stage');
     // The last authored stage is for participants who are 18 or older.
@@ -590,30 +589,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
         type: 'Information',
         label: 'Adults only',
         content: { en: 'Adults only' },
-        functions: {
-          [years]: {
-            function: 'yearsSince',
-            date: {
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'ego',
-                variableId: born,
-              }),
-            },
-          },
-        },
-        skipLogic: {
-          action: 'SKIP',
-          filter: {
-            rules: [
-              {
-                type: 'function',
-                id: createProtocolObjectId(),
-                options: { function: years, operator: 'LESS_THAN', value: 18 },
-              },
-            ],
-          },
-        },
+        ...adultsOnly(born),
       },
       ...authoredStages.slice(-1),
     ];

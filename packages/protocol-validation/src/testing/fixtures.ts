@@ -7,7 +7,11 @@
 
 import { fieldBlockMarkdown } from '../localization/fieldBlock.ts';
 import type { NodeDefinition } from '../schemas/9/codebook/definitions.ts';
+import type { SkipLogic } from '../schemas/9/common/skipLogic.ts';
 import { withDefaultNodeLabel } from '../schemas/9/default-node-label.ts';
+import { dynamicValueNameFor } from '../schemas/9/dynamic-value-names.ts';
+import type { Functions } from '../schemas/9/functions.ts';
+import { createProtocolObjectId } from '../schemas/9/protocol-object-id.ts';
 
 export { withDefaultNodeLabel } from '../schemas/9/default-node-label.ts';
 
@@ -57,3 +61,40 @@ export const nodeTypeFixture = (
     shape: { default: 'circle' },
     ...partial,
   });
+
+/**
+ * The functions and the skip logic of a stage that only participants who are 18
+ * or older see: it is skipped while fewer than 18 years have passed since the
+ * date that the ego has in the attribute `born`.
+ */
+export const adultsOnly = (
+  born: string,
+): Readonly<{ functions: Functions; skipLogic: SkipLogic }> => {
+  const years = createProtocolObjectId();
+  return {
+    functions: {
+      [years]: {
+        function: 'yearsSince',
+        date: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'ego',
+            variableId: born,
+          }),
+        },
+      },
+    },
+    skipLogic: {
+      action: 'SKIP',
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: createProtocolObjectId(),
+            options: { function: years, operator: 'LESS_THAN', value: 18 },
+          },
+        ],
+      },
+    },
+  };
+};
