@@ -111,11 +111,11 @@ import {
 import { attributesAsSaved } from '../pedigree-common/asSaved';
 import { pedigreeFraming } from '../pedigree-common/framing';
 import {
-  participantsFamily,
   type FamilyChange,
   peopleCutOff,
   peopleCutOffByChange,
   planRemovePerson,
+  readParticipantsFamily,
 } from '../pedigree-common/membership';
 import {
   focusNeighbourInDirection,
@@ -188,7 +188,6 @@ import {
   nameFingerprint,
   nominationAppliesTo,
   nominationsWithdrawnBy,
-  readFamily,
   type Family,
   type Person,
   type Relation,
@@ -550,15 +549,13 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   // here.
   const family = useMemo(
     () =>
-      participantsFamily(
-        readFamily(
-          nodes,
-          edges,
-          config,
-          generatedLabels,
-          decryptedNames,
-          standInIds,
-        ),
+      readParticipantsFamily(
+        nodes,
+        edges,
+        config,
+        generatedLabels,
+        decryptedNames,
+        standInIds,
       ),
     [nodes, edges, config, generatedLabels, decryptedNames, standInIds],
   );
@@ -618,15 +615,13 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     const drawnNodes = [...keptNodes, ...draftNodes];
     const drawnEdges = edgesDrawnForAddition(plan, edges, config);
     return {
-      family: participantsFamily(
-        readFamily(
-          drawnNodes,
-          drawnEdges,
-          config,
-          generatedLabels,
-          decryptedNames,
-          standInIds,
-        ),
+      family: readParticipantsFamily(
+        drawnNodes,
+        drawnEdges,
+        config,
+        generatedLabels,
+        decryptedNames,
+        standInIds,
       ),
       nodes: drawnNodes,
       edges: drawnEdges,
@@ -1186,26 +1181,24 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           if (value.success) writeOwnProperty(set, attribute, value.data);
           else unset.push(attribute);
         }
-        const edited = participantsFamily(
-          readFamily(
-            nodes.map((node) =>
-              node[entityPrimaryKeyProperty] === editedId
-                ? {
-                    ...node,
-                    [entityAttributesProperty]: applyEntityAttributePatch(
-                      node[entityAttributesProperty],
-                      undefined,
-                      { set, unset },
-                    ).attributes,
-                  }
-                : node,
-            ),
-            edges,
-            config,
-            named ? othersGeneratedLabels : generatedLabels,
-            nameAnswered ? othersDecryptedNames : decryptedNames,
-            standInIds,
+        const edited = readParticipantsFamily(
+          nodes.map((node) =>
+            node[entityPrimaryKeyProperty] === editedId
+              ? {
+                  ...node,
+                  [entityAttributesProperty]: applyEntityAttributePatch(
+                    node[entityAttributesProperty],
+                    undefined,
+                    { set, unset },
+                  ).attributes,
+                }
+              : node,
           ),
+          edges,
+          config,
+          named ? othersGeneratedLabels : generatedLabels,
+          nameAnswered ? othersDecryptedNames : decryptedNames,
+          standInIds,
         );
         last = {
           key,
@@ -1639,15 +1632,13 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     // typed name still being decrypted.
     const decrypted = unlocked ? await decryption.decryptAll(nodes) : undefined;
     const current = decrypted
-      ? participantsFamily(
-          readFamily(
-            nodes,
-            edges,
-            config,
-            generatedLabels,
-            decrypted,
-            standInIds,
-          ),
+      ? readParticipantsFamily(
+          nodes,
+          edges,
+          config,
+          generatedLabels,
+          decrypted,
+          standInIds,
         )
       : family;
     const { held, toWrite } = labelWrites(
@@ -2107,12 +2098,10 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     const notRecordedAttribute = config.relativesNotRecordedAttribute;
     if (!notRecordedAttribute) return;
     const state = store.getState();
-    const latest = participantsFamily(
-      readFamily(
-        getNetworkNodes(state, displayedStep),
-        getNetworkEdges(state, displayedStep),
-        config,
-      ),
+    const latest = readParticipantsFamily(
+      getNetworkNodes(state, displayedStep),
+      getNetworkEdges(state, displayedStep),
+      config,
     );
     for (const [personId, kept] of answersContradictedBy(latest)) {
       await dispatch(
@@ -2134,15 +2123,13 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     marked: ReadonlySet<string> = new Set(storedSharedRecord().standIns),
   ) => {
     const state = store.getState();
-    return participantsFamily(
-      readFamily(
-        getNetworkNodes(state, displayedStep),
-        getNetworkEdges(state, displayedStep),
-        config,
-        generatedLabels,
-        decryptedNames,
-        marked,
-      ),
+    return readParticipantsFamily(
+      getNetworkNodes(state, displayedStep),
+      getNetworkEdges(state, displayedStep),
+      config,
+      generatedLabels,
+      decryptedNames,
+      marked,
     );
   };
 

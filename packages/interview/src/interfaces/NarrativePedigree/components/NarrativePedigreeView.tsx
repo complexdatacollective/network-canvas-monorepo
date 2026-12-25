@@ -223,10 +223,11 @@ export default function NarrativePedigreeView({
   // the same type who are not family; they are left out of the layout and the
   // genetics engine alike. When the participant left the source stage, it
   // saved words as the name of everyone they did not name, themselves
-  // included, so every name is read as given.
+  // included, so every name is read as given, with no words that stand in for a
+  // name to take off (`generatedLabels`).
   const family = useMemo(() => {
     if (!config) return null;
-    return readParticipantsFamily(nodes, edges, config, decryption.names);
+    return readParticipantsFamily(nodes, edges, config, {}, decryption.names);
   }, [nodes, edges, config, decryption.names]);
 
   // Each person is shown by their node type's Label. For someone without a name
