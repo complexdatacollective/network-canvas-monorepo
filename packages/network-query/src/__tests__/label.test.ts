@@ -21,9 +21,11 @@ import {
   interviewDynamicAttributeName,
 } from '@codaco/protocol-validation/testing';
 
+import { buildConnectivityIndex } from '../connectivity.ts';
 import {
   attributesLabelMayShow,
   evaluateNodeLabel,
+  labelConditionsMet,
   labelPlan,
 } from '../label.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
@@ -672,6 +674,69 @@ describe('labelPlan', () => {
       readsEdges: false,
       readsNodeOrder: false,
     });
+  });
+});
+
+describe('labelConditionsMet', () => {
+  it('judges the conditions that a Label reads on its node, each in its place', () => {
+    const KNOWN = testId('condition known');
+    const NAMED = testId('condition named');
+    const conditions: Record<string, Condition> = {
+      [KNOWN]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'edge',
+            id: testId('rule known'),
+            options: { type: KNOWS, operator: 'EXISTS' },
+          },
+        ],
+      },
+      [NAMED]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'node',
+            id: testId('rule named'),
+            options: {
+              type: PERSON,
+              attribute: asEntityAttributeReference(NAME),
+              operator: 'EXISTS',
+            },
+          },
+        ],
+      },
+    };
+    const codebook = codebookWith(
+      customType(
+        {
+          en: `{${conditionName(KNOWN)}, select, true {known} other {}}{${conditionName(NAMED)}, select, true {named} other {}}`,
+        },
+        { conditions },
+      ),
+    );
+    const connectivity = buildConnectivityIndex(nodes, [
+      { _uid: 'e', type: KNOWS, from: 'b', to: 'b', attributes: {} },
+    ]);
+    const metOn = (_uid: string, attributes: Record<string, unknown>) =>
+      labelConditionsMet({
+        node: { _uid, type: PERSON, attributes },
+        codebook,
+        connectivity,
+      });
+    expect(metOn('b', {})).toEqual([true, false]);
+    expect(metOn('a', { [NAME]: 'Ada' })).toEqual([false, true]);
+    // An answer that is stored encrypted is an answer.
+    expect(metOn('a', { [NAME]: [1, 2] })).toEqual([false, true]);
+  });
+
+  it('gives nothing where there is no codebook', () => {
+    expect(
+      labelConditionsMet({
+        node: { type: PERSON, attributes: {} },
+        codebook: undefined,
+      }),
+    ).toEqual([]);
   });
 });
 

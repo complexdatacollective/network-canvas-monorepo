@@ -22,7 +22,9 @@ import {
   encryptionOf,
   labelPartOf,
 } from './entityText.ts';
+import { conditionMet } from './logicInputs.ts';
 import type { NetworkIndex } from './networkIndex.ts';
+import { ownerInRole, sourcesOfOwner } from './owners.ts';
 import type { AttributeReading, LogicSources } from './sources.ts';
 import { networkReadThrough } from './textReads.ts';
 import type { ValueCache } from './valueCache.ts';
@@ -52,6 +54,42 @@ export type NodeLabelReading = Readonly<{
 
 const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 
+/** What the definitions of a node's type are read from, on that node. */
+type NodeReads = Readonly<{
+  node: NodeLabelInput;
+  codebook: ValuesCodebook | undefined;
+  network?: NetworkIndex | undefined;
+  connectivity?: ConnectivityIndex | undefined;
+  nodeNumber?: number | undefined;
+  /** Today's date, as `YYYY-MM-DD`, for a definition that reads it. */
+  today?: string | undefined;
+  values?: ValueCache | undefined;
+}>;
+
+/** The sources in which `node` alone is on screen, in the role `node`. */
+const nodeSources = ({
+  node,
+  codebook,
+  network,
+  connectivity,
+  nodeNumber,
+  today,
+  values,
+}: NodeReads): LogicSources => {
+  const id = node[entityPrimaryKeyProperty];
+  return {
+    attributes: { node: node[entityAttributesProperty] },
+    entityIds: id === undefined ? {} : { node: id },
+    types: { node: node.type },
+    codebook,
+    network,
+    connectivity,
+    today,
+    values,
+    nodeNumbers: nodeNumber === undefined ? {} : { node: nodeNumber },
+  };
+};
+
 /**
  * The node's Label, in `locale`: its type's Label (`codebook.node[type]
  * .label`, read by `nodeLabelDefinition`), which is the type's own text; a
@@ -69,48 +107,27 @@ const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
  * no Label or dynamic attribute uses it.
  */
 export const evaluateNodeLabel = ({
-  node,
-  codebook,
   locale,
   formatters,
-  network,
-  connectivity,
   readAttribute,
-  nodeNumber,
-  today,
-  values,
   wordsOf,
-}: Readonly<{
-  node: NodeLabelInput;
-  codebook: ValuesCodebook;
-  locale: LocaleTag;
-  formatters: DynamicValueFormatters;
-  network?: NetworkIndex;
-  connectivity?: ConnectivityIndex;
-  readAttribute?: (role: 'node', variableId: string) => AttributeReading;
-  nodeNumber?: number;
-  /** Today's date, as `YYYY-MM-DD`, for a Label that reads it. */
-  today?: string;
-  values?: ValueCache;
-  /**
-   * The Label's resolved parts written as one line of plain text. Without
-   * it, the Label's words, values and all (the parts' `text`). A reader that
-   * shows the Label in a sentence of its own language gives one that sets
-   * each value apart, such as the interview's bidi isolation.
-   */
-  wordsOf?: (parts: readonly DynamicTextPart[]) => string;
-}>): NodeLabelReading => {
-  const id = node[entityPrimaryKeyProperty];
+  ...reads
+}: NodeReads &
+  Readonly<{
+    codebook: ValuesCodebook;
+    locale: LocaleTag;
+    formatters: DynamicValueFormatters;
+    readAttribute?: (role: 'node', variableId: string) => AttributeReading;
+    /**
+     * The Label's resolved parts written as one line of plain text. Without
+     * it, the Label's words, values and all (the parts' `text`). A reader that
+     * shows the Label in a sentence of its own language gives one that sets
+     * each value apart, such as the interview's bidi isolation.
+     */
+    wordsOf?: (parts: readonly DynamicTextPart[]) => string;
+  }>): NodeLabelReading => {
   const sources: LogicSources = {
-    attributes: { node: node[entityAttributesProperty] },
-    entityIds: id === undefined ? {} : { node: id },
-    types: { node: node.type },
-    codebook,
-    network,
-    connectivity,
-    today,
-    values,
-    nodeNumbers: nodeNumber === undefined ? {} : { node: nodeNumber },
+    ...nodeSources(reads),
     ...(readAttribute !== undefined && {
       readAttribute: (role, variableId) =>
         role === 'node'
@@ -216,6 +233,22 @@ export const labelPlan = (
     known.set(type, plan);
   }
   return plan;
+};
+
+/**
+ * Whether each condition that the Label of `node` reads (`LabelPlan`'s
+ * `conditions`, in the same order) is met on the node, read as every definition
+ * of its type is (`sourcesOfOwner`). It needs no plaintext, because conditions
+ * ask only whether an encrypted attribute has an answer.
+ */
+export const labelConditionsMet = (reads: NodeReads): readonly boolean[] => {
+  const sources = nodeSources(reads);
+  const owner = ownerInRole('node', sources);
+  if (owner === undefined) return [];
+  const own = sourcesOfOwner(owner, 'node', sources);
+  return labelPlan(reads.codebook, reads.node.type).conditions.map(
+    (conditionId) => conditionMet(conditionId, own) === true,
+  );
 };
 
 /** The key under which `attributesLabelMayShow` gives a node type to `textReads`. */

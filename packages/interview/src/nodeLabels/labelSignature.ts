@@ -1,17 +1,12 @@
 import {
   type ConnectivityIndex,
-  conditionMet,
+  labelConditionsMet,
   type LabelPlan,
   labelPlan,
   type NetworkIndex,
 } from '@codaco/network-query';
 import type { Codebook } from '@codaco/protocol-validation';
-import {
-  entityAttributesProperty,
-  entityPrimaryKeyProperty,
-  type NcNode,
-  readOwnProperty,
-} from '@codaco/shared-consts';
+import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 /** Whether a Label reads anything of the network besides its node's answers. */
 const labelReadsNetwork = (plan: LabelPlan): boolean =>
@@ -58,29 +53,18 @@ export const networkSignature = ({
   }
   if (plan.readsEdges) {
     signature += '|';
-    // The conditions are the type's own. Looked up only here, where they are
-    // read, because this runs for every node on screen at each change to the
-    // interview.
-    const definition = readOwnProperty(codebook?.node, node.type);
-    const sources = {
-      owner: `node ${node.type}`,
-      attributes: { node: node[entityAttributesProperty] },
-      entityIds: { node: id },
-      nodeType: node.type,
-      types: { node: node.type },
+    // Read only for a Label that asks about edges, because this runs for every
+    // node on screen at each change to the interview.
+    signature += labelConditionsMet({
+      node,
       codebook,
-      connectivity,
-      network,
       today,
-      nodeNumbers: nodeNumber === undefined ? {} : { node: nodeNumber },
-      conditions: definition?.conditions,
-      functions: definition?.functions,
-      variablesFor: (role: string) =>
-        role === 'node' ? (definition?.variables ?? {}) : undefined,
-    };
-    for (const conditionId of plan.conditions) {
-      signature += conditionMet(conditionId, sources) === true ? '1' : '0';
-    }
+      network,
+      connectivity,
+      nodeNumber,
+    })
+      .map((met) => (met ? '1' : '0'))
+      .join('');
   }
   return signature;
 };

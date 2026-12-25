@@ -23,6 +23,7 @@ export {
 export {
   attributesLabelMayShow,
   evaluateNodeLabel,
+  labelConditionsMet,
   type LabelPlan,
   labelPlan,
   type NodeLabelInput,
