@@ -341,12 +341,6 @@ export type EntityFilterRule = Exclude<
   InterviewRule | FunctionRule
 >;
 
-/** Whether a rule is about a node, an edge or the participant. */
-export const isEntityFilterRule = (
-  rule: FilterRule,
-): rule is EntityFilterRule =>
-  rule.type !== 'interview' && rule.type !== 'function';
-
 /**
  * A filter: the rules, and how they combine.
  *

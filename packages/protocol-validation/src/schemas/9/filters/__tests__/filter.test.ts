@@ -11,7 +11,6 @@ import {
   FilterSchema,
   FunctionRuleSchema,
   InterviewRuleSchema,
-  isEntityFilterRule,
   LAYOUT_RULE_OPERATORS,
   type FilterOperator,
 } from '../filter.ts';
@@ -183,23 +182,6 @@ describe('a rule about the interview or a function', () => {
     expect(getProtocolObjectKind(InterviewRuleSchema.shape.id)).toBe('rule');
     // Every node type with the starting Label has the same function rules.
     expect(getProtocolObjectKind(FunctionRuleSchema.shape.id)).toBeUndefined();
-  });
-
-  it('is told apart from a rule about an entity', () => {
-    const rules = [
-      ...(['node', 'edge', 'ego'] as const).map((type) => ({
-        id: testId(type),
-        type,
-        options: { attribute: 'mood', operator: 'EXISTS' },
-      })),
-      interviewRule({ operator: 'EXISTS' }),
-      functionRule({ operator: 'EXISTS' }),
-    ].map((rule) => filterRuleSchema.parse(rule));
-    expect(rules.filter(isEntityFilterRule).map(({ type }) => type)).toEqual([
-      'node',
-      'edge',
-      'ego',
-    ]);
   });
 });
 
