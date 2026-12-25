@@ -19,22 +19,20 @@ import { useReviewSessionStore } from './ReviewSessionProvider';
  * version sees the same review as the person who edits the draft.
  */
 const withReviewOfProtocol = (
-  { protocol, edit, reportError, review }: ProtocolEditorHost,
+  host: ProtocolEditorHost,
   lineageId: string,
-) => ({
-  protocol,
-  edit,
-  reportError,
+): ProtocolEditorHost => ({
+  ...host,
   review: {
-    ...review,
+    ...host.review,
     storage: {
-      ...review.storage,
+      ...host.review.storage,
       read: async (protocolId: string) => ({
-        ...(await review.storage.read(lineageId)),
+        ...(await host.review.storage.read(lineageId)),
         protocolId,
       }),
-      write: (record: Parameters<typeof review.storage.write>[0]) =>
-        review.storage.write({ ...record, protocolId: lineageId }),
+      write: (record: Parameters<typeof host.review.storage.write>[0]) =>
+        host.review.storage.write({ ...record, protocolId: lineageId }),
     },
   },
 });

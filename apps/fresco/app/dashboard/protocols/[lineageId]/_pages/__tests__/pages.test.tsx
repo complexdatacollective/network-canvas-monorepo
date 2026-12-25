@@ -702,6 +702,19 @@ describe('the Review page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('asks the model to write no stage numbers, because Fresco shows none', async () => {
+    const fetched = vi.fn(
+      (_url: string, _init: RequestInit) => new Promise<never>(() => undefined),
+    );
+    vi.stubGlobal('fetch', fetched);
+    await reviewed({}, []);
+    await startReview();
+    await waitFor(() => expect(fetched).toHaveBeenCalled());
+    expect(fetched.mock.calls[0]?.[1].body).toEqual(
+      expect.stringContaining('app shows no numbers on stages'),
+    );
+  });
+
   it('keeps a review running while another page is open, and asks only the model of the person', async () => {
     const fetched = vi.fn(() => new Promise<never>(() => undefined));
     vi.stubGlobal('fetch', fetched);
