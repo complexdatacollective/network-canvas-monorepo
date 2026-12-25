@@ -67,6 +67,7 @@ import { useDialogUploadCheckpoint } from '../../resources/useDialogUploadCheckp
 import type { ResourcePromotion } from '../../state/hooks.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
+import { useCodebookDefinitionSections } from '../codebookDefinitionSections.ts';
 import { codebookEditingMessages } from '../codebookMessages.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
 import {
@@ -99,7 +100,6 @@ import {
   InvalidCodebookDraftError,
   type CodebookEntityDraft,
 } from '../editing.ts';
-import { useCodebookDefinitionSections } from '../labelSectionSlot.ts';
 import {
   shapeMappingDraft,
   shapeMappingIssue,

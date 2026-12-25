@@ -10,6 +10,7 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import type { CodebookDefinitionSectionProps } from './codebookDefinitionSections.ts';
 import {
   codebookWithOwner,
   ownerWithDynamicAttribute,
@@ -21,7 +22,6 @@ import { DynamicAttributeEditor } from './dynamicAttributes/DynamicAttributeEdit
 import { DynamicAttributeRow } from './dynamicAttributes/DynamicAttributeRow.tsx';
 import { useDynamicAttributeDeletion } from './dynamicAttributes/useDynamicAttributeDeletion.ts';
 import type { CodebookEntityDraft } from './editing.ts';
-import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
 import { useStageUnderEdit } from './useStageUnderEdit.ts';
 
 const messages = defineMessages({

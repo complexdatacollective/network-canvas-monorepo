@@ -7,8 +7,8 @@ import { heldTranslations } from '@codaco/protocol-validation';
 import { CodebookTextField } from '../fields/dynamicText/CodebookTextField.tsx';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import type { CodebookDefinitionSectionProps } from './codebookDefinitionSections.ts';
 import { recordOf } from './codebookOwners.ts';
-import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
 
 const messages = defineMessages({
   label: {

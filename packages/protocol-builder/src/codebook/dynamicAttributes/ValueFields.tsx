@@ -14,6 +14,18 @@ import {
   isDynamicAttributeType,
 } from '@codaco/protocol-validation';
 
+import { CaseRules } from '../../fields/dynamicText/CaseRules.tsx';
+import {
+  type TextDefinitions,
+  useDynamicTextEnvironment,
+} from '../../fields/dynamicText/editorEnvironment.ts';
+import { writeConditionsTo } from '../../fields/dynamicText/LogicSettingsControls.tsx';
+import { useDefinitionsDraft } from '../../fields/dynamicText/useDefinitionsDraft.ts';
+import type { OptionValue } from '../../form/arrayFields/Options.tsx';
+import { asConditionDraft } from '../../localization/conditionText.ts';
+import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
+import type { CodebookSubject } from '../../protocol-context.ts';
+import { variableTypeLabel } from '../variableTypeLabels.ts';
 import {
   asBooleanDraft,
   asOptionCases,
@@ -26,24 +38,12 @@ import {
   type OptionOutcome,
   type ValueOutcome,
   type ValueType,
-} from '../../codebook/dynamicAttributes/attributeForm.ts';
-import { OwnerEnvironment } from '../../codebook/dynamicAttributes/OwnerEnvironment.tsx';
-import type { EditedAttribute } from '../../codebook/dynamicAttributes/ownerValues.ts';
-import { ValueCases } from '../../codebook/dynamicAttributes/ValueCases.tsx';
-import { noValueMessage } from '../../codebook/dynamicAttributes/ValuePicker.tsx';
-import { ValueRows } from '../../codebook/dynamicAttributes/ValueRows.tsx';
-import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
-import type { OptionValue } from '../../form/arrayFields/Options.tsx';
-import { asConditionDraft } from '../../localization/conditionText.ts';
-import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../protocol-context.ts';
-import { CaseRules } from '../dynamicText/CaseRules.tsx';
-import {
-  type TextDefinitions,
-  useDynamicTextEnvironment,
-} from '../dynamicText/editorEnvironment.ts';
-import { writeConditionsTo } from '../dynamicText/LogicSettingsControls.tsx';
-import { useDefinitionsDraft } from '../dynamicText/useDefinitionsDraft.ts';
+} from './attributeForm.ts';
+import { OwnerEnvironment } from './OwnerEnvironment.tsx';
+import type { EditedAttribute } from './ownerValues.ts';
+import { ValueCases } from './ValueCases.tsx';
+import { noValueMessage } from './ValuePicker.tsx';
+import { ValueRows } from './ValueRows.tsx';
 
 const messages = defineMessages({
   chooseOption: {

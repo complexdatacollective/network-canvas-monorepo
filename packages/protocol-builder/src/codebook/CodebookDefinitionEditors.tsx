@@ -5,15 +5,15 @@ import {
   CodebookDefinitionSlotContext,
 } from '../fields/dynamicText/codebookDefinitionSlot.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
+import {
+  type CodebookDefinitionSections,
+  CodebookDefinitionSectionsContext,
+} from './codebookDefinitionSections.ts';
 import { AttributePillDialog } from './dynamicAttributes/AttributePillDialog.tsx';
 import { StoredAttributeEditor } from './dynamicAttributes/StoredAttributeEditor.tsx';
 import DynamicAttributesSection from './DynamicAttributesSection.tsx';
 import { LabelDialog } from './LabelDialog.tsx';
 import LabelSection from './LabelSection.tsx';
-import {
-  type CodebookDefinitionSections,
-  CodebookDefinitionSectionsContext,
-} from './labelSectionSlot.ts';
 
 /** The sections of the codebook's editors that edit an owner's definitions. */
 const DEFINITION_SECTIONS: CodebookDefinitionSections = {
