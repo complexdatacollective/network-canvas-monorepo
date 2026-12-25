@@ -34,6 +34,7 @@ import type {
   Referenced,
   SectionWrite,
 } from '@codaco/protocol-builder-core/planning/types';
+import { unlessBlocked } from '@codaco/protocol-builder-core/planning/unlessBlocked';
 import {
   contentHash,
   type SectionDoc,
@@ -132,9 +133,6 @@ type History = Readonly<{
 }>;
 
 const NO_HISTORY: History = { userId: undefined, undo: [], redo: [] };
-
-const NOTHING_OWNED: ReadonlySet<ProtocolSectionId> =
-  new Set<ProtocolSectionId>();
 
 class SectionNotFoundError extends Error {
   readonly sectionId: ProtocolSectionId;
@@ -575,18 +573,14 @@ export class InMemoryProtocolStore {
         ...this.historyState(principal),
       };
     }
-    const changedSections = writes.map(([id]) => id);
-    const blocked = this.#planFor(principal).access.blockedBy(
-      changedSections,
-      NOTHING_OWNED,
-    );
-    if (blocked.length > 0) return { status: 'blocked', blocked };
+    const planned = unlessBlocked(this.#planFor(principal).access, writes);
+    if (planned.status === 'blocked') return planned;
     moveHistory();
     this.#writeAll(writes, this.#history);
     return {
       status: 'done',
       applied: true,
-      changedSections,
+      changedSections: writes.map(([id]) => id),
       ...this.historyState(principal),
     };
   }

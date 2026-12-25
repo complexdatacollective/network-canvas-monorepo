@@ -30,6 +30,7 @@ import type {
   Referenced,
   SectionWrite,
 } from './types.ts';
+import { NOTHING_OWNED, unlessBlocked } from './unlessBlocked.ts';
 
 type RemovalPlan = PlannedWrites | NotFound | Referenced | Blocked;
 
@@ -76,7 +77,7 @@ export function planDeleteLayout(
     context,
     seed,
     (after) => layoutReferences(assembledProtocol(after), layoutId).rules,
-    new Set<ProtocolSectionId>(),
+    NOTHING_OWNED,
   );
 }
 
@@ -151,20 +152,6 @@ function planRemoval(
   );
   if (remaining.length > 0) return { status: 'referenced', remaining };
   return unlessBlocked(access, [...seed, ...rewritten], owned);
-}
-
-function unlessBlocked(
-  access: PlanContext['access'],
-  writes: readonly SectionWrite[],
-  owned: ReadonlySet<ProtocolSectionId>,
-): PlannedWrites | Blocked {
-  const blocked = access.blockedBy(
-    writes.map(([id]) => id),
-    owned,
-  );
-  return blocked.length > 0
-    ? { status: 'blocked', blocked }
-    : { status: 'ok', writes };
 }
 
 function subjectSectionId(subject: CodebookSubject): ProtocolSectionId {
