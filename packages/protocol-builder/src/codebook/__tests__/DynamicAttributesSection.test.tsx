@@ -158,6 +158,8 @@ describe('deleting a dynamic attribute', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /^“Mood” cannot be deleted, because it is used by the stage “.+”\. Remove it from there first\.$/,
     );
+    // In the colour of every other problem.
+    expect(screen.getByRole('alert')).toHaveClass('text-destructive-ink');
     expect(screen.getByText('Mood')).toBeInTheDocument();
   });
 

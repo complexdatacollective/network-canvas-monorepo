@@ -13,6 +13,7 @@ import type { DynamicAttributeResult } from '../localization/useCodebookDynamicA
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { codebookWithOwner, recordOf } from './codebookOwners.ts';
 import { dynamicAttributeEntries } from './components/DynamicAttributeList.tsx';
+import { DeletionRefusal } from './dynamicAttributes/DeletionRefusal.tsx';
 import { DynamicAttributeEditor } from './dynamicAttributes/DynamicAttributeEditor.tsx';
 import { DynamicAttributeRow } from './dynamicAttributes/DynamicAttributeRow.tsx';
 import { useDynamicAttributeDeletion } from './dynamicAttributes/useDynamicAttributeDeletion.ts';
@@ -162,7 +163,6 @@ export default function DynamicAttributesSection({
         <ul aria-label="Dynamic attributes">
           {dynamicAttributes.map((attribute) => {
             const { id, name } = attribute;
-            const refusal = refusalOf(attribute);
             return (
               <li
                 key={id}
@@ -197,11 +197,7 @@ export default function DynamicAttributesSection({
                     </div>
                   }
                 />
-                {refusal !== undefined && (
-                  <p className="text-destructive mt-1 text-sm" role="alert">
-                    {refusal}
-                  </p>
-                )}
+                <DeletionRefusal>{refusalOf(attribute)}</DeletionRefusal>
               </li>
             );
           })}

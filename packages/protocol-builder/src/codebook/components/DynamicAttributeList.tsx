@@ -6,16 +6,14 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import {
-  DYNAMIC_ATTRIBUTE_TYPES,
-  type DynamicAttributeType,
-} from '@codaco/protocol-validation';
+import { isDynamicAttributeType } from '@codaco/protocol-validation';
 
 import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { codebookOwnerOf, recordOf } from '../codebookOwners.ts';
+import { DeletionRefusal } from '../dynamicAttributes/DeletionRefusal.tsx';
 import {
   CodebookRow,
   type DynamicAttributeEntry,
@@ -54,11 +52,6 @@ export const nodeLabelNameMessages = defineMessages({
       'Second line of the label entry in the codebook, in the printable protocol summary, and in the list of what can be inserted into text. The label is the text shown on the node during the interview.',
   },
 });
-
-const isDynamicAttributeType = (
-  value: unknown,
-): value is DynamicAttributeType =>
-  DYNAMIC_ATTRIBUTE_TYPES.some((type) => type === value);
 
 /**
  * The dynamic attributes of a codebook owner, by name, read leniently: the
@@ -178,41 +171,34 @@ export default function DynamicAttributeList({
           className="flex flex-col gap-2"
           aria-label={`${name} dynamic attributes`}
         >
-          {entries.map((attribute) => {
-            const refusal = refusalOf(attribute);
-            return (
-              <li key={attribute.id}>
-                <div className="flex min-w-0 items-center gap-2">
-                  <DynamicAttributeRow
-                    attribute={attribute}
-                    owner={owner}
-                    codebook={codebook}
+          {entries.map((attribute) => (
+            <li key={attribute.id}>
+              <div className="flex min-w-0 items-center gap-2">
+                <DynamicAttributeRow
+                  attribute={attribute}
+                  owner={owner}
+                  codebook={codebook}
+                  disabled={disabled}
+                  {...(onEdit !== undefined && {
+                    onEdit: () => onEdit(attribute.id),
+                  })}
+                />
+                {onDelete !== undefined && (
+                  <IconButton
+                    type="button"
+                    variant="text"
+                    color="destructive"
+                    size="sm"
+                    icon={<Trash2 aria-hidden />}
                     disabled={disabled}
-                    {...(onEdit !== undefined && {
-                      onEdit: () => onEdit(attribute.id),
-                    })}
+                    aria-label={`Delete dynamic attribute ${attribute.name}`}
+                    onClick={() => remove(attribute)}
                   />
-                  {onDelete !== undefined && (
-                    <IconButton
-                      type="button"
-                      variant="text"
-                      color="destructive"
-                      size="sm"
-                      icon={<Trash2 aria-hidden />}
-                      disabled={disabled}
-                      aria-label={`Delete dynamic attribute ${attribute.name}`}
-                      onClick={() => remove(attribute)}
-                    />
-                  )}
-                </div>
-                {refusal !== undefined && (
-                  <p className="text-destructive mt-1 text-sm" role="alert">
-                    {refusal}
-                  </p>
                 )}
-              </li>
-            );
-          })}
+              </div>
+              <DeletionRefusal>{refusalOf(attribute)}</DeletionRefusal>
+            </li>
+          ))}
         </ul>
       )}
     </div>
