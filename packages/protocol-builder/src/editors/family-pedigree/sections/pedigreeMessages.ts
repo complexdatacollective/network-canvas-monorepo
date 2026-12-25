@@ -149,9 +149,9 @@ export const familyPedigreeMessages = defineMessages({
   nameHint: {
     id: 'protocolBuilder.pedigree.nameAttributeHint',
     defaultMessage:
-      'Select an attribute to store each family member’s name. If a name is left blank, a description of the family member’s relationship to the participant, such as “Maternal aunt”, is stored as their name when the participant leaves the stage. Its wording depends on the “Words for family members” setting.',
+      'Select an attribute to store each family member’s name. If a name is left blank, a description of the family member’s relationship to the participant, such as “Maternal aunt”, is stored as their name when the participant leaves the stage. Its wording depends on the “Family member wording” setting.',
     description:
-      'Guidance under the control where the researcher chooses the attribute that stores each family member’s name. During the stage, a family member whose name is blank is described by their relationship to the participant; that description is stored in the attribute when the participant leaves the stage. “Words for family members” is the name of a setting of this stage that affects how these descriptions are worded, and is translated as it is on that setting.',
+      'Guidance under the control where the researcher chooses the attribute that stores each family member’s name. During the stage, a family member whose name is blank is described by their relationship to the participant; that description is stored in the attribute when the participant leaves the stage. “Family member wording” is the name of a setting of this stage that affects how these descriptions are worded, and is translated as it is on that setting.',
   },
   namePromptLabel: {
     id: 'protocolBuilder.pedigree.namePromptLabel',

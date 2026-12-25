@@ -885,8 +885,8 @@ describe('the attributes a passphrase protects', () => {
     });
 
     /**
-     * A node type's Label and dynamic attributes choose their wording by the
-     * type's own conditions, whose rules read the node's answers, and the
+     * A node type’s Label chooses its wording, and its dynamic attributes their
+     * values, by the type’s own conditions, whose rules read the node's answers, and the
      * schema refuses a comparison on an encrypted attribute there too.
      */
     describe('in its node type’s conditions', () => {

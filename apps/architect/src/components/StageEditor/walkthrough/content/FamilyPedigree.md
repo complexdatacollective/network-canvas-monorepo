@@ -181,7 +181,7 @@ A ring in the toolbar fills to show the participant their progress, and interact
 
 Nomination prompts ask the participant to select any family member with a given attribute, such as "Who in your family has had heart disease?" Switch on this section to add them.
 
-Each prompt records a true or false attribute: true for everyone the participant selects, false for anyone they select and then deselect, and blank for everyone else.
+Each prompt records a Boolean attribute: true for everyone the participant selects, false for anyone they select and then deselect, and blank for everyone else.
 
 > Do: Use a nomination prompt when you want to know which relatives a condition applies to. The participant looks over the whole family and selects everyone it applies to, instead of answering the same question for each person one at a time.
 
