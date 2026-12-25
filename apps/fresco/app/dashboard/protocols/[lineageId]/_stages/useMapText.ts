@@ -3,12 +3,12 @@ import { useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
-import { describeRule } from '@codaco/protocol-builder/rules/ruleDescription';
 import type {
   CurrentProtocol,
   Filter,
   FinishOutcome,
 } from '@codaco/protocol-validation';
+import { describeCondition } from '~/lib/protocol-editing/describeCondition';
 import {
   type MapDecision,
   type MapItem,
@@ -198,7 +198,6 @@ export const useMapText = (
 ): MapText => {
   const intl = useAppIntl();
   return useMemo(() => {
-    const { codebook, localization } = protocol;
     const stages = stagesOf(items);
     const byId = new Map(items.map((item) => [item.id, item]));
     const decisions = new Map(
@@ -213,15 +212,8 @@ export const useMapText = (
     const nameOfStage = (stageId: string) =>
       labels.get(stageId) || intl.formatMessage(messages.unnamed);
 
-    const condition = ({ rules, join }: Filter) =>
-      intl.formatList(
-        rules
-          .map(
-            (rule) => describeRule({ rule, codebook, intl, localization }).text,
-          )
-          .filter((sentence) => sentence !== ''),
-        { type: join === 'OR' ? 'disjunction' : 'conjunction' },
-      );
+    const condition = (filter: Filter) =>
+      describeCondition(filter, protocol, intl);
 
     /** The stage that a path leads to: a decision point is part of a stage. */
     const destinationOf = ({ to }: MapLink) => {
@@ -312,7 +304,7 @@ export const useMapText = (
     };
 
     return {
-      lang: localization.defaultLocale,
+      lang: protocol.localization.defaultLocale,
       nameOf,
       nameOfStage,
       kindOf: (stage) =>

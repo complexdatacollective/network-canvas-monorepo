@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   chooseInterfacePath,
+  comparePath,
   newStagePath,
   parseSource,
   placeAt,
   protocolPath,
+  publishPath,
   skipLogicPath,
 } from '../paths';
 import type { FrescoPlace } from '../viewModels';
@@ -143,5 +145,24 @@ describe('placeAt', () => {
     '/dashboard/participants/one/draft/stages',
   ])('names no place at %s', (path) => {
     expect(read(path)).toBeNull();
+  });
+});
+
+describe('publishPath', () => {
+  it('opens the publish dialog over the overview of the draft', () => {
+    expect(publishPath('study')).toBe(
+      '/dashboard/protocols/study/draft/overview?dialog=publish',
+    );
+  });
+});
+
+describe('comparePath', () => {
+  it('compares a source with another one', () => {
+    expect(comparePath('study', 'draft', 'v3')).toBe(
+      '/dashboard/protocols/study/draft/compare?with=v3',
+    );
+    expect(comparePath('study', 'v2', 'v1')).toBe(
+      '/dashboard/protocols/study/v2/compare?with=v1',
+    );
   });
 });

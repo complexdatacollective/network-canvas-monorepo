@@ -94,6 +94,24 @@ export const skipLogicPath = (
   return path;
 };
 
+/** The address of the draft with the dialog that publishes it. */
+export const publishPath = (lineageId: string): Route => {
+  const path = `${protocolPath(lineageId, 'draft', { page: 'overview' })}?dialog=publish`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
+/** The address that shows what is different between a source and another one. */
+export const comparePath = (
+  lineageId: string,
+  source: SourceId,
+  other: SourceId,
+): Route => {
+  const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/${source}/compare?with=${other}`;
+  if (!isRoute(path)) throw new Error(`${path} is not an address`);
+  return path;
+};
+
 /** The address where a person chooses the interface of a stage to add. */
 export const chooseInterfacePath = (lineageId: string, at: number): Route => {
   const path = `/dashboard/protocols/${encodeURIComponent(lineageId)}/draft/stages/new?at=${at}`;

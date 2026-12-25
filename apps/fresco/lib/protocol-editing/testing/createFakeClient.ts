@@ -28,6 +28,11 @@ type FakeClientOptions = Readonly<{
   lease?: LeaseView;
   saves?: SaveState;
   review?: Partial<Omit<PublishReview, 'sequence'>>;
+  /**
+   * What the published versions contain, by the id of the row. Null is a
+   * version of an older schema. Any other version is the same as `protocol`.
+   */
+  published?: Readonly<Record<string, CurrentProtocol | null>>;
 }>;
 
 type FakeClient = Omit<ProtocolEditingClient, 'host'> &
@@ -53,6 +58,7 @@ export function createFakeClient({
   lease: initialLease = EDITING,
   saves: initialSaves = 'saved',
   review = {},
+  published = {},
 }: FakeClientOptions): FakeClient {
   const lease = createValue(initialLease);
   const saves = createValue(initialSaves);
@@ -104,6 +110,8 @@ export function createFakeClient({
 
   const currentReview = (): PublishReview => ({
     nextVersion: 1,
+    liveVersion: null,
+    unchanged: false,
     issues: [],
     changes: [],
     dataChanges: [],
@@ -176,6 +184,20 @@ export function createFakeClient({
             : { data: null, error: 'draft-changed' },
         );
       },
+    },
+    versions: {
+      read: (rowId) => {
+        const version = published[rowId];
+        return Promise.resolve({
+          data: version === undefined ? protocol : version,
+          error: null,
+        });
+      },
+      makeLive: () => Promise.resolve(DONE),
+      editFrom: () => Promise.resolve({ data: 'open', error: null }),
+      duplicate: () =>
+        Promise.resolve({ data: { lineageId: 'copy' }, error: null }),
+      discard: () => Promise.resolve({ data: 'discarded', error: null }),
     },
     setLease,
     setSaves: saves.set,

@@ -7,6 +7,7 @@ import { publishProtocol, reviewPublication } from '~/actions/protocolVersions';
 import type { ShapeChange } from '~/lib/protocol/shapeChanges';
 
 import type { ProtocolEditingClient } from './client';
+import { compareProtocols } from './compareProtocols';
 import { noAnswer } from './noAnswer';
 import type { FrescoPlace, Issue, PublishReview } from './viewModels';
 
@@ -98,6 +99,8 @@ type PublisherOptions = Readonly<{
   tabId: () => Promise<string>;
   fence: () => bigint | null;
   protocol: () => CurrentProtocol;
+  /** A published version, or null when it has an older schema. */
+  readVersion: ProtocolEditingClient['versions']['read'];
   intl: () => IntlShape;
   reportError: (error: unknown, context: string) => void;
 }>;
@@ -107,6 +110,7 @@ export function createPublisher({
   tabId,
   fence,
   protocol,
+  readVersion,
   intl,
   reportError,
 }: PublisherOptions): ProtocolEditingClient['publish'] {
@@ -121,6 +125,9 @@ export function createPublisher({
         const review = await reviewPublication(lineageId);
         if (review === null) throw new Error('The protocol has no draft');
         const { live, based } = review;
+        const before = live && (await readVersion(live.versionId));
+        if (before !== null && before.error !== null) return before;
+        const from = before && before.data;
         const invalid = review.issues.map(({ code, path, message }): Issue => ({
           id: `${code}:${path.join('.')}`,
           severity: 'blocks-publishing',
@@ -138,8 +145,14 @@ export function createPublisher({
         const data: PublishReview = {
           sequence: Number(review.sequence),
           nextVersion: review.nextVersion,
+          liveVersion: live?.versionNumber ?? null,
+          unchanged: review.unchanged,
           issues: [...invalid, ...missing],
-          changes: [],
+          changes:
+            live === null
+              ? []
+              : from &&
+                compareProtocols({ from, to: protocol(), intl: intl() }),
           dataChanges: review.dataChanges?.map((change) =>
             describeDataChange(change, intl()),
           ) ?? [intl().formatMessage(messages.dataChangesUnknown)],

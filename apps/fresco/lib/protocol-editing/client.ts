@@ -2,6 +2,7 @@ import type {
   ProtocolEditorHost,
   Readable,
 } from '@codaco/protocol-builder/host/editorHost';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type {
   LeaseRequest,
@@ -51,5 +52,23 @@ export type ProtocolEditingClient = Readonly<{
         requestId: string;
       }>,
     ) => Promise<PublishOutcome>;
+  }>;
+  versions: Readonly<{
+    /** A published version, or null when it has an older schema. */
+    read: (rowId: string) => Promise<Outcome<CurrentProtocol | null>>;
+    /** Uses a published version for new interviews. */
+    makeLive: (rowId: string) => Promise<Outcome<null>>;
+    /**
+     * Starts the draft again from a version, and lets this tab edit it. A draft
+     * with unpublished changes stays as it is, unless `replaceChanges` says
+     * that a copy of it is to be kept.
+     */
+    editFrom: (
+      input: Readonly<{ rowId: string; replaceChanges: boolean }>,
+    ) => Promise<Outcome<'open' | 'hasChanges'>>;
+    /** Makes a new protocol from the draft, or from the live version. */
+    duplicate: () => Promise<Outcome<Readonly<{ lineageId: string }>>>;
+    /** Without a published version, the protocol is deleted with its draft. */
+    discard: () => Promise<Outcome<'discarded' | 'deleted'>>;
   }>;
 }>;

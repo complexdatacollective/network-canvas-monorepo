@@ -32,6 +32,7 @@ import { createPublisher } from '~/lib/protocol-editing/publisher';
 import { createRemoteAdapter } from '~/lib/protocol-editing/remoteAdapter';
 import { connectRemote } from '~/lib/protocol-editing/remoteConnection';
 import { tabId } from '~/lib/protocol-editing/tabId';
+import { createVersionActions } from '~/lib/protocol-editing/versionActions';
 import { createVersionHost } from '~/lib/protocol-editing/versionHost';
 import type {
   LeaseView,
@@ -263,6 +264,19 @@ function connectDraft({
     };
   };
 
+  const versions = createVersionActions({
+    lineageId,
+    tabId,
+    fence: lease.fence,
+    settled: writer.saves.settled,
+    replaced: async () => {
+      await feed.refresh();
+      void writer.loadHistory();
+    },
+    intl,
+    reportError,
+  });
+
   return {
     client: {
       host: () => hostOf(host),
@@ -282,9 +296,11 @@ function connectDraft({
         tabId,
         fence: lease.fence,
         protocol: () => hostOf(host).protocol.getSnapshot().protocol,
+        readVersion: versions.read,
         intl,
         reportError,
       }),
+      versions,
     },
     loaded,
     signedOut: remote.signedOut,
@@ -320,7 +336,7 @@ const refuse = () =>
   Promise.resolve({ data: null, error: 'not-editor' } as const);
 
 function connectVersion({
-  summary: { name, versions },
+  summary: { lineageId, name, versions },
   source,
   basics,
   intl,
@@ -375,6 +391,15 @@ function connectVersion({
         settled: () => Promise.resolve(true),
       },
       publish: { review: refuse, confirm: refuse },
+      versions: createVersionActions({
+        lineageId,
+        tabId,
+        fence: () => null,
+        settled: () => Promise.resolve(true),
+        replaced: () => Promise.resolve(),
+        intl,
+        reportError,
+      }),
     },
     loaded: loaded.promise,
     signedOut: remote.signedOut,
