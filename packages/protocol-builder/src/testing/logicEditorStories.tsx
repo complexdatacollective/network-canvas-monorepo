@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, spyOn } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import Surface from '@codaco/fresco-ui/layout/Surface';
 import {
   type Codebook,
   dynamicValueNameFor,
@@ -110,6 +111,55 @@ const DEFINITIONS: TextDefinitions = {
   functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
 };
 
+const FOUND_NAME = testId('conditional-text/function/name');
+const FOUND_LABEL = testId('conditional-text/function/label');
+const NODE_NUMBER = testId('conditional-text/function/number');
+const HAS_NAME = testId('conditional-text/condition/name');
+const HAS_LABEL = testId('conditional-text/condition/label');
+const answeredRule = (found: string) => ({
+  id: testId(`conditional-text/rule/${found}`),
+  type: 'function',
+  options: { function: found, operator: 'EXISTS' },
+});
+const functionValue = (id: string) =>
+  `{${dynamicValueNameFor({ kind: 'function', id })}}`;
+/**
+ * What the default label of a node type says: the attribute found by one name,
+ * or by another, or the node's number.
+ */
+export const FOUND_DEFINITIONS: TextDefinitions = {
+  conditions: {
+    [HAS_NAME]: {
+      about: 'node',
+      join: 'AND',
+      rules: [
+        answeredRule(FOUND_NAME),
+        {
+          id: testId('conditional-text/rule/person'),
+          type: 'node',
+          options: { type: PERSON, attribute: AGE, operator: 'EXISTS' },
+        },
+      ],
+    },
+    [HAS_LABEL]: { about: 'node', rules: [answeredRule(FOUND_LABEL)] },
+  },
+  functions: {
+    [FOUND_NAME]: {
+      function: 'findAttribute',
+      about: 'node',
+      search: { text: 'name' },
+    },
+    [FOUND_LABEL]: {
+      function: 'findAttribute',
+      about: 'node',
+      search: { text: 'label' },
+    },
+    [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+  },
+};
+/** The string that goes with `FOUND_DEFINITIONS`. */
+export const FOUND_MESSAGE = `{${conditionName(HAS_NAME)}, select, true {${functionValue(FOUND_NAME)}} other {{${conditionName(HAS_LABEL)}, select, true {${functionValue(FOUND_LABEL)}} other {Node ${functionValue(NODE_NUMBER)}}}}}`;
+
 /** Words that change with whether the person is an adult. */
 export const byAge = (adult: string, otherwise: string) =>
   `{${conditionName(ADULT)}, select, true {${adult}} other {${otherwise}}}`;
@@ -137,6 +187,10 @@ type HarnessProps = Readonly<{
   width?: number;
   /** The direction of the string's language. */
   dir?: 'ltr' | 'rtl';
+  /** The conditions and functions of the stage. */
+  definitions?: TextDefinitions;
+  /** Whether it is in a section, which is a surface one level above the page. */
+  inSection?: boolean;
 }>;
 
 /** A string of a stage about a Person node, with the stage's definitions. */
@@ -147,9 +201,11 @@ export function LogicEditorHarness({
   wordsOnly = false,
   width,
   dir,
+  definitions: given = DEFINITIONS,
+  inSection = false,
 }: HarnessProps) {
   const [text, setText] = useState(message);
-  const [definitions, setDefinitions] = useState(DEFINITIONS);
+  const [definitions, setDefinitions] = useState(given);
   const owner: EditorOwner = {
     owner: { kind: 'stage' },
     definitions,
@@ -181,6 +237,26 @@ export function LogicEditorHarness({
     },
   };
   const label = multiLine ? 'Page content' : 'Prompt';
+  const field = (
+    <>
+      <span id="string-label" className="mb-2 block font-semibold">
+        {label}
+      </span>
+      <DynamicMessageEditor
+        id="string"
+        name="string"
+        ariaLabelledBy="string-label"
+        ariaDescribedBy=""
+        readOnly={readOnly}
+        markdown
+        singleLine={!multiLine}
+        message={text}
+        onMessageChange={(next) => setText(next ?? '')}
+        locale="en"
+        site={site}
+      />
+    </>
+  );
   return (
     <ProtocolLocalizationProvider
       localization={{ defaultLocale: 'en', locales: ['en'] }}
@@ -188,22 +264,15 @@ export function LogicEditorHarness({
       <DialogProvider>
         <EditorOwnerContext value={owner}>
           <div className="mx-auto max-w-4xl p-8" style={{ width }} dir={dir}>
-            <span id="string-label" className="mb-2 block font-semibold">
-              {label}
-            </span>
-            <DynamicMessageEditor
-              id="string"
-              name="string"
-              ariaLabelledBy="string-label"
-              ariaDescribedBy=""
-              readOnly={readOnly}
-              markdown
-              singleLine={!multiLine}
-              message={text}
-              onMessageChange={(next) => setText(next ?? '')}
-              locale="en"
-              site={site}
-            />
+            {inSection ? (
+              <Surface noContainer spacing="none" shadow="none">
+                <Surface noContainer spacing="sm" data-testid="section">
+                  {field}
+                </Surface>
+              </Surface>
+            ) : (
+              field
+            )}
             <output data-testid="message" hidden>
               {text}
             </output>
