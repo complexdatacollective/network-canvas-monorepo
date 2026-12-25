@@ -83,6 +83,7 @@ import {
   withoutRosterLayoutNamesOf,
   withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
+import { getEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
   CodebookNameSchema,
   normalizeCodebookName,
@@ -94,12 +95,7 @@ import { getVariablesForSubject } from '~/selectors/codebook';
 import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getLayoutEntries } from '~/selectors/codebook/layouts';
-import {
-  getEdgeIndex,
-  getEntityTypeUsageHitsById,
-  getNodeIndex,
-  utils,
-} from '~/selectors/indexes';
+import { getEdgeIndex, getNodeIndex, utils } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
 
@@ -379,17 +375,17 @@ const edgeTypeNamingNodeTypeInRule = (
   entity: Entity,
   type: string,
 ): string | undefined => {
-  if (entity !== 'node') return undefined;
-  const hit = (getEntityTypeUsageHitsById(state).get(type) ?? []).find(
-    ({ entity: hitEntity, path }) =>
-      hitEntity === 'node' &&
-      path[0] === 'codebook' &&
-      path[1] === 'edge' &&
-      path[3] === 'endpointRules',
+  const codebook = getProtocol(state)?.codebook;
+  if (entity !== 'node' || !codebook) return undefined;
+  const edgeType = Object.entries(codebook.edge ?? {}).find(([edgeTypeId]) =>
+    getEndpointRules(codebook, edgeTypeId)?.some(
+      ({ sourceType, targetType }) =>
+        sourceType === type || targetType === type,
+    ),
   );
-  const edgeTypeId = hit?.path[2];
-  if (typeof edgeTypeId !== 'string') return undefined;
-  return getProtocol(state)?.codebook.edge?.[edgeTypeId]?.name ?? edgeTypeId;
+  if (edgeType === undefined) return undefined;
+  const [edgeTypeId, { name }] = edgeType;
+  return name ?? edgeTypeId;
 };
 
 export const deleteTypeAsync = createAppAsyncThunk(
