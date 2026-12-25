@@ -15,16 +15,14 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { stageMapsColumnTo, VariableTypes } from '@codaco/protocol-validation';
 
+import { ownerTypeName } from '../../../codebook/dynamicAttributes/attributePlaces.ts';
 import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
 import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { quotedNameListValue } from '../../../naming/quotedNameList.ts';
-import type {
-  AttributeSubject,
-  CodebookSubject,
-} from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
@@ -440,12 +438,6 @@ export default function EncryptedAttributesSection() {
     return clearType(view);
   };
 
-  /** What a message calls an owner in the codebook, beside its kind. */
-  const ownerName = (owner: CodebookSubject): string =>
-    'type' in owner
-      ? (protocolContext.codebook[owner.entity]?.[owner.type]?.name ?? '')
-      : '';
-
   /**
    * Why an attribute cannot be encrypted, encoded, or undefined when it can.
    *
@@ -495,13 +487,13 @@ export default function EncryptedAttributesSection() {
         ? createMessageError(anonymisationMessages.attributeUsedByTypeRule, {
             attributeName,
             ruleCount,
-            typeName: ownerName(owner),
+            typeName: ownerTypeName(codebook, owner),
           })
         : createMessageError(anonymisationMessages.attributeUsedByOwnerRule, {
             attributeName,
             ruleCount,
             entity: owner.entity,
-            typeName: ownerName(owner),
+            typeName: ownerTypeName(codebook, owner),
           });
     }
     if (blockers.stageFunctions.length > 0) {
@@ -522,7 +514,7 @@ export default function EncryptedAttributesSection() {
         {
           attributeName,
           entity: functionOwner.entity,
-          typeName: ownerName(functionOwner),
+          typeName: ownerTypeName(codebook, functionOwner),
         },
       );
     }
