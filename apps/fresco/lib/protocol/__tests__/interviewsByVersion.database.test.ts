@@ -273,7 +273,7 @@ describe('the lists of the dashboard', () => {
       ]),
     ).toEqual([
       ['second', 2, 'Second name', 1],
-      ['first', 1, 'first.netcanvas', 1],
+      ['first', 1, 'first', 1],
     ]);
   });
 
@@ -337,7 +337,7 @@ describe('the lists of the dashboard', () => {
         ])
         .toSorted(([a], [b]) => String(a).localeCompare(String(b))),
     ).toEqual([
-      ['p', 'first', 1, 'first.netcanvas'],
+      ['p', 'first', 1, 'first'],
       ['q', 'first', 2, 'Second name'],
     ]);
   });

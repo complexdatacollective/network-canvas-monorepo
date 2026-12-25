@@ -13,6 +13,7 @@ import { prisma } from '~/lib/db';
 import { readDraft } from '~/lib/protocol-draft/draftStore';
 import { listTemplates } from '~/lib/protocol-templates/templates';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
 const { requireApiAuth, isStorageReady, written } = vi.hoisted(() => ({
   requireApiAuth: vi.fn(),
@@ -32,6 +33,10 @@ vi.mock('~/queries/storageProvider', () => ({ isStorageReady }));
 vi.mock('~/lib/storage/config', () => ({
   getStorageConfig: async () => ({ provider: 's3' }),
 }));
+vi.mock(import('~/lib/storage/unreferencedFiles'), async (original) => {
+  const actual = await original();
+  return { ...actual, recordUpload: vi.fn(actual.recordUpload) };
+});
 vi.mock('~/lib/storage/layers/StorageLayer', () => ({
   getStorageLayer: () =>
     Promise.resolve(
@@ -160,6 +165,21 @@ describe('a protocol from a template', () => {
     await create();
     expect(written).toHaveBeenCalledTimes(10);
     expect(await prisma.asset.count()).toBe(10);
+  });
+
+  it('uploads a file again when its first upload cannot be used any more', async () => {
+    // An upload without a record is one that a sweep has already deleted.
+    vi.mocked(recordUpload).mockResolvedValueOnce();
+    expect(
+      await createProtocolFromTemplate({
+        templateId: 'transnational-networks',
+        name: 'My study',
+      }),
+    ).toMatchObject({ status: 'created' });
+    expect(written).toHaveBeenCalledTimes(2);
+    expect(
+      await prisma.asset.findMany({ where: { type: 'geojson' } }),
+    ).toMatchObject([{ key: 'key-2' }]);
   });
 
   it('needs file storage only when it contains files', async () => {

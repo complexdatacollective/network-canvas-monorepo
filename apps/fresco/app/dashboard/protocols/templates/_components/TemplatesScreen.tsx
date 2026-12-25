@@ -1,8 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import type { ComponentProps } from 'react';
 
+import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import TemplateGallery from './TemplateGallery';
@@ -11,12 +11,12 @@ import TemplateGallery from './TemplateGallery';
 export default function TemplatesScreen(
   props: Omit<ComponentProps<typeof TemplateGallery>, 'onCreated'>,
 ) {
-  const router = useRouter();
+  const router = useGuardedRouter();
   return (
     <TemplateGallery
       {...props}
       onCreated={(lineageId) =>
-        router.push(protocolPath(lineageId, 'draft', { page: 'stages' }))
+        void router.push(protocolPath(lineageId, 'draft', { page: 'stages' }))
       }
     />
   );

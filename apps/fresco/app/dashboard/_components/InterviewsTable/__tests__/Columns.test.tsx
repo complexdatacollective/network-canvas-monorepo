@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 const interview = (
   versionNumber: number,
   schemaVersion: number,
+  isSynthetic = false,
 ): GetInterviewsQuery[number] => ({
   id: `interview-${versionNumber}`,
   startTime: new Date(0),
@@ -24,7 +25,7 @@ const interview = (
   lastUpdated: new Date(0),
   currentStep: 1,
   protocolId: `protocol-${versionNumber}`,
-  isSynthetic: false,
+  isSynthetic,
   participant: { identifier: `participant-${versionNumber}` },
   protocol: {
     name: 'Networks',
@@ -39,12 +40,14 @@ const interview = (
 function Cells() {
   const intl = useAppIntl();
   const { table } = useClientDataTable({
-    data: [interview(1, 8), interview(2, 9)],
+    data: [interview(1, 8), interview(2, 9, true)],
     columns: getInterviewColumns(
       intl,
       { nodeTypes: [], edgeTypes: [] },
       [],
-    ).filter(({ id }) => id === 'version' || id === 'progress'),
+    ).filter(({ id }) =>
+      ['identifier', 'version', 'progress'].includes(id ?? ''),
+    ),
   });
   return (
     <table>
@@ -80,6 +83,14 @@ describe('the columns of the interviews', () => {
     expect(screen.getByRole('img', { name: 'Version 1' })).toBeVisible();
     expect(current).toHaveTextContent('v2');
     expect(current).not.toHaveTextContent('Schema');
+  });
+
+  it('mark a synthetic interview', () => {
+    show();
+    const [collected, synthetic] = screen.getAllByRole('row');
+    expect(synthetic).toHaveTextContent('participant-2Synthetic');
+    expect(collected).toHaveTextContent('participant-1');
+    expect(collected).not.toHaveTextContent('Synthetic');
   });
 
   it('show the progress as a percentage', () => {

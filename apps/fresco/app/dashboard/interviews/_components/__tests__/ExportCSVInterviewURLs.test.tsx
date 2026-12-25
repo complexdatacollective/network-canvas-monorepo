@@ -18,7 +18,7 @@ const protocol: ProtocolWithInterviews = {
   id: 'protocol-1',
   liveVersionId: 'protocol-1',
   versionNumber: 1,
-  name: 'Wave 1.5.netcanvas',
+  name: 'Wave 1.5',
   schemaVersion: 9,
   description: null,
   importedAt: new Date(0),

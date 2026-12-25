@@ -8,6 +8,7 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { duplicateProtocol, startDraft } from '~/actions/createProtocol';
+import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { versionFileUrl } from '~/lib/protocol-editing/downloadProtocol';
 import { protocolPath, upgradePath } from '~/lib/protocol-editing/paths';
 import type { ListedProtocol } from '~/queries/protocolSummary';
@@ -71,6 +72,7 @@ export function useProtocolActions(
   viewerId: string,
 ) {
   const router = useRouter();
+  const { push } = useGuardedRouter();
   const { add, promise } = useToast();
   const { download } = useDownloadFile();
 
@@ -82,7 +84,7 @@ export function useProtocolActions(
     try {
       const { status } = await startDraft(lineageId);
       if (status !== 'open') throw new Error(`Not opened: ${status}`);
-      router.push(draftPath);
+      void push(draftPath);
     } catch {
       add({
         variant: 'destructive',

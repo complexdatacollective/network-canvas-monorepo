@@ -61,8 +61,6 @@ export async function findSame(
   return null;
 }
 
-const withoutExtension = (name: string) => name.replace(/\.netcanvas$/i, '');
-
 /**
  * The protocols that a protocol could be the next version of, those with the
  * same content hash first.
@@ -102,7 +100,7 @@ export async function findCandidates(
   const protocols = [
     ...lineages.map(({ lineageId, live, versions: all }) => ({
       lineageId,
-      name: withoutExtension(displayNameOf(live)),
+      name: displayNameOf(live),
       liveVersion: versionNumberOf(live),
       hashes: all.map((version) => version.hash),
       assets: [...all, draftOf.get(lineageId)].flatMap(

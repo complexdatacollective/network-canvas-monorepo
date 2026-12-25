@@ -26,11 +26,11 @@ export const lineagesWhere = (
 });
 
 /**
- * The name that screens show. `name` is the name of the imported file in a row
- * that was stored before versions existed, and the exports keep it.
+ * The name that screens show. In a row that was stored before versions existed,
+ * `name` is the name of the imported file, and the exports keep it.
  */
 export const displayNameOf = (row: { ownName: string | null; name: string }) =>
-  row.ownName ?? row.name;
+  row.ownName ?? row.name.replace(/\.netcanvas$/i, '');
 
 /**
  * The versions of one lineage, the live one first. The order is the one that

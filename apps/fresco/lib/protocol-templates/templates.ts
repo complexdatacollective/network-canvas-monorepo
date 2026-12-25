@@ -100,7 +100,12 @@ let described: Promise<Template[]> | undefined;
 
 /** The protocols that a new protocol can start from. */
 export const listTemplates = (): Promise<Template[]> =>
-  (described ??= Promise.all(entries.map(describeTemplate)));
+  (described ??= Promise.all(entries.map(describeTemplate)).catch(
+    (error: unknown) => {
+      described = undefined;
+      throw error;
+    },
+  ));
 
 /** The files of a template, which `outputFileTracingIncludes` deploys. */
 const templateFolder = join(

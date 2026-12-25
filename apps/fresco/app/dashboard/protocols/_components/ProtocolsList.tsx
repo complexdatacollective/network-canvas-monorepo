@@ -12,6 +12,7 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import GuardedLink from '~/components/navigation/GuardedLink';
+import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import ProtocolDropZone from '~/components/ProtocolImport/ProtocolDropZone';
 import { useProtocolImport } from '~/hooks/useProtocolImport';
 import { protocolPath, TEMPLATES_PATH } from '~/lib/protocol-editing/paths';
@@ -117,6 +118,7 @@ export default function ProtocolsList({
 }: ProtocolsListProps) {
   const intl = useAppIntl();
   const router = useRouter();
+  const { push } = useGuardedRouter();
   const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
@@ -136,7 +138,7 @@ export default function ProtocolsList({
   };
 
   const openDraft = (lineageId: string) =>
-    router.push(protocolPath(lineageId, 'draft', { page: 'stages' }));
+    void push(protocolPath(lineageId, 'draft', { page: 'stages' }));
   const { importProtocols, dialogs } = useProtocolImport({
     storageReady,
     onOpenDraft: openDraft,

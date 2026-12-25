@@ -13,7 +13,9 @@ const legacyStage = z.object({ type: z.string(), label: z.string() });
 const withIntroduction = z.object({ introductionPanel: z.looseObject({}) });
 const withLayouts = z.object({
   prompts: z.array(
-    z.object({ layout: z.object({ layoutVariable: z.optional(z.string()) }) }),
+    z.object({
+      layout: z.optional(z.object({ layoutVariable: z.optional(z.string()) })),
+    }),
   ),
 });
 
@@ -21,7 +23,7 @@ const withLayouts = z.object({
 const layoutCount = (stage: unknown) => {
   const prompts = withLayouts.safeParse(stage).data?.prompts ?? [];
   // A prompt that names no layout stays with the prompt before it.
-  const layouts = prompts.flatMap(({ layout }) => layout.layoutVariable ?? []);
+  const layouts = prompts.flatMap(({ layout }) => layout?.layoutVariable ?? []);
   return layouts.filter((layout, index) => layout !== layouts[index - 1])
     .length;
 };

@@ -7,6 +7,10 @@ import {
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  LeaveGuardProvider,
+  useLeaveCheck,
+} from '~/components/navigation/LeaveGuard';
 import type { ListedProtocol } from '~/queries/protocolSummary';
 
 import ProtocolsList from '../ProtocolsList';
@@ -81,6 +85,13 @@ const show = (
       />
     </ShowInFresco>,
   );
+
+const ask = vi.fn(() => Promise.resolve(false));
+/** Another part of the page that has unsaved work. */
+function UnsavedWork() {
+  useLeaveCheck({ hasUnsaved: () => true, ask });
+  return null;
+}
 
 const rowOf = ({ name }: ListedProtocol) => {
   const row = screen
@@ -187,6 +198,31 @@ describe('the actions of a protocol', () => {
       ),
     );
     expect(startDraft).toHaveBeenCalledExactlyOnceWith('care');
+  });
+
+  it('asks before it opens a draft while something on the page is unsaved', async () => {
+    startDraft.mockResolvedValue({ status: 'open' });
+    render(
+      <ShowInFresco>
+        <LeaveGuardProvider>
+          <UnsavedWork />
+          <ProtocolsList
+            protocols={[care]}
+            viewerId={viewer.userId}
+            allowAnonymousRecruitment
+            storageReady
+            templates={exampleTemplates}
+          />
+        </LeaveGuardProvider>
+      </ShowInFresco>,
+    );
+
+    fireEvent.click(
+      rowOf(care).getByRole('button', { name: 'Edit Care & Support Networks' }),
+    );
+
+    await waitFor(() => expect(ask).toHaveBeenCalledOnce());
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('says so when a draft cannot be started', async () => {
@@ -340,7 +376,8 @@ describe('the selection', () => {
 
     select(transnational);
     select(isolation);
-    expect(await screen.findByText('2 selected')).toBeVisible();
+    // It appears gradually.
+    await waitFor(() => expect(screen.getByText('2 selected')).toBeVisible());
     fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }));
     const dialog = within(
       await screen.findByRole('dialog', { name: 'Delete 2 protocols?' }),
