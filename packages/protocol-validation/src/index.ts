@@ -294,6 +294,7 @@ export {
   type PedigreeSexAssignedAtBirth,
 } from './schemas/9/family-pedigree-values.ts';
 export {
+  heldTranslations,
   type LocalizedString,
   type LocalizedStringFormat,
   type LocalizedTextLines,
@@ -352,11 +353,7 @@ export {
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
 // A node type's Label: the translatable string that labels its nodes.
-export {
-  CodebookTextSchema,
-  codebookTextOf,
-  type Label,
-} from './schemas/9/codebook/label.ts';
+export { type Label, LabelSchema } from './schemas/9/codebook/label.ts';
 // Dynamic attributes: attributes that a researcher defines, whose values are
 // worked out during the interview.
 export {

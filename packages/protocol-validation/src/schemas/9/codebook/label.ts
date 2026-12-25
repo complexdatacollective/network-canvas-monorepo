@@ -1,11 +1,6 @@
 import type { z } from 'zod';
 
-import {
-  heldTranslations,
-  localizedString,
-  type LocalizedString,
-  nonBlankText,
-} from '../localized-string.ts';
+import { localizedString, nonBlankText } from '../localized-string.ts';
 
 /**
  * The schema of a node type's Label: one line of markdown (bold and italics;
@@ -14,7 +9,7 @@ import {
  * conditional text. Which values it shows is checked against its node type
  * (`findDynamicValueProblems`).
  */
-export const CodebookTextSchema = localizedString(
+export const LabelSchema = localizedString(
   nonBlankText(),
   { format: 'markdown', lines: 'single' },
   { dynamicValues: 'codebookDefinition' },
@@ -28,8 +23,4 @@ export const CodebookTextSchema = localizedString(
  * `default-node-label.ts`) and cannot be removed. Text names it as
  * `<role>_label` (`dynamicValueNameFor`).
  */
-export type Label = z.infer<typeof CodebookTextSchema>;
-
-/** The text of a node type's Label in each language, read leniently. */
-export const codebookTextOf = (label: unknown): LocalizedString =>
-  heldTranslations(label);
+export type Label = z.infer<typeof LabelSchema>;

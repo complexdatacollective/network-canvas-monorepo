@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
-  codebookTextOf,
   dynamicValueNameFor,
+  heldTranslations,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
@@ -60,7 +60,7 @@ function EditedLabel({ text }: Readonly<{ text: LocalizedString }>) {
         nodeType={PERSON}
         ownerDefinition={definition}
         codebook={undefined}
-        value={codebookTextOf(definition.label)}
+        value={heldTranslations(definition.label)}
         onChange={(next) =>
           setDefinition((current) => ({ ...current, label: next }))
         }

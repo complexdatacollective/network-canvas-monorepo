@@ -10,7 +10,7 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import {
-  codebookTextOf,
+  heldTranslations,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
@@ -220,7 +220,7 @@ function NodeTypeLabelDialog({
         if (isEqual(draft, opened.label)) return undefined;
         const outcome = await saveLabel(
           nodeType,
-          codebookTextOf(draft.label),
+          heldTranslations(draft.label),
           definitionsIn(draft),
         );
         return outcome.status === 'refused'

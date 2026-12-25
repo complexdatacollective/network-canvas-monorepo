@@ -20,7 +20,7 @@ import {
   EgoVariablesSchema,
   VariablesSchema,
 } from '../variables/index.ts';
-import { CodebookTextSchema } from './label.ts';
+import { LabelSchema } from './label.ts';
 
 export type NodeColor = NodeColorReference;
 
@@ -177,7 +177,7 @@ const NodeDefinitionSchema = z.strictObject({
    * with the starting Label when the type is created (`withDefaultNodeLabel`,
    * see `default-node-label.ts`), and never removed.
    */
-  label: CodebookTextSchema,
+  label: LabelSchema,
   ...ownDefinitions,
   /**
    * Names that a roster file of this node type may use for a layout, each

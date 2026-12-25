@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
-  codebookTextOf,
   dynamicValueNameFor,
+  heldTranslations,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
@@ -67,7 +67,7 @@ const renderField = (
         nodeType={PERSON}
         ownerDefinition={definition}
         codebook={undefined}
-        value={codebookTextOf(definition.label)}
+        value={heldTranslations(definition.label)}
         onChange={(next) =>
           setDefinition((current) => ({ ...current, label: next }))
         }

@@ -2,7 +2,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import Section from '@codaco/fresco-ui/Section';
-import { codebookTextOf } from '@codaco/protocol-validation';
+import { heldTranslations } from '@codaco/protocol-validation';
 
 import { CodebookTextField } from '../fields/dynamicText/CodebookTextField.tsx';
 import type { CodebookSubject } from '../protocol-context.ts';
@@ -56,7 +56,7 @@ export default function LabelSection({
         nodeType={subject.type}
         ownerDefinition={draft}
         codebook={codebook}
-        value={codebookTextOf(draft.label)}
+        value={heldTranslations(draft.label)}
         onChange={(label) =>
           onDraftChange((current) => ({ ...current, label: label ?? {} }))
         }

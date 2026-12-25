@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
-import { codebookTextOf } from '@codaco/protocol-validation';
+import { heldTranslations } from '@codaco/protocol-validation';
 
 import { recordOf } from '../../codebook/codebookOwners.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -77,7 +77,7 @@ export function LabelField({
       nodeType={nodeType}
       ownerDefinition={{ ...stored, ...draft }}
       codebook={codebook}
-      value={codebookTextOf(draft.label)}
+      value={heldTranslations(draft.label)}
       onChange={(label) => change({ label: label ?? {} })}
       onDefinitionsChange={changeDefinitions}
     />

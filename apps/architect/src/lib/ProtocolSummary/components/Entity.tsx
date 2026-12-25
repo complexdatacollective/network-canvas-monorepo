@@ -7,8 +7,8 @@ import { nodeLabelNameMessages } from '@codaco/protocol-builder/codebook/compone
 import type { DynamicMessageSite } from '@codaco/protocol-builder/fields/dynamicText/messageSite';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import {
-  codebookTextOf,
   getLayoutsOfNodeType,
+  heldTranslations,
   labelValueContext,
   type Variable,
 } from '@codaco/protocol-validation';
@@ -97,7 +97,7 @@ const NodeLabel = ({
           )}
         />
         <div className="min-w-0 flex-1">
-          <SummaryMarkdown value={codebookTextOf(label)} />
+          <SummaryMarkdown value={heldTranslations(label)} />
         </div>
       </div>
     </SummaryDynamicValuesContext>

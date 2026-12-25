@@ -10,6 +10,7 @@ import { localized } from '../../../utils/test-utils.ts';
 import { VersionedProtocolSchema } from '../../index.ts';
 import {
   getLocalizedStringDescriptor,
+  heldTranslations,
   LocaleTagSchema,
   localizedString,
   ProtocolLocalizationSchema,
@@ -23,6 +24,15 @@ const issuesOf = (schema: z.ZodType, value: unknown) => {
     ? []
     : result.error.issues.map(({ message, path }) => ({ message, path }));
 };
+
+describe('heldTranslations', () => {
+  it('reads the wording in each language, and none where a value is not wording', () => {
+    expect(heldTranslations({ en: 'Someone' })).toEqual({ en: 'Someone' });
+    expect(heldTranslations({ en: 3 })).toEqual({});
+    expect(heldTranslations(['Someone'])).toEqual({});
+    expect(heldTranslations(undefined)).toEqual({});
+  });
+});
 
 describe('LocaleTagSchema', () => {
   it.each(['en', 'en-US', 'zh-Hant-TW', 'es-419'])(

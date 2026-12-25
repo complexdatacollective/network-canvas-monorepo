@@ -4,7 +4,7 @@ import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
-import { CodebookTextSchema, codebookTextOf } from '../codebook/label.ts';
+import { LabelSchema } from '../codebook/label.ts';
 import {
   CodebookDynamicAttributeSchema,
   CodebookDynamicAttributesSchema,
@@ -29,26 +29,26 @@ const known = dynamicValueNameFor({ kind: 'condition', conditionId: KNOWN });
 
 describe('a node type’s label', () => {
   it('is text of its own', () => {
-    expect(CodebookTextSchema.parse({ en: `**{${NICKNAME}}** 🌟` })).toEqual({
+    expect(LabelSchema.parse({ en: `**{${NICKNAME}}** 🌟` })).toEqual({
       en: `**{${NICKNAME}}** 🌟`,
     });
-    expect(CodebookTextSchema.safeParse('default').success).toBe(false);
-    expect(CodebookTextSchema.safeParse('custom').success).toBe(false);
+    expect(LabelSchema.safeParse('default').success).toBe(false);
+    expect(LabelSchema.safeParse('custom').success).toBe(false);
   });
 
   it('is one line of text, which may contain conditional text', () => {
     expect(
-      CodebookTextSchema.safeParse({
+      LabelSchema.safeParse({
         en: `{${known}, select, true {{${NICKNAME}}} other {Someone}}`,
       }).success,
     ).toBe(true);
     expect(
-      parseIssues(CodebookTextSchema.safeParse({ en: 'Some\none' })).map(
+      parseIssues(LabelSchema.safeParse({ en: 'Some\none' })).map(
         ({ message }) => message,
       ),
     ).toContain('This wording cannot contain a line break.');
     expect(
-      parseIssues(CodebookTextSchema.safeParse({ en: ' ' })).map(
+      parseIssues(LabelSchema.safeParse({ en: ' ' })).map(
         ({ message }) => message,
       ),
     ).toContain('This wording cannot be blank.');
@@ -70,12 +70,6 @@ describe('a node type’s label', () => {
         place: { kind: 'text', owner: ['codebook', 'node', PERSON] },
       },
     ]);
-  });
-
-  it('is read leniently', () => {
-    expect(codebookTextOf({ en: 'Someone' })).toEqual({ en: 'Someone' });
-    expect(codebookTextOf({ en: 3 })).toEqual({});
-    expect(codebookTextOf(undefined)).toEqual({});
   });
 });
 
