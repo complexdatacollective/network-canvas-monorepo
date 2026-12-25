@@ -165,8 +165,6 @@ async function exportVersion(
 ): Promise<ExportVersion> {
   const { protocol, names } = await preparePayload(payload);
   const plan = buildPlan(protocol, { hostInstrument: ctx.host, names });
-  // Variables whose fields REDCap withholds from this user leave the codebook,
-  // so their columns are left out, as REDCap's own export leaves them out.
   const { codebook, withheld } = withoutWithheldAttributes(
     protocol.codebook,
     plan.entities,

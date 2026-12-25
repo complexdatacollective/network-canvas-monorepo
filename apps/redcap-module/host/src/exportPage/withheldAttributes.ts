@@ -12,11 +12,11 @@
 import type { ProtocolExportInput } from '@codaco/network-exporters/input';
 import {
   type DefinitionRead,
-  definitionReads,
   dynamicAttributesReading,
-  labelRef,
+  flatMapMessageNodes,
   type MessageNode,
   messageStructure,
+  nameReads,
   printMessageStructure,
   readsReachedFrom,
 } from '@codaco/protocol-validation';
@@ -54,19 +54,14 @@ const withoutValues = (
   nodes: readonly MessageNode[],
   isWithheld: (name: string) => boolean,
 ): MessageNode[] =>
-  nodes.flatMap((node): MessageNode[] => {
-    if (node.kind === 'argument') return isWithheld(node.name) ? [] : [node];
-    if (node.kind !== 'switch') return [node];
-    if (isWithheld(node.argument)) return [];
-    return [
-      {
-        ...node,
-        versions: node.versions.map((version) => ({
-          key: version.key,
-          nodes: withoutValues(version.nodes, isWithheld),
-        })),
-      },
-    ];
+  flatMapMessageNodes(nodes, (node) => {
+    const name =
+      node.kind === 'argument'
+        ? node.name
+        : node.kind === 'switch'
+          ? node.argument
+          : undefined;
+    return name !== undefined && isWithheld(name) ? [] : [node];
   });
 
 /**
@@ -85,19 +80,11 @@ function removeFromLabels(
   for (const [type, definition] of Object.entries(codebook.node ?? {})) {
     // Only a schema 8 codebook has a type without a Label.
     if (definition.label === undefined) continue;
-    const isWithheld = (name: string) => {
-      const showing = {
-        ...codebook,
-        node: {
-          ...codebook.node,
-          [type]: { ...definition, label: { en: `{${name}}` } },
-        },
-      };
-      return readsReachedFrom(
-        showing,
-        definitionReads(showing, labelRef(type)),
+    const isWithheld = (name: string) =>
+      readsReachedFrom(
+        codebook,
+        nameReads(codebook, { entity: 'node', type }, name, []),
       ).some(reads);
-    };
     definition.label = Object.fromEntries(
       Object.entries(definition.label).map(([locale, message]) => {
         const structure = messageStructure(message);
@@ -112,40 +99,6 @@ function removeFromLabels(
   }
 }
 
-/** `codebook` without each dynamic attribute that makes a read for which `reads` is true. */
-function withoutDynamicAttributesReading(
-  codebook: ExportedCodebook,
-  reads: (read: DefinitionRead) => boolean,
-): CodebookWithout & { ids: ReadonlySet<string> } {
-  const without = structuredClone(codebook);
-  const withheld: string[] = [];
-  const ids = new Set<string>();
-  // Found in the codebook that is given, not in the copy that they are
-  // deleted from, so that the ones that read others are found too.
-  for (const { owner, id, name } of dynamicAttributesReading(codebook, reads)) {
-    const definition = ownerIn(
-      without,
-      owner.entity,
-      'type' in owner ? owner.type : undefined,
-    );
-    if (definition?.dynamicAttributes === undefined) continue;
-    delete definition.dynamicAttributes[id];
-    ids.add(id);
-    withheld.push(`${definition.name}.${name}`);
-  }
-  return { codebook: without, withheld, ids };
-}
-
-/**
- * Whether a read is of one of the dynamic attributes `ids`. A rule names one
- * that is no longer in the codebook as it names an attribute.
- */
-const readsOneOf = (read: DefinitionRead, ids: ReadonlySet<string>): boolean =>
-  (read.kind === 'attribute' && ids.has(read.id)) ||
-  (read.kind === 'definition' &&
-    read.ref.kind === 'dynamicAttribute' &&
-    ids.has(read.ref.id));
-
 /** An attribute that an export leaves out, or whose answers it does not have. */
 type AttributeWithout = Readonly<{
   entity: EntityPlan['entity'];
@@ -155,22 +108,30 @@ type AttributeWithout = Readonly<{
 }>;
 
 /**
- * `codebook` without `attributes`, without the dynamic attributes that make a
- * read for which `reads` is true, and with Labels that show none of these
+ * `codebook` without the dynamic attributes that make a read for which `reads`
+ * is true, without `attributes`, and with Labels that show none of these
  * values.
  */
-function withoutAttributes(
+function withoutReading(
   codebook: ExportedCodebook,
-  attributes: readonly AttributeWithout[],
   reads: (read: DefinitionRead) => boolean,
+  attributes: readonly AttributeWithout[] = [],
 ): { codebook: ExportedCodebook; names: string[]; dynamicNames: string[] } {
-  // Judged before any attribute is deleted, so that Find attribute is judged
-  // by every attribute that it could find.
-  const {
-    codebook: without,
-    withheld: dynamicNames,
-    ids,
-  } = withoutDynamicAttributesReading(codebook, reads);
+  const without = structuredClone(codebook);
+  // Found in the codebook that is given, before anything is deleted, so that
+  // the ones that read others are found too, and Find attribute is judged by
+  // every attribute that it could find.
+  const dynamicAttributes = dynamicAttributesReading(codebook, reads);
+  const dynamicNames = dynamicAttributes.flatMap(({ owner, id, name }) => {
+    const definition = ownerIn(
+      without,
+      owner.entity,
+      'type' in owner ? owner.type : undefined,
+    );
+    if (definition?.dynamicAttributes === undefined) return [];
+    delete definition.dynamicAttributes[id];
+    return [`${definition.name}.${name}`];
+  });
   const names = attributes.flatMap(
     ({ entity, typeId, variableId, variableName }) => {
       const definition = ownerIn(without, entity, typeId);
@@ -179,7 +140,18 @@ function withoutAttributes(
       return [`${definition.name}.${variableName}`];
     },
   );
-  removeFromLabels(without, (read) => reads(read) || readsOneOf(read, ids));
+  const dynamicIds = new Set(dynamicAttributes.map(({ id }) => id));
+  removeFromLabels(
+    without,
+    (read) =>
+      reads(read) ||
+      // A rule names a dynamic attribute that is no longer in the codebook as
+      // it names an attribute.
+      (read.kind === 'attribute' && dynamicIds.has(read.id)) ||
+      (read.kind === 'definition' &&
+        read.ref.kind === 'dynamicAttribute' &&
+        dynamicIds.has(read.ref.id)),
+  );
   return { codebook: without, names, dynamicNames };
 }
 
@@ -220,15 +192,14 @@ export function withoutWithheldAttributes(
         variableName,
       })),
   );
+  const attributeIds = new Set(attributes.map(({ variableId }) => variableId));
   const withheldTypes = (entity: 'node' | 'edge') =>
     new Set(
-      entities
-        .filter(
-          (each) =>
-            each.entity === entity &&
-            withheldInstruments.includes(each.instrument),
-        )
-        .map(({ typeId }) => typeId),
+      entities.flatMap((each) =>
+        each.entity === entity && withheldInstruments.includes(each.instrument)
+          ? [each.typeId]
+          : [],
+      ),
     );
   const nodeTypes = withheldTypes('node');
   const edgeTypes = withheldTypes('edge');
@@ -237,7 +208,7 @@ export function withoutWithheldAttributes(
     switch (read.kind) {
       // No two attributes of a codebook have the same id.
       case 'attribute':
-        return attributes.some(({ variableId }) => variableId === read.id);
+        return attributeIds.has(read.id);
       case 'nodeCount':
       case 'nodeNumber':
         return nodeTypes.has(read.type);
@@ -265,7 +236,7 @@ export function withoutWithheldAttributes(
     codebook: without,
     names,
     dynamicNames,
-  } = withoutAttributes(codebook, attributes, reads);
+  } = withoutReading(codebook, reads, attributes);
   return { codebook: without, withheld: [...names, ...dynamicNames] };
 }
 
@@ -319,10 +290,10 @@ export function withoutEncryptedAnswers(
     codebook: without,
     names,
     dynamicNames,
-  } = withoutAttributes(
+  } = withoutReading(
     codebook,
-    attributes,
     (read) => read.kind === 'attribute' && ids.has(read.id),
+    attributes,
   );
   for (const [type, definition] of Object.entries(without.node ?? {})) {
     definition.variables = structuredClone(codebook.node?.[type]?.variables);
@@ -354,8 +325,6 @@ export const interviewDateWithheld = ({
   (!finished &&
     (status ? status === '2' : removedFields.includes('nc_finished')));
 
-const readsToday = ({ kind }: DefinitionRead) => kind === 'today';
-
 /**
  * `codebook` without the dynamic attributes that read today's date, which in
  * an export is the date of the interview, and with Labels that do not show
@@ -363,14 +332,9 @@ const readsToday = ({ kind }: DefinitionRead) => kind === 'today';
  * would be worked out from the stand-in date that the exporter is given.
  */
 export function withoutTodaysDate(codebook: ExportedCodebook): CodebookWithout {
-  const {
-    codebook: without,
-    withheld,
-    ids,
-  } = withoutDynamicAttributesReading(codebook, readsToday);
-  removeFromLabels(
-    without,
-    (read) => readsToday(read) || readsOneOf(read, ids),
+  const { codebook: without, dynamicNames } = withoutReading(
+    codebook,
+    ({ kind }) => kind === 'today',
   );
-  return { codebook: without, withheld };
+  return { codebook: without, withheld: dynamicNames };
 }
