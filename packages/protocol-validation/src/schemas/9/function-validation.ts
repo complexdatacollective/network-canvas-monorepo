@@ -10,7 +10,6 @@ import type { DynamicValueRole } from './dynamic-value-names.ts';
 import {
   type SiteHit,
   stageDynamicValueContext,
-  stageRolesOf,
 } from './dynamic-value-validation.ts';
 import {
   dynamicValueTypeOf,
@@ -453,7 +452,8 @@ const stageFunctionProblems = (
  * out (`withoutUnusedTextDefinitions`). Whether a stage's text can read a
  * function where it shows it (the node that it is about is on screen) is
  * checked where it is shown (`findDynamicValueProblems`). `hits` are the
- * protocol's localized strings (`collectLocalizedStrings`).
+ * protocol's localized strings (`collectLocalizedStrings`), and `stageRoles` the
+ * roles of each stage in them.
  */
 export const findFunctionProblems = (
   protocol: Readonly<{
@@ -461,9 +461,9 @@ export const findFunctionProblems = (
     stages: readonly Stage[];
   }>,
   hits: readonly SiteHit[],
+  stageRoles: (stageIndex: number) => ReadonlySet<DynamicValueRole>,
 ): FunctionProblem[] => {
   const { codebook, stages } = protocol;
-  const stageRoles = stageRolesOf(protocol, hits);
   const from = (
     path: Path,
     problems: readonly FunctionProblem[],

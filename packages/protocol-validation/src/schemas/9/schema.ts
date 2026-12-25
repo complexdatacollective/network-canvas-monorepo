@@ -706,33 +706,6 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     }
   }
 
-  // The files text shows as blocks: among the protocol's assets, and of a
-  // kind a page can show. Each language is checked on its own.
-  for (const problem of findAssetBlockProblems(
-    protocol.assetManifest,
-    localizedStrings,
-  )) {
-    ctx.addIssue({ code: 'custom' as const, ...problem });
-  }
-
-  // The values each stage's text shows: bound, and available where shown.
-  // Each language is checked on its own.
-  for (const problem of findDynamicValueProblems(
-    { codebook: protocol.codebook, stages: protocol.stages },
-    localizedStrings,
-  )) {
-    ctx.addIssue({ code: 'custom' as const, ...problem });
-  }
-
-  // The documents of the forms: each language's places its fields once each,
-  // and every field is placed in some language.
-  for (const problem of findFormDocumentProblems(
-    { codebook: protocol.codebook, stages: protocol.stages },
-    localizedStrings,
-  )) {
-    ctx.addIssue({ code: 'custom' as const, ...problem });
-  }
-
   const reportIssue = (issue: {
     message: string;
     path: readonly (string | number)[];
@@ -743,22 +716,44 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       path: [...issue.path],
     });
 
+  // The files text shows as blocks: among the protocol's assets, and of a
+  // kind a page can show. Each language is checked on its own.
+  for (const problem of findAssetBlockProblems(
+    protocol.assetManifest,
+    localizedStrings,
+  )) {
+    reportIssue(problem);
+  }
+
+  // The values each stage's text shows: bound, and available where shown.
+  // Each language is checked on its own.
+  for (const problem of findDynamicValueProblems(protocol, localizedStrings)) {
+    reportIssue(problem);
+  }
+
+  // The documents of the forms: each language's places its fields once each,
+  // and every field is placed in some language.
+  for (const problem of findFormDocumentProblems(protocol, localizedStrings)) {
+    reportIssue(problem);
+  }
+
+  // The roles that some text on each stage refers to.
+  const stageRoles = stageRolesOf(protocol, localizedStrings);
+
   // The uses of functions of the stages and of the owners in the codebook: each
   // one usable by its owner, reading values that it can read, and never itself.
   for (const problem of findFunctionProblems(
-    { codebook: protocol.codebook, stages: protocol.stages },
+    protocol,
     localizedStrings,
+    stageRoles,
   )) {
     reportIssue(problem);
   }
 
   // The column mappings of the stages and panels that add nodes from a data
   // file, as far as they need the codebook.
-  for (const problem of findColumnMappingProblems({
-    codebook: protocol.codebook,
-    stages: protocol.stages,
-  })) {
-    ctx.addIssue({ code: 'custom' as const, ...problem });
+  for (const problem of findColumnMappingProblems(protocol)) {
+    reportIssue(problem);
   }
 
   // The definitions of the codebook's owners: the values of their dynamic
@@ -794,10 +789,6 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   // wording by, which are asked of the stage's subject, of the participant and
   // of the interview, and only about a role that some text on the stage refers
   // to; and those of its skip logic and filters (`RULE_SITES`).
-  const stageRoles = stageRolesOf(
-    { codebook: protocol.codebook, stages: protocol.stages },
-    localizedStrings,
-  );
   protocol.stages.forEach((stage, stageIndex) => {
     validateConditions(stage.conditions, {
       codebook: protocol.codebook,
@@ -1181,7 +1172,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             field.variable,
             subject,
             ['stages', stageIndex, 'form', 'fields', fieldIndex, 'variable'],
-            (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+            reportIssue,
           );
         }
       });
@@ -1195,7 +1186,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             subject,
             stage.form.fields,
           ),
-          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+          reportIssue,
         );
       }
     }
@@ -1227,7 +1218,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           nodeVariables,
           node.form?.fields,
           nodeFormPath,
-          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+          reportIssue,
         );
         validateComposerFieldContradictions(
           nodeVariables,
@@ -1238,7 +1229,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             node.subject,
             node.form?.fields,
           ),
-          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+          reportIssue,
         );
       });
       if (stage.convexHullVariable !== undefined && stage.nodes.length > 1) {
@@ -1279,7 +1270,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           edgeVariables,
           edge.form?.fields,
           edgeFormPath,
-          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+          reportIssue,
         );
         validateComposerFieldContradictions(
           edgeVariables,
@@ -1290,7 +1281,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             edge.subject,
             edge.form?.fields,
           ),
-          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+          reportIssue,
         );
       });
     }
@@ -1370,7 +1361,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           rules: prompt.sortOrder,
           rulesPath: [...promptPath, 'sortOrder'],
         })) {
-          ctx.addIssue({ code: 'custom' as const, ...issue });
+          reportIssue(issue);
         }
       });
       stage.prompts.forEach((prompt, promptIndex) => {
@@ -1549,7 +1540,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           judgeConnections: hasPair,
           promptPath,
         })) {
-          ctx.addIssue({ code: 'custom' as const, ...issue });
+          reportIssue(issue);
         }
         const sortedTypes = [
           {
@@ -1571,7 +1562,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             rulesPath: [...promptPath, rulesKey],
             notAmong,
           })) {
-            ctx.addIssue({ code: 'custom' as const, ...issue });
+            reportIssue(issue);
           }
         }
       });
