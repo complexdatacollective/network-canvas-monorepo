@@ -1,5 +1,8 @@
 import { isValidationWithNumberValue } from '@codaco/protocol-builder/codebook/variableValidation';
-import type { Finding } from '@codaco/protocol-review-worker/contract';
+import {
+  CODEBOOK_ENTITIES,
+  type Finding,
+} from '@codaco/protocol-review-worker/contract';
 import {
   collectLocalizedStrings,
   type CurrentProtocol,
@@ -384,6 +387,8 @@ export const describeFixTextEdits = (
     operation.op === 'set' ? describeSetSafely(protocol, operation) : [],
   );
 
+type CodebookEntity = (typeof CODEBOOK_ENTITIES)[number];
+
 /** Where a finding is, for display and for a link to it. */
 export type FindingLocation =
   | {
@@ -397,7 +402,7 @@ export type FindingLocation =
     }
   | {
       kind: 'codebook';
-      entity: 'node' | 'edge' | 'ego' | 'interview';
+      entity: CodebookEntity;
       /** Null for ego and the interview, or when the type no longer exists. */
       typeId: string | null;
       typeName: string | null;
@@ -471,13 +476,8 @@ export type FixPlace = FindingLocation | { kind: 'stages'; href: string };
 
 const STAGES_HREF = '/protocol';
 
-const isCodebookEntity = (
-  value: unknown,
-): value is NonNullable<Finding['codebookEntity']> =>
-  value === 'node' ||
-  value === 'edge' ||
-  value === 'ego' ||
-  value === 'interview';
+const isCodebookEntity = (value: unknown): value is CodebookEntity =>
+  CODEBOOK_ENTITIES.some((entity) => entity === value);
 
 /**
  * The id of the one stage `operations` add, when adding it is the only
