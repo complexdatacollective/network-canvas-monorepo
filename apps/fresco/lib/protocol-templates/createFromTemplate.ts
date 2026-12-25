@@ -38,10 +38,6 @@ export async function createFromTemplate(
       return { assetId, name, contents, sha256 };
     }),
   );
-  const contentsOf = new Map<string, FileContents>(
-    known.map(({ assetId, sha256 }) => [assetId, { sha256 }]),
-  );
-
   const upload = async (assetIds: readonly string[]) => {
     const [storageLayer, fileUrl] = await Promise.all([
       getStorageLayer(),
@@ -60,18 +56,25 @@ export async function createFromTemplate(
         { concurrency: PARALLEL_UPLOADS },
       );
     }).pipe(Effect.provide(storageLayer), Effect.runPromise);
-    for (const { assetId, sha256, key, size } of uploaded) {
-      contentsOf.set(assetId, {
-        sha256,
-        upload: { key, url: fileUrl(key), size },
-      });
-    }
+    return uploaded.map(
+      ({ assetId, sha256, key, size }) =>
+        [
+          assetId,
+          { sha256, upload: { key, url: fileUrl(key), size } },
+        ] as const,
+    );
   };
 
   return retryImport(async () => {
+    // New for each attempt, because an earlier upload may be deleted by then.
+    const contentsOf = new Map<string, FileContents>(
+      known.map(({ assetId, sha256 }) => [assetId, { sha256 }]),
+    );
     let resources = await resolveResources(document, contentsOf);
     if (resources.notUploaded.length > 0) {
-      await upload(resources.notUploaded);
+      for (const [assetId, contents] of await upload(resources.notUploaded)) {
+        contentsOf.set(assetId, contents);
+      }
       resources = await resolveResources(document, contentsOf);
     }
     if (resources.document.schemaVersion !== 9) {

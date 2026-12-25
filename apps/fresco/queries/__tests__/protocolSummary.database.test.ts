@@ -69,7 +69,7 @@ describe('getProtocolSummary', () => {
     });
     expect(await getProtocolSummary('a')).toMatchObject({
       lineageId: 'a',
-      name: 'Study.netcanvas',
+      name: 'Study',
       versionCount: 1,
       draft: null,
       live: { rowId: 'a', versionNumber: 1, schemaVersion: 8, stageCount: 2 },

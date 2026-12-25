@@ -9,6 +9,7 @@ import {
 } from '@codaco/protocol-validation';
 import { prisma } from '~/lib/db';
 import { type Asset, Prisma } from '~/lib/db/generated/client';
+import { displayNameOf } from '~/lib/protocol/lineage';
 import {
   type StoredManifest,
   StoredManifestSchema,
@@ -88,7 +89,7 @@ export async function readVersionDocument(
     return { status: 'unreadable', reason: 'The version does not exist' };
 
   // `name` is the name of the imported file in a row without its own name.
-  let name = row.ownName ?? row.name.replace(/\.netcanvas$/i, '');
+  let name = displayNameOf(row);
   let manifest: StoredManifest | null = null;
 
   if (row.assetManifest !== null) {

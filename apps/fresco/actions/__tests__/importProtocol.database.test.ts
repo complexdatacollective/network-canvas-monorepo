@@ -1716,8 +1716,11 @@ describe('importing the next version', () => {
       expect(await readDraft('deleted')).toBeNull();
     });
 
-    it('leaves no upgraded draft when a file has expired', async () => {
-      const lineageId = lineageOf(await separate(legacyProtocol));
+    it.each([
+      ['a schema 8 version', legacyProtocol],
+      ['a version', protocol],
+    ])('leaves no draft of %s when a file has expired', async (_, version) => {
+      const lineageId = lineageOf(await separate(version));
       expect(
         await importNextVersion({
           ...request(lineageId),

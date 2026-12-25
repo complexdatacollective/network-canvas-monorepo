@@ -67,7 +67,7 @@ const messages = defineMessages({
     id: 'fresco.ExportProgressProvider.noInterviews',
     defaultMessage: 'There were no interviews to export.',
     description:
-      'Body of the toast that is shown when none of the selected interviews exist any longer, for example because another user deleted them.',
+      'Body of the toast that is shown when an export contained no interviews and none was left out. For example, no interview matched the choice in the menu for exports, or another user deleted the selected interviews.',
   },
   exportingInterviews: {
     id: 'fresco.ExportProgressProvider.exportingInterviews',
@@ -115,10 +115,11 @@ const messages = defineMessages({
 });
 
 type ExportContextValue = {
+  /** Resolves when the export has ended, also when it failed. */
   startExport: (
     interviewIds: string[],
     exportOptions: FrescoExportOptions,
-  ) => void;
+  ) => Promise<void>;
 };
 
 const ExportContext = createContext<ExportContextValue | null>(null);
@@ -157,7 +158,7 @@ export function ExportProgressProvider({
   }, []);
 
   const startExport = useCallback(
-    (interviewIds: string[], exportOptions: FrescoExportOptions) => {
+    async (interviewIds: string[], exportOptions: FrescoExportOptions) => {
       const controller = new AbortController();
       exportingRef.current = true;
 
@@ -173,155 +174,153 @@ export function ExportProgressProvider({
         timeout: 0,
       });
 
-      void (async () => {
-        try {
-          const { blob, exportedIds, failedIds, excludedIds, warnings } =
-            await runBatchedExport(
-              interviewIds,
-              exportOptions,
-              controller.signal,
-              (completed, total) => {
-                update(toastId, {
-                  description: (
-                    <ExportToastContent
-                      stage="generating"
-                      current={completed}
-                      total={total}
-                      progress={total > 0 ? (completed / total) * 100 : 0}
-                      onCancel={() => controller.abort()}
-                    />
-                  ),
-                });
-              },
-            );
-
-          const notExported = failedIds.length > 0 && (
-            <>
-              {' '}
-              <AppMessage
-                message={messages.interviewsNotExported}
-                values={{ count: failedIds.length }}
-              />
-            </>
-          );
-          const leftOut = excludedIds.length > 0 && (
-            <>
-              {' '}
-              <AppMessage
-                message={messages.testInterviewsLeftOut}
-                values={{ count: excludedIds.length }}
-              />
-            </>
-          );
-
-          if (exportedIds.length === 0) {
-            close(toastId);
-            if (failedIds.length > 0) {
-              add({
-                variant: 'destructive',
-                title: <AppMessage message={messages.exportFailed} />,
+      try {
+        const { blob, exportedIds, failedIds, excludedIds, warnings } =
+          await runBatchedExport(
+            interviewIds,
+            exportOptions,
+            controller.signal,
+            (completed, total) => {
+              update(toastId, {
                 description: (
-                  <>
-                    {notExported}
-                    {leftOut}
-                  </>
+                  <ExportToastContent
+                    stage="generating"
+                    current={completed}
+                    total={total}
+                    progress={total > 0 ? (completed / total) * 100 : 0}
+                    onCancel={() => controller.abort()}
+                  />
                 ),
-                timeout: 0,
               });
-            } else {
-              add({
-                title: <AppMessage message={messages.nothingExported} />,
-                description:
-                  excludedIds.length > 0 ? (
-                    <AppMessage
-                      message={messages.onlyTestInterviews}
-                      values={{ count: excludedIds.length }}
-                    />
-                  ) : (
-                    <AppMessage message={messages.noInterviews} />
-                  ),
-                icon: <TriangleAlert className="size-5" aria-hidden />,
-                timeout: 0,
-              });
-            }
-            return;
-          }
+            },
+          );
 
-          const date = new Date().toISOString().slice(0, 10);
-          const objectUrl = URL.createObjectURL(blob);
-          download(objectUrl, `fresco-export-${date}.zip`);
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+        const notExported = failedIds.length > 0 && (
+          <>
+            {' '}
+            <AppMessage
+              message={messages.interviewsNotExported}
+              values={{ count: failedIds.length }}
+            />
+          </>
+        );
+        const leftOut = excludedIds.length > 0 && (
+          <>
+            {' '}
+            <AppMessage
+              message={messages.testInterviewsLeftOut}
+              values={{ count: excludedIds.length }}
+            />
+          </>
+        );
 
-          // One toast per kind of warning. Each stays until dismissed: the
-          // researcher needs to read what was affected, and the success toast
-          // is gone in a few seconds. Raised before the status update so that
-          // a failure there cannot hide them.
-          for (const group of formatExportWarnings(intl, warnings)) {
+        if (exportedIds.length === 0) {
+          close(toastId);
+          if (failedIds.length > 0) {
             add({
-              title: group.title,
-              description: <ExportWarningToastContent group={group} />,
+              variant: 'destructive',
+              title: <AppMessage message={messages.exportFailed} />,
+              description: (
+                <>
+                  {notExported}
+                  {leftOut}
+                </>
+              ),
+              timeout: 0,
+            });
+          } else {
+            add({
+              title: <AppMessage message={messages.nothingExported} />,
+              description:
+                excludedIds.length > 0 ? (
+                  <AppMessage
+                    message={messages.onlyTestInterviews}
+                    values={{ count: excludedIds.length }}
+                  />
+                ) : (
+                  <AppMessage message={messages.noInterviews} />
+                ),
               icon: <TriangleAlert className="size-5" aria-hidden />,
               timeout: 0,
             });
           }
+          return;
+        }
 
-          // Mark exported only after the user has the complete file.
-          const commit = await commitInterviewExport(exportedIds);
+        const date = new Date().toISOString().slice(0, 10);
+        const objectUrl = URL.createObjectURL(blob);
+        download(objectUrl, `fresco-export-${date}.zip`);
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
 
-          close(toastId);
-          if (commit.error) {
-            add({
-              title: <AppMessage message={messages.exportDownloaded} />,
-              description: (
-                <>
-                  <AppMessage
-                    message={messages.yourExportDownloadedButItsStatusCould}
-                  />
-                  {notExported}
-                  {leftOut}
-                </>
-              ),
-              timeout: 8000,
-            });
-          } else {
-            add({
-              title: <AppMessage message={messages.exportComplete} />,
-              description: (
-                <>
-                  <AppMessage message={messages.copyYourExportHasDownloaded} />
-                  {notExported}
-                  {leftOut}
-                </>
-              ),
-              variant: 'success',
-              timeout: 8000,
-            });
-          }
-        } catch (error) {
-          if (controller.signal.aborted) {
-            close(toastId);
-            add({
-              title: <AppMessage message={messages.exportCancelled} />,
-              description: (
-                <AppMessage message={messages.theExportWasCancelled} />
-              ),
-              timeout: 5000,
-            });
-            return;
-          }
-          const e = ensureError(error);
-          captureClientException(e);
-          close(toastId);
+        // One toast per kind of warning. Each stays until dismissed: the
+        // researcher needs to read what was affected, and the success toast
+        // is gone in a few seconds. Raised before the status update so that
+        // a failure there cannot hide them.
+        for (const group of formatExportWarnings(intl, warnings)) {
           add({
-            variant: 'destructive',
-            title: <AppMessage message={messages.exportFailed} />,
-            description: <AppMessage message={messages.exportError} />,
+            title: group.title,
+            description: <ExportWarningToastContent group={group} />,
+            icon: <TriangleAlert className="size-5" aria-hidden />,
             timeout: 0,
           });
-        } finally {
-          exportingRef.current = false;
         }
-      })();
+
+        // Mark exported only after the user has the complete file.
+        const commit = await commitInterviewExport(exportedIds);
+
+        close(toastId);
+        if (commit.error) {
+          add({
+            title: <AppMessage message={messages.exportDownloaded} />,
+            description: (
+              <>
+                <AppMessage
+                  message={messages.yourExportDownloadedButItsStatusCould}
+                />
+                {notExported}
+                {leftOut}
+              </>
+            ),
+            timeout: 8000,
+          });
+        } else {
+          add({
+            title: <AppMessage message={messages.exportComplete} />,
+            description: (
+              <>
+                <AppMessage message={messages.copyYourExportHasDownloaded} />
+                {notExported}
+                {leftOut}
+              </>
+            ),
+            variant: 'success',
+            timeout: 8000,
+          });
+        }
+      } catch (error) {
+        if (controller.signal.aborted) {
+          close(toastId);
+          add({
+            title: <AppMessage message={messages.exportCancelled} />,
+            description: (
+              <AppMessage message={messages.theExportWasCancelled} />
+            ),
+            timeout: 5000,
+          });
+          return;
+        }
+        const e = ensureError(error);
+        captureClientException(e);
+        close(toastId);
+        add({
+          variant: 'destructive',
+          title: <AppMessage message={messages.exportFailed} />,
+          description: <AppMessage message={messages.exportError} />,
+          timeout: 0,
+        });
+      } finally {
+        exportingRef.current = false;
+      }
     },
     [add, update, close, download, intl],
   );

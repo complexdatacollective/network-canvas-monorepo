@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, mocked, screen, userEvent, waitFor } from 'storybook/test';
 
+import { resolveInterviewIds } from '~/actions/interviews';
 import { deleteProtocols, getDeletionSummary } from '~/actions/protocols';
+import { ExportProgressProvider } from '~/components/ExportProgressProvider';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 import type { DeletionSummary } from '~/lib/protocol/deletionSummary';
 
@@ -33,17 +35,28 @@ const summary: DeletionSummary = {
 const meta = {
   title: 'Dashboard/Protocols/Delete protocol dialog',
   component: DeleteProtocolsDialog,
-  decorators: [withFrescoLocale],
+  decorators: [
+    (Story) => (
+      <ExportProgressProvider>
+        <Story />
+      </ExportProgressProvider>
+    ),
+    withFrescoLocale,
+  ],
   parameters: storyParameters,
   globals: { viewport: { value: 'wide' } },
   args: {
     open: true,
     onClose: fn(),
-    protocol: { lineageId: 'transnational', name: 'Transnational Networks' },
+    protocols: [{ lineageId: 'transnational', name: 'Transnational Networks' }],
   },
   beforeEach: () => {
     mocked(getDeletionSummary).mockResolvedValue([summary]);
     mocked(deleteProtocols).mockResolvedValue({ status: 'deleted' });
+    mocked(resolveInterviewIds).mockResolvedValue({
+      error: null,
+      ids: ['one', 'two'],
+    });
   },
 } satisfies Meta<typeof DeleteProtocolsDialog>;
 
@@ -69,7 +82,7 @@ export const OnAPhone: Story = {
 };
 
 export const NeverPublished: Story = {
-  args: { protocol: { lineageId: 'isolation', name: 'Social Connection' } },
+  args: { protocols: [{ lineageId: 'isolation', name: 'Social Connection' }] },
   beforeEach: () => {
     mocked(getDeletionSummary).mockResolvedValue([
       { ...summary, versions: [], editor: null },
@@ -80,6 +93,95 @@ export const NeverPublished: Story = {
     await expect(
       screen.getByRole('button', { name: 'Delete protocol' }),
     ).toBeEnabled();
+  },
+};
+
+const several: DeletionSummary[] = [
+  summary,
+  {
+    lineageId: 'health',
+    name: 'Health Study 2024',
+    versions: [version(1, 126, 23)],
+    editor: null,
+    hasUnpublishedChanges: false,
+    draftSequence: null,
+  },
+];
+
+export const SeveralProtocols: Story = {
+  args: { protocols: several },
+  beforeEach: () => {
+    mocked(getDeletionSummary).mockResolvedValue(several);
+  },
+  play: async ({ args }) => {
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Delete 2 protocols and 167 interviews',
+      }),
+    );
+    await waitFor(() => expect(args.onClose).toHaveBeenCalledWith(true));
+  },
+};
+
+export const SeveralProtocolsOnAPhone: Story = {
+  ...SeveralProtocols,
+  globals: { viewport: { value: 'phone' } },
+};
+
+/** The options of the export open over the dialog, which stays open. */
+export const ExportFirst: Story = {
+  play: async () => {
+    const button = await screen.findByRole('button', { name: 'Export' });
+    await userEvent.click(button);
+    const options = await screen.findByRole('dialog', {
+      name: 'Confirm File Export Options',
+    });
+    await waitFor(() => expect(options).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(options).not.toBeInTheDocument());
+    await expect(
+      screen.getByRole('dialog', { name: 'Delete Transnational Networks?' }),
+    ).toBeVisible();
+    await waitFor(() => expect(button).toHaveFocus());
+  },
+};
+
+export const Exporting: Story = {
+  beforeEach: () => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) =>
+      input === '/api/export-interviews/batch'
+        ? new Promise(() => undefined)
+        : fetch(input, init);
+    return () => {
+      window.fetch = fetch;
+    };
+  },
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Export' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Start export process' }),
+    );
+    await expect(
+      await screen.findByText(/^The export is in progress/),
+    ).toBeVisible();
+    await expect(
+      screen.getByRole('button', { name: /^Delete protocol/ }),
+    ).toBeDisabled();
+  },
+};
+
+/** Another person deleted the protocol after the list was opened. */
+export const AlreadyDeleted: Story = {
+  beforeEach: () => {
+    mocked(getDeletionSummary).mockResolvedValue([]);
+  },
+  play: async () => {
+    await expect(
+      await screen.findByText('The protocol was already deleted'),
+    ).toBeVisible();
   },
 };
 

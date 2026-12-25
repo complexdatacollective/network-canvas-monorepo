@@ -19,7 +19,7 @@ const protocol: ProtocolWithInterviews = {
   id: 'protocol-1',
   liveVersionId: 'protocol-1',
   versionNumber: 1,
-  name: 'My Protocol.netcanvas',
+  name: 'My Protocol',
   schemaVersion: 9,
   description: null,
   importedAt: new Date(0),

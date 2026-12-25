@@ -48,6 +48,12 @@ const messages = defineMessages({
     description:
       "Column heading of the interviews table for the study participant's identifier, the label that identifies the participant who took the interview.",
   },
+  synthetic: {
+    id: 'fresco.InterviewsTable.Columns.synthetic',
+    defaultMessage: 'Synthetic',
+    description:
+      'Badge beside the participant identifier in the interviews table on an interview that Fresco generated for testing, so that nobody mistakes it for collected data. An adjective for the interview.',
+  },
   protocolIcon: {
     id: 'fresco.InterviewsTable.Columns.protocolIcon',
     defaultMessage: 'Protocol icon',
@@ -212,6 +218,11 @@ export const getInterviewColumns = (
             >
               {row.original.participant.identifier}
             </Badge>
+            {row.original.isSynthetic && (
+              <Badge tone="neutral">
+                {intl.formatMessage(messages.synthetic)}
+              </Badge>
+            )}
           </div>
         );
       },
@@ -240,15 +251,11 @@ export const getInterviewColumns = (
         );
       },
       cell: ({ row }) => {
-        const protocolFileName = row.original.protocol.name;
-        const protocolName = protocolFileName.replace(/\.netcanvas$/, '');
+        const { name } = row.original.protocol;
         return (
-          <div
-            className="flex w-full max-w-72 items-center gap-2"
-            title={row.original.protocol.name}
-          >
+          <div className="flex w-full max-w-72 items-center gap-2" title={name}>
             <span dir="auto" className="text-match-parent truncate">
-              {protocolName}
+              {name}
             </span>
           </div>
         );

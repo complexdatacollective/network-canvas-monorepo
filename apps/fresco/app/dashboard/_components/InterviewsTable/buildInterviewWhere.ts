@@ -116,7 +116,7 @@ export function buildInterviewWhere(
 }
 
 /** The name that screens show (`displayNameOf`). Assumes the alias `p`. */
-export const PROTOCOL_NAME_SQL = 'COALESCE(p."ownName", p."name")';
+export const PROTOCOL_NAME_SQL = `COALESCE(p."ownName", regexp_replace(p."name", '\\.netcanvas$', '', 'i'))`;
 
 const DEFAULT_SORT_COLUMN = 'i."lastUpdated"';
 

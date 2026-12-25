@@ -189,10 +189,30 @@ function UpgradeSteps({
 
   const close = () => onOpenChange(false);
   const { download } = useDownloadFile();
+  /** Whether a corrected file may still open its draft. */
+  const mayOpenDraft = useRef(false);
   const { importProtocols, dialogs } = useProtocolImport({
     storageReady,
-    onOpenDraft: onCreated,
+    onOpenDraft: () => {
+      if (mayOpenDraft.current) onCreated();
+    },
   });
+  useEffect(
+    () => () => {
+      mayOpenDraft.current = false;
+    },
+    [],
+  );
+  // After this dialog is closed, the draft opens only if the person answers a
+  // dialog of the import. That dialog can close before the draft exists.
+  const isAsking = dialogs !== null;
+  useEffect(() => {
+    if (!open && !isAsking) return undefined;
+    mayOpenDraft.current = true;
+    return () => {
+      if (!isAsking) mayOpenDraft.current = false;
+    };
+  }, [open, isAsking]);
 
   const createDraft = async (authoringLocale: string) => {
     const outcome = await createUpgradedDraft({

@@ -9,6 +9,7 @@ import {
 } from 'storybook/test';
 
 import { getDeletionSummary } from '~/actions/protocols';
+import { ExportProgressProvider } from '~/components/ExportProgressProvider';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
 
 import DashboardMain from '../../_components/DashboardMain';
@@ -31,9 +32,11 @@ const meta = {
   component: ProtocolsList,
   decorators: [
     (Story) => (
-      <DashboardMain>
-        <Story />
-      </DashboardMain>
+      <ExportProgressProvider>
+        <DashboardMain>
+          <Story />
+        </DashboardMain>
+      </ExportProgressProvider>
     ),
     withFrescoLocale,
   ],
@@ -77,6 +80,27 @@ export const OnAPhone: Story = {
       documentElement.clientWidth,
     );
   },
+};
+
+export const Selected: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: `Select ${care.name}` }),
+    );
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: `Select ${isolation.name}` }),
+    );
+    await waitFor(() => expect(canvas.getByText('2 selected')).toBeVisible());
+    await expect(
+      canvas.getByRole('button', { name: 'Select all 4' }),
+    ).toBeVisible();
+  },
+};
+
+export const SelectedOnAPhone: Story = {
+  ...Selected,
+  globals: { viewport: { value: 'phone' } },
 };
 
 export const LongName: Story = {
@@ -126,7 +150,7 @@ export const MenuOfAnOlderProtocol: Story = {
 /** The dialog gives the focus back to the button of the menu. */
 export const DeletionIsCancelled: Story = {
   beforeEach: () => {
-    mocked(getDeletionSummary).mockResolvedValue([]);
+    mocked(getDeletionSummary).mockReturnValue(new Promise(() => undefined));
   },
   play: async ({ canvasElement }) => {
     const button = menuButton(canvasElement, care.name);

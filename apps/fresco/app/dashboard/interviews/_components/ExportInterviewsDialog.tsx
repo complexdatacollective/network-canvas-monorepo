@@ -52,10 +52,13 @@ export const ExportInterviewsDialog = ({
   open,
   handleCancel,
   interviewIds,
+  onStart,
 }: {
   open: boolean;
   handleCancel: () => void;
   interviewIds: string[];
+  /** `finished` settles after the export, whether or not it succeeded. */
+  onStart?: (finished: Promise<void>) => void;
 }) => {
   const intl = useAppIntl();
 
@@ -70,7 +73,8 @@ export const ExportInterviewsDialog = ({
   const exportOptions = { ...DEFAULT_OPTIONS, ...savedOptions };
 
   const handleConfirm = () => {
-    startExport(interviewIds, exportOptions);
+    const finished = startExport(interviewIds, exportOptions);
+    onStart?.(finished);
     handleCancel();
   };
 

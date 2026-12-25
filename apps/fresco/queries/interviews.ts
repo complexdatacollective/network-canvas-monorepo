@@ -245,7 +245,7 @@ export async function getProtocolVersionOptions() {
   return groupByLineage(protocols)
     .map(({ lineageId, live, versions }) => ({
       lineageId,
-      name: displayNameOf(live).replace(/\.netcanvas$/i, ''),
+      name: displayNameOf(live),
       liveVersion: versionNumberOf(live),
       versions: versions.map((version) => ({
         versionNumber: versionNumberOf(version),

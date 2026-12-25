@@ -24,6 +24,46 @@ describe('the stages that an upgrade changes', () => {
     ]);
   });
 
+  it('counts the layouts when a prompt has no layout', () => {
+    const variable = (name: string) => ({ name, type: 'layout' });
+    const protocol = {
+      name: 'Friends',
+      schemaVersion: 8,
+      codebook: {
+        node: {
+          person: {
+            name: 'Person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: { near: variable('Near'), far: variable('Far') },
+          },
+        },
+        edge: {},
+        ego: {},
+      },
+      stages: [
+        {
+          id: 'closeness',
+          type: 'Sociogram',
+          label: 'Closeness',
+          subject: { entity: 'node', type: 'person' },
+          background: { concentricCircles: 3 },
+          prompts: [
+            { id: '1', text: 'One', layout: { layoutVariable: 'near' } },
+            { id: '2', text: 'Two' },
+            { id: '3', text: 'Three', layout: { layoutVariable: 'far' } },
+          ],
+        },
+      ],
+    };
+    const { stages } = migrateProtocol(protocol, 9, { dataFileColumns: {} });
+    const separated = stages.filter(({ type }) => type === 'Sociogram');
+    expect(separated).toHaveLength(2);
+    expect(stageChanges(protocol)).toEqual([
+      { kind: 'layouts', stage: 'Closeness', count: separated.length },
+    ]);
+  });
+
   it('names an introduction, but not that of an Ego Form', () => {
     const introductionPanel = { title: 'Welcome', text: 'Hello' };
     const stage = (type: string) => ({

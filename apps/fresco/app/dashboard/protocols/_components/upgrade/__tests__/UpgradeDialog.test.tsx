@@ -18,8 +18,10 @@ const {
   previewUpgrade,
   createUpgradedDraft,
   importProtocols,
+  importOptions,
   download,
 } = vi.hoisted(() => ({
+  importOptions: { current: { onOpenDraft: () => {} } },
   listDataFiles: vi.fn(),
   checkDataFile: vi.fn(),
   previewUpgrade: vi.fn(),
@@ -35,7 +37,10 @@ vi.mock('~/actions/upgradeProtocol', () => ({
 }));
 vi.mock('~/actions/locale', () => ({ updateLocale: vi.fn() }));
 vi.mock('~/hooks/useProtocolImport', () => ({
-  useProtocolImport: () => ({ importProtocols, dialogs: null }),
+  useProtocolImport: (options: typeof importOptions.current) => {
+    importOptions.current = options;
+    return { importProtocols, dialogs: null };
+  },
 }));
 vi.mock(
   import('~/lib/protocol-editing/downloadProtocol'),
@@ -52,24 +57,24 @@ const onCreated = vi.fn();
 const onOpenChange = vi.fn();
 const version = { lineageId: 'health', versionId: 'row-1' };
 
-const show = ({ isLive = true, total = 126 } = {}) =>
-  render(
-    <ShowInFresco>
-      <UpgradeDialog
-        open
-        lineageId="health"
-        name="Health Study 2024"
-        fromVersion={{
-          rowId: 'row-1',
-          versionNumber: 1,
-          isLive,
-          interviews: { total },
-        }}
-        onOpenChange={onOpenChange}
-        onCreated={onCreated}
-      />
-    </ShowInFresco>,
-  );
+const view = ({ isLive = true, total = 126, open = true } = {}) => (
+  <ShowInFresco>
+    <UpgradeDialog
+      open={open}
+      lineageId="health"
+      name="Health Study 2024"
+      fromVersion={{
+        rowId: 'row-1',
+        versionNumber: 1,
+        isLive,
+        interviews: { total },
+      }}
+      onOpenChange={onOpenChange}
+      onCreated={onCreated}
+    />
+  </ShowInFresco>
+);
+const show = (options?: Parameters<typeof view>[0]) => render(view(options));
 
 const findConfirmation = () =>
   screen.findByRole('dialog', { name: 'Upgrade “Health Study 2024”' });
@@ -324,4 +329,21 @@ describe('a refused upgrade', () => {
       expect(createUpgradedDraft).not.toHaveBeenCalled();
     },
   );
+
+  it('opens the draft of a corrected file only while the dialog is open', async () => {
+    previewUpgrade.mockResolvedValue({
+      status: 'refused',
+      refusal: { kind: 'other', message: 'Not possible', reason: 'why' },
+    });
+    const { rerender } = show();
+    await screen.findByText('Not possible');
+
+    rerender(view({ open: false }));
+    importOptions.current.onOpenDraft();
+    expect(onCreated).not.toHaveBeenCalled();
+
+    rerender(view());
+    importOptions.current.onOpenDraft();
+    expect(onCreated).toHaveBeenCalledOnce();
+  });
 });

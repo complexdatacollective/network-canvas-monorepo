@@ -1,18 +1,36 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import type * as InterviewActions from '~/actions/interviews';
 import type * as Actions from '~/actions/protocols';
 import { DeleteProtocolsDialog } from '~/app/dashboard/protocols/_components/DeleteProtocolsDialog';
 import { frescoLocales } from '~/i18n/locales';
 import type { DeletionSummary } from '~/lib/protocol/deletionSummary';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
-const { deleteProtocols, getDeletionSummary } = vi.hoisted(() => ({
+const {
+  deleteProtocols,
+  getDeletionSummary,
+  resolveInterviewIds,
+  startExport,
+} = vi.hoisted(() => ({
   deleteProtocols: vi.fn<typeof Actions.deleteProtocols>(),
   getDeletionSummary: vi.fn<typeof Actions.getDeletionSummary>(),
+  resolveInterviewIds: vi.fn<typeof InterviewActions.resolveInterviewIds>(),
+  startExport: vi.fn<(ids: string[]) => Promise<void>>(),
 }));
 vi.mock('~/actions/protocols', () => ({ deleteProtocols, getDeletionSummary }));
+vi.mock('~/actions/interviews', () => ({ resolveInterviewIds }));
+vi.mock('~/components/ExportProgressProvider', () => ({
+  useExportProgress: () => ({ startExport }),
+}));
 
 const summary = (
   interviews: number,
@@ -34,7 +52,10 @@ const summary = (
   draftSequence: null,
 });
 
-const renderDialog = () => {
+const mine = { lineageId: 'protocol-1', name: 'My Protocol' };
+const other = { lineageId: 'other', name: 'Other Protocol' };
+
+const renderDialog = (protocols = [mine]) => {
   const onClose = vi.fn();
   // A new object each time, as after a refresh of the page.
   const dialog = () => (
@@ -46,7 +67,7 @@ const renderDialog = () => {
       <DeleteProtocolsDialog
         open
         onClose={onClose}
-        protocol={{ lineageId: 'protocol-1', name: 'My Protocol' }}
+        protocols={protocols.map((protocol) => ({ ...protocol }))}
       />
     </AppI18nProvider>
   );
@@ -55,7 +76,7 @@ const renderDialog = () => {
 };
 
 const confirmButton = () =>
-  screen.findByRole('button', { name: /^Delete protocol/ });
+  screen.findByRole('button', { name: /^Delete (\d+ )?protocol/ });
 
 const confirm = async () => {
   const button = await confirmButton();
@@ -193,5 +214,128 @@ describe('DeleteProtocolsDialog', () => {
       await screen.findByText('The protocol cannot be deleted now'),
     ).toBeVisible();
     expect(await confirmButton()).toBeDisabled();
+  });
+
+  it('deletes several protocols in one step', async () => {
+    const shown = [summary(2, 1), { ...summary(3, 0), ...other }];
+    getDeletionSummary.mockResolvedValue(shown);
+    deleteProtocols.mockResolvedValue({ status: 'deleted' });
+    const { onClose, refresh } = renderDialog([mine, other]);
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Delete 2 protocols?' }),
+    ).toBeVisible();
+    const lists = await screen.findAllByRole('list');
+    expect(lists).toHaveLength(2);
+    expect(screen.getByRole('list', { name: 'My Protocol' })).toHaveTextContent(
+      '2 interviews',
+    );
+    expect(
+      screen.getByRole('list', { name: 'Other Protocol' }),
+    ).toHaveTextContent('3 interviews');
+    expect(
+      screen.getByText('1 interview has not been exported.'),
+    ).toBeVisible();
+    refresh();
+    expect(getDeletionSummary.mock.calls).toEqual([[['protocol-1', 'other']]]);
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Delete 2 protocols and 5 interviews',
+      }),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(true));
+    expect(deleteProtocols).toHaveBeenCalledExactlyOnceWith({
+      lineageIds: ['protocol-1', 'other'],
+      expected: shown,
+    });
+  });
+
+  it('deletes only the protocols that still exist', async () => {
+    getDeletionSummary.mockResolvedValue([summary(0)]);
+    deleteProtocols.mockResolvedValue({ status: 'deleted' });
+    const { onClose } = renderDialog([mine, other]);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete protocol' }),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(true));
+    expect(deleteProtocols).toHaveBeenCalledExactlyOnceWith({
+      lineageIds: ['protocol-1'],
+      expected: [summary(0)],
+    });
+  });
+
+  it('says so when someone else deleted the protocol already', async () => {
+    getDeletionSummary.mockResolvedValue([]);
+    const { onClose } = renderDialog();
+    expect(
+      await screen.findByText('The protocol was already deleted'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /^Delete/ }),
+    ).not.toBeInTheDocument();
+    // Then the list is out of date, as after a deletion.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!);
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('exports the interviews of the protocols first', async () => {
+    getDeletionSummary.mockResolvedValue([
+      summary(2),
+      { ...summary(1), ...other },
+    ]);
+    resolveInterviewIds.mockResolvedValue({ error: null, ids: ['a', 'b'] });
+    const running = Promise.withResolvers<void>();
+    startExport.mockReturnValue(running.promise);
+    renderDialog([mine, other]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    const options = await screen.findByRole('dialog', {
+      name: 'Confirm File Export Options',
+    });
+    expect(resolveInterviewIds).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        protocol: [
+          { lineageId: 'protocol-1', versions: 'all' },
+          { lineageId: 'other', versions: 'all' },
+        ],
+      }),
+    );
+    fireEvent.click(
+      within(options).getByRole('button', { name: 'Start export process' }),
+    );
+    expect(startExport).toHaveBeenCalledExactlyOnceWith(
+      ['a', 'b'],
+      expect.anything(),
+    );
+
+    // A deletion now would take the interviews away from the export.
+    expect(await screen.findByText(/^The export is in progress/)).toBeVisible();
+    await waitFor(() => expect(options).not.toBeInTheDocument());
+    expect(await confirmButton()).toBeDisabled();
+
+    getDeletionSummary.mockResolvedValue([
+      summary(2, 0),
+      { ...summary(1, 0), ...other },
+    ]);
+    running.resolve();
+    await waitFor(async () => expect(await confirmButton()).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.queryByText(/not been exported/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/in progress/)).not.toBeInTheDocument();
+  });
+
+  it('says so when it cannot find the interviews for the export', async () => {
+    getDeletionSummary.mockResolvedValue([summary(2)]);
+    resolveInterviewIds.mockResolvedValue({ error: 'Failed', ids: [] });
+    renderDialog();
+    fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    expect(
+      await screen.findByText('The interviews cannot be exported now'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('dialog', { name: 'Confirm File Export Options' }),
+    ).not.toBeInTheDocument();
   });
 });

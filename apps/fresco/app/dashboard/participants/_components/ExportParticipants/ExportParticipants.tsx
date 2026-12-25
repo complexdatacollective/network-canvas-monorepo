@@ -45,15 +45,13 @@ export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
     (participants: ParticipantExportRow[]) => {
       try {
         const columns = protocols.map((protocol) => {
-          const name = protocol.name.replace(/\.netcanvas$/i, '');
+          const { id, name } = protocol;
           const isShared = protocols.some(
-            (other) =>
-              other.id !== protocol.id &&
-              other.name.replace(/\.netcanvas$/i, '') === name,
+            (other) => other.id !== id && other.name === name,
           );
           return {
-            protocolId: protocol.id,
-            title: `interview_url_${name}${isShared ? `_${protocol.id}` : ''}`,
+            protocolId: id,
+            title: `interview_url_${name}${isShared ? `_${id}` : ''}`,
           };
         });
         const csvData = participants.map((participant) => {

@@ -70,4 +70,5 @@ export const exampleInterviews: GetInterviewsQuery = [
   interview('TN-041', [3, 9]),
   interview('TN-029', [2, 9], { finishTime: time }),
   interview('TN-004', [1, 8], { finishTime: time, exportTime: time }),
+  interview('SYNTHETIC-1', [3, 9], { finishTime: time, isSynthetic: true }),
 ];

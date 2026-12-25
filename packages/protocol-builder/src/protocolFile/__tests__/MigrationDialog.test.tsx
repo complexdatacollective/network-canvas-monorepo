@@ -72,7 +72,7 @@ describe('MigrationDialog', () => {
           finish = resolve;
         }),
     );
-    renderDialog({
+    const onOpenChange = renderDialog({
       onConfirm,
       children: (
         <Field
@@ -89,6 +89,12 @@ describe('MigrationDialog', () => {
 
     await user.click(confirm());
     expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    // It is too late to cancel the upgrade.
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onOpenChange).not.toHaveBeenCalled();
 
     await act(async () => {
       finish();

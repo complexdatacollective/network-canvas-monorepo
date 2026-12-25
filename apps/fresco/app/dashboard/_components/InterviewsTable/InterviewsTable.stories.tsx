@@ -66,6 +66,15 @@ export const Versions: Story = {
   },
 };
 
+/** An interview that was generated for a test is marked. */
+export const SyntheticInterview: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByText('Synthetic'),
+    ).toBeVisible();
+  },
+};
+
 const openFilter = async (canvasElement: HTMLElement) => {
   await userEvent.click(
     await within(canvasElement).findByRole('button', {
