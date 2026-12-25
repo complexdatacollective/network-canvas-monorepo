@@ -34,6 +34,7 @@ import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { getNetworkIndex } from '../selectors/networkIndex';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { useDrawnNetwork } from './drawnNetwork';
 import {
   DynamicValueEntity,
   useDynamicValueSources,
@@ -264,18 +265,23 @@ export function FormDynamicValues({
   ]);
 
   const role = formSubject == null ? undefined : ROLES[formSubject.entity];
+  // A node or edge the form is adding is not in the network yet, unless the
+  // stage draws the node before it is saved.
+  const drawn = useDrawnNetwork();
+  const networkId =
+    entityId ?? (formSubject?.entity === 'node' ? drawn?.addedId : undefined);
   // The nodes that an edge connects are on screen with it, as its First
   // node and Second node.
   const fromId = fromNode?.[entityPrimaryKeyProperty];
   const toId = toNode?.[entityPrimaryKeyProperty];
   const ids = useMemo(
     () => ({
-      // A node or edge the form is adding is not in the network yet.
-      ...(entityId !== undefined && role !== undefined && { [role]: entityId }),
+      ...(networkId !== undefined &&
+        role !== undefined && { [role]: networkId }),
       ...(fromId !== undefined && { edgeFrom: fromId }),
       ...(toId !== undefined && { edgeTo: toId }),
     }),
-    [entityId, role, fromId, toId],
+    [networkId, role, fromId, toId],
   );
   const fromAttributes = fromNode?.[entityAttributesProperty];
   const toAttributes = toNode?.[entityAttributesProperty];
@@ -306,7 +312,8 @@ export function FormDynamicValues({
   // included.
   const newNodeNumber = useSelector((state: RootState) =>
     entityId === undefined && formSubject?.entity === 'node'
-      ? getNetworkIndex(state).countOf(formSubject.type) + 1
+      ? (drawn?.network.positionOf(drawn.addedId) ??
+        getNetworkIndex(state).countOf(formSubject.type) + 1)
       : undefined,
   );
   // Each entity's type, so that its text shows its type's dynamic
@@ -395,7 +402,7 @@ export function FormDynamicValues({
     }
     return {
       ...storedNode,
-      [entityPrimaryKeyProperty]: entityId ?? '',
+      [entityPrimaryKeyProperty]: networkId ?? '',
       type: formSubject.type,
       [entityAttributesProperty]: storableAttributes(
         completeForLabel?.(shownAttributes, shownAnswered) ?? shownAttributes,
@@ -407,7 +414,7 @@ export function FormDynamicValues({
     shownAnswered,
     formSubject,
     storedNode,
-    entityId,
+    networkId,
   ]);
   const nodeLabel = useNodeLabel(liveNode, {
     ...(newNodeNumber !== undefined && { nodeNumber: newNodeNumber }),

@@ -133,8 +133,11 @@ type FamilyOptions = {
   spanish?: boolean;
   /** The participant chooses the words, and has not yet. */
   wordingNotChosen?: boolean;
-  /** A question of the person form, which shows the Label. */
-  question?: boolean;
+  /**
+   * A question of the person form: one that shows the Label, or its text, which
+   * starts "How old is".
+   */
+  question?: boolean | (() => string);
 };
 
 const QUESTION_START = /^How old is/;
@@ -207,7 +210,9 @@ async function family({
     const shown = dynamicValueNameFor({ kind: 'label', role: 'node' });
     stage.addFormField({
       component: 'Number',
-      prompt: { en: `How old is {${shown}}?` },
+      prompt: {
+        en: question === true ? `How old is {${shown}}?` : question(),
+      },
     });
   }
   const add = (id: string, sex: 'female' | 'male', isEgo = false) =>
@@ -663,6 +668,73 @@ describe('the Label on the Family Pedigree', () => {
     expect(
       within(panel()).getByText(QUESTION_START).closest('label'),
     ).toHaveTextContent('How old is Partner 4?');
+  });
+
+  it('counts the person being added in the questions about them, as on the canvas', async () => {
+    // The number of people, which the interview's own dynamic attribute counts,
+    // and the number of the person's own relationships.
+    let everyone = '';
+    await renderFamily({
+      label: ({ si, personType, edgeType }) => {
+        const count = si.addFunction(
+          { entity: 'interview' },
+          { function: 'numberOfNodes', nodeType: personType },
+        );
+        const { id } = si.addDynamicAttribute(
+          { entity: 'interview' },
+          {
+            name: 'family_size',
+            type: 'number',
+            value: {
+              value: dynamicValueNameFor({ kind: 'function', id: count.id }),
+            },
+          },
+        );
+        everyone = `{${dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id })}}`;
+        const joined = si.addCondition(
+          { entity: 'node', type: personType },
+          {
+            about: 'node',
+            rules: [
+              {
+                type: 'edge',
+                id: createProtocolObjectId(),
+                options: { type: edgeType, count: 'GREATER_THAN', value: 0 },
+              },
+            ],
+          },
+        );
+        const name = dynamicValueNameFor({
+          kind: 'condition',
+          conditionId: joined.id,
+        });
+        return `{${name}, select, true {joined} other {alone}} ${everyone}`;
+      },
+      question: () => {
+        const shown = dynamicValueNameFor({ kind: 'label', role: 'node' });
+        return `How old is {${shown}} (${everyone})?`;
+      },
+    });
+    expect(shownOn('dad')).toBe('joined 3');
+    const user = userEvent.setup();
+
+    await user.click(symbolOf('mum'));
+    await screen.findByTestId('pedigree-person-panel');
+    const question = () =>
+      within(panel()).getByText(QUESTION_START).closest('label');
+    expect(question()).toHaveTextContent('How old is joined 3 (3)?');
+    await user.click(within(panel()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('pedigree-person-panel'),
+      ).not.toBeInTheDocument(),
+    );
+
+    // The child, and the other parent who is added with them.
+    await openAdding(user, 'ego', 'child');
+    await waitFor(() => expect(shownOn(addedId())).toBe('joined 5'));
+    expect(shownOn('dad')).toBe('joined 5');
+    expect(question()).toHaveTextContent('How old is joined 5 (5)?');
   });
 
   it('asks about the person being added by the Label that is drawn, until the panel has closed', async () => {

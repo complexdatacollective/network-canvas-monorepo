@@ -56,6 +56,7 @@ import { StageChrome, useStageToolbarZone } from '../../components/StageChrome';
 import { NO_SOURCES } from '../../content/shownBlocks';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import {
+  DrawnNetworkValues,
   useDynamicValueSources,
   withDynamicValueEntities,
 } from '../../dynamicValues/DynamicValueScope';
@@ -1090,7 +1091,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   // still closing, so what they were last drawn with is kept for its questions
   // until then.
   const [lastAdding, setLastAdding] = useState<
-    (LabelCompletion & { id: string }) | null
+    (LabelCompletion & { id: string; drawn: typeof drawn }) | null
   >(null);
   if (addingId !== undefined && shown.byId.has(addingId)) {
     const addingWords = unnamed.get(addingId);
@@ -1098,12 +1099,27 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     if (
       lastAdding?.id !== addingId ||
       lastAdding.words !== addingWords ||
-      lastAdding.relationship !== relationship
+      lastAdding.relationship !== relationship ||
+      lastAdding.drawn !== drawn
     ) {
-      setLastAdding({ id: addingId, words: addingWords, relationship });
+      setLastAdding({ id: addingId, words: addingWords, relationship, drawn });
     }
   }
   const adding = lastAdding?.id === addingId ? lastAdding : null;
+  // The counts, the edges and the interview's values that the panel's
+  // questions read include the relative being added too, as those of the
+  // Labels on the canvas do.
+  const panelNetwork = useMemo(
+    () =>
+      adding === null
+        ? undefined
+        : {
+            nodes: adding.drawn.nodes,
+            edges: adding.drawn.edges,
+            addedId: adding.id,
+          },
+    [adding],
+  );
   const completePanelNode = useMemo((): CompleteForLabel | undefined => {
     if (panelMode === undefined) return undefined;
     const fillIn = (
@@ -3355,45 +3371,47 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
             </>
           }
         >
-          {panel && (
-            <PersonForm
-              key={panel.key}
-              formId={formId}
-              mode={panel.mode}
-              family={family}
-              config={config}
-              framing={framing}
-              genderIdentityOptions={genderIdentityOptions}
-              optionLabels={optionLabels}
-              form={stage.form}
-              generatedLabels={generatedLabels}
-              displayName={displayName}
-              nameField={nameField}
-              askAbout={
-                panel.mode.kind === 'edit' && progress && completeness
-                  ? {
-                      ...relativesToAskAbout(
-                        family,
-                        progress,
-                        panel.mode.person.id,
-                      ),
-                      required: completeness.enforcement === 'required',
-                      answeredYes: saidYes.get(panel.mode.person.id),
-                      questions: {
-                        siblings:
-                          completenessWording.itemText.siblings.question,
-                        children:
-                          completenessWording.itemText.children.question,
-                      },
-                    }
-                  : undefined
-              }
-              completeForLabel={completePanelNode}
-              stepNavigation={stepNavigation}
-              onDraftChange={handleDraftChange}
-              onSubmit={handleSubmit}
-            />
-          )}
+          <DrawnNetworkValues drawn={panelNetwork}>
+            {panel && (
+              <PersonForm
+                key={panel.key}
+                formId={formId}
+                mode={panel.mode}
+                family={family}
+                config={config}
+                framing={framing}
+                genderIdentityOptions={genderIdentityOptions}
+                optionLabels={optionLabels}
+                form={stage.form}
+                generatedLabels={generatedLabels}
+                displayName={displayName}
+                nameField={nameField}
+                askAbout={
+                  panel.mode.kind === 'edit' && progress && completeness
+                    ? {
+                        ...relativesToAskAbout(
+                          family,
+                          progress,
+                          panel.mode.person.id,
+                        ),
+                        required: completeness.enforcement === 'required',
+                        answeredYes: saidYes.get(panel.mode.person.id),
+                        questions: {
+                          siblings:
+                            completenessWording.itemText.siblings.question,
+                          children:
+                            completenessWording.itemText.children.question,
+                        },
+                      }
+                    : undefined
+                }
+                completeForLabel={completePanelNode}
+                stepNavigation={stepNavigation}
+                onDraftChange={handleDraftChange}
+                onSubmit={handleSubmit}
+              />
+            )}
+          </DrawnNetworkValues>
         </PersonDrawer>
       </div>
     </PedigreeWordsProvider>

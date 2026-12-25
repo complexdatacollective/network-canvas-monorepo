@@ -6,8 +6,10 @@ import { useSelector, useStore } from 'react-redux';
 import { useFieldValueFormat } from '@codaco/fresco-ui/form/ContentLocale';
 import {
   type AttributeReading,
+  buildConnectivityIndex,
   type CensusPrompt,
   censusShownNodeTypes,
+  createNetworkIndex,
   createValueCache,
   EMPTY_CONNECTIVITY,
   stageLogicSources,
@@ -24,6 +26,7 @@ import {
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  type NcEdge,
   type NcNode,
   readOwnProperty,
 } from '@codaco/shared-consts';
@@ -41,6 +44,7 @@ import { getInterviewDate } from '../selectors/interviewReads';
 import { getNetworkIndex } from '../selectors/networkIndex';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { type DrawnNetwork, DrawnNetworkContext } from './drawnNetwork';
 import {
   LockedAnswerContext,
   type OnLockedAnswer,
@@ -360,6 +364,58 @@ export function RestoreDynamicValueScope({
   );
 }
 
+/**
+ * Supplies the network as the stage draws it to the text, logic and Labels
+ * inside, for the form of a node that is being added: Node number, the counts
+ * of nodes, the edges and the interview's dynamic attributes that they read
+ * include the node before it is saved, as its Label on the canvas does. The
+ * stored network is read where `drawn` is undefined.
+ */
+export function DrawnNetworkValues({
+  drawn,
+  children,
+}: {
+  drawn:
+    | Readonly<{
+        /** Every node and edge of the interview, those not saved yet included. */
+        nodes: readonly NcNode[];
+        edges: readonly NcEdge[];
+        addedId: string;
+      }>
+    | undefined;
+  children: ReactNode;
+}) {
+  const parent = useContext(DynamicValueScopeContext);
+  const value = useMemo(
+    (): DrawnNetwork | undefined =>
+      drawn && {
+        network: createNetworkIndex(drawn.nodes),
+        connectivity: buildConnectivityIndex(drawn.nodes, drawn.edges),
+        addedId: drawn.addedId,
+      },
+    [drawn],
+  );
+  const sources = useMemo((): DynamicValueSources | null => {
+    if (parent === null || value === undefined) return parent;
+    return {
+      ...parent,
+      // Absent where nothing on the stage reads it (`stageNetworkReads`).
+      network: parent.network && value.network,
+      connectivity: value.connectivity,
+      // The values worked out so far belong to the stored network.
+      values: createValueCache(),
+    };
+  }, [parent, value]);
+
+  return (
+    <DrawnNetworkContext.Provider value={value}>
+      <DynamicValueScopeContext.Provider value={sources}>
+        {children}
+      </DynamicValueScopeContext.Provider>
+    </DrawnNetworkContext.Provider>
+  );
+}
+
 type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;
 
 type CensusStage = Extract<
@@ -381,9 +437,10 @@ export type DynamicValueEntities = Readonly<{
    */
   labels?: RoleValues<string>;
   /**
-   * The id of each entity that is saved in the network, which a condition
-   * that asks about a node's edges finds them by. One not saved yet (a node
-   * a form is adding) has none, and so no edges.
+   * The id of each entity that is in the network, which a condition that asks
+   * about a node's edges finds them by. One not saved yet (a node a form is
+   * adding) has none, and so no edges, unless the stage draws it already
+   * (`DrawnNetworkValues`).
    */
   ids?: RoleValues<string>;
   /**

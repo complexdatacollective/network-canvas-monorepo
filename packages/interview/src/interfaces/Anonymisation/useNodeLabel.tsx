@@ -20,6 +20,7 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { useDrawnNetwork } from '../../dynamicValues/drawnNetwork';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { useTextFormatting } from '../../localization/ProtocolLocalizationProvider';
 import { getConnectivityIndex } from '../../nodeLabels/connectivity';
@@ -135,6 +136,9 @@ const sameView = (a: NetworkView, b: NetworkView) =>
  * starved event loop (loaded CI) that window stretched long enough for
  * name-based queries and assistive tech to see the wrong name.
  *
+ * Where the stage draws a node that is not saved yet, the network that it draws
+ * is read in place of the stored one (`useDrawnNetwork`).
+ *
  * It decrypts only the encrypted answers the Label shows, asking for the
  * passphrase if none is in force, and reports an answer that can never be
  * read. The component hears of a change to the network only when it
@@ -147,12 +151,13 @@ export function useNodeLabel(
 ): string | undefined {
   const base = useLabelBase();
   const scope = useDecryptionScope();
+  const drawn = useDrawnNetwork();
 
   const view = useSelector((state: RootState): NetworkView => {
     if (node === undefined) return NO_VIEW;
-    const network = getNetworkIndex(state);
+    const network = drawn?.network ?? getNetworkIndex(state);
     const connectivity = labelPlan(base.codebook, node.type).readsEdges
-      ? getConnectivityIndex(state)
+      ? (drawn?.connectivity ?? getConnectivityIndex(state))
       : EMPTY_CONNECTIVITY;
     return {
       signature: networkSignature({

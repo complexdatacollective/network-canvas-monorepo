@@ -110,7 +110,7 @@ describe('conditional text in a line of text (versions in settings mode)', () =>
       ),
     );
     const pill = await screen.findByRole('button', {
-      name: `Logic: Yes / nothing / ${long}`,
+      name: `Conditional text: Yes / nothing / ${long}`,
     });
     expect(pill.textContent).toBe(
       `Yes/nothing/${'x'.repeat(CONDITIONAL_TEXT_VERSION_LENGTH)}…`,
