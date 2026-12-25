@@ -90,14 +90,14 @@ const messages = defineMessages({
   removedDescription: {
     id: 'fresco.TakenOverPage.removedDescription',
     defaultMessage:
-      'The stage is not in the draft now, so your changes cannot be restored here. To keep them, copy or download the stage, or download the protocol.',
+      'The stage is not in the draft now, so your changes cannot be restored here. To keep them, copy or download the stage, or download the protocol. What you entered in an open dialog, and files that you added and did not save, are not included.',
     description:
       'Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol.',
   },
   addedAgainDescription: {
     id: 'fresco.TakenOverPage.addedAgainDescription',
     defaultMessage:
-      'Your changes cannot be restored automatically. Copy the text that you need from the table, or download the stage or the protocol. Then discard your changes to open the stage.',
+      'Your changes cannot be restored automatically. Copy the text that you need from the table, or download the stage or the protocol. What you entered in an open dialog, and files that you added and did not save, are not included. Then discard your changes to open the stage.',
     description:
       'Body of the message shown above an open stage with unsaved changes when another person has removed the stage from the protocol and then put it back. “Discard your changes” refers to the “Discard my changes” button on the same page.',
   },
