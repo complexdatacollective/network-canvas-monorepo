@@ -1,16 +1,6 @@
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
 type Path = readonly (string | number)[];
-
-const valueAt = (container: unknown, path: Path): unknown =>
-  path.reduce<unknown>(
-    (held, key) =>
-      isRecord(held) || Array.isArray(held)
-        ? Reflect.get(held, key)
-        : undefined,
-    container,
-  );
 
 /**
  * `container` with `value` written at `path`, copying what it passes through.
@@ -45,7 +35,7 @@ export const withRowInStage = (
   row: Readonly<Record<string, unknown>>,
   { keepsSaved = false }: Readonly<{ keepsSaved?: boolean }> = {},
 ): Readonly<{ stage: Record<string, unknown>; index: number }> => {
-  const list = valueAt(stage, listPath);
+  const list = valueAtPath(stage, listPath);
   const rows: unknown[] = Array.isArray(list) ? [...list] : [];
   const saved = keepsSaved
     ? -1

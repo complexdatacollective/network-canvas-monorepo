@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
 // The protocol's structure, imported from its own module rather than through
 // the schema module or `../schemas/index.ts`: the schema module calls this one
 // to validate references, so it cannot be imported back without a cycle.
@@ -101,9 +103,6 @@ export type EntityTypeWithAttributes = Readonly<{
   typeId: string;
   attributeIds: ReadonlySet<string>;
 }>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The type `typeId` with what its definition in the codebook gives it. */
 export const entityTypeWithAttributes = (
