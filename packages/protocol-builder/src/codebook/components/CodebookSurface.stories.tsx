@@ -23,6 +23,8 @@ const CLOSENESS = testVariableId('closeness');
 const CONSENT = testVariableId('consent');
 const DOUBLED = testId('dynamic-attribute/doubled');
 const DOUBLE = testId('function/double');
+const REMAINING = testId('dynamic-attribute/remaining');
+const REMAIN = testId('function/remain');
 const PEOPLE = testId('dynamic-attribute/people');
 const COUNT = testId('function/count');
 
@@ -47,6 +49,13 @@ const CONTEXT: ProtocolBuilderProtocolContext = {
           },
         },
         dynamicAttributes: {
+          [REMAINING]: {
+            name: 'Remaining years',
+            type: 'number',
+            value: {
+              value: dynamicValueNameFor({ kind: 'function', id: REMAIN }),
+            },
+          },
           [DOUBLED]: {
             name: 'Doubled age',
             description: 'Twice the age of the person.',
@@ -57,6 +66,17 @@ const CONTEXT: ProtocolBuilderProtocolContext = {
           },
         },
         functions: {
+          [REMAIN]: {
+            function: 'subtract',
+            from: { number: 200 },
+            subtract: {
+              value: dynamicValueNameFor({
+                kind: 'dynamicAttribute',
+                role: 'node',
+                id: DOUBLED,
+              }),
+            },
+          },
           [DOUBLE]: {
             function: 'multiply',
             values: [
@@ -148,6 +168,11 @@ function InteractiveCodebookSurface() {
             `Edit attribute ${variableId} for ${subjectName(subject)}.`,
           )
         }
+        onDeleteDynamicAttribute={(subject, id) =>
+          setLastAction(
+            `Delete dynamic attribute ${id} of ${subjectName(subject)}.`,
+          )
+        }
       />
     </main>
   );
@@ -227,5 +252,57 @@ export const LabelAndDynamicAttributes: Story = {
     await expect(
       interview.getByRole('list', { name: 'Interview dynamic attributes' }),
     ).toHaveTextContent('the number of Person nodes');
+  },
+};
+
+/**
+ * An attribute and a dynamic attribute have the same row: a pill of its type.
+ * A dynamic attribute that something uses is not deleted, and what uses it is
+ * listed under it.
+ */
+export const DeleteADynamicAttribute: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const person = within(
+      canvas.getByRole('article', { name: 'Node type: Person' }),
+    );
+    const rowsOf = (name: string) =>
+      within(person.getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => {
+          const row = item.querySelector('button');
+          if (row === null) throw new Error(`A row of ${name} opens nothing`);
+          return row;
+        });
+    const [attribute] = rowsOf('Person attributes');
+    const [dynamic] = rowsOf('Person dynamic attributes');
+    await expect(
+      attribute?.querySelector('[data-attribute-type]'),
+    ).not.toBeNull();
+    await expect(
+      dynamic?.querySelector('[data-attribute-type]'),
+    ).not.toBeNull();
+    await expect(attribute?.className).toBe(dynamic?.className);
+
+    await userEvent.click(
+      person.getByRole('button', {
+        name: 'Delete dynamic attribute Doubled age',
+      }),
+    );
+    await expect(await person.findByRole('alert')).toHaveTextContent(
+      '“Doubled age” cannot be deleted, because it is used by the dynamic attribute “Remaining years”. Remove it from there first.',
+    );
+    await expect(canvas.getByText('No action selected.')).toBeVisible();
+
+    await userEvent.click(
+      person.getByRole('button', {
+        name: 'Delete dynamic attribute Remaining years',
+      }),
+    );
+    await expect(
+      canvas.getByText(
+        `Delete dynamic attribute ${REMAINING} of node type ${PERSON}.`,
+      ),
+    ).toBeVisible();
   },
 };

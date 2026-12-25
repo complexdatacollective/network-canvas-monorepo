@@ -184,3 +184,74 @@ describe('deleting a dynamic attribute', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('creating and changing a dynamic attribute in its owner’s editor', () => {
+  const chosen = async (
+    user: ReturnType<typeof userEvent.setup>,
+    control: RegExp,
+    option: RegExp,
+  ) => {
+    await user.click(await screen.findByRole('combobox', { name: control }));
+    await user.click(await screen.findByRole('option', { name: option }));
+  };
+
+  it('adds the attribute to the draft on Save, and nothing on Cancel', async () => {
+    const user = renderSection();
+    const create = await screen.findByRole('button', {
+      name: 'Create dynamic attribute',
+    });
+    for (const kept of [false, true]) {
+      await user.click(create);
+      await screen.findByRole('dialog', {
+        name: 'Dynamic attribute for person nodes',
+      });
+      await user.type(screen.getByRole('textbox', { name: /^Name/ }), 'Fixed');
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: /^Type/ }),
+        'Number',
+      );
+      await chosen(user, /^Value/, /^A number/);
+      await user.type(screen.getByRole('textbox', { name: /^Value/ }), '7');
+      await user.click(
+        screen.getByRole('button', { name: kept ? 'Save' : 'Cancel' }),
+      );
+      if (!kept) {
+        await user.click(
+          await screen.findByRole('button', { name: 'Discard changes' }),
+        );
+      }
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryAllByText('Fixed')).toHaveLength(kept ? 1 : 0);
+    }
+    expect(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Fixed' }),
+    ).toBeInTheDocument();
+  });
+
+  it('changes one, whose type is fixed while something uses it', async () => {
+    const user = renderSection();
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Edit dynamic attribute Title',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'The type cannot be changed, because this attribute is used by the dynamic attribute “Greeting”.',
+      ),
+    ).toBeInTheDocument();
+    const name = screen.getByRole('textbox', { name: /^Name/ });
+    await user.clear(name);
+    await user.type(name, 'Mood');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('An attribute named “Mood” already exists.'),
+    ).toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, 'Form of address');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Form of address')).toBeInTheDocument();
+    expect(screen.queryByText('Title')).toBeNull();
+  });
+});

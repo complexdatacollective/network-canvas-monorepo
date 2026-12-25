@@ -1,9 +1,12 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import {
   type CodebookDefinitionSlot,
   CodebookDefinitionSlotContext,
 } from '../fields/dynamicText/codebookDefinitionSlot.ts';
+import type { CodebookSubject } from '../protocol-context.ts';
+import { AttributePillDialog } from './dynamicAttributes/AttributePillDialog.tsx';
+import { StoredAttributeEditor } from './dynamicAttributes/StoredAttributeEditor.tsx';
 import DynamicAttributesSection from './DynamicAttributesSection.tsx';
 import { LabelDialog } from './LabelDialog.tsx';
 import LabelSection from './LabelSection.tsx';
@@ -18,16 +21,20 @@ const DEFINITION_SECTIONS: CodebookDefinitionSections = {
   DynamicAttributesSection,
 };
 
-/** What the pills of the codebook's definitions open in text. */
-const DEFINITION_EDITORS: CodebookDefinitionSlot = {
-  LabelEditor: LabelDialog,
-};
+/** One opening of the editor that creates a dynamic attribute. */
+type Creation = Readonly<{
+  opening: number;
+  open: boolean;
+  owner: CodebookSubject;
+  onCreated: (id: string) => void;
+}>;
 
 /**
  * The editors of the codebook's definitions, for everything beneath that
  * cannot import them: the Label and the dynamic attributes sections of the
- * editor of a codebook owner (see `CodebookDefinitionSections`), and the
- * dialog that a Label pill in text opens (see `CodebookDefinitionSlot`).
+ * editor of a codebook owner (see `CodebookDefinitionSections`), the dialogs
+ * that the pills of a Label and of a dynamic attribute in text open, and the
+ * one that creates a dynamic attribute from text (see `CodebookDefinitionSlot`).
  *
  * The root of the builder (`ProtocolBuilder`) mounts them for everything
  * outside a stage editor. A stage editor mounts them again inside its codebook
@@ -38,10 +45,38 @@ const DEFINITION_EDITORS: CodebookDefinitionSlot = {
 export function CodebookDefinitionEditors({
   children,
 }: Readonly<{ children?: ReactNode }>) {
+  const [creation, setCreation] = useState<Creation>();
+  const slot = useMemo(
+    (): CodebookDefinitionSlot => ({
+      LabelEditor: LabelDialog,
+      DynamicAttributeEditor: AttributePillDialog,
+      createDynamicAttribute: (owner, onCreated) =>
+        setCreation((current) => ({
+          opening: (current?.opening ?? 0) + 1,
+          open: true,
+          owner,
+          onCreated,
+        })),
+    }),
+    [],
+  );
   return (
     <CodebookDefinitionSectionsContext value={DEFINITION_SECTIONS}>
-      <CodebookDefinitionSlotContext value={DEFINITION_EDITORS}>
+      <CodebookDefinitionSlotContext value={slot}>
         {children}
+        {creation !== undefined && (
+          <StoredAttributeEditor
+            key={creation.opening}
+            open={creation.open}
+            onClose={() =>
+              setCreation((current) =>
+                current === undefined ? current : { ...current, open: false },
+              )
+            }
+            owner={creation.owner}
+            onSaved={creation.onCreated}
+          />
+        )}
       </CodebookDefinitionSlotContext>
     </CodebookDefinitionSectionsContext>
   );

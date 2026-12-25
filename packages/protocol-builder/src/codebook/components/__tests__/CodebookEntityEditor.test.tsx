@@ -979,8 +979,8 @@ describe('the dynamic attributes of an entity type', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Mood (dynamic attribute, type: Number)3Delete',
-      'Unused (dynamic attribute, type: Number)1Delete',
+      'Mood (dynamic attribute, type: Number)3EditDelete',
+      'Unused (dynamic attribute, type: Number)1EditDelete',
     ]);
   });
 
@@ -992,7 +992,7 @@ describe('the dynamic attributes of an entity type', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Delete dynamic attribute Unused' }),
+        screen.getByRole('button', { name: 'Edit dynamic attribute Unused' }),
       ).toHaveFocus(),
     );
   });

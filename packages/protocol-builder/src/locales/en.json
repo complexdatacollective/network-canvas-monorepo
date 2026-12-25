@@ -1335,10 +1335,6 @@
     "defaultMessage": "Edge types",
     "description": "Heading over the codebook’s edge types. An edge is a relationship between two network members."
   },
-  "protocolBuilder.codebookEntity.editAttribute": {
-    "defaultMessage": "Edit",
-    "description": "Visible label of the button beside one attribute in an entity’s list. Its full accessible name names the attribute and the entity as well."
-  },
   "protocolBuilder.codebookEntity.editType": {
     "defaultMessage": "Edit type",
     "description": "Button on a node or edge card that opens the type’s own properties — its name, colour and appearance."
@@ -2275,17 +2271,85 @@
     "defaultMessage": "the average of {values}",
     "description": "The value of a dynamic attribute in words, such as “the average of closeness and trust”. values is a list of two or more values in words."
   },
+  "protocolBuilder.dynamicAttribute.booleanSentence": {
+    "defaultMessage": "The value is true when {rules}. Otherwise it is false.",
+    "description": "Says what the value of a Boolean dynamic attribute is, under its rules. rules is the rules in words, such as “age is at least 18 and closeness is at least 4”."
+  },
   "protocolBuilder.dynamicAttribute.booleanSummary": {
     "defaultMessage": "True when {rules}",
     "description": "Says briefly when a Boolean dynamic attribute is true, beside its name in a list. rules is the rules in words, such as “age is at least 18 and closeness is at least 4”."
+  },
+  "protocolBuilder.dynamicAttribute.byRules": {
+    "defaultMessage": "This value depends on rules",
+    "description": "Label of a switch in the editor of a Text, Number or Date dynamic attribute. When it is on, the researcher sets several values, and rules choose between them."
+  },
+  "protocolBuilder.dynamicAttribute.byRulesHint": {
+    "defaultMessage": "Set several values, and use rules to choose between them.",
+    "description": "Guidance under the switch “This value depends on rules” in the editor of a dynamic attribute."
+  },
+  "protocolBuilder.dynamicAttribute.casesHint": {
+    "defaultMessage": "The value is taken from the first case whose rules match. If none of them match, it is the value beside Otherwise.",
+    "description": "Guidance above the cases of a dynamic attribute whose value depends on rules. “Otherwise” is the name of the last case."
+  },
+  "protocolBuilder.dynamicAttribute.changeTypeConfirm": {
+    "defaultMessage": "Change type",
+    "description": "Button that confirms a change of the type of a dynamic attribute, which deletes its value."
+  },
+  "protocolBuilder.dynamicAttribute.changeTypeDescription": {
+    "defaultMessage": "The value that you have set is for the type {before}. If you change the type to {after}, that value is deleted.",
+    "description": "Explanation in the dialog that asks a researcher to confirm a change of the type of a dynamic attribute. before and after are names of types, such as Number and Date."
+  },
+  "protocolBuilder.dynamicAttribute.changeTypeTitle": {
+    "defaultMessage": "Change the type?",
+    "description": "Title of the dialog that asks a researcher to confirm a change of the type of a dynamic attribute that already has a value."
+  },
+  "protocolBuilder.dynamicAttribute.chooseOption": {
+    "defaultMessage": "Choose an option.",
+    "description": "Shown under a case of a categorical dynamic attribute when none of the options has been chosen for it."
   },
   "protocolBuilder.dynamicAttribute.countPhrase": {
     "defaultMessage": "the number of {type} nodes",
     "description": "The value of a dynamic attribute in words, such as “the number of Friend nodes”. type is the name of a node type."
   },
+  "protocolBuilder.dynamicAttribute.descriptionHint": {
+    "defaultMessage": "A note for the people who edit this protocol, shown with the attribute in Architect. Participants never see it.",
+    "description": "Guidance under the description of a dynamic attribute. Architect is the name of the app."
+  },
+  "protocolBuilder.dynamicAttribute.descriptionLabel": {
+    "defaultMessage": "Description (optional)",
+    "description": "Label of the field for the researcher’s own note about a dynamic attribute."
+  },
+  "protocolBuilder.dynamicAttribute.differenceFromPhrase": {
+    "defaultMessage": "{first}, minus {second}",
+    "description": "The value of a dynamic attribute in words, such as “the sum of age and height, minus 1”, where first is the result of a function in words. The comma ends the words for first, so that it is clear that the second value is subtracted from all of it. second is a value in words."
+  },
   "protocolBuilder.dynamicAttribute.differencePhrase": {
     "defaultMessage": "{first} minus {second}",
     "description": "The value of a dynamic attribute in words, such as “household size minus 1”. first and second are values in words."
+  },
+  "protocolBuilder.dynamicAttribute.dropCasesConfirm": {
+    "defaultMessage": "Delete cases",
+    "description": "Button that confirms switching off “This value depends on rules” for a dynamic attribute, which deletes its cases."
+  },
+  "protocolBuilder.dynamicAttribute.dropCasesDescription": {
+    "defaultMessage": "The rules and values of the cases that you have set are deleted. The value beside Otherwise is kept.",
+    "description": "Explanation in the dialog that asks a researcher to confirm switching off “This value depends on rules” for a dynamic attribute that has cases. “Otherwise” is the name of the last case."
+  },
+  "protocolBuilder.dynamicAttribute.dropCasesTitle": {
+    "defaultMessage": "Delete the cases?",
+    "description": "Title of the dialog that asks a researcher to confirm switching off “This value depends on rules” for a dynamic attribute that has cases."
+  },
+  "protocolBuilder.dynamicAttribute.dropParametersConfirm": {
+    "defaultMessage": "Delete values",
+    "description": "Button that confirms a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function."
+  },
+  "protocolBuilder.dynamicAttribute.dropParametersDescription": {
+    "defaultMessage": "This change deletes values that you have already set.",
+    "description": "Explanation in the dialog that asks a researcher to confirm a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function."
+  },
+  "protocolBuilder.dynamicAttribute.dropParametersTitle": {
+    "defaultMessage": "Delete values?",
+    "description": "Title of the dialog that asks a researcher to confirm a change to the value of a dynamic attribute that deletes values chosen for the parameters of a function."
   },
   "protocolBuilder.dynamicAttribute.findPhrase": {
     "defaultMessage": "the answer to the Text attribute with “{text}” in its name",
@@ -2295,13 +2359,53 @@
     "defaultMessage": "{count, plural, =0 {the first letters of {text}} one {the first letter of {text}} other {the first # letters of {text}}}",
     "description": "The value of a dynamic attribute in words, such as “the first 2 letters of nickname”. text is a value in words, such as the name of an attribute. count is how many letters are taken; it is 0 where the number is itself worked out during the interview."
   },
-  "protocolBuilder.dynamicAttribute.groupedPhrase": {
-    "defaultMessage": "({phrase})",
-    "description": "A value in words inside a longer one, in parentheses, so that it is clear which values are calculated first: “(the sum of a and b) divided by 2”."
+  "protocolBuilder.dynamicAttribute.incompleteCases": {
+    "defaultMessage": "Give each case at least one rule and a value.",
+    "description": "Shown under the cases of a dynamic attribute when one of them has no rules or no value. Each case is one of the alternatives, chosen by its rules."
+  },
+  "protocolBuilder.dynamicAttribute.incompleteParameters": {
+    "defaultMessage": "Complete the parameters that are marked above.",
+    "description": "Shown under the value of a dynamic attribute when a parameter of one of its functions has no value, or has a value that is not allowed. The parameter itself says what is wrong."
   },
   "protocolBuilder.dynamicAttribute.initialsPhrase": {
     "defaultMessage": "the initials of {text}",
     "description": "The value of a dynamic attribute in words, such as “the initials of name”. text is a value in words, such as the name of an attribute."
+  },
+  "protocolBuilder.dynamicAttribute.joinedCases": {
+    "defaultMessage": "{cases}, and {last}",
+    "description": "Joins the last of the values that a dynamic attribute can have to those before it. cases is one or more values with their rules, separated by commas; last is the value that it has otherwise."
+  },
+  "protocolBuilder.dynamicAttribute.metCase": {
+    "defaultMessage": "{value} if {rules}",
+    "description": "One of the values that a dynamic attribute can have, with the rules that choose it, in the sentence “The value is Child if age is less than 18, and Adult otherwise.”"
+  },
+  "protocolBuilder.dynamicAttribute.nameHint": {
+    "defaultMessage": "This name is used in Architect and in exported data. Participants never see it.",
+    "description": "Guidance under the name of a dynamic attribute. Architect is the name of the app."
+  },
+  "protocolBuilder.dynamicAttribute.nameLabel": {
+    "defaultMessage": "Name",
+    "description": "Label of the field for the researcher’s own name for a dynamic attribute."
+  },
+  "protocolBuilder.dynamicAttribute.nameRequired": {
+    "defaultMessage": "Enter a name.",
+    "description": "Shown under the name of a dynamic attribute when it is empty."
+  },
+  "protocolBuilder.dynamicAttribute.nameReserved": {
+    "defaultMessage": "The name “label” is reserved for the label that every node type has. Choose another name.",
+    "description": "Shown under the name of a dynamic attribute of a node type when the researcher names it “label”. Keep “label” in English, because the name that is refused is the English word."
+  },
+  "protocolBuilder.dynamicAttribute.nameTaken": {
+    "defaultMessage": "An attribute named “{name}” already exists.",
+    "description": "Shown under the name of a dynamic attribute when another attribute that is exported with it has that name. name is what the researcher typed."
+  },
+  "protocolBuilder.dynamicAttribute.nameTakenByLayout": {
+    "defaultMessage": "A layout named “{name}” already exists.",
+    "description": "Shown under the name of a dynamic attribute of a node type when a layout in the codebook has that name. A layout is a named set of positions in which the participant places nodes. name is what the researcher typed."
+  },
+  "protocolBuilder.dynamicAttribute.noType": {
+    "defaultMessage": "Select a type to set the value of this attribute.",
+    "description": "Shown in the editor of a new dynamic attribute, in place of the settings of its value, before a type has been selected."
   },
   "protocolBuilder.dynamicAttribute.noValue": {
     "defaultMessage": "no value",
@@ -2311,21 +2415,125 @@
     "defaultMessage": "the position of the node among the nodes of its type, in the order in which they were added",
     "description": "The value of a dynamic attribute in words: the result of the function Node number, which is 1 for the first node of a type that was added to the interview, 2 for the second, and so on."
   },
+  "protocolBuilder.dynamicAttribute.notMetCase": {
+    "defaultMessage": "{value} unless {rules}",
+    "description": "One of the values that a dynamic attribute can have, with the rules that must not match for it to be chosen, in a sentence such as “The value is Adult unless age is less than 18, and Child otherwise.”"
+  },
+  "protocolBuilder.dynamicAttribute.optionPlaceholder": {
+    "defaultMessage": "Select an option",
+    "description": "Shown in the control that chooses the option that a case of a categorical dynamic attribute gives, while nothing has been chosen."
+  },
+  "protocolBuilder.dynamicAttribute.otherwiseCase": {
+    "defaultMessage": "{value} otherwise",
+    "description": "The value that a dynamic attribute has when no rules match, last in the sentence “The value is Child if age is less than 18, and Adult otherwise.”"
+  },
+  "protocolBuilder.dynamicAttribute.pairPhrase": {
+    "defaultMessage": "{first}, and {second}",
+    "description": "Two values in words, joined for “the sum of”, “the product of” or “the average of”, where first is the result of a function in words, such as “the sum of the product of age and 2, and height”. The comma ends the words for first."
+  },
   "protocolBuilder.dynamicAttribute.productPhrase": {
     "defaultMessage": "the product of {values}",
     "description": "The value of a dynamic attribute in words, such as “the product of hours worked and 52”. values is a list of two or more values in words, which are multiplied."
+  },
+  "protocolBuilder.dynamicAttribute.quotedName": {
+    "defaultMessage": "“{name}”",
+    "description": "The name of an attribute in quotation marks, inside a sentence. Use the quotation marks of your language."
+  },
+  "protocolBuilder.dynamicAttribute.quotientFromPhrase": {
+    "defaultMessage": "{first}, divided by {second}",
+    "description": "The value of a dynamic attribute in words, such as “the sum of age and height, divided by 2”, where first is the result of a function in words. The comma ends the words for first, so that it is clear that all of it is divided. second is a value in words."
   },
   "protocolBuilder.dynamicAttribute.quotientPhrase": {
     "defaultMessage": "{first} divided by {second}",
     "description": "The value of a dynamic attribute in words, such as “household size divided by 2”. first and second are values in words."
   },
+  "protocolBuilder.dynamicAttribute.readsEncryptedInUse": {
+    "defaultMessage": "This value uses the encrypted attribute {attributes}, but the answers to an encrypted attribute cannot be used by {places}. Choose another value, or change those first.",
+    "description": "Shown when a researcher saves a dynamic attribute that is already used, after changing its value so that it reads an encrypted answer. An encrypted answer cannot be read without the participant’s passphrase, so the rules and functions that use the dynamic attribute would no longer work. attributes is the names of the encrypted attributes, each in quotation marks. places is a list of what uses the dynamic attribute in that way, such as: a rule in the stage “Who knows whom”, and the dynamic attribute “age group”."
+  },
+  "protocolBuilder.dynamicAttribute.resultPhrase": {
+    "defaultMessage": "the result of {phrase}",
+    "description": "A subtraction or a division inside a longer value in words, such as “the sum of age and the result of height minus 1”. phrase is the subtraction or division in words, such as “height minus 1”."
+  },
+  "protocolBuilder.dynamicAttribute.rulesRequired": {
+    "defaultMessage": "Add at least one rule.",
+    "description": "Shown under the rules of a Boolean dynamic attribute when there are none."
+  },
+  "protocolBuilder.dynamicAttribute.singleSentence": {
+    "defaultMessage": "The value is {value}.",
+    "description": "Says what the value of a dynamic attribute is, under its settings. value is the value in words, such as “the sum of household size and 1”."
+  },
   "protocolBuilder.dynamicAttribute.sumPhrase": {
     "defaultMessage": "the sum of {values}",
     "description": "The value of a dynamic attribute in words, such as “the sum of household size and 2”. values is a list of two or more values in words."
   },
+  "protocolBuilder.dynamicAttribute.title": {
+    "defaultMessage": "{owner, select, node {Dynamic attribute for {type} nodes} edge {Dynamic attribute for {type} edges} ego {Dynamic attribute for the ego} other {Dynamic attribute for the interview}}",
+    "description": "Title of the dialog that creates or changes a dynamic attribute: an attribute whose value is calculated during the interview instead of answered. owner is what it belongs to: node, edge, ego (the person being interviewed) or interview. type is the name of the node or edge type, such as “Person”."
+  },
   "protocolBuilder.dynamicAttribute.todayPhrase": {
     "defaultMessage": "the date of the interview",
     "description": "The value of a dynamic attribute in words: the result of the function Today’s date."
+  },
+  "protocolBuilder.dynamicAttribute.trueWhen": {
+    "defaultMessage": "This attribute is true when…",
+    "description": "Label above the rules of a Boolean dynamic attribute. The rules under it complete the sentence."
+  },
+  "protocolBuilder.dynamicAttribute.trueWhenHint": {
+    "defaultMessage": "The attribute is false when the rules do not match.",
+    "description": "Guidance above the rules of a Boolean dynamic attribute."
+  },
+  "protocolBuilder.dynamicAttribute.typeFixed": {
+    "defaultMessage": "The type cannot be changed, because this attribute is used by {places}.",
+    "description": "Shown under the type of a dynamic attribute, which can then only be read. places is a list of what uses the dynamic attribute, such as: the stage “Who knows whom”, the label of this node type, and the dynamic attribute “Nickname”."
+  },
+  "protocolBuilder.dynamicAttribute.typeLabel": {
+    "defaultMessage": "Type",
+    "description": "Label of the control that chooses the type of a dynamic attribute: Text, Number, Boolean, Date or Categorical."
+  },
+  "protocolBuilder.dynamicAttribute.typePlaceholder": {
+    "defaultMessage": "Select a type",
+    "description": "Shown in the control that chooses the type of a dynamic attribute while none has been chosen."
+  },
+  "protocolBuilder.dynamicAttribute.typeRequired": {
+    "defaultMessage": "Select a type.",
+    "description": "Shown under the control that chooses the type of a dynamic attribute when none has been chosen."
+  },
+  "protocolBuilder.dynamicAttribute.undescribed": {
+    "defaultMessage": "The value is described here when it is complete.",
+    "description": "Shown under the settings of a dynamic attribute, in place of the sentence that describes its value, while part of the value is still missing."
+  },
+  "protocolBuilder.dynamicAttribute.usage": {
+    "defaultMessage": "Rules can test this attribute, and it is included in exported data.",
+    "description": "Shown under the settings of a dynamic attribute: what it can be used for."
+  },
+  "protocolBuilder.dynamicAttribute.usedByOther": {
+    "defaultMessage": "the dynamic attribute “{name}”",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed: another dynamic attribute. name is its name."
+  },
+  "protocolBuilder.dynamicAttribute.usedByOwnerFunction": {
+    "defaultMessage": "{entity, select, node {a function in the label or a dynamic attribute of the node type “{type}”} edge {a function in a dynamic attribute of the edge type “{type}”} ego {a function in a dynamic attribute of the ego} other {a function in a dynamic attribute of the interview}}",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type."
+  },
+  "protocolBuilder.dynamicAttribute.usedByOwnerRule": {
+    "defaultMessage": "{entity, select, node {{count, plural, one {a rule in the label or a dynamic attribute of the node type “{type}”} other {# rules in the label or the dynamic attributes of the node type “{type}”}}} edge {{count, plural, one {a rule in a dynamic attribute of the edge type “{type}”} other {# rules in the dynamic attributes of the edge type “{type}”}}} ego {{count, plural, one {a rule in a dynamic attribute of the ego} other {# rules in the dynamic attributes of the ego}}} other {{count, plural, one {a rule in a dynamic attribute of the interview} other {# rules in the dynamic attributes of the interview}}}}",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. entity is node, edge, ego (the participant) or interview; type is the name of the node or edge type; count is how many rules there are."
+  },
+  "protocolBuilder.dynamicAttribute.usedByStageFunction": {
+    "defaultMessage": "a function in the stage “{name}”",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. name is the name of a stage, one screen of the interview."
+  },
+  "protocolBuilder.dynamicAttribute.usedByStageRule": {
+    "defaultMessage": "{count, plural, one {a rule in the stage “{name}”} other {# rules in the stage “{name}”}}",
+    "description": "One of the places that use a dynamic attribute, in the sentence that says why its value cannot be changed. name is the name of a stage, one screen of the interview."
+  },
+  "protocolBuilder.dynamicAttribute.valueHint": {
+    "defaultMessage": "{type, select, text {Choose an attribute or a function.} number {Choose an attribute or a function, or enter a number.} other {Choose an attribute or a function, or enter a date.}}",
+    "description": "Guidance above the control that chooses the value of a dynamic attribute. type is text, number or datetime (a date)."
+  },
+  "protocolBuilder.dynamicAttribute.valueLabel": {
+    "defaultMessage": "Value",
+    "description": "Label of the part of the dialog in which a researcher sets the value of a dynamic attribute."
   },
   "protocolBuilder.dynamicAttribute.yearsPhrase": {
     "defaultMessage": "the number of whole years since {date}",
@@ -2399,9 +2607,17 @@
     "defaultMessage": "“{name}” cannot be deleted, because it is used by {places}. Remove it from there first.",
     "description": "Shown beside a dynamic attribute when the researcher tries to delete it while something still uses it. name is the dynamic attribute’s name. places is a list of what uses it, such as: the stage “Who knows whom”, the label of this node type, and the dynamic attribute “Nickname”."
   },
+  "protocolBuilder.dynamicAttributesSection.create": {
+    "defaultMessage": "Create dynamic attribute",
+    "description": "Button under the list of dynamic attributes of a node type, an edge type, the participant or the interview. It opens the dialog that creates one."
+  },
   "protocolBuilder.dynamicAttributesSection.delete": {
     "defaultMessage": "Delete",
     "description": "Button beside one dynamic attribute in the list, which deletes it."
+  },
+  "protocolBuilder.dynamicAttributesSection.edit": {
+    "defaultMessage": "Edit",
+    "description": "Button beside one dynamic attribute in the list, which opens the dialog that changes it."
   },
   "protocolBuilder.dynamicAttributesSection.inDynamicAttribute": {
     "defaultMessage": "the dynamic attribute “{name}”",
@@ -2698,6 +2914,10 @@
   "protocolBuilder.entityGroups.placesByDragging": {
     "defaultMessage": "Available when Placing nodes is set to Tap to place",
     "description": "Shown under the label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node."
+  },
+  "protocolBuilder.entityGroups.readsEdited": {
+    "defaultMessage": "This dynamic attribute cannot be used here, because its own value depends on the value that you are editing.",
+    "description": "Shown under an entry that cannot be chosen in the list of values for a dynamic attribute or for a parameter of a function. The entry is a dynamic attribute that uses what is being edited, directly or through another one, so choosing it would make a value depend on itself."
   },
   "protocolBuilder.entityGroups.secondNode": {
     "defaultMessage": "Second node",
@@ -3347,10 +3567,6 @@
     "defaultMessage": "Gives the average (mean) of two or more numbers.",
     "description": "Explains the function Average above its parameters, and under its name in lists of attributes and functions."
   },
-  "protocolBuilder.functions.chooseValue": {
-    "defaultMessage": "Choose a value",
-    "description": "Button for a parameter of a function that can only be a value, such as the attribute whose first letters First letters takes. It opens a list of values of the right type."
-  },
   "protocolBuilder.functions.countInvalid": {
     "defaultMessage": "Enter a whole number from {min} to {max}.",
     "description": "Shown under the field for the number of letters that the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100."
@@ -3362,10 +3578,6 @@
   "protocolBuilder.functions.dateRequired": {
     "defaultMessage": "Enter a date or choose a value.",
     "description": "Shown under the date from which the function Years since counts, while it is empty. The researcher can type a date, or choose a value that is a date: an attribute, a dynamic attribute or another function."
-  },
-  "protocolBuilder.functions.deleteValue": {
-    "defaultMessage": "Delete value {number}",
-    "description": "Button beside one of the values of a function that takes several, such as the numbers that the function Add adds. It deletes the field and its value. number is the place of the value among the others, as in its label “Value 3”."
   },
   "protocolBuilder.functions.divideDescription": {
     "defaultMessage": "Divides one number by another.",
@@ -3399,13 +3611,13 @@
     "defaultMessage": "Find a value…",
     "description": "Placeholder in the search box at the top of the list of values for a parameter of a function: attributes, dynamic attributes and other functions."
   },
-  "protocolBuilder.functions.firstLettersDescription": {
-    "defaultMessage": "Shows the first letters of the answer to an attribute.",
-    "description": "Explains the function First letters above its parameters, and under its name in lists of attributes and functions."
+  "protocolBuilder.functions.firstLettersOfText": {
+    "defaultMessage": "The first letters of some text, such as the answer to an attribute.",
+    "description": "Explains the function First letters above its parameters, and under its name in lists of attributes and functions. The text can be the answer to an attribute, or the value of a dynamic attribute or of another function."
   },
-  "protocolBuilder.functions.initialsDescription": {
-    "defaultMessage": "Shows the first letter of each word of the answer to an attribute. Words are separated by spaces.",
-    "description": "Explains the function Initials above its parameters, and under its name in lists of attributes and functions. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character."
+  "protocolBuilder.functions.initialsOfText": {
+    "defaultMessage": "The first letter of each word of some text, such as the answer to an attribute. Words are separated by spaces.",
+    "description": "Explains the function Initials above its parameters, and under its name in lists of attributes and functions. The text can be the answer to an attribute, or the value of a dynamic attribute or of another function. A word is any part of the text between spaces, so a name written without spaces, as Chinese and Japanese names usually are, gives only its first character."
   },
   "protocolBuilder.functions.languagesNote": {
     "defaultMessage": "The parameters are the same in every language.",
@@ -3503,17 +3715,9 @@
     "defaultMessage": "The regular expression can be at most {maxLength, plural, one {# character} other {# characters}} long.",
     "description": "Shown under the regular expression that the function Find attribute looks for, when it is longer than the protocol allows. maxLength is the largest number of characters allowed, such as 100."
   },
-  "protocolBuilder.functions.removeValue": {
-    "defaultMessage": "Remove",
-    "description": "Button beside the value chosen for a parameter of a function, which takes the value out of the parameter."
-  },
   "protocolBuilder.functions.searchHasSpaces": {
     "defaultMessage": "The text cannot start or end with a space.",
     "description": "Shown under the text that the function Find attribute looks for, when the text starts or ends with a space."
-  },
-  "protocolBuilder.functions.searchKind": {
-    "defaultMessage": "Look for",
-    "description": "Label of the choice between Text and Regular expression for the parameter of the function Find attribute: how the text that it looks for is read."
   },
   "protocolBuilder.functions.searchRequired": {
     "defaultMessage": "Enter the text to look for.",
@@ -3530,10 +3734,6 @@
   "protocolBuilder.functions.todayDescription": {
     "defaultMessage": "The date on the day of the interview, written in the way that is usual in the participant’s language.",
     "description": "Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions."
-  },
-  "protocolBuilder.functions.useValue": {
-    "defaultMessage": "Use a value",
-    "description": "Button beside a parameter of a function that the researcher can type, such as the text that Find attribute looks for. It opens a list of values of the right type, such as an attribute that contains text, whose answer is used instead."
   },
   "protocolBuilder.functions.valueRequired": {
     "defaultMessage": "Choose a value.",
@@ -10038,6 +10238,58 @@
   "protocolBuilder.unreachableLayout.title": {
     "defaultMessage": "No stage places some nodes in this layout",
     "description": "Title of the warning in the stage editor of Architect, read by the researcher, shown under the layout chosen for a stage that shows positions without placing nodes: a Narrative preset, or a Sociogram stage in Manual mode whose prompts do not let participants position nodes. It says that no stage places nodes of some node types in that layout, so those nodes have positions there only if a roster supplies them."
+  },
+  "protocolBuilder.valuePicker.date": {
+    "defaultMessage": "A date",
+    "description": "Entry in the list of values: the value is a date that the researcher types."
+  },
+  "protocolBuilder.valuePicker.dateDescription": {
+    "defaultMessage": "The same date in every interview.",
+    "description": "Second line of the entry “A date” in the list of values: the date that the researcher types does not change between interviews."
+  },
+  "protocolBuilder.valuePicker.missing": {
+    "defaultMessage": "This value is no longer available. Choose another one.",
+    "description": "Shown under the control that chooses a value when the attribute that was chosen has been deleted, or can no longer be used here."
+  },
+  "protocolBuilder.valuePicker.missingName": {
+    "defaultMessage": "Unknown value",
+    "description": "Name of the value that was chosen, in the control that chooses a value, when it has been deleted, so that its own name is not known."
+  },
+  "protocolBuilder.valuePicker.noMatches": {
+    "defaultMessage": "Nothing matches “{query}”.",
+    "description": "Shown in the list of attributes and functions that can be a value when none of them matches the search. query is what the researcher typed and is not translated."
+  },
+  "protocolBuilder.valuePicker.noValue": {
+    "defaultMessage": "No value",
+    "description": "Choice for “Otherwise” in the editor of a dynamic attribute: when the rules of none of the cases match, the dynamic attribute has no value."
+  },
+  "protocolBuilder.valuePicker.noValueDescription": {
+    "defaultMessage": "The attribute has no value when no case applies.",
+    "description": "Second line of the entry “No value” in the list of values for “Otherwise”, which applies when the rules of none of the cases match."
+  },
+  "protocolBuilder.valuePicker.number": {
+    "defaultMessage": "A number",
+    "description": "Entry in the list of values: the value is a number that the researcher types."
+  },
+  "protocolBuilder.valuePicker.numberDescription": {
+    "defaultMessage": "The same number in every interview.",
+    "description": "Second line of the entry “A number” in the list of values: the number that the researcher types does not change between interviews."
+  },
+  "protocolBuilder.valuePicker.otherGroup": {
+    "defaultMessage": "Other",
+    "description": "Heading of the last group in the list of values for “Otherwise”. The group has one entry, “No value”."
+  },
+  "protocolBuilder.valuePicker.placeholder": {
+    "defaultMessage": "Select a value",
+    "description": "Shown in the control that chooses the value of a dynamic attribute, or of a parameter of a function, while nothing has been chosen."
+  },
+  "protocolBuilder.valuePicker.search": {
+    "defaultMessage": "Find a value…",
+    "description": "Placeholder in the search box at the top of the list of attributes and functions that can be a value."
+  },
+  "protocolBuilder.valuePicker.typedGroup": {
+    "defaultMessage": "Value that you enter",
+    "description": "Heading in the list of values, above the entries with which the researcher types a value, such as a number or a date, instead of choosing an attribute or a function."
   },
   "protocolBuilder.variableParameters.afterHint": {
     "defaultMessage": "How far forward from the anchor the participant can choose. Left empty, {days, number} days.",

@@ -10,12 +10,15 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { VariableType } from '@codaco/protocol-validation';
 
+import { VariablePill } from '../../fields/VariablePill.tsx';
 import type {
   AttributeSubject,
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
+import { CodebookRow } from '../dynamicAttributes/DynamicAttributeRow.tsx';
 import DynamicAttributeList, { NodeLabelRow } from './DynamicAttributeList.tsx';
 
 type EntityKind = AttributeSubject['entity'];
@@ -32,16 +35,21 @@ export type CodebookSurfaceProps = Readonly<{
   onEditEntity?(subject: CodebookSubject, focus?: string): void;
   onCreateVariable?(subject: AttributeSubject): void;
   onEditVariable?(subject: AttributeSubject, variableId: string): void;
+  /** Deletes a dynamic attribute that nothing in the protocol uses. */
+  onDeleteDynamicAttribute?(subject: CodebookSubject, id: string): void;
 }>;
 
 type EntityCardProps = Readonly<{
   subject: AttributeSubject;
   name: string;
-  variables: Readonly<Record<string, Readonly<{ name: string }>>>;
-  codebook: ProtocolBuilderProtocolContext['codebook'];
+  variables: Readonly<
+    Record<string, Readonly<{ name: string; type: VariableType }>>
+  >;
+  context: ProtocolBuilderProtocolContext;
   onEditEntity?: CodebookSurfaceProps['onEditEntity'];
   onCreateVariable?: CodebookSurfaceProps['onCreateVariable'];
   onEditVariable?: CodebookSurfaceProps['onEditVariable'];
+  onDeleteDynamicAttribute?: CodebookSurfaceProps['onDeleteDynamicAttribute'];
 }>;
 
 /**
@@ -90,12 +98,6 @@ const messages = defineMessages({
     defaultMessage: 'No attributes are defined.',
     description:
       'Shown on an entity’s card in place of its attribute list when the entity records none yet.',
-  },
-  editAttribute: {
-    id: 'protocolBuilder.codebookEntity.editAttribute',
-    defaultMessage: 'Edit',
-    description:
-      'Visible label of the button beside one attribute in an entity’s list. Its full accessible name names the attribute and the entity as well.',
   },
   title: {
     id: 'protocolBuilder.codebookEntity.codebookTitle',
@@ -209,10 +211,11 @@ function EntityCard({
   subject,
   name,
   variables,
-  codebook,
+  context,
   onEditEntity,
   onCreateVariable,
   onEditVariable,
+  onDeleteDynamicAttribute,
 }: EntityCardProps) {
   const intl = useAppIntl();
   const description = subjectDescription(subject, name, intl);
@@ -289,24 +292,24 @@ function EntityCard({
                 aria-label={`${name} attributes`}
               >
                 {variableEntries.map(([variableId, variable]) => (
-                  <li
-                    key={variableId}
-                    className="bg-surface-2 text-surface-2-contrast flex min-w-0 flex-wrap items-center justify-between gap-3 rounded px-4 py-3"
-                  >
-                    <span className="min-w-0 wrap-break-word">
-                      {variable.name}
-                    </span>
-                    {onEditVariable !== undefined && (
-                      <Button
-                        type="button"
-                        variant="text"
-                        size="sm"
-                        aria-label={`Edit attribute ${variable.name} for ${subjectPhrase(subject, name)}`}
-                        onClick={() => onEditVariable(subject, variableId)}
-                      >
-                        {intl.formatMessage(messages.editAttribute)}
-                      </Button>
-                    )}
+                  <li key={variableId}>
+                    <CodebookRow
+                      action={`Edit attribute ${variable.name} for ${subjectPhrase(subject, name)}`}
+                      onEdit={
+                        onEditVariable === undefined
+                          ? undefined
+                          : () => onEditVariable(subject, variableId)
+                      }
+                    >
+                      <span className="flex min-w-0 flex-1">
+                        <VariablePill
+                          name={variable.name}
+                          kind={variable.type}
+                          size="md"
+                          describeKind
+                        />
+                      </span>
+                    </CodebookRow>
                   </li>
                 ))}
               </ul>
@@ -316,9 +319,12 @@ function EntityCard({
           <DynamicAttributeList
             name={name}
             owner={subject}
-            codebook={codebook}
+            protocol={context}
             {...(onEditEntity !== undefined && {
               onEdit: (id) => onEditEntity(subject, id),
+            })}
+            {...(onDeleteDynamicAttribute !== undefined && {
+              onDelete: (id) => onDeleteDynamicAttribute(subject, id),
             })}
           />
         </div>
@@ -335,9 +341,13 @@ const INTERVIEW: CodebookSubject = { entity: 'interview' };
  * attributes.
  */
 function InterviewCard({
-  codebook,
+  context,
   onEditEntity,
-}: Pick<EntityCardProps, 'codebook' | 'onEditEntity'>) {
+  onDeleteDynamicAttribute,
+}: Pick<
+  EntityCardProps,
+  'context' | 'onEditEntity' | 'onDeleteDynamicAttribute'
+>) {
   const intl = useAppIntl();
   const name = intl.formatMessage(messages.interview);
   return (
@@ -355,10 +365,13 @@ function InterviewCard({
           <DynamicAttributeList
             name={name}
             owner={INTERVIEW}
-            codebook={codebook}
+            protocol={context}
             showsEmpty
             {...(onEditEntity !== undefined && {
               onEdit: (id) => onEditEntity(INTERVIEW, id),
+            })}
+            {...(onDeleteDynamicAttribute !== undefined && {
+              onDelete: (id) => onDeleteDynamicAttribute(INTERVIEW, id),
             })}
           />
         </div>
@@ -374,6 +387,7 @@ export default function CodebookSurface({
   onEditEntity,
   onCreateVariable,
   onEditVariable,
+  onDeleteDynamicAttribute,
 }: CodebookSurfaceProps) {
   const intl = useAppIntl();
   const titleId = useId();
@@ -486,10 +500,11 @@ export default function CodebookSurface({
               subject={{ entity: 'ego' }}
               name={intl.formatMessage(messages.ego)}
               variables={ego.variables ?? {}}
-              codebook={context.codebook}
+              context={context}
               onEditEntity={onEditEntity}
               onCreateVariable={onCreateVariable}
               onEditVariable={onEditVariable}
+              onDeleteDynamicAttribute={onDeleteDynamicAttribute}
             />
           )}
         </div>
@@ -509,10 +524,11 @@ export default function CodebookSurface({
                 subject={{ entity: 'node', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
-                codebook={context.codebook}
+                context={context}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
+                onDeleteDynamicAttribute={onDeleteDynamicAttribute}
               />
             ))
           )}
@@ -533,10 +549,11 @@ export default function CodebookSurface({
                 subject={{ entity: 'edge', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
-                codebook={context.codebook}
+                context={context}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
+                onDeleteDynamicAttribute={onDeleteDynamicAttribute}
               />
             ))
           )}
@@ -547,8 +564,9 @@ export default function CodebookSurface({
             {intl.formatMessage(messages.interview)}
           </Heading>
           <InterviewCard
-            codebook={context.codebook}
+            context={context}
             onEditEntity={onEditEntity}
+            onDeleteDynamicAttribute={onDeleteDynamicAttribute}
           />
         </div>
       </section>

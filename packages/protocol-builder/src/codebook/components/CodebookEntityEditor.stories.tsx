@@ -524,13 +524,13 @@ const renderOpenedTo = (focus: string) => () => (
   />
 );
 
-/** An editor opened to a dynamic attribute has the focus on its button. */
+/** An editor opened to a dynamic attribute has the focus on its Edit button. */
 export const OpenedToADynamicAttribute: Story = {
   render: renderOpenedTo(UNUSED_ID),
   play: async () => {
     const dialog = within(await screen.findByRole('dialog'));
     const button = await dialog.findByRole('button', {
-      name: 'Delete dynamic attribute Unused',
+      name: 'Edit dynamic attribute Unused',
     });
     await waitFor(() => expect(button).toHaveFocus());
   },

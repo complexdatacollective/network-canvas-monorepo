@@ -1,16 +1,20 @@
+import { Trash2 } from 'lucide-react';
 import { useId } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { IconButton } from '@codaco/fresco-ui/Button';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
-  type Codebook,
   DYNAMIC_ATTRIBUTE_TYPES,
   type DynamicAttributeType,
 } from '@codaco/protocol-validation';
 
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type {
+  CodebookSubject,
+  ProtocolBuilderProtocolContext,
+} from '../../protocol-context.ts';
 import { codebookOwnerOf, recordOf } from '../codebookOwners.ts';
 import {
   CodebookRow,
@@ -18,6 +22,7 @@ import {
   DynamicAttributeRow,
   PillWithDescription,
 } from '../dynamicAttributes/DynamicAttributeRow.tsx';
+import { useDynamicAttributeDeletion } from '../dynamicAttributes/useDynamicAttributeDeletion.ts';
 
 const messages = defineMessages({
   dynamicAttributesHeading: {
@@ -122,26 +127,37 @@ export function NodeLabelRow({
  * The dynamic attributes of a node type, an edge type, the participant or the
  * interview, as a codebook overview lists them (`dynamicAttributeEntries`).
  * Each opens the editor of its owner at that dynamic attribute (`onEdit`,
- * given its id). An empty list is drawn only where `showsEmpty` says that its
+ * given its id), and can be deleted while nothing uses it (`onDelete`): the
+ * places that use it are listed under it otherwise. An empty list is drawn only where `showsEmpty` says that its
  * owner has nothing else.
  */
 export default function DynamicAttributeList({
   name,
   owner,
-  codebook,
+  protocol,
   onEdit,
+  onDelete,
   disabled = false,
   showsEmpty = false,
 }: Readonly<{
   /** The owner's name, which names the list for a screen reader. */
   name: string;
   owner: CodebookSubject;
-  codebook: Readonly<Codebook>;
+  /** The codebook, and the rest of the protocol that can use one of them. */
+  protocol: ProtocolBuilderProtocolContext;
   onEdit?: ((id: string) => void) | undefined;
+  /** Deletes one that nothing uses; absent where none can be deleted. */
+  onDelete?: ((id: string) => void) | undefined;
   disabled?: boolean;
   showsEmpty?: boolean;
 }>) {
   const intl = useAppIntl();
+  const { codebook } = protocol;
+  const { remove, refusalOf } = useDynamicAttributeDeletion(
+    protocol,
+    owner,
+    (id) => onDelete?.(id),
+  );
   const entries = dynamicAttributeEntries(
     codebookOwnerOf(codebook, owner),
     intl.locale,
@@ -162,19 +178,41 @@ export default function DynamicAttributeList({
           className="flex flex-col gap-2"
           aria-label={`${name} dynamic attributes`}
         >
-          {entries.map((attribute) => (
-            <li key={attribute.id}>
-              <DynamicAttributeRow
-                attribute={attribute}
-                owner={owner}
-                codebook={codebook}
-                disabled={disabled}
-                {...(onEdit !== undefined && {
-                  onEdit: () => onEdit(attribute.id),
-                })}
-              />
-            </li>
-          ))}
+          {entries.map((attribute) => {
+            const refusal = refusalOf(attribute);
+            return (
+              <li key={attribute.id}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <DynamicAttributeRow
+                    attribute={attribute}
+                    owner={owner}
+                    codebook={codebook}
+                    disabled={disabled}
+                    {...(onEdit !== undefined && {
+                      onEdit: () => onEdit(attribute.id),
+                    })}
+                  />
+                  {onDelete !== undefined && (
+                    <IconButton
+                      type="button"
+                      variant="text"
+                      color="destructive"
+                      size="sm"
+                      icon={<Trash2 aria-hidden />}
+                      disabled={disabled}
+                      aria-label={`Delete dynamic attribute ${attribute.name}`}
+                      onClick={() => remove(attribute)}
+                    />
+                  )}
+                </div>
+                {refusal !== undefined && (
+                  <p className="text-destructive mt-1 text-sm" role="alert">
+                    {refusal}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

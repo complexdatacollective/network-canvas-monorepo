@@ -33,7 +33,7 @@ export type DynamicAttributeResult = Readonly<{
  * A dynamic attribute as it is stored: its name normalized, and its
  * description without surrounding space, left out when it is empty.
  */
-const dynamicAttributeAsSaved = ({
+export const dynamicAttributeAsSaved = ({
   description,
   ...attribute
 }: CodebookDynamicAttribute): CodebookDynamicAttribute => {

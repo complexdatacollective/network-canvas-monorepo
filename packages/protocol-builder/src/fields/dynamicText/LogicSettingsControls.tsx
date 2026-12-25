@@ -666,6 +666,11 @@ type LogicCaseRowsProps = LogicPartProps &
      */
     justPutIn?: boolean;
     /**
+     * Whether the problems of every case are shown whatever `justPutIn` says:
+     * once a form that the logic is in has refused to be saved.
+     */
+    showsProblems?: boolean;
+    /**
      * What a case gives, drawn beside what selects it where the container has
      * room, and under it elsewhere: its words, or its value.
      */
@@ -690,6 +695,7 @@ export function LogicCaseRows({
   keys,
   heading,
   justPutIn = false,
+  showsProblems = false,
   content,
 }: LogicCaseRowsProps) {
   // The cases that the logic had as its settings opened.
@@ -714,7 +720,7 @@ export function LogicCaseRows({
             apply={apply}
             caseKey={key}
             {...(heading !== undefined && { heading: heading(key) })}
-            hadAtOpening={hadAtOpening.has(key)}
+            hadAtOpening={showsProblems || hadAtOpening.has(key)}
           />
           {content?.(key)}
         </div>

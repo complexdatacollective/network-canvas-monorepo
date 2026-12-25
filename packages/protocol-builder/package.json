@@ -20,6 +20,7 @@
     "./codebook/components/DynamicAttributeList": "./src/codebook/components/DynamicAttributeList.tsx",
     "./codebook/codebookOwners": "./src/codebook/codebookOwners.ts",
     "./codebook/dynamicAttributes/describeDefinition": "./src/codebook/dynamicAttributes/describeDefinition.ts",
+    "./codebook/dynamicAttributes/StoredAttributeEditor": "./src/codebook/dynamicAttributes/StoredAttributeEditor.tsx",
     "./codebook/dynamicAttributeUses": "./src/codebook/dynamicAttributeUses.ts",
     "./codebook/variableValidation": "./src/codebook/variableValidation.ts",
     "./editors/defineStageEditor": "./src/editors/defineStageEditor.tsx",
