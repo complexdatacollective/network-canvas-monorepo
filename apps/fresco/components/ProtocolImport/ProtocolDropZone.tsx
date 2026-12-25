@@ -47,7 +47,7 @@ export default function ProtocolDropZone({
   const intl = useAppIntl();
   const { add } = useToast();
   const { getRootProps, getInputProps, isDragGlobal, open } = useDropzone({
-    onDropAccepted: onFilesAccepted,
+    onDropAccepted: (files) => onFilesAccepted(files),
     onDropRejected: ([rejected]) => {
       if (!rejected) return;
       add({

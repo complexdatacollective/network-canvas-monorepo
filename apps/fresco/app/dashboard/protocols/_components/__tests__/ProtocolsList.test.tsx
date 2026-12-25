@@ -316,7 +316,8 @@ describe('adding protocols', () => {
     expect(
       screen.queryByText('Drop the file here to import it'),
     ).not.toBeInTheDocument();
-    expect(importProtocols.mock.calls[0]?.[0]).toEqual([file]);
+    // A second argument would name a protocol to import the file into.
+    expect(importProtocols.mock.calls[0]).toEqual([[file]]);
   });
 
   it('refuses a dropped file of another type, and says so', async () => {
