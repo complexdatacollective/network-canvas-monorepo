@@ -966,61 +966,72 @@ named "${name}".
     ],
     checklist: `
 Text that participants read can show values that the interview fills in
-("piped text"). Each such text field has an "Attribute" button in its
-toolbar, which opens a searchable menu (a dialog named "Insert an attribute",
-whose search box is named "Find an attribute") and inserts the chosen value
-at the caret as a pill. It works on the field that has the caret, so click
-into the field first. The menu's "Dynamic attributes" group has a "Create
-dynamic attribute" row: a dynamic attribute is a word or phrase with
-versions, and its logic decides which version is shown.
+("piped text"). Each such text field has an "Insert" menu in its toolbar. Its
+"Attribute" item opens a searchable list (a dialog named "Insert an
+attribute", whose search box is named "Find an attribute or function") and
+inserts the chosen value at the caret as a pill. It works on the field that
+has the caret, so click into the field first. A dynamic attribute is an
+attribute with a type, whose value is worked out from other attributes,
+functions and rules. Conditional text shows different words in different
+cases.
 1. "seed": Create your protocol. Open the "Codebook" page through its link in
    the project navigation. In the header of the "Ego" section press "Add
    attribute"; in the "Create attribute" dialog set "Attribute name" to
    "nickname", choose "Text" in the "Attribute type" box, and press "Create
-   attribute". Confirm "nickname" is a row of the "Ego" section, then return
-   to the stages.
+   attribute". Confirm "nickname" is a row of the "Ego" section, and that the
+   page has an "Interview" section with a "Create dynamic attribute" button.
+   Then return to the stages.
 2. "attribute-menu": Use "Add new stage" and choose "Information". Name the
    stage "Values". Click into the page's text editor (its text box is named
-   "Create or edit content", in the "Configure content" section), type "Today is " (with the
-   trailing space), then press the field's "Attribute" button. Confirm the
-   menu opens with a group "Ego attributes" that lists "nickname", a group
-   "Dynamic attributes" that lists "Create dynamic attribute", and a group
-   "Interview attributes" that lists "Today’s date", and that it has NO "Node
-   attributes" group (an Information stage shows no node, so offering one
-   would be a defect). Choose "Today’s date" and confirm it shows among the
-   words as a pill reading "Today’s date", not as braces, a raw code or an
-   empty gap. Type ". Your nickname is " and insert "nickname" the same way;
-   confirm a pill reading "nickname".
-3. "dynamic-attribute": Press Enter for a new paragraph and type "Hello "
-   (with the trailing space). Press "Attribute" and choose "Create dynamic
-   attribute". Confirm a dialog named "Create a dynamic attribute" opens. In
-   its "Logic" box choose "If … else". Press "Add new rule"; in the
-   "Construct a Rule" dialog choose the "Participant" option, choose the
-   attribute "nickname", choose "is exactly" as the "Operator", type "Sam" in
-   "Attribute value", and press "Finish and Close". Confirm the dialog now
-   shows one rule and two version boxes under "Wording for each case": the
-   first labelled "If: " followed by the rule, the second "Otherwise". Type
-   "Sam" in the first and "there" in "Otherwise", then press "Create dynamic
-   attribute". Confirm the dialog closes and the text shows one new pill
-   that reads "Sam / there" (a dynamic attribute's pill shows its versions).
-   Save the stage ("Finished Editing") and confirm the timeline lists
-   "Values".
+   "Create or edit content", in the "Configure content" section), type
+   "Today is " (with the trailing space), then open the field's "Insert" menu
+   and choose "Attribute". Confirm the list opens with an "Ego" part, whose
+   "Attributes" group lists "nickname" and whose "Dynamic attributes" group
+   lists "Create dynamic attribute", and an "Interview" part, whose "Dynamic
+   attributes" group also lists "Create dynamic attribute" and whose
+   "Functions" group lists "Today’s date". Confirm that it has NO part about
+   a node (an Information stage shows no node, so offering one would be a
+   defect). Choose "Today’s date" and confirm it shows among the words as a
+   pill reading "Today’s date", not as braces, a raw code or an empty gap.
+   Type ". Your nickname is " and insert "nickname" the same way; confirm a
+   pill reading "nickname".
+3. "dynamic-attribute": Type ". Your preferred name is " (with the trailing
+   space). Open "Insert", choose "Attribute", and choose "Create dynamic
+   attribute" in the "Ego" part. Confirm a dialog named "Dynamic attribute
+   for the ego" opens. Set "Name" to "Preferred name", choose "Text" in
+   "Type", and choose "nickname" in "Value". Press "Save". Confirm the dialog
+   closes and the text shows one new pill that reads "Preferred name".
+   Press Enter for a new paragraph, open "Insert" and choose "Conditional
+   text". Confirm its settings open under the line and first ask what its
+   cases depend on. Choose "Rules". Press "Add a rule"; in the "Construct a
+   Rule" dialog choose the option that starts with "Ego", choose the
+   attribute "Preferred name" (rules can test dynamic attributes), choose "is
+   exactly" as the "Operator", type "Sam" in "Attribute value", and press
+   "Finish and Close". Type "Hello Sam" in the box beside the rule and "Hello
+   there" in the box beside "Otherwise". Confirm the text shows one pill
+   that reads "Hello Sam / Hello there". Save the stage ("Finished Editing")
+   and confirm the timeline lists "Values".
 4. "persist": Reopen "Values" with its "Edit stage" control. Confirm the text
    still reads "Today is " with the "Today’s date" pill, ". Your nickname is "
-   with the "nickname" pill, and "Hello " with the "Sam / there" pill. Click
-   the "Sam / there" pill: confirm a popover named "Dynamic attribute" opens
-   with "If … else" in "Logic", the rule about "nickname", and the versions
-   "Sam" and "there". Close it with Escape without changing anything. Confirm
-   the editor's "Stage sections" outline reports no section with a problem.
-   Stay in the editor.
+   with the "nickname" pill, and ". Your preferred name is " with the
+   "Preferred name" pill, and that the next paragraph is the "Hello Sam /
+   Hello there" pill. Click that pill: confirm its settings open with "Rules"
+   in "Cases depend on", the rule about "Preferred name", and the words
+   "Hello Sam" and "Hello there". Close them with Escape without changing
+   anything. Click the "Preferred name" pill: confirm the dialog named
+   "Dynamic attribute for the ego" opens with "Preferred name", "Text" and
+   "nickname". Press "Cancel". Confirm the editor's "Stage sections" outline
+   reports no section with a problem. Stay in the editor.
 5. "preview": Open "Preview settings" and switch "Generate example
    attributes for all entities" off, so the preview has no made-up nickname, and close the settings.
    Press the editor's "Preview" button. Confirm a new tab opens at /preview/
    and shows today's date after "Today is", nothing after "Your nickname
-   is" (an attribute with no answer shows nothing), and "Hello there" (the
-   preview has no nickname, so the rule is not met and the "Otherwise"
-   version shows). Fail if no preview tab opens, or if the page shows a
-   placeholder, braces, a raw code, the word "nickname" or "Sam / there".
+   is" and nothing after "Your preferred name is" (an attribute with no
+   answer shows nothing, and neither does a dynamic attribute with no value),
+   and "Hello there" (the preview has no nickname, so the rule is not met and
+   the "Otherwise" case shows). Fail if no preview tab opens, or if the page
+   shows a placeholder, braces, a raw code, the word "nickname" as a pill or
+   "Hello Sam / Hello there".
    Close the preview tab, select the editor's tab again, and switch "Generate example
    attributes for all entities" back on.
 6. "cleanup": Leave the editor (discarding nothing you need), then delete your
