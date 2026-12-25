@@ -189,10 +189,22 @@ function UpgradeSteps({
 
   const close = () => onOpenChange(false);
   const { download } = useDownloadFile();
+  /** Whether a corrected file may still open its draft. */
+  const mayOpenDraft = useRef(false);
   const { importProtocols, dialogs } = useProtocolImport({
     storageReady,
-    onOpenDraft: onCreated,
+    onOpenDraft: () => {
+      if (mayOpenDraft.current) onCreated();
+    },
   });
+  // A dialog of the import can offer to open the draft after this one closed.
+  const isWaiting = open || dialogs !== null;
+  useEffect(() => {
+    mayOpenDraft.current = isWaiting;
+    return () => {
+      mayOpenDraft.current = false;
+    };
+  }, [isWaiting]);
 
   const createDraft = async (authoringLocale: string) => {
     const outcome = await createUpgradedDraft({

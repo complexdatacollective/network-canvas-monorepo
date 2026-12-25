@@ -5,6 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
+import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
@@ -26,11 +27,19 @@ type MigrationDialogProps = Readonly<{
 }>;
 
 /**
- * Asks whether to upgrade an older protocol. The dialog stays open, and cannot
- * be confirmed again, until `onConfirm` settles; if it rejects, the form says
- * so.
+ * Asks whether to upgrade an older protocol. The dialog stays open, and can
+ * neither be confirmed again nor cancelled, until `onConfirm` settles; if it
+ * rejects, the form says so.
  */
-export default function MigrationDialog({
+export default function MigrationDialog(props: MigrationDialogProps) {
+  return (
+    <FormStoreProvider>
+      <MigrationForm {...props} />
+    </FormStoreProvider>
+  );
+}
+
+function MigrationForm({
   open,
   onOpenChange,
   title,
@@ -42,36 +51,37 @@ export default function MigrationDialog({
 }: MigrationDialogProps) {
   const intl = useAppIntl();
   const formId = useId();
-  const close = () => onOpenChange(false);
+  const isUpgrading = useFormStore((state) => state.isSubmitting);
+  const close = () => {
+    if (!isUpgrading) onOpenChange(false);
+  };
   return (
-    <FormStoreProvider>
-      <Dialog
-        open={open}
-        closeDialog={close}
-        title={title}
-        size="editor"
-        footer={
-          <>
-            <Button color="default" onClick={close}>
-              {intl.formatMessage(commonMessages.cancel)}
-            </Button>
-            <SubmitButton form={formId}>{confirmLabel}</SubmitButton>
-          </>
-        }
+    <Dialog
+      open={open}
+      closeDialog={close}
+      title={title}
+      size="editor"
+      footer={
+        <>
+          <Button color="default" disabled={isUpgrading} onClick={close}>
+            {intl.formatMessage(commonMessages.cancel)}
+          </Button>
+          <SubmitButton form={formId}>{confirmLabel}</SubmitButton>
+        </>
+      }
+    >
+      {introduction}
+      <MigrationNotes changes={changes} />
+      <FormWithoutProvider
+        id={formId}
+        className="mt-6"
+        onSubmit={async (answers) => {
+          await onConfirm(answers);
+          return { success: true };
+        }}
       >
-        {introduction}
-        <MigrationNotes changes={changes} />
-        <FormWithoutProvider
-          id={formId}
-          className="mt-6"
-          onSubmit={async (answers) => {
-            await onConfirm(answers);
-            return { success: true };
-          }}
-        >
-          {children}
-        </FormWithoutProvider>
-      </Dialog>
-    </FormStoreProvider>
+        {children}
+      </FormWithoutProvider>
+    </Dialog>
   );
 }
