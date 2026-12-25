@@ -88,9 +88,11 @@ export default function FunctionRuleField({
   const [choosing, setChoosing] = useState(false);
   // The function chosen here, whose first slot takes the keyboard.
   const [justChosen, setJustChosen] = useState<string | undefined>(undefined);
+  const { refuses } = source;
   const { slots, textOf, controlsFor, menuOpen } = useFunctionSlots({
     source,
     stored: source.functions,
+    ...(refuses !== undefined && { refusesFor: () => refuses }),
     size: 'md',
   });
   const editable =

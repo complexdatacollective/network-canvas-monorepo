@@ -187,6 +187,7 @@ export function useEditorEnvironment({
         : (next: Readonly<Record<string, unknown>>) =>
             writeDefinitions((current) => ({ ...current, conditions: next }));
   const subject = site.conditions?.subject;
+  const refuses = site.conditions?.refuses;
   const codebook = site.conditions?.codebook;
   const aboutChoices = conditionAboutChoices(context, subject);
   const allowEgoRules =
@@ -231,6 +232,7 @@ export function useEditorEnvironment({
     entities,
     codebook,
     functions: functionsOf(definitions.functions),
+    ...(refuses !== undefined && { refuses }),
     ...(writeDefinitions !== undefined && {
       add: (uses: Functions) => {
         writeDefinitions((current) => ({

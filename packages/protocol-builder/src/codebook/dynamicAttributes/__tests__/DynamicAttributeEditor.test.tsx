@@ -7,6 +7,7 @@ import type { Codebook, Condition } from '@codaco/protocol-validation';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import {
+  AGE,
   attributeValue,
   dynamicAttributeCodebook,
   EGO_OWNER,
@@ -236,6 +237,21 @@ const interviewRule = (attribute: string, id = 'interview rule') =>
     options: { attribute, operator: 'GREATER_THAN', value: 1 },
   }) as Condition['rules'][number];
 
+const friendRule = (id: string, options: Readonly<Record<string, unknown>>) =>
+  ({
+    id: testId(id),
+    type: 'node',
+    options: { type: FRIEND, ...options },
+  }) as Condition['rules'][number];
+const functionRule = {
+  id: testId('rule'),
+  type: 'function',
+  options: { function: FUNCTION, operator: 'GREATER_THAN', value: 17 },
+} as Condition['rules'][number];
+
+const UNAVAILABLE =
+  'This dynamic attribute cannot be used here, because its own value depends on the value that you are editing.';
+
 describe('deleting what a dynamic attribute depends on', () => {
   const remove = (dialog: ReturnType<typeof within>) =>
     dialog.queryAllByRole('button', { name: 'Remove this case' });
@@ -403,5 +419,160 @@ describe('deleting what a dynamic attribute depends on', () => {
       expect(dialog.queryByRole('button', { name: 'Add case' })).toBeNull(),
     );
     expect(dialog.getByDisplayValue('42')).toBeInTheDocument();
+  });
+});
+
+describe('the rules of a dynamic attribute', () => {
+  const openRule = async (
+    user: ReturnType<typeof userEvent.setup>,
+    dialog: ReturnType<typeof within>,
+    rule: RegExp,
+  ) => {
+    await user.click(dialog.getByRole('button', { name: rule }));
+    return within(await screen.findByRole('dialog', { name: /rule/i }));
+  };
+
+  it('list the attribute itself, and one that reads it, as unavailable, with the reason', async () => {
+    const boolean = (name: string, conditionId: string) =>
+      ({ name, type: 'boolean', conditionId }) as const;
+    const { user, dialog } = await renderEditor(
+      {
+        friend: {
+          dynamicAttributes: {
+            [EDITED]: boolean('edited one', ADULT),
+            [SECOND]: boolean('reader one', CROWD),
+          },
+          conditions: {
+            [ADULT]: {
+              about: 'node',
+              rules: [
+                friendRule('rule', {
+                  attribute: AGE,
+                  operator: 'GREATER_THAN',
+                  value: 17,
+                }),
+              ],
+            },
+            [CROWD]: {
+              about: 'node',
+              rules: [
+                friendRule('reader rule', {
+                  attribute: EDITED,
+                  operator: 'EXISTS',
+                }),
+              ],
+            },
+          },
+        },
+      },
+      FRIEND_OWNER,
+    );
+    const rule = await openRule(user, dialog, /^age is greater than 17/);
+    await user.click(rule.getByRole('combobox', { name: /^Node attribute/ }));
+    const reader = await screen.findByRole('option', { name: /^reader one/ });
+    expect(reader).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option', { name: /^edited one/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(
+      screen.getByRole('option', { name: /^closeness/ }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+    await user.click(reader);
+    expect(await screen.findAllByText(UNAVAILABLE)).not.toHaveLength(0);
+  });
+
+  it('list one of the interview that reads it as unavailable in a case', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        interview: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'edited one',
+              type: 'number',
+              value: {
+                cases: [
+                  { conditionId: ADULT, when: 'met', value: { number: 1 } },
+                ],
+              },
+            },
+            [SECOND]: {
+              name: 'reader one',
+              type: 'number',
+              value: interviewValue(EDITED),
+            },
+          },
+          conditions: { [ADULT]: { rules: [interviewRule(HOUSEHOLD)] } },
+        },
+      },
+      INTERVIEW_OWNER,
+    );
+    const rule = await openRule(user, dialog, /^household size is/);
+    await user.click(rule.getByRole('combobox', { name: /attribute/i }));
+    for (const name of [/^edited one/, /^reader one/]) {
+      expect(await screen.findByRole('option', { name })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    }
+    expect(
+      screen.getByRole('option', { name: /^household size/ }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('list one that reads it as unavailable for a parameter of a function', async () => {
+    const { user, dialog } = await renderEditor(
+      {
+        friend: {
+          dynamicAttributes: {
+            [EDITED]: {
+              name: 'edited one',
+              type: 'boolean',
+              conditionId: ADULT,
+            },
+            [SECOND]: {
+              name: 'reader one',
+              type: 'number',
+              value: {
+                cases: [
+                  { conditionId: CROWD, when: 'met', value: { number: 1 } },
+                ],
+              },
+            },
+          },
+          functions: {
+            [FUNCTION]: {
+              function: 'add',
+              values: [attributeValue('node', AGE), { number: 1 }],
+            },
+          },
+          conditions: {
+            [ADULT]: {
+              rules: [functionRule],
+            },
+            [CROWD]: {
+              about: 'node',
+              rules: [
+                friendRule('reader rule', {
+                  attribute: EDITED,
+                  operator: 'EXISTS',
+                }),
+              ],
+            },
+          },
+        },
+      },
+      FRIEND_OWNER,
+    );
+    const rule = await openRule(user, dialog, /is greater than 17/);
+    await user.click(
+      rule.getByRole('button', { name: 'Choose a value for Value 1, Add' }),
+    );
+    expect(
+      await screen.findByRole('option', { name: /^reader one/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('option', { name: /^closeness/ }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
   });
 });

@@ -2921,7 +2921,7 @@
   },
   "protocolBuilder.entityGroups.readsEdited": {
     "defaultMessage": "This dynamic attribute cannot be used here, because its own value depends on the value that you are editing.",
-    "description": "Shown under an entry that cannot be chosen in the list of values for a dynamic attribute or for a parameter of a function. The entry is a dynamic attribute that uses what is being edited, directly or through another one, so choosing it would make a value depend on itself."
+    "description": "Shown under an entry that cannot be chosen in the list of values for a dynamic attribute or for a parameter of a function, or in the list of attributes that a rule of a dynamic attribute can compare. The entry is the dynamic attribute that is being edited, or one that uses it, directly or through another one, so choosing it would make a value depend on itself."
   },
   "protocolBuilder.entityGroups.secondNode": {
     "defaultMessage": "Second node",

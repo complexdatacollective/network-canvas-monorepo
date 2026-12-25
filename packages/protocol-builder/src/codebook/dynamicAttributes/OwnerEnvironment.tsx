@@ -6,6 +6,7 @@ import {
   EditorOwnerContext,
   type TextDefinitions,
 } from '../../fields/dynamicText/editorEnvironment.ts';
+import { readsDynamicAttribute } from '../../fields/dynamicText/functionPill.ts';
 import { useEditorEnvironment } from '../../fields/dynamicText/useEditorEnvironment.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import {
@@ -68,8 +69,12 @@ function Environment({
   children,
 }: Omit<OwnerEnvironmentProps, 'writeDefinitions'>) {
   const { editingLocale } = useEditingLanguage();
-  const { codebook, owner } = edited;
+  const { codebook, owner, id } = edited;
   const context = useMemo(() => ownerValueContext(edited), [edited]);
+  const refuses = useMemo(
+    () => readsDynamicAttribute(codebook, owner, id),
+    [codebook, owner, id],
+  );
   const { environment } = useEditorEnvironment({
     site: {
       context,
@@ -78,6 +83,7 @@ function Environment({
         codebook,
         subject: ownerRuleSubject(owner),
         allowEgoRules: owner.entity === 'ego',
+        refuses,
       },
     },
     locale: editingLocale,

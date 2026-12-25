@@ -121,7 +121,7 @@ const messages = defineMessages({
     defaultMessage:
       'This dynamic attribute cannot be used here, because its own value depends on the value that you are editing.',
     description:
-      'Shown under an entry that cannot be chosen in the list of values for a dynamic attribute or for a parameter of a function. The entry is a dynamic attribute that uses what is being edited, directly or through another one, so choosing it would make a value depend on itself.',
+      'Shown under an entry that cannot be chosen in the list of values for a dynamic attribute or for a parameter of a function, or in the list of attributes that a rule of a dynamic attribute can compare. The entry is the dynamic attribute that is being edited, or one that uses it, directly or through another one, so choosing it would make a value depend on itself.',
   },
   placesByDragging: {
     id: 'protocolBuilder.entityGroups.placesByDragging',
@@ -130,6 +130,10 @@ const messages = defineMessages({
       'Shown under the label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node.',
   },
 });
+
+/** Why a value that reads what is being edited cannot be chosen. */
+export const readsEditedReason = (intl: IntlShape): string =>
+  intl.formatMessage(messages.readsEdited);
 
 /** Why an entity that the stage offers in another setting is not offered. */
 const withheldReason = (
@@ -405,7 +409,7 @@ export const entityGroups = (
   // encrypted attribute.
   const refusedOf = (choice: DynamicValueChoice): string | undefined => {
     if (accepts?.refuses?.(choice.name) === true) {
-      return intl.formatMessage(messages.readsEdited);
+      return readsEditedReason(intl);
     }
     return accepts?.refusesEncrypted === true && readsEncrypted(source, choice)
       ? intl.formatMessage(messages.encryptedControl)

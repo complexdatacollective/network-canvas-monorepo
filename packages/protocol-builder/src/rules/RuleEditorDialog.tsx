@@ -23,6 +23,7 @@ import Section from '@codaco/fresco-ui/Section';
 import {
   type Codebook,
   createProtocolObjectId,
+  dynamicValueNameFor,
   EdgeCountComparisons,
   edgeCountNeedsValue,
   FUNCTION_RESULT_TYPES,
@@ -35,6 +36,7 @@ import {
   entityGroupMessages,
 } from '../fields/attributeGroups.ts';
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
+import { readsEditedReason } from '../fields/dynamicText/entityGroups.ts';
 import EntityTypePickerField from '../fields/EntityTypePickerField.tsx';
 import FunctionRuleField from '../fields/FunctionRuleField.tsx';
 import {
@@ -1429,6 +1431,31 @@ const useAttributeList = (
   };
 };
 
+/**
+ * `options` with each dynamic attribute that the rules may not read, as
+ * `refuses` says, marked as not available, with the reason.
+ */
+const withRefusedUnavailable = (
+  options: readonly RuleVariableOption[],
+  target: RuleTargetType | undefined,
+  refuses: FunctionRuleSource['refuses'],
+  intl: IntlShape,
+): readonly RuleVariableOption[] =>
+  target === undefined || refuses === undefined
+    ? options
+    : options.map((option) =>
+        option.dynamic === true &&
+        refuses(
+          dynamicValueNameFor(
+            target === 'interview'
+              ? { kind: 'interviewDynamicAttribute', id: option.value }
+              : { kind: 'dynamicAttribute', role: target, id: option.value },
+          ),
+        )
+          ? { ...option, unavailableReason: readsEditedReason(intl) }
+          : option,
+      );
+
 /** What the comparison of an attribute is asked as, under its control. */
 const operatorHintOf = (
   { attributeId, operatorSubject, variableOptions }: BranchProps,
@@ -1811,6 +1838,7 @@ function RuleEditorFields({
   const hasProtocolHost = useHasProtocolBuilderHost() && !givenCodebook;
   const offersCounts = useOffersEdgeCountRules();
   const functionRules = useFunctionRules();
+  const refuses = functionRules?.refuses;
   const dataFileRows = useDataFileRowAttributes();
   const intl = useAppIntl();
   const localize = useLocalizedText();
@@ -1841,7 +1869,12 @@ function RuleEditorFields({
       // not available, with the reason, where the rules read those rows.
       variableOptions: withUnmappedAttributesUnavailable(
         [
-          ...ruleVariableOptions(variables, intl),
+          ...withRefusedUnavailable(
+            ruleVariableOptions(variables, intl),
+            target,
+            refuses,
+            intl,
+          ),
           ...(target === 'node'
             ? ruleLayoutOptions(
                 codebook,
@@ -1879,6 +1912,7 @@ function RuleEditorFields({
     entityTypeId,
     intl,
     localize,
+    refuses,
     stages,
     target,
   ]);

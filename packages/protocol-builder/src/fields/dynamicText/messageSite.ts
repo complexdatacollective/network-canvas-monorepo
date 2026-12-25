@@ -15,7 +15,11 @@ export type DynamicMessageSite = Readonly<{
    * written.
    */
   conditions?: Omit<DynamicValueConditions, 'set'> &
-    Readonly<{ set?: DynamicValueConditions['set'] }>;
+    Readonly<{
+      set?: DynamicValueConditions['set'];
+      /** The values that no rule may read (`FunctionRuleSource`). */
+      refuses?: (name: string) => boolean;
+    }>;
   /**
    * Whether the text may show the value named `valueName`; absent, it may
    * show everything that the site offers. The text of a codebook definition

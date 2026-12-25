@@ -137,6 +137,12 @@ export type FunctionRuleSource = FunctionParameterSource &
      * compares the use is saved.
      */
     add?: (uses: Functions) => void;
+    /**
+     * For the rules of a dynamic attribute: whether the value of that name
+     * reads the attribute that is being edited. Neither a rule nor a parameter
+     * of a function that a rule compares can read such a value.
+     */
+    refuses?: (name: string) => boolean;
   }>;
 
 /**
