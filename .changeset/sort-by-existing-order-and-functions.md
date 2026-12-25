@@ -1,0 +1,24 @@
+---
+'@codaco/protocol-validation': major
+'@codaco/network-query': minor
+'@codaco/interview': minor
+'@codaco/protocol-utilities': minor
+'@codaco/architect': minor
+'@codaco/interviewer': minor
+'fresco': minor
+---
+
+In schema 9, sort rules can sort nodes by dynamic attributes and functions, and the `*` option is now the function **Existing order**.
+
+**Sorting in Architect.** Each sort rule has a **Sort by** control. It lists functions, the attributes and dynamic attributes of each node type, and the node type itself where a stage shows several. **Existing order** sorts nodes by the order in which they were added to the interview, and the cards of a roster by the order of the rows in the data file. It replaces the `*` option and **Order of nomination**. The cards of a roster can be sorted by an attribute that a column of the data file is mapped to, or by **Existing order**. A dynamic attribute or a function that reads the answer to an encrypted attribute cannot be used to sort. The printable summary shows every sort rule in words. Protocols that are upgraded from schema 8 keep their sort rules, and each rule by `*` becomes a rule by **Existing order**.
+
+**Corrections to the order of nodes.** Two orders that participants see can change:
+
+- When several nodes have no answer to the attribute that a sort rule uses, the next sort rule now decides their order. Before, the next rule was ignored for these nodes.
+- On a stage whose filter matches nodes that meet any one of its rules, **Existing order** now gives the order in which the nodes were added. The `*` option gave the order in which the filter found them.
+
+**Reviews by your own model.** The reference that Architect gives to a model that you provide for a protocol review describes sort rules by dynamic attributes and functions.
+
+- `@codaco/protocol-validation`: **Breaking:** the constant `NOMINATION_ORDER_SORT_KEY` is removed, and a schema 9 sort rule with `property: '*'` is refused. A sort rule can instead be `{ id, function, direction }`, where `function` is the id of an entry in the stage's `functions`. The new function `existingOrder` can be used only by a sort rule. `SORT_SITES` says what the sort rules in each place can use, and `sortSiteAllowsFunction` applies it to one function. `stageSortRulesOf` lists every sort rule of a stage, `isStoredFunctionSortRule` recognizes a sort rule by a function, `functionNamesInSortRules` lists the functions that sort rules name, and `isSortOnly` says whether a function can be used only by a sort rule.
+- `@codaco/network-query`: `functionReading` gives the result of a function for one node, and `dynamicAttributeReading` is now also exported from the root entry point.
+- `@codaco/protocol-utilities`: a sort rule given to `SyntheticInterview` can name a function, as `{ function, direction }`. It no longer accepts `*`.

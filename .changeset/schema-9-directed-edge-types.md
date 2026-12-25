@@ -34,8 +34,8 @@ layouts, and stages that show several node types.
   them highlight nodes (`highlight`) or connect them (`edges.create`), but
   not both. Highlight attributes name their node type. A Sociogram or
   One-to-Many Dyad Census prompt has one list of sort rules, applied in
-  order: a rule about an attribute names its node type, a rule by nomination
-  order names no node type, and a rule with `property: '@type'` and an
+  order: a rule about an attribute names its node type, a rule by a function
+  names no node type, and a rule with `property: '@type'` and an
   `order` of node types sorts nodes by their node type. On these stages and
   on the bin stages, a rule about a categorical or ordinal attribute can give
   an `order` of the attribute's values instead of a direction.

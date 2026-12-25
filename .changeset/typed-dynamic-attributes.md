@@ -17,9 +17,9 @@ In schema 9, a protocol can have dynamic attributes: attributes whose values are
 
 **The interview in the codebook.** The Codebook page has an **Interview** section, for dynamic attributes that describe the whole interview, such as the number of people who were named. Every string that can show values can show them, and the dynamic attributes and Labels of every type can use them.
 
-**Functions.** Strings, dynamic attributes and rules can use functions, which are calculations that Network Canvas provides: **Find attribute**, **Node number**, **Number of nodes**, **First letters**, **Initials**, **Today’s date**, **Years since**, **Add**, **Subtract**, **Multiply**, **Divide** and **Average**. A calculation that needs a missing answer has no value. In a text field, a function is a pill that contains its parameters.
+**Functions.** Strings, dynamic attributes and rules can use functions, which are calculations that Network Canvas provides: **Find attribute**, **Node number**, **Number of nodes**, **First letters**, **Initials**, **Today’s date**, **Years since**, **Add**, **Subtract**, **Multiply**, **Divide** and **Average**. The function **Existing order** can be used only to sort. A calculation that needs a missing answer has no value. In a text field, a function is a pill that contains its parameters.
 
-**Rules.** The rules of skip logic, filters, conditional text and conditional sections can test dynamic attributes and functions, with the operators for their types.
+**Rules.** The rules of skip logic, filters, conditional text and conditional sections can test dynamic attributes and functions, with the operators for their types. Sort rules can sort nodes by them.
 
 **When values are worked out.** The value of a dynamic attribute follows the answers as they change. Skip logic is checked when the participant is about to reach a stage, and never while they are on it. Today’s date is the date on the participant's device, and is read again each time the participant moves to another stage. After an interview has finished, it is the date on which the interview finished.
 
