@@ -1,18 +1,51 @@
 import { Effect, Layer } from 'effect';
 
+import { prisma } from '~/lib/db';
 import { deleteFromUploadThing } from '~/lib/storage/deleteStoredFiles';
 import { AssetStorageError } from '~/lib/storage/errors';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { getUTApi } from '~/lib/uploadthing/server-helpers';
 
+const UPLOADTHING_HOST = /^(?:[a-z0-9-]+\.)?(?:ufs\.sh|utfs\.io)$/;
+
+/**
+ * The address that was stored with a file. It came from a browser, so it is
+ * used only where it names UploadThing.
+ */
+async function findStoredAddress(key: string): Promise<URL | null> {
+  const [asset, staged, version] = await Promise.all([
+    prisma.asset.findUnique({ where: { key }, select: { url: true } }),
+    prisma.stagedResource.findFirst({ where: { key }, select: { url: true } }),
+    prisma.protocol.findFirst({
+      where: { originalFileKey: key },
+      select: { originalFileUrl: true },
+    }),
+  ]);
+  const stored = asset?.url ?? staged?.url ?? version?.originalFileUrl;
+  if (!stored || !URL.canParse(stored)) return null;
+  const address = new URL(stored);
+  return address.protocol === 'https:' && UPLOADTHING_HOST.test(address.host)
+    ? address
+    : null;
+}
+
+/**
+ * Opens a file of the current UploadThing app. A file that was uploaded with an
+ * earlier token stays in the app of that token, where interviews still find it,
+ * so it is opened there.
+ */
 async function openFile(key: string, signal: AbortSignal) {
   const utapi = await getUTApi();
   const { ufsUrl } = await utapi.generateSignedURL(key);
   const response = await fetch(ufsUrl, { signal });
-  if (!response.ok) {
-    throw new Error(`UploadThing answered ${response.status}`);
-  }
-  return response;
+  if (response.ok) return response;
+  await response.body?.cancel();
+
+  const address = await findStoredAddress(key);
+  const earlier = address && (await fetch(address, { signal }));
+  if (earlier?.ok) return earlier;
+  await earlier?.body?.cancel();
+  throw new Error(`UploadThing answered ${(earlier ?? response).status}`);
 }
 
 export const UploadThingAssetStorage = Layer.succeed(AssetStorage, {

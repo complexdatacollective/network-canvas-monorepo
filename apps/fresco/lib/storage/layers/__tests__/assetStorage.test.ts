@@ -13,15 +13,24 @@ import { S3AssetStorage } from '~/lib/storage/layers/S3AssetStorage';
 import { UploadThingAssetStorage } from '~/lib/storage/layers/UploadThingAssetStorage';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
-const { send, generateSignedURL, uploadFiles } = vi.hoisted(() => ({
-  send: vi.fn(),
-  generateSignedURL: vi.fn(),
-  uploadFiles: vi.fn(),
-}));
+const { send, findAsset, findVersion, generateSignedURL, uploadFiles } =
+  vi.hoisted(() => ({
+    send: vi.fn(),
+    findAsset: vi.fn(),
+    findVersion: vi.fn(),
+    generateSignedURL: vi.fn(),
+    uploadFiles: vi.fn(),
+  }));
 
 vi.mock('~/lib/storage/layers/S3Client', () => ({
   getS3Server: () => Promise.resolve({ client: { send }, bucket: 'assets' }),
   getS3Public: vi.fn(),
+}));
+vi.mock('~/lib/db', () => ({
+  prisma: {
+    asset: { findUnique: findAsset },
+    protocol: { findFirst: findVersion },
+  },
 }));
 vi.mock('~/lib/uploadthing/server-helpers', () => ({
   getUTApi: () => Promise.resolve({ generateSignedURL, uploadFiles }),
@@ -101,6 +110,54 @@ describe('reading a file from UploadThing', () => {
     await expect(read(UploadThingAssetStorage)).rejects.toMatchObject({
       _tag: 'AssetStorageError',
     });
+  });
+});
+
+describe('a file that was uploaded with an earlier UploadThing token', () => {
+  const fetchFile = vi.fn();
+  beforeEach(() => {
+    fetchFile.mockReset();
+    fetchFile.mockImplementation((address: string | URL) =>
+      Promise.resolve(
+        String(address).startsWith('https://signed.test')
+          ? new Response('no', { status: 404 })
+          : new Response(bytes),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchFile);
+    generateSignedURL.mockResolvedValue({ ufsUrl: 'https://signed.test/a' });
+  });
+
+  it.each(['https://earlier.ufs.sh/f/a.png', 'https://utfs.io/f/a.png'])(
+    'is read at the address that was stored with it: %s',
+    async (url) => {
+      findAsset.mockResolvedValue({ url });
+      expect(await read(UploadThingAssetStorage)).toEqual(bytes);
+      await expect(confirm(UploadThingAssetStorage)).resolves.toBeUndefined();
+      expect(String(fetchFile.mock.calls[1]?.[0])).toBe(url);
+    },
+  );
+
+  it('is read when it is the imported file of a version', async () => {
+    findVersion.mockResolvedValue({
+      originalFileUrl: 'https://earlier.ufs.sh/f/a.png',
+    });
+    expect(await read(UploadThingAssetStorage)).toEqual(bytes);
+  });
+
+  it.each([
+    'https://example.com/f/a.png',
+    'https://ufs.sh.example.com/f/a.png',
+    'https://notufs.sh/f/a.png',
+    'http://earlier.ufs.sh/f/a.png',
+    'https://earlier.ufs.sh:8443/f/a.png',
+    '/api/assets/a.png',
+  ])('is not asked for anywhere else: %s', async (url) => {
+    findAsset.mockResolvedValue({ url });
+    await expect(read(UploadThingAssetStorage)).rejects.toMatchObject({
+      _tag: 'AssetStorageError',
+    });
+    expect(fetchFile).toHaveBeenCalledOnce();
   });
 });
 
