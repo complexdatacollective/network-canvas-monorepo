@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { memo, useLayoutEffect, useSyncExternalStore } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import PageContentSection from '../../../sections/page-content/PageContentSection.tsx';
@@ -216,6 +218,33 @@ describe('the editor for a page of content', () => {
     expect(saved?.stageDocument.content).toEqual(
       en('Hello. Thank you.\n\n![The harbour](asset:map-1?size=small)'),
     );
+  });
+
+  it('types at the start of a page that ends in an image, however slow the click is', async () => {
+    const harness = renderStageEditor(
+      openPage('Thank you.\n\n![The harbour](asset:map-1?size=small)'),
+    );
+    const editor = await pageEditor();
+    // Lets the edit open, as every action of the harness's own user does.
+    await harness.user.click(stageNameInput());
+    const user = withSafeTypingIntoRichText(userEvent.setup({ delay: null }));
+
+    // A click that takes longer than ProseMirror's 20 ms focus timer, begun
+    // from an immediate so that the event loop runs the due timer before it
+    // runs the immediate in which jsdom reports the click.
+    document.addEventListener(
+      'mouseup',
+      () => {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
+      },
+      { once: true },
+    );
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+    await user.type(editor, 'Hello. ');
+
+    expect(editor).toHaveTextContent('Hello. Thank you.');
   });
 
   it('saves a new stage once the researcher has written it', async () => {
