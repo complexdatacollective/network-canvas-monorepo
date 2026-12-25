@@ -756,17 +756,21 @@ const describeValue = (
 const ANSWERS_ARE_NOT_CASES =
   'only a categorical, ordinal or Boolean attribute can have a different case for each answer';
 
+/** Why a name that stands for nothing that text can show cannot be used. */
+const REFERS_TO_NOTHING =
+  'it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute';
+
 /**
- * Why rules about `about` cannot choose a version where the wording does not
- * refer to it, as the end of "has conditional text …".
+ * Why rules or a function about `role` cannot be used where the wording does
+ * not refer to it, as the end of "… about …".
  */
-const rulesAboutProblem = (
-  about: DynamicValueRole,
+const aboutProblem = (
+  role: DynamicValueRole,
   context: DynamicValueSiteContext,
 ): string =>
-  foreignToLabel(about, context)
-    ? `whose rules are about ${roleName(about, context)}, but ${LABEL_REASON}`
-    : `whose rules are about ${roleName(about, context)}, which this wording does not refer to`;
+  foreignToLabel(role, context)
+    ? `${roleName(role, context)}, but ${LABEL_REASON}`
+    : `${roleName(role, context)}, which this wording does not refer to`;
 
 /**
  * How a researcher knows the case a wrong key stands for, as the end of
@@ -870,9 +874,7 @@ const functionReadProblem = (
     const use = functionOf(context, next);
     if (use === undefined) continue;
     if ('about' in use && !context.roles.has(use.about)) {
-      return foreignToLabel(use.about, context)
-        ? `is about ${roleName(use.about, context)}, but ${LABEL_REASON}`
-        : `is about ${roleName(use.about, context)}, which this wording does not refer to`;
+      return `is about ${aboutProblem(use.about, context)}`;
     }
     for (const input of functionInputs(use)) {
       const read = parseDynamicValueName(input.name);
@@ -976,7 +978,7 @@ export const dynamicValueStatus = (
   if (parsed === undefined) {
     return {
       status: 'unknown',
-      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute`,
+      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: ${REFERS_TO_NOTHING}`,
     };
   }
   const description = describeValue(parsed, context);
@@ -1023,7 +1025,7 @@ export const dynamicValueStatus = (
         status: 'unknown',
         problem:
           context.contextual === undefined
-            ? `cannot use "${parsed.name}": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute`
+            ? `cannot use "${parsed.name}": ${REFERS_TO_NOTHING}`
             : `cannot use "${parsed.name}": it is not one of the contextual attributes of this wording`,
       };
     }
@@ -1044,7 +1046,7 @@ export const dynamicValueStatus = (
     if (condition.about !== undefined && !context.roles.has(condition.about)) {
       return {
         status: 'unavailable',
-        problem: `has conditional text ${rulesAboutProblem(condition.about, context)}`,
+        problem: `has conditional text whose rules are about ${aboutProblem(condition.about, context)}`,
       };
     }
     for (const functionId of condition.functions ?? []) {
