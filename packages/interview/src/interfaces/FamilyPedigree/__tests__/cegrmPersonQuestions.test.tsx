@@ -4,15 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { SuperJSON } from 'superjson';
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import {
@@ -21,62 +13,13 @@ import {
   type NcNetwork,
 } from '@codaco/shared-consts';
 
+import { stubMeasuredLayout } from '../../../__tests__/layoutObservers';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
 import { nameFingerprint } from '../model';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
-class ObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return [];
-  }
-}
-
-// The off-screen measurement of a symbol has to come to a size for the
-// family to be laid out, which jsdom never gives it.
-const MEASURED_SIZE = 96;
-class MeasuringResizeObserver {
-  callback: ResizeObserverCallback;
-  constructor(callback: ResizeObserverCallback) {
-    this.callback = callback;
-  }
-  observe(target: Element) {
-    this.callback(
-      [
-        {
-          target,
-          contentRect: { width: MEASURED_SIZE, height: MEASURED_SIZE },
-        } as unknown as ResizeObserverEntry,
-      ],
-      this,
-    );
-  }
-  unobserve() {}
-  disconnect() {}
-}
-
-beforeAll(() => {
-  vi.stubGlobal('ResizeObserver', MeasuringResizeObserver);
-  vi.stubGlobal('IntersectionObserver', ObserverStub);
-  globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-  // jsdom lacks pointer capture, which the canvas's drag-to-pan takes.
-  Element.prototype.setPointerCapture = () => undefined;
-  Element.prototype.releasePointerCapture = () => undefined;
-  Element.prototype.hasPointerCapture = () => false;
-});
-
-beforeEach(() => {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-    DOMRect.fromRect({ width: MEASURED_SIZE, height: MEASURED_SIZE }),
-  );
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+stubMeasuredLayout();
 
 type TemplateStage = { id: string; type: string } & Record<string, unknown>;
 type PedigreeStage = TemplateStage & {

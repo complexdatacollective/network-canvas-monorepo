@@ -9,11 +9,13 @@ import {
   getLocaleMetadata,
   type Stage,
 } from '@codaco/protocol-validation';
+import { adultsOnly } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { createInitialNetwork } from '../contract/network';
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
+import { StubObserver } from './layoutObservers';
 import { testId, testVariableId } from './testIds';
 
 vi.mock('../hooks/useMediaQuery', () => ({ default: () => false }));
@@ -23,12 +25,6 @@ vi.mock('../interfaces', async () => {
     await import('../interfaces/Information/Information');
   return { default: () => Information };
 });
-
-class StubObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
 
 const TODAY = testId('function today');
 const today = dynamicValueNameFor({ kind: 'function', id: TODAY });
@@ -70,7 +66,6 @@ const payload: InterviewPayload = {
 };
 
 const BORN = testVariableId('born');
-const YEARS = testId('function years');
 const FINISH = testId('finish');
 
 /**
@@ -102,30 +97,7 @@ const finishedPayload: InterviewPayload = {
         type: 'Information',
         label: 'Adults',
         content: { en: '# Adults' },
-        functions: {
-          [YEARS]: {
-            function: 'yearsSince',
-            date: {
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'ego',
-                variableId: BORN,
-              }),
-            },
-          },
-        },
-        skipLogic: {
-          action: 'SKIP',
-          filter: {
-            rules: [
-              {
-                type: 'function',
-                id: testId('rule years'),
-                options: { function: YEARS, operator: 'LESS_THAN', value: 18 },
-              },
-            ],
-          },
-        },
+        ...adultsOnly(BORN),
       },
       { id: FINISH, type: 'FinishSession', mode: 'automatic', label: 'Finish' },
     ] as unknown as Stage[],
@@ -162,7 +134,6 @@ function Host({
 }
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', StubObserver);
   vi.stubGlobal('IntersectionObserver', StubObserver);
   vi.useFakeTimers({ toFake: ['Date'] });
 });

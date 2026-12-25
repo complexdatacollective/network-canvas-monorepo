@@ -17,6 +17,7 @@ import {
 
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
+import { ImmediateIntersectionObserver } from './layoutObservers';
 import { testId, testTypeId, testVariableId } from './testIds';
 
 vi.mock('../hooks/useMediaQuery', () => ({ default: () => false }));
@@ -44,53 +45,7 @@ vi.mock('../interfaces', async () => {
   return { default: (type: string) => interfaces[type] ?? Information };
 });
 
-class StubObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-class ImmediateIntersectionObserver implements IntersectionObserver {
-  readonly root = null;
-  readonly rootMargin = '';
-  readonly scrollMargin = '';
-  readonly thresholds: readonly number[] = [];
-  private callback: IntersectionObserverCallback;
-
-  constructor(callback: IntersectionObserverCallback) {
-    this.callback = callback;
-  }
-
-  // Reported after mount, as a real observer would.
-  observe(target: Element) {
-    const bounds = target.getBoundingClientRect();
-    queueMicrotask(() =>
-      this.callback(
-        [
-          {
-            target,
-            isIntersecting: true,
-            intersectionRatio: 1,
-            boundingClientRect: bounds,
-            intersectionRect: bounds,
-            rootBounds: null,
-            time: 0,
-          },
-        ],
-        this,
-      ),
-    );
-  }
-
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return [];
-  }
-}
-
 beforeAll(() => {
-  vi.stubGlobal('ResizeObserver', StubObserver);
   vi.stubGlobal('IntersectionObserver', ImmediateIntersectionObserver);
   vi.stubGlobal('scrollTo', vi.fn());
   globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
