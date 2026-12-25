@@ -122,28 +122,29 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
     nodes that an edge form's edge joins (`edgeFrom_label`, `edgeTo_label`).
   - `<role>_dynamic_<dynamic attribute id>`: one of the `dynamicAttributes` of that entity's
     type in the codebook (§3), such as `ego_dynamic_<id>`.
+  - `interview_dynamic_<dynamic attribute id>`: one of the `dynamicAttributes` of the interview.
   - `function_<function id>`: a use of a function, declared in the stage's `functions` (below).
   - `condition_<condition id>`: whether one of the stage's `conditions` is met.
-  - `now`: today's date; `interviewId`, `protocolName` and `interviewLanguage`: the interview
-    attributes.
+  - `interviewId`, `protocolName` and `interviewLanguage`: the interview attributes. Today's date
+    is a function (`today`).
 
   A value that is missing shows nothing, so write the sentence so that it still reads well
   without the value.
 
-  A translatable string chooses between versions of its wording with logic, which is a `select`
-  in one of the shapes below. The rules of a condition are shared by every language, but each
-  language's text has its own logic.
-  - **Inline logic** chooses the wording of part of one line, or of part of a paragraph. Write the
-    whole sentence in each version where you can, so that each language can arrange its own
+  A translatable string shows different words in different cases with a `select` in one of the
+  shapes below. The rules of a condition are shared by every
+  language, but each language's string has its own cases.
+  - **Conditional text** chooses the wording of part of one line, or of part of a paragraph. Write
+    the whole sentence in each case where you can, so that each language can arrange its own
     sentence: `{condition_<id>, select, true {Are you living or deceased?} other {{condition_<id2>, select, true {Is {node_<name id>} living or deceased?} other {Is this person living or deceased?}}}}`.
-    No version of inline logic can contain a line break.
-  - **A logic block** chooses whole paragraphs of multi-line text, such as Information `content`
+    No case of conditional text can contain a line break.
+  - **A conditional section** chooses whole paragraphs of multi-line text, such as Information `content`
     or the text of a form. It is a `select` that stands alone, separated from the text around it
     by blank lines.
 
   Both use these shapes:
   - `{condition_<id>, select, true {…} other {…}}`, or `false {…}` for a condition that is not
-    met; an `other` version that is one further such `select` is an "else if";
+    met; an `other` case that is one further such `select` is an "else if";
   - `{<role>_<variable id>, select, missing {…} <answer> {…} other {…}}`, for a categorical,
     ordinal or Boolean attribute. An answer is named by the option's `id`, with its hyphens as
     underscores; an answer of a Boolean attribute is `true` or `false`;
@@ -151,43 +152,58 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
     for a number or scalar attribute, or the same with `function_<id>` for a function that gives
     a number.
 
-  Each version is written in Markdown and may be empty. In the text of a form, a version of a
-  logic block may contain fields. A logic block cannot depend on a field inside it: neither the
-  attribute that it chooses by nor the rules of its condition can read the attribute of a field
-  in one of its versions, because that field is shown only when the logic block shows it. Nor can
-  they read the attribute of a field in another version of a logic block that contains it: the
-  participant sees only one version of each logic block, so that field is never shown together
-  with it.
+  Each case is written in Markdown and may be empty. In the text of a form, a case of a
+  conditional section may contain fields. A conditional section cannot depend on a field inside
+  it: neither the attribute that it chooses by nor the rules of its condition can read the
+  attribute of a field in one of its cases, because that field is shown only when the
+  conditional section shows it. Nor can they read the attribute of a field in another case of a
+  conditional section that contains it: the participant sees only one case of each conditional
+  section, so that field is never shown together with it.
 
   A condition is a set of rules in the stage's `conditions`, keyed by a UUID:
   `{"<uuid>": {"rules": [{"id": "<uuid>", "type": "ego", "options": {"attribute": "<variable id>", "operator": "EXISTS"}}]}}`.
   A condition with a node or edge rule also needs `about` (for example `"about": "node"`), and a
-  condition with more than one rule needs `join` (`"AND"` or `"OR"`). Besides filter rules, a
-  condition's rules can be:
-  - `{"id", "type": "participant", "options": {"is": true}}`: whether the node that `about`
-    names is the participant. It is allowed only in the conditions of a Family Pedigree stage, and
-    only the fields of that stage's person form can use it. A node type's label and every dynamic
-    attribute cannot use it.
+  condition with more than one rule needs `join` (`"AND"` or `"OR"`). The `attribute` of a rule can
+  be a variable id or the id of a dynamic attribute of the same entity. Besides rules about the
+  ego, a node or an edge, a condition's rules can be:
+  - `{"id", "type": "interview", "options": {"attribute": "<dynamic attribute id>", "operator", "value"?}}`:
+    compares a dynamic attribute of the interview.
   - `{"id", "type": "function", "options": {"function": "<function id>", "operator": "EXISTS", "value"?}}`:
     compares the result of one of the stage's `functions`.
+
+  Skip logic, filters and the filters of side panels use the same rules, with these limits:
+
+  | Place                                            | `ego` and `interview` rules | Dynamic attributes | What a function in a rule can read                                |
+  | ------------------------------------------------ | --------------------------- | ------------------ | ----------------------------------------------------------------- |
+  | Skip logic                                       | yes                         | yes                | the ego and the interview                                         |
+  | The filter of a stage or a Narrative preset      | no                          | yes                | the node or the edge that is filtered (one of them, and not both) |
+  | The filter of a panel that shows existing people | yes                         | yes                | the node, the ego and the interview                               |
+  | The filter of a panel that shows a data file     | no                          | no                 | function rules are not allowed                                    |
 
   A use of a function is declared in the stage's `functions`, keyed by a UUID, with its
   parameters: `{"function": "findAttribute", "about": "node", "search": {"text": "name"}}`,
   `{"function": "nodeNumber", "about": "node"}`, `{"function": "numberOfNodes", "nodeType": "<node key>"}`,
-  `{"function": "firstLetters", "from": {"value": "<value name, such as node_<id>>"}, "count": {"number": 1}}`
-  or `{"function": "initials", "from": {"value": "<value name>"}}`. Every parameter except
-  `nodeType` is an object with one key: `{"text": …}`, `{"pattern": …}` (a regular expression in
-  JavaScript syntax, always matched with the flags `iu`), `{"number": …}` or `{"value": "<value
-  name>"}`. `search` takes text, a pattern or a text value (at most 100 characters); `from` takes a
-  text value; `count` takes a whole number from 1 to 100 or a number value. `search` and `count`
-  cannot read an encrypted attribute, and the result of one use can be a parameter of only one
-  other use.
+  `{"function": "firstLetters", "from": {"value": "<value name, such as node_<id>>"}, "count": {"number": 1}}`,
+  `{"function": "initials", "from": {"value": "<value name>"}}`,
+  `{"function": "add", "values": [{"value": "function_<id>"}, {"number": 1}]}` (`multiply` and
+  `average` have the same shape, and each needs at least two values),
+  `{"function": "subtract", "from": {…}, "subtract": {…}}`,
+  `{"function": "divide", "dividend": {…}, "divisor": {…}}`,
+  `{"function": "yearsSince", "date": {…}}` or `{"function": "today"}`. Every parameter except
+  `about` and `nodeType` is an object with one key: `{"text": …}`, `{"pattern": …}` (a regular
+  expression in JavaScript syntax, always matched with the flags `iu`), `{"number": …}`,
+  `{"date": "YYYY-MM-DD"}` or `{"value": "<value name>"}`. `search` takes text, a pattern or a text
+  value (at most 100 characters); `from` of `firstLetters` and `initials` takes a text value;
+  `count` takes a whole number from 1 to 100 or a number value; the parameters of the arithmetic
+  functions take a number or a number value; `date` takes a date or a date value. `divisor` cannot
+  be the number 0. No function can read a node's label. `search` and `count` cannot read an
+  encrypted attribute, and the result of one use can be a parameter of only one other use.
 
   The validator refuses a name, an answer or a shape that the stage cannot use.
 
 Localized fields include: stage `label`; prompt `text`; form `title` and `content`; form field
-`prompt` and `hint`; a node type's own `label` and each dynamic attribute's `text` (§3); panel `title`; Information `content`; Narrative preset `label`, each `highlight[].label` and each `edges.display[].label`; variable
-`options[].label` and scalar `minLabel` / `maxLabel`; TieStrengthCensus `negativeLabel`;
+`prompt` and `hint`; a node type's own `label` (§3); panel `title`; Information `content`; Narrative preset `label`, each `highlight[].label` and each `edges.display[].label`; the
+`options[].label` of variables and of categorical dynamic attributes, and scalar `minLabel` / `maxLabel`; TieStrengthCensus `negativeLabel`;
 CategoricalBin `otherVariablePrompt` and `otherOptionLabel`; Anonymisation
 `explanationText`; and FamilyPedigree `censusPrompt`. The validator reports any participant-facing field left as a
 plain string.
@@ -195,9 +211,9 @@ plain string.
 Researcher-facing fields stay plain strings: the protocol `name` and `description`, codebook
 `name`s, `interviewScript`, ids, and asset references.
 
-## 3. Codebook (strict: `{ node?, edge?, ego?, layouts? }`)
+## 3. Codebook (strict: `{ node?, edge?, ego?, interview?, layouts? }`)
 
-All four are optional, but you must define any type or layout a stage references.
+All five are optional, but you must define any type or layout a stage references.
 
 ```jsonc
 "codebook": {
@@ -224,6 +240,7 @@ All four are optional, but you must define any type or layout a stage references
     }
   },
   "ego": { "variables": { /* see §4 — but ego vars may NOT use 'unique' validation */ } },
+  "interview": { "dynamicAttributes": { /* see below */ }, "conditions": {}, "functions": {} },
   "layouts": {
     "b4a09d73-6e2f-4c18-8d5b-f9c1e7a3204d": { // key = layout id (UUID, used in a stage's layout)
       "name": "layout_person"          // REQUIRED, unique among layouts, and not the name of any node variable
@@ -232,27 +249,56 @@ All four are optional, but you must define any type or layout a stage references
 }
 ```
 
-- **Every node type needs a `label`.** The label is a dynamic attribute that every node type
-  has: a localized string of one line, written like any other text (§2.1), that can show the
-  node's own attributes, dynamic attributes and functions, today's date and the number of nodes
-  of a type, and can contain inline logic. A new node type starts with the starting label, which
-  shows the answer to the node's first text attribute whose name contains "name" (an attribute
-  called just `name` first), or else one whose name contains "label", or otherwise "Node"
-  followed by the node's number. It names no attribute, so it never needs updating. A script
+- **Every node type needs a `label`.** The label is a localized string of one line, written like
+  any other text (§2.1), that decides the text shown on each node of the type. It can show the
+  node's own attributes and dynamic attributes, the interview's dynamic attributes, and functions,
+  and can contain conditional text. It is not an attribute, so no rule or function can read it.
+  A new node type is given a label that shows the answer to the node's first text attribute whose
+  name contains "name" (an attribute called just `name` first), or else one whose name contains
+  "label", or otherwise "Node" followed by the node's number. It names no attribute, so it never needs updating. A script
   that builds a node type writes it with `withDefaultNodeLabel` from
   `@codaco/protocol-validation`, which also adds the conditions and functions that it reads to
   the node type's own. Never remove the label.
-- **Dynamic attributes.** A node type, an edge type and `ego` may have `dynamicAttributes`,
-  keyed by a UUID: `{"<uuid>": {"name": "Preferred name", "text": {"en-US": "…"}}}`. `name` is
-  unique among the entity's variable names and dynamic attribute names, and a node type's cannot
-  be "label". `text` is a localized string of one line, like the label. Text shows one as
-  `<role>_dynamic_<id>`. A dynamic attribute is a value that stands on its own, such as a name;
-  write grammar as inline logic instead. Rules cannot read a dynamic attribute.
-- **Definitions of the codebook entity.** The inline logic and functions of the label or a
-  dynamic attribute are declared in the entity's own `conditions` and `functions`, in the same
-  shapes as a stage's (§2.1), with `"about": "node"` for a node type. They can read only that
-  entity, except `numberOfNodes`, which counts the nodes of a type. A Label or dynamic
-  attribute cannot show itself, either directly or through another dynamic attribute.
+- **Dynamic attributes.** A node type, an edge type, `ego` and `interview` may have
+  `dynamicAttributes`, keyed by a UUID. Each is a typed value that is worked out during the
+  interview, is the same in every language, can be tested by rules, and is exported in the same way
+  as a variable of its type. The `interview` is for values about the whole interview, such as a
+  count of nodes, and it has no `variables`.
+
+  Each has a `name`, an optional `description` (one plain string), a `type`, and the keys of its
+  type:
+  - `text`: `"value": {"value": "<value name>"}`. It cannot contain words that you write; write
+    those in the label, in stage text or in the option labels of a `categorical` one.
+  - `number`: `"value"` is `{"value": "<value name>"}` or `{"number": 18}`.
+  - `datetime`: `"value"` is `{"value": "<value name>"}` or `{"date": "2026-01-31"}`.
+  - `boolean`: `"conditionId": "<condition id>"`. It is true when the condition is met.
+  - `categorical`: `"options"`, in the shape of a variable's options (at least two), and a `"value"`
+    written as cases, in which each value is `{"option": "<option id>"}`.
+
+  The `value` of a `text`, `number` or `datetime` one may also be written as cases:
+  `{"cases": [{"conditionId": "<condition id>", "when": "met", "value": {…}}], "otherwise": {…}}`.
+  `when` is `"met"` or `"notMet"`. The first case that applies gives the value. Without
+  `otherwise`, there is no value when no case applies.
+
+  `name` is unique among the names of the entity's variables and dynamic attributes, without regard
+  to case, and a node type's cannot be "label". The ego and the interview are exported in one file,
+  so the names of both must differ from each other. For example, how many years ago a node's date
+  of birth was:
+
+  ```jsonc
+  "dynamicAttributes": {
+    "<uuid>": { "name": "age", "type": "number", "value": { "value": "function_<function id>" } }
+  },
+  "functions": {
+    "<function id>": { "function": "yearsSince", "date": { "value": "node_<date of birth id>" } }
+  }
+  ```
+
+- **Definitions of the codebook entity.** The conditions and functions of the label or a dynamic
+  attribute are declared in the entity's own `conditions` and `functions`, in the same shapes as a
+  stage's (§2.1), with `"about": "node"` for a node type. They can read that entity, the dynamic
+  attributes of the interview, and `numberOfNodes`, which counts the nodes of a type. A dynamic
+  attribute cannot read its own value, either directly or through another dynamic attribute.
 
 An edge of a **directed** type goes from a source node to a target node, so the edge from A to B
 and the edge from B to A are different edges. An edge of an undirected type joins two nodes in no
@@ -387,8 +433,8 @@ Required keys per stage type used by these templates:
   stage is `{"content": {…}, "fields": [{id, variable, prompt, hint?}]}` (≥1 field). `content` is
   the text of the form in each language, written in Markdown. It places each field as a block of
   its own, `![](field:<field id>)`, alone in its paragraph and separated from the text around it by blank
-  lines, in the order in which the participant sees the fields. Text, headings and logic blocks may
-  come between the fields. Each language's `content` must contain at least one field, and each
+  lines, in the order in which the participant sees the fields. Text, headings and conditional
+  sections may come between the fields. Each language's `content` must contain at least one field, and each
   field must be in the `content` of at least one language. Languages may contain different
   fields.
 - **EgoForm**: `form` with ego-variable fields (no `title`). Put any introduction for the
@@ -405,7 +451,7 @@ Required keys per stage type used by these templates:
   mapped variable keys. `columnMapping` says which variable of the node type stores each column
   of the file: a column maps to one variable, a variable stores one column, and a column that is
   not listed is not stored on the nodes. Map the column of each entry's name to a text variable
-  such as `name`, so that the starting label shows names. A side panel whose `dataSource` is a
+  such as `name`, so that the label of a new node type shows names. A side panel whose `dataSource` is a
   data file needs a `columnMapping` too.
 - **AlterForm**: `subject`(node) + `form:{content, fields}` (node-variable fields) + `filter?`.
 - **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{content, fields}` (edge-variable fields).

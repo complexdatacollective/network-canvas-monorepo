@@ -200,7 +200,7 @@ describe('Protocol Summary family pedigree', () => {
       </SummaryContext.Provider>,
     );
 
-    expect(screen.getByText('Words for family members')).toBeInTheDocument();
+    expect(screen.getByText('Family member wording')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Everyday kinship words (mother, father, sister, brother)',
@@ -227,9 +227,7 @@ describe('Protocol Summary family pedigree', () => {
       </SummaryContext.Provider>,
     );
 
-    expect(
-      screen.getByText('The participant chooses between the two'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Let the participant choose')).toBeInTheDocument();
   });
 
   it('lists each nomination prompt with its attribute and any sex limit', () => {
@@ -325,7 +323,7 @@ describe('Protocol Summary family pedigree', () => {
     // versions it chooses between, each with its words, never the syntax it
     // is stored in.
     const parents = [
-      ...document.querySelectorAll('[data-inline-logic-version]'),
+      ...document.querySelectorAll('[data-conditional-text-version]'),
     ];
     // The slash between two versions is drawn with the last word of the
     // version before it.
@@ -365,6 +363,54 @@ describe('Protocol Summary family pedigree', () => {
     // Participants never read the note when the list must be completed.
     expect(screen.queryByText('You may skip these.')).toBeNull();
   });
+
+  it('prints each of the words of the checklist once, under its name in the stage editor', () => {
+    const words = { en: 'Words' };
+    const item = { listItem: words, noneButton: words, question: words };
+    render(
+      <SummaryContext.Provider
+        value={{ protocol, protocolName: protocol.name, index: [] }}
+      >
+        <PedigreeSummary
+          personType={PERSON}
+          prompt={null}
+          nodeConfiguration={null}
+          edgeConfiguration={null}
+          completeness={{
+            enforcement: 'recommended',
+            itemText: {
+              parents: { listItem: words },
+              siblings: item,
+              children: item,
+              details: { listItem: words },
+            },
+            recommendedNote: words,
+          }}
+          framing="participantPreference"
+          wording={null}
+          nominationPrompts={null}
+        />
+      </SummaryContext.Provider>,
+    );
+
+    for (const name of [
+      'Family member wording',
+      'Let the participant choose',
+      'Missing parents item',
+      'Brothers and sisters item',
+      'No brothers or sisters button',
+      'Brothers and sisters question in the side panel',
+      'Children item',
+      'No children button',
+      'Children question in the side panel',
+      'Missing details item',
+      'Note about continuing anyway',
+    ]) {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    }
+    expect(screen.getAllByText('Words')).toHaveLength(9);
+  });
+
   it('prints each participant-facing word the stage holds, under its name in the builder', () => {
     render(
       <SummaryContext.Provider

@@ -216,12 +216,12 @@ describe('describeRule', () => {
 
     expect(description.entity).toEqual({
       kind: 'ego',
-      label: 'Participant',
+      label: 'Ego',
       missing: false,
     });
     expect(description.operator.text).toBe('that is exactly equal to');
     expect(description.text).toBe(
-      'Participant has EgoName that is exactly equal to Alex',
+      'Ego has EgoName that is exactly equal to Alex',
     );
   });
 
@@ -297,9 +297,7 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe(
-        'Participant has EgoName that has an answer',
-      );
+      expect(description.text).toBe('Ego has EgoName that has an answer');
     });
 
     it('leaves a legacy operand out of the sentence', () => {
@@ -617,16 +615,6 @@ describe('describeRule', () => {
         ).toEqual([]);
       },
     );
-
-    it('reports nothing in a rule set that may read encrypted attributes', () => {
-      expect(
-        describeRule({
-          rule: encryptedRule,
-          codebook,
-          allowEncryptedAttributes: true,
-        }).problems,
-      ).toEqual([]);
-    });
   });
 
   /**
@@ -1003,7 +991,7 @@ describe('describeRule', () => {
         'unusableOption',
       );
       expect(description.problems.map((problem) => problem.message)).toContain(
-        'This rule compares its attribute against a true/false value, which cannot be one of that attribute’s choices. Edit or delete the rule.',
+        'This rule compares its attribute against a Boolean value, which cannot be one of that attribute’s choices. Edit or delete the rule.',
       );
     });
   });
@@ -1247,6 +1235,8 @@ describe('a rule that compares the result of a function', () => {
     const KEPT_SECRET = testTypeId('person/encrypted');
     const CODE_NAME = testVariableId('code name');
     const INITIALS = testId('function/initials');
+    const ALIAS = testId('dynamic/alias');
+    const ALIAS_INITIALS = testId('function/alias-initials');
     const reading = functionRuleReadingOf({
       functions: {
         [INITIALS]: {
@@ -1256,6 +1246,16 @@ describe('a rule that compares the result of a function', () => {
               kind: 'attribute',
               role: 'node',
               variableId: CODE_NAME,
+            }),
+          },
+        },
+        [ALIAS_INITIALS]: {
+          function: 'initials',
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'dynamicAttribute',
+              role: 'node',
+              id: ALIAS,
             }),
           },
         },
@@ -1271,12 +1271,27 @@ describe('a rule that compares the result of a function', () => {
             variables: {
               [CODE_NAME]: { name: 'secret', type: 'text', encrypted: true },
             },
+            dynamicAttributes: {
+              [ALIAS]: {
+                name: 'alias',
+                type: 'text',
+                value: {
+                  value: dynamicValueNameFor({
+                    kind: 'attribute',
+                    role: 'node',
+                    variableId: CODE_NAME,
+                  }),
+                },
+              },
+            },
           }),
         },
       },
       entities: [{ role: 'node', entity: 'node', type: KEPT_SECRET }],
     });
     expect(reading.readsEncrypted?.(INITIALS)).toBe(true);
+    // Through a dynamic attribute that has its answer.
+    expect(reading.readsEncrypted?.(ALIAS_INITIALS)).toBe(true);
     expect(reading.readsEncrypted?.(NUMBER)).toBe(false);
 
     const encrypted: FunctionRuleReading = {

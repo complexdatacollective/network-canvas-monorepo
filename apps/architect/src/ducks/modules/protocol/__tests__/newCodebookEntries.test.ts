@@ -58,7 +58,7 @@ const codebookOf = (store: ReturnType<typeof makeStore>) =>
 
 // Participants never see a codebook name, so a codebook entry has only its
 // name: nothing writes a translated name beside it. A node type's `label` is
-// its Label, the dynamic attribute that labels each node of the type. Its id
+// its Label, the text shown on each node of the type. Its id
 // is a new UUID.
 describe('new codebook entries', () => {
   it('gives a new node type its name and the starting label, in the protocol’s languages', async () => {
@@ -165,7 +165,8 @@ describe('a write of a type the codebook holds', () => {
       dynamicAttributes: {
         [testTypeId('greeting')]: {
           name: 'Greeting',
-          text: { fr: 'Bonjour {node_label}' },
+          type: 'number' as const,
+          value: { number: 3 },
         },
       },
     };

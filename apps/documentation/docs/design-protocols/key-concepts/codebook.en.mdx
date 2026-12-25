@@ -20,7 +20,7 @@ Architect automatically constructs the codebook as you create variables in your 
 
 ![Clicking the Manage codebook button in Architect Classic navigates to the codebook view](/assets/img/key-concepts/codebook/manage-codebook.png)
 
-![In Architect, the codebook is a dedicated page opened from the Codebook link in the top navigation bar](/assets/img/architect/codebook-web.png)
+![The Codebook page of Architect, opened from the Codebook link in the top navigation bar. The list on the left names the ego, each node type, each edge type, the interview and the layouts. The table beside it shows the label and the attributes of the Clinic node type, and a dynamic attribute of the interview called network_size.](/assets/img/architect/codebook-web.png)
 
 ## Entity types
 
@@ -34,7 +34,7 @@ You can edit node and edge types from the codebook using the **Edit Entity** but
 
 <AppOnly app="current">
 
-The Codebook page is one table with a section for the participant (ego), each node type, each edge type and the layouts. The list beside the table contains the same sections:
+The Codebook page is one table with a section for the ego (the participant), each node type, each edge type, the interview and the layouts. The list beside the table contains the same sections:
 
 - Click an entry to move to its section. On a narrow screen, the list is above the table.
 - Type in the search box to find node types, edge types, layouts, attributes and the options of attributes by name.
@@ -142,7 +142,15 @@ Each row of the table is an attribute. It shows the attribute's name, its valida
 
 Click a row to edit the attribute there. You can see its type, change its name, options and other settings, see all of its validation rules, open the stages that use it, and delete it if nothing uses it. Click **Save changes** to save your changes. You can change the type of an attribute only while nothing uses it. See [Modifying variables](/en/design-protocols/key-concepts/variables#modifying-variables).
 
-The dynamic attributes of the participant and of each type are also rows of the table. The name of a dynamic attribute has a glowing border in several colors. The first row of every node type is its [label](/en/design-protocols/key-concepts/node-labelling), which is a dynamic attribute too. Click one of these rows to edit the dynamic attribute.
+The first row of every node type is its [Label](/en/design-protocols/key-concepts/node-labelling), the translatable string that decides the text shown on each node of the type. The Label is not an attribute. Click its row to edit it.
+
+### Dynamic attributes
+
+A [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes) is an attribute that you define and that is worked out during the interview, from other attributes, functions and rules. The dynamic attributes of the ego and of each type are rows of the table too. The name of a dynamic attribute has a glowing border in several colors, and the row describes its value. Click the row to change the dynamic attribute. The trash can button at the end of the row deletes it, and is available only when nothing uses the dynamic attribute.
+
+### The Interview section
+
+The **Interview** section contains values about the whole interview, such as the number of people that the participant has named. The section is always shown. It contains only dynamic attributes, because no question is asked about the interview itself. To add one, click **Create dynamic attribute**.
 
 </AppOnly>
 

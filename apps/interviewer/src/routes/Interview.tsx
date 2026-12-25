@@ -36,6 +36,7 @@ import {
   type StepChangeHandler,
   type SyncHandler,
   getLastAvailableAuthoredStageIndex,
+  interviewDate,
   useContentLocaleIn,
 } from '@codaco/interview';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
@@ -558,6 +559,7 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
       const lastAvailableStage = getLastAvailableAuthoredStageIndex(
         protocol.protocol,
         session.network,
+        interviewDate(session.finishedAt),
       );
       const hasNoAvailableAuthoredStage =
         lastAvailableStage === undefined && protocol.protocol.stages.length > 0;

@@ -33,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Text that a participant reads, which can show values that the interview fills in: the participant’s answers, the people a question is about, their labels and dynamic attributes, and today’s date. Attribute in the Insert menu, or typing `{`, opens the list of what the text can show here, grouped by whose it is; a chosen value shows as a pill among the words. Text of several lines can also contain logic blocks: content that is shown only in some cases. Fields reach this through `LocalizedInputField` and `LocalizedRichTextField` with `dynamicValues` set.',
+          'Text that a participant reads, which can show values that the interview fills in: the participant’s answers, the people a question is about, their labels and dynamic attributes, and today’s date. Attribute in the Insert menu, or typing `{`, opens the list of what the text can show here, grouped by whose it is; a chosen value shows as a pill among the words. Text of several lines can also contain conditional sections: content that is shown only in some cases. Fields reach this through `LocalizedInputField` and `LocalizedRichTextField` with `dynamicValues` set.',
       },
     },
   },
@@ -71,7 +71,7 @@ export const InsertingAValue: Story = {
 
     await waitFor(async () => {
       await expect(
-        editor.querySelector('[data-inline-value="now"]'),
+        editor.querySelector('[data-inline-value^="function_"]'),
       ).not.toBeNull();
     });
 
@@ -79,7 +79,7 @@ export const InsertingAValue: Story = {
     await waitFor(async () => {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent('{now}');
+      ).toHaveTextContent(/\{function_[0-9a-f_]+\}/);
     });
   },
 };
@@ -98,17 +98,23 @@ export const UndoingAValue: Story = {
       await body.findByRole('option', { name: /^Today’s date/ }),
     );
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).not.toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).not.toBeNull(),
     );
     await waitFor(() => expect(editor).toHaveFocus());
 
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).toBeNull(),
     );
     await userEvent.keyboard(withMod('{Shift>}z{/Shift}'));
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).not.toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).not.toBeNull(),
     );
   },
 };

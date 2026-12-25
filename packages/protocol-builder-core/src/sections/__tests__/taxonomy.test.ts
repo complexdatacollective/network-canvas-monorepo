@@ -22,6 +22,7 @@ describe('protocol section taxonomy', () => {
     { kind: 'codebookNode', typeId: 'node:with:colons' },
     { kind: 'codebookEdge', typeId: 'edge:with:colons' },
     { kind: 'codebookEgo' },
+    { kind: 'codebookInterview' },
     { kind: 'codebookLayout', layoutId: 'layout:with:colons' },
     { kind: 'assets' },
   ];
@@ -45,6 +46,52 @@ describe('protocol section taxonomy', () => {
     expect(() => sectionId({ kind: 'stage', stageId: '' })).toThrow(
       UnknownSectionIdError,
     );
+  });
+});
+
+describe('the interview’s section', () => {
+  const id = sectionId({ kind: 'codebookInterview' });
+  const document = {
+    dynamicAttributes: {
+      '5b0c8f1e-3f4a-4d2b-9c6e-1a2b3c4d5e6f': {
+        name: 'total',
+        type: 'number',
+        value: { number: 1 },
+      },
+    },
+  };
+
+  it('round-trips codebook.interview, and is part of the codebook', () => {
+    expect(id).toBe('codebook:interview');
+    expect(isCodebookSectionId(id)).toBe(true);
+    expect(
+      assembleProtocolSections({
+        settings: { name: 'Study' },
+        stageOrder: { stages: [] },
+        [id]: document,
+      }).codebook,
+    ).toEqual({ interview: document });
+  });
+
+  it.each([{}, { dynamicAttributes: {}, conditions: {} }])(
+    'is left out of the protocol while it is empty (%j)',
+    (empty) => {
+      expect(
+        assembleProtocolSections({
+          settings: { name: 'Study' },
+          stageOrder: { stages: [] },
+          [id]: empty,
+        }).codebook,
+      ).toEqual({});
+    },
+  );
+
+  it('accepts an empty document, and refuses attributes', () => {
+    expect(sectionShapeIssues(id, {})).toEqual([]);
+    expect(sectionShapeIssues(id, document)).toEqual([]);
+    expect(sectionShapeIssues(id, { variables: {} })).toEqual([
+      expect.objectContaining({ path: [] }),
+    ]);
   });
 });
 

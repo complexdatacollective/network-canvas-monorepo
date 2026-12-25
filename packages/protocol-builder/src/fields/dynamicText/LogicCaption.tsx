@@ -1,0 +1,43 @@
+import { useAppIntl } from '@codaco/app-i18n/react';
+import type { RichTextConditionalSectionCaseLabelProps } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+
+import {
+  conditionVersionMetaOf,
+  conditionalSectionMetaOf,
+} from '../../localization/messageDocument.ts';
+import { CaseLabel } from './CaseLabel.tsx';
+import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import { logicCaseCaption } from './versionLabels.ts';
+
+/**
+ * The caption over the content of one case of a conditional section: when the
+ * case applies, in full (“If Age is at least 18”, `logicCaseCaption`).
+ */
+export function LogicCaption({
+  blockMeta,
+  sectionCase,
+  index,
+}: RichTextConditionalSectionCaseLabelProps) {
+  const intl = useAppIntl();
+  const { naming, locale, conditionSentence, conditions } =
+    useDynamicTextEnvironment();
+  const label = logicCaseCaption(
+    {
+      intl,
+      naming,
+      locale,
+      conditionSentence,
+      conditions: conditions.values,
+    },
+    conditionalSectionMetaOf(blockMeta) ?? { kind: 'conditions' },
+    sectionCase.key,
+    conditionVersionMetaOf(sectionCase.meta),
+    index,
+  );
+  return (
+    <CaseLabel
+      label={label}
+      className="text-info inline-block max-w-full rounded-sm bg-[color-mix(in_oklab,var(--info)_10%,var(--input))] px-3.5 py-1 text-sm font-bold wrap-break-word"
+    />
+  );
+}

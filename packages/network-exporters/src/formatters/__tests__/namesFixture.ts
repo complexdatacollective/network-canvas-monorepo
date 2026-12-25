@@ -15,6 +15,7 @@ import {
 } from '@codaco/shared-consts';
 
 import {
+  testObjectId,
   testOptionId,
   testTypeId,
   testVariableId,
@@ -43,8 +44,9 @@ export const exportOptions = (
 /*
  * Record ids are UUIDs; every name is what a researcher might
  * type once names are free: other scripts, spaces, punctuation, quotes and
- * commas (which CSV must quote). The layout's positions are columns of the
- * person type only, the type a stage sets it for.
+ * commas (which CSV must quote). Each owner has a dynamic attribute, whose
+ * columns are made from its name in the same way. The layout's positions are
+ * columns of the person type only, the type a stage sets it for.
  */
 export const namesCodebook = {
   ego: {
@@ -73,6 +75,42 @@ export const namesCodebook = {
             value: 'non',
           },
         ],
+      },
+    },
+    dynamicAttributes: {
+      [testObjectId('ego-group')]: {
+        name: "Groupe d'âge",
+        type: 'number',
+        value: { number: 1 },
+      },
+    },
+  },
+  interview: {
+    dynamicAttributes: {
+      [testObjectId('interview-size')]: {
+        name: 'Taille du réseau, "totale"',
+        type: 'categorical',
+        options: [
+          {
+            id: testOptionId('Taille/très petite'),
+            label: { en: 'Very small' },
+            value: 'très petite',
+          },
+          {
+            id: testOptionId('Taille/grande'),
+            label: { en: 'Large' },
+            value: 'grande',
+          },
+        ],
+        value: {
+          cases: [
+            {
+              conditionId: testObjectId('interview-size-condition'),
+              when: 'met',
+              value: { option: testOptionId('Taille/grande') },
+            },
+          ],
+        },
       },
     },
   },
@@ -125,6 +163,13 @@ export const namesCodebook = {
             type: 'boolean',
           },
         },
+        dynamicAttributes: {
+          [testObjectId('p-generation')]: {
+            name: '世代 / generation',
+            type: 'number',
+            value: { number: 2 },
+          },
+        },
       },
     ),
     [testTypeId('place')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
@@ -167,6 +212,13 @@ export const namesCodebook = {
         [testVariableId('k-weight')]: {
           name: 'weight (%)',
           type: 'number',
+        },
+      },
+      dynamicAttributes: {
+        [testObjectId('k-since')]: {
+          name: 'known since?',
+          type: 'datetime',
+          value: { date: '2020-01-02' },
         },
       },
     },

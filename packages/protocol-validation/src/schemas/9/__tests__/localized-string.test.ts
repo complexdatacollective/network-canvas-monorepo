@@ -10,6 +10,7 @@ import { localized } from '../../../utils/test-utils.ts';
 import { VersionedProtocolSchema } from '../../index.ts';
 import {
   getLocalizedStringDescriptor,
+  heldTranslations,
   LocaleTagSchema,
   localizedString,
   ProtocolLocalizationSchema,
@@ -23,6 +24,15 @@ const issuesOf = (schema: z.ZodType, value: unknown) => {
     ? []
     : result.error.issues.map(({ message, path }) => ({ message, path }));
 };
+
+describe('heldTranslations', () => {
+  it('reads the wording in each language, and none where a value is not wording', () => {
+    expect(heldTranslations({ en: 'Someone' })).toEqual({ en: 'Someone' });
+    expect(heldTranslations({ en: 3 })).toEqual({});
+    expect(heldTranslations(['Someone'])).toEqual({});
+    expect(heldTranslations(undefined)).toEqual({});
+  });
+});
 
 describe('LocaleTagSchema', () => {
   it.each(['en', 'en-US', 'zh-Hant-TW', 'es-419'])(
@@ -474,8 +484,8 @@ describe('versions of text of several lines', () => {
   const VERSIONS =
     'Hello\n\n{name, select, missing {there} other {{name},\nwelcome}}';
 
-  // Each version of a logic block is text of several lines of its own.
-  it('may contain a line break in a logic block of markdown', () => {
+  // Each version of a conditional section is text of several lines of its own.
+  it('may contain a line break in a conditional section of markdown', () => {
     expect(issuesOf(stageTextOf('markdown'), { en: VERSIONS })).toEqual([]);
     expect(
       issuesOf(stageTextOf('markdown'), {
@@ -484,9 +494,9 @@ describe('versions of text of several lines', () => {
     ).toEqual([]);
   });
 
-  // Plain text has only inline logic, and a version of inline logic is one
+  // Plain text has only conditional text, and a version of conditional text is one
   // line.
-  it('are refused in plain text, which has no logic blocks', () => {
+  it('are refused in plain text, which has no conditional sections', () => {
     expect(issuesOf(stageTextOf('plain'), { en: VERSIONS })).toEqual([
       { message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice, path: ['en'] },
     ]);
@@ -518,7 +528,7 @@ describe('a value inside a link address of formatted text', () => {
       'See [your page][page].\n\n[page]: https://example.com/{today}',
     ],
     [
-      'in a link reference definition after a logic block',
+      'in a link reference definition after a conditional section',
       'See [your page][page].\n\n{name, select, missing {Hello} other {Welcome}}\n\n[page]: https://example.com "For {name}"',
     ],
   ])('is refused %s', (_where, message) => {

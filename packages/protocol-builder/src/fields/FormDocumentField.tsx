@@ -26,7 +26,7 @@ import {
   textFieldPropsFor,
 } from '../localization/textShape.ts';
 import { useDynamicValueSite } from '../localization/useDynamicValueSite.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
 import { useFieldCodebookWrites } from '../sections/form-document/fieldCodebookWrites.ts';
 import { FormDocumentEditor } from '../sections/form-document/FormDocumentEditor.tsx';
@@ -58,7 +58,7 @@ export type FormDocumentFieldProps = CreateFormFieldProps<
     'name': string;
     'aria-describedby': string;
     /** Whose codebook the form's fields collect into; undefined until chosen. */
-    'subject': CodebookSubject | undefined;
+    'subject': AttributeSubject | undefined;
     'rules': FormAttributeRules;
     'placeholder'?: string;
     /**

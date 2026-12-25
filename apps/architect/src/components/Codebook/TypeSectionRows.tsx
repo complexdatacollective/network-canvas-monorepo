@@ -1,7 +1,10 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Ref } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
@@ -10,9 +13,12 @@ import type { CodebookVariableInlineEditorHandle } from '@codaco/protocol-builde
 import { useAppSelector } from '~/ducks/hooks';
 import { getCodebook } from '~/selectors/protocol';
 
-import { AttributeRow, DynamicAttributeRow } from './AttributeRows';
+import { AttributeRow, DynamicAttributeRow, LabelRow } from './AttributeRows';
+import type { EntityRef } from './codebookLinks';
 import {
   type AttributeRow as AttributeRowData,
+  type DynamicAttributeRow as DynamicAttributeRowData,
+  inStagesOnly,
   stagesAmong,
   type TypeSection,
 } from './codebookSections';
@@ -30,11 +36,11 @@ import type { CodebookColumn } from './useCodebookColumns';
 import { deletionMessages } from './useCodebookDeletion';
 
 const messages = defineMessages({
-  participant: {
-    id: 'architect.codebook.section.participant',
-    defaultMessage: 'Participant',
+  interview: {
+    id: 'architect.codebook.section.interview',
+    defaultMessage: 'Values about the whole interview',
     description:
-      'Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+      'Says what the section “Interview” on the Codebook page of Architect contains: dynamic attributes whose values are about the interview as a whole, such as the number of people that the participant has named. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   nodeType: {
     id: 'architect.codebook.section.nodeType',
@@ -60,6 +66,13 @@ const messages = defineMessages({
       '{count, plural, one {# attribute} other {# attributes}} ({dynamic, number} dynamic)',
     description:
       'How many attributes the participant, a node type or an edge type has, on the Codebook page of Architect. count is the number of all attributes; dynamic is how many of them are dynamic attributes, which the codebook makes from other attributes. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
+  },
+  dynamicAttributes: {
+    id: 'architect.codebook.section.dynamicAttributes',
+    defaultMessage:
+      '{count, plural, one {# dynamic attribute} other {# dynamic attributes}}',
+    description:
+      'How many dynamic attributes the interview has, on the Codebook page of Architect. A dynamic attribute is an attribute whose value is worked out during the interview. One of the short phrases after the name of the section. Read by the researcher who designs the protocol.',
   },
   usedInStages: {
     id: 'architect.codebook.section.usedInStages',
@@ -90,7 +103,7 @@ const messages = defineMessages({
     id: 'architect.codebook.egoType.editDynamicAttributes',
     defaultMessage: 'Edit dynamic attributes',
     description:
-      'Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that can be shown in the text of any stage.',
+      'Button in the section of the participant on the Codebook page that opens a window for the dynamic attributes of the participant. The Interview section has the same button for those of the interview. A dynamic attribute is an attribute whose value is worked out during the interview.',
   },
   addAttribute: {
     id: 'architect.codebook.entityType.addAttribute',
@@ -98,11 +111,23 @@ const messages = defineMessages({
     description:
       'Button on a node type or edge type section of the Codebook page that opens a window for adding a new variable (attribute) recorded for that type.',
   },
+  createDynamicAttribute: {
+    id: 'architect.codebook.section.createDynamicAttribute',
+    defaultMessage: 'Create dynamic attribute',
+    description:
+      'Button in the section “Interview” on the Codebook page of Architect that opens a window for creating a dynamic attribute of the interview: an attribute whose value is calculated during the interview. Create is a verb.',
+  },
   noAttributes: {
     id: 'architect.codebook.variables.noAttributes',
     defaultMessage: 'No attributes.',
     description:
       'Message shown in place of the rows of the codebook variables table when the node type, edge type or ego has no variables (attributes).',
+  },
+  noDynamicAttributes: {
+    id: 'architect.codebook.section.noDynamicAttributes',
+    defaultMessage: 'No dynamic attributes.',
+    description:
+      'Message shown in the section “Interview” on the Codebook page of Architect when the interview has no dynamic attributes. Read by the researcher who designs the protocol.',
   },
   noMatchingAttributes: {
     id: 'architect.codebook.section.noMatchingAttributes',
@@ -125,6 +150,18 @@ const messages = defineMessages({
       'Tooltip of the unavailable delete button of a node type on the Codebook page of Architect, while something uses it that is not a stage, such as the allowed connections of an edge type. Read by the researcher who designs the protocol.',
   },
 });
+
+/**
+ * What a section is about, in the phrase after its name. The ego has none: its
+ * section is called “Ego”.
+ */
+const SUBJECTS: Partial<
+  Record<TypeSection['subject']['entity'], MessageDescriptor>
+> = {
+  node: messages.nodeType,
+  edge: messages.edgeType,
+  interview: messages.interview,
+};
 
 /** The attribute, or the layout, whose row is open. */
 export type OpenAttribute = Readonly<{ sectionKey: string; id: string }>;
@@ -152,12 +189,21 @@ type TypeSectionRowsProps = SectionRowsProps &
     onAttributeSaved: () => void;
     editorRef: Ref<CodebookVariableInlineEditorHandle>;
     onEditType: (focus?: string) => void;
-    onAddAttribute: () => void;
-    onDeleteAttribute: (attribute: AttributeRowData) => void;
+    onAddAttribute: (subject: EntityRef) => void;
+    /** Opens a dynamic attribute, or a new one where no id is given. */
+    onEditDynamicAttribute: (id?: string) => void;
+    onDeleteDynamicAttribute: (attribute: DynamicAttributeRowData) => void;
+    onDeleteAttribute: (
+      subject: EntityRef,
+      attribute: AttributeRowData,
+    ) => void;
     onDeleteType: () => void;
   }>;
 
-/** The participant, a node type or an edge type, and its attributes. */
+/**
+ * The ego, a node type, an edge type or the interview, and its
+ * attributes. The interview has only dynamic attributes.
+ */
 const TypeSectionRows = ({
   section,
   filtered,
@@ -175,13 +221,17 @@ const TypeSectionRows = ({
   editorRef,
   onEditType,
   onAddAttribute,
+  onEditDynamicAttribute,
+  onDeleteDynamicAttribute,
   onDeleteAttribute,
   onDeleteType,
 }: TypeSectionRowsProps) => {
   const intl = useAppIntl();
   const codebook = useAppSelector(getCodebook);
-  const { subject, attributes, dynamicAttributes, usage } = section;
-  const isEgo = subject.entity === 'ego';
+  const { subject, label, attributes, dynamicAttributes, usage } = section;
+  const isInterview = subject.entity === 'interview';
+  // What has a name and an appearance of its own to edit.
+  const isType = subject.type !== undefined;
   const count = attributes.length + dynamicAttributes.length;
   const stageCount = stagesAmong(usage).length;
   const connections =
@@ -189,14 +239,9 @@ const TypeSectionRows = ({
       ? edgeTypeConnectionsInWords(codebook, subject.type, intl)
       : undefined;
 
+  const about = SUBJECTS[subject.entity];
   const summary = [
-    intl.formatMessage(
-      isEgo
-        ? messages.participant
-        : subject.entity === 'node'
-          ? messages.nodeType
-          : messages.edgeType,
-    ),
+    ...(about ? [intl.formatMessage(about)] : []),
     ...(connections
       ? [
           connections.direction,
@@ -206,12 +251,14 @@ const TypeSectionRows = ({
           }),
         ]
       : []),
-    dynamicAttributes.length === 0
-      ? intl.formatMessage(messages.attributes, { count })
-      : intl.formatMessage(messages.attributesWithDynamic, {
-          count,
-          dynamic: dynamicAttributes.length,
-        }),
+    isInterview
+      ? intl.formatMessage(messages.dynamicAttributes, { count })
+      : dynamicAttributes.length === 0
+        ? intl.formatMessage(messages.attributes, { count })
+        : intl.formatMessage(messages.attributesWithDynamic, {
+            count,
+            dynamic: dynamicAttributes.length,
+          }),
   ];
 
   const use =
@@ -235,7 +282,8 @@ const TypeSectionRows = ({
         highlighted={highlighted === sectionControlId(section.key)}
         summary={summary}
         usage={
-          usage.length === 0 ? (
+          // An interview without dynamic attributes has nothing to use.
+          isInterview && count === 0 ? undefined : usage.length === 0 ? (
             <bdi>{use}</bdi>
           ) : (
             <UsagePopover label={use}>
@@ -250,24 +298,32 @@ const TypeSectionRows = ({
               size="sm"
               icon={<Plus aria-hidden />}
               disabled={readOnly}
-              onClick={onAddAttribute}
+              onClick={
+                subject.entity === 'interview'
+                  ? () => onEditDynamicAttribute()
+                  : () => onAddAttribute(subject)
+              }
             >
-              {intl.formatMessage(messages.addAttribute)}
+              {intl.formatMessage(
+                isInterview
+                  ? messages.createDynamicAttribute
+                  : messages.addAttribute,
+              )}
             </Button>
             <SectionIconButton
               name={
-                isEgo
-                  ? `Edit dynamic attributes of ${section.name}`
-                  : `Edit type ${section.name}`
+                isType
+                  ? `Edit type ${section.name}`
+                  : `Edit dynamic attributes of ${section.name}`
               }
               tooltip={intl.formatMessage(
-                isEgo ? messages.editDynamicAttributes : messages.editType,
+                isType ? messages.editType : messages.editDynamicAttributes,
               )}
               icon={<Pencil aria-hidden />}
               disabled={readOnly}
               onClick={() => onEditType()}
             />
-            {!isEgo && (
+            {isType && (
               <SectionIconButton
                 name={`Delete type ${section.name}`}
                 tooltip={intl.formatMessage(deletionMessages.deleteType)}
@@ -276,7 +332,7 @@ const TypeSectionRows = ({
                 unavailableReason={
                   section.inUse
                     ? intl.formatMessage(
-                        stageCount === usage.length
+                        inStagesOnly(usage)
                           ? messages.removeFromStages
                           : messages.removeFromPlaces,
                       )
@@ -291,32 +347,45 @@ const TypeSectionRows = ({
       />
       {expanded && (
         <>
-          {/* A node type's Label is the first of its attributes. */}
+          {label !== undefined && (
+            <LabelRow
+              controlId={rowControlId(section.key, 'label')}
+              typeName={section.name}
+              label={label}
+              columns={columns}
+              onEdit={() => onEditType('label')}
+              readOnly={readOnly}
+            />
+          )}
+          {subject.entity !== 'interview' &&
+            attributes.map((attribute) => (
+              <AttributeRow
+                key={attribute.id}
+                controlId={rowControlId(section.key, attribute.id)}
+                subject={subject}
+                attribute={attribute}
+                columns={columns}
+                expanded={attribute.id === openAttributeId}
+                onToggle={() => onToggleAttribute(attribute.id)}
+                editorRef={editorRef}
+                onClose={onCloseAttribute}
+                onEditedChange={onAttributeEditedChange}
+                onSaved={onAttributeSaved}
+                onDelete={() => onDeleteAttribute(subject, attribute)}
+                readOnly={readOnly}
+                highlighted={
+                  highlighted === rowControlId(section.key, attribute.id)
+                }
+              />
+            ))}
           {dynamicAttributes.map((attribute) => (
             <DynamicAttributeRow
               key={attribute.id}
               controlId={rowControlId(section.key, attribute.id)}
-              typeName={section.name}
               attribute={attribute}
               columns={columns}
-              onEdit={() => onEditType(attribute.id)}
-              readOnly={readOnly}
-            />
-          ))}
-          {attributes.map((attribute) => (
-            <AttributeRow
-              key={attribute.id}
-              controlId={rowControlId(section.key, attribute.id)}
-              subject={subject}
-              attribute={attribute}
-              columns={columns}
-              expanded={attribute.id === openAttributeId}
-              onToggle={() => onToggleAttribute(attribute.id)}
-              editorRef={editorRef}
-              onClose={onCloseAttribute}
-              onEditedChange={onAttributeEditedChange}
-              onSaved={onAttributeSaved}
-              onDelete={() => onDeleteAttribute(attribute)}
+              onEdit={() => onEditDynamicAttribute(attribute.id)}
+              onDelete={() => onDeleteDynamicAttribute(attribute)}
               readOnly={readOnly}
               highlighted={
                 highlighted === rowControlId(section.key, attribute.id)
@@ -333,7 +402,9 @@ const TypeSectionRows = ({
                   {intl.formatMessage(
                     filtered
                       ? messages.noMatchingAttributes
-                      : messages.noAttributes,
+                      : isInterview
+                        ? messages.noDynamicAttributes
+                        : messages.noAttributes,
                   )}
                 </Paragraph>
               </TableCell>

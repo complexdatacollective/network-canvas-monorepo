@@ -111,6 +111,50 @@
     "defaultMessage": "This protocol could not be migrated to the current version. Nothing has been changed on this device.",
     "description": "Researcher-facing explanation and recovery guidance for a protocol file import failure: upgradeStepFailed."
   },
+  "protocolValidation.functions.add.name": {
+    "defaultMessage": "Add",
+    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the sum of two or more numbers."
+  },
+  "protocolValidation.functions.add.values.label": {
+    "defaultMessage": "Value",
+    "description": "Label of a parameter of the Add function: one of the numbers that it adds. The function has two or more of these parameters, and each one has this label."
+  },
+  "protocolValidation.functions.add.values.placeholder": {
+    "defaultMessage": "value",
+    "description": "Placeholder shown in lower case in the empty parameter of the Add function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.average.name": {
+    "defaultMessage": "Average",
+    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the average (the arithmetic mean) of two or more numbers."
+  },
+  "protocolValidation.functions.average.values.label": {
+    "defaultMessage": "Value",
+    "description": "Label of a parameter of the Average function: one of the numbers that it averages. The function has two or more of these parameters, and each one has this label."
+  },
+  "protocolValidation.functions.average.values.placeholder": {
+    "defaultMessage": "value",
+    "description": "Placeholder shown in lower case in the empty parameter of the Average function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.divide.dividend.label": {
+    "defaultMessage": "Value to divide",
+    "description": "Label of a parameter of the Divide function: the number that is divided by the other number."
+  },
+  "protocolValidation.functions.divide.dividend.placeholder": {
+    "defaultMessage": "value to divide",
+    "description": "Placeholder shown in lower case in the empty parameter of the Divide function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.divide.divisor.label": {
+    "defaultMessage": "Divide by",
+    "description": "Label of a parameter of the Divide function: the number that the other number is divided by."
+  },
+  "protocolValidation.functions.divide.divisor.placeholder": {
+    "defaultMessage": "divide by",
+    "description": "Placeholder shown in lower case in the empty parameter of the Divide function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.divide.name": {
+    "defaultMessage": "Divide",
+    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It divides one number by another."
+  },
   "protocolValidation.functions.findAttribute.name": {
     "defaultMessage": "Find attribute",
     "description": "Name of a function that researchers insert into wording in Architect. It shows the answer to the first of a node’s text attributes whose name contains the text that it looks for."
@@ -131,29 +175,41 @@
     "defaultMessage": "how many",
     "description": "Placeholder shown in lower case in the empty number parameter of the First letters function, and between the brackets of its name in the list of functions."
   },
-  "protocolValidation.functions.firstLetters.from.label": {
-    "defaultMessage": "Attribute",
-    "description": "Label of a parameter of the First letters function: the attribute, or other value, whose answer it takes the first letters of."
-  },
   "protocolValidation.functions.firstLetters.from.placeholder": {
-    "defaultMessage": "attribute",
-    "description": "Placeholder shown in lower case in the empty attribute parameter of the First letters function, and between the brackets of its name in the list of functions."
+    "defaultMessage": "text",
+    "description": "Placeholder shown in lower case in the empty text parameter of the First letters function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.firstLetters.from.textLabel": {
+    "defaultMessage": "Text",
+    "description": "Label of a parameter of the First letters function: the text that it takes the first letters of, which comes from an attribute, a dynamic attribute or another function."
   },
   "protocolValidation.functions.firstLetters.name": {
     "defaultMessage": "First letters",
     "description": "Name of a function that researchers insert into wording in Architect. It shows the first letters of an answer."
   },
-  "protocolValidation.functions.initials.from.label": {
-    "defaultMessage": "Attribute",
-    "description": "Label of the parameter of the Initials function: the attribute, or other value, whose answer it takes the initials of."
-  },
   "protocolValidation.functions.initials.from.placeholder": {
-    "defaultMessage": "attribute",
+    "defaultMessage": "text",
     "description": "Placeholder shown in lower case in the empty parameter of the Initials function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.initials.from.textLabel": {
+    "defaultMessage": "Text",
+    "description": "Label of the parameter of the Initials function: the text that it takes the initials of, which comes from an attribute, a dynamic attribute or another function."
   },
   "protocolValidation.functions.initials.name": {
     "defaultMessage": "Initials",
     "description": "Name of a function that researchers insert into wording in Architect. It shows the first letter of each word of an answer."
+  },
+  "protocolValidation.functions.multiply.name": {
+    "defaultMessage": "Multiply",
+    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the product of two or more numbers."
+  },
+  "protocolValidation.functions.multiply.values.label": {
+    "defaultMessage": "Value",
+    "description": "Label of a parameter of the Multiply function: one of the numbers that it multiplies. The function has two or more of these parameters, and each one has this label."
+  },
+  "protocolValidation.functions.multiply.values.placeholder": {
+    "defaultMessage": "value",
+    "description": "Placeholder shown in lower case in the empty parameter of the Multiply function, and between the brackets of its name in the list of functions."
   },
   "protocolValidation.functions.nodeNumber.name": {
     "defaultMessage": "Node number",
@@ -171,9 +227,45 @@
     "defaultMessage": "node type",
     "description": "Placeholder shown in lower case in the empty parameter of the Number of nodes function, and between the brackets of its name in the list of functions."
   },
+  "protocolValidation.functions.subtract.from.label": {
+    "defaultMessage": "Subtract from",
+    "description": "Label of a parameter of the Subtract function: the number that the other number is subtracted from."
+  },
+  "protocolValidation.functions.subtract.from.placeholder": {
+    "defaultMessage": "subtract from",
+    "description": "Placeholder shown in lower case in the empty parameter of the Subtract function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.subtract.name": {
+    "defaultMessage": "Subtract",
+    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It subtracts one number from another."
+  },
+  "protocolValidation.functions.subtract.subtract.label": {
+    "defaultMessage": "Value to subtract",
+    "description": "Label of a parameter of the Subtract function: the number that is subtracted from the other number."
+  },
+  "protocolValidation.functions.subtract.subtract.placeholder": {
+    "defaultMessage": "value to subtract",
+    "description": "Placeholder shown in lower case in the empty parameter of the Subtract function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.today.name": {
+    "defaultMessage": "Today’s date",
+    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the date of the current day."
+  },
   "protocolValidation.functions.withParameters": {
     "defaultMessage": "{function} ({parameters})",
     "description": "A function followed by its parameters in brackets, as in \"First letters (nickname, 1)\". function is the name of the function. parameters is the list of its parameters, or of their placeholders, already joined in the language of the interface."
+  },
+  "protocolValidation.functions.yearsSince.date.label": {
+    "defaultMessage": "Date",
+    "description": "Label of a parameter of the Years since function: the date from which it counts the years."
+  },
+  "protocolValidation.functions.yearsSince.date.placeholder": {
+    "defaultMessage": "date",
+    "description": "Placeholder shown in lower case in the empty parameter of the Years since function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.yearsSince.name": {
+    "defaultMessage": "Years since",
+    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the number of complete years between a date and today, such as the age of a person whose date of birth is known."
   },
   "protocolValidation.migrationNotes.schema5.interviewScript": {
     "defaultMessage": "Enable an 'Interview Script' section for each stage, where notes for the interviewer can be added.",
@@ -489,7 +581,7 @@
   },
   "protocolValidation.migrationNotes.schema9.nodeLabels": {
     "defaultMessage": "Every node type now has a label, which names each node of that type wherever it is shown during the interview. The label shows the answer to one of the node's Text attributes whose name contains \"name\". When attribute names are compared, capital and lower-case letters are treated as the same. An attribute called just \"name\" is tried first, then the others in the order of the codebook, and the label shows the answer to the first one that has an answer. If none of them has an answer, the label searches in the same way for Text attributes whose name contains \"label\". If neither search finds an answer, the label shows the word \"Node\" followed by the node's number, such as \"Node 3\". During the interview, this word is shown in the participant's language if Network Canvas supplies built-in wording for that language. For a participant who uses any other language, it is shown in another of the protocol's languages until it is translated in Architect's translation table. Earlier versions of Network Canvas may have shown the answer to another attribute instead, so some nodes may now be labeled differently. You can change the label of each node type in Architect.",
-    "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is migrated. \"Label\" is the name that Architect gives to the dynamic attribute that names each node of a node type; use the same name that Architect uses for it. \"Text\" is the name that Architect gives to this type of attribute. \"name\" and \"label\" are quoted in English and are not translated, because they are matched against the names of attributes. \"Node 3\" is an example of what the label shows for a node with no such answer. Translate \"Node\" in both places as Network Canvas's default label shows it in your language; if Network Canvas supplies no interview wording in your language, use your language's usual word for a node in a network. Do not keep \"Node\" in English: the next two sentences describe the word in whatever language the participant uses, and do not refer to the English word."
+    "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is migrated. \"Label\" is the name that Architect gives to the string that names each node of a node type; use the same name that Architect uses for it. \"Text\" is the name that Architect gives to this type of attribute. \"name\" and \"label\" are quoted in English and are not translated, because they are matched against the names of attributes. \"Node 3\" is an example of what the label shows for a node with no such answer. Translate \"Node\" in both places as Network Canvas's default label shows it in your language; if Network Canvas supplies no interview wording in your language, use your language's usual word for a node in a network. Do not keep \"Node\" in English: the next two sentences describe the word in whatever language the participant uses, and do not refer to the English word."
   },
   "protocolValidation.migrationNotes.schema9.nonBlankText": {
     "defaultMessage": "Several places that accepted empty text, or text made up only of spaces, now require some text:",

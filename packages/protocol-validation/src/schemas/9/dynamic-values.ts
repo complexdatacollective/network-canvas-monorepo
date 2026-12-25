@@ -1,3 +1,5 @@
+import { isRecord, readOwnProperty } from '@codaco/shared-consts';
+
 import {
   type DynamicValueArgument,
   type DynamicValueArguments,
@@ -6,17 +8,21 @@ import {
   MISSING_CASE,
 } from '../../localization/dynamicValueMessages.ts';
 import {
-  type MessageNode,
+  flatMapMessageNodes,
   messageStructure,
   printMessageStructure,
 } from '../../localization/messageStructure.ts';
 import type { StageSubject } from './common/subjects.ts';
-import { CONDITION_ROLES, type ConditionRole } from './conditions.ts';
+import { functionIdsInRules, isConditionRole } from './conditions.ts';
 import {
   type ContextualBinding,
   contextualArgument,
   CONTEXTUAL_VALUES,
 } from './contextual-values.ts';
+import {
+  isDynamicAttributeType,
+  type DynamicAttributeType,
+} from './dynamic-attributes.ts';
 import {
   BOOLEAN_CASES,
   type DynamicValueRole,
@@ -31,13 +37,13 @@ import {
 import {
   describeFunction,
   FUNCTION_DEFINITIONS,
-  FUNCTION_RESULT_TYPES,
   functionInputs,
-  functionReadsDynamicAttribute,
   type Functions,
+  type FunctionKind,
   type FunctionUse,
   FunctionUseSchema,
   type FunctionValueType,
+  valueTypeFits,
 } from './functions.ts';
 import { placesByTapping } from './stage-wording/bins.ts';
 import type { VariableType } from './variables/types.ts';
@@ -55,19 +61,17 @@ import { isSameOptionValue } from './variables/variable.ts';
  * - `formField`, a form field's caption, shown while the form describes one
  *   entity: a node or edge form's fields, and the question a Categorical Bin
  *   asks about the node just put in its "other" bin;
- * - `codebookDefinition`, the text of a codebook entity type's definitions:
- *   a node type's own label and any entity type's dynamic attributes, shown
- *   wherever text shows them. They read only their own entity (its
- *   attributes, Label, dynamic attributes, conditions and functions) and
- *   today's date, so that they never depend on the stage and an exporter
- *   can evaluate them. They sit on no stage, so
- *   `codebookDefinitionValueContext` gives what they can show rather than
- *   `dynamicValueRolesAt`;
+ * - `codebookDefinition`, a node type's Label, shown wherever a node of the
+ *   type is. It reads only its own node (its attributes and dynamic
+ *   attributes), the interview's dynamic attributes, and the node type's
+ *   conditions and functions, so that it never depends on the stage and an
+ *   exporter can evaluate it. It sits on no stage, so `labelValueContext`
+ *   gives what it can show rather than `dynamicValueRolesAt`;
  * - `interfaceText`, the interface text that a protocol rewords (Back,
  *   Continue, the validation messages, the Narrative Pedigree's key), which
  *   no stage owns: it is shown outside stages too, so it can show only the
- *   interview attributes and the contextual values of its own wording
- *   (`interfaceTextValueContext`).
+ *   interview attributes, the interview's dynamic attributes and the
+ *   contextual values of its own wording (`interfaceTextValueContext`).
  *
  * Built-in wording at a site may also show the contextual values that its
  * binding gives it (`DynamicValueSiteContext.contextual`).
@@ -83,6 +87,7 @@ export type DynamicValueSite =
   | 'interfaceText';
 
 export {
+  attributeIdNamed,
   type AttributeDynamicValueRole,
   DYNAMIC_VALUE_ROLES,
   type DynamicValueName,
@@ -96,6 +101,7 @@ export {
   type LabelledDynamicValueRole,
   optionCaseKey,
   optionIdFromCaseKey,
+  ownDynamicAttributeName,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   TRUE_CASE,
@@ -150,33 +156,27 @@ export const rewriteDynamicValueReferences = (
   const structure = messageStructure(message);
   if (!('nodes' in structure)) return message;
   let changed = false;
-  const rewrite = (nodes: readonly MessageNode[]): MessageNode[] =>
-    nodes.map((node): MessageNode => {
-      if (node.kind === 'argument') {
-        const renamed = renameName?.(node.name);
-        if (renamed === undefined || renamed === node.name) return node;
-        changed = true;
-        return { kind: 'argument', name: renamed };
-      }
-      if (node.kind !== 'switch') return node;
-      const renamed = renameName?.(node.argument) ?? node.argument;
-      if (renamed !== node.argument) changed = true;
-      return {
-        ...node,
-        argument: renamed,
-        versions: node.versions.map((version) => {
-          const key =
-            node.type === 'select' &&
-            version.key !== MISSING_CASE &&
-            version.key !== 'other'
-              ? (renameCaseKey?.(node.argument, version.key) ?? version.key)
-              : version.key;
-          if (key !== version.key) changed = true;
-          return { key, nodes: rewrite(version.nodes) };
-        }),
-      };
+  const nodes = flatMapMessageNodes(structure.nodes, (node) => {
+    if (node.kind === 'argument') {
+      const name = renameName?.(node.name) ?? node.name;
+      if (name !== node.name) changed = true;
+      return [{ ...node, name }];
+    }
+    if (node.kind !== 'switch') return [node];
+    const argument = renameName?.(node.argument) ?? node.argument;
+    if (argument !== node.argument) changed = true;
+    const versions = node.versions.map((version) => {
+      const key =
+        node.type === 'select' &&
+        version.key !== MISSING_CASE &&
+        version.key !== 'other'
+          ? (renameCaseKey?.(node.argument, version.key) ?? version.key)
+          : version.key;
+      if (key !== version.key) changed = true;
+      return { ...version, key };
     });
-  const nodes = rewrite(structure.nodes);
+    return [{ ...node, argument, versions }];
+  });
   return changed ? printMessageStructure(nodes) : message;
 };
 
@@ -241,8 +241,8 @@ export const dynamicValueRolesAt = (
   site: DynamicValueSite,
   form: DynamicValueForm | undefined,
 ): ReadonlySet<DynamicValueRole> => {
-  // A codebook definition is about its own entity alone, on whichever stage
-  // shows it (`codebookDefinitionValueContext`).
+  // A node type's Label is about its own node alone, on whichever stage shows
+  // it (`labelValueContext`).
   // Interface text is shown outside stages too, so it is about nobody.
   if (site === 'codebookDefinition' || site === 'interfaceText') {
     return new Set<DynamicValueRole>();
@@ -399,7 +399,7 @@ export const dynamicValueUnshowableReason = (
     variable.name === undefined
       ? 'the Boolean attribute'
       : `"${variable.name}"`;
-  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different version for each answer.`;
+  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different case for each answer.`;
 };
 
 /**
@@ -494,7 +494,7 @@ const givenCases = (
  *
  * `problem` is the rest of a sentence whose subject is the string ("This
  * wording", "This label"). It names the value as a researcher knows it (by the
- * attribute's name, "today’s date", "a logic block"), and never by the name
+ * attribute's name, "the protocol’s name"), and never by the name
  * the message uses for it, its id or a case key. A name that does not parse
  * is the only one quoted, because nothing else identifies it.
  */
@@ -503,10 +503,21 @@ export type DynamicValueStatus =
   | Readonly<{ status: 'unavailable' | 'unknown'; problem: string }>;
 
 /**
- * What a dynamic attribute of an entity type is called, and the researcher's
- * note on what it is, where it has one.
+ * A dynamic attribute, as text that shows it sees it: what it is called, the
+ * researcher's note on what it is, where it has one, its type, and the options
+ * of a categorical one.
  */
-type NamedDefinition = Readonly<{ name: string; description?: string }>;
+export type DynamicValueDynamicAttribute = Readonly<{
+  name: string;
+  description?: string;
+  type: DynamicAttributeType;
+  options?: DynamicValueVariable['options'];
+}>;
+
+/** Dynamic attributes, by id. */
+type DynamicValueDynamicAttributes = Readonly<
+  Record<string, DynamicValueDynamicAttribute>
+>;
 
 export type DynamicValueSiteContext = Readonly<{
   roles: ReadonlySet<DynamicValueRole>;
@@ -533,10 +544,10 @@ export type DynamicValueSiteContext = Readonly<{
    */
   labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
   /**
-   * Set for the definitions of a codebook entity type
-   * (`codebookDefinitionValueContext`): the entity that they are about.
+   * Set for a node type's Label (`labelValueContext`): the entity that it is
+   * about.
    */
-  codebookEntity?: 'node' | 'edge' | 'ego';
+  codebookEntity?: 'node';
   /**
    * The values the interview knows that the text can show; absent, every one
    * (`INTRINSIC_DYNAMIC_VALUES`).
@@ -555,13 +566,17 @@ export type DynamicValueSiteContext = Readonly<{
    */
   functions?: Functions;
   /**
-   * The dynamic attributes of each role's entity type, by id, other than its
-   * Label (a codebook entity type's `dynamicAttributes`), or undefined where
-   * the role names no codebook entity type. Absent, no role has any.
+   * The dynamic attributes of each role's entity type, by id, or undefined
+   * where the role names no codebook entity type. Absent, no role has any.
    */
   dynamicAttributesFor?: (
     role: DynamicValueRole,
-  ) => Readonly<Record<string, NamedDefinition>> | undefined;
+  ) => DynamicValueDynamicAttributes | undefined;
+  /**
+   * The dynamic attributes of the interview, by id, which text can show
+   * wherever it is written. Absent where the codebook has none.
+   */
+  interviewDynamicAttributes?: DynamicValueDynamicAttributes;
   /**
    * The codebook type of each role's entity (a node or an edge type's id),
    * or undefined where the role names none.
@@ -569,10 +584,9 @@ export type DynamicValueSiteContext = Readonly<{
   entityTypeOf?: (role: DynamicValueRole) => string | undefined;
   /**
    * The conditions declared beside the text, by id, each with the role its
-   * node and edge rules are asked of (absent for one that has none), the
+   * node and edge rules are asked of (absent for one that has none), and the
    * ids of the functions that its function rules compare (absent for one
-   * that has none), which say themselves which node they are read on, and
-   * whether it asks whether the node is the participant.
+   * that has none), which say themselves which node they are read on.
    * Absent where none are declared.
    */
   conditions?: ReadonlyMap<
@@ -592,7 +606,7 @@ export type DynamicValueSiteContext = Readonly<{
 }>;
 
 const ROLE_NAMES: Readonly<Record<DynamicValueRole, string>> = {
-  ego: 'the participant',
+  ego: 'the ego',
   node: 'the node this stage is about',
   edge: 'the edge this stage is about',
   dyadSource: 'the first node of the pair',
@@ -602,73 +616,45 @@ const ROLE_NAMES: Readonly<Record<DynamicValueRole, string>> = {
   edgeTo: 'the second node of the edge',
 };
 
-/** The entity that a codebook definition is about, as a researcher knows it. */
-const CODEBOOK_ENTITY_NAMES: Readonly<
-  Record<NonNullable<DynamicValueSiteContext['codebookEntity']>, string>
-> = {
-  node: 'the node that it is about',
-  edge: 'the edge that it is about',
-  ego: 'the participant',
-};
-
 /**
- * A role as a researcher knows it on a stage. Codebook text has no stage, so
- * it names roles through `roleName`.
+ * A role as a researcher knows it on a stage. A Label has no stage, so it names
+ * roles through `roleName`.
  */
 export const stageRoleName = (role: DynamicValueRole): string =>
   ROLE_NAMES[role];
 
 /**
- * Whether `role` is not the entity that the codebook text of `context` is
- * about. Codebook text shows only its own entity's values, so a value of any
- * other role is refused for that reason, and never named by a stage's role.
+ * Whether `role` is not the node that the Label of `context` is about. A Label
+ * shows only its own node's values, so a value of any other role is refused for
+ * that reason, and never named by a stage's role.
  */
-const foreignToCodebook = (
+const foreignToLabel = (
   role: DynamicValueRole,
   context: DynamicValueSiteContext,
 ): boolean =>
   context.codebookEntity !== undefined && role !== context.codebookEntity;
 
-/**
- * What the definitions of a codebook entity type can show, as the end of
- * "… can show only the values of": they describe only their own entity.
- */
-export const CODEBOOK_OWN_ENTITY: Readonly<
-  Record<NonNullable<DynamicValueSiteContext['codebookEntity']>, string>
-> = {
-  node: 'the node that this node type’s label and dynamic attributes describe',
-  edge: 'the edge that this edge type’s dynamic attributes describe',
-  ego: 'the participant',
-};
-
-/** Why codebook text cannot use a value of another entity. */
-const codebookReason = (
-  entity: NonNullable<DynamicValueSiteContext['codebookEntity']>,
-): string =>
-  `this wording can show only the values of ${CODEBOOK_OWN_ENTITY[entity]}`;
+/** Why a Label cannot use a value of another entity. */
+const LABEL_REASON =
+  'this wording can show only the values of the node that the label describes and the dynamic attributes of the interview';
 
 /**
- * A role as a researcher knows it, at a site. Codebook text names its own
- * entity as the one that it is about, and any other entity without the
- * stage roles that it never has.
+ * A role as a researcher knows it, at a site. A Label names its own node as the
+ * one that it is about, and any other entity without the stage roles that it
+ * never has.
  */
 const roleName = (
   role: DynamicValueRole,
   context: DynamicValueSiteContext,
 ): string => {
-  if (context.codebookEntity !== undefined) {
-    if (role === context.codebookEntity) {
-      return CODEBOOK_ENTITY_NAMES[context.codebookEntity];
-    }
-    if (role === 'ego') return 'the participant';
-    return role === 'edge' ? 'another edge' : 'another node';
-  }
-  return ROLE_NAMES[role];
+  if (context.codebookEntity === undefined) return ROLE_NAMES[role];
+  if (role === context.codebookEntity) return 'the node that it is about';
+  if (role === 'ego') return 'the ego';
+  return role === 'edge' ? 'another edge' : 'another node';
 };
 
 /** The values the interview knows, as a researcher knows them. */
 const INTRINSIC_NAMES: Readonly<Record<IntrinsicDynamicValue, string>> = {
-  now: 'today’s date',
   protocolName: 'the protocol’s name',
   interviewLanguage: 'the interview’s language',
   interviewId: 'the interview’s ID',
@@ -676,32 +662,30 @@ const INTRINSIC_NAMES: Readonly<Record<IntrinsicDynamicValue, string>> = {
 
 /** The binding of a contextual value's name at a site, read as an own property. */
 const contextualEntryOf = (context: DynamicValueSiteContext, name: string) =>
-  context.contextual !== undefined && Object.hasOwn(context.contextual, name)
-    ? context.contextual[name]
-    : undefined;
+  readOwnProperty(context.contextual, name);
 
 /** A use of a function, by its own id, read as an own property. */
 const functionOf = (
   context: DynamicValueSiteContext,
   id: string,
-): FunctionUse | undefined =>
-  context.functions !== undefined && Object.hasOwn(context.functions, id)
-    ? context.functions[id]
-    : undefined;
+): FunctionUse | undefined => readOwnProperty(context.functions, id);
 
-/**
- * A dynamic attribute of a role's entity type, by its id, read as an own
- * property.
- */
-const roleDynamicAttributeOf = (
+/** The name of a dynamic attribute of someone on screen, or of the interview. */
+type DynamicAttributeName = Extract<
+  ParsedDynamicValuePath,
+  { kind: 'dynamicAttribute' | 'interviewDynamicAttribute' }
+>;
+
+/** The dynamic attribute that a name names, read as an own property. */
+const dynamicAttributeOf = (
   context: DynamicValueSiteContext,
-  role: DynamicValueRole,
-  id: string,
-): Readonly<{ name: string }> | undefined => {
-  const definitions = context.dynamicAttributesFor?.(role);
-  return definitions !== undefined && Object.hasOwn(definitions, id)
-    ? definitions[id]
-    : undefined;
+  parsed: DynamicAttributeName,
+): DynamicValueDynamicAttribute | undefined => {
+  const definitions =
+    parsed.kind === 'interviewDynamicAttribute'
+      ? context.interviewDynamicAttributes
+      : context.dynamicAttributesFor?.(parsed.role);
+  return readOwnProperty(definitions, parsed.id);
 };
 
 /**
@@ -712,18 +696,14 @@ const variableOf = (
   context: DynamicValueSiteContext,
   role: DynamicValueRole,
   variableId: string,
-): DynamicValueVariable | undefined => {
-  const variables = context.variablesFor(role);
-  return variables !== undefined && Object.hasOwn(variables, variableId)
-    ? variables[variableId]
-    : undefined;
-};
+): DynamicValueVariable | undefined =>
+  readOwnProperty(context.variablesFor(role), variableId);
 
 /**
  * What a researcher knows a value by: the name of the attribute or dynamic
- * attribute and whose it is, the label of a node, logic (a condition,
- * inline or in a logic block), the function, the interview attribute, or
- * today's date. An attribute that is not in the codebook is "an attribute".
+ * attribute and whose it is, the label of a node, conditional text (a
+ * condition), the function, or the interview attribute. An attribute that is
+ * not in the codebook is "an attribute".
  */
 const describeValue = (
   parsed: ParsedDynamicValuePath,
@@ -741,20 +721,21 @@ const describeValue = (
     case 'label':
       return `the label of ${roleName(parsed.role, context)}`;
     case 'condition':
-      return 'logic';
+      return 'conditional text';
     case 'function': {
       const use = functionOf(context, parsed.id);
       return use === undefined ? 'a function' : describeFunction(use);
     }
-    case 'dynamicAttribute': {
-      const name = roleDynamicAttributeOf(
-        context,
-        parsed.role,
-        parsed.id,
-      )?.name;
+    case 'dynamicAttribute':
+    case 'interviewDynamicAttribute': {
+      const name = dynamicAttributeOf(context, parsed)?.name;
+      const owner =
+        parsed.kind === 'dynamicAttribute'
+          ? roleName(parsed.role, context)
+          : 'the interview';
       return name === undefined
-        ? `a dynamic attribute of ${roleName(parsed.role, context)}`
-        : `the "${name}" dynamic attribute of ${roleName(parsed.role, context)}`;
+        ? `a dynamic attribute of ${owner}`
+        : `the "${name}" dynamic attribute of ${owner}`;
     }
     case 'attribute':
     default: {
@@ -767,36 +748,40 @@ const describeValue = (
 };
 
 const ANSWERS_ARE_NOT_CASES =
-  'only a categorical, ordinal or Boolean attribute can have a different version for each answer';
+  'only a categorical, ordinal or Boolean attribute can have a different case for each answer';
+
+/** Why a name that stands for nothing that text can show cannot be used. */
+const REFERS_TO_NOTHING =
+  'it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute';
 
 /**
- * Why rules about `about` cannot choose a version where the wording does not
- * refer to it, as the end of "has logic …".
+ * Why rules or a function about `role` cannot be used where the wording does
+ * not refer to it, as the end of "… about …".
  */
-const rulesAboutProblem = (
-  about: DynamicValueRole,
+const aboutProblem = (
+  role: DynamicValueRole,
   context: DynamicValueSiteContext,
 ): string =>
-  context.codebookEntity !== undefined && foreignToCodebook(about, context)
-    ? `whose rules are about ${roleName(about, context)}, but ${codebookReason(context.codebookEntity)}`
-    : `whose rules are about ${roleName(about, context)}, which this wording does not refer to`;
+  foreignToLabel(role, context)
+    ? `${roleName(role, context)}, but ${LABEL_REASON}`
+    : `${roleName(role, context)}, which this wording does not refer to`;
 
 /**
  * How a researcher knows the case a wrong key stands for, as the end of
- * "chooses between versions by …, but one of its versions is …".
+ * "chooses between cases by …, but one of its cases is …".
  */
 const wrongCaseProblem = (
   description: string,
   wrong: string,
 ): Readonly<{ status: 'unknown'; problem: string }> => ({
   status: 'unknown',
-  problem: `chooses between versions by ${description}, but one of its versions is ${wrong}`,
+  problem: `chooses between cases by ${description}, but one of its cases is ${wrong}`,
 });
 
 /**
  * Why a value of `role` cannot be used where the wording is not about it:
- * codebook text shows only its own entity's values, and a stage's text only
- * those of the entities that it refers to.
+ * a Label shows only its own node's values, and a stage's text only those of
+ * the entities that it refers to.
  */
 const roleUnavailable = (
   description: string,
@@ -804,27 +789,21 @@ const roleUnavailable = (
   context: DynamicValueSiteContext,
 ): DynamicValueStatus => ({
   status: 'unavailable',
-  problem:
-    context.codebookEntity !== undefined && foreignToCodebook(role, context)
-      ? `cannot use ${description}, because ${codebookReason(context.codebookEntity)}`
-      : `cannot use ${description}, because the wording does not refer to ${
-          role === 'ego'
-            ? 'the participant'
-            : role === 'edge'
-              ? 'that edge'
-              : 'that node'
-        }`,
+  problem: foreignToLabel(role, context)
+    ? `cannot use ${description}, because ${LABEL_REASON}`
+    : `cannot use ${description}, because the wording does not refer to ${
+        role === 'ego' ? 'the ego' : role === 'edge' ? 'that edge' : 'that node'
+      }`,
 });
 
 /**
  * The type of the value that `parsed` names at a site, in the codebook's
  * vocabulary of types (`VariableType`), or undefined when it names nothing
- * there: an attribute's own type; text for a Label and a dynamic attribute;
- * a contextual value's type, where the site binds its name;
- * a function's result (`FUNCTION_DEFINITIONS`); an interview attribute's
- * type (`now` is a date, the others text); Boolean for logic. Every check of
- * whether a value fits where it is used (a function's parameter, a menu of
- * values of one type) asks this.
+ * there: the own type of an attribute or a dynamic attribute; text for a Label;
+ * a contextual value's type, where the site binds its name; a function's result
+ * (`FUNCTION_DEFINITIONS`); text for an interview attribute; Boolean for a
+ * condition. Every check of whether a value fits where it is used (a function's
+ * parameter, a menu of values of one type) asks this.
  */
 export const dynamicValueTypeOf = (
   parsed: ParsedDynamicValuePath,
@@ -852,20 +831,19 @@ export const dynamicValueTypeOf = (
         : FUNCTION_DEFINITIONS[use.function].result;
     }
     case 'dynamicAttribute':
-      return roleDynamicAttributeOf(context, parsed.role, parsed.id) ===
-        undefined
-        ? undefined
-        : 'text';
+    case 'interviewDynamicAttribute':
+      return dynamicAttributeOf(context, parsed)?.type;
     case 'attribute':
     default:
       return variableOf(context, parsed.role, parsed.variableId)?.type;
   }
 };
 
-/** A value type, as the end of "… but that is not …". */
-const VALUE_TYPE_NAMES: Readonly<Record<FunctionValueType, string>> = {
+/** The type of a function's value, as the end of "… but that is not …". */
+export const VALUE_TYPE_NAMES: Readonly<Record<FunctionValueType, string>> = {
   text: 'text',
   number: 'a number',
+  datetime: 'a date',
 };
 
 /**
@@ -890,10 +868,7 @@ const functionReadProblem = (
     const use = functionOf(context, next);
     if (use === undefined) continue;
     if ('about' in use && !context.roles.has(use.about)) {
-      return context.codebookEntity !== undefined &&
-        foreignToCodebook(use.about, context)
-        ? `is about ${roleName(use.about, context)}, but ${codebookReason(context.codebookEntity)}`
-        : `is about ${roleName(use.about, context)}, which this wording does not refer to`;
+      return `is about ${aboutProblem(use.about, context)}`;
     }
     for (const input of functionInputs(use)) {
       const read = parseDynamicValueName(input.name);
@@ -910,7 +885,11 @@ const functionReadProblem = (
       }
       const type =
         read === undefined ? undefined : dynamicValueTypeOf(read, context);
-      if (read !== undefined && type !== undefined && type !== input.values) {
+      if (
+        read !== undefined &&
+        type !== undefined &&
+        !valueTypeFits(type, input.values)
+      ) {
         return `takes ${describeValue(read, context)}, but that is not ${VALUE_TYPE_NAMES[input.values]}`;
       }
     }
@@ -932,6 +911,53 @@ const labelOnlyUnavailable = (
 });
 
 /**
+ * The functions that always have a result where the node that they are about is
+ * on screen. A function that looks for text may find none, and one that
+ * calculates with a missing value has no result.
+ */
+const ALWAYS_PRESENT_FUNCTIONS: ReadonlySet<FunctionKind> =
+  new Set<FunctionKind>(['nodeNumber', 'numberOfNodes', 'today']);
+
+/**
+ * How an attribute or a dynamic attribute (`described`) reads at a site, by its
+ * type and options. `optional` is whether it can be missing there.
+ */
+const typedValueStatus = (
+  value: DynamicValueVariable,
+  described: Readonly<{ description: string; noun: string }>,
+  caseKeys: readonly string[],
+  facts: Pick<DynamicValueArgument, 'optional' | 'multiple' | 'unshowable'>,
+): DynamicValueStatus => {
+  const { description, noun } = described;
+  const cases = givenCases(caseKeysOfVariable(value), caseKeys);
+  if ('wrong' in cases) {
+    if (value.type === 'boolean') {
+      return wrongCaseProblem(description, 'neither for yes nor for no');
+    }
+    if (CASED_VARIABLE_TYPES.has(value.type)) {
+      return wrongCaseProblem(
+        description,
+        'for an option that no longer exists',
+      );
+    }
+    return {
+      status: 'unknown',
+      problem: `chooses between cases by each ${noun} of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
+    };
+  }
+  return {
+    status: 'available',
+    argument: {
+      description,
+      cases: cases.cases,
+      numeric: NUMERIC_VARIABLE_TYPES.has(value.type),
+      ...facts,
+      ...(cases.exhaustive && { exhaustive: true }),
+    },
+  };
+};
+
+/**
  * How a name reads at a site (see `DynamicValueStatus`), given what it
  * stands for (`parseDynamicValueName`, undefined when nothing) and the case
  * keys the message gives a version for in its selects on it. `name` is the
@@ -946,7 +972,7 @@ export const dynamicValueStatus = (
   if (parsed === undefined) {
     return {
       status: 'unknown',
-      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date`,
+      problem: `cannot use ${name === undefined ? 'a value' : `"${name}"`}: ${REFERS_TO_NOTHING}`,
     };
   }
   const description = describeValue(parsed, context);
@@ -957,7 +983,7 @@ export const dynamicValueStatus = (
     return 'wrong' in cases
       ? {
           status: 'unknown' as const,
-          problem: `chooses between versions by each value of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
+          problem: `chooses between cases by each value of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
         }
       : undefined;
   };
@@ -971,7 +997,7 @@ export const dynamicValueStatus = (
         problem:
           context.codebookEntity === undefined
             ? `cannot use ${description} in this wording`
-            : `cannot use ${description}: a dynamic attribute, including the label, cannot show an interview attribute`,
+            : `cannot use ${description}: a label cannot show an interview attribute`,
       };
     }
     const problem = withoutCases();
@@ -993,7 +1019,7 @@ export const dynamicValueStatus = (
         status: 'unknown',
         problem:
           context.contextual === undefined
-            ? `cannot use "${parsed.name}": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date`
+            ? `cannot use "${parsed.name}": ${REFERS_TO_NOTHING}`
             : `cannot use "${parsed.name}": it is not one of the contextual attributes of this wording`,
       };
     }
@@ -1008,13 +1034,13 @@ export const dynamicValueStatus = (
     if (condition === undefined) {
       return {
         status: 'unknown',
-        problem: 'has logic whose rules no longer exist',
+        problem: 'has conditional text whose rules no longer exist',
       };
     }
     if (condition.about !== undefined && !context.roles.has(condition.about)) {
       return {
         status: 'unavailable',
-        problem: `has logic ${rulesAboutProblem(condition.about, context)}`,
+        problem: `has conditional text whose rules are about ${aboutProblem(condition.about, context)}`,
       };
     }
     for (const functionId of condition.functions ?? []) {
@@ -1022,7 +1048,7 @@ export const dynamicValueStatus = (
       if (problem !== undefined) {
         return {
           status: 'unavailable',
-          problem: `has logic whose rules use a function that ${problem}`,
+          problem: `has conditional text whose rules use a function that ${problem}`,
         };
       }
     }
@@ -1042,7 +1068,7 @@ export const dynamicValueStatus = (
         optional: false,
         ...(cases.exhaustive && { exhaustive: true }),
         unshowable:
-          'It chooses which version of the wording is shown. Give the wording a version for when its rules are met and a version for when they are not.',
+          'It chooses which case of the wording is shown. Give the wording a case for when its rules are met and a case for when they are not.',
       },
     };
   }
@@ -1063,54 +1089,55 @@ export const dynamicValueStatus = (
         problem: `has a function that ${readProblem}`,
       };
     }
-    const numeric = FUNCTION_RESULT_TYPES[use.function] === 'number';
-    // A function whose result is text may find no answer. A number is always
-    // there, unless the node that it is about may have nothing on screen.
-    // (Node number and Number of nodes, the functions whose result is a
-    // number, read no other value.)
     const absent =
       'about' in use && (context.absentRoles?.has(use.about) ?? false);
-    // Logic cannot choose by a Label or a dynamic attribute, nor by a
-    // function of one: the interview works out a node's Label from the
-    // answers that a form's logic shows, so the form's logic cannot read it
-    // first.
-    const readsWording =
-      context.functions !== undefined &&
-      functionReadsDynamicAttribute(parsed.id, context.functions);
     return {
       status: 'available',
       argument: {
         description,
         cases: [],
-        numeric,
-        optional: !numeric || absent,
-        ...(readsWording && {
-          unchoosable: `This wording chooses between versions by ${description}, but that function reads a label or a dynamic attribute, so it cannot choose which version is shown.`,
-        }),
+        numeric: FUNCTION_DEFINITIONS[use.function].result === 'number',
+        optional: absent || !ALWAYS_PRESENT_FUNCTIONS.has(use.function),
       },
     };
   }
-  if (parsed.kind === 'dynamicAttribute') {
-    if (!context.roles.has(parsed.role)) {
-      return roleUnavailable(description, parsed.role, context);
+  if (
+    parsed.kind === 'dynamicAttribute' ||
+    parsed.kind === 'interviewDynamicAttribute'
+  ) {
+    const role = 'role' in parsed ? parsed.role : undefined;
+    if (role !== undefined && !context.roles.has(role)) {
+      return roleUnavailable(description, role, context);
     }
-    if (context.labelOnlyRoles?.has(parsed.role) === true) {
-      return labelOnlyUnavailable(description, parsed.role, context);
+    if (role !== undefined && context.labelOnlyRoles?.has(role) === true) {
+      return labelOnlyUnavailable(description, role, context);
     }
-    if (roleDynamicAttributeOf(context, parsed.role, parsed.id) === undefined) {
+    const dynamicAttribute = dynamicAttributeOf(context, parsed);
+    if (dynamicAttribute === undefined) {
       return {
         status: 'unknown',
         problem: 'refers to a dynamic attribute that no longer exists',
       };
     }
-    const problem = withoutCases();
-    if (problem !== undefined) return problem;
-    // Its definition reads only its own entity, which is on screen, so it can
-    // be read wherever its entity can. A version may show nothing.
-    return {
-      status: 'available',
-      argument: { description, cases: [], numeric: false, optional: true },
-    };
+    // Its definition reads only its own entity and the interview, so it can be
+    // read wherever its entity is on screen, also where it comes from an
+    // encrypted answer, which the interview decrypts for display. A Boolean
+    // always has a value, and a categorical value is one option.
+    const isBoolean = dynamicAttribute.type === 'boolean';
+    return typedValueStatus(
+      dynamicAttribute,
+      { description, noun: 'value' },
+      caseKeys,
+      {
+        optional:
+          !isBoolean ||
+          (role !== undefined && (context.absentRoles?.has(role) ?? false)),
+        ...(isBoolean && {
+          unshowable:
+            'It is a Boolean dynamic attribute, which has no labels for its values. Give the wording a case for when it is true and a case for when it is not.',
+        }),
+      },
+    );
   }
   if (!context.roles.has(parsed.role)) {
     return roleUnavailable(description, parsed.role, context);
@@ -1152,35 +1179,12 @@ export const dynamicValueStatus = (
       problem: `cannot use ${description}, because a ${variable.type} attribute cannot be shown as words`,
     };
   }
-  const cases = givenCases(caseKeysOfVariable(variable), caseKeys);
-  if ('wrong' in cases) {
-    if (variable.type === 'boolean') {
-      return wrongCaseProblem(description, 'neither for yes nor for no');
-    }
-    if (CASED_VARIABLE_TYPES.has(variable.type)) {
-      return wrongCaseProblem(
-        description,
-        'for an option that no longer exists',
-      );
-    }
-    return {
-      status: 'unknown',
-      problem: `chooses between versions by each answer of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
-    };
-  }
   const unshowable = dynamicValueUnshowableReason(variable);
-  return {
-    status: 'available',
-    argument: {
-      description,
-      cases: cases.cases,
-      numeric: NUMERIC_VARIABLE_TYPES.has(variable.type),
-      optional: true,
-      ...(cases.exhaustive && { exhaustive: true }),
-      ...(variable.type === 'categorical' && { multiple: true }),
-      ...(unshowable !== undefined && { unshowable }),
-    },
-  };
+  return typedValueStatus(variable, { description, noun: 'answer' }, caseKeys, {
+    optional: true,
+    ...(variable.type === 'categorical' && { multiple: true }),
+    ...(unshowable !== undefined && { unshowable }),
+  });
 };
 
 /**
@@ -1199,17 +1203,12 @@ export const dynamicValueArgumentsAt = (
     }),
   );
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** The entry `key` of the record `value`, read as an own property. */
 const entryOf = (value: unknown, key: string | undefined): unknown =>
-  isRecord(value) && key !== undefined && Object.hasOwn(value, key)
-    ? value[key]
-    : undefined;
+  isRecord(value) ? readOwnProperty(value, key) : undefined;
 
-/** An entity type's variables, read leniently: each with a string `type`. */
-const variablesIn = (
+/** An entity's variables, read leniently: each with a string `type`. */
+export const variablesIn = (
   definition: unknown,
 ): Readonly<Record<string, DynamicValueVariable>> => {
   const variables = entryOf(definition, 'variables');
@@ -1225,37 +1224,61 @@ const variablesIn = (
 };
 
 /**
- * An entity type's dynamic attributes, read leniently: each with a name, and
- * its description where it has one.
+ * The dynamic attributes of a codebook owner, read leniently: each with a name
+ * and a type, with its description and its options where it has them.
  */
-export const namedDefinitionsIn = (
+export const dynamicAttributesIn = (
   definition: unknown,
-): Readonly<Record<string, NamedDefinition>> => {
+): DynamicValueDynamicAttributes => {
   const dynamicAttributes = entryOf(definition, 'dynamicAttributes');
   if (!isRecord(dynamicAttributes)) return {};
   return Object.fromEntries(
     Object.entries(dynamicAttributes).flatMap(([id, dynamicAttribute]) => {
       const name = entryOf(dynamicAttribute, 'name');
+      const type = entryOf(dynamicAttribute, 'type');
       const description = entryOf(dynamicAttribute, 'description');
-      return typeof name === 'string'
-        ? [
-            [
-              id,
-              { name, ...(typeof description === 'string' && { description }) },
-            ],
-          ]
-        : [];
+      const options = entryOf(dynamicAttribute, 'options');
+      if (typeof name !== 'string' || !isDynamicAttributeType(type)) return [];
+      return [
+        [
+          id,
+          {
+            name,
+            type,
+            ...(typeof description === 'string' && { description }),
+            ...(type === 'categorical' &&
+              Array.isArray(options) && {
+                options: options
+                  .filter(isRecord)
+                  .map(({ id: optionId, value, label }) => ({
+                    id: optionId,
+                    value,
+                    label,
+                  })),
+              }),
+          },
+        ],
+      ];
     }),
   );
+};
+
+/** The interview's dynamic attributes, as the field of a site context. */
+export const interviewDynamicAttributesOf = (
+  codebook: unknown,
+): Pick<DynamicValueSiteContext, 'interviewDynamicAttributes'> => {
+  const interview = entryOf(codebook, 'interview');
+  return interview === undefined
+    ? {}
+    : { interviewDynamicAttributes: dynamicAttributesIn(interview) };
 };
 
 /**
  * The conditions that a stage or a codebook entity type declares, read
  * leniently, as a site sees them: by id, with the role each one's node and
  * edge rules are about (left out where it is not a role that a condition may
- * name, which `ConditionSchema` reports), the functions that its function
- * rules compare, and whether one of its rules asks whether the node is the
- * participant. Undefined when the owner declares none.
+ * name, which `ConditionSchema` reports) and the functions that its function
+ * rules compare. Undefined when the owner declares none.
  */
 export const conditionsContextOf = (
   conditions: unknown,
@@ -1264,28 +1287,17 @@ export const conditionsContextOf = (
   return new Map(
     Object.entries(conditions).map(([id, condition]) => {
       const about = entryOf(condition, 'about');
-      const rules = entryOf(condition, 'rules');
-      const ruleList: unknown[] = Array.isArray(rules) ? rules : [];
-      const functions = ruleList.flatMap((rule: unknown) => {
-        const functionId = entryOf(entryOf(rule, 'options'), 'function');
-        return entryOf(rule, 'type') === 'function' &&
-          typeof functionId === 'string'
-          ? [functionId]
-          : [];
-      });
+      const functions = functionIdsInRules(entryOf(condition, 'rules'));
       return [
         id,
         {
-          ...(typeof about === 'string' && isConditionRole(about) && { about }),
+          ...(isConditionRole(about) && { about }),
           ...(functions.length > 0 && { functions }),
         },
       ];
     }),
   );
 };
-
-const isConditionRole = (value: string): value is ConditionRole =>
-  CONDITION_ROLES.some((role) => role === value);
 
 /**
  * An owner's uses of functions, by id, read leniently: a use that the schema
@@ -1305,72 +1317,61 @@ export const functionsContextOf = (
 };
 
 /**
- * What the definitions of a codebook entity type can show: a node type's
- * Label and any entity type's dynamic attributes (`entity`, and `type` for a
- * node or an edge type). They are about the entity itself, by the role of
- * its kind (`node`, `edge`, `ego`): its attributes, its Label and other
- * dynamic attributes, and its own conditions and functions; and of what the
- * interview knows, today's date only. They read no other entity and nothing
- * about the interview, so they never depend on the stage that shows them,
- * and an exporter can evaluate them.
- * Validation and Architect's palette both build their answers from this, as
- * they do for a stage's text from `dynamicValueContextFor`.
+ * What the Label of the node type `type` can show: the attributes and dynamic
+ * attributes of the node itself, by the role `node`, the interview's dynamic
+ * attributes, and the node type's own conditions and functions. It reads no
+ * other entity and no interview attribute, so it never depends on the stage
+ * that shows it, and an exporter can evaluate it. Validation and Architect's
+ * palette both build their answers from this, as they do for a stage's text
+ * from `dynamicValueContextFor`.
  *
- * A node type's Label and dynamic attributes may show its encrypted
- * attributes: the interview decrypts them for display, as it does wherever a
- * node is labelled (design §7.10). Everywhere else, text cannot show an
- * encrypted attribute.
+ * A Label may show the encrypted attributes of its node: the interview decrypts
+ * them for display, as it does wherever a node is labelled (design §7.10).
+ * Everywhere else, text cannot show an encrypted attribute itself.
  */
-export const codebookDefinitionValueContext = ({
+export const labelValueContext = ({
   codebook,
-  entity,
   type,
 }: Readonly<{
   codebook: unknown;
-  entity: 'node' | 'edge' | 'ego';
-  /** The node or edge type; not read for the participant. */
-  type?: string;
+  type: string;
 }>): DynamicValueSiteContext => {
-  const definition =
-    entity === 'ego'
-      ? entryOf(codebook, 'ego')
-      : entryOf(entryOf(codebook, entity), type);
-  const declared = variablesIn(definition);
-  const variables =
-    entity === 'node'
-      ? Object.fromEntries(
-          Object.entries(declared).map(([id, variable]) => [
-            id,
-            { ...variable, encrypted: false },
-          ]),
-        )
-      : declared;
-  const dynamicAttributes = namedDefinitionsIn(definition);
+  const definition = entryOf(entryOf(codebook, 'node'), type);
+  const variables = Object.fromEntries(
+    Object.entries(variablesIn(definition)).map(([id, variable]) => [
+      id,
+      { ...variable, encrypted: false },
+    ]),
+  );
+  const dynamicAttributes = dynamicAttributesIn(definition);
   const functions = functionsContextOf(entryOf(definition, 'functions'));
   return {
-    roles: new Set<DynamicValueRole>([entity]),
-    codebookEntity: entity,
-    intrinsics: new Set<IntrinsicDynamicValue>(['now']),
+    roles: new Set<DynamicValueRole>(['node']),
+    codebookEntity: 'node',
+    intrinsics: new Set<IntrinsicDynamicValue>(),
     conditions: conditionsContextOf(entryOf(definition, 'conditions')),
     ...(functions === undefined ? {} : { functions }),
+    ...interviewDynamicAttributesOf(codebook),
     dynamicAttributesFor: (role) =>
-      role === entity ? dynamicAttributes : undefined,
-    entityTypeOf: (role) =>
-      role === entity && entity !== 'ego' ? type : undefined,
-    variablesFor: (role) => (role === entity ? variables : undefined),
+      role === 'node' ? dynamicAttributes : undefined,
+    entityTypeOf: (role) => (role === 'node' ? type : undefined),
+    variablesFor: (role) => (role === 'node' ? variables : undefined),
   };
 };
 
 /**
  * What interface text can show (the `interfaceText` site): the interview
- * attributes and the contextual values of its own wording (`binding`), and
- * nothing about anybody. No stage owns it, so it has no conditions and no
- * functions, and it is shown outside stages too.
+ * attributes, the interview's dynamic attributes (of `codebook`) and the
+ * contextual values of its own wording (`binding`), and nothing about anybody.
+ * No stage owns it, so it has no conditions and no functions, and it is shown
+ * outside stages too.
  */
 export const interfaceTextValueContext = (
   binding: ContextualBinding | undefined,
+  codebook: unknown,
 ): DynamicValueSiteContext => ({
   roles: new Set<DynamicValueRole>(),
   ...(binding === undefined ? {} : { contextual: binding }),
+  ...interviewDynamicAttributesOf(codebook),
   variablesFor: () => undefined,
 });

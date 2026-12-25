@@ -146,7 +146,10 @@ export default function SkipLogicSection({ position }: SkipLogicSectionProps) {
   const intl = useAppIntl();
   const { creation } = useStageEditorForm();
   const insertionPosition = position ?? creation?.position;
-  const rulesValidation = useRuleSetValidation(SKIP_LOGIC_RULES_FIELD, 'query');
+  const rulesValidation = useRuleSetValidation(
+    SKIP_LOGIC_RULES_FIELD,
+    'skipLogic',
+  );
 
   return (
     <BuilderSection

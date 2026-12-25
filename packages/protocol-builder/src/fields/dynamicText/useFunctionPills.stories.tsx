@@ -20,7 +20,7 @@ import {
   type TextDefinitions,
 } from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
-import { functionValueName } from './functionPill.ts';
+import { functionValueName } from './functionDraft.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 
 const PERSON = testTypeId('person');

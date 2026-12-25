@@ -65,7 +65,9 @@ import {
 } from '../../resources/client.tsx';
 import { useDialogUploadCheckpoint } from '../../resources/useDialogUploadCheckpoint.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
+import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
+import { useCodebookDefinitionSections } from '../codebookDefinitionSections.ts';
 import { codebookEditingMessages } from '../codebookMessages.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
 import {
@@ -98,7 +100,6 @@ import {
   InvalidCodebookDraftError,
   type CodebookEntityDraft,
 } from '../editing.ts';
-import { useCodebookDefinitionSections } from '../labelSectionSlot.ts';
 import {
   shapeMappingDraft,
   shapeMappingIssue,
@@ -511,7 +512,7 @@ const validateFields = (
   draft: CodebookEntityDraft,
   existingEntityNames: readonly string[],
 ): EntityFieldErrors => {
-  if (subject.entity === 'ego') return {};
+  if (!('type' in subject)) return {};
   const errors: Partial<Record<keyof EntityFieldErrors, string>> = {};
   const name = normalizeCodebookName(stringValue(draft.name));
   if (name === '') {
@@ -828,10 +829,10 @@ type CodebookEntityFieldsProps = Readonly<{
 /**
  * Controlled entity-property fields, independent of any host or store: the
  * type's name and appearance, and the sections that edit its definitions (a
- * node type's Label, and the dynamic attributes of every entity type), where
- * the root of the builder supplies them (`CodebookDefinitionSections`). The
- * participant has only its dynamic attributes here; its attributes are
- * edited from the attribute list.
+ * node type's Label, and the dynamic attributes of every owner), where the
+ * root of the builder supplies them (`CodebookDefinitionSections`). The
+ * participant and the interview have only their dynamic attributes here; the
+ * participant's attributes are edited from the attribute list.
  */
 function CodebookEntityFields({
   subject,
@@ -843,20 +844,22 @@ function CodebookEntityFields({
   edgeType,
 }: CodebookEntityFieldsProps) {
   const intl = useAppIntl();
-  const { DynamicAttributesSection } = useCodebookDefinitionSections();
+  const { LabelSection, DynamicAttributesSection } =
+    useCodebookDefinitionSections();
   const onChange = (next: CodebookEntityDraft) => onUpdate(() => next);
   const definitionProps = {
-    subject,
     draft,
     onDraftChange: onUpdate,
     disabled,
     ...(focus === undefined ? {} : { focus }),
   };
   const dynamicAttributes = DynamicAttributesSection !== undefined && (
-    <DynamicAttributesSection {...definitionProps} />
+    <DynamicAttributesSection subject={subject} {...definitionProps} />
   );
 
-  if (subject.entity === 'ego') return dynamicAttributes;
+  if (!('type' in subject)) {
+    return dynamicAttributes;
+  }
 
   const storedShape = isRecord(draft.shape) ? draft.shape : {};
   const storedDefaultShape = storedShape.default;
@@ -1032,6 +1035,9 @@ function CodebookEntityFields({
           </Section>
         </>
       )}
+      {subject.entity === 'node' && LabelSection !== undefined && (
+        <LabelSection subject={subject} {...definitionProps} />
+      )}
       {dynamicAttributes}
     </>
   );
@@ -1080,8 +1086,8 @@ type CommonEditorProps = Readonly<{
   /** Disables editing and submission without discarding the current draft. */
   readOnly?: boolean;
   /**
-   * The definition to open the editor to: `LABEL_DEFINITION_KEY` for a node
-   * type's Label, or the id of a dynamic attribute.
+   * The definition to open the editor to: `'label'` for a node type's Label,
+   * or the id of a dynamic attribute.
    */
   focus?: string;
   /**
@@ -1159,6 +1165,7 @@ function EntityEditor({
   ...modeProps
 }: CodebookEntityEditorProps) {
   const intl = useAppIntl();
+  const { codebook } = useProtocolContext();
   const localization = useProtocolLocalization();
   const staged = useStagedResources();
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
@@ -1221,15 +1228,19 @@ function EntityEditor({
     }
     setErrors({});
     setFailure(undefined);
-    // A Label or a dynamic attribute that shows itself is said under its
-    // value, and named here.
-    const [definitionProblem] = codebookDefinitionProblems(subject, draft);
+    // A problem of the Label is said under it too; that of a dynamic
+    // attribute only here, named by it.
+    const [definitionProblem] = codebookDefinitionProblems(
+      subject,
+      draft,
+      codebook,
+    );
     if (definitionProblem !== undefined) {
       setFailure({
         message: namedCodebookDefinitionProblem({
           subject,
           typeName: stringValue(draft.name),
-          entityDefinition: draft,
+          ownerDefinition: draft,
           problem: definitionProblem,
         }),
         held: false,
@@ -1238,7 +1249,7 @@ function EntityEditor({
     }
     // Without the conditions and functions that no Label or dynamic
     // attribute reads any more.
-    const saved = entityDocumentAsSaved(draft, localization).document;
+    const saved = entityDocumentAsSaved(draft, localization);
 
     let document: SectionDoc;
     try {
@@ -1407,6 +1418,8 @@ function EntityEditor({
         // rather than leaving a control on screen that does nothing.
         dismissible={!busy}
         closeDialog={requestClose}
+        // Opened to a definition, its section takes the focus itself.
+        {...(focus === undefined ? {} : { initialFocus: false })}
         {...(dialog.finalFocus === undefined
           ? {}
           : { finalFocus: dialog.finalFocus })}

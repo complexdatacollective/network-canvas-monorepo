@@ -76,14 +76,12 @@ function Parameters({ kind }: Readonly<{ kind: FunctionKind }>) {
     choices: environment.choices,
     entities: environment.entities,
     codebook: CODEBOOK,
-    readsDynamicAttributes: true,
   };
   const [pill] = useState(() => newPill(kind, 'node', [PERSON]));
   const [data, setData] = useState(pill.data);
   return (
     <>
       <FunctionParameters
-        kind={kind}
         rootId={pill.id}
         data={data}
         onChange={setData}
@@ -103,7 +101,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The parameters of one function, as the popover of its pill and the rule editor show them: the function’s name, what it does, and a field for each parameter. A parameter that can read a value has a button that opens the list of values of its type; a chosen value is shown as its pill, with a button that removes it. In a protocol with more than one language, a note says that the parameters are the same in every language.',
+          'The parameters of one function, as the popover of its pill and the rule editor show them: the function’s name, what it does, and a field for each parameter. The value of each parameter is chosen from the list of values of its type, as the value of a dynamic attribute is; a parameter that is typed has a box beside the list. In a protocol with more than one language, a note says that the parameters are the same in every language.',
       },
     },
   },
@@ -145,34 +143,37 @@ export const FindAttribute: Story = {
 };
 
 /**
- * Initials: the attribute is chosen from the list of values of its type,
- * and removed again.
+ * Initials: the attribute is chosen from the list of values of its type, and
+ * then another in its place.
  */
 export const ChooseAnAttribute: Story = {
   args: { kind: 'initials' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    await expect(await canvas.findByText('Choose an attribute.')).toBeVisible();
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Choose a value' }),
-    );
-    const menu = within(
-      await body.findByRole('listbox', { name: 'Choose a value' }),
-    );
-    // Only text attributes: Initials cannot read a number.
-    await expect(
-      menu.queryByRole('option', { name: /^Age/ }),
-    ).not.toBeInTheDocument();
-    await userEvent.click(menu.getByRole('option', { name: /^Name/ }));
+    await expect(await canvas.findByText('Choose a value.')).toBeVisible();
+    const choose = async (name: RegExp) => {
+      await userEvent.click(canvas.getByRole('combobox', { name: /^Text/ }));
+      const values = within(await body.findByRole('listbox', { name: 'Text' }));
+      // Only text attributes: Initials cannot read a number.
+      await expect(
+        values.queryByRole('option', { name: /^Age/ }),
+      ).not.toBeInTheDocument();
+      await userEvent.click(values.getByRole('option', { name }));
+    };
+    await choose(/^Name/);
     await waitFor(() =>
-      expect(canvas.getByTestId('parameters')).toHaveTextContent('"from"'),
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(
+        /^\{"from":\{"value":"[^"]+"\}\}$/,
+      ),
     );
+    await expect(canvas.queryByText('Choose a value.')).not.toBeInTheDocument();
+    const name = canvas.getByTestId('parameters').textContent;
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Remove' }));
-    await expect(await canvas.findByText('Choose an attribute.')).toBeVisible();
-    await expect(canvas.getByTestId('parameters')).not.toHaveTextContent(
-      '"from"',
+    // Another value takes its place.
+    await choose(/^First name/);
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).not.toHaveTextContent(name),
     );
   },
 };
@@ -185,6 +186,65 @@ export const SeveralLanguages: Story = {
     await expect(
       await canvas.findByText('The parameters are the same in every language.'),
     ).toBeVisible();
+  },
+};
+
+/**
+ * Add takes several values: a field for each, numbered, and a button that adds
+ * one more. Those beyond the two that it needs can be deleted.
+ */
+export const SeveralValues: Story = {
+  args: { kind: 'add' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(
+      await canvas.findByRole('textbox', { name: /^Value 1/ }),
+      '1.5',
+    );
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: /^Value 2/ }),
+      '-2',
+    );
+    await expect(
+      canvas.queryByRole('button', { name: /^Delete value/ }),
+    ).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Add a value' }));
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: /^Value 3/ }),
+      '3',
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Delete value 2' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(
+        '{"values":[{"number":1.5},{"number":3}]}',
+      ),
+    );
+  },
+};
+
+/** The box in which a date is typed: a date input has no role. */
+const dateBox = (canvasElement: HTMLElement): HTMLElement => {
+  const box = canvasElement.querySelector<HTMLElement>('input[type="date"]');
+  if (box === null) throw new Error('No date box');
+  return box;
+};
+
+/** Years since takes a date, typed or read from a value. */
+export const ADate: Story = {
+  args: { kind: 'yearsSince' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('Enter a date or choose a value.'),
+    ).toBeVisible();
+    await userEvent.type(dateBox(canvasElement), '1990-12-31');
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(
+        '{"date":{"date":"1990-12-31"}}',
+      ),
+    );
   },
 };
 

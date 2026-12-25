@@ -683,7 +683,7 @@ export function kinTermFor(
  * through one person on that path, by the kinship word for them from that
  * person ("Cousin’s son", "Isaac’s grandfather"): `formatPersonLabel` uses
  * the nearest whose own label is a name or a plain kinship word. Several
- * unnamed people may share a label here: `generateLabels` tells them apart.
+ * unnamed people may share a label here: `wordsForUnnamed` tells them apart.
  */
 export function labelFamily(
   family: Family,
@@ -852,7 +852,7 @@ const languageOf = (locale: string) => {
 /**
  * The label as participant-facing text. `ownerText` gives, by person id, the
  * text a relative is known by when it is not their own label, such as the
- * qualified label `generateLabels` gives them.
+ * qualified words `wordsForUnnamed` gives them.
  *
  * Someone described through a relative is described through a single one,
  * never through a description of another: the nearest whose text is a name

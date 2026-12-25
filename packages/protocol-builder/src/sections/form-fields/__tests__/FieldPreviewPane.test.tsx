@@ -33,7 +33,7 @@ import {
   useEditingLanguage,
 } from '../../../localization/ProtocolLocalization.tsx';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../../protocol-context.ts';
 import { testVariableId } from '../../../testing/testId.ts';
@@ -120,7 +120,7 @@ const EMPTY_STATE =
   'Select an attribute and input control to preview this field.';
 const REQUIRED_EN = 'You must answer this question before continuing.';
 
-const PERSON: CodebookSubject = { entity: 'node', type: PERSON_TYPE };
+const PERSON: AttributeSubject = { entity: 'node', type: PERSON_TYPE };
 
 const DEPARTED = testVariableId('departed');
 const FAVOURITE_FOOD = testVariableId('favouriteFood');
@@ -212,7 +212,7 @@ function LocaleFrame({
 }
 
 type PreviewOptions = Readonly<{
-  subject?: CodebookSubject | undefined;
+  subject?: AttributeSubject | undefined;
   locale?: string;
   localization?: ProtocolLocalization;
   probe?: boolean;

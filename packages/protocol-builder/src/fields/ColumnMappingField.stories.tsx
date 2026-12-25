@@ -6,8 +6,9 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { contrastRatio } from '@codaco/fresco-ui/storybook-support/colorContrast';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
+import { chooseOption } from '../testing/chooseOptionStories.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import {
@@ -19,7 +20,7 @@ import { testVariableId } from '../testing/testId.ts';
 import ColumnMappingField from './ColumnMappingField.tsx';
 
 const PERSON_TYPE = { entity: 'node', typeName: 'person' } as const;
-const PERSON: CodebookSubject = {
+const PERSON: AttributeSubject = {
   entity: 'node',
   type: fixtureTypeId('node', 'person'),
 };
@@ -334,13 +335,10 @@ export const ChoosingTheTypeOfANewAttribute: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
 
-    await userEvent.click(
+    await chooseOption(
+      canvasElement,
       within(await rowOf(canvasElement, 'nickname')).getByRole('combobox'),
-    );
-    await userEvent.click(
-      await within(document.body).findByRole('option', {
-        name: 'Create a new attribute named “nickname”',
-      }),
+      'Create a new attribute named “nickname”',
     );
     const row = within(await rowOf(canvasElement, 'nickname'));
     await row.findByRole('menuitem', { name: /^Text/ });

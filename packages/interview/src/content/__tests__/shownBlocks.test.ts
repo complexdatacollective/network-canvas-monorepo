@@ -1,24 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  dynamicValueNameFor,
   fieldBlockMarkdown,
   type LogicInputs,
   readContentDocument,
 } from '@codaco/protocol-validation';
+import { conditionName } from '@codaco/protocol-validation/testing';
 
 import { shownBlocks, showsNothing } from '../shownBlocks';
 
 const OUTER = 'c0a8e4b2-1d3f-4e5a-8b6c-7d8e9f0a1b2c';
 const INNER = 'c0a8e4b2-1d3f-4e5a-8b6c-7d8e9f0a1b2d';
-const condition = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
 
-// Markdown, a logic block whose first version contains markdown, a field and
-// another logic block, a field, and markdown again.
+// Markdown, a conditional section whose first version contains markdown, a field and
+// another conditional section, a field, and markdown again.
 const text = [
   'Intro',
-  `{${condition(OUTER)}, select, true {Outer met\n\n${fieldBlockMarkdown('first')}\n\n{${condition(INNER)}, select, true {Inner met} other {Inner not met}}} other {Outer not met}}`,
+  `{${conditionName(OUTER)}, select, true {Outer met\n\n${fieldBlockMarkdown('first')}\n\n{${conditionName(INNER)}, select, true {Inner met} other {Inner not met}}} other {Outer not met}}`,
   fieldBlockMarkdown('second'),
   'Outro',
 ].join('\n\n');
@@ -38,7 +36,7 @@ const shown = (met: readonly string[]) =>
 
 describe('shownBlocks', () => {
   // A run's key names its place in the document, through the version shown
-  // of each logic block it is in: the interview keys the run's element by
+  // of each conditional section it is in: the interview keys the run's element by
   // it, so the same key must keep meaning the same run.
   it('keys each run of markdown by its place, through the versions shown', () => {
     expect(shown([OUTER])).toEqual([
@@ -59,7 +57,7 @@ describe('shownBlocks', () => {
     ]);
   });
 
-  it('gives markdown in another version of a logic block another key', () => {
+  it('gives markdown in another case of a conditional section another key', () => {
     expect(shown([])).toEqual([
       { key: '0', text: 'Intro' },
       { key: '1.1.0', text: 'Outer not met' },
@@ -75,7 +73,7 @@ describe('showsNothing', () => {
       shownBlocks(readContentDocument(document).nodes, inputsWhere(met)),
       'en',
     );
-  const hidden = `{${condition(OUTER)}, select, true {${fieldBlockMarkdown('first')}} other {}}`;
+  const hidden = `{${conditionName(OUTER)}, select, true {${fieldBlockMarkdown('first')}} other {}}`;
 
   it('is true of a document whose logic shows no version with anything in it', () => {
     expect(nothingShownIn(hidden)).toBe(true);
@@ -92,7 +90,7 @@ describe('showsNothing', () => {
   it('counts words in the version shown as something to see', () => {
     expect(
       nothingShownIn(
-        `{${condition(OUTER)}, select, true {${fieldBlockMarkdown('first')}} other {Nothing to ask}}`,
+        `{${conditionName(OUTER)}, select, true {${fieldBlockMarkdown('first')}} other {Nothing to ask}}`,
       ),
     ).toBe(false);
   });

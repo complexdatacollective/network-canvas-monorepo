@@ -2,29 +2,38 @@ import { describe, expect, it } from 'vitest';
 
 import {
   dynamicValueNameFor,
+  type FunctionParameterDefinition,
   type FunctionUse,
 } from '@codaco/protocol-validation';
 
 import { enIntl, esIntl } from '../../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
-import { functionUseText } from '../functionCatalog.ts';
+import {
+  type FunctionPillData,
+  functionIdOf,
+  functionPillDataOf,
+  functionValueName,
+  pillDataFor,
+  pillUses,
+  type ValueDraft,
+} from '../functionDraft.ts';
 import {
   chosenInSlot,
+  chosenValue,
   clearedSlot,
-  type FunctionPillData,
-  functionValueName,
+  losesValues,
   newPill,
   pastedPill,
   type PillDrawing,
-  pillDataFor,
-  pillLeaving,
   pillParts,
   pillSlots,
   pillText,
-  pillUses,
   slotKeyOf,
   typedIntoSlot,
+  withAddedValue,
+  withoutValueAt,
 } from '../functionPill.ts';
+import { pillLeaving } from '../functionProblems.ts';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -149,7 +158,7 @@ describe('a slot of a function’s pill', () => {
     const labels = pillSlots(id, chosen, drawing).map((slot) => slot.label);
     expect(labels).toEqual([
       'Text to look for, Find attribute',
-      'Attribute, First letters, in Text to look for, Find attribute. Press Enter or Alt+Down Arrow to choose it.',
+      'Text, First letters, in Text to look for, Find attribute. Press Enter or Alt+Down Arrow to choose it.',
       'How many letters, First letters, in Text to look for, Find attribute',
     ]);
   });
@@ -164,7 +173,7 @@ describe('a slot of a function’s pill', () => {
       [],
     ).data;
     expect(pillSlots(id, chosen, drawing)[0]?.label).toBe(
-      'Attribute, Initials: Name. Press Enter or Alt+Down Arrow to change it, or Delete to clear it.',
+      'Text, Initials: Name. Press Enter or Alt+Down Arrow to change it, or Delete to clear it.',
     );
   });
 
@@ -173,6 +182,176 @@ describe('a slot of a function’s pill', () => {
     expect(pillSlots(id, data, drawing)[0]?.problem).toBe(
       'Enter the text to look for.',
     );
+  });
+});
+
+describe('the values of a function that takes several', () => {
+  const sum = () => {
+    const pill = newPill('add', undefined, [PERSON]);
+    const slot = (index: number) => slotKeyOf(pill.id, 'values', index);
+    const typed = ['1.25', '-3'].reduce(
+      (data, text, index) => typedIntoSlot(pill.id, data, slot(index), text),
+      pill.data,
+    );
+    return { ...pill, data: typed, slot };
+  };
+  const valuesOf = (rootId: string, data: FunctionPillData) =>
+    rootOf(rootId, data).parameters.values;
+
+  it('are slots of their own, as many as the function needs to begin with', () => {
+    const { id, data } = newPill('average', undefined, [PERSON]);
+    const labels = pillSlots(id, data, drawing).map((slot) => slot.label);
+    expect(labels).toEqual(['Value 1, Average', 'Value 2, Average']);
+  });
+
+  it('can be decimals and negative numbers', () => {
+    const { id, data } = sum();
+    expect(valuesOf(id, data)).toEqual([{ number: 1.25 }, { number: -3 }]);
+    expect(pillUses(id, data)).toEqual({
+      [id]: { function: 'add', values: [{ number: 1.25 }, { number: -3 }] },
+    });
+    expect(pillText(enIntl, id, data, names, (_role, text) => text)).toBe(
+      'Add (1.25, -3)',
+    );
+  });
+
+  it('keep a number that is still being typed, which cannot be stored yet', () => {
+    const { id, data, slot } = sum();
+    const typing = typedIntoSlot(id, data, slot(1), '-');
+    expect(pillUses(id, typing)).toBeUndefined();
+    const typed = typedIntoSlot(id, typing, slot(1), '-0.5');
+    expect(valuesOf(id, typed)).toEqual([{ number: 1.25 }, { number: -0.5 }]);
+  });
+
+  it('are added at the end, and deleted down to those that the function needs', () => {
+    const { id, data, slot } = sum();
+    const longer = typedIntoSlot(
+      id,
+      withAddedValue(data, id, 'values'),
+      slot(2),
+      '7',
+    );
+    expect(valuesOf(id, longer)).toEqual([
+      { number: 1.25 },
+      { number: -3 },
+      { number: 7 },
+    ]);
+    const shorter = withoutValueAt(id, longer, slot(0));
+    expect(valuesOf(id, shorter)).toEqual([{ number: -3 }, { number: 7 }]);
+    expect(withoutValueAt(id, shorter, slot(0))).toBe(shorter);
+  });
+
+  it('take the functions nested in them with them, and rename those when pasted', () => {
+    const { id, data, slot } = sum();
+    const { data: nested } = chosenInSlot(
+      id,
+      withAddedValue(data, id, 'values'),
+      slot(2),
+      {
+        kind: 'function',
+        function: 'numberOfNodes',
+        role: undefined,
+      },
+      [PERSON],
+    );
+    expect(Object.keys(nested.uses)).toHaveLength(2);
+
+    const pasted = pastedPill(functionValueName(id), nested, {});
+    const pastedId = functionIdOf(pasted.id) ?? '';
+    const pastedData = functionPillDataOf(pasted.data);
+    const stored =
+      pastedData === undefined ? undefined : pillUses(pastedId, pastedData);
+    const uses = Object.entries(stored ?? {});
+    expect(uses).toHaveLength(2);
+    expect(uses.map(([key]) => key)).not.toContain(id);
+    const [count] =
+      uses.find(([, use]) => use.function === 'numberOfNodes') ?? [];
+    expect(stored?.[pastedId]).toEqual({
+      function: 'add',
+      values: [
+        { number: 1.25 },
+        { number: -3 },
+        { value: functionValueName(count ?? '') },
+      ],
+    });
+
+    expect(Object.keys(withoutValueAt(id, nested, slot(2)).uses)).toEqual([id]);
+  });
+});
+
+describe('a function that replaces another', () => {
+  const NUMBER: FunctionParameterDefinition = {
+    key: 'value',
+    label: 'Value',
+    literals: ['number'],
+    values: 'number',
+    effect: 'subject',
+  };
+  const sum: ValueDraft = {
+    uses: {
+      [FIND]: {
+        function: 'add',
+        parameters: { values: [{ number: 1 }, { value: NAME }] },
+      },
+    },
+    value: { value: functionValueName(FIND) },
+  };
+  const become = (kind: 'average' | 'today' | 'numberOfNodes') =>
+    chosenValue(
+      NUMBER,
+      sum,
+      { kind: 'function', function: kind, role: undefined },
+      [PERSON, PLACE],
+    );
+
+  it('keeps the values that both take', () => {
+    const average = become('average');
+    expect(Object.values(average.uses)).toEqual([
+      expect.objectContaining({
+        function: 'average',
+        parameters: { values: [{ number: 1 }, { value: NAME }] },
+      }),
+    ]);
+    expect(losesValues(sum, average)).toBe(false);
+  });
+
+  it('loses the others, which is asked about first', () => {
+    expect(losesValues(sum, become('numberOfNodes'))).toBe(true);
+    expect(losesValues(sum, { uses: {}, value: { number: 3 } })).toBe(true);
+    // A function in which nothing has been set has nothing to lose.
+    expect(losesValues(become('numberOfNodes'), sum)).toBe(false);
+  });
+});
+
+describe('a date in a function’s pill', () => {
+  const typedDate = (text: string) => {
+    const { id, data } = newPill('yearsSince', undefined, [PERSON]);
+    return { id, data: typedIntoSlot(id, data, slotKeyOf(id, 'date'), text) };
+  };
+  const problemOf = ({ id, data }: ReturnType<typeof typedDate>) =>
+    pillSlots(id, data, drawing)[0]?.problem;
+
+  it('is stored once it is a date', () => {
+    const { id, data } = typedDate('1990-12-31');
+    expect(pillUses(id, data)).toEqual({
+      [id]: { function: 'yearsSince', date: { date: '1990-12-31' } },
+    });
+  });
+
+  it.each([
+    ['', 'Enter a date or choose a value.'],
+    [
+      '1990-02-31',
+      'Enter a date that exists, as year-month-day, such as 1990-12-31.',
+    ],
+    [
+      '1990',
+      'Enter a date that exists, as year-month-day, such as 1990-12-31.',
+    ],
+  ])('is refused as “%s”', (text, problem) => {
+    const typed = typedDate(text);
+    expect(pillUses(typed.id, typed.data)).toBeUndefined();
+    expect(problemOf(typed)).toBe(problem);
   });
 });
 
@@ -233,11 +412,9 @@ describe('the words of a function’s pill', () => {
         },
       },
     };
-    expect(
-      pillText(FIND, data, names, drawing.ofEntity, (use, useNames) =>
-        functionUseText(enIntl, use, useNames),
-      ),
-    ).toBe('Find attribute (First letters (Name, 2))');
+    expect(pillText(enIntl, FIND, data, names, drawing.ofEntity)).toBe(
+      'Find attribute (First letters (Name, 2))',
+    );
   });
 });
 

@@ -1,7 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { testId } from '@codaco/protocol-builder/testing/testId';
+import {
+  type CurrentProtocol,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 
 import Contents from '../Contents';
 import InterfaceText from '../InterfaceText';
@@ -114,7 +118,9 @@ describe('Protocol Summary interview wording', () => {
 
     const row = rowFor('Too long message');
     expect(row).not.toHaveTextContent('{max, plural');
-    const versions = [...row.querySelectorAll('[data-inline-logic-version]')];
+    const versions = [
+      ...row.querySelectorAll('[data-conditional-text-version]'),
+    ];
     // The slash between two versions is drawn with the last word of the
     // version before it.
     expect(versions.map((version) => version.textContent)).toEqual([
@@ -128,6 +134,33 @@ describe('Protocol Summary interview wording', () => {
         version.querySelector('data[data-attribute-type="number"]'),
       ).toHaveTextContent('Maximum number of characters');
     }
+  });
+
+  it('names a dynamic attribute of the interview that the wording shows', () => {
+    const SIZE = testId('dynamic attribute/size');
+    const shown = dynamicValueNameFor({
+      kind: 'interviewDynamicAttribute',
+      id: SIZE,
+    });
+    renderWith(
+      {
+        ...protocolWith({ navigation: { continue: { en: `Go {${shown}}` } } }),
+        codebook: {
+          interview: {
+            dynamicAttributes: {
+              [SIZE]: {
+                name: 'Network size',
+                type: 'number',
+                value: { number: 3 },
+              },
+            },
+          },
+        },
+      },
+      <InterfaceText />,
+    );
+
+    expect(rowFor('Continue button')).toHaveTextContent('Go Network size');
   });
 
   it('prints nothing for a protocol that contains no interview wording', () => {

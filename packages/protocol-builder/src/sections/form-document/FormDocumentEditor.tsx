@@ -24,10 +24,10 @@ import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import {
   type FieldText,
   fieldBlockNodeOf,
-  type InlineLogicLabels,
+  type ConditionalTextLabels,
 } from '../../localization/messageDocument.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { useLatest } from '../../state/useLatest.ts';
@@ -66,7 +66,7 @@ export type FormDocumentStageEditing = Readonly<{
    * each time it changes, before `onMessageChange`.
    */
   onFieldTextsChange: (fieldTexts: ReadonlyMap<string, FieldText>) => void;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   protocolContext: ProtocolBuilderProtocolContext;
   stageId: string;
   rules: FormAttributeRules;
@@ -234,9 +234,9 @@ export function FormDocumentEditor({
     },
     [],
   );
-  // What the text calls its inline logic, for the questions of the fields
+  // What the text calls its conditional text, for the questions of the fields
   // put in as blocks.
-  const logicLabels = useRef<InlineLogicLabels | null>(null);
+  const logicLabels = useRef<ConditionalTextLabels | null>(null);
 
   const startField = useCallback(
     (fieldId: string) => latestStage()?.onFieldStarted(fieldId),
@@ -364,7 +364,7 @@ export function FormDocumentEditor({
     ],
   );
 
-  // The Insert menu's Form Field item and Mod-Shift-F put in a field without an attribute
+  // The Insert menu's Form field item and Mod-Shift-F put in a field without an attribute
   // (which scrolls it to the middle of the page), and its settings open, in
   // which its attribute is chosen: at once if the block is drawn, or else as
   // soon as it is (`registerBlock`).
@@ -385,6 +385,7 @@ export function FormDocumentEditor({
     insert: RichTextInsertAbility,
   ): RichTextInsertItem => ({
     key: 'field',
+    group: 'content',
     place: 'ownLine',
     icon: <TextCursorInput />,
     label: intl.formatMessage(messages.fieldButton),

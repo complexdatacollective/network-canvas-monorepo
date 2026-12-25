@@ -10,7 +10,7 @@ import type { VariableType } from '@codaco/protocol-validation';
 
 import type { OptionSeed } from '../../codebook/optionRowChoice.ts';
 import { VariableKindMark } from '../../fields/VariablePill.tsx';
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import {
   controlsForType,
   isOptionType,
@@ -62,7 +62,7 @@ function EditorCreate({
   givesFocusBack,
   onDone,
 }: Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   name: string;
   type: VariableType;
   /** The input control chosen for the field, if one was. */
@@ -144,7 +144,7 @@ export function useNewAttribute({
   seedOptions,
   cancelled,
 }: Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   createAttribute: FieldCodebookWrites['createAttribute'] | undefined;
   created: (variableId: string) => void;
   seedOptions?: readonly OptionSeed[] | undefined;

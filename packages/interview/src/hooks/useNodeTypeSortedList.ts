@@ -1,16 +1,13 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
 import type { NodeTypeSortRule, Variable } from '@codaco/protocol-validation';
 import type { NcNode } from '@codaco/shared-consts';
 
 import {
-  type EncryptedValue,
-  readCachedOutcome,
-} from '../interfaces/Anonymisation/decryptionScope';
-import {
+  outcomesIn,
   useDecryptedScope,
   useDecryptionScope,
 } from '../interfaces/Anonymisation/useDecryptionScope';
@@ -115,11 +112,7 @@ function useNodeTypeSorting<T extends NcNode>(
   );
   const keyInForce = useDecryptionScope() !== undefined;
   const scope = useDecryptedScope(values);
-  const outcomeOf = useCallback(
-    (value: EncryptedValue) =>
-      scope ? readCachedOutcome(scope, value) : undefined,
-    [scope],
-  );
+  const outcomeOf = useMemo(() => outcomesIn(scope), [scope]);
 
   const sorted = useMemo(
     () => sortNodes(nodes, processed, variablesForType, outcomeOf, locale),

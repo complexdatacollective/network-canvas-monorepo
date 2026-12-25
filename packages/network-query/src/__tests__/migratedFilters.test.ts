@@ -16,6 +16,7 @@ import {
 import filter from '../filter.ts';
 import { networkPanelNodes } from '../panelNodes.ts';
 import { isStageSkipped } from '../skipLogic.ts';
+import { readsOf } from './helpers.ts';
 
 /**
  * What a participant sees through a filter or skip logic before and after the
@@ -324,7 +325,7 @@ const listed = (stageFilter: Filter | undefined, network: NcNetwork) =>
   ids(
     stageFilter === undefined
       ? network.nodes
-      : filter(stageFilter)(network).nodes,
+      : filter(stageFilter, readsOf(network))(network).nodes,
   );
 
 const filterOf = (
@@ -344,7 +345,9 @@ describe('filters migrated from schema 8 to 9', () => {
   it.each(skipLogicCases.map((testCase, index) => ({ ...testCase, index })))(
     'skip logic: $name',
     ({ skipLogic, schema8Skipped, index }) => {
-      expect(isStageSkipped(skipLogic, schema8Interview)).toBe(schema8Skipped);
+      expect(isStageSkipped(skipLogic, readsOf(schema8Interview))).toBe(
+        schema8Skipped,
+      );
       // Its only rule is removed, so the skip logic goes and the stage is
       // always shown.
       expect(stageLabeled(`skip-${index}`)).not.toHaveProperty('skipLogic');
@@ -355,7 +358,14 @@ describe('filters migrated from schema 8 to 9', () => {
     'side panel listing the interview network: $name',
     ({ filter: schema8, schema8: before, schema9: after, index }) => {
       expect(
-        ids(networkPanelNodes(schema8Interview, null, schema8Filter(schema8))),
+        ids(
+          networkPanelNodes(
+            schema8Interview,
+            null,
+            schema8Filter(schema8),
+            readsOf(schema8Interview),
+          ),
+        ),
       ).toEqual(before);
       const stage = stageLabeled(`panel-${index}`);
       const panel =
@@ -363,7 +373,14 @@ describe('filters migrated from schema 8 to 9', () => {
           ? stage.panels[0]
           : undefined;
       expect(
-        ids(networkPanelNodes(schema9Interview, null, panel?.filter)),
+        ids(
+          networkPanelNodes(
+            schema9Interview,
+            null,
+            panel?.filter,
+            readsOf(schema9Interview),
+          ),
+        ),
       ).toEqual(after);
     },
   );

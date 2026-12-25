@@ -1,18 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { SuperJSON } from 'superjson';
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
   entityAttributesProperty,
@@ -20,72 +10,27 @@ import {
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
+import { stubMeasuredLayout } from '../../../__tests__/layoutObservers';
 import type { SessionSnapshot, SyncHandler } from '../../../contract/types';
 import * as session from '../../../store/modules/session';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
 import {
   decryptValue,
   deriveInterviewKey,
-  encryptValue,
 } from '../../Anonymisation/encryptionFormat';
 import { nameFingerprint } from '../model';
+import {
+  answerPassphraseDialog,
+  encryptAnswers,
+  enterPassphrase,
+  PASSPHRASE,
+  personButton,
+  WithoutMotion,
+} from './pedigreeCanvas';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
-class ObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return [];
-  }
-}
-
-// The off-screen measurement of a person's symbol has to come to a size for
-// the family to be laid out, which jsdom never gives it.
-const MEASURED_SIZE = 96;
-class MeasuringResizeObserver {
-  callback: ResizeObserverCallback;
-  constructor(callback: ResizeObserverCallback) {
-    this.callback = callback;
-  }
-  observe(target: Element) {
-    this.callback(
-      [
-        {
-          target,
-          contentRect: { width: MEASURED_SIZE, height: MEASURED_SIZE },
-          borderBoxSize: [
-            { inlineSize: MEASURED_SIZE, blockSize: MEASURED_SIZE },
-          ],
-        } as unknown as ResizeObserverEntry,
-      ],
-      this,
-    );
-  }
-  unobserve() {}
-  disconnect() {}
-}
-
-beforeAll(() => {
-  vi.stubGlobal('ResizeObserver', MeasuringResizeObserver);
-  vi.stubGlobal('IntersectionObserver', ObserverStub);
-  globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-  // jsdom lacks pointer capture, which the canvas's drag-to-pan takes.
-  Element.prototype.setPointerCapture = () => undefined;
-  Element.prototype.releasePointerCapture = () => undefined;
-  Element.prototype.hasPointerCapture = () => false;
-});
-
-beforeEach(() => {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-    DOMRect.fromRect({ width: MEASURED_SIZE, height: MEASURED_SIZE }),
-  );
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+stubMeasuredLayout();
 
 const REFUSED = 'An error occurred.';
 
@@ -114,8 +59,6 @@ type InterviewOptions = {
   /** The participant's node id. */
   participantId?: string;
 };
-
-const PASSPHRASE = 'correct horse battery staple';
 
 async function interview({
   twin = false,
@@ -185,35 +128,9 @@ async function interview({
   si.addInformationStage({ title: 'After the pedigree', text: 'Done.' });
   const payload = si.getInterviewPayload({ currentStep: 0 });
   if (encryptedNames) {
-    const personType = payload.protocol.codebook.node?.[people.id] as
-      | { variables: Record<string, { encrypted?: boolean }> }
-      | undefined;
-    const name = personType?.variables[stage.name];
-    if (!name) throw new Error('No name variable');
-    name.encrypted = true;
-    const key = await deriveInterviewKey(PASSPHRASE, payload.id);
-    for (const [personId, text] of Object.entries(encryptedNames)) {
-      const node = payload.network.nodes.find(
-        (candidate) => candidate[entityPrimaryKeyProperty] === personId,
-      );
-      if (!node) throw new Error(`No ${personId} in the network`);
-      const encrypted = await encryptValue(key, text, {
-        nodeId: personId,
-        variableId: stage.name,
-      });
-      node[entityAttributesProperty][stage.name] = encrypted.data;
-      node[entitySecureAttributesMeta] = { [stage.name]: { iv: encrypted.iv } };
-    }
+    await encryptAnswers(payload, stage.name, encryptedNames);
   }
   return SuperJSON.stringify(payload);
-}
-
-function WithoutMotion({ children }: { children: ReactNode }) {
-  return (
-    <AnimationProvider disableAnimations reducedMotion="always">
-      {children}
-    </AnimationProvider>
-  );
 }
 
 /** Refuses the next write to a person, as the session refuses one it cannot
@@ -268,17 +185,7 @@ async function renderStage(options?: InterviewOptions, onSync?: SyncHandler) {
   await screen.findAllByTestId('pedigree-person');
 }
 
-const personButton = (id: string) => {
-  const node = document.querySelector(`[data-person-id="${id}"]`);
-  if (!(node instanceof HTMLElement)) throw new Error(`No ${id} drawn`);
-  return within(node).getByRole('button');
-};
-
-const mother = () => {
-  const node = document.querySelector('[data-person-id="mum"]');
-  if (!(node instanceof HTMLElement)) throw new Error('No mother drawn');
-  return within(node).getByRole('button');
-};
+const mother = () => personButton('mum');
 
 /** The interview's report of a refused write, closed by the participant. */
 async function acknowledgeRefusal(user: ReturnType<typeof userEvent.setup>) {
@@ -465,27 +372,6 @@ describe('FamilyPedigree the participant’s own label', () => {
         Object.values(node[entityAttributesProperty]).includes(text),
       );
 
-    /** Enters the passphrase chosen on the earlier visit in the open
-     * dialog, and waits for it to be accepted. */
-    async function enterPassphrase(user: ReturnType<typeof userEvent.setup>) {
-      const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
-      await user.type(
-        within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
-        PASSPHRASE,
-      );
-      await user.click(
-        within(dialog).getByRole('button', { name: 'Continue' }),
-      );
-      // Deriving the key takes a moment.
-      await waitFor(
-        () =>
-          expect(
-            screen.queryByRole('dialog', { name: 'Passphrase' }),
-          ).not.toBeInTheDocument(),
-        { timeout: 30_000 },
-      );
-    }
-
     it('asks for the passphrase before leaving, then saves "You" encrypted', async () => {
       // The parents were named on the earlier visit, so "You" is the only
       // label left to save.
@@ -504,7 +390,7 @@ describe('FamilyPedigree the participant’s own label', () => {
       expect(screen.queryByText('After the pedigree')).not.toBeInTheDocument();
       expect(participantWrites(writes)).not.toContain('You');
 
-      await enterPassphrase(user);
+      await answerPassphraseDialog(user);
       await user.click(screen.getByRole('button', { name: 'Next Step' }));
       expect(
         await screen.findByText('After the pedigree', undefined, {
@@ -527,7 +413,6 @@ describe('FamilyPedigree the participant’s own label', () => {
         recordSession,
       );
       const user = userEvent.setup();
-      await user.click(screen.getByTestId('passphrase-banner'));
       await enterPassphrase(user);
 
       await user.click(screen.getByRole('button', { name: 'Next Step' }));

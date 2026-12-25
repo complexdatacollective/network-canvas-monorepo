@@ -1,12 +1,12 @@
 import { hash as objectHash } from 'ohash';
 import { v4 as uuid } from 'uuid';
 
-import type { Variable } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   entitySecureAttributesMeta,
   type NcNode,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import { decryptValue, type EncryptedBytes } from './encryptionFormat';
@@ -181,17 +181,16 @@ export function isNumberArray(value: unknown): value is number[] {
 export function readEncryptedAttribute(
   node: NcNode,
   variableId: string,
-  variables: Record<string, Variable>,
+  variables: Readonly<
+    Record<string, Readonly<{ encrypted?: boolean | undefined }>>
+  >,
 ): StoredEncryptedAttribute | undefined {
   const data = node[entityAttributesProperty][variableId];
   if (!isNumberArray(data)) return undefined;
 
   const records = node[entitySecureAttributesMeta];
   // Own records only: an attribute named like an Object method has none.
-  const secure =
-    records && Object.hasOwn(records, variableId)
-      ? records[variableId]
-      : undefined;
+  const secure = readOwnProperty(records, variableId);
   if (!secure) {
     return variables[variableId]?.encrypted
       ? { status: 'unreadable', reason: 'missing-metadata' }

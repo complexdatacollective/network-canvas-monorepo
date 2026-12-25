@@ -166,6 +166,40 @@ export const chooseFromInsertMenu = async (
   await user.click(await screen.findByRole('menuitem', { name }));
 };
 
+/**
+ * Presses `pill`, as a pointer does: the editor reads what is under the
+ * pointer, which jsdom cannot place.
+ */
+export const clickPill = async (
+  user: RenderedTable['user'],
+  pill: HTMLElement,
+) => {
+  const original = document.elementFromPoint.bind(document);
+  const target = pill.querySelector('data') ?? pill;
+  document.elementFromPoint = () => target;
+  try {
+    await user.click(target);
+  } finally {
+    document.elementFromPoint = original;
+  }
+};
+
+/**
+ * Opens the settings of the conditional text in the open cell whose editor is
+ * `editor`, and gives them back.
+ */
+export const openConditionalText = async (
+  user: RenderedTable['user'],
+  editor: HTMLElement,
+) => {
+  const pill = editor.querySelector<HTMLElement>(
+    '[data-versions-element] [data-versions-pill]',
+  );
+  if (pill === null) throw new Error('The editor shows no conditional text.');
+  await user.click(pill);
+  return screen.findByRole('group', { name: 'Conditional text settings' });
+};
+
 /** Whether the cell that `inCell` is in is marked as not saved yet. */
 export const isMarkedUnsaved = (inCell: HTMLElement) =>
   tableCellOf(inCell).querySelector('[data-unsaved-mark]') !== null;

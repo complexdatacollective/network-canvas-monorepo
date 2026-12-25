@@ -6,6 +6,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import {
+  asEntityAttributeReference,
   type CurrentProtocol,
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -13,16 +14,28 @@ import {
   defaultNodeLabel,
   englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+} from '@codaco/protocol-validation/testing';
+import { codebookHref } from '~/components/Codebook/codebookLinks';
 import { getProtocol } from '~/selectors/protocol';
+import {
+  categoricalDynamicAttribute,
+  interviewCategoricalAttribute,
+} from '~/templates/__tests__/categoricalDynamicAttribute';
 
 import { cellValue, readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol, FIRST_NAME } from './dynamicValuesProtocol';
 import {
   insertAttribute,
   chooseFromInsertMenu,
+  clickPill,
+  editorWithFocus,
   pressUndo,
   isMarkedUnsaved,
   openCell,
+  openConditionalText,
   type RenderedTable,
   renderTranslationTable,
 } from './renderTranslationTable';
@@ -66,11 +79,7 @@ describe('TranslationTable: text that shows values', () => {
   it('keeps the values a translation shows when the table is saved', async () => {
     const { store, user } = renderTable();
 
-    await user.click(titleCell('English'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('English'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, cellName('English'));
     await leaveCell(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -80,11 +89,7 @@ describe('TranslationTable: text that shows values', () => {
   it('saves a translation that leaves out a value the original text shows', async () => {
     const { store, user } = renderTable();
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('French'));
     await user.type(editor, 'Bon retour');
     await leaveCell(user);
 
@@ -106,19 +111,17 @@ describe('TranslationTable: text that shows values', () => {
       stages: [{ ...stage, content: { en: 'Welcome back', fr: 'Bon retour' } }],
     } as CurrentProtocol);
 
-    await user.click(titleCell('English'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('English'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('English'));
     await insertAttribute(user);
     const [option] = await screen.findAllByRole('option', {
-      name: /Today’s date/,
+      name: /^Protocol name/,
     });
     if (option === undefined) throw new Error('No value offered');
     await user.click(option);
     await waitFor(() =>
-      expect(editor.querySelector('[data-inline-value="now"]')).not.toBeNull(),
+      expect(
+        editor.querySelector('[data-inline-value="protocolName"]'),
+      ).not.toBeNull(),
     );
     await leaveCell(user);
 
@@ -129,7 +132,7 @@ describe('TranslationTable: text that shows values', () => {
     await waitFor(() =>
       expect(title(store)).toMatchObject({ fr: 'Bon retour' }),
     );
-    expect(JSON.stringify(title(store))).toContain('{now');
+    expect(JSON.stringify(title(store))).toContain('{protocolName}');
   });
 
   it('lets a translation insert any value its place can show', async () => {
@@ -171,11 +174,7 @@ describe('TranslationTable: text that shows values', () => {
       ],
     } as unknown as CurrentProtocol);
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, cellName('French'));
     await insertAttribute(user);
     const offered = (await screen.findAllByRole('option')).map(
       (option) => option.textContent ?? '',
@@ -187,11 +186,7 @@ describe('TranslationTable: text that shows values', () => {
   it('puts in a function with its parameters, kept with the cell for the stage', async () => {
     const { user, form } = renderTable();
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, cellName('French'));
     await insertAttribute(user);
     await user.click(await screen.findByRole('option', { name: /^Initials/ }));
     // In the text at once, with the menu of its attribute open.
@@ -250,11 +245,7 @@ describe('TranslationTable: a function’s parameters', () => {
       'First letters (first_name, 1)',
     );
 
-    await user.click(titleCell('French'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('French'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('French'));
     const count = within(editor).getByRole('textbox', {
       name: /^How many letters, First letters/,
     });
@@ -290,11 +281,7 @@ describe.each([
   ['a name that refers to no kind of value', 'ghost', 'ghost'],
   [
     'an attribute the codebook does not have',
-    dynamicValueNameFor({
-      kind: 'attribute',
-      role: 'ego',
-      variableId: testVariableId('deleted'),
-    }),
+    attributeName('ego', testVariableId('deleted')),
     'Deleted attribute',
   ],
 ])('TranslationTable: text naming %s', (_, ghost, shown) => {
@@ -331,11 +318,7 @@ describe.each([
   it('refuses the text at its cell once the cell is left', async () => {
     const { user } = renderTable(dynamicValuesProtocol(ghostTitle));
 
-    await user.click(titleCell('English'));
-    const editor = await screen.findByRole('textbox', {
-      name: cellName('English'),
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    const editor = await openCell(user, cellName('English'));
     await user.type(editor, ' there');
     await leaveCell(user);
 
@@ -351,6 +334,7 @@ const PLACE_NAME = dynamicValueNameFor({
   role: 'node',
   variableId: PLACE_NAME_ID,
 });
+const PLACE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 const GREETING = testId('dynamic/greeting');
 const GREETING_VALUE = dynamicValueNameFor({
   kind: 'dynamicAttribute',
@@ -378,7 +362,8 @@ const protocolWithCustomLabel = (() => {
           dynamicAttributes: {
             [GREETING]: {
               name: 'Greeting',
-              text: { en: `Hi {${PLACE_NAME}}` },
+              type: 'text',
+              value: { value: PLACE_NAME },
             },
           },
         },
@@ -387,10 +372,48 @@ const protocolWithCustomLabel = (() => {
   } as unknown as CurrentProtocol;
 })();
 
-describe('TranslationTable: the text of a codebook definition', () => {
+/**
+ * As above, with a form about a place whose one question shows the place's
+ * Label.
+ */
+const protocolShowingLabel = (() => {
+  const field = testId('field/place-name');
+  return {
+    ...protocolWithCustomLabel,
+    codebook: {
+      ...protocolWithCustomLabel.codebook,
+      node: {
+        place: {
+          ...protocolWithCustomLabel.codebook.node?.place,
+          label: { en: `Hi {${PLACE_NAME}}` },
+        },
+      },
+    },
+    stages: [
+      {
+        id: testId('stage/places'),
+        type: 'AlterForm',
+        label: 'Places',
+        subject: { entity: 'node', types: ['place'] },
+        form: {
+          content: { en: fieldBlockMarkdown(field) },
+          fields: [
+            {
+              id: field,
+              variable: PLACE_NAME_ID,
+              prompt: { en: `Tell us about {${PLACE_LABEL}}` },
+            },
+          ],
+        },
+      },
+    ],
+  } as unknown as CurrentProtocol;
+})();
+
+describe('TranslationTable: the text of a node type’s label', () => {
   const labelCell = (language: string) =>
     screen.getByRole('button', {
-      name: new RegExp(`node type label ${language}$`),
+      name: new RegExp(`node type Label ${language}$`),
     });
 
   it('names the dynamic attributes of its own node type by their names', () => {
@@ -405,10 +428,7 @@ describe('TranslationTable: the text of a codebook definition', () => {
   it('offers the attributes of its own node type to put in a translation', async () => {
     const { user } = renderTable(protocolWithCustomLabel);
 
-    const name = /node type label French$/;
-    await user.click(screen.getByRole('button', { name }));
-    const editor = await screen.findByRole('textbox', { name });
-    await waitFor(() => expect(editor).toHaveFocus());
+    await openCell(user, /node type Label French$/);
     await insertAttribute(user);
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
@@ -422,50 +442,50 @@ describe('TranslationTable: the text of a codebook definition', () => {
   });
 });
 
-/**
- * Presses `pill`, as a pointer does: the editor reads what is under the
- * pointer, which jsdom cannot place.
- */
-const clickPill = async (user: RenderedTable['user'], pill: HTMLElement) => {
-  const original = document.elementFromPoint.bind(document);
-  const target = pill.querySelector('data') ?? pill;
-  document.elementFromPoint = () => target;
-  try {
-    await user.click(target);
-  } finally {
-    document.elementFromPoint = original;
-  }
-};
+describe('TranslationTable: the pill of a dynamic attribute', () => {
+  it('opens nothing, because its value has no wording to translate', async () => {
+    const { user } = renderTable(protocolWithCustomLabel);
+    const editor = await openCell(user, /node type Label English$/);
+    const pill = editor.querySelector<HTMLElement>(
+      `[data-inline-value="${GREETING_VALUE}"]`,
+    );
+    if (pill === null) throw new Error('The text shows no pill.');
 
-describe("TranslationTable: a dynamic attribute's wording changed in its popover", () => {
-  const greetingCell = () =>
-    screen.getByRole('button', { name: /Greeting English$/ });
-  const greetingIn = (store: RenderedTable['store']) => {
-    const place = getProtocol(store.getState())?.codebook.node?.place;
-    return place?.dynamicAttributes?.[GREETING]?.text;
-  };
+    await clickPill(user, pill);
+
+    expect(pill).toHaveTextContent('Greeting');
+    expect(pill.querySelector('[aria-haspopup]')).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('TranslationTable: a label changed in the popover of its pill', () => {
+  const LABEL_CELL = /node type Label English$/;
+  const QUESTION_CELL = /› Question English$/;
+  const labelCell = () => screen.getByRole('button', { name: LABEL_CELL });
+  const labelIn = (store: RenderedTable['store']) =>
+    getProtocol(store.getState())?.codebook.node?.place?.label;
 
   /**
-   * In the English cell of the Label, which shows the dynamic attribute,
-   * opens the attribute's popover and puts "Oh " before its wording. Returns
-   * the editor of the Label's cell, which is still being edited.
+   * In the English cell of the question, which shows the label, opens the
+   * label's popover and puts "Oh " before its wording. Returns the editor of
+   * the question's cell, which is still being edited.
    */
-  const changeGreeting = async (user: RenderedTable['user']) => {
-    const name = /node type label English$/;
-    await user.click(screen.getByRole('button', { name }));
-    const editor = await screen.findByRole('textbox', { name });
-    await waitFor(() => expect(editor).toHaveFocus());
+  const changeLabel = async (user: RenderedTable['user']) => {
+    const editor = await openCell(user, QUESTION_CELL);
     const pill = await waitFor(() => {
       const found = editor.querySelector<HTMLElement>(
-        `[data-inline-value="${GREETING_VALUE}"]`,
+        `[data-inline-value="${PLACE_LABEL}"]`,
       );
       if (found === null) throw new Error('The text shows no pill.');
       return found;
     });
     await clickPill(user, pill);
-    const popover = await screen.findByRole('dialog', { name: 'Greeting' });
+    const popover = await screen.findByRole('dialog', {
+      name: 'Label of Place nodes',
+    });
     const wording = await within(popover).findByRole('textbox', {
-      name: 'Greeting',
+      name: 'Label of Place nodes',
     });
     await user.click(wording);
     // At the start of the wording: the end of it is inside the attribute's
@@ -475,75 +495,80 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
       .nextNode();
     if (start === null) throw new Error('The wording has no text.');
     document.getSelection()?.collapse(start, 0);
+    // Read by the editor now. It writes its own caret back shortly after it
+    // gets the focus, which would undo a change that it has not read.
+    act(() => {
+      document.dispatchEvent(new Event('selectionchange'));
+    });
     await user.keyboard('Oh ');
     await waitFor(() =>
-      expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/),
+      expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/),
     );
     return editor;
   };
 
   it('keeps the change when Escape closes the popover and then leaves the cell', async () => {
-    const { store, user } = renderTable(protocolWithCustomLabel);
-    const label = await changeGreeting(user);
+    const { store, user } = renderTable(protocolShowingLabel);
+    const question = await changeLabel(user);
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Greeting' }),
+        screen.queryByRole('dialog', { name: 'Label of Place nodes' }),
       ).not.toBeInTheDocument(),
     );
-    await waitFor(() => expect(label).toHaveFocus());
-    // The change is not one of the Label's own, so Undo there has nothing to
-    // take back.
-    await pressUndo(user, label);
-    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
-    // The Label's cell is still being edited, so it has its editor in place of
-    // its button.
-    expect(isMarkedUnsaved(label)).toBe(false);
+    await waitFor(() => expect(question).toHaveFocus());
+    // The change is not one of the question's own, so Undo there has nothing
+    // to take back.
+    await pressUndo(user, question);
+    expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    // The question's cell is still being edited, so it has its editor in place
+    // of its button.
+    expect(isMarkedUnsaved(question)).toBe(false);
     await user.keyboard('{Escape}');
-    // The change is the wording's own row's, kept there, unsaved.
-    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    // The change belongs to the label's own row, and is kept there, unsaved.
+    expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/);
     await waitFor(() =>
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
     );
-    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
-    expect(isMarkedUnsaved(greetingCell())).toBe(true);
+    expect(labelCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    expect(isMarkedUnsaved(labelCell())).toBe(true);
     expect(
-      isMarkedUnsaved(
-        screen.getByRole('button', { name: /node type label English$/ }),
-      ),
+      isMarkedUnsaved(screen.getByRole('button', { name: QUESTION_CELL })),
     ).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(greetingIn(store)).toEqual({ en: `Oh Hi {${PLACE_NAME}}` }),
+      expect(labelIn(store)).toEqual({ en: `Oh Hi {${PLACE_NAME}}` }),
     );
   });
 
-  it("is put back by Undo in the wording's own row", async () => {
-    const { store, user } = renderTable(protocolWithCustomLabel);
-    await changeGreeting(user);
+  it("is put back by Undo in the label's own row", async () => {
+    const { store, user } = renderTable(protocolShowingLabel);
+    await changeLabel(user);
     await user.keyboard('{Escape}');
     await leaveCell(user);
 
-    const greeting = await openCell(user, /Greeting English$/);
-    expect(greeting).toHaveTextContent(/^Oh Hi/);
-    await pressUndo(user, greeting);
+    const label = await openCell(user, LABEL_CELL);
+    expect(label).toHaveTextContent(/^Oh Hi/);
+    await pressUndo(user, label);
 
-    expect(greeting).not.toHaveTextContent('Oh');
-    expect(isMarkedUnsaved(greeting)).toBe(false);
+    expect(label).not.toHaveTextContent('Oh');
+    expect(isMarkedUnsaved(label)).toBe(false);
     await leaveCell(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
     );
-    expect(greetingIn(store)).toEqual({ en: `Hi {${PLACE_NAME}}` });
+    expect(labelIn(store)).toEqual({ en: `Hi {${PLACE_NAME}}` });
   });
 });
 
 const MOOD = testVariableId('mood');
 const NICKNAME = testId('dynamic/nickname');
 const TIME_KNOWN = testId('dynamic/time-known');
+const NETWORK_SIZE = testId('dynamic/network-size');
+const STUDY_NAME = testId('dynamic/study-name');
 const PREFERRED_NAME = testId('dynamic/preferred-name');
 
 /** A categorical attribute whose one option has wording to translate. */
@@ -555,10 +580,41 @@ const moodVariable = {
   ],
 };
 
+const ONE_OR_TWO = [
+  { id: testId('option/one'), value: 'one', label: { en: 'One' } },
+  { id: testId('option/two'), value: 'two', label: { en: 'Two' } },
+] as const;
+
+/** One of the interview, as `groupOf` gives one to any other owner. */
+const NETWORK_GROUP = interviewCategoricalAttribute({
+  id: NETWORK_SIZE,
+  name: 'Network size',
+  options: ONE_OR_TWO,
+  nodeType: 'person',
+});
+
+/** A dynamic attribute called `name`, with two options to translate. */
+const groupOf = (id: string, name: string) =>
+  categoricalDynamicAttribute({
+    id,
+    name,
+    options: ONE_OR_TWO,
+    rule: {
+      id: testId('rule/first-name'),
+      type: 'ego',
+      options: {
+        attribute: asEntityAttributeReference(testVariableId('firstName')),
+        operator: 'EXISTS',
+      },
+    },
+  });
+
 /**
  * A Person node type with a custom Label, a dynamic attribute and an
  * attribute whose option has wording; a Place node type that has the
- * starting Label; a Knows edge type and the participant, each with a dynamic attribute.
+ * starting Label; and a Knows edge type, the participant and the interview,
+ * each with a dynamic attribute. The dynamic attributes are Categorical, with
+ * two options each. A Number one of the interview has no text to translate.
  * Each codebook entry is written with its attributes before its Label.
  */
 const protocolWithDynamicAttributes = (() => {
@@ -572,9 +628,7 @@ const protocolWithDynamicAttributes = (() => {
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: { [MOOD]: moodVariable },
-          dynamicAttributes: {
-            [NICKNAME]: { name: 'Nickname', text: { en: 'Pal' } },
-          },
+          ...groupOf(NICKNAME, 'Age group'),
           label: { en: 'Someone' },
         },
         place: {
@@ -588,15 +642,22 @@ const protocolWithDynamicAttributes = (() => {
       edge: {
         knows: {
           name: 'Knows',
-          dynamicAttributes: {
-            [TIME_KNOWN]: { name: 'Time known', text: { en: 'A while' } },
-          },
+          ...groupOf(TIME_KNOWN, 'Time known'),
         },
       },
       ego: {
         variables: base.codebook.ego?.variables,
+        ...groupOf(PREFERRED_NAME, 'Life stage'),
+      },
+      interview: {
+        ...NETWORK_GROUP,
         dynamicAttributes: {
-          [PREFERRED_NAME]: { name: 'Preferred name', text: { en: 'Friend' } },
+          ...NETWORK_GROUP.dynamicAttributes,
+          [STUDY_NAME]: {
+            name: 'Study name',
+            type: 'number',
+            value: { number: 3 },
+          },
         },
       },
     },
@@ -619,8 +680,8 @@ const tableGroups = () =>
     ];
   });
 
-describe('TranslationTable: the rows of the label and dynamic attributes', () => {
-  it('groups them under their node type, edge type or the participant, the label first', () => {
+describe('TranslationTable: the rows of the codebook', () => {
+  it('are grouped by node type, edge type, the participant and the interview: the label first, and the options of dynamic attributes last', () => {
     renderTable(protocolWithDynamicAttributes);
 
     expect(
@@ -628,23 +689,42 @@ describe('TranslationTable: the rows of the label and dynamic attributes', () =>
     ).toEqual([
       [
         'Codebook · Person · node type',
-        'label',
-        'Dynamic attribute › Nickname',
+        'Label',
         'mood › Option 1 label',
+        'Dynamic attribute › Age group › Option 1 label',
+        'Dynamic attribute › Age group › Option 2 label',
       ],
-      ['Codebook · Place · node type', 'label', 'mood › Option 1 label'],
-      ['Codebook · Knows · edge type', 'Dynamic attribute › Time known'],
-      ['Codebook · Participant', 'Dynamic attribute › Preferred name'],
+      ['Codebook · Place · node type', 'Label', 'mood › Option 1 label'],
+      [
+        'Codebook · Knows · edge type',
+        'Dynamic attribute › Time known › Option 1 label',
+        'Dynamic attribute › Time known › Option 2 label',
+      ],
+      [
+        'Codebook · Ego',
+        'Dynamic attribute › Life stage › Option 1 label',
+        'Dynamic attribute › Life stage › Option 2 label',
+      ],
+      [
+        'Codebook · Interview',
+        'Dynamic attribute › Network size › Option 1 label',
+        'Dynamic attribute › Network size › Option 2 label',
+      ],
     ]);
   });
 
   it('links each heading to its entry in the codebook', () => {
     renderTable(protocolWithDynamicAttributes);
 
-    for (const name of ['Person', 'Knows', 'Participant']) {
+    for (const [name, link] of [
+      ['Person', { entity: 'node', type: 'person' }],
+      ['Knows', { entity: 'edge', type: 'knows' }],
+      ['Ego', { entity: 'ego' }],
+      ['Interview', { entity: 'interview' }],
+    ] as const) {
       expect(screen.getByRole('link', { name })).toHaveAttribute(
         'href',
-        expect.stringContaining('codebook'),
+        codebookHref(link),
       );
     }
   });
@@ -666,8 +746,6 @@ describe('TranslationTable: the rows of the label and dynamic attributes', () =>
 const SAM = testId('condition/sam');
 const ALEX = testId('condition/alex');
 const KIM = testId('condition/kim');
-const isNamed = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
 
 /** If… else if… otherwise: one version for each of `cases`, then `otherwise`. */
 const ifChain = (
@@ -676,7 +754,7 @@ const ifChain = (
 ): string =>
   cases.reduceRight(
     (rest, [conditionId, text]) =>
-      `{${isNamed(conditionId)}, select, true {${text}} other {${rest}}}`,
+      `{${conditionName(conditionId)}, select, true {${text}} other {${rest}}}`,
     otherwise,
   );
 
@@ -709,11 +787,11 @@ const TOWN = testVariableId('town');
 
 /**
  * An Ego Form in English and French whose three questions are each one line
- * of inline logic: the first is not translated yet, the second's French
+ * of conditional text: the first is not translated yet, the second's French
  * lacks the version that the English gained for Alex, and the third's French
  * has a version of its own, for Kim, that its grammar needs.
  */
-const inlineLogicProtocol = (() => {
+const conditionalTextProtocol = (() => {
   const base = dynamicValuesProtocol({ en: WELCOME });
   const fields = [
     {
@@ -791,11 +869,21 @@ const questionCell = (field: number, language: string): HTMLElement => {
   return cell;
 };
 
+/** Opens the cell of the question at `field`, and gives back its editor. */
+const openQuestion = async (
+  user: RenderedTable['user'],
+  field: number,
+  language: string,
+) => {
+  await user.click(questionCell(field, language));
+  return editorWithFocus(new RegExp(`› Question ${language}$`));
+};
+
 /** The text that the cell at `opener` shows, written out by version. */
 const versionsIn = (opener: HTMLElement) =>
   Array.from(
-    opener.closest('td')?.querySelectorAll('[data-branch-summary]') ?? [],
-    (branch) => branch.textContent,
+    opener.closest('td')?.querySelectorAll('[data-case-summary]') ?? [],
+    (sectionCase) => sectionCase.textContent,
   );
 
 /** The row of the cell at `opener`. */
@@ -812,7 +900,7 @@ const questionOf = (store: RenderedTable['store'], field: number): unknown => {
     : undefined;
 };
 
-/** An Ego Form whose one question is inline logic on each answer to mood. */
+/** An Ego Form whose one question is conditional text on each answer to mood. */
 const answersLogicProtocol = (() => {
   const base = dynamicValuesProtocol({ en: WELCOME });
   const mood = dynamicValueNameFor({
@@ -850,29 +938,27 @@ const answersLogicProtocol = (() => {
   } as unknown as CurrentProtocol;
 })();
 
-describe('TranslationTable: inline logic', () => {
-  it('writes out a line that is inline logic, each version under the rule that chooses it', () => {
-    renderTable(inlineLogicProtocol);
+describe('TranslationTable: conditional text', () => {
+  it('writes out a line that is conditional text, each version under the rule that chooses it', () => {
+    renderTable(conditionalTextProtocol);
 
     expect(versionsIn(questionCell(0, 'English'))).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Is your name still Sam\?$/),
-      expect.stringMatching(/^Else if: .*Alex.*Is your name still Alex\?$/),
+      expect.stringMatching(/^If .*Sam.*Is your name still Sam\?$/),
+      expect.stringMatching(/^Else if .*Alex.*Is your name still Alex\?$/),
       'OtherwiseWhat is your name?',
     ]);
   });
 
-  it('calls a line that is inline logic by the name that its editor gives it', () => {
+  it('calls a line that is conditional text by the name that its editor gives it', () => {
     renderTable(answersLogicProtocol);
 
     // The question is the only text with logic, written out by version.
     const block = document.querySelector('[data-logic-summary="answers"]');
-    expect(block?.firstElementChild).toHaveTextContent(
-      /^Different wording for each answer/,
-    );
+    expect(block?.firstElementChild).toHaveTextContent(/^Conditional text/);
   });
 
   it('starts a translation from the logic of the English text, each version empty', () => {
-    renderTable(inlineLogicProtocol);
+    renderTable(conditionalTextProtocol);
 
     const french = questionCell(0, 'French');
     const td = french.closest('td');
@@ -880,8 +966,8 @@ describe('TranslationTable: inline logic', () => {
     // version that has words in English waits for its translation.
     expect(td?.querySelector('[data-starting-translation]')).not.toBeNull();
     expect(versionsIn(french)).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Not translated yet\.$/),
-      expect.stringMatching(/^Else if: .*Alex.*Not translated yet\.$/),
+      expect.stringMatching(/^If .*Sam.*Not translated yet\.$/),
+      expect.stringMatching(/^Else if .*Alex.*Not translated yet\.$/),
       'OtherwiseNot translated yet.',
     ]);
     expect(td).not.toHaveTextContent('Is your name still');
@@ -897,22 +983,12 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('translates a version of the English text’s logic in a translation that had none', async () => {
-    const { store, user } = renderTable(inlineLogicProtocol);
+    const { store, user } = renderTable(conditionalTextProtocol);
 
-    await user.click(questionCell(0, 'French'));
-    const editor = await screen.findByRole('textbox', {
-      name: /› Question French$/,
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
-    const logic = editor.querySelector<HTMLElement>(
-      '[data-versions-mode="settings"] [data-versions-pill]',
-    );
-    if (logic === null) throw new Error('The editor shows no inline logic.');
-
+    const editor = await openQuestion(user, 0, 'French');
     // Its settings show the English text's versions, each empty and waiting
     // for its translation.
-    await user.click(logic);
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await openConditionalText(user, editor);
     const shows = within(settings).getAllByRole('textbox', { name: /^Show: / });
     expect(shows.map((show) => show.getAttribute('aria-label'))).toEqual([
       'Show: If',
@@ -948,20 +1024,37 @@ describe('TranslationTable: inline logic', () => {
     ).toBeInTheDocument();
   });
 
-  it('saves nothing for a translation whose versions are all left empty', async () => {
-    const { store, user, form, onSaved } = renderTable(inlineLogicProtocol);
+  it('keeps the keys of the cell’s own text from the words of a case, until its settings are closed', async () => {
+    const { user } = renderTable(conditionalTextProtocol);
 
-    await user.click(questionCell(0, 'French'));
-    const editor = await screen.findByRole('textbox', {
-      name: /› Question French$/,
+    const editor = await openQuestion(user, 0, 'French');
+    const settings = await openConditionalText(user, editor);
+    // They are in the cell, under its line.
+    expect(editor.closest('td')).toContainElement(settings);
+    const [first] = within(settings).getAllByRole('textbox', {
+      name: /^Show: /,
     });
+    if (first === undefined) throw new Error('No version to translate.');
+    await user.click(first);
+    await user.keyboard('Sam');
+    // Neither goes to the next cell, as they do from the cell's own line.
+    await user.keyboard('{Enter}{ArrowDown}');
+    expect(first).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(settings).not.toBeInTheDocument());
+    // The cell is still being edited, with the keyboard back in its line.
+    expect(editor).toBeInTheDocument();
     await waitFor(() => expect(editor).toHaveFocus());
-    const logic = editor.querySelector<HTMLElement>(
-      '[data-versions-mode="settings"] [data-versions-pill]',
-    );
-    if (logic === null) throw new Error('The editor shows no inline logic.');
-    await user.click(logic);
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+  });
+
+  it('saves nothing for a translation whose versions are all left empty', async () => {
+    const { store, user, form, onSaved } = renderTable(conditionalTextProtocol);
+
+    const editor = await openQuestion(user, 0, 'French');
+    const settings = await openConditionalText(user, editor);
     const [first] = within(settings).getAllByRole('textbox', {
       name: /^Show: /,
     });
@@ -1022,17 +1115,8 @@ describe('TranslationTable: inline logic', () => {
       version: number,
       words: string,
     ) => {
-      await user.click(questionCell(field, 'French'));
-      const editor = await screen.findByRole('textbox', {
-        name: /› Question French$/,
-      });
-      await waitFor(() => expect(editor).toHaveFocus());
-      const logic = editor.querySelector<HTMLElement>(
-        '[data-versions-mode="settings"] [data-versions-pill]',
-      );
-      if (logic === null) throw new Error('The editor shows no inline logic.');
-      await user.click(logic);
-      const settings = await screen.findByRole('dialog', { name: 'Logic' });
+      const editor = await openQuestion(user, field, 'French');
+      const settings = await openConditionalText(user, editor);
       const show = within(settings).getAllByRole('textbox', {
         name: /^Show: /,
       })[version];
@@ -1048,11 +1132,7 @@ describe('TranslationTable: inline logic', () => {
       user: RenderedTable['user'],
       field: number,
     ) => {
-      await user.click(questionCell(field, 'French'));
-      const editor = await screen.findByRole('textbox', {
-        name: /› Question French$/,
-      });
-      await waitFor(() => expect(editor).toHaveFocus());
+      const editor = await openQuestion(user, field, 'French');
       await pressUndo(user, editor);
       return editor;
     };
@@ -1064,7 +1144,7 @@ describe('TranslationTable: inline logic', () => {
       );
 
     it('has no translation again where it had none, rather than the English logic with every version empty', async () => {
-      const { user, form } = renderTable(inlineLogicProtocol);
+      const { user, form } = renderTable(conditionalTextProtocol);
       await translateVersion(user, 0, 0, 'Ton nom ?');
 
       const editor = await undoInReopened(user, 0);
@@ -1075,7 +1155,7 @@ describe('TranslationTable: inline logic', () => {
     });
 
     it('lacks again the version that the English gained, rather than having it empty', async () => {
-      const { user, form } = renderTable(inlineLogicProtocol);
+      const { user, form } = renderTable(conditionalTextProtocol);
       // The version for Alex, which the French lacks.
       await translateVersion(user, 1, 1, 'Où habites-tu, Alex ?');
 
@@ -1088,13 +1168,13 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('shows a version that the English gained empty in the translation, which needs translating', () => {
-    renderTable(inlineLogicProtocol);
+    renderTable(conditionalTextProtocol);
 
     const french = questionCell(1, 'French');
     expect(versionsIn(french)).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Où habites-tu, Sam \?$/),
+      expect.stringMatching(/^If .*Sam.*Où habites-tu, Sam \?$/),
       // Gained by the English after the French was written.
-      expect.stringMatching(/^Else if: .*Alex.*$/),
+      expect.stringMatching(/^Else if .*Alex.*$/),
       'OtherwiseOù habitez-vous ?',
     ]);
     expect(versionsIn(french)[1]).not.toMatch(/Où|Where/);
@@ -1107,12 +1187,12 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('keeps a version that only the translation has, and needs nothing more of it', async () => {
-    const { store, user } = renderTable(inlineLogicProtocol);
+    const { store, user } = renderTable(conditionalTextProtocol);
 
     const french = questionCell(2, 'French');
     expect(versionsIn(french)).toEqual([
-      expect.stringMatching(/^If: .*Sam.*Ta ville, Sam \?$/),
-      expect.stringMatching(/^Else if: .*Kim.*Ta ville, Kim \?$/),
+      expect.stringMatching(/^If .*Sam.*Ta ville, Sam \?$/),
+      expect.stringMatching(/^Else if .*Kim.*Ta ville, Kim \?$/),
       'OtherwiseVotre ville ?',
     ]);
     expect(
@@ -1128,15 +1208,11 @@ describe('TranslationTable: inline logic', () => {
     );
   });
 
-  it('keeps the condition that a cell’s new inline logic creates with the cell, for the stage', async () => {
-    const { user, form } = renderTable(inlineLogicProtocol);
+  it('keeps the condition that a cell’s new conditional text creates with the cell, for the stage', async () => {
+    const { user, form } = renderTable(conditionalTextProtocol);
 
-    await user.click(questionCell(2, 'English'));
-    const editor = await screen.findByRole('textbox', {
-      name: /› Question English$/,
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
-    await chooseFromInsertMenu(user, editor, /^Logic(?! block)/);
+    const editor = await openQuestion(user, 2, 'English');
+    await chooseFromInsertMenu(user, editor, /^Conditional text/);
 
     const field = translationFieldName(
       ['stages', 0, 'form', 'fields', 2, 'prompt'],
@@ -1158,7 +1234,7 @@ describe('TranslationTable: inline logic', () => {
   });
 
   it('lists a text whose translation has versions to translate among those missing that language', async () => {
-    const { user } = renderTable(inlineLogicProtocol);
+    const { user } = renderTable(conditionalTextProtocol);
 
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Translations to show' }),

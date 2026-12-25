@@ -27,7 +27,7 @@ import { resolveTimelineNavTarget } from '~/utils/timelineNavigation';
 import { timelineActions } from '../middleware/timeline';
 import { getProtocolOwnedHere } from './app';
 import assetManifest from './protocol/assetManifest';
-import codebook from './protocol/codebook';
+import codebook, { writeInterview } from './protocol/codebook';
 import { commitStage } from './protocol/commitStage';
 import {
   addLocales,
@@ -222,6 +222,8 @@ const activeProtocolSlice = createSlice({
           // does not hold yet is created, not just updated.
           if (section.entity === 'ego') {
             state.codebook.ego = definitionAsStored('ego', section.definition);
+          } else if (section.entity === 'interview') {
+            writeInterview(state.codebook, section.definition);
           } else if (section.entity === 'layout') {
             state.codebook.layouts = {
               ...state.codebook.layouts,

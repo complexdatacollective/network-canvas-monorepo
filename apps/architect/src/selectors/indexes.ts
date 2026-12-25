@@ -4,9 +4,8 @@ import { isArray, values } from 'es-toolkit/compat';
 import {
   collectAssetReferences,
   collectEntityAttributeReferences,
-  collectEntityTypeReferences,
+  collectEntityTypeUses,
   type EntityAttributeReferenceHit,
-  type EntityTypeReferenceHit,
 } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/modules/root';
 
@@ -45,61 +44,26 @@ const groupBy = <T>(items: readonly T[], keyOf: (item: T) => string) => {
   return grouped;
 };
 
-// Memoises the entity-type walk for every consumer below, so the joined
-// indexes and the structured usage hits come from ONE traversal of the
-// protocol rather than one each.
-const getEntityTypeHits = createSelector(getProtocol, (protocol) =>
-  protocol ? collectEntityTypeReferences(protocol) : [],
-);
-
-const collectTypeIndex = (
-  hits: readonly EntityTypeReferenceHit[],
-  entity: 'node' | 'edge',
-): Record<string, string> => {
-  const index: Record<string, string> = {};
-  for (const hit of hits) {
-    if (hit.entity === entity) index[hit.path.join('.')] = hit.typeId;
-  }
-  return index;
-};
-
+// A type is used where something names it, and where something reads one of its
+// attributes or dynamic attributes: a function in a filter can read those of a
+// type that its stage does not name, and deleting the type would leave it
+// reading nothing (`collectEntityTypeUses`).
+//
 /**
- * Returns index of used edge types.
- * Keys use the dotted-array format produced by collectEntityTypeReferences,
- * e.g. `stages.0.edges.0.subject.type`. Values are the edge type id strings.
- *
- * Only the VALUES are read (`utils.buildSearch`, in `makeGetEntityWithUsage`
- * and `getEntityTypeIsUsed`): "is this type referenced at all". Anything that
- * needs to say WHERE reads `getEntityTypeUsageHitsById` instead, whose paths
- * are still arrays.
- *
- * @returns {object} in format: { [dotted-path]: typeId }
- */
-const getEdgeIndex = createSelector(getEntityTypeHits, (hits) =>
-  collectTypeIndex(hits, 'edge'),
-);
-
-/**
- * Returns index of used node types. See `getEdgeIndex` for the key format and
- * for why only its values are consumed.
- * @returns {object} in format: { [dotted-path]: typeId }
- */
-const getNodeIndex = createSelector(getEntityTypeHits, (hits) =>
-  collectTypeIndex(hits, 'node'),
-);
-
-/**
- * Every entity-type reference, grouped by the type id it names — the
- * structured counterpart of the joined indexes above, for consumers that need
- * to report WHERE a type is used.
+ * Every use of an entity type, grouped by the id of the type: whether a type
+ * is used at all, and where.
  *
  * Node and edge hits share one map because codebook record keys are unique
  * across entity types (`CodebookSchema` rejects a reused key), and each hit
  * carries its own `entity` anyway.
  */
 export const getEntityTypeUsageHitsById = createSelector(
-  [getEntityTypeHits],
-  (hits) => groupBy(hits, (hit) => hit.typeId),
+  getProtocol,
+  (protocol) =>
+    groupBy(
+      protocol ? collectEntityTypeUses(protocol) : [],
+      (hit) => hit.typeId,
+    ),
 );
 
 // Memoises the entity-attribute walk for every consumer below, so re-deriving
@@ -208,4 +172,4 @@ const utils = {
   buildSearch,
 };
 
-export { getAssetIndex, getEdgeIndex, getNodeIndex, getVariableIndex, utils };
+export { getAssetIndex, getVariableIndex, utils };

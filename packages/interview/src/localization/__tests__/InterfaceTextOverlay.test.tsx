@@ -10,7 +10,7 @@ import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import { messages as validationMessages } from '@codaco/fresco-ui/form/validation/functions';
 import { getLocaleMetadata } from '@codaco/protocol-validation';
 
-import { InterviewDynamicValues } from '../../dynamicValues/DynamicValueScope';
+import { StageDynamicValues } from '../../dynamicValues/DynamicValueScope';
 import { interfaceTextMessages } from '../../i18n/interfaceTextMessages';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
 import protocol from '../../store/modules/protocol';
@@ -208,7 +208,7 @@ describe('InterfaceTextOverlay', () => {
   });
 
   // Interface text shows the interview attributes as well as the values the
-  // message is given, as the Shell shows it (`InterviewDynamicValues`).
+  // message is given, as the Shell shows it (`StageDynamicValues`).
   it('shows the interview attributes and the values the message is given', () => {
     const reduxStore = configureStore({
       reducer: { session, protocol, ui },
@@ -249,14 +249,14 @@ describe('InterfaceTextOverlay', () => {
             localePreference={null}
             onLocalePreferenceChange={vi.fn()}
           >
-            <InterviewDynamicValues>
+            <StageDynamicValues stage={undefined}>
               <InterfaceTextOverlay
                 interfaceText={{ validation: { minLength } }}
               >
                 <MinLength min={1} />
                 <MinLength min={2500} />
               </InterfaceTextOverlay>
-            </InterviewDynamicValues>
+            </StageDynamicValues>
           </ProtocolLocalizationProvider>
         </InterviewI18nProvider>
       </Provider>,

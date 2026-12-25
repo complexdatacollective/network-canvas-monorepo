@@ -1,5 +1,6 @@
 import type {
   AssetBlockSize,
+  CodebookDynamicAttribute,
   ColorReference,
   ComponentType,
   ConditionRole,
@@ -16,6 +17,7 @@ import type {
   NodeColorReference,
   FramingSetting,
   Functions,
+  FunctionUse,
   OrdinalColorReference,
   PedigreeCompletenessScope,
   PedigreeGenderWords,
@@ -49,6 +51,11 @@ export type LocalizationInput = {
   fallbackLocale?: LocaleTag;
 };
 
+type RuleComparisonInput = {
+  operator: FilterOperator;
+  value?: string | number | boolean | unknown[];
+};
+
 /**
  * Structural (unbranded) filter input. The real `Filter` type brands
  * `options.attribute` as an EntityAttributeReference, which callers building
@@ -56,16 +63,24 @@ export type LocalizationInput = {
  * re-validates the whole protocol against `CurrentProtocolSchema` anyway, so
  * the builder accepts the plain shape. `Filter` is assignable to this type.
  */
-export type FilterRuleInput = {
-  id: string;
-  type: 'node' | 'edge' | 'ego';
-  options: {
-    type?: string;
-    attribute?: string;
-    operator: FilterOperator;
-    value?: string | number | boolean | unknown[];
-  };
-};
+export type FilterRuleInput =
+  | {
+      id: string;
+      type: 'node' | 'edge' | 'ego';
+      options: RuleComparisonInput & { type?: string; attribute?: string };
+    }
+  | {
+      /** A rule about a dynamic attribute of the interview. */
+      id: string;
+      type: 'interview';
+      options: RuleComparisonInput & { attribute: string };
+    }
+  | {
+      /** A rule about a use of a function, by its key in `functions`. */
+      id: string;
+      type: 'function';
+      options: RuleComparisonInput & { function: string };
+    };
 
 export type FilterInput = {
   join?: 'AND' | 'OR';
@@ -73,39 +88,60 @@ export type FilterInput = {
 };
 
 /**
- * A stage's conditions as a test writes them: the schema's `Conditions` with
- * attribute references unbranded, as `FilterInput` is. Each is keyed by its
- * id, a UUID, which the stage's text names as `condition_<id>` (with `-`
- * written as `_`).
+ * A condition as a test writes it: the schema's `Condition` with attribute
+ * references unbranded, as `FilterInput` is.
  */
-export type ConditionsInput = Record<
-  string,
-  {
-    about?: ConditionRole;
-    join?: 'AND' | 'OR';
-    rules: (
-      | FilterRuleInput
-      | {
-          type: 'edge';
-          id: string;
-          options: {
-            type?: string;
-            count: EdgeCountComparison;
-            value?: number;
-          };
-        }
-      | {
-          type: 'function';
-          id: string;
-          options: {
-            function: string;
-            operator: FilterOperator;
-            value?: string | number | boolean | unknown[];
-          };
-        }
-    )[];
-  }
+export type ConditionInput = {
+  about?: ConditionRole;
+  join?: 'AND' | 'OR';
+  rules: (
+    | FilterRuleInput
+    | {
+        type: 'edge';
+        id: string;
+        options: {
+          type?: string;
+          count: EdgeCountComparison;
+          value?: number;
+        };
+      }
+  )[];
+};
+
+/**
+ * The conditions of a stage or of an owner in the codebook, each keyed by its
+ * id, a UUID, which text names as `condition_<id>` (with `-` written as `_`).
+ */
+export type ConditionsInput = Record<string, ConditionInput>;
+
+type CategoricalDynamicAttribute = Extract<
+  CodebookDynamicAttribute,
+  { type: 'categorical' }
 >;
+
+/**
+ * A dynamic attribute as a test writes it: the schema's
+ * `CodebookDynamicAttribute`, with the labels of a Categorical one's options
+ * as `TextInput`. Its value names its owner's conditions and functions by the
+ * ids that `addCondition` and `addFunction` return.
+ */
+export type DynamicAttributeInput =
+  | Exclude<CodebookDynamicAttribute, CategoricalDynamicAttribute>
+  | (Omit<CategoricalDynamicAttribute, 'options'> & {
+      options: {
+        /** The option's id, a UUID, which the cases name. */
+        id: string;
+        label: TextInput;
+        value: string | number;
+      }[];
+    });
+
+/** What an owner in the codebook defines besides its attributes and Label. */
+export type DefinitionsEntry = {
+  dynamicAttributes: Map<string, DynamicAttributeInput>;
+  conditions: Map<string, ConditionInput>;
+  functions: Map<string, FunctionUse>;
+};
 
 type SkipLogicDestinationInput =
   | { type: 'stage'; stageId: string }
@@ -162,8 +198,8 @@ type ShapeMapping =
 
 /**
  * A node type's own Label, as Architect stores it: its text, which is
- * emitted as `TextInput` is (so text that shows values or contains inline
- * logic is given as a locale map of ICU messages), and the conditions and
+ * emitted as `TextInput` is (so text that shows values or contains conditional
+ * text is given as a locale map of ICU messages), and the conditions and
  * uses of functions that the text reads, which are written onto the node
  * type.
  */
@@ -387,9 +423,9 @@ export type FormDocumentBlocks = Readonly<{
 
 /**
  * A form's document, written from the blocks that place its fields: markdown
- * that may contain logic blocks. A string is the default language's message,
- * written as it is (not escaped); a locale map gives each language its own
- * document, which may contain different fields.
+ * that may contain conditional sections. A string is the default language's
+ * message, written as it is (not escaped); a locale map gives each language its
+ * own document, which may contain different fields.
  */
 export type FormContentInput = (blocks: FormDocumentBlocks) => TextInput;
 

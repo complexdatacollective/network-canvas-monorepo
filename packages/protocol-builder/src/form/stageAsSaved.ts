@@ -1,5 +1,6 @@
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  attributeIdNamed,
   collectLocalizedStringsFromSchema,
   dynamicValueReferencesIn,
   type LocalizationDeclaration,
@@ -72,11 +73,11 @@ function withoutUnusedTextDefinitionsIn(
 
 /**
  * `fields` without the versions that the stage's text writes for options
- * that a variable in the stage's changed codebook sections does not have
- * (see `withoutRemovedOptionVersions`). An option can be deleted from inside
+ * that an attribute or dynamic attribute in the stage's changed codebook
+ * sections does not have (see `withoutRemovedOptionVersions`). An option can be deleted from inside
  * a stage editor (the Family Pedigree manages its gender identity options
- * there), and the stage's own text may have a version for it, in a logic
- * block or in inline logic. That version names an option that
+ * there), and the stage's own text may have a version for it, in a conditional
+ * section or in conditional text. That version names an option that
  * no longer exists, so the stage's check would refuse the save until the
  * researcher found and removed it.
  *
@@ -110,9 +111,11 @@ function withoutVersionsForStagedRemovals(
 
 /**
  * The options that the stage's text gives a version for, in any translation,
- * by the variable whose select chooses them: the logic blocks and the inline
- * logic of every translatable string of the stage. They are returned in the
- * shape of a codebook record that contains variables, so that
+ * by the attribute or dynamic attribute whose select chooses them: the
+ * conditional sections and the conditional text of every translatable string of
+ * the stage. They are returned in the
+ * shape of a codebook record that contains attributes, whose ids are unique
+ * together with those of dynamic attributes, so that
  * `removedOptionIds` can compare them with the options that the changed
  * sections have.
  */
@@ -138,7 +141,9 @@ function optionsTheTextChooses(
   )) {
     for (const message of Object.values(value)) {
       for (const { parsed, caseKeys } of dynamicValueReferencesIn(message)) {
-        if (parsed?.kind === 'attribute') chooses(parsed.variableId, caseKeys);
+        const attributeId =
+          parsed === undefined ? undefined : attributeIdNamed(parsed);
+        if (attributeId !== undefined) chooses(attributeId, caseKeys);
       }
     }
   }

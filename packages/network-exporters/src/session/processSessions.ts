@@ -13,6 +13,8 @@ import type {
 import type { ExportOptions } from '../options';
 import type { ExportFailure } from '../output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
+import { exportedInterviewDate } from '../utils/exportedInterviewDate';
+import { addDynamicAttributeValues } from './addDynamicAttributeValues';
 import { collectProtocolHashes } from './collectProtocolHashes';
 import groupByProtocolProperty from './groupByProtocolProperty';
 import { insertEgoIntoSessionNetwork } from './insertEgoIntoSessionNetworks';
@@ -60,15 +62,19 @@ export const processSessions = (
               `unreachable: protocol ${s.protocolHash} dropped earlier`,
             );
           }
-          const parsedSession = {
-            ...s,
-            network: NcNetworkSchema.parse(s.network),
-          };
-          return formatExportableSession(
-            parsedSession,
+          const session = formatExportableSession(
+            { ...s, network: NcNetworkSchema.parse(s.network) },
             protocol,
             exportOptions,
           );
+          return {
+            ...session,
+            ...addDynamicAttributeValues(
+              session,
+              protocol,
+              exportedInterviewDate(session.sessionVariables),
+            ),
+          };
         }),
       getInterviewId,
     )(resolvable).pipe(Effect.withSpan('format.buildVariables'));

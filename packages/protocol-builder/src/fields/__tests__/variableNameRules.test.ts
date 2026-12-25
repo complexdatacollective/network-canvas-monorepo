@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { enIntl as intl, readMessage } from '../../testing/i18n.ts';
-import { testId } from '../../testing/testId.ts';
 import {
   exportColumnRefusals,
   layoutNameRefusal,
@@ -189,22 +188,28 @@ describe('the rule for an attribute name', () => {
   });
 });
 
-const CLOSE = testId('option/closeness/1');
-
 describe('the attributes of one type as the rule reads them', () => {
   it('carries each attribute with its record id and the parts its columns depend on', () => {
     expect(
       variableNameScope(
-        'edge',
         {
-          'v-a': {
-            name: 'closeness',
-            type: 'ordinal',
-            options: [{ id: CLOSE, label: { en: 'Close' }, value: 1 }],
+          edge: {
+            knows: {
+              variables: {
+                'v-a': {
+                  name: 'closeness',
+                  type: 'ordinal',
+                  options: [{ value: 1 }],
+                },
+                'v-b': { name: 'note', type: 'text' },
+              },
+              dynamicAttributes: { 'v-c': { name: 'score', type: 'number' } },
+            },
+            likes: { variables: { 'v-d': { name: 'other', type: 'text' } } },
           },
-          'v-b': { name: 'note', type: 'text' },
+          layouts: { 'l-seating': { name: 'seating' } },
         },
-        { 'l-seating': { name: 'seating' } },
+        { entity: 'edge', type: 'knows' },
       ),
     ).toEqual({
       entity: 'edge',
@@ -214,21 +219,79 @@ describe('the attributes of one type as the rule reads them', () => {
           id: 'v-a',
           name: 'closeness',
           type: 'ordinal',
-          options: [{ id: CLOSE, label: { en: 'Close' }, value: 1 }],
+          options: [{ value: 1 }],
         },
         { id: 'v-b', name: 'note', type: 'text' },
+        { id: 'v-c', name: 'score', type: 'number', dynamic: true },
       ],
     });
   });
 
   it('carries the codebook layouts for a node type', () => {
     expect(
-      variableNameScope('node', {}, { 'l-seating': { name: 'seating' } }),
+      variableNameScope(
+        { layouts: { 'l-seating': { name: 'seating' } } },
+        { entity: 'node', type: 'person' },
+      ),
     ).toEqual({
       entity: 'node',
       variables: [],
       layouts: [{ name: 'seating' }],
     });
+  });
+
+  it('carries the attributes of the ego with those of the interview', () => {
+    const codebook = {
+      ego: { variables: { 'v-age': { name: 'age', type: 'number' } } },
+      interview: {
+        dynamicAttributes: { 'd-size': { name: 'size', type: 'number' } },
+      },
+      layouts: { 'l-seating': { name: 'seating' } },
+    };
+    expect(variableNameScope(codebook, { entity: 'interview' })).toEqual({
+      entity: 'ego',
+      layouts: [],
+      variables: [
+        { id: 'v-age', name: 'age', type: 'number' },
+        { id: 'd-size', name: 'size', type: 'number', dynamic: true },
+      ],
+    });
+  });
+});
+
+describe('the rule for a name beside the dynamic attributes', () => {
+  const DYNAMIC = 'the codebook already has a dynamic attribute called that';
+  const codebook = {
+    node: {
+      person: { dynamicAttributes: { d1: { name: 'Score', type: 'number' } } },
+    },
+    ego: { dynamicAttributes: { d2: { name: 'Total', type: 'number' } } },
+    interview: {
+      dynamicAttributes: { d3: { name: 'Everyone', type: 'number' } },
+    },
+  };
+  const refusalFor = (
+    name: string,
+    scope: Parameters<typeof variableNameScope>[1],
+  ) =>
+    variableNameRefusal(name, {
+      intl,
+      scope: variableNameScope(codebook, scope),
+    });
+
+  it('refuses the name of a dynamic attribute of the same type', () => {
+    expect(refusalFor('score', { entity: 'node', type: 'person' })).toBe(
+      DYNAMIC,
+    );
+    expect(refusalFor('total', { entity: 'node', type: 'person' })).toBe(
+      undefined,
+    );
+  });
+
+  it('refuses a participant attribute the name of a dynamic attribute of the participant or of the interview', () => {
+    expect(refusalFor('TOTAL', { entity: 'ego' })).toBe(DYNAMIC);
+    expect(refusalFor('everyone', { entity: 'ego' })).toBe(DYNAMIC);
+    expect(refusalFor('score', { entity: 'ego' })).toBe(undefined);
   });
 });
 
@@ -248,9 +311,8 @@ describe('the rule for a node attribute name beside the codebook layouts', () =>
       variableNameRefusal('seating', {
         intl,
         scope: variableNameScope(
-          'edge',
-          {},
-          { 'l-seating': { name: 'seating' } },
+          { layouts: { 'l-seating': { name: 'seating' } } },
+          { entity: 'edge', type: 'knows' },
         ),
       }),
     ).toBe(undefined);
@@ -497,6 +559,10 @@ describe('the rule for a layout name', () => {
         'v-name': { name: 'name', type: 'text' as const },
         'v-map-x': { name: 'map_x', type: 'number' as const },
       },
+      dynamicAttributes: {
+        'd-score': { name: 'Score', type: 'number' },
+        'd-plan-y': { name: 'plan_y', type: 'number' },
+      },
     },
   };
   const layouts = { 'layout-home': { name: 'Home' } };
@@ -526,6 +592,15 @@ describe('the rule for a layout name', () => {
   it('refuses a name whose position columns an attribute already uses', () => {
     expect(refusal('map')).toBe(
       'the export would write its positions to the column “map_x”, which is already used',
+    );
+  });
+
+  it('refuses the name of a node type’s dynamic attribute, and one whose position columns it uses', () => {
+    expect(refusal('score')).toBe(
+      'the node type “Person” already has an attribute called that',
+    );
+    expect(refusal('plan')).toBe(
+      'the export would write its positions to the column “plan_y”, which is already used',
     );
   });
 });

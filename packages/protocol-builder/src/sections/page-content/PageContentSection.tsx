@@ -31,9 +31,9 @@ export const pageContentMessages = defineMessages({
   contentHint: {
     id: 'protocolBuilder.pageContent.toolbarHint',
     defaultMessage:
-      'Enter your text below. Use the toolbar to format the text, and to insert attributes, logic, logic blocks, images, audio and video.',
+      'Enter your text below. Use the toolbar to format the text, and to insert attributes, conditional text, conditional sections, images, audio and video.',
     description:
-      'Guidance under the label of the text editor where a researcher writes a page that a participant reads. The toolbar is the row of buttons above the text. An attribute is a value filled in during the interview, such as the participant’s name; logic is wording within a sentence that changes when its rules are met, or with the answer; a logic block is content shown only when its rules are met, or only for some answers.',
+      'Guidance under the label of the text editor where a researcher writes a page that a participant reads. The toolbar is the row of buttons above the text. An attribute is a value filled in during the interview, such as the participant’s name; conditional text is words within a sentence that change with the case; a conditional section is content shown only in some cases.',
   },
   contentPlaceholder: {
     id: 'protocolBuilder.pageContent.contentPlaceholder',

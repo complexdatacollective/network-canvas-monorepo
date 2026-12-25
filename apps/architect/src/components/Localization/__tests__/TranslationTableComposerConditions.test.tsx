@@ -138,11 +138,7 @@ describe('TranslationTable: an “If” in a Network Composer node entry’s for
     const row = cell.closest('td');
     await user.click(cell);
 
-    expect(
-      await screen.findAllByText(
-        'If: person where close is exactly equal to true',
-      ),
-    ).not.toHaveLength(0);
+    expect(await screen.findAllByText('If close is Yes')).not.toHaveLength(0);
     expect(row).not.toHaveTextContent(PERSON);
   });
 });

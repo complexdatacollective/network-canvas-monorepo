@@ -48,7 +48,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The first step of a label pill for one end of an edge, whose node can be of any type: the node types whose label can be edited, each with the stages that connect its nodes with the edge type, or every node type where no stage does. Both the label popover of the stage editor and the wording popover of the translation table ask it.',
+          'The first step of a label pill for one end of an edge, whose node can be of any type: the node types whose label can be edited, each with the stages that connect its nodes with the edge type, or every node type where no stage does. The wording popover of the translation table asks it, and the dialog of the label offers the same node types.',
       },
     },
   },

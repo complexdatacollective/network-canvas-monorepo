@@ -667,7 +667,7 @@ export const useCellLogicHistory = (
 /**
  * The conditions and uses of functions of the owner of a cell's text, as the
  * table holds them (`definitionsInTable`), and how its cell writes them: as
- * the stage editor writes a stage's, so a cell's logic block can test new
+ * the stage editor writes a stage's, so a cell's conditional section can test new
  * rules. A change is kept with the cell that made it (see `logicEdits`)
  * until the table is saved, which writes it with the text that uses it, and
  * Cancel discards it. Undefined without an owner.

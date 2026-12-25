@@ -22,10 +22,10 @@ function StageMessage({
   const site = useStageDynamicValues();
   return (
     // A preview is drawn on the surface of a row's card, which is often
-    // coloured: each pill of inline logic follows the colour of the text on
-    // it, as the attribute pills do, rather than the logic block's colour,
+    // coloured: each pill of conditional text follows the colour of the text on
+    // it, as the attribute pills do, rather than the conditional section's colour,
     // which is not legible on every card.
-    <span className="contents [--inline-logic-tone:currentColor]">
+    <span className="contents [--conditional-text-tone:currentColor]">
       <DynamicMessageSummary
         message={message}
         markdown={markdown}
@@ -43,7 +43,7 @@ function StageMessage({
  * How text a participant reads shows in a row's collapsed preview: in the
  * editing language, or in the one a participant reading that language would
  * be shown instead, with each value the interview fills in as the pill the
- * editor shows, and each piece of inline logic as the pill of its versions,
+ * editor shows, and each piece of conditional text as the pill of its versions,
  * as the editor shows it.
  * Markdown is rendered as the participant will read it.
  */

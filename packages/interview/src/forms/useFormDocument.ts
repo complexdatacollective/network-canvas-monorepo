@@ -20,7 +20,7 @@ type FormDocument<Field> = Readonly<{
   reading: FormDocumentReading | undefined;
   /**
    * The fields that the document places, in the order that it places them,
-   * in any version of its logic blocks.
+   * in any version of its conditional sections.
    */
   fields: readonly Field[];
 }>;

@@ -92,16 +92,16 @@ export function pedigreeConfigFromStage(
 export type Person = {
   id: string;
   isEgo: boolean;
-  /** The name they were given, when there is one the stage can read. A label
-   * the stage generated for them is not a name. */
+  /** The name they were given, when there is one the stage can read. Words
+   * that the stage saved for them are not a name. */
   name: string | undefined;
   /**
    * They hold a name the stage cannot read: an encrypted name not yet
    * decrypted (before the passphrase is entered, or while it is being
    * decrypted), one the passphrase could not decrypt, or ciphertext on a
-   * protocol that no longer encrypts. Nobody else is labelled after it, they
-   * are never given a label to save or offered the name question, and the
-   * canvas shows them by a label of their own until the name can be read.
+   * protocol that no longer encrypts. Nobody else is described by it, no
+   * words are saved in its place, they are not offered the name question, and
+   * the stage uses the words for how they are related until it can be read.
    */
   hasUnreadableName: boolean;
   /**
@@ -251,16 +251,16 @@ function wordsFromSexAssignedAtBirth(
 
 /**
  * The fingerprint of a name attribute value, as recorded in the stage
- * metadata's `generatedLabels` for each person the stage gave a label. It is
- * taken from the value as stored, which is ciphertext when the attribute is
- * encrypted, so it identifies the write without the label's text, and any
+ * metadata's `generatedLabels` for each person the stage saved words for. It
+ * is taken from the value as stored, which is ciphertext when the attribute is
+ * encrypted, so it identifies the write without the words themselves, and any
  * later write (even of the same words, which encrypt differently each time)
  * no longer matches it.
  */
 export const nameFingerprint = (value: VariableValue): string => hash(value);
 
 /**
- * Whether the person still holds the label the stage generated for them: they
+ * Whether the person's name is still the words the stage saved for them: they
  * are recorded in `generatedLabels`, and their name attribute holds the very
  * value the stage wrote. A name written since, by the participant here or on
  * another stage, is theirs.
@@ -279,9 +279,9 @@ export function holdsGeneratedLabel(
 
 /**
  * The family as recorded. `generatedLabels` records, by person id, the
- * fingerprint of each label the stage saved as the name of someone the
- * participant left unnamed: someone who still holds that label is read as
- * unnamed, so their label is worked out afresh from the family as it stands.
+ * fingerprint of the words the stage saved as the name of each person the
+ * participant left unnamed: someone whose name is still those words is read as
+ * unnamed, so their words are worked out afresh from the family as it stands.
  * `decryptedNames` holds, by person id, the text of each encrypted name the
  * stage has decrypted; any other encrypted name cannot be read. `standIns`
  * holds the ids of the stand-ins the stage generated (its metadata's
@@ -693,9 +693,9 @@ const isEmpty = (value: VariableValue | undefined) =>
  * The required details not yet given for a person: sex assigned at birth,
  * gender identity where the stage asks it (`asksGenderIdentity`), then every
  * researcher field whose attribute the codebook marks required. Both
- * questions offer "Don't know". A name is never missing: anyone left unnamed
- * is given a label from how they are related to the participant when the
- * participant leaves the stage.
+ * questions offer "Don't know". A name is never missing: words for how they
+ * are related to the participant are saved as the name of anyone left unnamed
+ * when the participant leaves the stage.
  */
 export function missingDetailsFor(
   person: Person,

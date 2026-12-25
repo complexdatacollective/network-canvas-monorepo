@@ -11,16 +11,19 @@ import { isRecord } from '@codaco/shared-consts';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
 import { type VariablePillProps, variablePillSpec } from '../VariablePill.tsx';
-import type { DynamicTextEnvironment } from './editorEnvironment.ts';
+import {
+  type DynamicTextEnvironment,
+  parameterSourceOf,
+} from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
-import { languagesNoteMessage } from './FunctionParameterField.tsx';
 import {
   functionIdOf,
   functionValueName,
   pillDataFor,
   pillUses,
-  readsPill,
-} from './functionPill.ts';
+} from './functionDraft.ts';
+import { languagesNoteMessage } from './FunctionParameterField.tsx';
+import { readsPill } from './functionPill.ts';
 import {
   type FunctionPill,
   functionPillOf,
@@ -30,7 +33,7 @@ import type { ValueNaming } from './valueNaming.ts';
 
 /**
  * Every value in a document, as the editor holds it: its id and data, in the
- * text and in the versions of its inline logic.
+ * text and in the versions of its conditional text.
  */
 const inlineValuesIn = (
   content: unknown,
@@ -50,7 +53,7 @@ const inlineValuesIn = (
       return;
     }
     if (Array.isArray(node.content)) visit(node.content);
-    // The versions of inline logic, and the branches of a logic block.
+    // The versions of conditional text, and the cases of a conditional section.
     if (attrs !== undefined) {
       for (const value of Object.values(attrs)) {
         if (Array.isArray(value)) visit(value);
@@ -137,13 +140,7 @@ export function useFunctionPills({
     focusedPillIn,
     controlsFor,
   } = useFunctionSlots({
-    source: {
-      naming: environment.naming,
-      choices: environment.choices,
-      entities: environment.entities,
-      codebook: environment.codebook,
-      readsDynamicAttributes: true,
-    },
+    source: parameterSourceOf(environment),
     stored,
     refusesFor: (rootId) =>
       readsPill(rootId, stored, environment.owner, environment.codebook),

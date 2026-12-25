@@ -13,20 +13,20 @@ import {
 } from './AttributeMenuPopover.tsx';
 import { useCodebookDefinitionSlot } from './codebookDefinitionSlot.ts';
 import {
-  type DynamicTextEnvironment,
-  type FunctionParameterSource,
+  parameterSourceOf,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
-import { entityGroups, parseFunctionRow } from './entityGroups.ts';
+import { entityGroups, parseFunctionRow, rowPill } from './entityGroups.ts';
 import { functionParameters } from './functionCatalog.ts';
-import { functionValueName, newPill } from './functionPill.ts';
+import { functionValueName } from './functionDraft.ts';
+import { newPill } from './functionPill.ts';
 
 const messages = defineMessages({
   required: {
     id: 'protocolBuilder.localizedMessage.required',
     defaultMessage: 'Required in this wording',
     description:
-      'Note under an entry in the Attribute menu, such as the name of the person, while the researcher edits wording supplied by Network Canvas. Shown when the version of the wording being written must include the entry and does not include it yet.',
+      'Note under an entry in the Attribute menu, such as the name of the person, while the researcher edits wording supplied by Network Canvas. Shown when the case of the wording being written must include the entry and does not include it yet.',
   },
   placeholder: {
     id: 'protocolBuilder.attributeMenu.searchPlaceholder',
@@ -101,17 +101,6 @@ export function AttributeMenu({
   );
 }
 
-/** What the parameters of a function in text can choose from. */
-const parameterSourceOf = (
-  environment: DynamicTextEnvironment,
-): FunctionParameterSource => ({
-  naming: environment.naming,
-  choices: environment.choices,
-  entities: environment.entities,
-  codebook: environment.codebook,
-  readsDynamicAttributes: true,
-});
-
 /** The search box's name, as a screen reader says it: English. */
 const SEARCH_LABEL = 'Find an attribute or function';
 
@@ -145,8 +134,8 @@ function AttributeList({
     }),
     ...(createDynamicAttribute !== undefined &&
       environment.editable && {
-        createDynamicAttribute: (owner) =>
-          createDynamicAttribute(owner, onCreated),
+        createDynamicAttribute: (owner, nameOf) =>
+          createDynamicAttribute(owner, (id) => onCreated(nameOf(id))),
       }),
   });
   const groups: VariablePickerGroup[] =
@@ -162,11 +151,7 @@ function AttributeList({
     <VariablePickerList
       aria-label={label}
       groups={groups}
-      optionPill={(option) =>
-        parseFunctionRow(option.value) === undefined
-          ? environment.naming.pillFor(option.value)
-          : { name: option.label, kind: 'function' }
-      }
+      optionPill={(option) => rowPill(environment.naming, option)}
       searchPlaceholder={intl.formatMessage(messages.placeholder)}
       searchLabel={SEARCH_LABEL}
       fillsHeight

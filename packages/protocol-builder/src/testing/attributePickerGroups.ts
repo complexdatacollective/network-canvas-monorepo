@@ -5,10 +5,15 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
+  attributeGroupMessages,
   entityGroupMessages,
   entityHeading,
   interviewHeading,
 } from '../fields/attributeGroups.ts';
+import {
+  functionRowValue,
+  parseFunctionRow,
+} from '../fields/dynamicText/entityGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
 import type { VariablePillProps } from '../fields/VariablePill.tsx';
@@ -31,7 +36,7 @@ const NICKNAME = dynamicValueNameFor({
   role: 'node',
   id: '0b6d4f3e-9a51-4c7e-8f2d-3e1a5b7c9d01',
 });
-const PLACE = dynamicValueNameFor({
+const ADULT = dynamicValueNameFor({
   kind: 'dynamicAttribute',
   role: 'node',
   id: '7c2e9a14-5d3b-4f86-a0e1-2b4c6d8e0f12',
@@ -59,8 +64,15 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
           type: 'boolean',
           unavailableReason: NO_LABELS,
         },
-        { value: NICKNAME, label: 'Nickname' },
-        { value: PLACE, label: 'Workplace' },
+      ],
+    },
+    {
+      id: 'node-dynamic',
+      label: intl.formatMessage(attributeGroupMessages.dynamic),
+      entity: entityHeading(intl, 'node', undefined),
+      options: [
+        { value: NICKNAME, label: 'Nickname', type: 'text' },
+        { value: ADULT, label: 'Adult', type: 'boolean' },
       ],
     },
     {
@@ -91,13 +103,27 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
       id: 'interview',
       label: intl.formatMessage(entityGroupMessages.functions),
       entity: interviewHeading(intl),
-      options: [{ value: 'now', label: 'Today’s date', type: 'datetime' }],
+      options: [
+        { value: functionRowValue('today', undefined), label: 'Today’s date' },
+      ],
     },
   ];
 }
 
-/** A dynamic attribute's row shows its name in the navy of the kind. */
-export const dynamicPill = (option: VariablePickerOption): VariablePillProps =>
-  parseDynamicValueName(option.value)?.kind === 'dynamicAttribute'
-    ? { name: option.label, kind: 'dynamic' }
-    : { name: option.label };
+/**
+ * A row's pill: an attribute's in the colour of its type, with the border of a
+ * dynamic attribute where it is one, and a function's.
+ */
+export const attributePill = ({
+  value,
+  label,
+  type,
+}: VariablePickerOption): VariablePillProps => ({
+  name: label,
+  ...(parseFunctionRow(value) !== undefined
+    ? { kind: 'function' }
+    : type !== undefined && { kind: type }),
+  ...(parseDynamicValueName(value)?.kind === 'dynamicAttribute' && {
+    dynamic: true,
+  }),
+});

@@ -24,6 +24,7 @@ import {
   collectLocalizedStringSites,
   type LocalizedStringSite,
 } from '../../utils/collectLocalizedStrings.ts';
+import { codebookOwnersIn } from '../../utils/textOwners.ts';
 import {
   type DataFileColumns,
   mapDataFileColumns,
@@ -37,7 +38,7 @@ import {
   migrateFamilyPedigreeStages,
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
-import { TypeLevelOperators } from './filters/filter.ts';
+import { isPresenceOperator } from './filters/filter.ts';
 import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
 import { convertFormsToDocuments } from './form-document-migration.ts';
@@ -658,6 +659,20 @@ const removeEdgeDirection = (codebook: unknown) => {
   }
 };
 
+// Schema 8 accepted any key in the codebook, so a hand-edited file could contain
+// the ones by which schema 9 defines dynamic attributes, with the conditions and
+// functions that they and Labels use. Schema 8 had none of these, so what such a
+// key contains is not a definition, and it is removed.
+const removeCodebookDefinitions = (codebook: unknown) => {
+  if (!isRecord(codebook)) return;
+  delete codebook.interview;
+  for (const { definition } of codebookOwnersIn(codebook)) {
+    delete definition.dynamicAttributes;
+    delete definition.conditions;
+    delete definition.functions;
+  }
+};
+
 /**
  * A schema 9 Network Composer keeps its node types only in its node entries.
  * The schema 8 stage's node type, quick-add attribute and node form become
@@ -957,7 +972,7 @@ const comparesEncryptedAttribute = (codebook: unknown, rule: unknown) => {
   }
   const { type, attribute, operator } = rule.options;
   if (typeof type !== 'string' || typeof attribute !== 'string') return false;
-  if (TypeLevelOperators.safeParse(operator).success) return false;
+  if (isPresenceOperator(operator)) return false;
   const variables = subjectVariables(codebook, 'node', { type });
   const variable = variables[attribute];
   return isRecord(variable) && variable.encrypted === true;
@@ -1487,36 +1502,26 @@ const containerAt = (
 };
 
 /**
- * Every node type in schema 9 has a Label, the built-in dynamic attribute
- * that names each node of the type wherever the interview shows one. Schema
+ * Every node type in schema 9 has a Label, the translatable string that labels
+ * each node of the type wherever the interview shows one. Schema
  * 8 had no Label of any kind (the interview chose an attribute to show by
  * itself), so each node type is given the starting Label in English, the
  * language that the migrated protocol is recorded in
  * (`defaultNodeLabel`, see `default-node-label.ts`), including any type that
  * an earlier step created: it shows the node's name or label where one of
  * its Text attributes has one, and its number otherwise, as the schema 8
- * interview did. Its conditions and functions are added to the node type's
- * own. Nothing in schema 8 text becomes logic: `localizeSite` escapes each
- * schema 8 string, so text that looks like ICU syntax is shown as written.
+ * interview did. The node type has no conditions and functions but those of its
+ * Label (`removeCodebookDefinitions`). Nothing in schema 8 text becomes
+ * conditional text: `localizeSite` escapes each schema 8 string, so text that
+ * looks like ICU syntax is shown as written.
  */
 const addDefaultNodeLabels = (codebook: unknown) => {
   if (!isRecord(codebook) || !isRecord(codebook.node)) return;
   for (const [type, definition] of Object.entries(codebook.node)) {
     if (!isRecord(definition)) continue;
-    const { label, conditions, functions } = defaultNodeLabel(
-      englishNodeLabelWording(DEFAULT_LOCALE),
-    );
     codebook.node[type] = {
       ...definition,
-      label,
-      conditions: {
-        ...(isRecord(definition.conditions) ? definition.conditions : {}),
-        ...conditions,
-      },
-      functions: {
-        ...(isRecord(definition.functions) ? definition.functions : {}),
-        ...functions,
-      },
+      ...defaultNodeLabel(englishNodeLabelWording(DEFAULT_LOCALE)),
     };
   }
 };
@@ -1548,6 +1553,7 @@ const migrateDocument = (
   repairStageLabels(migrated);
   if (!encryptionWasOn(experiments)) removeEncryptedMarks(migrated.codebook);
   removeEdgeDirection(migrated.codebook);
+  removeCodebookDefinitions(migrated.codebook);
   removeContradictoryPassphraseRules(migrated);
   moveAnonymisationTitlesIntoText(migrated, written);
   removeEncryptedAttributeComparisons(migrated);

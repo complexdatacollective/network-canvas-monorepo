@@ -19,6 +19,7 @@ import { chooseInsertItem, openToolbarMenu } from './toolbarMenus';
 
 const item = (label: string): RichTextInsertItem => ({
   key: label,
+  group: 'content',
   place: 'sentence',
   icon: null,
   label,
@@ -28,27 +29,32 @@ const item = (label: string): RichTextInsertItem => ({
 });
 
 describe('matchInsertItems', () => {
-  const items = ['Logic', 'Logic block', 'Horizontal line', 'Emoji'].map(item);
+  const items = [
+    'Conditional text',
+    'Conditional section',
+    'Horizontal line',
+    'Emoji',
+  ].map(item);
   const matched = (typed: string) =>
     matchInsertItems(items, typed).map(({ label }) => label);
 
   it('gives every item for the trigger alone', () => {
     expect(matched('/')).toEqual([
-      'Logic',
-      'Logic block',
+      'Conditional text',
+      'Conditional section',
       'Horizontal line',
       'Emoji',
     ]);
   });
 
   it('gives the items with a word that begins with each word typed, in any order and case', () => {
-    expect(matched('/lo')).toEqual(['Logic', 'Logic block']);
-    expect(matched('/logic bl')).toEqual(['Logic block']);
+    expect(matched('/co')).toEqual(['Conditional text', 'Conditional section']);
+    expect(matched('/section cond')).toEqual(['Conditional section']);
     expect(matched('/LINE ho')).toEqual(['Horizontal line']);
   });
 
   it('gives nothing for the middle of a word', () => {
-    expect(matched('/ogic')).toEqual([]);
+    expect(matched('/ditional')).toEqual([]);
   });
 });
 
@@ -77,6 +83,33 @@ describe('the Insert menu opened by typing a slash', () => {
     const list = await insertList();
     expect(within(list).getAllByRole('option')).toHaveLength(5);
     expect(editor).toHaveFocus();
+  });
+
+  it('has the same groups as the toolbar’s menu, a line before each but the first', async () => {
+    const { user } = await typeInto('/');
+    /** What the list draws, in order: each option, and a line as a dash. */
+    const drawn = async () =>
+      [
+        ...(await insertList()).querySelectorAll(
+          '[role="option"], [data-insert-group-line]',
+        ),
+      ].map((element) =>
+        element.getAttribute('role') === 'option'
+          ? element.querySelector('.font-semibold')?.textContent
+          : '-',
+      );
+    expect(await drawn()).toEqual([
+      'Image',
+      'Audio',
+      'Video',
+      'Horizontal line',
+      '-',
+      'Emoji',
+    ]);
+
+    // Narrowed to one group, there is nothing to separate it from.
+    await user.keyboard('e');
+    await waitFor(async () => expect(await drawn()).toEqual(['Emoji']));
   });
 
   it('narrows as more is typed, and Enter adds the item in place of what was typed', async () => {
@@ -246,6 +279,7 @@ describe('an item that adds what the text lacks', () => {
     missing: boolean,
   ): RichTextInsertItem => ({
     key: 'name',
+    group: 'content',
     place: 'sentence',
     icon: null,
     label: 'Name',

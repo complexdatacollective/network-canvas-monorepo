@@ -328,7 +328,7 @@ const readAssetBlocksInMessage = (
   // The text is always read. Looking for `asset:` in it first would save the
   // reading for most text and miss a file named with the colon escaped
   // (`asset\:id`, `asset&#58;id`), which markdown reads as the same address.
-  // A version of a logic block is a document of its own, whose blocks are
+  // A version of a conditional section is a document of its own, whose blocks are
   // read as the text's own are (see `contentDocument.ts`).
   const structure = messageStructure(message);
   const levels = 'nodes' in structure ? levelTexts(structure.nodes) : [message];
@@ -346,7 +346,7 @@ const readAssetBlocksInMessage = (
 
 /**
  * Every file a localized message names as a block: in its own text, and in
- * each version of a logic block, since any of them may be the one a
+ * each version of a conditional section, since any of them may be the one a
  * participant is shown. A message that cannot be read as ICU is searched as
  * it is written.
  *

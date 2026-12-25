@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  dynamicValueNameFor,
+  type Functions,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
 import {
@@ -412,6 +414,7 @@ describe('stage filters on a Sociogram showing two node types', () => {
         { type: 'Sociogram' }
       >['filter']
     >['rules'][number],
+    functions?: Functions,
   ) => {
     const protocolState: ProtocolPayload = {
       id: 'protocol',
@@ -455,6 +458,7 @@ describe('stage filters on a Sociogram showing two node types', () => {
           layout: LAYOUT,
           background: { concentricCircles: 3 },
           filter: { join: 'AND', rules: [rule] },
+          functions,
           prompts: [{ id: testId('place'), text: { en: 'Place' } }],
         },
       ] satisfies CurrentProtocol['stages'],
@@ -520,6 +524,38 @@ describe('stage filters on a Sociogram showing two node types', () => {
         }),
       ),
     ).toEqual(['alex', 'sam']);
+  });
+
+  it('a function of the stage is worked out for each node', () => {
+    const FIRST_LETTER = testId('function first letter');
+    expect(
+      shown(
+        storeWithFilter(
+          {
+            id: testId('starts-with-s'),
+            type: 'function',
+            options: {
+              function: FIRST_LETTER,
+              operator: 'EXACTLY',
+              value: 'S',
+            },
+          },
+          {
+            [FIRST_LETTER]: {
+              function: 'firstLetters',
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'node',
+                  variableId: NAME,
+                }),
+              },
+              count: { number: 1 },
+            },
+          },
+        ),
+      ),
+    ).toEqual(['sam']);
   });
 
   it('an edge rule keeps both ends of a directed edge', () => {

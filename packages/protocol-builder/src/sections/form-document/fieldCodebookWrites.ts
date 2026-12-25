@@ -17,7 +17,7 @@ import {
   parameterShapeFor,
 } from '../../codebook/variableParameters.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -126,7 +126,7 @@ export type FieldCodebookWrites = Readonly<{
  * row save made the same writes.
  */
 export function useFieldCodebookWrites(
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
 ): FieldCodebookWrites {
   const protocolContext = useProtocolContext();
   const createVariable = useCreateCodebookVariable(subject);

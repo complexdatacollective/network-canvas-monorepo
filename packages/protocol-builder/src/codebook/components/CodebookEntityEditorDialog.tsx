@@ -16,7 +16,6 @@ import {
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
-import { stageDocument } from '../../stageDocument.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
@@ -32,7 +31,6 @@ import {
   stagesLeftWithUnworkableOneToManyTypes,
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
-  stagesWithDraft,
   type StageUsingEdgeType,
 } from '../edgeTypeStages.ts';
 import {
@@ -42,6 +40,7 @@ import {
 } from '../editing.ts';
 import { useNewNodeLabelWording } from '../nodeLabelWording.ts';
 import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
+import { useStageUnderEdit } from '../useStageUnderEdit.ts';
 import {
   refusedWrite,
   useCodebookSectionWrite,
@@ -123,17 +122,24 @@ const dialogTitles = defineMessages({
   },
   editEgo: {
     id: 'protocolBuilder.entitySelect.egoEditLabel',
-    defaultMessage: 'Edit the participant',
+    defaultMessage: 'Edit the ego',
     description:
-      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the participant (the person being interviewed).',
+      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the ego (the person being interviewed).',
+  },
+  editInterview: {
+    id: 'protocolBuilder.entityEditorDialog.interviewEditTitle',
+    defaultMessage: 'Edit the interview',
+    description:
+      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the interview as a whole.',
   },
 });
 
 const dialogTitle = (
-  entity: RuleEntityTarget | 'ego',
+  entity: CodebookSubject['entity'],
   mode: 'create' | 'edit',
 ): MessageDescriptor => {
   if (entity === 'ego') return dialogTitles.editEgo;
+  if (entity === 'interview') return dialogTitles.editInterview;
   if (entity === 'node') {
     return mode === 'create' ? dialogTitles.createNode : dialogTitles.editNode;
   }
@@ -198,14 +204,14 @@ export type CodebookEntityEditorSession = Readonly<
       }
     | {
         key: string;
-        /** The participant, who is only ever edited. */
-        entity: 'ego';
+        /** The participant or the interview, which are only ever edited. */
+        entity: 'ego' | 'interview';
         mode: 'edit';
       }
   ) & {
     /**
-     * The definition to open the editor to: `LABEL_DEFINITION_KEY` for a
-     * node type's Label, or the id of a dynamic attribute.
+     * The definition to open the editor to: `'label'` for a node type's
+     * Label, or the id of a dynamic attribute.
      */
     focus?: string;
   }
@@ -258,7 +264,8 @@ function EntityEditorDialog({
   unavailableReason,
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
-  const { codebook, orderedStages } = useProtocolContext();
+  const { codebook } = useProtocolContext();
+  const { draft: stageUnderEdit, judgedStages } = useStageUnderEdit();
   const labelWording = useNewNodeLabelWording();
   const createEntity = useCreateCodebookEntity();
   const writeSection = useCodebookSectionWrite();
@@ -266,9 +273,12 @@ function EntityEditorDialog({
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
   const stageEdit = useContext(StageEditorFormContext);
   const { entity, mode } = session;
-  const typeId = session.entity === 'ego' ? '' : session.typeId;
+  const typeId = 'typeId' in session ? session.typeId : '';
   const subject: CodebookSubject = useMemo(
-    () => (entity === 'ego' ? { entity } : { entity, type: typeId }),
+    () =>
+      entity === 'ego' || entity === 'interview'
+        ? { entity }
+        : { entity, type: typeId },
     [entity, typeId],
   );
 
@@ -310,20 +320,6 @@ function EntityEditorDialog({
     [codebook, entity, mode, typeId],
   );
 
-  /*
-    Inside a stage edit, the stage under edit is judged as the researcher has
-    it now rather than as the protocol last stored it.
-  */
-  const stageUnderEdit = () =>
-    stageEdit === null
-      ? undefined
-      : stageDocument(stageEdit.identity, stageEdit.liveDraft());
-  const judgedStages = () => {
-    const draft = stageUnderEdit();
-    return stageEdit === null || draft === undefined
-      ? orderedStages
-      : stagesWithDraft(orderedStages, stageEdit.identity.id, draft);
-  };
   const edgeType: EdgeTypeEditing | undefined = (() => {
     if (entity !== 'edge') return undefined;
     const nodeTypes = Object.entries(codebook.node ?? {}).map(

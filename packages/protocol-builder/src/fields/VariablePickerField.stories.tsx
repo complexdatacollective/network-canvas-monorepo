@@ -8,7 +8,7 @@ import type { VariableType } from '@codaco/protocol-validation';
 
 import {
   ANOTHER_FIELD,
-  dynamicPill,
+  attributePill,
   useAttributeGroups,
 } from '../testing/attributePickerGroups.ts';
 import type { VariableNameScope } from './variableNameRules.ts';
@@ -455,7 +455,7 @@ function GroupedHarness() {
         label={FIELD_LABEL}
         component={VariablePickerField}
         groups={groups}
-        optionPill={dynamicPill}
+        optionPill={attributePill}
         value={value}
         onChange={setValue}
       />
@@ -477,7 +477,12 @@ export const Groups: Story = {
     const headings = [
       ...listbox.querySelectorAll('[data-attribute-group]'),
     ].map((group) => group.getAttribute('data-attribute-group'));
-    await expect(headings).toEqual(['node', 'ego', 'interview']);
+    await expect(headings).toEqual([
+      'node',
+      'node-dynamic',
+      'ego',
+      'interview',
+    ]);
     // Headed by entity, as the Insert attribute menu heads them.
     await expect(
       within(listbox).getByText('Node', { selector: '[data-entity-heading]' }),
@@ -502,15 +507,17 @@ export const Groups: Story = {
       'Select an attribute',
     );
 
-    // A dynamic attribute of the node's type is listed with the node's
-    // attributes, and its row shows its name.
+    // A dynamic attribute of the node's type is listed after the node's
+    // attributes, in the colour of its own type, with the border of one.
     const nickname = within(listbox).getByRole('option', { name: 'Nickname' });
     await expect(nickname.closest('[data-attribute-group]')).toHaveAttribute(
       'data-attribute-group',
-      'node',
+      'node-dynamic',
     );
     await expect(
-      nickname.querySelector('data[data-attribute-type="dynamic"]'),
+      nickname.querySelector(
+        'data[data-attribute-type="text"][data-attribute-dynamic]',
+      ),
     ).not.toBeNull();
   },
 };

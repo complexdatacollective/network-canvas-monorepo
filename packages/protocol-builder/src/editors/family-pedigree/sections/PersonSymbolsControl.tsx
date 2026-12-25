@@ -23,7 +23,7 @@ import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
 import { familyPedigreeMessages as messages } from './pedigreeMessages.ts';
@@ -91,7 +91,7 @@ const choiceFor = (state: PersonSymbolState): SymbolChoice => {
  */
 export default function PersonSymbolsControl({
   personSubject,
-}: Readonly<{ personSubject: Extract<CodebookSubject, { entity: 'node' }> }>) {
+}: Readonly<{ personSubject: Extract<AttributeSubject, { entity: 'node' }> }>) {
   const intl = useAppIntl();
   const { readOnly, savedFields } = useStageEditorForm();
   const protocolContext = useProtocolContext();

@@ -36,7 +36,7 @@ import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
 /**
  * Build the CEGRM demonstration interview. The pedigree is a hereditary
  * breast/ovarian cancer (HBOC) family whose cancer descends the maternal line
- * (autosomal dominant); the ego "Jane" is at risk. Resource exchanges,
+ * (autosomal dominant); the participant is at risk. Resource exchanges,
  * disseminator/barrier roles and non-blood kin are seeded to mirror the paper's
  * worked example so every stage opens already populated.
  *
@@ -312,7 +312,8 @@ export function buildCegrmInterview(seed: number, recordedOnly = false) {
 
   // Generation 3 — ego, her sister, and her (affinal, married-in) husband.
   kin('ego', {
-    [NAME_VAR]: 'Jane',
+    // Every screen of the map shows her as the participant.
+    [NAME_VAR]: 'You',
     [EGO_VAR]: true,
     [SEX_VAR]: ['female'],
     [KIN_TYPE_VAR]: ['biological'],
@@ -339,8 +340,9 @@ export function buildCegrmInterview(seed: number, recordedOnly = false) {
     [FEELINGS_OUT_VAR]: true,
   });
 
-  // Generation 4 — ego's children (at risk). Jane provides practical support to
-  // her daughter but does not receive it — a one-way exchange (…Out only).
+  // Generation 4 — ego's children (at risk). The participant provides
+  // practical support to her daughter but does not receive it — a one-way
+  // exchange (…Out only).
   kin('daughter', {
     [NAME_VAR]: 'Ada',
     [SEX_VAR]: ['female'],
@@ -354,7 +356,7 @@ export function buildCegrmInterview(seed: number, recordedOnly = false) {
   });
 
   // Non-blood ("fictive") kin — the friends and colleagues CEGRM adds alongside
-  // the family. Jane confides fully in her best friend, shares feelings with a
+  // the family. She confides fully in her best friend, shares feelings with a
   // childhood friend, and receives one-way information from a colleague.
   nonKin('bestfriend', {
     [NAME_VAR]: 'Priya',

@@ -508,7 +508,7 @@ const RULE_TYPES: readonly RuleTypeOption[] = [
     value: 'node',
   },
   {
-    label: 'Participant - compare one of the participant’s attributes.',
+    label: 'Ego - compare one of the attributes of the ego.',
     value: 'ego',
   },
 ];
@@ -527,7 +527,7 @@ const renderRuleEditor = () => {
         open
         seed={{ type: '' }}
         ruleTypes={RULE_TYPES}
-        allowedTargets={ruleSetTargets('query')}
+        allowedTargets={ruleSetTargets('skipLogic')}
         onSave={() => undefined}
         onCancel={() => undefined}
       />
@@ -549,13 +549,13 @@ describe('the sites Architect refused creation at stay creation-free', () => {
 
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - compare one of the participant’s attributes.',
+        name: 'Ego - compare one of the attributes of the ego.',
       }),
     );
 
     await expectCreationFree(
       user,
-      await waitFor(() => attributeField('Participant attribute')),
+      await waitFor(() => attributeField('Ego attribute')),
       'The rule builder’s ego attribute',
     );
   });

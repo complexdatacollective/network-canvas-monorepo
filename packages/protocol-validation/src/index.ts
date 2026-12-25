@@ -2,12 +2,16 @@ import { asEntityAttributeReference } from './schemas/9/entity-attribute-referen
 import { getAssetMimeType } from './utils/asset-mime-type.ts';
 import {
   collectAssetReferences,
+  collectDynamicAttributeReferences,
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectEntityTypeUses,
   collectLayoutReferences,
   collectStageReferences,
   declaredStageReferenceSites,
+  type EntityTypeWithAttributes,
+  entityTypeWithAttributes,
 } from './utils/collectEntityAttributeReferences.ts';
 import { describeProtocolFileError } from './utils/describeProtocolFileError.ts';
 import {
@@ -36,6 +40,7 @@ import {
 import { toReportableProtocolError } from './utils/reportableProtocolError.ts';
 import type {
   AssetReferenceHit,
+  DynamicAttributeReferenceHit,
   EntityAttributeReferenceHit,
   EntityTypeReferenceHit,
   StageReferenceHit,
@@ -128,21 +133,21 @@ export {
   pluralValueExamples,
 } from './localization/dynamicValueMessages.ts';
 // Text of several lines read as a document: markdown, a form's fields, and
-// logic blocks. The one reader and printer that every consumer uses, and the
-// choice that a logic block or a dynamic attribute makes.
+// conditional sections. The one reader and printer that every consumer uses, and the
+// choice that a conditional section or a dynamic attribute makes.
 export {
   type ContentLogic,
   type ContentNode,
   type ContentNodes,
   fieldIdsIn,
   type InlineContent,
-  type InlineLogic,
+  type ConditionalText,
   type InlineNode,
-  logicBlocksIn,
+  conditionalSectionsIn,
   logicSwitchNodes,
   printContentDocument,
   readContentDocument,
-  readInlineLogic,
+  readConditionalText,
 } from './localization/contentDocument.ts';
 export {
   fieldBlockMarkdown,
@@ -170,7 +175,7 @@ export {
   fieldIdsInDocument,
   formFieldPlacement,
 } from './localization/formFieldLocales.ts';
-// Logic: the one model of a logic block and of inline logic, the one choice
+// Logic: the one model of a conditional section and of conditional text, the one choice
 // between its versions, and what it reads.
 export {
   type Logic,
@@ -230,6 +235,7 @@ export {
   type MessageSwitch,
   type MessageVersion,
   emptiedSelectVersions,
+  flatMapMessageNodes,
   messageStructure,
   printMessageStructure,
 } from './localization/messageStructure.ts';
@@ -289,6 +295,7 @@ export {
   type PedigreeSexAssignedAtBirth,
 } from './schemas/9/family-pedigree-values.ts';
 export {
+  heldTranslations,
   type LocalizedString,
   type LocalizedStringFormat,
   type LocalizedTextLines,
@@ -308,9 +315,10 @@ export {
   CASED_VARIABLE_TYPES,
   DYNAMIC_VALUE_ROLES,
   DYNAMIC_VALUE_VARIABLE_TYPES,
+  attributeIdNamed,
   type AttributeDynamicValueRole,
-  codebookDefinitionValueContext,
   conditionsContextOf,
+  type DynamicValueDynamicAttribute,
   type DynamicValueForm,
   type DynamicValueName,
   type DynamicValueReference,
@@ -336,53 +344,119 @@ export {
   isAttributeDynamicValueRole,
   isLabelledDynamicValueRole,
   type LabelledDynamicValueRole,
+  labelValueContext,
   optionCaseKey,
   optionIdFromCaseKey,
+  ownDynamicAttributeName,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   rewriteDynamicValueReferences,
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
-// Dynamic attributes: values of a codebook entity type, each a name and one
-// line of text with inline logic, among them every node type's Label.
+// A node type's Label: the translatable string that labels its nodes.
+export { type Label, LabelSchema } from './schemas/9/codebook/label.ts';
+// Dynamic attributes: attributes that a researcher defines, whose values are
+// worked out during the interview.
 export {
   type CodebookDynamicAttribute,
   type CodebookDynamicAttributes,
   CodebookDynamicAttributeSchema,
   CodebookDynamicAttributesSchema,
-  codebookDefinitionsOf,
-  CodebookTextSchema,
-  codebookTextOf,
   createDynamicAttributeId,
-  definitionKeysIn,
-  type DynamicAttributeOwner,
-  dynamicAttributeMayShow,
-  dynamicAttributesShownBy,
-  dynamicAttributeValueNames,
-  type Label,
-  LABEL_DEFINITION_KEY,
+  type DateValue,
+  DYNAMIC_ATTRIBUTE_TYPES,
+  type DynamicAttributeType,
+  type DynamicAttributeValue,
+  isDynamicAttributeType,
+  isValueCases,
+  type NamedValue,
+  type NumberValue,
+  type OptionValue,
+  type ValueCase,
+  type ValueCases,
 } from './schemas/9/dynamic-attributes.ts';
-// What text reads: the one walk of the names it reads, through the
-// conditions, functions, dynamic attributes and node Labels it names.
+export { dynamicAttributeTypesFor } from './schemas/9/owner-values.ts';
+// The owners of definitions in a codebook, and what it has of each.
 export {
+  type DefinitionOwner,
+  definitionOwnersOf,
+  ownerDefinitionOf,
+  ownerPath,
+} from './schemas/9/codebook/owners.ts';
+// The names that one definition writes, and those of the functions that rules
+// compare.
+export { valueNamesIn } from './schemas/9/definition-names.ts';
+export { functionNamesInRules } from './schemas/9/used-definitions.ts';
+// What the codebook's definitions read, with the path of each read, and what
+// depends on a definition. The walk of what text and rules read, by role, is
+// `text-reads.ts`.
+export {
+  type DefinitionRead,
+  definitionMayRead,
+  definitionReads,
+  type DefinitionRef,
+  dynamicAttributeReadsEncrypted,
+  dynamicAttributesReading,
+  labelRef,
+  nameReads,
+  readsReachedFrom,
+  storedDefinition,
+} from './schemas/9/definition-graph.ts';
+// Every problem with one dynamic attribute, as the schema and its editor both
+// report them.
+export {
+  type DynamicAttributeProblem,
+  type DynamicAttributeProblemCode,
+  findDynamicAttributeProblems,
+} from './schemas/9/dynamic-attribute-checks.ts';
+// Whether a rule names a dynamic attribute, and which rules each place that
+// contains them can have.
+export { namesDynamicAttribute } from './schemas/9/rule-attributes.ts';
+export {
+  RULE_SITES,
+  type RuleSite,
+  ruleSiteAllowsFunction,
+  type RuleSiteDefinition,
+  type StageRules,
+  stageRulesOf,
+} from './schemas/9/rule-sites.ts';
+// The attributes that are written to one export file. Also its own subpath,
+// `./exported-attributes`.
+export {
+  type ExportedAttribute,
+  exportedAttributes,
+  type ExportedAttributesCodebook,
+  type ExportedAttributesScope,
+} from './utils/exportedAttributes.ts';
+// What of a codebook the values in it are read from.
+export type {
+  ValuesCodebook,
+  ValuesOwner,
+  ValuesVariable,
+} from './schemas/9/codebook/values-codebook.ts';
+// What text and rules read, by the role of each entity: the walk of the names
+// that they read, through the conditions, functions, dynamic attributes and node
+// Labels that those name. The walk of what the codebook's definitions read, with
+// paths, is `definition-graph.ts`.
+export {
+  type AttributeRead,
+  attributesReadBy,
   codebookDynamicAttributeStarts,
+  encryptedAnswerReadBy,
+  networkReadThrough,
   type TextRead,
   type TextReadPlace,
-  type TextReadsCodebook,
-  type TextReadsDefinition,
   type TextReadStart,
   textReads,
 } from './schemas/9/text-reads.ts';
 // Functions: calculations that Network Canvas provides, each use stored by
 // id beside its owner's conditions.
 export {
-  attributesReadByFunction,
   createFunctionId,
   type FindAttributeSearch,
   findAttributeCandidates,
   FUNCTION_DEFINITIONS,
   FUNCTION_KINDS,
-  FUNCTION_RESULT_TYPES,
   type FunctionDefinition,
   type FunctionInput,
   functionInputs,
@@ -397,13 +471,14 @@ export {
   type FunctionValueType,
   FunctionNodeRoleSchema,
   type Functions,
-  functionReadsDynamicAttribute,
+  functionRolesRead,
   FunctionsSchema,
   type FunctionUse,
   FunctionUseSchema,
+  isFunctionKind,
   valueReadsFunction,
+  valueTypeFits,
 } from './schemas/9/functions.ts';
-export { encryptedAttributeReadBy } from './schemas/9/function-validation.ts';
 // The starting Label: Network Canvas's wording for a node's Label, which
 // every node type is created with; and the one lookup of a node type's Label.
 export {
@@ -423,9 +498,8 @@ export {
 // One line of markdown, with values between its pieces, as the words it
 // shows.
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
-// The protocol's check of its dynamic attributes.
-export { findDynamicAttributeProblems } from './schemas/9/dynamic-attribute-validation.ts';
 export {
+  codebookOptionOwners,
   removedOptionIds,
   withoutRemovedOptionVersions,
   withoutVersionsForRemovedOptions,
@@ -443,10 +517,9 @@ export {
   createConditionId,
   type EdgeCountComparison,
   EdgeCountComparisons,
+  isConditionRole,
   edgeCountNeedsValue,
   type EdgeCountRule,
-  type FunctionRule,
-  FunctionRuleSchema,
   isEdgeCountRule,
 } from './schemas/9/conditions.ts';
 export {
@@ -702,6 +775,7 @@ export {
   getSingleStageNodeType,
   getStageNodeTypes,
   nodeTypeCapabilityOf,
+  stageTextPlace,
 } from './schemas/9/stage-capabilities.ts';
 export {
   type ResolvedSubject,
@@ -725,16 +799,21 @@ export {
   asEntityAttributeReference,
   type AssetReferenceHit,
   collectAssetReferences,
+  collectDynamicAttributeReferences,
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectEntityTypeUses,
   collectLayoutReferences,
   collectStageReferences,
   createNetcanvasReader,
   declaredStageReferenceSites,
   describeProtocolFileError,
+  type DynamicAttributeReferenceHit,
   type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
+  type EntityTypeWithAttributes,
+  entityTypeWithAttributes,
   type ExtractedAsset,
   type ExtractedAssets,
   extractProtocol,

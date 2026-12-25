@@ -557,7 +557,7 @@ describe('the attribute slots', () => {
     const required = rules.getByRole('checkbox', { name: 'Required' });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
-      'Not available for this stage. Every family member is always given a name, either the one provided by the participant, or a label based on their relationship to the participant that is automatically generated.',
+      'Not available for this stage. Participants can leave a name blank. A description of the family member’s relationship to the participant is stored as their name when the participant leaves the stage.',
     );
   });
 
@@ -1378,7 +1378,7 @@ describe('the gender identity options, which this stage manages', () => {
   });
 
   // The stage's own text may choose its wording by the person's gender
-  // identity, in inline logic. A version written for an option removed here
+  // identity, in conditional text. A version written for an option removed here
   // names an option the attribute no longer has, which the stage's check
   // refuses, so it goes with the option and the stage still saves.
   it('takes the version written for a removed option out of the stage’s text, and the stage saves', async () => {

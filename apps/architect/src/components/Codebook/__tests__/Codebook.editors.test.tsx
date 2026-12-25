@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
+import { deleteDynamicAttributeAsync } from '~/ducks/modules/protocol/codebook';
 import { getCodebook } from '~/selectors/protocol';
 import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
@@ -9,6 +11,7 @@ import { developmentProtocol } from '~/templates/development-protocol';
 import { renderCodebook, sectionNamed } from './renderCodebook';
 
 const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
+const READER = '7e2d3b5f-6c8e-4f9a-8b1c-2d3e4f5a6b7c';
 const DYNAMIC_ATTRIBUTE = '6f1c2a4e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
 
 const typeNames = (
@@ -201,84 +204,168 @@ describe('the codebook’s editors', () => {
     expect(search).toHaveValue('venue');
   });
 
-  it('lists each node type’s label first', () => {
-    renderCodebook({
-      prepare: (protocol) => {
-        const person = protocol.codebook.node?.[PERSON];
-        if (person === undefined) throw new Error('No Person node type.');
-        person.dynamicAttributes = {
-          [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
-        };
-      },
-    });
+  it.each([
+    ['the ego', 'Ego', 'Edit the ego'],
+    ['the interview', 'Interview', 'Edit the interview'],
+  ])(
+    'opens the dynamic attributes of %s for editing',
+    async (_owner, section, title) => {
+      const { user } = renderCodebook();
 
-    const rows = within(sectionNamed('person')).getAllByRole('rowheader');
-    expect(rows[0]).toHaveTextContent(/^label.*Text shown on the node$/);
-    expect(rows[1]).toHaveTextContent(/^Short name/);
-  });
+      await user.click(
+        screen.getByRole('button', {
+          name: `Edit dynamic attributes of ${section}`,
+        }),
+      );
+      const dialog = await screen.findByRole('dialog', { name: title });
+      expect(
+        within(dialog).getByRole('heading', { name: 'Dynamic attributes' }),
+      ).toBeInTheDocument();
+    },
+  );
 
-  it('opens the participant’s dynamic attributes for editing', async () => {
-    const { user } = renderCodebook();
-
-    await user.click(
-      screen.getByRole('button', { name: 'Edit dynamic attributes of Ego' }),
-    );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Edit the participant',
-    });
-    expect(
-      within(dialog).getByRole('heading', { name: 'Dynamic attributes' }),
-    ).toBeInTheDocument();
-  });
-
-  it('opens a node type’s label from its row, in the dialog that edits a dynamic attribute', async () => {
+  it('opens a node type’s label from its row, in the editor of the node type', async () => {
     const { user } = renderCodebook();
 
     await user.click(
       screen.getByRole('button', { name: 'Edit the label of person' }),
     );
-    await screen.findByRole('dialog', { name: 'Edit this node type' });
     const dialog = await screen.findByRole('dialog', {
-      name: 'Edit this dynamic attribute',
+      name: 'Edit this node type',
     });
-    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
-      'label',
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('textbox', { name: /^Label/ }),
+      ).toHaveFocus(),
     );
   });
 
   it.each([
-    ['a node type’s', 'Short name'],
-    ['the participant’s', 'Greeting'],
+    ['a node type’s', 'Short name', 'Dynamic attribute for person nodes'],
+    ['the ego’s', 'Greeting', 'Dynamic attribute for the ego'],
+    ['the interview’s', 'Study name', 'Dynamic attribute for the interview'],
   ] as const)(
-    'opens %s dynamic attribute from its row, in its own dialog',
-    async (_whose, name) => {
-      const { user } = renderCodebook({
-        prepare: (protocol) => {
-          const person = protocol.codebook.node?.[PERSON];
+    'opens %s dynamic attribute from its row, and saves it',
+    async (_whose, name, title) => {
+      const owning = (called: string) => ({
+        dynamicAttributes: {
+          [DYNAMIC_ATTRIBUTE]: {
+            name: called,
+            type: 'number' as const,
+            value: { number: 3 },
+          },
+        },
+      });
+      const { user, store } = renderCodebook({
+        prepare: ({ codebook }) => {
+          const person = codebook.node?.[PERSON];
           if (person === undefined) throw new Error('No Person node type.');
-          person.dynamicAttributes = {
-            [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
-          };
-          protocol.codebook.ego = {
-            ...protocol.codebook.ego,
-            dynamicAttributes: {
-              [DYNAMIC_ATTRIBUTE]: { name: 'Greeting', text: { en: 'Hello' } },
-            },
-          };
+          if (name === 'Short name') Object.assign(person, owning(name));
+          if (name === 'Greeting') {
+            codebook.ego = { ...codebook.ego, ...owning(name) };
+          }
+          if (name === 'Study name') codebook.interview = owning(name);
         },
       });
 
       await user.click(
         screen.getByRole('button', { name: `Edit dynamic attribute ${name}` }),
       );
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Edit this dynamic attribute',
-      });
+      const dialog = await screen.findByRole('dialog', { name: title });
+      const field = within(dialog).getByRole('textbox', { name: /^Name/ });
+      expect(field).toHaveValue(name);
+      await user.type(field, ' 2');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      const { node, ego, interview } = getCodebook(store.getState()) ?? {};
       expect(
-        within(dialog).getByRole('textbox', { name: /^Name/ }),
-      ).toHaveValue(name);
+        [node?.[PERSON], ego, interview].map(
+          (owner) => owner?.dynamicAttributes?.[DYNAMIC_ATTRIBUTE]?.name,
+        ),
+      ).toContain(`${name} 2`);
     },
   );
+
+  it('creates a dynamic attribute of the interview, and moves to it', async () => {
+    const { user } = renderCodebook();
+    await user.click(
+      screen.getByRole('button', { name: 'Create dynamic attribute' }),
+    );
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'Dynamic attribute for the interview',
+      }),
+    );
+    await user.type(dialog.getByRole('textbox', { name: /^Name/ }), 'Wave');
+    await user.selectOptions(
+      dialog.getByRole('combobox', { name: /^Type/ }),
+      'Number',
+    );
+    await user.click(await dialog.findByRole('combobox', { name: /^Value/ }));
+    await user.click(await screen.findByRole('option', { name: /^A number/ }));
+    await user.type(dialog.getByRole('textbox', { name: /^Value/ }), '2');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Edit dynamic attribute Wave' }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('deletes a dynamic attribute from its row, unless something uses it', async () => {
+    const { user, store } = renderCodebook({
+      prepare: ({ codebook }) => {
+        codebook.interview = {
+          dynamicAttributes: {
+            [DYNAMIC_ATTRIBUTE]: {
+              name: 'Wave',
+              type: 'number',
+              value: { number: 1 },
+            },
+            [READER]: {
+              name: 'Next wave',
+              type: 'number',
+              value: {
+                value: dynamicValueNameFor({
+                  kind: 'interviewDynamicAttribute',
+                  id: DYNAMIC_ATTRIBUTE,
+                }),
+              },
+            },
+          },
+        };
+      },
+    });
+    const remove = (name: string) =>
+      screen.getByRole('button', { name: `Delete dynamic attribute ${name}` });
+    expect(remove('Wave')).toHaveAttribute('aria-disabled', 'true');
+    expect(remove('Wave')).toHaveAccessibleDescription(
+      'To delete this attribute, first remove it from the places listed under “Used in”.',
+    );
+    // The store is asked again, whatever the page would offer.
+    await expect(
+      store
+        .dispatch(
+          deleteDynamicAttributeAsync({
+            owner: { entity: 'interview' },
+            id: DYNAMIC_ATTRIBUTE,
+          }),
+        )
+        .unwrap(),
+    ).rejects.toThrow(/in use and cannot be deleted/);
+
+    for (const name of ['Next wave', 'Wave']) {
+      await user.click(remove(name));
+      const asked = globalThis.__architectDialogMocks.confirm.mock.lastCall;
+      await act(async () => {
+        await asked?.[0]?.onConfirm?.();
+      });
+    }
+    // An interview that has nothing has no section in the codebook.
+    expect(getCodebook(store.getState())).not.toHaveProperty('interview');
+  });
 
   it('the section of an edge type shows Directed and its rules in words', () => {
     const PROFESSIONAL = templateTypeId(

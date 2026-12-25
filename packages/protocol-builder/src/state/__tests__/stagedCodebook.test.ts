@@ -12,6 +12,7 @@ import {
   mergeSection,
   NOTHING_STAGED,
   overlaySection,
+  overlaySections,
   stageSectionChange,
 } from '../stagedCodebook.ts';
 
@@ -828,7 +829,50 @@ describe('codebookWithStaged', () => {
   });
 });
 
+describe('the interview, whose section is absent while it is empty', () => {
+  const INTERVIEW = sectionId({ kind: 'codebookInterview' });
+  const total = { dynamicAttributes: { a: { name: 'total' } } };
+  const both = {
+    dynamicAttributes: { a: { name: 'total' }, b: { name: 'mean' } },
+  };
+
+  it('is added to the codebook by a staged dynamic attribute, and removed with the last', () => {
+    expect(
+      codebookWithStaged({}, { [INTERVIEW]: { base: null, edited: total } }),
+    ).toHaveProperty('interview', total);
+    expect(
+      codebookWithStaged(
+        { interview: total },
+        { [INTERVIEW]: { base: total, edited: {} } },
+      ).interview,
+    ).toBeUndefined();
+  });
+
+  it('keeps a staged addition when a collaborator removed the rest of the section', () => {
+    expect(
+      overlaySections({ [INTERVIEW]: { base: total, edited: both } }, {})[
+        INTERVIEW
+      ],
+    ).toEqual({ dynamicAttributes: { b: { name: 'mean' } } });
+  });
+
+  it('is not staged by an edit that leaves it empty', () => {
+    expect(
+      stageSectionChange(NOTHING_STAGED, INTERVIEW, undefined, () => ({}), {}),
+    ).toEqual(NOTHING_STAGED);
+  });
+});
+
 describe('protocolSections', () => {
+  it('splits the interview into a section of its own', () => {
+    const interview = { dynamicAttributes: { a: { name: 'total' } } };
+    expect(
+      protocolSections({ codebook: { interview }, stages: [] }).get(
+        sectionId({ kind: 'codebookInterview' }),
+      ),
+    ).toEqual(interview);
+  });
+
   it('splits each layout into a section of its own', () => {
     const layoutId = testVariableId('sociogram layout');
     const sections = protocolSections({

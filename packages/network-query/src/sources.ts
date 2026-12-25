@@ -1,31 +1,19 @@
 import type {
-  Codebook,
   Conditions,
   ContextualValues,
   DynamicValueRole,
   Functions,
   IntrinsicDynamicValue,
-  Variable,
+  ValuesCodebook,
+  ValuesVariable,
 } from '@codaco/protocol-validation';
 import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
 
 import type { ConnectivityIndex } from './connectivity.ts';
+import { isStoredEncrypted } from './encrypted.ts';
 import type { NetworkIndex } from './networkIndex.ts';
-
-/**
- * What a condition is asked of, where its text is shown: the attributes of
- * each entity on screen by role (the participant's under `ego`), the id of
- * each one that is saved in the network, the node type the node roles are
- * of, and how the network's nodes are connected.
- */
-export type ConditionSubjects = Readonly<{
-  attributes: Readonly<
-    Partial<Record<DynamicValueRole, Readonly<Record<string, unknown>>>>
-  >;
-  entityIds?: Readonly<Partial<Record<DynamicValueRole, string>>> | undefined;
-  nodeType?: string | undefined;
-  connectivity?: ConnectivityIndex | undefined;
-}>;
+import { variablesIn } from './owners.ts';
+import type { ValueCache } from './valueCache.ts';
 
 /**
  * An attribute as its host stores it: a value, or a value that is stored
@@ -44,82 +32,97 @@ export type AttributeReading =
     }>;
 
 /**
- * What logic can read at one place in an interview, or about one synthetic
- * participant: the attributes of each entity on screen by role, with the
- * codebook variables that describe them, the values that the interview itself
- * knows, the label that the host shows for a node on screen in place of its
- * Label, and the conditions and uses of
- * functions that logic can choose by, with what they are asked of (see
- * `ConditionSubjects`).
+ * What values are read from at one place in an interview, or about one
+ * synthetic participant: the attributes of each entity on screen by role, with
+ * its entity type, the values that the interview itself knows, the codebook,
+ * whose variables describe the attributes and whose dynamic attributes are
+ * worked out, the label that the host shows for a node on screen in place of
+ * its Label, the conditions and uses of functions that text and logic can
+ * choose by, and the network that both read.
  *
  * A role with no attributes is not on screen, so a value about it reads as
  * missing; so does anything that a caller does not supply.
  */
-export type LogicSources = ConditionSubjects &
-  Readonly<{
-    intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    /**
-     * The contextual values that the place showing built-in wording supplies,
-     * by the argument name the wording uses for each (see protocol-
-     * validation's `contextual-values.ts`): the stage's node type, a number
-     * of nodes, a family member's name. Only the wording that the place
-     * shows reads them; codebook text never does.
-     */
-    contextual?: ContextualValues;
-    /**
-     * The label that the host shows for a node on screen in place of its
-     * codebook Label, by role: the Family Pedigree's person form names a
-     * person who is not added yet, and the participant as "You". Only the
-     * text and logic of the place that shows the node read it; codebook text
-     * (a node type's Label and dynamic attributes) never does, and reads the
-     * node type's own Label.
-     */
-    labelOverrides?: Readonly<Partial<Record<DynamicValueRole, string>>>;
-    /** The conditions that logic can choose by, by id. */
-    conditions?: Conditions | undefined;
-    /**
-     * Conditions already judged, by id, for a caller that judges them itself
-     * (a node's label, which follows each one closely). A condition without
-     * an entry is judged from `conditions`.
-     */
-    conditionFacts?: Readonly<Record<string, boolean>>;
-    variablesFor?: (
-      role: DynamicValueRole,
-    ) => Readonly<Record<string, Variable>> | undefined;
-    /** The uses of functions that text and rules here read, by id. */
-    functions?: Functions | undefined;
-    /** The network's nodes in order: what Node number and Number of nodes read. */
-    network?: NetworkIndex | undefined;
-    /**
-     * The Node number of a node that is not in the network yet (a roster
-     * item, by its place in the roster list), by role.
-     */
-    nodeNumbers?: Readonly<Partial<Record<DynamicValueRole, number>>>;
-    /**
-     * The entity type of each node and edge on screen, by role: which
-     * codebook entity type's dynamic attributes and Label text reads on it.
-     */
-    types?: Readonly<Partial<Record<DynamicValueRole, string>>>;
-    /** The codebook, whose entity types' dynamic attributes text shows. */
-    codebook?: Codebook | undefined;
-    /**
-     * The roles whose node text shows only by its label, so their attributes
-     * read as missing: the nodes a census prompt is about, on a prompt about
-     * several node types (`dynamicValueLabelOnlyRolesAt`).
-     */
-    labelOnlyRoles?: ReadonlySet<DynamicValueRole> | undefined;
-    /**
-     * How the host reads an attribute, for one that may be stored
-     * encrypted. Absent, an attribute is the value that `attributes` gives.
-     * It is asked only about an attribute that `attributes` stores an answer
-     * for (the ciphertext, for an encrypted one), so an encrypted attribute
-     * that was never answered stays missing.
-     */
-    readAttribute?: (
-      role: DynamicValueRole,
-      variableId: string,
-    ) => AttributeReading;
-  }>;
+export type LogicSources = Readonly<{
+  /** The attributes of each entity on screen, the participant's under `ego`. */
+  attributes: Readonly<
+    Partial<Record<DynamicValueRole, Readonly<Record<string, unknown>>>>
+  >;
+  /** The id of each entity on screen that is saved in the network. */
+  entityIds?: Readonly<Partial<Record<DynamicValueRole, string>>> | undefined;
+  /** How the network's nodes are connected: what rules about edges ask. */
+  connectivity?: ConnectivityIndex | undefined;
+  intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
+  /**
+   * The contextual values that the place showing built-in wording supplies,
+   * by the argument name the wording uses for each (see protocol-
+   * validation's `contextual-values.ts`): the stage's node type, a number
+   * of nodes, a family member's name. Only the wording that the place
+   * shows reads them; codebook text never does.
+   */
+  contextual?: ContextualValues;
+  /**
+   * The Label of a node on screen as the host has already read it, by role:
+   * decrypted where the node is, and with the answers of a form, or the words
+   * that a Family Pedigree gives someone without a name, that are not saved
+   * yet. Only the text and logic of the place that shows the node read it; the
+   * codebook's definitions never do (`sourcesOfOwner`).
+   */
+  labelOverrides?: Readonly<Partial<Record<DynamicValueRole, string>>>;
+  /** The conditions that logic can choose by, by id. */
+  conditions?: Conditions | undefined;
+  /** The uses of functions that text and rules here read, by id. */
+  functions?: Functions | undefined;
+  /**
+   * Whose `conditions` and `functions` these are (`ReadOwner.key`). Absent,
+   * they are the stage's. Their ids are unique only within their owner.
+   */
+  owner?: string | undefined;
+  /**
+   * Today's date, as `YYYY-MM-DD`: what Today's date and Years since read.
+   * It is the same for everything that is shown together.
+   */
+  today?: string | undefined;
+  /**
+   * The values of dynamic attributes that are already worked out. Absent,
+   * each reading works them out anew (`withValueCache`).
+   */
+  values?: ValueCache | undefined;
+  /** The network's nodes in order: what Node number and Number of nodes read. */
+  networkIndex?: NetworkIndex | undefined;
+  /**
+   * The Node number of a node that is not in the network yet (a roster
+   * item, by its place in the roster list), by role.
+   */
+  nodeNumbers?: Readonly<Partial<Record<DynamicValueRole, number>>>;
+  /**
+   * The entity type of each node and edge on screen, by role: the codebook
+   * entity type whose variables describe its attributes (`variablesIn`), and
+   * whose dynamic attributes and Label are read on it.
+   */
+  types?: Readonly<Partial<Record<DynamicValueRole, string>>>;
+  /** The codebook, whose variables, dynamic attributes and Labels are read. */
+  codebook?: ValuesCodebook | undefined;
+  /**
+   * The roles whose node text shows only by its label, so their attributes
+   * read as missing: the nodes a census prompt is about, on a prompt about
+   * several node types (`dynamicValueLabelOnlyRolesAt`).
+   */
+  labelOnlyRoles?: ReadonlySet<DynamicValueRole> | undefined;
+  /**
+   * How the host reads an attribute, for one that may be stored
+   * encrypted. Absent, an attribute is the value that `attributes` gives,
+   * and one that is stored encrypted (`isStoredEncrypted`) is an answer that
+   * cannot be read.
+   * It is asked only about an attribute that `attributes` stores an answer
+   * for (the ciphertext, for an encrypted one), so an encrypted attribute
+   * that was never answered stays missing.
+   */
+  readAttribute?: (
+    role: DynamicValueRole,
+    variableId: string,
+  ) => AttributeReading;
+}>;
 
 /**
  * An encrypted attribute whose plaintext a reading still needs: its id, and
@@ -140,23 +143,35 @@ export type EncryptedReading = Readonly<{
 }>;
 
 /**
+ * What a value is, for showing it and for choosing cases by it: its type, and
+ * its options where it has them. An attribute of the codebook and the
+ * definition of a dynamic attribute both are one.
+ */
+export type ValueDescription = Pick<ValuesVariable, 'type' | 'options'>;
+
+/**
  * A value as it is read: missing, or present, with the raw value and what it
- * is (the codebook variable of an attribute; the intrinsic of a value that
- * the interview knows). A value read from an encrypted attribute is marked
- * `encrypted`; while it is not decrypted, its value is undefined, but it is
- * still an answer.
+ * is (what describes an attribute, a dynamic attribute or a function's result;
+ * the intrinsic of a value that the interview knows). Text shows it, rules
+ * compare it and exports write it. A value read from an encrypted attribute is
+ * marked `encrypted`; while it is not decrypted, its value is undefined, but it
+ * is still an answer.
  */
 export type DynamicValueReading =
   | Readonly<{ missing: true }>
   | Readonly<{
       missing: false;
       value: unknown;
-      variable?: Variable;
+      variable?: ValueDescription;
       intrinsic?: IntrinsicDynamicValue;
       encrypted?: EncryptedReading;
     }>;
 
 export const MISSING: DynamicValueReading = { missing: true };
+
+/** `value` as a reading that nothing describes: missing where it is undefined. */
+export const present = (value: unknown): DynamicValueReading =>
+  value === undefined ? MISSING : { missing: false, value };
 
 /** Whether a reading still needs the plaintext of an encrypted attribute. */
 export const isLocked = (reading: DynamicValueReading): boolean =>
@@ -182,15 +197,12 @@ export const readAttributeOf = (
   if (attributes === undefined) return MISSING;
   const value = readOwnProperty(attributes, variableId);
   if (isUnanswered(value)) return MISSING;
-  const stored: AttributeReading = sources.readAttribute?.(
-    role,
-    variableId,
-  ) ?? { kind: 'value', value };
-  const variables = sources.variablesFor?.(role);
-  const variable =
-    variables === undefined
-      ? undefined
-      : readOwnProperty(variables, variableId);
+  const variable = readOwnProperty(variablesIn(role, sources), variableId);
+  const stored: AttributeReading =
+    sources.readAttribute?.(role, variableId) ??
+    (isStoredEncrypted(value, variable)
+      ? { kind: 'encrypted' }
+      : { kind: 'value', value });
   const described = variable === undefined ? {} : { variable };
   if (stored.kind === 'encrypted') {
     const { plaintext, decrypt } = stored;

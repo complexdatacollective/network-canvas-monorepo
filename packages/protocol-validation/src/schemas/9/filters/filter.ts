@@ -1,11 +1,19 @@
 import { z } from 'zod';
 
+import { dynamicAttributeReference } from '../dynamic-attribute-reference.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 
 // Operators valid when checking entity type existence (no attribute specified)
 export const TypeLevelOperators = z.enum(['EXISTS', 'NOT_EXISTS']);
+
+/** An operator that asks only whether something is there. */
+export type PresenceOperator = z.infer<typeof TypeLevelOperators>;
+
+/** Whether `value` is an operator that asks only whether something is there. */
+export const isPresenceOperator = (value: unknown): value is PresenceOperator =>
+  TypeLevelOperators.options.some((operator) => operator === value);
 
 // All operators (attribute-level validation happens in logic validation based on variable type)
 export const AllOperators = z.enum([
@@ -173,19 +181,63 @@ const attributeLevelOptionsSchema = z.strictObject({
   value: filterValueSchema,
 });
 
+/** The rules about a node, an edge or the participant (see `FilterRule`). */
+const ENTITY_RULE_TYPES = ['node', 'ego', 'edge'] as const;
+
 // Type-level filter rule (no attribute - EXISTS/NOT_EXISTS only)
 const typeLevelFilterRuleSchema = z.strictObject({
-  type: z.enum(['node', 'ego', 'edge']),
+  type: z.enum(ENTITY_RULE_TYPES),
   id: protocolObjectId('rule'),
   options: typeLevelOptionsSchema,
 });
 
 // Attribute-level filter rule (attribute specified - all operators valid at schema level)
 const attributeLevelFilterRuleSchema = z.strictObject({
-  type: z.enum(['node', 'ego', 'edge']),
+  type: z.enum(ENTITY_RULE_TYPES),
   id: protocolObjectId('rule'),
   options: attributeLevelOptionsSchema,
 });
+
+/**
+ * A rule that compares one of the interview's dynamic attributes
+ * (`codebook.interview`), with the operators of its type.
+ */
+export const InterviewRuleSchema = z.strictObject({
+  type: z.literal('interview'),
+  id: protocolObjectId('rule'),
+  options: z.strictObject({
+    /** The id of a dynamic attribute of the interview. */
+    attribute: dynamicAttributeReference(),
+    operator: AllOperators,
+    value: filterValueSchema,
+  }),
+});
+
+export type InterviewRule = z.infer<typeof InterviewRuleSchema>;
+
+/**
+ * A rule that compares the result of a use of a function (a key of the
+ * `functions` of the stage or of the codebook owner that contains the rule,
+ * see `functions.ts`), with the operators of the function's result type: "Find
+ * attribute (name) has an answer", "Node number is greater than 3". The
+ * function says itself which node or edge it is read on.
+ *
+ * Its id is not marked as a protocol object's (`protocolObjectId`), because it
+ * need not be unique in the protocol: every node type that has the starting
+ * Label has the same two function rules (`DEFAULT_NODE_LABEL`).
+ */
+export const FunctionRuleSchema = z.strictObject({
+  type: z.literal('function'),
+  id: z.uuid(),
+  options: z.strictObject({
+    /** The id of a use of a function of the owner (its `functions`). */
+    function: z.uuid(),
+    operator: AllOperators,
+    value: filterValueSchema,
+  }),
+});
+
+export type FunctionRule = z.infer<typeof FunctionRuleSchema>;
 
 /**
  * What each operand kind has to BE, as a schema of its own.
@@ -238,7 +290,12 @@ const operandMessage = (
 };
 
 /**
- * Every filter rule, with its operand held to what its operator compares.
+ * Every filter rule, with its operand held to what its operator compares: a
+ * rule about a node, an edge or the participant, whose `attribute` may be the
+ * id of an attribute, of a dynamic attribute of that entity or, for a node, of
+ * a layout (`resolveRuleAttribute` tells which); a rule about a dynamic
+ * attribute of the interview; or a rule about the result of a function. Which
+ * of them each place that contains rules can use is in `RULE_SITES`.
  *
  * The refinement sits on the union rather than inside either member so that a
  * rule is CLASSIFIED first and judged second: an operand of the wrong kind is
@@ -252,7 +309,12 @@ const operandMessage = (
  * count the interview can never satisfy exactly.
  */
 export const filterRuleSchema = z
-  .union([attributeLevelFilterRuleSchema, typeLevelFilterRuleSchema])
+  .union([
+    attributeLevelFilterRuleSchema,
+    typeLevelFilterRuleSchema,
+    InterviewRuleSchema,
+    FunctionRuleSchema,
+  ])
   .superRefine((rule, ctx) => {
     const value: unknown = rule.options.value;
     // An operand that is not there is an unfinished rule, not a wrong one, and
@@ -272,6 +334,12 @@ export const filterRuleSchema = z
   });
 
 export type FilterRule = z.infer<typeof filterRuleSchema>;
+
+/** A rule about a node, an edge or the participant. */
+export type EntityFilterRule = Exclude<
+  FilterRule,
+  InterviewRule | FunctionRule
+>;
 
 /**
  * A filter: the rules, and how they combine.

@@ -118,7 +118,8 @@ const renamedAttributeName = (
  * variable at its new id: every site `schema` tags as an entity type
  * reference or an entity attribute reference, including each attribute text
  * that shows dynamic values names (`ego_<id>`), whose name in the text is
- * rewritten, and the attribute that a dynamic attribute's logic reads. A
+ * rewritten, and each name that a function or a dynamic attribute reads. A
+ * dynamic attribute keeps its id. A
  * layout is renamed in the codebook, at every site `schema` tags as a layout
  * reference, and in every node filter rule naming it. `root` is changed in
  * place: it must be a copy the caller owns.

@@ -44,6 +44,20 @@ const FIRST_CONTACT_FREQ = dynamicValueNameFor({
 /** A use of a function, the first node's number, and text that shows it. */
 const NUMBER = testId('function/number');
 const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
+
+const TODAY = testId('function/today');
+const TODAY_NAME = dynamicValueNameFor({ kind: 'function', id: TODAY });
+
+/** The only use of a function that a saved stage declares, as text shows it. */
+const todayIn = (stage: Record<string, unknown> | undefined): string => {
+  const functions = stage?.functions;
+  const uses =
+    typeof functions === 'object' && functions !== null
+      ? Object.entries(functions)
+      : [];
+  expect(uses.map(([, use]) => use)).toEqual([{ function: 'today' }]);
+  return `{${dynamicValueNameFor({ kind: 'function', id: uses[0]?.[0] ?? '' })}}`;
+};
 const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
 
 /** The name of the list that Attribute in the Insert menu opens. */
@@ -150,7 +164,7 @@ describe('values inserted in a row dialog', () => {
     // Put in before the text was clicked: at its end.
     expect(saved?.stageDocument.prompts).toEqual([
       expect.objectContaining({
-        text: { 'en-US': 'Who do you know?{now}' },
+        text: { 'en-US': `Who do you know?${todayIn(saved?.stageDocument)}` },
       }),
     ]);
   });
@@ -357,10 +371,11 @@ describe("a census prompt's preview", () => {
         type,
         fields: {
           ...fields,
+          functions: { [TODAY]: { function: 'today' } },
           prompts: [
             {
               id: testId('dated'),
-              text: { 'en-US': 'Who did you see on {now}?' },
+              text: { 'en-US': `Who did you see on {${TODAY_NAME}}?` },
               createEdge: KNOWS,
               nodeTypes: [PERSON],
             },
@@ -376,7 +391,7 @@ describe("a census prompt's preview", () => {
         document.querySelector('data[data-attribute-type="function"]'),
       ).toHaveTextContent('Today’s date'),
     );
-    expect(screen.queryByText(/\{now\}/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\{function_/)).not.toBeInTheDocument();
   });
 });
 
@@ -446,7 +461,7 @@ describe("a form's text", () => {
       ).toHaveTextContent('Today’s date'),
     );
     expect(question).toHaveTextContent("What is this person's relationship");
-    expect(question).not.toHaveTextContent('{now}');
+    expect(question).not.toHaveTextContent('{function_');
 
     const saved = await harness.submit();
     const form = saved?.stageDocument.form as
@@ -454,7 +469,7 @@ describe("a form's text", () => {
       | undefined;
     expect(
       form?.fields.find((field) => field.id === first.id)?.prompt['en-US'],
-    ).toBe(`{now}${first.prompt['en-US']}`);
+    ).toBe(`${todayIn(saved?.stageDocument)}${first.prompt['en-US']}`);
   });
 });
 
@@ -577,7 +592,7 @@ describe('a value inserted in default-language text that is translated', () => {
     expect(saved).not.toBeNull();
     expect(screen.queryByText(/must show/)).not.toBeInTheDocument();
     const text = promptsText(saved?.stageDocument.prompts);
-    expect(text).toContain('{now}');
+    expect(text).toContain(todayIn(saved?.stageDocument));
     expect(text).toContain('Qui connaissez-vous ?');
   });
 });

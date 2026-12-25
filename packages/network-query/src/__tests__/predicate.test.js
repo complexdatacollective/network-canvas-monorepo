@@ -228,6 +228,19 @@ describe('predicate', () => {
       ).toBe(false);
     });
 
+    // Each pattern would match the word "undefined" or "null", or anything.
+    it.each([undefined, null])(
+      'an attribute whose value is %s contains nothing',
+      (value) => {
+        for (const other of ['fine', 'nul', '.*', '']) {
+          expect(predicate(operators.CONTAINS)({ value, other })).toBe(false);
+          expect(predicate(operators.DOES_NOT_CONTAIN)({ value, other })).toBe(
+            true,
+          );
+        }
+      },
+    );
+
     // An invalid regex pattern (e.g. an unbalanced paren) must not throw —
     // getSkipMap evaluates every stage's skip-logic on every network change,
     // so one bad rule would otherwise break navigation interview-wide. An

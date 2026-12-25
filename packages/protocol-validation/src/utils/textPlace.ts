@@ -19,11 +19,10 @@ type PlaceOwner = TextOwnerPath | readonly [];
  *   form's fields as blocks; `form` is the path of the form.
  * - `formFieldText`: the question (`prompt`) or the hint of the field at
  *   `index` of the form at `form` (`…form.fields.<index>.prompt|hint`).
- * - `text`: any other string, the text of a codebook entity type's dynamic
- *   attribute (`<owner>.dynamicAttributes.<id>.text`) and a node type's own
- *   Label (`codebook.node.<type>.label`) among them: those are its entity
- *   type's own text. `owner` is undefined for a string that no owner's
- *   conditions can reach, such as an option's label.
+ * - `text`: any other string, a node type's Label (`codebook.node.<type>.label`)
+ *   among them, which is the node type's own text. `owner` is undefined for a
+ *   string that no owner's conditions can reach, such as the label of an option
+ *   of an attribute or of a dynamic attribute.
  */
 export type TextPlace =
   | Readonly<{ kind: 'formContent'; owner: PlaceOwner; form: Path }>

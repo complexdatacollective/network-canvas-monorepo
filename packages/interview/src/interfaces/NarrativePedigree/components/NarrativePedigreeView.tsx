@@ -53,8 +53,8 @@ import { usePassphrase } from '../../Anonymisation/usePassphrase';
 import { useDecryptedNames } from '../../FamilyPedigree/encryptedNames';
 import { gameteLookup, inferGametes } from '../../FamilyPedigree/gametes';
 import {
-  labelEveryone,
   withoutSoftHyphens,
+  wordsForUnnamed,
 } from '../../FamilyPedigree/generatedLabels';
 import { pedigreeConfigFromStage } from '../../FamilyPedigree/model';
 import PedigreeLayout from '../../FamilyPedigree/pedigree-layout/components/PedigreeLayout';
@@ -80,6 +80,7 @@ import {
   symbolOutlinesOf,
   symbolShapesOf,
 } from '../../pedigree-common/symbolShapes';
+import { usePedigreeLabels } from '../../pedigree-common/usePedigreeLabels';
 import { PedigreeSnapshotDocument } from '../export/PedigreeSnapshotDocument';
 import { exportSnapshot } from '../export/snapshot';
 import { computeStatuses } from '../genetics/computeStatuses';
@@ -221,16 +222,17 @@ export default function NarrativePedigreeView({
   // interview network is one shared graph, and later stages can add people of
   // the same type who are not family; they are left out of the layout and the
   // genetics engine alike. When the participant left the source stage, it
-  // saved a label as the name of everyone they did not name, so every name is
-  // read as given.
+  // saved words as the name of everyone they did not name, themselves
+  // included, so every name is read as given, with no words that stand in for a
+  // name to take off (`generatedLabels`).
   const family = useMemo(() => {
     if (!config) return null;
-    return readParticipantsFamily(nodes, edges, config, decryption.names);
+    return readParticipantsFamily(nodes, edges, config, {}, decryption.names);
   }, [nodes, edges, config, decryption.names]);
 
-  // A person is shown by their name, the participant as "You", and anyone
-  // without a name the view can read (an encrypted name awaiting the
-  // passphrase) by how they are related to the participant, in the source
+  // Each person is shown by their node type's Label. For someone without a name
+  // the view can read (an encrypted name awaiting the passphrase), the Label
+  // reads how they are related to the participant, or "You", in the source
   // stage's words. Soft hyphens let long kinship words break inside a symbol.
   // The source stage's words as it shows them: its own, and Network Canvas's
   // where it holds none, read with that stage's own dynamic values (its
@@ -245,20 +247,31 @@ export default function NarrativePedigreeView({
     sourceWording,
     useStageDynamicValueSources(sourceStage),
   );
-  const labels = useMemo(
+  const unnamed = useMemo(
     () =>
       family && sourceWords
-        ? labelEveryone(family, framing, contentFormat, sourceWords)
+        ? wordsForUnnamed(family, framing, contentFormat, sourceWords)
         : new Map<string, string>(),
     [family, framing, contentFormat, sourceWords],
   );
+  // No stage filter applies here, so these are the nodes and edges of the whole
+  // network. Each person's relationship to the participant is read as the
+  // source stage saved it.
+  const { labels, spoken } = usePedigreeLabels({
+    family,
+    nodes,
+    edges,
+    config,
+    unnamed,
+    fillsRelationships: false,
+  });
   const labelFor = useCallback(
     (personId: string) => labels.get(personId) ?? '',
     [labels],
   );
   const spokenLabelFor = useCallback(
-    (personId: string) => withoutSoftHyphens(labelFor(personId)),
-    [labelFor],
+    (personId: string) => spoken.get(personId) ?? '',
+    [spoken],
   );
 
   // The genetics engine reads sex from sex assigned at birth, and gametes

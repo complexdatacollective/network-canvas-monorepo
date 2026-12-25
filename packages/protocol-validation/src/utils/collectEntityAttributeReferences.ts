@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
 // The protocol's structure, imported from its own module rather than through
 // the schema module or `../schemas/index.ts`: the schema module calls this one
 // to validate references, so it cannot be imported back without a cycle.
@@ -7,17 +9,21 @@ import { ProtocolStructureSchema } from '../schemas/9/protocol-structure.ts';
 import { registeredStageReferenceSites } from '../schemas/9/stage-reference.ts';
 import {
   type AssetReferenceHit,
+  type DynamicAttributeReferenceHit,
   type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
   type LayoutReferenceHit,
   isAssetHit,
   isAttributeHit,
+  isDynamicAttributeHit,
   isLayoutHit,
   isStageHit,
   isTypeHit,
+  type ReferenceHit,
   type StageReferenceHit,
   walkSchemaReferences,
 } from './schemaReferenceWalk.ts';
+import { codebookOwnersIn } from './textOwners.ts';
 
 export const collectEntityAttributeReferencesFromSchema = (
   schema: z.ZodType,
@@ -31,6 +37,20 @@ export const collectEntityAttributeReferences = (
   protocol: unknown,
 ): EntityAttributeReferenceHit[] =>
   collectEntityAttributeReferencesFromSchema(ProtocolStructureSchema, protocol);
+
+/**
+ * Every use of a dynamic attribute in a protocol: in a rule, in text, as a
+ * parameter of a function, and as a value of another dynamic attribute. An
+ * attribute's uses (`collectEntityAttributeReferences`) never include them.
+ */
+export const collectDynamicAttributeReferences = (
+  protocol: unknown,
+): DynamicAttributeReferenceHit[] =>
+  walkSchemaReferences(ProtocolStructureSchema, protocol, {
+    readAssetBlocks: false,
+  })
+    .filter(isDynamicAttributeHit)
+    .map(({ kind: _kind, ...hit }) => hit);
 
 /**
  * Every codebook node/edge TYPE referenced by a protocol, discovered from the
@@ -74,6 +94,112 @@ export const collectEntityTypeReferences = (
     ({ entity, typeId, path }) =>
       !(path[0] === 'codebook' && path[1] === entity && path[2] === typeId),
   );
+
+/**
+ * A node or edge type, with the ids of the attributes and dynamic attributes
+ * that belong to it.
+ */
+export type EntityTypeWithAttributes = Readonly<{
+  entity: 'node' | 'edge';
+  typeId: string;
+  attributeIds: ReadonlySet<string>;
+}>;
+
+/** The type `typeId` with what its definition in the codebook gives it. */
+export const entityTypeWithAttributes = (
+  entity: 'node' | 'edge',
+  typeId: string,
+  definition: unknown,
+): EntityTypeWithAttributes => {
+  const { variables, dynamicAttributes } = isRecord(definition)
+    ? definition
+    : {};
+  return {
+    entity,
+    typeId,
+    attributeIds: new Set(
+      [variables, dynamicAttributes].flatMap((record) =>
+        isRecord(record) ? Object.keys(record) : [],
+      ),
+    ),
+  };
+};
+
+const entityTypesOf = (protocol: unknown): EntityTypeWithAttributes[] =>
+  codebookOwnersIn(isRecord(protocol) ? protocol.codebook : undefined).flatMap(
+    ({ owner, definition }) =>
+      'type' in owner
+        ? [entityTypeWithAttributes(owner.entity, owner.type, definition)]
+        : [],
+  );
+
+/**
+ * Every use of a node or edge type in a protocol, in document order: each
+ * reference to the type itself (`collectEntityTypeReferences`), and each to an
+ * attribute or a dynamic attribute that belongs to it. Deleting the type would
+ * leave every one of them naming something missing. A function that a rule
+ * compares can read the attributes of any type, so a stage can use a type that
+ * it does not name.
+ *
+ * What is inside the type's own definition is left out, because it is deleted
+ * with the type. `removed` is a type that is no longer in the protocol's
+ * codebook, whose attributes nothing there can say it had.
+ *
+ * Only for deciding whether a type can be deleted, and for saying where it is
+ * used. A reader that asks which stages create, show or edit a type needs
+ * `collectEntityTypeReferences`.
+ */
+export const collectEntityTypeUses = (
+  protocol: unknown,
+  removed?: EntityTypeWithAttributes,
+): EntityTypeReferenceHit[] => {
+  const owners = new Map<string, EntityTypeWithAttributes[]>();
+  for (const type of [
+    ...entityTypesOf(protocol),
+    ...(removed === undefined ? [] : [removed]),
+  ]) {
+    for (const id of type.attributeIds) {
+      owners.set(id, [...(owners.get(id) ?? []), type]);
+    }
+  }
+  const usedBy = (
+    hit: ReferenceHit,
+  ): readonly Pick<EntityTypeWithAttributes, 'entity' | 'typeId'>[] => {
+    if (isTypeHit(hit)) return [hit];
+    if (isAttributeHit(hit)) {
+      const { subject } = hit;
+      return [
+        ...(owners.get(hit.variableId) ?? []),
+        // A stage of the type can name an attribute that the type does not have.
+        ...(subject === undefined || subject.entity === 'ego'
+          ? []
+          : [{ entity: subject.entity, typeId: subject.type }]),
+      ];
+    }
+    if (isDynamicAttributeHit(hit)) {
+      return owners.get(hit.dynamicAttributeId) ?? [];
+    }
+    return [];
+  };
+  const uses = new Map<string, EntityTypeReferenceHit>();
+  for (const hit of walkSchemaReferences(ProtocolStructureSchema, protocol, {
+    readAssetBlocks: false,
+  })) {
+    const { path } = hit;
+    for (const { entity, typeId } of usedBy(hit)) {
+      if (path[0] === 'codebook' && path[1] === entity && path[2] === typeId) {
+        continue;
+      }
+      // Text can name several attributes of one type.
+      uses.set(JSON.stringify([entity, typeId, path]), {
+        path,
+        typeId,
+        entity,
+      });
+    }
+  }
+  return [...uses.values()];
+};
 
 /**
  * Every stage setting naming a layout of `codebook.layouts`, discovered from

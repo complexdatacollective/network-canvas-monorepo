@@ -2,14 +2,24 @@ import { describe, expect, it } from 'vitest';
 
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import {
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '../../../testing/fixtures.ts';
+import type { ValuesCodebook } from '../codebook/values-codebook.ts';
+import {
   DEFAULT_NODE_LABEL,
   withDefaultNodeLabel,
 } from '../default-node-label.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
+import { asEntityAttributeReference } from '../entity-attribute-reference.ts';
 import type { Functions } from '../functions.ts';
 import {
+  attributesReadBy,
   codebookDynamicAttributeStarts,
-  type TextReadsCodebook,
+  networkReadThrough,
+  type TextReadPlace,
   textReads,
 } from '../text-reads.ts';
 
@@ -30,16 +40,10 @@ const nickname = dynamicValueNameFor({
   role: 'node',
   variableId: NICKNAME,
 });
-const dynamic = (id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
-const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
-const conditionName = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
 
 const codebookWith = (
-  person: NonNullable<TextReadsCodebook['node']>[string],
-): TextReadsCodebook => ({ node: { [PERSON]: person } });
+  person: NonNullable<ValuesCodebook['node']>[string],
+): ValuesCodebook => ({ node: { [PERSON]: person } });
 
 const STAGE = { kind: 'stage' } as const;
 const PERSON_TEXT = { kind: 'codebook', entity: 'node', type: PERSON } as const;
@@ -47,20 +51,14 @@ const PERSON_TEXT = { kind: 'codebook', entity: 'node', type: PERSON } as const;
 const namesOf = (reads: ReturnType<typeof textReads>) =>
   reads.map(({ name }) => name);
 
+const textAttribute = (name: string, value: string) =>
+  ({ name, type: 'text', value: { value } }) as const;
+
 describe('textReads', () => {
-  it('reads the starting label’s fixed definitions where a dynamic attribute shows the label', () => {
-    // A Dyad Census prompt "Regarding {node_label}", written as a dynamic
-    // attribute of a type that has the starting Label.
-    const codebook = codebookWith(
-      withDefaultNodeLabel({
-        dynamicAttributes: {
-          [REGARDING]: { name: 'Regarding', text: { en: `{${nodeLabel}}` } },
-        },
-      }),
-    );
+  it('reads the starting label’s fixed definitions', () => {
     const reads = textReads(
-      [{ name: dynamic(REGARDING), place: STAGE }],
-      codebook,
+      [{ name: nodeLabel, place: PERSON_TEXT }],
+      codebookWith(withDefaultNodeLabel({})),
     );
     const nodeNumber = reads.find(
       ({ parsed, functions }) =>
@@ -70,25 +68,27 @@ describe('textReads', () => {
     expect(nodeNumber?.functions).toEqual(DEFAULT_NODE_LABEL.functions);
     expect(namesOf(reads)).toEqual(
       expect.arrayContaining([
-        dynamic(REGARDING),
         nodeLabel,
         ...Object.values(DEFAULT_NODE_LABEL.argumentNames),
       ]),
     );
   });
 
-  it('reads a researcher’s label through its dynamic attributes and the values its functions take', () => {
+  it('reads a researcher’s label through its dynamic attributes and the values that its functions take', () => {
     const functions: Functions = {
-      [INITIALS]: { function: 'initials', from: { value: dynamic(TITLE) } },
+      [INITIALS]: {
+        function: 'initials',
+        from: { value: dynamicAttributeName('node', TITLE) },
+      },
     };
     const codebook = codebookWith({
-      label: { en: `{${dynamic(PRONOUN)}}` },
+      label: {
+        en: 'Someone',
+        fr: `{${dynamicAttributeName('node', PRONOUN)}}`,
+      },
       dynamicAttributes: {
-        [PRONOUN]: {
-          name: 'Pronoun',
-          text: { fr: `{${functionName(INITIALS)}}` },
-        },
-        [TITLE]: { name: 'Title', text: { en: `Dear {${nickname}}` } },
+        [PRONOUN]: textAttribute('Pronoun', functionName(INITIALS)),
+        [TITLE]: textAttribute('Title', nickname),
       },
       functions,
     });
@@ -98,9 +98,9 @@ describe('textReads', () => {
     );
     expect(namesOf(reads)).toEqual([
       nodeLabel,
-      dynamic(PRONOUN),
+      dynamicAttributeName('node', PRONOUN),
       functionName(INITIALS),
-      dynamic(TITLE),
+      dynamicAttributeName('node', TITLE),
       nickname,
     ]);
     // Every one is read with the node type's own definitions.
@@ -160,19 +160,24 @@ describe('textReads', () => {
     ]);
   });
 
-  it('reads each name once, so a definition that shows itself ends', () => {
+  it('reads each name once, so a definition that reads itself ends', () => {
     const codebook = codebookWith({
-      label: { en: `{${dynamic(TITLE)}}` },
+      label: { en: `{${dynamicAttributeName('node', TITLE)}}` },
       dynamicAttributes: {
-        [TITLE]: {
-          name: 'Title',
-          text: { en: `{${nodeLabel}} {${nickname}}` },
-        },
+        [TITLE]: textAttribute('Title', dynamicAttributeName('node', PRONOUN)),
+        [PRONOUN]: textAttribute(
+          'Pronoun',
+          dynamicAttributeName('node', TITLE),
+        ),
       },
     });
     expect(
       namesOf(textReads([{ name: nodeLabel, place: PERSON_TEXT }], codebook)),
-    ).toEqual([nodeLabel, dynamic(TITLE), nickname]);
+    ).toEqual([
+      nodeLabel,
+      dynamicAttributeName('node', TITLE),
+      dynamicAttributeName('node', PRONOUN),
+    ]);
   });
 
   it('follows a condition to the functions that its rules compare, and on to their own', () => {
@@ -244,7 +249,7 @@ describe('textReads', () => {
     ).toEqual([nodeLabel]);
   });
 
-  it('reads a codebook entity type’s text only of its own entity', () => {
+  it('reads a definition only of its own entity, and of the interview', () => {
     const egoPronoun = dynamicValueNameFor({
       kind: 'dynamicAttribute',
       role: 'ego',
@@ -255,58 +260,284 @@ describe('textReads', () => {
       role: 'ego',
       variableId: AGE,
     });
-    const codebook: TextReadsCodebook = {
+    const wave = dynamicValueNameFor({
+      kind: 'interviewDynamicAttribute',
+      id: REGARDING,
+    });
+    const start = dynamicValueNameFor({
+      kind: 'interviewDynamicAttribute',
+      id: ORDER,
+    });
+    const codebook: ValuesCodebook = {
       node: {
         [PERSON]: {
           dynamicAttributes: {
-            // Codebook text has no participant on screen, so the
+            // A node type's definitions have no participant, so the
             // participant's dynamic attribute reads as missing here.
             [TITLE]: {
               name: 'Title',
-              text: { en: `{${egoPronoun}} {${nickname}}` },
+              type: 'text',
+              value: {
+                cases: [
+                  {
+                    conditionId: ADULT,
+                    when: 'met',
+                    value: { value: egoPronoun },
+                  },
+                  {
+                    conditionId: ADULT,
+                    when: 'notMet',
+                    value: { value: wave },
+                  },
+                ],
+                otherwise: { value: nickname },
+              },
             },
           },
         },
       },
       ego: {
+        dynamicAttributes: { [PRONOUN]: textAttribute('Pronoun', egoAge) },
+      },
+      interview: {
         dynamicAttributes: {
-          [PRONOUN]: { name: 'Pronoun', text: { en: `{${egoAge}}` } },
+          [REGARDING]: textAttribute('Wave', start),
+          [ORDER]: textAttribute('Start', 'protocolName'),
         },
       },
     };
+    const names = namesOf(
+      textReads(
+        [{ name: dynamicAttributeName('node', TITLE), place: STAGE }],
+        codebook,
+      ),
+    );
+    expect(names).not.toContain(egoAge);
+    expect(names).toEqual(expect.arrayContaining([wave, start, nickname]));
+  });
+});
+
+describe('networkReadThrough', () => {
+  const place = (about: 'node' | 'edge'): TextReadPlace => ({
+    kind: 'stage',
+    functions: {
+      [ORDER]: { function: 'nodeNumber', about: 'node' },
+      [AGE_OF]: { function: 'numberOfNodes', nodeType: PERSON },
+      [INITIALS]: { function: 'numberOfNodes', nodeType: PERSON },
+    },
+    conditions: {
+      [ADULT]: {
+        about,
+        rules: [
+          {
+            type: 'edge',
+            id: testId('rule'),
+            options: { type: 'friend', operator: 'EXISTS' },
+          },
+        ],
+      },
+    },
+  });
+  const readBy = (names: readonly string[], about: 'node' | 'edge' = 'node') =>
+    networkReadThrough(
+      textReads(
+        names.map((name) => ({ name, place: place(about) })),
+        undefined,
+      ),
+    );
+
+  it('lists each node type that is counted once', () => {
+    expect(readBy([functionName(AGE_OF), functionName(INITIALS)])).toEqual({
+      edges: false,
+      nodeOrder: false,
+      countedTypes: [PERSON],
+    });
+  });
+
+  it('says that Node number reads the order of the nodes', () => {
+    expect(readBy([functionName(ORDER)])).toEqual({
+      edges: false,
+      nodeOrder: true,
+      countedTypes: [],
+    });
+  });
+
+  it('says that a rule about the edges of a node reads edges, and one about an edge on screen does not', () => {
+    expect(readBy([conditionName(ADULT)]).edges).toBe(true);
+    expect(readBy([conditionName(ADULT)], 'edge').edges).toBe(false);
+  });
+});
+
+describe('attributesReadBy', () => {
+  const EGO_TEXT = testVariableId('read-ego-text');
+  const PLACE_NAME = testVariableId('place-name');
+  const ageValue = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: AGE,
+  });
+  const egoText = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'ego',
+    variableId: EGO_TEXT,
+  });
+  const codebook: ValuesCodebook = {
+    node: {
+      [PERSON]: {
+        variables: {
+          [NICKNAME]: { name: 'Nickname', type: 'text' },
+          [AGE]: { name: 'Age', type: 'number' },
+        },
+        dynamicAttributes: {
+          [TITLE]: { name: 'Title', type: 'boolean', conditionId: ADULT },
+        },
+        conditions: {
+          [ADULT]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'node',
+                id: testId('rule'),
+                options: {
+                  type: PERSON,
+                  attribute: asEntityAttributeReference(NICKNAME),
+                  operator: 'EXISTS',
+                },
+              },
+            ],
+          },
+        },
+      },
+      place: { variables: { [PLACE_NAME]: { name: 'Place', type: 'text' } } },
+    },
+    ego: { variables: { [EGO_TEXT]: { name: 'Which', type: 'text' } } },
+  };
+  const readBy = (
+    name: string,
+    functions: Functions = {},
+    typesOf?: () => readonly string[],
+  ) =>
+    attributesReadBy(
+      [
+        {
+          name,
+          place: {
+            kind: 'stage',
+            functions,
+            ...(typesOf !== undefined && { typesOf }),
+          },
+        },
+      ],
+      codebook,
+    ).map(({ role, variableId, certain, presenceOnly }) => ({
+      role,
+      variableId,
+      certain,
+      presenceOnly,
+    }));
+
+  it('reads every text attribute, not certainly, when a search is taken from an answer, and the answer itself certainly', () => {
+    const functions: Functions = {
+      [INITIALS]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { value: egoText },
+      },
+    };
+    const looked = (variableId: string) => ({
+      role: 'node',
+      variableId,
+      certain: false,
+      presenceOnly: false,
+    });
+    const answer = {
+      role: 'ego',
+      variableId: EGO_TEXT,
+      certain: true,
+      presenceOnly: false,
+    };
+    expect(readBy(functionName(INITIALS), functions)).toEqual([
+      looked(NICKNAME),
+      looked(PLACE_NAME),
+      answer,
+    ]);
+    // Only of the types that the node can be of, where they are known.
+    expect(readBy(functionName(INITIALS), functions, () => [PERSON])).toEqual([
+      looked(NICKNAME),
+      answer,
+    ]);
+  });
+
+  it('follows every parameter, and gives a value of a dynamic attribute the role that text read it by', () => {
+    const functions: Functions = {
+      [INITIALS]: {
+        function: 'add',
+        values: [{ value: functionName(ORDER) }, { number: 2 }],
+      },
+      [ORDER]: {
+        function: 'multiply',
+        values: [{ number: 2 }, { value: ageValue }],
+      },
+    };
+    expect(readBy(functionName(INITIALS), functions)).toEqual([
+      { role: 'node', variableId: AGE, certain: true, presenceOnly: false },
+    ]);
+  });
+
+  it('tells an answer that is only tested for whether there is one from one that is read', () => {
+    const ofSource = (kind: 'dynamicAttribute') =>
+      dynamicValueNameFor({ kind, role: 'dyadSource', id: TITLE });
+    expect(readBy(ofSource('dynamicAttribute'))).toEqual([
+      {
+        role: 'dyadSource',
+        variableId: NICKNAME,
+        certain: true,
+        presenceOnly: true,
+      },
+    ]);
+    // Read by one of two starts, it is read.
     expect(
-      namesOf(textReads([{ name: dynamic(TITLE), place: STAGE }], codebook)),
-    ).toEqual([dynamic(TITLE), egoPronoun, nickname]);
+      attributesReadBy(
+        [
+          { name: dynamicAttributeName('node', TITLE), place: STAGE },
+          { name: nickname, place: STAGE },
+        ],
+        codebook,
+      ).map(({ presenceOnly }) => presenceOnly),
+    ).toEqual([false]);
   });
 });
 
 describe('codebookDynamicAttributeStarts', () => {
-  it('starts at every dynamic attribute of every entity type, where its text is written', () => {
-    const codebook: TextReadsCodebook = {
+  it('starts at every dynamic attribute of every owner, where its value is defined', () => {
+    const codebook: ValuesCodebook = {
       ego: {
         dynamicAttributes: {
-          [PRONOUN]: { name: 'Pronoun', text: { en: 'they' } },
+          [PRONOUN]: textAttribute('Pronoun', nickname),
         },
       },
       node: {
         [PERSON]: {
           label: { en: `{${nickname}}` },
           dynamicAttributes: {
-            [TITLE]: { name: 'Title', text: { en: `{${AGE}}` } },
+            [TITLE]: textAttribute('Title', nickname),
           },
         },
       },
+      interview: {
+        dynamicAttributes: { [REGARDING]: textAttribute('Wave', nickname) },
+      },
     };
     expect(codebookDynamicAttributeStarts(codebook)).toEqual([
+      { name: dynamicAttributeName('node', TITLE), place: PERSON_TEXT },
       {
-        name: dynamicValueNameFor({
-          kind: 'dynamicAttribute',
-          role: 'ego',
-          id: PRONOUN,
-        }),
+        name: dynamicAttributeName('ego', PRONOUN),
         place: { kind: 'codebook', entity: 'ego' },
       },
-      { name: dynamic(TITLE), place: PERSON_TEXT },
+      {
+        name: interviewDynamicAttributeName(REGARDING),
+        place: { kind: 'codebook', entity: 'interview' },
+      },
     ]);
   });
 });

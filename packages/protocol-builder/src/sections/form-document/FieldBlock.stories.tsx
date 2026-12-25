@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { pointTo } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
@@ -127,16 +128,11 @@ const fieldBlock = (editor: HTMLElement, fieldId: string): HTMLElement => {
 /** Moves the pointer over `element`, as the editor hears a mouse. */
 const pointAt = (element: Element) => {
   const box = element.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  const target = element.ownerDocument.elementFromPoint(x, y) ?? element;
-  target.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      clientX: x,
-      clientY: y,
-      pointerType: 'mouse',
-    }),
+  pointTo(
+    element.ownerDocument,
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+    element,
   );
 };
 
@@ -366,7 +362,7 @@ export const ChoosingAnAttribute: Story = {
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
-    await chooseFromInsertMenu(canvasElement, /^Form Field/);
+    await chooseFromInsertMenu(canvasElement, /^Form field/);
 
     await attributeList(body);
     const settings = await openedSettings(body);
@@ -551,10 +547,10 @@ export const LongNameRightToLeft: Story = {
 };
 
 /**
- * A field in a branch of a logic block shows its tab on its top edge, as any
+ * A field in a case of a conditional section shows its tab on its top edge, as any
  * field does, and opens its settings under it.
  */
-export const FieldInsideALogicBranch: Story = {
+export const FieldInsideACase: Story = {
   args: {
     stage: {
       ...LONG_FORM,
@@ -577,8 +573,8 @@ export const FieldInsideALogicBranch: Story = {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
     const block = fieldBlock(editor, RELATIONSHIP_FIELD);
-    const branch = block.closest('[data-logic-branch-content]');
-    await expect(branch).not.toBeNull();
+    const sectionCase = block.closest('[data-section-case-content]');
+    await expect(sectionCase).not.toBeNull();
     block.scrollIntoView({ block: 'center' });
     await selectField(block);
     await expectTabOnTheTopEdge(block);

@@ -97,7 +97,8 @@ expanded into **one column per option**, named
 options `emotional` and `financial` produces `support_type_emotional` and
 `support_type_financial`. Each column contains `true` if that option was
 selected and `false` otherwise. If the participant never answered the
-question, every option column contains `false` in CSV.
+question, every option column has an empty cell in CSV. If they answered it and
+then cleared every option, every option column contains `false`.
 
 In GraphML, the same expansion happens: one `<key>` per option with
 `attr.type="boolean"` and `attr.name` set to `variable_name_optionValue`, with
@@ -160,6 +161,17 @@ of the GeoJSON shapefile that the stage is configured to record (or the special
 value `outside-selectable-areas` when a selection was outside the selectable
 regions). It becomes one CSV column containing that string, and GraphML
 declares it with `attr.type="string"`.
+
+### Dynamic attributes
+
+A [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes) is
+written in the same way as a variable of its type: Text, Number, Boolean, Date
+or Categorical. A Categorical dynamic attribute has one column per option, of
+which at most one contains `true`. A Boolean dynamic attribute always contains
+`true` or `false`, and never an empty cell. The dynamic attributes of the
+interview are in the ego file. See
+[Dynamic attributes](/en/analyze-data/data-export#dynamic-attributes) for the
+order of the columns and for when the values are worked out.
 
 ## Identifier and metadata columns
 
@@ -243,10 +255,11 @@ for the clashes that Architect prevents.
 
 An unanswered question appears as an **empty cell** in CSV and as an **omitted
 value** in GraphML (the `<key>` declaration may still be present, but no
-`<data>` element is written for that entity). The one exception is categorical
-variables in CSV, where an unanswered question produces an explicit `false` in
-every option column—so treat an all-`false` row with care if the question was
-optional.
+`<data>` element is written for that entity). This includes categorical
+variables: an unanswered question produces an empty cell in every option
+column.
+
+A dynamic attribute that has no value is written in the same way.
 
 ## Encrypted variables
 
@@ -256,7 +269,9 @@ encrypted answers are never exported in readable form. Every answer that was
 saved encrypted is exported as the literal string `ENCRYPTED`, in both CSV and
 GraphML, and in GraphML a node whose label would be an encrypted answer is
 labelled `Encrypted`. A value that was not encrypted when it was saved is
-exported as it was saved, even in a variable marked as encrypted.
+exported as it was saved, even in a variable marked as encrypted. A dynamic
+attribute whose value comes from an encrypted answer is exported as `ENCRYPTED`
+too.
 
 ## Variable types in analysis
 

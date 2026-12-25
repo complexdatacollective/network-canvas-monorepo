@@ -5,7 +5,7 @@ import {
   findDynamicValueProblems,
   type MessageNode,
   messageStructure,
-  readInlineLogic,
+  readConditionalText,
   SUPPLIED_LANGUAGES,
   SUPPLIED_TEXTS,
   withDefaultNodeLabel,
@@ -193,7 +193,10 @@ describe('the contextual values Network Canvas’s wording must show', () => {
         const nodes = 'nodes' in structure ? structure.nodes : [];
         for (const node of switchesIn(nodes)) {
           if (node.kind !== 'switch') continue;
-          expect(readInlineLogic(node), `${site}: ${message}`).toBeDefined();
+          expect(
+            readConditionalText(node),
+            `${site}: ${message}`,
+          ).toBeDefined();
         }
       }
       // Each text's site, with its binding: the values it shows and chooses

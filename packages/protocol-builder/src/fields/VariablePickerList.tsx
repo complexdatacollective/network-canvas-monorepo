@@ -52,25 +52,33 @@ import {
 } from './VariablePill.tsx';
 
 /**
+ * The entity that a group is part of (the Insert attribute menu's "First
+ * node", "Ego"…), whose heading is drawn once, above the first of the
+ * groups that name it in a row. `color` is the colour of its type, drawn as a
+ * dot beside it.
+ */
+type GroupEntity = Readonly<{ id: string; label: string; color?: string }>;
+
+/**
+ * What a group is headed with: its own heading, below its entity's where it is
+ * part of one; or its entity's alone (a node's Label, which is no group of
+ * anything).
+ */
+export type PickerGroupHeadings =
+  | Readonly<{ label: string; entity?: GroupEntity }>
+  | Readonly<{ label?: undefined; entity: GroupEntity }>;
+
+/**
  * A titled group of attributes. The headings come from `attributeGroups.ts`,
  * and a list that groups by entity draws the entity's heading with
  * `entityHeading`, so every list names its groups in the same words.
  */
 export type VariablePickerGroup = Readonly<{
   id: string;
-  label: string;
   options: readonly VariablePickerOption[];
   /**
-   * The entity that the group is part of (the Insert attribute menu's
-   * "First node", "Participant"…), whose heading is drawn once, above the
-   * first of the groups that name it in a row. `color` is the colour of its
-   * type, drawn as a dot beside it.
-   */
-  entity?: Readonly<{ id: string; label: string; color?: string }>;
-  /**
-   * Whether the options keep the order in which they are given (a Label
-   * before the other dynamic attributes, functions in the order of the
-   * catalogue) rather than being sorted by name.
+   * Whether the options keep the order in which they are given (functions in
+   * the order of the catalogue) rather than being sorted by name.
    */
   ordered?: boolean;
   /**
@@ -84,7 +92,8 @@ export type VariablePickerGroup = Readonly<{
     description?: string;
     onAction: () => void;
   }>;
-}>;
+}> &
+  PickerGroupHeadings;
 
 /** One of the list's own `actions`. */
 export type PickerListAction = Readonly<{
@@ -317,7 +326,7 @@ const ITEM_CLASSES = cx(
 
 /**
  * The heading of a top-level section of the list: an entity (Focal node,
- * Participant), the interview, or a group that belongs to neither.
+ * Ego), the interview, or a group that belongs to neither.
  */
 const SECTION_HEADING_CLASSES =
   'font-heading flex items-center gap-2 px-4 pt-2 pb-1 text-lg font-extrabold';
@@ -353,10 +362,16 @@ const firstAttributeTags = {
  * What a screen reader is told about the kind of answer an attribute records,
  * or that a row is a layout.
  */
-export const typeDescriptionFor = (type: RuleAttributeType | undefined) => {
+export const typeDescriptionFor = (
+  type: RuleAttributeType | undefined,
+  dynamic = false,
+) => {
   if (type === undefined) return undefined;
   if (type === 'layout') return 'Layout';
-  return `Attribute type: ${variableKindEnglishName(type)}`;
+  const kind = variableKindEnglishName(type);
+  return dynamic
+    ? `Dynamic attribute, type: ${kind}`
+    : `Attribute type: ${kind}`;
 };
 
 /** The pill of an option, wherever the picker draws one. */
@@ -366,6 +381,7 @@ export const optionPillProps = (
 ): VariablePillProps => ({
   name: option.label,
   ...(option.type === undefined ? {} : { kind: option.type }),
+  ...(option.dynamic === true && { dynamic: true }),
   ...optionPill?.(option),
   size: 'md',
 });
@@ -396,7 +412,10 @@ type CreateState =
   | Readonly<{ kind: 'refused'; name: string; message: string }>
   | undefined;
 
-/** One part of the list as drawn: the ungrouped rows, or a group. */
+/**
+ * One part of the list as drawn: the ungrouped rows, which have neither a
+ * heading nor an entity, or a group.
+ */
 type Section = Readonly<{
   id: string;
   label?: string;
@@ -539,7 +558,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       { id: '', rows: filtered(options, false, undefined) },
       ...groups.map((group): Section => ({
         id: group.id,
-        label: group.label,
+        ...(group.label !== undefined && { label: group.label }),
         // A group that belongs to no entity (Contextual attributes) is
         // searched by its own heading in the same way.
         rows: filtered(
@@ -708,7 +727,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     const rowTypeId = `${scopeId}-${option.value}-type`;
     const rowReasonId = `${scopeId}-${option.value}-reason`;
     const rowDescriptionId = `${scopeId}-${option.value}-description`;
-    const typeDescription = typeDescriptionFor(option.type);
+    const typeDescription = typeDescriptionFor(option.type, option.dynamic);
     const describedBy =
       [
         option.description === undefined ? undefined : rowDescriptionId,
@@ -970,7 +989,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     const separated = drawnBefore && (entity === undefined || opensEntity);
     drawnBefore = true;
     entityBefore = entity?.id;
-    if (section.label === undefined) {
+    if (section.label === undefined && entity === undefined) {
       return (
         <Fragment key="ungrouped">
           {rows.map((option) => attributeRow(option))}
@@ -1000,7 +1019,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                 of its text, hidden or not; the drawn boxes stay outside it.
                 Screen-reader text, which stays English. */}
             <Combobox.GroupLabel className="sr-only">
-              {`${entity.label}, ${section.label}`}
+              {section.label === undefined
+                ? entity.label
+                : `${entity.label}, ${section.label}`}
             </Combobox.GroupLabel>
             <div aria-hidden className="flex flex-col">
               {opensEntity && (
@@ -1017,14 +1038,16 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                   {entity.label}
                 </span>
               )}
-              <span
-                className={cx(
-                  SUBSECTION_HEADING_CLASSES,
-                  opensEntity ? 'pt-2.5' : 'pt-5',
-                )}
-              >
-                {section.label}
-              </span>
+              {section.label !== undefined && (
+                <span
+                  className={cx(
+                    SUBSECTION_HEADING_CLASSES,
+                    opensEntity ? 'pt-2.5' : 'pt-5',
+                  )}
+                >
+                  {section.label}
+                </span>
+              )}
             </div>
           </>
         )}

@@ -1172,6 +1172,7 @@ function createTestStoreWithPrompts(options: {
       // assert the resulting node state.
       session: sessionReducer,
       protocol: (state: ProtocolState = protocolState): ProtocolState => state,
+      ui,
     },
     preloadedState: {
       session: sessionState,

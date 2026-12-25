@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { type Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
@@ -424,6 +424,74 @@ describe('the side panels a name generator shows', () => {
         { column: 'age', variable: AGE },
       ],
     });
+  });
+
+  it('drops the rules on a dynamic attribute, the interview and a function with it, and keeps the rest', async () => {
+    const DYNAMIC = testId('dynamic attribute');
+    const NODE_NUMBER = testId('function');
+    const stored = (id: string, type: string, options: SectionDoc) => ({
+      id: testId(id),
+      type,
+      options: { ...options, operator: 'EXISTS' },
+    });
+    const onName = stored('name', 'node', { type: PERSON, attribute: NAME });
+    const { fields, ...stage } = nameGeneratorWith([
+      {
+        id: testId('panel-1'),
+        title: en('People you named earlier'),
+        dataSource: 'existing',
+        filter: {
+          join: 'AND',
+          rules: [
+            onName,
+            stored('dynamic', 'node', { type: PERSON, attribute: DYNAMIC }),
+            stored('interview', 'interview', { attribute: DYNAMIC }),
+            stored('function', 'function', { function: NODE_NUMBER }),
+          ],
+        },
+      },
+    ]);
+    const harness = renderStageEditor({
+      stage: {
+        ...stage,
+        fields: {
+          ...fields,
+          functions: {
+            [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+          },
+        },
+      },
+      sections: panels,
+    });
+    const person = harness.hostCodebook().node?.[PERSON];
+    act(() =>
+      harness.receiveCodebookUpdate({
+        node: {
+          [PERSON]: {
+            ...person,
+            dynamicAttributes: {
+              [DYNAMIC]: { name: 'Wave', type: 'number', value: { number: 1 } },
+            },
+          },
+        },
+      }),
+    );
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await chooseImportedNetwork(harness, dialog);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Delete the rules' }),
+    );
+    await saveTheRow(harness, dialog);
+
+    const saved = (await harness.submit())?.stageDocument;
+    expect(saved).not.toHaveProperty('functions');
+    expect(saved?.panels).toEqual([
+      expect.objectContaining({
+        dataSource: 'roster_data',
+        filter: { join: 'AND', rules: [onName] },
+      }),
+    ]);
   });
 
   /**
@@ -881,7 +949,7 @@ describe('the side panels a name generator shows', () => {
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
       dialog.queryByText(
-        'This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.',
+        'This rule is about the ego, but the rules in this rule set cannot ask about the ego. Edit or delete the rule.',
       ),
     ).not.toBeInTheDocument();
 

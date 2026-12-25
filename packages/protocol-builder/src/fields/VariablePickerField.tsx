@@ -52,6 +52,11 @@ export type VariablePickerOption = Readonly<{
   /** The kind of answer an attribute records, or `'layout'` for a layout. */
   type?: RuleAttributeType;
   /**
+   * Whether it is a dynamic attribute, which its pill and the words for its
+   * type say.
+   */
+  dynamic?: true;
+  /**
    * Why this attribute cannot be chosen here, as a whole sentence in the
    * reader's language. Absent means it can be chosen.
    *
@@ -840,7 +845,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             )}
           {heldTypeDescription !== undefined && (
             <span id={typeId} hidden lang="en">
-              {typeDescriptionFor(heldTypeDescription)}
+              {typeDescriptionFor(heldTypeDescription, selected?.dynamic)}
             </span>
           )}
           {isMissing && (

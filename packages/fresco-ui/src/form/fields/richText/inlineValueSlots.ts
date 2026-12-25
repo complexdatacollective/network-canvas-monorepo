@@ -26,7 +26,7 @@ export type InlineValueSlotEntry =
       kind: 'text';
       value: string;
       placeholder: string;
-      inputMode?: 'text' | 'numeric';
+      inputMode?: 'text' | 'numeric' | 'decimal';
       prefix?: string;
       suffix?: string;
       maxLength?: number;

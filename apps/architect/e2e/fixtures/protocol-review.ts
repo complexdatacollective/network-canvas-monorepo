@@ -158,7 +158,7 @@ export type MockFinding = {
   title: string;
   explanation: string;
   stageId: string | null;
-  codebookEntity: 'node' | 'edge' | 'ego' | null;
+  codebookEntity: 'node' | 'edge' | 'ego' | 'interview' | null;
   codebookTypeId: string | null;
   fix: { summary: string; changes: string[]; operations: FixOp[] };
 };

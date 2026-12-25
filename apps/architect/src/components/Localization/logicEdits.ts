@@ -5,7 +5,7 @@ import type { TextDefinitionKey } from '~/ducks/modules/protocol/localeOperation
 
 /**
  * The logic changes that the editor of one cell of the translation table
- * made. A cell's text can test rules (a logic block) and show the results of
+ * made. A cell's text can test rules (a conditional section) and show the results of
  * functions, and its editor creates and changes the conditions and the uses
  * of functions as the stage editor does. Each change is kept with the cell
  * that made it, in the cell's own field, so that the field's own dirty state

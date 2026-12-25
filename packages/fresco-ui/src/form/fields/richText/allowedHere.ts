@@ -36,7 +36,7 @@ import { oneLineContentOf } from './oneLine';
 import { VERSIONS_NODE } from './versionsNodeName';
 
 /**
- * Whether `node` (a logic block's branch, or a document) contains nothing but
+ * Whether `node` (a conditional section's case, or a document) contains nothing but
  * one empty line: the place where its content is written.
  */
 export const isOneEmptyLine = (node: ProseMirrorNode): boolean =>
@@ -52,7 +52,7 @@ export const isOneEmptyLine = (node: ProseMirrorNode): boolean =>
  * command or the same check. Each checks the schema at the place it would
  * change, the caret's own line or the block selected: it never climbs to an
  * ancestor that would accept the content, and never lets ProseMirror split a
- * block (a field, a logic block, a list item) to make it fit. Where the
+ * block (a field, a conditional section, a list item) to make it fit. Where the
  * schema does not allow it, the command does nothing.
  *
  * The caret between two blocks that hold no text, or after the last of them
@@ -170,7 +170,7 @@ const onLineAtGap =
   };
 
 /**
- * The block selected whole, wherever it stands (a field, a logic block, a
+ * The block selected whole, wherever it stands (a field, a conditional section, a
  * file, a rule, a whole list, a paragraph selected as a node), or null.
  * Everything put in at the selection asks this one question: blocks go
  * after it, and inline content, typed words and pasted words on a new line
@@ -184,8 +184,8 @@ export const selectedBlockAt = (
     : null;
 
 /**
- * Whether the selection is a block that is not a line: a field, a logic
- * block, a file, a rule, a whole list. The controls that change lines
+ * Whether the selection is a block that is not a line: a field, a conditional
+ * section, a file, a rule, a whole list. The controls that change lines
  * (text style, lists) change nothing in it.
  */
 const isBlockSelected = (selection: Selection): boolean =>
@@ -197,10 +197,10 @@ const inListItem = (selection: Selection, item: NodeType): boolean =>
 
 /**
  * Lifts the list items at the selection out of every list they are in, to
- * stand where the outermost list stands (in the text, or in a logic block's
- * branch): what a list item's first line needs before it can become a
+ * stand where the outermost list stands (in the text, or in a conditional section's
+ * case): what a list item's first line needs before it can become a
  * heading. Null where the selection is not in a list item, or its items
- * cannot be lifted. Never lifts anything out of a field or a logic block.
+ * cannot be lifted. Never lifts anything out of a field or a conditional section.
  */
 const outOfLists = (state: EditorState): Transaction | null => {
   const item = state.schema.nodes.listItem;
@@ -329,7 +329,7 @@ const listWhereItStands =
  * any heading among them is a paragraph (as Markdown's `- ` and `1. `
  * check): never after lifting them out of what they stand in, as Tiptap's
  * own command does when they cannot be wrapped, so never out of a field or
- * a logic block. At a gap, on the line that typing there makes.
+ * a conditional section. At a gap, on the line that typing there makes.
  */
 export const toggleListWhereItFits = (
   toggle: Command,
@@ -849,7 +849,7 @@ const sliceFor = ($pos: ResolvedPos, slice: Slice, schema: Schema): Slice => {
 
 /**
  * The node that each editor's drag moves, noted as the drag begins: a node
- * that can be dragged (a value, a piece of inline logic) that the drag began
+ * that can be dragged (a value, a piece of conditional text) that the drag began
  * on, or null where the drag moves the selection.
  */
 const draggedNodes = new WeakMap<EditorView, NodeSelection | null>();

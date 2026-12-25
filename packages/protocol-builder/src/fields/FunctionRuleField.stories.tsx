@@ -137,7 +137,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. The chosen function is a pill with its parameters in slots inside it, as in the rich text editor; a rule cannot read a label or a dynamic attribute in them. The value of the field contains the function and its parameters, which the rule editor adds to the owner of the rule when the rule is saved.',
+          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. The chosen function is a pill with its parameters in slots inside it, as in the rich text editor. A parameter can read a dynamic attribute, but not a label. The value of the field contains the function and its parameters, which the rule editor adds to the owner of the rule when the rule is saved.',
       },
     },
   },

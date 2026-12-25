@@ -5,7 +5,9 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
+import { untypedOwnerName } from '~/components/Codebook/helpers';
 
+import { hasInterviewDynamicAttributes } from '../helpers';
 import DualLink from './DualLink';
 import EntityBadge from './EntityBadge';
 import { heldInterfaceText, INTERFACE_TEXT_ANCHOR } from './InterfaceText';
@@ -34,12 +36,6 @@ const messages = defineMessages({
     defaultMessage: 'Codebook',
     description:
       'Group heading in the table of contents of the printable protocol summary, above the links to the ego, node types and edge types of the codebook.',
-  },
-  ego: {
-    id: 'architect.protocolSummary.contents.ego',
-    defaultMessage: 'Ego',
-    description:
-      'Entry in the table of contents of the printable protocol summary that links to the ego, the codebook entry for the interviewee, with its variables.',
   },
   nodeTypes: {
     id: 'architect.protocolSummary.contents.nodeTypes',
@@ -120,9 +116,7 @@ const Contents = () => {
           <ul>
             {protocol.codebook?.ego && (
               <li>
-                <DualLink to="#ego">
-                  {intl.formatMessage(messages.ego)}
-                </DualLink>
+                <DualLink to="#ego">{untypedOwnerName('ego', intl)}</DualLink>
               </li>
             )}
             <li className={headingClass}>
@@ -148,6 +142,13 @@ const Contents = () => {
                   ))}
                 </ul>
               </>
+            )}
+            {hasInterviewDynamicAttributes(protocol.codebook) && (
+              <li>
+                <DualLink to="#interview">
+                  {untypedOwnerName('interview', intl)}
+                </DualLink>
+              </li>
             )}
             {!isEmpty(layouts) && (
               <>

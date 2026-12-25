@@ -14,8 +14,8 @@ properties, Narrative presets with their edge and highlight rows, Narrative
 Pedigree diseases and Network Composer edge configurations.
 
 Each option of a categorical or ordinal variable has an `id` too, which text
-uses to give a version of its wording for that answer. Answers are still
-stored and exported by the option's `value`. The options of a yes/no variable
+uses to name the case for that answer. Answers are still
+stored and exported by the option's `value`. The options of a Boolean variable
 have no `id`.
 
 Upgrading a protocol from schema 8 gives every one of these objects a new,

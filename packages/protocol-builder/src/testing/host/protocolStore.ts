@@ -2,7 +2,7 @@ import { Redacted } from 'effect';
 
 import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   Presence,
   ProtocolEvent,
   Revision,
@@ -17,6 +17,7 @@ import {
   planEdgeTypeDirection,
   type EdgeTypeDirectionChange,
 } from '@codaco/protocol-builder-core/sections/edge-type-direction';
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
   assembledProtocol,
   entityTypeReferences,
@@ -37,6 +38,7 @@ import {
 } from '@codaco/protocol-builder-core/sections/validation';
 import {
   creationIndex,
+  entityTypeWithAttributes,
   type InterfaceTextUpdate,
   withoutRosterLayoutNamesOf,
 } from '@codaco/protocol-validation';
@@ -119,12 +121,14 @@ const CODEBOOK_CHANGED_MESSAGE =
 const ASSETS = sectionId({ kind: 'assets' });
 const SETTINGS = sectionId({ kind: 'settings' });
 const STAGE_ORDER = sectionId({ kind: 'stageOrder' });
+const INTERVIEW = sectionId({ kind: 'codebookInterview' });
 
 export type CreatableSectionKind =
   | 'stage'
   | 'codebookNode'
   | 'codebookEdge'
   | 'codebookEgo'
+  | 'codebookInterview'
   | 'codebookLayout';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -304,11 +308,11 @@ export class InMemoryProtocolStore {
     }
     const manifest = this.#withoutRetired(writes, retire);
     const sequence = this.#advance();
-    const revision = this.#write(id, document, sequence);
+    const revision = this.#store(id, document, sequence);
     if (manifest !== undefined) this.#write(ASSETS, manifest, sequence);
     if (settings !== undefined) this.#write(SETTINGS, settings, sequence);
     for (const [codebookId, codebookDocument] of codebookWrites) {
-      this.#write(codebookId, codebookDocument, sequence);
+      this.#store(codebookId, codebookDocument, sequence);
     }
     return { status: 'written', revision };
   }
@@ -371,10 +375,14 @@ export class InMemoryProtocolStore {
       const blocked = this.#blockedBy(touched, new Set<ProtocolSectionId>());
       if (blocked.length > 0) return { status: 'blocked', blocked };
     }
-    // The ego codebook is the one creatable singleton: a protocol whose
-    // researcher has not given the participant any attributes yet has no such
-    // section, and adding the first one is what creates it.
-    const id = kind === 'codebookEgo' ? undefined : this.#nextId();
+    // The ego's and the interview's are the creatable singletons: a protocol
+    // whose researcher has not given the participant any attributes yet has no
+    // such section, and adding the first one is what creates it. So is the
+    // first dynamic attribute of the interview.
+    const id =
+      kind === 'codebookEgo' || kind === 'codebookInterview'
+        ? undefined
+        : this.#nextId();
     const target = createdSectionId(kind, id);
     if (this.#sections.has(target)) {
       return { status: 'exists', sectionId: target };
@@ -424,7 +432,7 @@ export class InMemoryProtocolStore {
     if (manifest !== undefined) this.#write(ASSETS, manifest, sequence);
     if (settings !== undefined) this.#write(SETTINGS, settings, sequence);
     for (const [codebookId, codebookDocument] of codebookWrites) {
-      this.#write(codebookId, codebookDocument, sequence);
+      this.#store(codebookId, codebookDocument, sequence);
     }
     return { status: 'created', sectionId: target, revision };
   }
@@ -507,7 +515,7 @@ export class InMemoryProtocolStore {
    * list entry holding them.
    */
   deleteVariable(
-    subject: CodebookSubject,
+    subject: AttributeSubject,
     variableId: string,
     principal: HostPrincipal,
   ): RefactorOutcome {
@@ -538,10 +546,14 @@ export class InMemoryProtocolStore {
         : { entity: 'edge', type: typeId },
     );
     if (!this.has(owner)) return { status: 'notFound', sectionId: owner };
+    const type = entityTypeWithAttributes(
+      entity,
+      typeId,
+      this.read(owner).document,
+    );
     return this.#refactor(
       [[owner, undefined]],
-      (documents) =>
-        entityTypeReferences(assembledProtocol(documents), entity, typeId),
+      (documents) => entityTypeReferences(assembledProtocol(documents), type),
       principal,
     );
   }
@@ -870,6 +882,22 @@ export class InMemoryProtocolStore {
     return revision;
   }
 
+  /**
+   * Writes a section that an editor submitted. The interview's section is
+   * removed by a write that leaves it empty (see `Submit`).
+   */
+  #store(
+    id: ProtocolSectionId,
+    document: SectionDoc,
+    sequence: bigint,
+  ): Revision {
+    return id === INTERVIEW &&
+      this.has(INTERVIEW) &&
+      isEmptyInterviewSection(document)
+      ? this.#remove(id, sequence)
+      : this.#write(id, document, sequence);
+  }
+
   /** The settings as they stand, holding `updates` over their shared words. */
   #settingsWith(updates: readonly InterfaceTextUpdate[]): SectionDoc {
     const settings = this.read(SETTINGS).document;
@@ -990,7 +1018,9 @@ function createdSectionId(
   kind: CreatableSectionKind,
   id: string | undefined,
 ): ProtocolSectionId {
-  if (kind === 'codebookEgo') return sectionId({ kind: 'codebookEgo' });
+  if (kind === 'codebookEgo' || kind === 'codebookInterview') {
+    return sectionId({ kind });
+  }
   if (id === undefined) throw new Error(`a ${kind} section needs an id`);
   if (kind === 'stage') return sectionId({ kind: 'stage', stageId: id });
   if (kind === 'codebookLayout') {
@@ -1029,7 +1059,7 @@ function copyOf(entry: StoredEntry): LoggedEvent {
   };
 }
 
-function codebookSectionId(subject: CodebookSubject): ProtocolSectionId {
+function codebookSectionId(subject: AttributeSubject): ProtocolSectionId {
   if (subject.entity === 'ego') return sectionId({ kind: 'codebookEgo' });
   if (subject.entity === 'node') {
     return sectionId({ kind: 'codebookNode', typeId: subject.type });

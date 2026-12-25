@@ -3,9 +3,9 @@ import { expect, waitFor, within } from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { DYNAMIC_ATTRIBUTE_TYPES } from '@codaco/protocol-validation';
 
 import {
-  dynamicAttributePillName,
   VariableKindMark,
   VariablePill,
   variablePillFrameSpec,
@@ -24,8 +24,8 @@ const EVERY_KIND: readonly VariablePillKind[] = [
   'ordinal',
   'scalar',
   'text',
-  'dynamic',
   'function',
+  'label',
 ];
 
 const SIZES: readonly VariablePillSize[] = ['lg', 'md', 'sm', 'inline'];
@@ -37,7 +37,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One attribute, drawn as its name beside the colour and mark of the kind of value that it holds. The same pill is used everywhere that the builder shows an attribute: the attribute pickers, the corner of a field in a form, rule summaries, Architect’s codebook, and inline in text, where it keeps the baseline of the text and does not change the height of the line. A dynamic attribute shows its values, such as “their / her / his”. `variablePillSpec` draws the same pill for the rich text editor.',
+          'One attribute, drawn as its name beside the colour and mark of the kind of value that it holds. The same pill is used everywhere that the builder shows an attribute: the attribute pickers, the corner of a field in a form, rule summaries, Architect’s codebook, and inline in text, where it keeps the baseline of the text and does not change the height of the line. A dynamic attribute has the colour and mark of its type inside a border that turns slowly. `variablePillSpec` draws the same pill for the rich text editor.',
       },
     },
   },
@@ -52,8 +52,9 @@ type Story = StoryObj<typeof meta>;
 export const OneAttribute: Story = {};
 
 /**
- * The nine kinds of value that the protocol schema defines, plus a dynamic
- * attribute and a placeholder, each in its own colour and with its own mark.
+ * The nine kinds of value that the protocol schema defines, a function and a
+ * node’s Label, each in its own colour and with its own mark, except that a
+ * Label, which is text, has those of Text.
  */
 export const EveryKind: Story = {
   render: () => (
@@ -78,7 +79,7 @@ export const EveryKind: Story = {
       // a missing asset decodes to a zero-width image.
       const background = getComputedStyle(root).backgroundColor;
       await expect(background).not.toBe('rgba(0, 0, 0, 0)');
-      // Each kind has an accent of its own.
+      // Each kind but the Label has an accent of its own.
       backgrounds.add(background);
 
       const icon = root.querySelector('img');
@@ -88,8 +89,8 @@ export const EveryKind: Story = {
       icons.add(icon.currentSrc || icon.src);
     }
 
-    await expect(backgrounds.size).toBe(EVERY_KIND.length);
-    await expect(icons.size).toBe(EVERY_KIND.length);
+    await expect(backgrounds.size).toBe(EVERY_KIND.length - 1);
+    await expect(icons.size).toBe(EVERY_KIND.length - 1);
   },
 };
 
@@ -110,9 +111,9 @@ export const Sizes: Story = {
 };
 
 /**
- * A dynamic attribute shows its values, ending in an ellipsis when they are
- * long. Its border is a gradient that turns slowly, with a glow of the same
- * colours around it, at every size and in a line of text. The gradient stands
+ * A dynamic attribute has the colour and mark of its type. Its border is a
+ * gradient that turns slowly, with a glow around it, at every size and in a
+ * line of text. The gradient stands
  * still when reduced motion is on, and a dynamic attribute that is missing
  * from the codebook has neither.
  */
@@ -122,32 +123,32 @@ export const DynamicAttributes: Story = {
       {(['lg', 'md', 'sm'] as const).map((size) => (
         <VariablePill
           key={size}
-          name={dynamicAttributePillName(['their', 'her', 'his'])}
-          kind="dynamic"
+          name="Preferred name"
+          kind="text"
+          dynamic
           size={size}
         />
       ))}
-      <VariablePill
-        name={dynamicAttributePillName([
-          'partner',
-          'friend',
-          'colleague',
-          'neighbour',
-        ])}
-        kind="dynamic"
-        size="md"
-      />
+      {DYNAMIC_ATTRIBUTE_TYPES.map((type) => (
+        <VariablePill key={type} name={type} kind={type} dynamic size="md" />
+      ))}
       <Paragraph>
         How often do you see{' '}
-        <VariablePill name="Preferred name" kind="dynamic" size="inline" />{' '}
+        <VariablePill name="Preferred name" kind="text" dynamic size="inline" />{' '}
         outside of work?
       </Paragraph>
-      <VariablePill name="Preferred name" kind="dynamic" size="md" missing />
+      <VariablePill
+        name="Preferred name"
+        kind="text"
+        dynamic
+        size="md"
+        missing
+      />
     </div>
   ),
   play: async ({ canvasElement }) => {
     const pills = [...canvasElement.querySelectorAll('data')];
-    await expect(pills).toHaveLength(6);
+    await expect(pills).toHaveLength(5 + DYNAMIC_ATTRIBUTE_TYPES.length);
     for (const pill of pills) {
       const missing = pill.hasAttribute('data-attribute-missing');
       for (const pseudo of [null, '::before']) {
@@ -203,23 +204,25 @@ export const Descriptions: Story = {
   render: () => (
     <div className="flex w-80 flex-col items-start gap-4 p-4">
       <VariablePill
-        name="Initials (attribute)"
+        name="Initials (text)"
         kind="function"
         size="md"
         description="Shows the first letter of each word of the answer to an attribute. Words are separated by spaces."
       />
       <VariablePill
         name="Preferred name"
-        kind="dynamic"
+        kind="text"
+        dynamic
         size="md"
         description="The nickname, or the name where there is no nickname."
       />
-      <VariablePill name="No description" kind="dynamic" size="md" />
+      <VariablePill name="No description" kind="text" dynamic size="md" />
       <p>
         In a line of text:{' '}
         <VariablePill
           name="Preferred name"
-          kind="dynamic"
+          kind="text"
+          dynamic
           size="inline"
           description="Not shown here."
         />
@@ -317,15 +320,16 @@ function LinePair({ level }: Readonly<{ level: 'h1' | 'h2' | 'paragraph' }>) {
       About <VariablePill name="name" kind="text" size="inline" describeKind />{' '}
       and{' '}
       <VariablePill
-        name="their / her / his"
-        kind="dynamic"
+        name="preferred_name"
+        kind="text"
+        dynamic
         size="inline"
         describeKind
       />{' '}
       work
     </>
   );
-  const plain = <>About name and their / her / his work</>;
+  const plain = <>About name and preferred_name work</>;
   if (level === 'paragraph') {
     return (
       <div className="flex flex-col gap-2" data-level={level}>

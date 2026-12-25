@@ -6,7 +6,7 @@
 The toolbar of the rich text editor is simpler, and always fits on one row.
 
 - One list offers the style of the line: a paragraph, or each level of heading. It replaces a button for each heading. Bullet lists and numbered lists also share one button.
-- **Insert** opens a menu of what can be added to the text, in one alphabetical list: an attribute, audio, an emoji, a form field, a horizontal line, an image, logic, a logic block or video. Each item has a description of what it is for. The menu lists only what the text can contain. Typing `{` still opens the list of attributes at the cursor.
+- **Insert** opens a menu of what can be added to the text, in three groups: an attribute, conditional text, a conditional section or a form field; an image, audio, video or a horizontal line; and an emoji. Each item has a description of what it is for. The menu lists only what the text can contain. Typing `{` still opens the list of attributes at the cursor.
 - Type `/` at the start of a line or after a space to open the same menu at the cursor. Type part of a name to filter the menu, and press Enter to add the highlighted item.
 - In a narrow editor, a **More** button opens a menu of the controls that do not fit.
 - The toolbar stays in view while you scroll through a long page or form.

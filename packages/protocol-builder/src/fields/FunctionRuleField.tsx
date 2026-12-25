@@ -6,6 +6,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import InlineValueControl from '@codaco/fresco-ui/form/fields/InlineValueControl';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
 import { entityGroups, parseFunctionRow } from './dynamicText/entityGroups.ts';
@@ -13,7 +14,8 @@ import {
   functionDescription,
   functionParameters,
 } from './dynamicText/functionCatalog.ts';
-import { functionPillDataOf, newPill } from './dynamicText/functionPill.ts';
+import { functionPillDataOf } from './dynamicText/functionDraft.ts';
+import { newPill } from './dynamicText/functionPill.ts';
 import {
   functionPillOf,
   useFunctionSlots,
@@ -66,9 +68,8 @@ type FunctionRuleFieldProps = CreateFormFieldProps<
  * Chooses the function whose result a rule compares: from the same groups as
  * the Insert attribute menu's, without the values that text shows. The
  * function is then drawn as its pill, with each parameter in a slot inside
- * it, exactly as in the text of an editor (`useFunctionSlots`), except that a
- * rule cannot read Labels or dynamic attributes in them. A new function's
- * first slot takes the keyboard at once.
+ * it, exactly as in the text of an editor (`useFunctionSlots`). A new
+ * function's first slot takes the keyboard at once.
  *
  * The function and its parameters are the field's value
  * (`FunctionRuleValue`), complete or not: `functionParametersValidation`
@@ -89,17 +90,16 @@ export default function FunctionRuleField({
   const [choosing, setChoosing] = useState(false);
   // The function chosen here, whose first slot takes the keyboard.
   const [justChosen, setJustChosen] = useState<string | undefined>(undefined);
+  const { refuses } = source;
   const { slots, textOf, controlsFor, menuOpen } = useFunctionSlots({
-    source: { ...source, readsDynamicAttributes: false },
+    source,
     stored: source.functions,
+    ...(refuses !== undefined && { refusesFor: () => refuses }),
     size: 'md',
   });
   const editable =
     readOnly !== true && disabled !== true && source.add !== undefined;
-  const use =
-    value !== undefined && Object.hasOwn(value.uses, value.id)
-      ? value.uses[value.id]
-      : undefined;
+  const use = readOwnProperty(value?.uses, value?.id);
 
   if (value !== undefined && use !== undefined && !choosing) {
     const name = functionRulePillName(value);
@@ -170,6 +170,7 @@ export default function FunctionRuleField({
   const groups = entityGroups(intl, source, {
     values: false,
     functions: editable,
+    ...(source.site !== undefined && { site: source.site }),
   });
   return (
     <div

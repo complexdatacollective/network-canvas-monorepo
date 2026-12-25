@@ -4,6 +4,7 @@ import type {
   CurrentProtocol,
   EdgeDefinition,
   EgoDefinition,
+  InterviewDefinition,
   LayoutDefinition,
   NodeDefinition,
   Stage,
@@ -14,6 +15,7 @@ export type CommittedCodebookSection =
   | Readonly<{ entity: 'node'; type: string; definition: NodeDefinition }>
   | Readonly<{ entity: 'edge'; type: string; definition: EdgeDefinition }>
   | Readonly<{ entity: 'ego'; definition: EgoDefinition }>
+  | Readonly<{ entity: 'interview'; definition: InterviewDefinition }>
   | Readonly<{
       entity: 'layout';
       layoutId: string;
@@ -36,8 +38,10 @@ export type CommitStagePayload = {
   interfaceText?: CurrentProtocol['interfaceText'];
   /**
    * The codebook sections the stage's editor changed, each written whole (a
-   * type or the ego section the codebook lacks is created), in the same
-   * action so the stage and the codebook it relies on are one undo step.
+   * type, or the section of the participant or the interview, that the
+   * codebook lacks is created, and the interview's is removed when it is left
+   * empty), in the same action so the stage and the codebook it relies on are
+   * one undo step.
    */
   codebook?: readonly CommittedCodebookSection[];
 };

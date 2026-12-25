@@ -39,7 +39,7 @@ Similar to [skip logic](/en/design-protocols/key-concepts/skip-logic) rules, fil
 - **"Presence" Rules**: These rules allow you to query if a given entity of a specified type exists in the network, using either the `exists` or `not exists` operator. This rule type is not generally useful for most typical filtering operations, but can be used when roster data contains nodes or edges of multiple types.
 - **"Attribute" Rules**: These rules allow you to query the value of a variable on a given entity type. For example, you may query the value of a variable called `age` on an alter type called 'Person'. You can evaluate the result using one of several logical operators, that vary depending on the variable type. For example, number variables will let you query using operators such as 'greater than' and 'less than'.
 
-The operators available for an attribute rule depend on the variable's type. Number variables offer comparisons such as _is greater than_ and _is less than_; text variables can be matched with _is exactly_, _is not_, and — from schema 8 onwards — _contains_ and _does not contain_, which test whether the stored text includes or omits a value. For ordinal and categorical variables, the _includes_ and _excludes_ operators accept **multiple** selected values. An answer to a categorical variable can have several options selected, so an _includes_ rule with several options matches it only if all of those options are selected. An answer to an ordinal variable is a single option, so an _includes_ rule with several options matches it if it is any one of those options. An _excludes_ rule matches only if none of its options is selected. This is also the case when the question has not been answered.
+The operators available for an attribute rule depend on the variable's type. Number variables offer comparisons such as _is greater than_ and _is less than_; text variables can be matched with _is exactly_, _is not_, and — from schema 8 onwards — _contains_ and _does not contain_, which test whether the stored text includes or omits a value. A variable that has not been answered never matches a _contains_ rule, and always matches a _does not contain_ rule. For ordinal and categorical variables, the _includes_ and _excludes_ operators accept **multiple** selected values. An answer to a categorical variable can have several options selected, so an _includes_ rule with several options matches it only if all of those options are selected. An answer to an ordinal variable is a single option, so an _includes_ rule with several options matches it if it is any one of those options. An _excludes_ rule matches only if none of its options is selected. This is also the case when the question has not been answered.
 
 For any attribute, a rule can also use **exists** or **does not exist** to check whether the attribute has been answered. A number equal to 0, or a Boolean answer of no, counts as an answer. A text answer that is empty or contains only spaces, and a categorical answer with no options selected, count as not answered. This is the same check that decides whether a required question has been answered.
 
@@ -87,9 +87,17 @@ network.
 
 <AppOnly app="current">
 
+### Dynamic attributes and functions
+
+In a schema 9 protocol, a rule can also test a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes) of the node type or the edge type that it is about. Dynamic attributes are listed with the ordinary attributes, and have the same operators as an ordinary attribute of their type. For example, a stage can show only the alters whose `age_group` includes Child.
+
+A rule about a **Function** compares the result of a [function](/en/design-protocols/key-concepts/dynamic-attributes#functions) for each node or each edge, such as whether **Node number** is at most 5. The function must read a value of the node or of the edge that is filtered, and not of both.
+
+The dynamic attributes of the interview, and functions such as **Number of nodes** on their own, are not offered in the filter of a stage, because their value is the same for every node. Use them in [skip logic](/en/design-protocols/key-concepts/skip-logic) instead.
+
 ### Filters on stages with several node types
 
-In a schema 9 protocol, filters and their rules work as they did in schema 8, including on stages that show more than one node type. This has some consequences to plan for:
+In a schema 9 protocol, a stage that shows more than one node type has one filter for all of them. This has some consequences to plan for:
 
 - With **All rules must match**, a node is kept only if it satisfies every rule. A rule about the attribute of one node type cannot match a node of another type, so an `AND` filter on a stage with several node types keeps only nodes of the type that its rules are about.
 - An edge rule keeps both nodes at the ends of each matching edge. A filter cannot choose one end of a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge, such as only its source.
@@ -106,6 +114,12 @@ You can also filter the content of Name Generator [side panels](/en/design-proto
 This feature can be particularly useful if you wish to filter elements of a roster. For example, your roster may contain an attribute that represents graduation year that you could use to filter the side panel content for a question about classmates known from a certain year group.
 
 ![](/assets/img/key-concepts/network-filtering/side-panel.png)
+
+<AppOnly app="current">
+
+In a schema 9 protocol, the rules of a side panel that shows people already in the interview can also test the ego, the dynamic attributes of the interview, and functions. The rules of a side panel that shows a roster can test only the attributes that the roster file provides. They cannot test dynamic attributes or functions.
+
+</AppOnly>
 
 <AppOnly app="current">
 

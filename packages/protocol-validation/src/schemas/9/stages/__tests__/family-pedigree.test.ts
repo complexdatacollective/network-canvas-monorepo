@@ -7,6 +7,7 @@ import { testId, withTestIds } from '../../../../__tests__/testIds.ts';
 import { formOf, withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { findExclusiveVariableConflicts } from '../../../../utils/findExclusiveVariableConflicts.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
+import { problemsOf } from '../../__tests__/codebookFixtures.ts';
 import { completeProtocol } from '../../__tests__/complete-localized-protocol.ts';
 import {
   pedigreeCompletenessText,
@@ -307,7 +308,7 @@ describe('familyPedigreeStage', () => {
     const problemOf = (message: string, locale = 'en') =>
       findSiteMessageProblem(
         message,
-        interfaceTextValueContext(PEDIGREE_PERSON_BINDING),
+        interfaceTextValueContext(PEDIGREE_PERSON_BINDING, {}),
         locale,
       );
 
@@ -876,7 +877,7 @@ describe('the conditions of a Family Pedigree stage', () => {
       conditions: { [CONDITION]: condition },
     });
     const person = protocol.codebook.node.person;
-    const result = ProtocolSchemaV9.safeParse(
+    return problemsOf(
       withFinishStage({
         ...protocol,
         codebook: {
@@ -893,12 +894,6 @@ describe('the conditions of a Family Pedigree stage', () => {
         },
       }),
     );
-    return result.success
-      ? []
-      : result.error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        }));
   };
 
   it('may be about the person that the person form describes', () => {
@@ -919,7 +914,9 @@ describe('the conditions of a Family Pedigree stage', () => {
     ).toEqual([
       {
         path: 'stages.0.prompt.en',
-        message: expect.stringContaining('has logic whose rules are about'),
+        message: expect.stringContaining(
+          'has conditional text whose rules are about',
+        ),
       },
     ]);
   });

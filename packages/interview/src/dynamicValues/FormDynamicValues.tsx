@@ -12,11 +12,7 @@ import {
   type FormDocumentReading,
   formShownFields,
 } from '@codaco/network-query';
-import type {
-  DynamicValueRole,
-  ResolvedSubject,
-  Variable,
-} from '@codaco/protocol-validation';
+import type { ResolvedSubject } from '@codaco/protocol-validation';
 import {
   edgeSourceProperty,
   edgeTargetProperty,
@@ -32,8 +28,8 @@ import {
 
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { getNetworkIndex } from '../selectors/networkIndex';
-import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { useDrawnNetwork } from './drawnNetwork';
 import {
   DynamicValueEntity,
   useDynamicValueSources,
@@ -41,7 +37,6 @@ import {
 } from './DynamicValueScope';
 
 const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
-const NO_VARIABLES: Readonly<Record<string, Variable>> = {};
 
 /**
  * The answers as a node stores them: every value a node attribute can hold.
@@ -69,24 +64,21 @@ const nodeWithId = (state: RootState, id: string | undefined) =>
         (node) => node[entityPrimaryKeyProperty] === id,
       );
 
-const ROLES: Readonly<Record<ResolvedSubject['entity'], DynamicValueRole>> = {
-  ego: 'ego',
-  node: 'node',
-  edge: 'edge',
-};
-
 /**
- * How an interface that shows its nodes by labels of its own (a Family
- * Pedigree's) names the node a form describes, given the node's attributes
- * as the form's answers leave them: every answer, categorical ones included.
+ * Fills in the answers that the interface works out for the node a form
+ * describes (the words a Family Pedigree gives someone without a name), for
+ * the node's Label only. The form's own text and logic read the answers as they
+ * are given, so that logic asking whether the person has a name finds none.
+ *
+ * It is given the node's attributes as the form's answers leave them.
  * `answered` says, by variable, whether the form holds an answer for it, so
  * that an answer typed to match what is stored can be told from the stored
  * value itself.
  */
-export type LabelNode = (
+export type CompleteForLabel = (
   attributes: Readonly<Record<string, unknown>>,
   answered: Readonly<Record<string, boolean>>,
-) => string;
+) => Readonly<Record<string, unknown>>;
 
 /**
  * Puts the entity a form describes on screen for its fields' text, with the
@@ -103,11 +95,9 @@ export type LabelNode = (
  * another type (a Network Composer edge type's form) gets only what follows. A form about a stored edge puts the two nodes it joins on
  * screen by their labels.
  *
- * An interface that shows the node by a label of its own passes `labelNode`,
- * so the form's own text names the node as the interface shows it rather
- * than by its type's Label. Codebook text (the node type's dynamic
- * attributes) still shows the type's Label, as it does on every stage:
- * codebook text has no stage context.
+ * An interface that saves answers of its own for the node, besides the form's,
+ * passes `completeForLabel`, so that the node's Label shows them as it will
+ * once they are saved.
  *
  * A form with a document (`document`) shows only the fields that its logic
  * shows, and an answer to a field that logic hides is never read: not an
@@ -126,7 +116,7 @@ export function FormDynamicValues({
   variables,
   newEntityAttributes,
   coerce,
-  labelNode,
+  completeForLabel,
   document,
   describesOwnNode = false,
   children,
@@ -150,11 +140,11 @@ export function FormDynamicValues({
   /** Turns raw answers into stored values, as submitting does. */
   coerce: (values: Record<string, FieldValue>) => Record<string, FieldValue>;
   /**
-   * The label of the node the form describes, in place of its type's Label
-   * (`useNodeLabel`) in the form's own text. Codebook text never reads it.
-   * Ignored unless the form describes a node of the stage's own subject.
+   * The answers that the interface works out for the node the form describes,
+   * for its Label only. Ignored unless the form describes a node of the
+   * stage's own subject.
    */
-  labelNode?: LabelNode;
+  completeForLabel?: CompleteForLabel;
   /**
    * The form's document in the language shown, with the variable of each
    * field that it places, for a form whose fields its logic shows.
@@ -168,32 +158,14 @@ export function FormDynamicValues({
   describesOwnNode?: boolean;
   children: ReactNode;
 }) {
-  const ownNodeType =
-    describesOwnNode && formSubject?.entity === 'node'
-      ? formSubject.type
-      : undefined;
   const describesStageSubject =
-    ownNodeType !== undefined ||
+    (describesOwnNode && formSubject?.entity === 'node') ||
     (formSubject != null &&
       stageSubject != null &&
       formSubject.entity === stageSubject.entity &&
       (formSubject.entity === 'ego' ||
         (stageSubject.entity !== 'ego' &&
           formSubject.type === stageSubject.type)));
-  const ownNodeVariables = useSelector((state: RootState) =>
-    ownNodeType === undefined
-      ? undefined
-      : getCodebook(state)?.node?.[ownNodeType]?.variables,
-  );
-  // The node's own type and its variables, which its text and logic read in
-  // place of the stage subject's.
-  const ownNode = useMemo(
-    () =>
-      ownNodeType === undefined
-        ? undefined
-        : { type: ownNodeType, variables: ownNodeVariables ?? NO_VARIABLES },
-    [ownNodeType, ownNodeVariables],
-  );
 
   const storedNode = useSelector((state: RootState) =>
     formSubject?.entity === 'node' ? nodeWithId(state, entityId) : undefined,
@@ -262,19 +234,24 @@ export function FormDynamicValues({
     coerce,
   ]);
 
-  const role = formSubject == null ? undefined : ROLES[formSubject.entity];
+  const role = formSubject?.entity;
+  // A node or edge the form is adding is not in the network yet, unless the
+  // stage draws the node before it is saved.
+  const drawn = useDrawnNetwork();
+  const networkId =
+    entityId ?? (formSubject?.entity === 'node' ? drawn?.addedId : undefined);
   // The nodes that an edge connects are on screen with it, as its First
   // node and Second node.
   const fromId = fromNode?.[entityPrimaryKeyProperty];
   const toId = toNode?.[entityPrimaryKeyProperty];
   const ids = useMemo(
     () => ({
-      // A node or edge the form is adding is not in the network yet.
-      ...(entityId !== undefined && role !== undefined && { [role]: entityId }),
+      ...(networkId !== undefined &&
+        role !== undefined && { [role]: networkId }),
       ...(fromId !== undefined && { edgeFrom: fromId }),
       ...(toId !== undefined && { edgeTo: toId }),
     }),
-    [entityId, role, fromId, toId],
+    [networkId, role, fromId, toId],
   );
   const fromAttributes = fromNode?.[entityAttributesProperty];
   const toAttributes = toNode?.[entityAttributesProperty];
@@ -305,11 +282,13 @@ export function FormDynamicValues({
   // included.
   const newNodeNumber = useSelector((state: RootState) =>
     entityId === undefined && formSubject?.entity === 'node'
-      ? getNetworkIndex(state).countOf(formSubject.type) + 1
+      ? (drawn?.networkIndex.positionOf(drawn.addedId) ??
+        getNetworkIndex(state).countOf(formSubject.type) + 1)
       : undefined,
   );
-  // Each entity's type, so that its text shows its type's dynamic
-  // attributes.
+  // Each entity's type, whose variables describe its attributes and whose
+  // dynamic attributes its text shows. That of a Network Composer node entry's
+  // form is not the stage subject's.
   const types = useMemo(
     () => ({
       ...(liveAttributes !== undefined &&
@@ -337,8 +316,7 @@ export function FormDynamicValues({
   //
   // The node's label is worked out from these answers, so logic cannot be
   // given it first: `formShownFields` gives logic the labels of the form's
-  // nodes, and today's date, as present, as it does for every reader of a
-  // form's logic.
+  // nodes as present, as it does for every reader of a form's logic.
   const parentSources = useDynamicValueSources();
   const shown = useMemo(() => {
     if (
@@ -358,7 +336,6 @@ export function FormDynamicValues({
         ids,
         types,
         nodeNumbers,
-        node: ownNode,
       }),
       role,
     );
@@ -371,7 +348,6 @@ export function FormDynamicValues({
     ids,
     types,
     nodeNumbers,
-    ownNode,
   ]);
   const shownAttributes = shown?.attributes ?? liveAttributes;
   // A question that logic hides has no answer, whatever is stored or was
@@ -386,41 +362,31 @@ export function FormDynamicValues({
     return decided;
   }, [shown, document, answered]);
 
-  // The node as it will be saved, which a new one is not yet. It is labelled
-  // by its type's Label only when the interface has no label of its own for
-  // it: the Label would otherwise ask for the passphrase, or report a name
-  // unreadable, for a label the form never shows. A dynamic attribute of the
-  // node's type that shows the Label still reads the type's Label, not the
-  // interface's label, from the attributes on screen (`sourcesOfOwner` in
-  // network-query).
+  // The node as its Label reads it: as it will be saved, which a new one is not
+  // yet.
   const liveNode = useMemo((): NcNode | undefined => {
-    if (
-      labelNode !== undefined ||
-      shownAttributes === undefined ||
-      formSubject?.entity !== 'node'
-    ) {
+    if (shownAttributes === undefined || formSubject?.entity !== 'node') {
       return undefined;
     }
     return {
       ...storedNode,
-      [entityPrimaryKeyProperty]: entityId ?? '',
+      [entityPrimaryKeyProperty]: networkId ?? '',
       type: formSubject.type,
-      [entityAttributesProperty]: storableAttributes(shownAttributes),
+      [entityAttributesProperty]: storableAttributes(
+        completeForLabel?.(shownAttributes, shownAnswered) ?? shownAttributes,
+      ),
     };
-  }, [labelNode, shownAttributes, formSubject, storedNode, entityId]);
-  const ruleLabel = useNodeLabel(liveNode, {
+  }, [
+    completeForLabel,
+    shownAttributes,
+    shownAnswered,
+    formSubject,
+    storedNode,
+    networkId,
+  ]);
+  const nodeLabel = useNodeLabel(liveNode, {
     ...(newNodeNumber !== undefined && { nodeNumber: newNodeNumber }),
   });
-  const ownLabel = useMemo(
-    () =>
-      labelNode === undefined ||
-      shownAttributes === undefined ||
-      formSubject?.entity !== 'node'
-        ? undefined
-        : labelNode(shownAttributes, shownAnswered),
-    [labelNode, shownAttributes, shownAnswered, formSubject],
-  );
-  const nodeLabel = labelNode === undefined ? ruleLabel : ownLabel;
 
   const entities = useMemo(
     () => ({
@@ -436,7 +402,6 @@ export function FormDynamicValues({
         ...(fromLabel !== undefined && { edgeFrom: fromLabel }),
         ...(toLabel !== undefined && { edgeTo: toLabel }),
       },
-      node: ownNode,
     }),
     [
       shownAttributes,
@@ -448,7 +413,6 @@ export function FormDynamicValues({
       nodeLabel,
       fromLabel,
       toLabel,
-      ownNode,
     ],
   );
 

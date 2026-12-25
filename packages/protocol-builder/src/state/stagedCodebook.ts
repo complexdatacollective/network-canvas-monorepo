@@ -2,6 +2,7 @@ import { isEqual } from 'es-toolkit';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
   parseSectionId,
   sectionId,
@@ -364,6 +365,25 @@ export function mergeSection(
   return isRecord(merged) ? merged : current;
 }
 
+const INTERVIEW = sectionId({ kind: 'codebookInterview' });
+
+/**
+ * The section that a staged change is laid over: `current`, the section as the
+ * protocol holds it. The interview always exists, and its section is only
+ * absent while it is empty, so a change to it is never one to a section that
+ * is gone: every definition that the edit was made to has been deleted, and
+ * what the edit added stays.
+ */
+export const sectionUnderEdit = (
+  id: string,
+  staged: StagedSection,
+  current: SectionDoc | undefined,
+): SectionDoc | undefined =>
+  current ??
+  (id === INTERVIEW && staged.base !== null
+    ? Object.fromEntries(Object.keys(staged.base).map((key) => [key, {}]))
+    : undefined);
+
 /** Every section with the stage's codebook edits laid over it. */
 export function overlaySections(
   staged: StagedCodebook,
@@ -375,18 +395,25 @@ export function overlaySections(
   for (const id of ids) {
     const entry = staged[id];
     if (entry === undefined) continue;
-    const document = overlaySection(entry, sections[id]);
+    const document = overlaySection(
+      entry,
+      sectionUnderEdit(id, entry, sections[id]),
+    );
     if (document === undefined) delete overlaid[id];
     else overlaid[id] = document;
   }
   return overlaid;
 }
 
-/** A codebook as its sections are kept: node and edge types and layouts by id, and ego. */
+/**
+ * A codebook as its sections are kept: node and edge types and layouts by id,
+ * ego, and the interview.
+ */
 type CodebookOfSections = Readonly<{
   node?: Readonly<Record<string, SectionDoc>>;
   edge?: Readonly<Record<string, SectionDoc>>;
   ego?: SectionDoc;
+  interview?: SectionDoc;
   layouts?: Readonly<Record<string, SectionDoc>>;
 }>;
 
@@ -414,6 +441,9 @@ export function codebookWithStaged<Codebook extends CodebookOfSections>(
   if (codebook.ego !== undefined) {
     sections[sectionId({ kind: 'codebookEgo' })] = codebook.ego;
   }
+  if (codebook.interview !== undefined) {
+    sections[sectionId({ kind: 'codebookInterview' })] = codebook.interview;
+  }
   for (const [layoutId, definition] of Object.entries(codebook.layouts ?? {})) {
     sections[sectionId({ kind: 'codebookLayout', layoutId })] = definition;
   }
@@ -421,6 +451,7 @@ export function codebookWithStaged<Codebook extends CodebookOfSections>(
   const edge: Record<string, SectionDoc> = {};
   const layouts: Record<string, SectionDoc> = {};
   let ego: SectionDoc | undefined;
+  let interview: SectionDoc | undefined;
   for (const [id, document] of Object.entries(
     overlaySections(staged, sections),
   )) {
@@ -428,6 +459,7 @@ export function codebookWithStaged<Codebook extends CodebookOfSections>(
     if (ref.kind === 'codebookNode') node[ref.typeId] = document;
     else if (ref.kind === 'codebookEdge') edge[ref.typeId] = document;
     else if (ref.kind === 'codebookEgo') ego = document;
+    else if (ref.kind === 'codebookInterview') interview = document;
     else if (ref.kind === 'codebookLayout') layouts[ref.layoutId] = document;
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the codebook with sections replaced by documents the editor built; see the doc comment
@@ -436,6 +468,10 @@ export function codebookWithStaged<Codebook extends CodebookOfSections>(
     node,
     edge,
     ego,
+    interview:
+      interview === undefined || isEmptyInterviewSection(interview)
+        ? undefined
+        : interview,
     ...(codebook.layouts === undefined && Object.keys(layouts).length === 0
       ? {}
       : { layouts }),
@@ -475,12 +511,23 @@ export function stageSectionChange(
   fills: readonly SectionFill[] = [],
 ): StagedCodebook | 'gone' {
   const entry = staged[id];
-  const seen = entry === undefined ? current : overlaySection(entry, current);
+  const seen =
+    entry === undefined
+      ? current
+      : overlaySection(entry, sectionUnderEdit(id, entry, current));
   const from = seen ?? missing;
   if (from === undefined) return 'gone';
   const edited = update(from);
   const { [id]: _replaced, ...rest } = staged;
   if (current !== undefined && isEqual(edited, current)) return rest;
+  // The interview's section is absent while it is empty.
+  if (
+    current === undefined &&
+    id === INTERVIEW &&
+    isEmptyInterviewSection(edited)
+  ) {
+    return rest;
+  }
   const declared = (fill: SectionFill) =>
     fills.some(({ path }) => isEqual(path, fill.path));
   const kept = [

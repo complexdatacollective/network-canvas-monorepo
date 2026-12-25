@@ -147,11 +147,11 @@ export const familyPedigreeMessages = defineMessages({
       'Label of the control choosing the text attribute that holds each family member’s name.',
   },
   nameHint: {
-    id: 'protocolBuilder.pedigree.nameHint',
+    id: 'protocolBuilder.pedigree.nameAttributeHint',
     defaultMessage:
-      "Select an attribute to store the family member's name. If a name is left blank, a value based on their relationship to the participant, taking into account the “Words for family members” setting, will be stored.",
+      'Select an attribute to store each family member’s name. If a name is left blank, a description of the family member’s relationship to the participant, such as “Maternal aunt”, is stored as their name when the participant leaves the stage. Its wording depends on the “Family member wording” setting.',
     description:
-      'Guidance under the control where the researcher chooses the attribute that stores each family member’s name. A family member whose name is left blank is given a label during the interview that describes their relationship to the participant, such as “Maternal aunt”. “Words for family members” is the name of a setting of this stage that affects how these labels are worded, and is translated as it is on that setting.',
+      'Guidance under the control where the researcher chooses the attribute that stores each family member’s name. During the stage, a family member whose name is blank is described by their relationship to the participant; that description is stored in the attribute when the participant leaves the stage. “Family member wording” is the name of a setting of this stage that affects how these descriptions are worded, and is translated as it is on that setting.',
   },
   namePromptLabel: {
     id: 'protocolBuilder.pedigree.namePromptLabel',
@@ -180,11 +180,11 @@ export const familyPedigreeMessages = defineMessages({
       'Guidance under the box where a researcher writes the short guidance participants see under the name box of a Family Pedigree stage. The guidance is always shown to participants: Network Canvas’s wording until the researcher changes it.',
   },
   nameRequiredUnavailable: {
-    id: 'protocolBuilder.pedigree.nameRequiredUnavailable',
+    id: 'protocolBuilder.pedigree.nameNeverRequired',
     defaultMessage:
-      'Not available for this stage. Every family member is always given a name, either the one provided by the participant, or a label based on their relationship to the participant that is automatically generated.',
+      'Not available for this stage. Participants can leave a name blank. A description of the family member’s relationship to the participant is stored as their name when the participant leaves the stage.',
     description:
-      'Shown beneath the "required" validation rule of the family members’ name attribute, which the researcher cannot check in this stage. Every family member is given a name during the interview, so requiring one would never stop the participant. The participant is the person being interviewed.',
+      'Shown beneath the "required" validation rule of the family members’ name attribute, which the researcher cannot check in this stage. The attribute has a value for every family member once the participant leaves the stage: the name that the participant typed, or a description such as “Maternal aunt”. The participant is the person being interviewed.',
   },
   nameCreateLabel: {
     id: 'protocolBuilder.pedigree.nameCreateLabel',
@@ -818,7 +818,7 @@ export const familyPedigreeMessages = defineMessages({
     defaultMessage:
       'Choose the kinship words used by this stage to create an intuitive and inclusive interview environment.',
     description:
-      'Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. The participant themselves is always shown as “You”.',
+      'Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. A participant who has no name is shown as “You”, unless the researcher has written other words for them.',
   },
   framingLabel: {
     id: 'protocolBuilder.pedigree.framingLabel',
@@ -1145,10 +1145,10 @@ export const familyPedigreeMessages = defineMessages({
       'Label of the words for each kind of relative, shown in place of their relationship.',
   },
   wordingYou: {
-    id: 'protocolBuilder.pedigree.wording.you',
-    defaultMessage: 'Participant’s own name',
+    id: 'protocolBuilder.pedigree.wording.participantWithoutName',
+    defaultMessage: 'Participant without a name',
     description:
-      'Label of the words shown for the participant when they appear as a family member.',
+      'Label of the words that stand for the participant among the family members when no name has been given for the participant, such as “You”.',
   },
   wordingConnectQuestion: {
     id: 'protocolBuilder.pedigree.wording.connectQuestion',

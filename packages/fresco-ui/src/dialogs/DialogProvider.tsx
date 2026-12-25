@@ -220,7 +220,7 @@ type DialogState = AnyDialog & {
   opener: HTMLElement | null;
 };
 
-type ConfirmOptions = {
+export type ConfirmOptions = {
   /** Localized error guidance rendered while the confirm remains open for retry. */
   describeError?: (error: unknown) => React.ReactNode;
   /**

@@ -2,13 +2,11 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   type PedigreeRelationshipKind,
 } from '@codaco/protocol-validation';
-import type { NcEdge, NcNode } from '@codaco/shared-consts';
 
 import {
   type Family,
   familyWithPlan,
   isFamilyLinkKind,
-  type PedigreeConfig,
   type PlannedLink,
   type PlannedPerson,
   type PlannedTwin,
@@ -31,7 +29,7 @@ import {
  * The Family Pedigree draws, labels and asks about this family alone, and the
  * stages after it read the same family, so both agree on who is in it.
  */
-export function participantsFamily(family: Family): Family {
+function participantsFamily(family: Family): Family {
   const { egoId } = family;
   if (egoId === undefined) {
     return {
@@ -263,20 +261,11 @@ export function planRemovePerson(
 }
 
 /**
- * The participant's family (`participantsFamily`) as a stage after the
- * Family Pedigree reads it from the interview network. Every name is read as
- * given: when the participant leaves the Family Pedigree, it saves a label as
- * the name of everyone they left unnamed, so those labels are names here.
- * `decryptedNames` holds, by person id, the text of each encrypted name
- * decrypted so far; any other encrypted name cannot be read yet.
+ * The participant's family (`participantsFamily`) as the interview network
+ * records it, read as `readFamily` reads it.
  */
 export function readParticipantsFamily(
-  nodes: readonly NcNode[],
-  edges: readonly NcEdge[],
-  config: PedigreeConfig,
-  decryptedNames: ReadonlyMap<string, string> = new Map(),
+  ...args: Parameters<typeof readFamily>
 ): Family {
-  return participantsFamily(
-    readFamily(nodes, edges, config, {}, decryptedNames),
-  );
+  return participantsFamily(readFamily(...args));
 }

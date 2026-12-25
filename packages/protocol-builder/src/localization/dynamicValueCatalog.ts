@@ -22,11 +22,13 @@ import {
   TRUE_CASE,
   type VariableType,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 /**
  * Something a piece of text can show at one place: a value the interview
  * knows, an attribute, the Label or a dynamic attribute of an entity in
- * context there, or a use of a function declared beside the text. What
+ * context there, a dynamic attribute of the interview, or a use of a function
+ * declared beside the text. What
  * Architect offers to insert, built from the same availability rules the
  * protocol is validated against (`dynamicValueStatus`).
  */
@@ -39,8 +41,8 @@ export type DynamicValueChoice = Readonly<{
   name: string;
   /**
    * What it is: a value the interview knows, an attribute, a node's Label, a
-   * dynamic attribute of an entity's type, a use of a function, or a
-   * condition declared beside the text.
+   * dynamic attribute of an entity's type or of the interview, a use of a
+   * function, or a condition declared beside the text.
    */
   kind:
     | 'intrinsic'
@@ -56,8 +58,9 @@ export type DynamicValueChoice = Readonly<{
   function?: FunctionUse;
   /**
    * The role whose value it is: for a function, the role of the entity that
-   * it is read on. Undefined for an interview value, a contextual value and
-   * a function that is about no entity (Number of nodes).
+   * it is read on. Undefined for an interview value, a dynamic attribute of
+   * the interview, a contextual value and a function that is about no entity
+   * (Number of nodes).
    */
   role: DynamicValueRole | undefined;
   /**
@@ -84,7 +87,8 @@ export type DynamicValueChoice = Readonly<{
   numeric: boolean;
   /**
    * The answers text can choose a version by, for a categorical, ordinal or
-   * boolean attribute, each with the case key that chooses it; for a Boolean
+   * boolean attribute or dynamic attribute, each with the case key that
+   * chooses it; for a Boolean
    * or categorical contextual value, the cases that its wording gives a
    * version (`true` alone for a Boolean value, as Network Canvas's wording
    * gives `true` and any other value).
@@ -95,8 +99,8 @@ export type DynamicValueChoice = Readonly<{
    * undefined when it can: a yes/no attribute shows its answers' labels, so
    * one without labels for both answers needs them first (`needsLabels`),
    * an on/off switch, which never has any, cannot be shown (`switch`), and a
-   * Boolean or categorical contextual value only chooses the version of the
-   * wording that is shown (`chooses`).
+   * Boolean dynamic attribute, or a Boolean or categorical contextual value,
+   * only chooses the version of the wording that is shown (`chooses`).
    */
   unshowable: 'needsLabels' | 'switch' | 'chooses' | undefined;
 }>;
@@ -217,9 +221,9 @@ const contextualChoices = (
 /**
  * Everything text at this place can show: the contextual values of built-in
  * wording first, then for each available role its node's label, where it is
- * a node, and its attributes in codebook order, the roles this place is
- * about first and the participant's own after them, then the interview's own
- * values.
+ * a node, its attributes in codebook order and its dynamic attributes by
+ * name, the roles this place is about first and the participant's own after
+ * them, then the interview's dynamic attributes and its own values.
  */
 export const dynamicValueChoices = (
   context: DynamicValueSiteContext,
@@ -333,37 +337,52 @@ export const dynamicValueChoices = (
           },
         )
       : [];
-  // An entity type's other dynamic attributes, by name.
+  // The dynamic attributes of one owner, by name.
+  const dynamicAttributeChoices = (
+    definitions: DynamicValueSiteContext['interviewDynamicAttributes'],
+    role: DynamicValueRole | undefined,
+    pathOf: (id: string) => ParsedDynamicValuePath,
+  ): DynamicValueChoice[] =>
+    Object.entries(definitions ?? {})
+      .flatMap(([id, dynamicAttribute]): DynamicValueChoice[] => {
+        const { name, description, type } = dynamicAttribute;
+        const parsed = pathOf(id);
+        const status = available(parsed);
+        if (status.status !== 'available') return [];
+        return [
+          {
+            name: dynamicValueNameFor(parsed),
+            kind: 'dynamicAttribute',
+            role,
+            variableId: id,
+            variableName: name,
+            ...(description !== undefined && { description }),
+            variableType: type,
+            optional: status.argument.optional,
+            numeric: status.argument.numeric,
+            options: optionsOf(dynamicAttribute),
+            // Its values have no labels, so text can only choose by it.
+            unshowable:
+              status.argument.unshowable === undefined ? undefined : 'chooses',
+          },
+        ];
+      })
+      .toSorted((first, second) =>
+        (first.variableName ?? '').localeCompare(second.variableName ?? ''),
+      );
   const dynamicAttributesOf = (role: DynamicValueRole): DynamicValueChoice[] =>
     isAttributeDynamicValueRole(role)
-      ? Object.entries(context.dynamicAttributesFor?.(role) ?? {})
-          .flatMap(([id, { name, description }]): DynamicValueChoice[] => {
-            const parsed: ParsedDynamicValuePath = {
-              kind: 'dynamicAttribute',
-              role,
-              id,
-            };
-            if (available(parsed).status !== 'available') return [];
-            return [
-              {
-                name: dynamicValueNameFor(parsed),
-                kind: 'dynamicAttribute',
-                role,
-                variableId: id,
-                variableName: name,
-                ...(description !== undefined && { description }),
-                variableType: dynamicValueTypeOf(parsed, context) ?? 'text',
-                optional: true,
-                numeric: false,
-                options: [],
-                unshowable: undefined,
-              },
-            ];
-          })
-          .toSorted((first, second) =>
-            (first.variableName ?? '').localeCompare(second.variableName ?? ''),
-          )
+      ? dynamicAttributeChoices(
+          context.dynamicAttributesFor?.(role),
+          role,
+          (id) => ({ kind: 'dynamicAttribute', role, id }),
+        )
       : [];
+  const interviewDynamicAttributes = dynamicAttributeChoices(
+    context.interviewDynamicAttributes,
+    undefined,
+    (id) => ({ kind: 'interviewDynamicAttribute', id }),
+  );
   // The uses of functions declared beside the text that it can read here.
   const functions = Object.entries(context.functions ?? {}).flatMap(
     ([id, use]): DynamicValueChoice[] => {
@@ -401,6 +420,7 @@ export const dynamicValueChoices = (
   return [
     ...contextualChoices(context),
     ...attributes,
+    ...interviewDynamicAttributes,
     ...intrinsics,
     ...functions,
     ...conditions,
@@ -433,9 +453,7 @@ const functionRoleOf = (
     if (parsed.kind !== 'function') {
       return 'role' in parsed ? parsed.role : undefined;
     }
-    current = Object.hasOwn(functions, parsed.id)
-      ? functions[parsed.id]
-      : undefined;
+    current = readOwnProperty(functions, parsed.id);
   }
   return undefined;
 };

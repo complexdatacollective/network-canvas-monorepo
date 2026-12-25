@@ -36,6 +36,7 @@ import { formShownFields } from '@codaco/network-query';
 import type {
   FramingId,
   PedigreeRelationshipKind,
+  PedigreeRelationshipToParticipant,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -55,10 +56,11 @@ import { StageChrome, useStageToolbarZone } from '../../components/StageChrome';
 import { NO_SOURCES } from '../../content/shownBlocks';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import {
+  DrawnNetworkValues,
   useDynamicValueSources,
   withDynamicValueEntities,
 } from '../../dynamicValues/DynamicValueScope';
-import type { LabelNode } from '../../dynamicValues/FormDynamicValues';
+import type { CompleteForLabel } from '../../dynamicValues/FormDynamicValues';
 import type { DynamicText } from '../../dynamicValues/resolveDynamicText';
 import { settleLockedLogic } from '../../forms/lockedLogic';
 import { useFormDocument } from '../../forms/useFormDocument';
@@ -106,13 +108,14 @@ import {
   type UndoCommand,
   useUndoStore,
 } from '../NetworkComposer/useUndoStore';
+import { attributesAsSaved } from '../pedigree-common/asSaved';
 import { pedigreeFraming } from '../pedigree-common/framing';
 import {
-  participantsFamily,
   type FamilyChange,
   peopleCutOff,
   peopleCutOffByChange,
   planRemovePerson,
+  readParticipantsFamily,
 } from '../pedigree-common/membership';
 import {
   focusNeighbourInDirection,
@@ -125,6 +128,7 @@ import {
   symbolOutlinesOf,
   symbolShapesOf,
 } from '../pedigree-common/symbolShapes';
+import { usePedigreeLabels } from '../pedigree-common/usePedigreeLabels';
 import {
   answersContradictedBy,
   type CompletenessItem,
@@ -158,12 +162,11 @@ import {
 } from './familyHistory';
 import {
   distinctNames,
-  generateLabels,
-  participantLabel,
-  labelEveryone,
-  labelOfNoKind,
-  labelWrites,
+  wordsOfNoKind,
+  wordWrites,
   withoutSoftHyphens,
+  wordsForUnnamed,
+  wordsToSave,
 } from './generatedLabels';
 import { formatRelativeTerm } from './kinship';
 import { messages } from './messages';
@@ -185,7 +188,6 @@ import {
   nameFingerprint,
   nominationAppliesTo,
   nominationsWithdrawnBy,
-  readFamily,
   type Family,
   type Person,
   type Relation,
@@ -207,7 +209,10 @@ import {
   showPiped,
   usePedigreeWordsOf,
 } from './pedigreeWords';
-import { relationshipWrites } from './relationshipToParticipant';
+import {
+  relationshipsToParticipant,
+  relationshipWrites,
+} from './relationshipToParticipant';
 import { reproductiveRolesOf } from './reproductiveRoles';
 import {
   readSharedFamilyRecord,
@@ -242,6 +247,15 @@ type PanelState = {
    * one. */
   addAfterwards?: 'sibling' | 'child';
 } | null;
+
+/** The answers the stage works out for a person, which their Label can show
+ * before they are saved: the words that stand in for a name, for someone
+ * without one, and the relationship to the participant, where the stage records
+ * it. */
+type LabelCompletion = Readonly<{
+  words: string | undefined;
+  relationship: PedigreeRelationshipToParticipant | undefined;
+}>;
 
 /** How long the mouse rests on someone before their add menu opens. */
 const HOVER_OPEN_DELAY = 200;
@@ -344,10 +358,10 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     ? stageMetadata
     : undefined;
   // The family's record, which every stage drawing the same family keeps
-  // (`stepsSharingFamily`): who holds a label saved as their name because
-  // they were left unnamed, and the stand-ins a stage generated — only they
-  // are ever treated as stand-ins (`isStandIn`). A stand-in or a label
-  // another stage gave is one here too.
+  // (`stepsSharingFamily`): whose saved name is words that a stage gave
+  // them because they were left unnamed, and the stand-ins a stage generated —
+  // only they are ever treated as stand-ins (`isStandIn`). A stand-in or words
+  // that another stage gave are so here too.
   const stages = useSelector(getStages);
   const sharingSteps = useMemo(
     () => stepsSharingFamily(stages, currentStep),
@@ -403,7 +417,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   // disconnecting two people, answering from the list of what is still
   // needed, or selecting someone for a prompt. Undoing a step puts back only
   // what that change wrote (`familyHistory`). The history is the prompt's:
-  // moving on to another prompt or stage saves everyone's labels, and starts
+  // moving on to another prompt or stage saves everyone's words, and starts
   // it afresh.
   const [history, setHistory] = useState(() => ({
     promptId: prompt.id,
@@ -462,7 +476,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   // When the study encrypts the name attribute, names are written with the
   // interview's key and decrypted with it to be shown. Until the passphrase
-  // is entered, people are shown by labels, and nobody can be added: the
+  // is entered, people are shown by words, and nobody can be added: the
   // participant is asked for it, as other stages with encrypted names ask.
   // Someone already in the family can still be edited, with each protected
   // answer locked.
@@ -487,7 +501,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   );
   const encryptDetails = encryptedAttributes.length > 0;
   const encryptNames = encryptedAttributes.includes(config.nameAttribute);
-  // Names that cannot be read yet are shown as labels.
+  // Names that cannot be read yet are shown as words.
   const namesLocked = encryptNames && !unlocked;
   // Nobody can be added, connected or disconnected.
   const detailsLocked = encryptDetails && !unlocked;
@@ -529,33 +543,33 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   });
   const decryptedNames = decryption.names;
 
-  // Someone who still holds the label the stage saved for them is unnamed.
+  // Someone whose name is still the words the stage saved for them is unnamed.
   // Only the participant's family is drawn: other stages can add people of
   // the same type who are not family, and they are never shown or changed
   // here.
   const family = useMemo(
     () =>
-      participantsFamily(
-        readFamily(
-          nodes,
-          edges,
-          config,
-          generatedLabels,
-          decryptedNames,
-          standInIds,
-        ),
+      readParticipantsFamily(
+        nodes,
+        edges,
+        config,
+        generatedLabels,
+        decryptedNames,
+        standInIds,
       ),
     [nodes, edges, config, generatedLabels, decryptedNames, standInIds],
   );
 
   // The person being added is drawn in the family from the moment the panel
   // opens, as the form stands, and only recorded when the participant adds
-  // them. `shown` is the family drawn; everything else reads `family`.
+  // them. `shown` is the family drawn, and `drawn` has the network it is drawn
+  // from; everything else reads `family`. No stage filter applies here, so
+  // these are the nodes and edges of the whole network.
   const [draft, setDraft] = useState<
     (PersonDraft & { anchorId: string; ids: readonly string[] }) | null
   >(null);
-  const shown = useMemo(() => {
-    if (!draft) return family;
+  const drawn = useMemo(() => {
+    if (!draft) return { family, nodes, edges };
     const plan = planAddition(
       family,
       config,
@@ -598,16 +612,20 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         }
         return { ...node, [entityAttributesProperty]: attributes };
       });
-    return participantsFamily(
-      readFamily(
-        [...keptNodes, ...draftNodes],
-        edgesDrawnForAddition(plan, edges, config),
+    const drawnNodes = [...keptNodes, ...draftNodes];
+    const drawnEdges = edgesDrawnForAddition(plan, edges, config);
+    return {
+      family: readParticipantsFamily(
+        drawnNodes,
+        drawnEdges,
         config,
         generatedLabels,
         decryptedNames,
         standInIds,
       ),
-    );
+      nodes: drawnNodes,
+      edges: drawnEdges,
+    };
   }, [
     draft,
     family,
@@ -618,6 +636,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     decryptedNames,
     standInIds,
   ]);
+  const shown = drawn.family;
   const nodeColor = useStageSelector(getNodeColorSelector);
   // Connectors, and the preview of a new one, take the codebook's colour for
   // the relationship type ('edge-color-seq-N' is the CSS variable --edge-N).
@@ -674,8 +693,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         : settleLockedLogic(
             formDocument,
             {
-              role: 'node',
-              variables: personVariables,
+              subject: { entity: 'node', type: config.personType },
+              codebook,
               conditions: dynamicValueSources?.conditions,
               functions: dynamicValueSources?.functions,
             },
@@ -694,6 +713,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       formDocument,
       formFields,
       config.nameAttribute,
+      config.personType,
+      codebook,
       personVariables,
       dynamicValueSources,
       unlocked,
@@ -944,9 +965,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     [],
   );
 
-  // A person is shown by name, or by how they are related to the participant
-  // when their name is not known, in the words of the stage's framing. A
-  // stage may leave the framing to the participant, who can change it from
+  // Someone whose name is not known is described by how they are related to
+  // the participant, in the words of the stage's framing. A stage may leave
+  // the framing to the participant, who can change it from
   // the toolbar at any time. The choice is open when the stage loads until
   // they have made it, and until then the words that assume no gender are
   // used.
@@ -964,7 +985,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   }, [setFramingOpen]);
   const reduceMotion = usePrefersReducedMotion();
   const framing = pedigreeFraming(framingSetting, chosenFraming);
-  // A choice renames everyone shown by a label, so it is announced.
+  // A choice changes the words for everyone without a name, so it is
+  // announced.
   const chooseFraming = (chosen: FramingId) => {
     askFramingOnLoad.current = false;
     writePedigreeMetadata({ framing: chosen });
@@ -974,44 +996,56 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         : 'Family members are now described with words like mother, father, sister and brother.',
     );
   };
-  // Everyone the participant has not named is shown by the label that will
-  // be saved as their name when they leave, worked out afresh from the family
-  // as it stands, so the canvas and the stages after it always agree.
-  // The person being added is not called by a kind of parent, child or
-  // sibling the participant has not chosen.
-  const labels = useMemo(() => {
-    const everyone = labelEveryone(shown, framing, contentFormat, words);
+  // The words that stand in for a name for everyone whose name the stage
+  // cannot read, worked out afresh from the family as it is drawn. They are
+  // saved as names on leaving (`saveWords`), from the same function, so the
+  // canvas and the stages after it always agree. The person being added is not
+  // called by a kind of parent, child or sibling the participant has not
+  // chosen, and is described from the name or the words of the person they are
+  // added to, never from that person's Label.
+  const unnamed = useMemo(() => {
+    const everyone = wordsForUnnamed(shown, framing, contentFormat, words);
     const [draftId] = draft?.ids ?? [];
     const drafted = draftId === undefined ? undefined : shown.byId.get(draftId);
     const anchor = draft && shown.byId.get(draft.anchorId);
     if (
       draft?.kindUnanswered &&
       draft.request.relation !== 'partner' &&
-      drafted?.name === undefined &&
-      draftId !== undefined &&
+      drafted !== undefined &&
+      drafted.name === undefined &&
       anchor
     ) {
       everyone.set(
-        draftId,
-        labelOfNoKind(
+        drafted.id,
+        wordsOfNoKind(
           draft.request.relation,
           anchor,
-          everyone.get(anchor.id) ?? '',
+          anchor.name ?? everyone.get(anchor.id) ?? '',
           words,
         ),
       );
     }
     return everyone;
   }, [shown, framing, contentFormat, words, draft]);
-  // Each person's symbol shows their label. Everywhere else they are named in
-  // words that tell them apart from anyone whose label matches theirs, as
+  // Each person's symbol shows their node type's Label, read from the network
+  // as going on from the stage would save it. Everywhere else they are named in
+  // words that tell them apart from anyone whose text matches theirs, as
   // only words can there: the panel's title, announcements, hints and
-  // confirmations, and what a screen reader reads out for their symbol. A
-  // name the participant typed is never altered or added to: two relatives
-  // given the same name are both called by it, exactly as typed.
+  // confirmations, and what a screen reader reads out for their symbol. The
+  // participant is "you" there. A name that is read out as the participant
+  // typed it is never altered or added to: two relatives given the same name
+  // are both called by it.
+  const { labels, spoken: spokenLabels } = usePedigreeLabels({
+    family: shown,
+    nodes: drawn.nodes,
+    edges: drawn.edges,
+    config,
+    unnamed,
+    fillsRelationships: true,
+  });
   const names = useMemo(
-    () => distinctNames(shown, labels, contentFormat, words),
-    [shown, labels, contentFormat, words],
+    () => distinctNames(shown, spokenLabels, contentFormat, words),
+    [shown, spokenLabels, contentFormat, words],
   );
   // Without the places a kinship word may break inside a symbol: outside
   // one, a name wraps between words like any other text.
@@ -1023,52 +1057,93 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     [names, words],
   );
 
-  // What the panel's questions call the relative they ask about wherever
-  // they show the node's label: the label the pedigree draws on them, as
-  // the panel's answers leave them, without the soft hyphens the canvas
-  // breaks long words at, as the label is saved when the participant leaves.
-  // A relative being added is drawn as the answers stand (`draft`), so they
-  // are called as the canvas draws them. One being edited is drawn as saved
-  // until the answers are, so their label is worked out from the family
-  // with the panel's name, gender identity and sex assigned at birth in
-  // place of those stored: clearing their name calls them by how they are
-  // related, and a new sex at birth changes that word as saving it will.
-  // Once the Name question holds an answer, that answer is their name, as
-  // saving makes it: a name typed for someone whose label was saved is
-  // theirs, even in the same words, and a blank one leaves them unnamed
-  // rather than named by what is stored. Only those three answers change
-  // the label, so it is worked out again only when one of them does.
-  const panelLabelMode = panel?.mode;
+  // What the panel's questions show as the Label of the person they ask
+  // about reads the same answers as the Label on the canvas: besides the
+  // form's own, the words that stand in for a name and the relationship to the
+  // participant, which are saved only on leaving. Only the Label reads them:
+  // to the researcher's own text and logic, someone unnamed has no name.
+  // A relative being added is drawn as the answers stand (`draft`), so theirs
+  // are those they are drawn with. One being edited is drawn as saved until
+  // the answers are, so theirs are worked out from the family with the panel's
+  // name, gender identity and sex assigned at birth in place of those stored:
+  // clearing their name calls them by how they are related, and a new sex at
+  // birth changes that word as saving it will. Once the Name question holds an
+  // answer, that answer is their name, as saving makes it: a name typed for
+  // someone whose words were saved is theirs, even in the same words, and a
+  // blank one leaves them unnamed rather than named by what is stored. Only
+  // those three answers change what is filled in, so it is worked out again
+  // only when one of them does.
+  const panelMode = panel?.mode;
+  const addingId = panelMode?.kind === 'add' ? panelMode.ids[0] : undefined;
+  const relationshipAttribute = config.relationshipToParticipantAttribute;
+  const drawnRelationships = useMemo(
+    () =>
+      addingId === undefined || relationshipAttribute === undefined
+        ? undefined
+        : relationshipsToParticipant(shown),
+    [addingId, relationshipAttribute, shown],
+  );
   // Cancel takes the relative being added off the canvas while the panel is
-  // still closing, so their last label is kept for its questions until then.
-  const addingId =
-    panelLabelMode?.kind === 'add' ? panelLabelMode.ids[0] : undefined;
-  const addingDrawn = addingId === undefined ? undefined : labels.get(addingId);
-  const [lastAdding, setLastAdding] = useState<{
-    id: string;
-    label: string;
-  } | null>(null);
-  if (
-    addingId !== undefined &&
-    addingDrawn !== undefined &&
-    (lastAdding?.id !== addingId || lastAdding.label !== addingDrawn)
-  ) {
-    setLastAdding({ id: addingId, label: addingDrawn });
-  }
-  const addingLabel =
-    addingDrawn ??
-    (lastAdding !== null && lastAdding.id === addingId
-      ? lastAdding.label
-      : formatRelativeTerm('other', words));
-  const labelPanelNode = useMemo((): LabelNode | undefined => {
-    if (panelLabelMode === undefined) return undefined;
-    if (panelLabelMode.kind === 'add') {
-      const label = withoutSoftHyphens(addingLabel);
-      return () => label;
+  // still closing, so what they were last drawn with is kept for its questions
+  // until then.
+  const [lastAdding, setLastAdding] = useState<
+    (LabelCompletion & { id: string; drawn: typeof drawn }) | null
+  >(null);
+  if (addingId !== undefined && shown.byId.has(addingId)) {
+    const addingWords = unnamed.get(addingId);
+    const relationship = drawnRelationships?.get(addingId);
+    if (
+      lastAdding?.id !== addingId ||
+      lastAdding.words !== addingWords ||
+      lastAdding.relationship !== relationship ||
+      lastAdding.drawn !== drawn
+    ) {
+      setLastAdding({ id: addingId, words: addingWords, relationship, drawn });
     }
-    // The participant is "You", as the canvas calls them.
-    const editedId = panelLabelMode.person.id;
-    const labelling = [
+  }
+  const adding = lastAdding?.id === addingId ? lastAdding : null;
+  // The counts, the edges and the interview's values that the panel's
+  // questions read include the relative being added too, as those of the
+  // Labels on the canvas do.
+  const panelNetwork = useMemo(
+    () =>
+      adding === null
+        ? undefined
+        : {
+            nodes: adding.drawn.nodes,
+            edges: adding.drawn.edges,
+            addedId: adding.id,
+          },
+    [adding],
+  );
+  const completePanelNode = useMemo((): CompleteForLabel | undefined => {
+    if (panelMode === undefined) return undefined;
+    const fillIn = (
+      attributes: Readonly<Record<string, unknown>>,
+      { words: nameWords, relationship }: LabelCompletion,
+    ) =>
+      attributesAsSaved(attributes, {
+        nameAttribute: config.nameAttribute,
+        words: nameWords,
+        relationship:
+          relationshipAttribute === undefined
+            ? undefined
+            : { attribute: relationshipAttribute, value: relationship },
+      });
+    if (panelMode.kind === 'add') {
+      return (attributes) => {
+        const typedName = readOwnProperty(attributes, config.nameAttribute);
+        const named = typeof typedName === 'string' && typedName.trim() !== '';
+        return fillIn(attributes, {
+          relationship: adding?.relationship,
+          words: named
+            ? undefined
+            : (adding?.words ?? formatRelativeTerm('other', words)),
+        });
+      };
+    }
+    const editedId = panelMode.person.id;
+    const describing = [
       config.nameAttribute,
       ...(config.genderIdentity ? [config.genderIdentity.attribute] : []),
       config.sexAssignedAtBirthAttribute,
@@ -1081,9 +1156,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     const othersDecryptedNames = new Map(
       [...decryptedNames].filter(([personId]) => personId !== editedId),
     );
-    let last: { key: string; label: string } | undefined;
+    let last: { key: string; completion: LabelCompletion } | undefined;
     return (attributes, answered) => {
-      const values = labelling.map((attribute) =>
+      const values = describing.map((attribute) =>
         readOwnProperty(attributes, attribute),
       );
       const nameAnswered =
@@ -1098,16 +1173,15 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         nameAnswered,
         ...values.map((value) => (value === undefined ? [] : [value])),
       ]);
-      if (last?.key === key) return last.label;
-      const set: Record<string, VariableValue> = {};
-      const unset: string[] = [];
-      for (const [index, attribute] of labelling.entries()) {
-        const value = VariableValueSchema.safeParse(values[index]);
-        if (value.success) writeOwnProperty(set, attribute, value.data);
-        else unset.push(attribute);
-      }
-      const edited = participantsFamily(
-        readFamily(
+      if (last?.key !== key) {
+        const set: Record<string, VariableValue> = {};
+        const unset: string[] = [];
+        for (const [index, attribute] of describing.entries()) {
+          const value = VariableValueSchema.safeParse(values[index]);
+          if (value.success) writeOwnProperty(set, attribute, value.data);
+          else unset.push(attribute);
+        }
+        const edited = readParticipantsFamily(
           nodes.map((node) =>
             node[entityPrimaryKeyProperty] === editedId
               ? {
@@ -1125,18 +1199,26 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           named ? othersGeneratedLabels : generatedLabels,
           nameAnswered ? othersDecryptedNames : decryptedNames,
           standInIds,
-        ),
-      );
-      const label = withoutSoftHyphens(
-        labelEveryone(edited, framing, contentFormat, words).get(editedId) ??
-          formatRelativeTerm('other', words),
-      );
-      last = { key, label };
-      return label;
+        );
+        last = {
+          key,
+          completion: {
+            words: wordsForUnnamed(edited, framing, contentFormat, words).get(
+              editedId,
+            ),
+            relationship:
+              relationshipAttribute === undefined
+                ? undefined
+                : relationshipsToParticipant(edited).get(editedId),
+          },
+        };
+      }
+      return fillIn(attributes, last.completion);
     };
   }, [
-    panelLabelMode,
-    addingLabel,
+    panelMode,
+    adding,
+    relationshipAttribute,
     words,
     config,
     nodes,
@@ -1498,7 +1580,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   // When the stage records each person's relationship to the participant, it
   // is worked out afresh from the family whenever the participant leaves, in
-  // whichever direction, as the labels are: written for everyone connected
+  // whichever direction, as the words are: written for everyone connected
   // to the participant, named or not, and cleared from anyone who holds one
   // but is no longer connected. The participant has none. It is not typed
   // input, and only text attributes can be encrypted, so it never waits for
@@ -1522,52 +1604,49 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     );
   };
 
-  // Everyone the participant left unnamed is given a label as their name, in
-  // the participant's language and choice of words, so they can be recognised
-  // in the rest of the interview. The participant's own node is given "You",
-  // unless it already holds a name. The labels are saved whenever the
-  // participant moves on — to another prompt or out of the stage, forwards,
-  // back, or to another stage — before the next stage reads the family.
+  // Everyone the participant left unnamed is given the words that stand in for
+  // a name (`wordsForUnnamed`) as their name, in the participant's language and
+  // choice of words, so that they can be recognised in the rest of the
+  // interview. The participant's own node is given "You", unless it already
+  // has a name. The words are saved whenever the participant moves on — to
+  // another prompt or out of the stage, forwards, back, or to another stage —
+  // before the next stage reads the family.
   //
-  // The stage's metadata records who holds a generated label, by the
-  // fingerprint of the value written (ciphertext, when the name attribute is
-  // encrypted), so that on a return visit those people are unnamed again and
-  // are given fresh labels when the participant leaves, while a name written
-  // since on another stage no longer matches and is never overwritten.
+  // The stage's metadata records whose name is these words
+  // (`generatedLabels`), by the fingerprint of the value written (ciphertext,
+  // when the name attribute is encrypted), so that on a return visit those
+  // people are unnamed again and are given fresh words when the participant
+  // leaves, while a name written since on another stage no longer matches and
+  // is never overwritten.
   //
-  // An encrypted label is written with the interview's key. Without it,
+  // Encrypted words are written with the interview's key. Without it,
   // going on waits for the participant to enter the passphrase; going back
-  // leaves the labels to be saved when they next leave. When no passphrase
+  // leaves the words to be saved when they next leave. When no passphrase
   // can ever put the key in force, they are never saved.
   //
-  // A label the session refuses keeps the participant on the stage, told why,
-  // and those written before it are still recorded as labels, so trying
-  // again writes only what is left.
-  const saveGeneratedLabels = async (direction: Direction) => {
-    // Every encrypted name is decrypted first, so that no label repeats a
+  // Words that the session refuses keep the participant on the stage, told
+  // why, and those written before them are still recorded, so trying again
+  // writes only what is left.
+  const saveWords = async (direction: Direction) => {
+    // Every encrypted name is decrypted first, so that no words repeat a
     // typed name still being decrypted.
     const decrypted = unlocked ? await decryption.decryptAll(nodes) : undefined;
     const current = decrypted
-      ? participantsFamily(
-          readFamily(
-            nodes,
-            edges,
-            config,
-            generatedLabels,
-            decrypted,
-            standInIds,
-          ),
+      ? readParticipantsFamily(
+          nodes,
+          edges,
+          config,
+          generatedLabels,
+          decrypted,
+          standInIds,
         )
       : family;
-    // The participant's node is saved as "You", as the canvas shows them,
-    // unless it already holds a name.
-    const saved = new Map([
-      ...participantLabel(current, words),
-      ...generateLabels(current, framing, contentFormat, words),
-    ]);
-    const { held, toWrite } = labelWrites(
+    const { held, toWrite } = wordWrites(
       current,
-      saved,
+      wordsToSave(
+        current,
+        wordsForUnnamed(current, framing, contentFormat, words),
+      ),
       config.nameAttribute,
       decrypted ?? decryptedNames,
     );
@@ -1583,12 +1662,12 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       record.set(personId, nameFingerprint(stored));
     }
     let refused = false;
-    for (const [personId, label] of toWrite) {
+    for (const [personId, nameWords] of toWrite) {
       const result = await dispatch(
         updateNode({
           nodeId: personId,
           attributePatch: {
-            set: { [config.nameAttribute]: label },
+            set: { [config.nameAttribute]: nameWords },
             unset: [],
           },
           currentStep,
@@ -1613,10 +1692,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   // The stage is not left while an answer it requires is missing: the
   // completeness requirement (above), and, when the participant chooses the
-  // wording, their choice, which the saved labels are written in. Going on
-  // without it opens the choice again. Going back is not held up, and saves
-  // no labels: they are saved in the chosen words when the participant
-  // next leaves.
+  // wording, their choice, which the saved words follow. Going on without it
+  // opens the choice again. Going back is not held up, and saves no words:
+  // they are saved as the choice has them when the participant next leaves.
   useBeforeNext(async (direction) => {
     if (framingUnanswered) {
       if (direction === 'forwards') {
@@ -1628,7 +1706,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     }
     if (!completeEnoughToLeave(direction)) return false;
     await saveRelationships();
-    return saveGeneratedLabels(direction);
+    return saveWords(direction);
   });
 
   // Each item in the list leads to where it is resolved: adding the missing
@@ -2020,12 +2098,10 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     const notRecordedAttribute = config.relativesNotRecordedAttribute;
     if (!notRecordedAttribute) return;
     const state = store.getState();
-    const latest = participantsFamily(
-      readFamily(
-        getNetworkNodes(state, displayedStep),
-        getNetworkEdges(state, displayedStep),
-        config,
-      ),
+    const latest = readParticipantsFamily(
+      getNetworkNodes(state, displayedStep),
+      getNetworkEdges(state, displayedStep),
+      config,
     );
     for (const [personId, kept] of answersContradictedBy(latest)) {
       await dispatch(
@@ -2047,15 +2123,13 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     marked: ReadonlySet<string> = new Set(storedSharedRecord().standIns),
   ) => {
     const state = store.getState();
-    return participantsFamily(
-      readFamily(
-        getNetworkNodes(state, displayedStep),
-        getNetworkEdges(state, displayedStep),
-        config,
-        generatedLabels,
-        decryptedNames,
-        marked,
-      ),
+    return readParticipantsFamily(
+      getNetworkNodes(state, displayedStep),
+      getNetworkEdges(state, displayedStep),
+      config,
+      generatedLabels,
+      decryptedNames,
+      marked,
     );
   };
 
@@ -2272,7 +2346,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           ),
         });
       }
-      // A name typed for someone whose label was saved is theirs now, even
+      // A name typed for someone whose words were saved is theirs now, even
       // when it is the same words.
       if (
         typeof typedName === 'string' &&
@@ -2830,7 +2904,6 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   const editedPerson = panel?.mode.kind === 'edit' ? panel.mode.person : null;
 
-  const panelMode = panel?.mode;
   const panelSubject =
     panelMode?.kind === 'add'
       ? panelMode.anchor
@@ -2957,9 +3030,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
                 return (
                   <PersonNode
                     person={person}
-                    label={
-                      labels.get(personId) ?? formatRelativeTerm('other', words)
-                    }
+                    label={labels.get(personId) ?? ''}
                     accessibleName={displayName(personId)}
                     color={nodeColor}
                     shape={symbolShapes.get(personId) ?? 'circle'}
@@ -3279,45 +3350,47 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
             </>
           }
         >
-          {panel && (
-            <PersonForm
-              key={panel.key}
-              formId={formId}
-              mode={panel.mode}
-              family={family}
-              config={config}
-              framing={framing}
-              genderIdentityOptions={genderIdentityOptions}
-              optionLabels={optionLabels}
-              form={stage.form}
-              generatedLabels={generatedLabels}
-              displayName={displayName}
-              nameField={nameField}
-              askAbout={
-                panel.mode.kind === 'edit' && progress && completeness
-                  ? {
-                      ...relativesToAskAbout(
-                        family,
-                        progress,
-                        panel.mode.person.id,
-                      ),
-                      required: completeness.enforcement === 'required',
-                      answeredYes: saidYes.get(panel.mode.person.id),
-                      questions: {
-                        siblings:
-                          completenessWording.itemText.siblings.question,
-                        children:
-                          completenessWording.itemText.children.question,
-                      },
-                    }
-                  : undefined
-              }
-              labelNode={labelPanelNode}
-              stepNavigation={stepNavigation}
-              onDraftChange={handleDraftChange}
-              onSubmit={handleSubmit}
-            />
-          )}
+          <DrawnNetworkValues drawn={panelNetwork}>
+            {panel && (
+              <PersonForm
+                key={panel.key}
+                formId={formId}
+                mode={panel.mode}
+                family={family}
+                config={config}
+                framing={framing}
+                genderIdentityOptions={genderIdentityOptions}
+                optionLabels={optionLabels}
+                form={stage.form}
+                generatedLabels={generatedLabels}
+                displayName={displayName}
+                nameField={nameField}
+                askAbout={
+                  panel.mode.kind === 'edit' && progress && completeness
+                    ? {
+                        ...relativesToAskAbout(
+                          family,
+                          progress,
+                          panel.mode.person.id,
+                        ),
+                        required: completeness.enforcement === 'required',
+                        answeredYes: saidYes.get(panel.mode.person.id),
+                        questions: {
+                          siblings:
+                            completenessWording.itemText.siblings.question,
+                          children:
+                            completenessWording.itemText.children.question,
+                        },
+                      }
+                    : undefined
+                }
+                completeForLabel={completePanelNode}
+                stepNavigation={stepNavigation}
+                onDraftChange={handleDraftChange}
+                onSubmit={handleSubmit}
+              />
+            )}
+          </DrawnNetworkValues>
         </PersonDrawer>
       </div>
     </PedigreeWordsProvider>

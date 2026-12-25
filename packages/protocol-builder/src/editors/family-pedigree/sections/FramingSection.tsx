@@ -25,8 +25,8 @@ const DEFAULT_FRAMING: FramingSetting = 'gendered';
  * `framing` and nothing else. An absent value is the everyday words, so
  * choosing them removes the key rather than writing it: a stage never records a
  * decision nobody made, and opening and saving a stage that has none does not
- * add one. The setting changes only what the participant reads; nothing it
- * produces is stored.
+ * add one. The words are shown for anyone without a name, and saved as their
+ * name when the participant leaves the stage.
  */
 export default function FramingSection() {
   const intl = useAppIntl();

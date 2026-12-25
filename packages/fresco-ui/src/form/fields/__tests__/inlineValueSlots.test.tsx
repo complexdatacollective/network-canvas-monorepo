@@ -528,7 +528,7 @@ describe('a value with slots', () => {
       value: line(text('Hi '), greeting({ word: 'there', pick: 'friend' })),
       singleLine: true,
       fieldBlocks: null,
-      logicBlocks: null,
+      conditionalSections: null,
       inlineValues: inlineValuesFor(
         { greet: 'Greet' },
         { slots: slotsFor().slots },

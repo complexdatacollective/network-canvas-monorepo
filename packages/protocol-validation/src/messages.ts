@@ -409,16 +409,16 @@ export const functionMessages = {
     parameters: {
       from: {
         label: defineMessage({
-          id: 'protocolValidation.functions.firstLetters.from.label',
-          defaultMessage: 'Attribute',
+          id: 'protocolValidation.functions.firstLetters.from.textLabel',
+          defaultMessage: 'Text',
           description:
-            'Label of a parameter of the First letters function: the attribute, or other value, whose answer it takes the first letters of.',
+            'Label of a parameter of the First letters function: the text that it takes the first letters of, which comes from an attribute, a dynamic attribute or another function.',
         }),
         placeholder: defineMessage({
           id: 'protocolValidation.functions.firstLetters.from.placeholder',
-          defaultMessage: 'attribute',
+          defaultMessage: 'text',
           description:
-            'Placeholder shown in lower case in the empty attribute parameter of the First letters function, and between the brackets of its name in the list of functions.',
+            'Placeholder shown in lower case in the empty text parameter of the First letters function, and between the brackets of its name in the list of functions.',
         }),
       },
       count: {
@@ -447,25 +447,206 @@ export const functionMessages = {
     parameters: {
       from: {
         label: defineMessage({
-          id: 'protocolValidation.functions.initials.from.label',
-          defaultMessage: 'Attribute',
+          id: 'protocolValidation.functions.initials.from.textLabel',
+          defaultMessage: 'Text',
           description:
-            'Label of the parameter of the Initials function: the attribute, or other value, whose answer it takes the initials of.',
+            'Label of the parameter of the Initials function: the text that it takes the initials of, which comes from an attribute, a dynamic attribute or another function.',
         }),
         placeholder: defineMessage({
           id: 'protocolValidation.functions.initials.from.placeholder',
-          defaultMessage: 'attribute',
+          defaultMessage: 'text',
           description:
             'Placeholder shown in lower case in the empty parameter of the Initials function, and between the brackets of its name in the list of functions.',
         }),
       },
     },
   },
+  add: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.add.name',
+      defaultMessage: 'Add',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the sum of two or more numbers.',
+    }),
+    parameters: {
+      values: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.add.values.label',
+          defaultMessage: 'Value',
+          description:
+            'Label of a parameter of the Add function: one of the numbers that it adds. The function has two or more of these parameters, and each one has this label.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.add.values.placeholder',
+          defaultMessage: 'value',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Add function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  subtract: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.subtract.name',
+      defaultMessage: 'Subtract',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It subtracts one number from another.',
+    }),
+    parameters: {
+      from: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.subtract.from.label',
+          defaultMessage: 'Subtract from',
+          description:
+            'Label of a parameter of the Subtract function: the number that the other number is subtracted from.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.subtract.from.placeholder',
+          defaultMessage: 'subtract from',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Subtract function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+      subtract: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.subtract.subtract.label',
+          defaultMessage: 'Value to subtract',
+          description:
+            'Label of a parameter of the Subtract function: the number that is subtracted from the other number.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.subtract.subtract.placeholder',
+          defaultMessage: 'value to subtract',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Subtract function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  multiply: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.multiply.name',
+      defaultMessage: 'Multiply',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the product of two or more numbers.',
+    }),
+    parameters: {
+      values: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.multiply.values.label',
+          defaultMessage: 'Value',
+          description:
+            'Label of a parameter of the Multiply function: one of the numbers that it multiplies. The function has two or more of these parameters, and each one has this label.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.multiply.values.placeholder',
+          defaultMessage: 'value',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Multiply function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  divide: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.divide.name',
+      defaultMessage: 'Divide',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It divides one number by another.',
+    }),
+    parameters: {
+      dividend: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.divide.dividend.label',
+          defaultMessage: 'Value to divide',
+          description:
+            'Label of a parameter of the Divide function: the number that is divided by the other number.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.divide.dividend.placeholder',
+          defaultMessage: 'value to divide',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Divide function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+      divisor: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.divide.divisor.label',
+          defaultMessage: 'Divide by',
+          description:
+            'Label of a parameter of the Divide function: the number that the other number is divided by.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.divide.divisor.placeholder',
+          defaultMessage: 'divide by',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Divide function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  average: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.average.name',
+      defaultMessage: 'Average',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the average (the arithmetic mean) of two or more numbers.',
+    }),
+    parameters: {
+      values: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.average.values.label',
+          defaultMessage: 'Value',
+          description:
+            'Label of a parameter of the Average function: one of the numbers that it averages. The function has two or more of these parameters, and each one has this label.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.average.values.placeholder',
+          defaultMessage: 'value',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Average function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  yearsSince: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.yearsSince.name',
+      defaultMessage: 'Years since',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the number of complete years between a date and today, such as the age of a person whose date of birth is known.',
+    }),
+    parameters: {
+      date: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.yearsSince.date.label',
+          defaultMessage: 'Date',
+          description:
+            'Label of a parameter of the Years since function: the date from which it counts the years.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.yearsSince.date.placeholder',
+          defaultMessage: 'date',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Years since function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  today: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.today.name',
+      defaultMessage: 'Today’s date',
+      description:
+        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the date of the current day.',
+    }),
+    parameters: {},
+  },
 } satisfies { [K in FunctionKind]: FunctionMessages<K> };
 
 /**
  * A function with its parameters, for the list of functions and for a
- * function that cannot be edited: "First letters (attribute, how many)" or
+ * function that cannot be edited: "First letters (text, how many)" or
  * "First letters (nickname, 1)".
  */
 export const functionWithParametersMessage = defineMessage({

@@ -13,6 +13,7 @@ import {
 } from '@codaco/protocol-builder/form/stageCheck/classifyProblem';
 import { problemInLanguage } from '@codaco/protocol-builder/localization/problemLanguage';
 import {
+  codebookOptionOwners,
   DUPLICATE_OBJECT_ID,
   type LocaleTag,
   type ProtocolValidationIssue,
@@ -60,12 +61,10 @@ const namesById = (protocol: Entry): ReadonlyMap<string, string> => {
     }
   };
   const codebook = isEntry(protocol.codebook) ? protocol.codebook : {};
-  const types = [codebook.node, codebook.edge].flatMap((record) =>
-    isEntry(record) ? Object.values(record) : [],
-  );
-  for (const definition of [...types, codebook.ego]) {
+  for (const definition of codebookOptionOwners(codebook)) {
     if (!isEntry(definition)) continue;
     add(definition.variables);
+    add(definition.dynamicAttributes);
     add(definition.functions);
   }
   add(codebook.node);
@@ -250,6 +249,36 @@ const messages = defineMessages({
     description:
       'As attributeNamed, for an attribute of the codebook that has no name.',
   },
+  dynamicAttributeNamed: {
+    id: 'architect.describeProtocolProblems.dynamicAttributeNamed',
+    defaultMessage: 'Dynamic attribute “{name}”',
+    description:
+      'Names one dynamic attribute of the codebook in the list of problems found in a protocol. A dynamic attribute is an attribute whose value is worked out during the interview. name is the researcher’s name for it.',
+  },
+  dynamicAttributeUnnamed: {
+    id: 'architect.describeProtocolProblems.dynamicAttributeUnnamed',
+    defaultMessage: 'A dynamic attribute without a name',
+    description:
+      'As dynamicAttributeNamed, for a dynamic attribute that has no name.',
+  },
+  valueCase: {
+    id: 'architect.describeProtocolProblems.valueCase',
+    defaultMessage: 'Case {position, number}',
+    description:
+      'Names one case of a dynamic attribute whose value depends on rules, in the list of problems found in a protocol. Each case gives the value that the attribute has when its rules are met. position is counted from 1.',
+  },
+  value: {
+    id: 'architect.describeProtocolProblems.value',
+    defaultMessage: 'Value',
+    description:
+      'Names the value of a dynamic attribute, an answer option, a rule or a function in the list of problems found in a protocol. Noun.',
+  },
+  otherwise: {
+    id: 'architect.describeProtocolProblems.otherwise',
+    defaultMessage: 'Otherwise',
+    description:
+      'Names the value that a dynamic attribute has when none of its cases applies, in the list of problems found in a protocol.',
+  },
   functionNamed: {
     id: 'architect.describeProtocolProblems.functionNamed',
     defaultMessage: 'Function “{name}”',
@@ -284,11 +313,11 @@ const messages = defineMessages({
     defaultMessage: 'A resource without a name',
     description: 'As resourceNamed, for a resource that has no name.',
   },
-  logic: {
-    id: 'architect.describeProtocolProblems.logic',
-    defaultMessage: 'Logic',
+  conditionRules: {
+    id: 'architect.describeProtocolProblems.conditionRules',
+    defaultMessage: 'Rules',
     description:
-      'Names the logic that chooses which version of some wording is shown, in the list of problems found in a protocol. Noun.',
+      'Names the set of rules that conditional text, a conditional section or a dynamic attribute depends on, in the list of problems found in a protocol. The number of one of the rules can follow, as in “Rules, Rule 2”. Noun.',
   },
   missing: {
     id: 'architect.describeProtocolProblems.missing',
@@ -366,6 +395,7 @@ const LISTS: ReadonlyMap<string, MessageDescriptor> = new Map(
     options: messages.option,
     items: messages.item,
     diseases: messages.disease,
+    cases: messages.valueCase,
     endpointRules: messages.connectionRule,
   }),
 );
@@ -386,7 +416,10 @@ const SETTINGS: ReadonlyMap<string, MessageDescriptor> = new Map([
   ['highlight', messages.highlighting],
   ['additionalAttributes', messages.additionalAttributes],
   ['validation', messages.validation],
-  ['conditions', messages.logic],
+  ['conditions', messages.conditionRules],
+  ['conditionId', messages.conditionRules],
+  ['value', messages.value],
+  ['otherwise', messages.otherwise],
   ['name', messages.name],
   ['label', messages.label],
   ['color', messages.color],
@@ -404,6 +437,13 @@ const RECORDS: ReadonlyMap<
     { named: messages.attributeNamed, unnamed: messages.attributeUnnamed },
   ],
   [
+    'dynamicAttributes',
+    {
+      named: messages.dynamicAttributeNamed,
+      unnamed: messages.dynamicAttributeUnnamed,
+    },
+  ],
+  [
     'functions',
     { named: messages.functionNamed, unnamed: messages.functionUnnamed },
   ],
@@ -419,7 +459,7 @@ const placeDepth = ([root, second]: Path): number => {
   if (root === 'stages') return 2;
   if (root === 'codebook') {
     if (second === 'node' || second === 'edge') return 3;
-    return second === 'ego' ? 2 : 1;
+    return second === 'ego' || second === 'interview' ? 2 : 1;
   }
   return 0;
 };

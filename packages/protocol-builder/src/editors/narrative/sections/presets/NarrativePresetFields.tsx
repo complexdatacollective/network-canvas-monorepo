@@ -40,7 +40,7 @@ import {
   useLocalizedText,
   useProtocolLocalization,
 } from '../../../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../../protocol-context.ts';
 import {
   type RowFilterClearWords,
   useRowFilterCapability,
@@ -394,7 +394,7 @@ function HighlightAttributeField({
         : undefined,
     [entryId, nodeType.id, nodeTypes, several],
   );
-  const subject = useMemo<CodebookSubject>(
+  const subject = useMemo<AttributeSubject>(
     () => ({ entity: 'node', type: nodeType.id }),
     [nodeType.id],
   );
@@ -673,7 +673,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
   const edgeChoicesOffered = useEdgeTypeChoices();
   // The same rules a stage's own filter may hold, judged the same way: a
   // preset's filter narrows the nodes and edges it shows.
-  const filterValidation = useRowFilterValidation('filter');
+  const filterValidation = useRowFilterValidation('presetFilter');
   const { hasRules, requestFilterOpenChange } = useRowFilterCapability(
     item[FILTER_FIELD],
     PRESET_FILTER_CLEAR_WORDS,
@@ -688,7 +688,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
     [nodeTypeIds, protocolContext],
   );
   const [onlyType] = nodeTypeIds;
-  const groupSubject = useMemo<CodebookSubject | undefined>(
+  const groupSubject = useMemo<AttributeSubject | undefined>(
     () =>
       nodeTypeIds.length === 1 && onlyType !== undefined
         ? { entity: 'node', type: onlyType }
@@ -794,6 +794,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
         <Field<typeof FilterRuleSetField>
           name={FILTER_FIELD}
           component={FilterRuleSetField}
+          site="presetFilter"
           label={intl.formatMessage(messages.presetFilterRulesLabel)}
           hint={intl.formatMessage(messages.presetFilterRulesHint)}
           initialValue={

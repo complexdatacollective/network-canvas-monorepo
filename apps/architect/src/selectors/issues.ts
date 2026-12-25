@@ -29,7 +29,10 @@ import { findDefaultLanguageTextProblem } from '~/utils/defaultLanguageText';
 import { findFallbackLanguageMissing } from '~/utils/downloadRefusal';
 
 import { getAllVariablesByUUID } from './codebook';
-import { getDynamicAttributeUses } from './codebook/dynamicAttributes';
+import {
+  dynamicAttributeNames,
+  getDynamicAttributeUses,
+} from './codebook/dynamicAttributes';
 import { getIsUsed } from './codebook/isUsed';
 import { getAssetIndex, utils } from './indexes';
 import {
@@ -96,7 +99,7 @@ export const getHasUnusedAssets = createSelector(
  */
 export const getUnusedVariables = createSelector(
   [getCodebook, getIsUsed, getDynamicAttributeUses],
-  (codebook, isUsed, dynamicAttributes): UnusedSummary => {
+  (codebook, isUsed, dynamicAttributeUses): UnusedSummary => {
     if (!codebook) {
       return EMPTY_SUMMARY;
     }
@@ -106,8 +109,8 @@ export const getUnusedVariables = createSelector(
       ...Object.entries(variables)
         .filter(([id]) => !isUsed[id])
         .map(([id, variable]) => variable.name ?? id),
-      ...[...dynamicAttributes.values()]
-        .filter(({ inUse }) => !inUse)
+      ...dynamicAttributeNames(codebook)
+        .filter(({ id }) => !dynamicAttributeUses.has(id))
         .map(({ name }) => name),
     ];
 
@@ -325,6 +328,7 @@ export type TranslationPlace =
   | { kind: 'stage'; stageId: string }
   | { kind: 'codebook'; entity: 'node' | 'edge'; entityType: string }
   | { kind: 'ego' }
+  | { kind: 'interview' }
   | { kind: 'protocol' }
   /** The words the interview itself shows, such as its buttons. */
   | { kind: 'interface' };
@@ -348,8 +352,8 @@ export const locateTranslation = (
       };
     }
   }
-  if (root === 'codebook' && first === 'ego') {
-    return { key: 'ego', place: { kind: 'ego' }, field: path.slice(2) };
+  if (root === 'codebook' && (first === 'ego' || first === 'interview')) {
+    return { key: first, place: { kind: first }, field: path.slice(2) };
   }
   if (
     root === 'codebook' &&
@@ -436,8 +440,9 @@ const PLACE_ORDER: Record<TranslationPlace['kind'], number> = {
   stage: 0,
   codebook: 1,
   ego: 2,
-  protocol: 3,
-  interface: 4,
+  interview: 3,
+  protocol: 4,
+  interface: 5,
 };
 
 /**

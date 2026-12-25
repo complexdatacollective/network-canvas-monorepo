@@ -70,6 +70,7 @@ const LAST_NAME = templateVariableId(
 const SPARE_VARIABLE = uuid();
 const SPARE_TYPE = uuid();
 const SPARE_LAYOUT = uuid();
+const SPARE_DYNAMIC = uuid();
 
 const makeStore = (prepare: (protocol: CurrentProtocol) => void = () => {}) => {
   const protocol = structuredClone(developmentProtocol);
@@ -96,6 +97,13 @@ const makeStore = (prepare: (protocol: CurrentProtocol) => void = () => {}) => {
   protocol.codebook.layouts = {
     ...protocol.codebook.layouts,
     [SPARE_LAYOUT]: { name: 'spareLayout' },
+  };
+  personType.dynamicAttributes = {
+    [SPARE_DYNAMIC]: {
+      name: 'spare_dynamic',
+      type: 'number',
+      value: { number: 1 },
+    },
   };
   prepare(protocol);
 
@@ -148,6 +156,18 @@ describe('Codebook delete confirmations', () => {
     ask: Deletion;
     find: (store: ReturnType<typeof makeStore>) => unknown;
   }>([
+    {
+      what: 'a dynamic attribute',
+      title: 'Delete attribute',
+      ask: ({ deleteDynamicAttribute }) =>
+        deleteDynamicAttribute(
+          { entity: 'node', type: PERSON },
+          { id: SPARE_DYNAMIC, name: 'spare_dynamic' },
+          noFocus,
+        ),
+      find: (store) =>
+        codebookOf(store)?.node?.[PERSON]?.dynamicAttributes?.[SPARE_DYNAMIC],
+    },
     {
       what: 'an attribute',
       title: 'Delete attribute',

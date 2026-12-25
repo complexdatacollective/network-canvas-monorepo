@@ -363,6 +363,10 @@
     "defaultMessage": "Validation",
     "description": "Heading over the list of validation rules of an attribute, in its opened row on the Codebook page of Architect. Read by the researcher who designs the protocol."
   },
+  "architect.codebook.attributeRow.value": {
+    "defaultMessage": "Value: {value}",
+    "description": "Says what the value of a dynamic attribute is, in its row on the Codebook page of Architect, under the heading “Validation”, because a dynamic attribute has no validation rules. value is a description in words, such as “the sum of household size and 1” or “Child, Adult or no value”. Read by the researcher who designs the protocol."
+  },
   "architect.codebook.codebook.createEdgeType": {
     "defaultMessage": "Create edge type",
     "description": "Button beside the Edge Types heading on the Codebook page that opens a dialog for creating a new edge type. Create is a verb."
@@ -421,11 +425,15 @@
   },
   "architect.codebook.egoType.editDynamicAttributes": {
     "defaultMessage": "Edit dynamic attributes",
-    "description": "Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that can be shown in the text of any stage."
+    "description": "Button in the section of the participant on the Codebook page that opens a window for the dynamic attributes of the participant. The Interview section has the same button for those of the interview. A dynamic attribute is an attribute whose value is worked out during the interview."
   },
   "architect.codebook.entity.ego": {
     "defaultMessage": "Ego",
-    "description": "The interviewee entity heading in the researcher codebook, not a persisted entity identifier."
+    "description": "Name of the ego (the person being interviewed), read by the researcher wherever Architect names its section of the codebook. Ego is the term of social network analysis. It is shown on the Codebook page, in the table and in the list of sections beside it; in the translation table, in the heading “Codebook · Ego” of a group of rows, and in the message shown when saving that table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”; and in the printable protocol summary, as a heading and in the table of contents."
+  },
+  "architect.codebook.entity.interview": {
+    "defaultMessage": "Interview",
+    "description": "Name of the interview as a whole, read by the researcher wherever Architect names its section of the codebook, which lists the dynamic attributes of the interview. It is shown on the Codebook page, in the table and in the list of sections beside it; in the translation table, in the heading “Codebook · Interview” of a group of rows, and in the message shown when saving that table is refused; and in the printable protocol summary, as a heading and in the table of contents."
   },
   "architect.codebook.entityType.addAttribute": {
     "defaultMessage": "Add attribute",
@@ -444,8 +452,8 @@
     "description": "Heading of the small window on the Codebook page of Architect that lists the stages and other places that use the participant’s attributes, a node type or an edge type. It opens from the words “used in 3 stages” in the heading of that section. Read by the researcher who designs the protocol."
   },
   "architect.codebook.error.attributeInUse": {
-    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
-    "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
+    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.",
+    "description": "Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete an attribute or a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places."
   },
   "architect.codebook.error.duplicateName": {
     "defaultMessage": "Attribute with name \"{name}\" already exists",
@@ -535,6 +543,14 @@
     "defaultMessage": "{count, plural, one {# attribute} other {# attributes}} ({dynamic, number} dynamic)",
     "description": "How many attributes the participant, a node type or an edge type has, on the Codebook page of Architect. count is the number of all attributes; dynamic is how many of them are dynamic attributes, which the codebook makes from other attributes. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
+  "architect.codebook.section.createDynamicAttribute": {
+    "defaultMessage": "Create dynamic attribute",
+    "description": "Button in the section “Interview” on the Codebook page of Architect that opens a window for creating a dynamic attribute of the interview: an attribute whose value is calculated during the interview. Create is a verb."
+  },
+  "architect.codebook.section.dynamicAttributes": {
+    "defaultMessage": "{count, plural, one {# dynamic attribute} other {# dynamic attributes}}",
+    "description": "How many dynamic attributes the interview has, on the Codebook page of Architect. A dynamic attribute is an attribute whose value is worked out during the interview. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
   "architect.codebook.section.edgeType": {
     "defaultMessage": "Edge type",
     "description": "Says that a section on the Codebook page of Architect is about an edge type. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
@@ -542,6 +558,14 @@
   "architect.codebook.section.editType": {
     "defaultMessage": "Edit type",
     "description": "Button on a node type or an edge type on the Codebook page of Architect that opens the window for changing the type: its name, color, shape and dynamic attributes. Edit is a verb. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.interview": {
+    "defaultMessage": "Values about the whole interview",
+    "description": "Says what the section “Interview” on the Codebook page of Architect contains: dynamic attributes whose values are about the interview as a whole, such as the number of people that the participant has named. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.section.noDynamicAttributes": {
+    "defaultMessage": "No dynamic attributes.",
+    "description": "Message shown in the section “Interview” on the Codebook page of Architect when the interview has no dynamic attributes. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.noMatchingAttributes": {
     "defaultMessage": "No attributes match the filters.",
@@ -554,10 +578,6 @@
   "architect.codebook.section.notUsed": {
     "defaultMessage": "not used",
     "description": "Says that nothing in the protocol uses a node type, an edge type, a layout or the participant’s attributes, on the Codebook page of Architect. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
-  },
-  "architect.codebook.section.participant": {
-    "defaultMessage": "Participant",
-    "description": "Says what the section “Ego” on the Codebook page of Architect is about: the participant, who is the person being interviewed. One of the short phrases after the name of the section. Read by the researcher who designs the protocol."
   },
   "architect.codebook.section.removeFromPlaces": {
     "defaultMessage": "To delete this type, first remove it from everything that uses it.",
@@ -583,10 +603,6 @@
     "defaultMessage": "Node types",
     "description": "Heading of the group of node types in the list of sections on the Codebook page of Architect. A node type is a kind of person or thing that participants name, such as Person. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.sidebar.participant": {
-    "defaultMessage": "Participant",
-    "description": "Heading of the first group in the list of sections on the Codebook page of Architect: the participant (the person being interviewed), whose own attributes the codebook lists. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.sidebar.search": {
     "defaultMessage": "Search the codebook",
     "description": "Placeholder and name of the search field at the top of the list of sections on the Codebook page of Architect. The field finds node types, edge types, layouts, attributes and the options of attributes. Read by the researcher who designs the protocol."
@@ -609,11 +625,11 @@
   },
   "architect.codebook.usage.dynamicAttribute": {
     "defaultMessage": "Used in the dynamic attribute “{name}” of “{type}”",
-    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type."
+    "description": "Entry in the Used In cell of a codebook attribute: the value of a dynamic attribute of a node type or edge type depends on the attribute. A dynamic attribute is an attribute whose value is worked out during the interview. name is the dynamic attribute's name; type is the name of the node type or edge type."
   },
   "architect.codebook.usage.egoDynamicAttribute": {
-    "defaultMessage": "Used in the participant’s dynamic attribute “{name}”",
-    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name."
+    "defaultMessage": "Used in the ego’s dynamic attribute “{name}”",
+    "description": "Entry in the Used In cell of a codebook attribute: the value of a dynamic attribute of the participant (the person being interviewed) depends on the attribute. A dynamic attribute is an attribute whose value is worked out during the interview. name is the dynamic attribute's name."
   },
   "architect.codebook.usage.elsewhere": {
     "defaultMessage": "Used elsewhere in this protocol",
@@ -623,9 +639,17 @@
     "defaultMessage": "Used in the allowed connections of “{name}”",
     "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher."
   },
+  "architect.codebook.usage.interfaceText": {
+    "defaultMessage": "Used in the interview wording",
+    "description": "Entry in the Used In cell of a dynamic attribute on the Codebook page: the built-in wording that is shown during the interview, such as its buttons and messages, shows the dynamic attribute. The translation table has the same wording under the heading “Interview wording”."
+  },
+  "architect.codebook.usage.interviewDynamicAttribute": {
+    "defaultMessage": "Used in the interview’s dynamic attribute “{name}”",
+    "description": "Entry in the Used In cell of a codebook attribute or type: the value of a dynamic attribute that belongs to the interview as a whole, such as the number of people that the participant has named, depends on it. name is the dynamic attribute's name."
+  },
   "architect.codebook.usage.label": {
     "defaultMessage": "Used in the label of “{type}”",
-    "description": "Entry in the Used In cell of a codebook attribute: the label of a node type shows the attribute, or uses it to choose between versions of its wording. The label is the dynamic attribute that labels each node of the type. type is the node type's name."
+    "description": "Entry in the Used In cell of a codebook attribute: the label of a node type shows the attribute, or has conditional text that depends on it. The label is the text shown on each node of the type during the interview. type is the node type's name."
   },
   "architect.codebook.usage.shape": {
     "defaultMessage": "Used in shape settings for “{name}”",
@@ -633,7 +657,7 @@
   },
   "architect.codebook.usage.shownOnNodes": {
     "defaultMessage": "Shown on every node of this type",
-    "description": "Says where the label of a node type is used, in the “Used in” column of the Codebook page of Architect. The label is the dynamic attribute that labels each node of the type during the interview."
+    "description": "Says where the label of a node type is used, in the “Used in” column of the Codebook page of Architect. The label is the text shown on each node of the type during the interview."
   },
   "architect.codebook.usage.unknown": {
     "defaultMessage": "unknown",
@@ -927,6 +951,10 @@
     "defaultMessage": "Data file columns",
     "description": "Names the setting that maps the columns of a data file to attributes, in the list of problems found in a protocol."
   },
+  "architect.describeProtocolProblems.conditionRules": {
+    "defaultMessage": "Rules",
+    "description": "Names the set of rules that conditional text, a conditional section or a dynamic attribute depends on, in the list of problems found in a protocol. The number of one of the rules can follow, as in “Rules, Rule 2”. Noun."
+  },
   "architect.describeProtocolProblems.connectionRule": {
     "defaultMessage": "Allowed connection {position, number}",
     "description": "Names one entry in an edge type’s list of allowed connections (which node types the edge type may connect), in the list of problems found in a protocol. position is counted from 1."
@@ -938,6 +966,14 @@
   "architect.describeProtocolProblems.duplicateId": {
     "defaultMessage": "This has the same internal ID as another part of the protocol.",
     "description": "A problem found in a protocol, shown after the name of the part that has the problem. An internal ID is a code that Architect gives to each part of a protocol, which researchers do not see."
+  },
+  "architect.describeProtocolProblems.dynamicAttributeNamed": {
+    "defaultMessage": "Dynamic attribute “{name}”",
+    "description": "Names one dynamic attribute of the codebook in the list of problems found in a protocol. A dynamic attribute is an attribute whose value is worked out during the interview. name is the researcher’s name for it."
+  },
+  "architect.describeProtocolProblems.dynamicAttributeUnnamed": {
+    "defaultMessage": "A dynamic attribute without a name",
+    "description": "As dynamicAttributeNamed, for a dynamic attribute that has no name."
   },
   "architect.describeProtocolProblems.field": {
     "defaultMessage": "Field {position, number}",
@@ -995,10 +1031,6 @@
     "defaultMessage": "A layout without a name",
     "description": "As layoutNamed, for a layout that has no name."
   },
-  "architect.describeProtocolProblems.logic": {
-    "defaultMessage": "Logic",
-    "description": "Names the logic that chooses which version of some wording is shown, in the list of problems found in a protocol. Noun."
-  },
   "architect.describeProtocolProblems.missing": {
     "defaultMessage": "A required value is missing.",
     "description": "A problem found in a protocol, shown after the name of the setting that has no value."
@@ -1018,6 +1050,10 @@
   "architect.describeProtocolProblems.option": {
     "defaultMessage": "Option {position, number}",
     "description": "Names one answer option of an attribute in the list of problems found in a protocol. position is counted from 1."
+  },
+  "architect.describeProtocolProblems.otherwise": {
+    "defaultMessage": "Otherwise",
+    "description": "Names the value that a dynamic attribute has when none of its cases applies, in the list of problems found in a protocol."
   },
   "architect.describeProtocolProblems.panel": {
     "defaultMessage": "Side panel {position, number}",
@@ -1082,6 +1118,14 @@
   "architect.describeProtocolProblems.validation": {
     "defaultMessage": "Validation",
     "description": "Names the validation rules of an attribute in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.value": {
+    "defaultMessage": "Value",
+    "description": "Names the value of a dynamic attribute, an answer option, a rule or a function in the list of problems found in a protocol. Noun."
+  },
+  "architect.describeProtocolProblems.valueCase": {
+    "defaultMessage": "Case {position, number}",
+    "description": "Names one case of a dynamic attribute whose value depends on rules, in the list of problems found in a protocol. Each case gives the value that the attribute has when its rules are met. position is counted from 1."
   },
   "architect.document.previewTitle": {
     "defaultMessage": "Architect Preview",
@@ -1897,7 +1941,7 @@
   },
   "architect.localization.textPlaces.codebook": {
     "defaultMessage": "Codebook",
-    "description": "Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type or the participant. The name of the entry follows it."
+    "description": "Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type, the participant or the interview. The name of the entry follows it."
   },
   "architect.localization.textPlaces.edgeType": {
     "defaultMessage": "Edge type",
@@ -1918,10 +1962,6 @@
   "architect.localization.textPlaces.nodeTypeDetail": {
     "defaultMessage": "node type",
     "description": "Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is a node type. Written in lower case because it follows the name, as in “Codebook · Person · node type”."
-  },
-  "architect.localization.textPlaces.participant": {
-    "defaultMessage": "Participant",
-    "description": "Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Participant, so nothing was saved.”"
   },
   "architect.localization.textPlaces.protocol": {
     "defaultMessage": "Protocol",
@@ -2025,15 +2065,15 @@
   },
   "architect.localization.translationTable.missingAny": {
     "defaultMessage": "Missing in any shown language",
-    "description": "Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown, or whose translation has versions of its logic (wording that changes with the case) still to translate."
+    "description": "Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown, or whose translation has cases of conditional text or of a conditional section still to translate."
   },
   "architect.localization.translationTable.missingLanguage": {
     "defaultMessage": "Missing {language}",
-    "description": "Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language, or whose translation into it has versions of its logic (wording that changes with the case) still to translate. language is the language’s name, such as “French”."
+    "description": "Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language, or whose translation into it has cases of conditional text or of a conditional section still to translate. language is the language’s name, such as “French”."
   },
   "architect.localization.translationTable.needsTranslation": {
     "defaultMessage": "Needs translation",
-    "description": "Tag under the name of a row of the translation table whose localized string still needs translating into one of the languages shown: it has no translation in that language, or its translation has versions of its logic (wording that changes with the case) that are empty or missing."
+    "description": "Tag under the name of a row of the translation table whose localized string still needs translating into one of the languages shown: it has no translation in that language, or its translation has cases of conditional text or of a conditional section that are empty or missing."
   },
   "architect.localization.translationTable.noMatches": {
     "defaultMessage": "Nothing matches your search.",
@@ -2101,7 +2141,7 @@
   },
   "architect.localization.translationTable.versionNotTranslated": {
     "defaultMessage": "Not translated yet.",
-    "description": "Shown in a cell of the translation table under one version of a piece of logic (such as the wording shown for one answer) when the version has words in the protocol’s default language but none yet in the cell’s language."
+    "description": "Shown in a cell of the translation table under one case of conditional text or of a conditional section (such as the words shown for one answer) when the case has words in the protocol’s default language but none yet in the cell’s language."
   },
   "architect.localization.translationTableDialog.title": {
     "defaultMessage": "Translation table",
@@ -2598,6 +2638,10 @@
   "architect.protocolReview.location.codebookEgo": {
     "defaultMessage": "Codebook · Ego",
     "description": "Where in the protocol a problem found by the automated protocol review is: the variables about the participant themselves (\"Ego\", as the Codebook page names them). \"Codebook\" is the name of a page in Architect. The dot is a separator."
+  },
+  "architect.protocolReview.location.codebookInterview": {
+    "defaultMessage": "Codebook · Interview",
+    "description": "Where in the protocol a problem found by the automated protocol review is: the dynamic attributes of the interview as a whole (\"Interview\", as the Codebook page names their section). \"Codebook\" is the name of a page in Architect. The dot is a separator."
   },
   "architect.protocolReview.location.codebookType": {
     "defaultMessage": "Codebook · {typeName}",
@@ -3331,10 +3375,6 @@
     "defaultMessage": "Edge types",
     "description": "Sub-heading in the table of contents of the printable protocol summary, above the list of the codebook's edge types. Shown only when the protocol has edge types."
   },
-  "architect.protocolSummary.contents.ego": {
-    "defaultMessage": "Ego",
-    "description": "Entry in the table of contents of the printable protocol summary that links to the ego, the codebook entry for the interviewee, with its variables."
-  },
   "architect.protocolSummary.contents.interfaceText": {
     "defaultMessage": "Interview wording",
     "description": "Entry in the printable protocol summary’s contents that links to the section listing the words the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry."
@@ -3369,11 +3409,7 @@
   },
   "architect.protocolSummary.entity.dynamicAttributes": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading of the table of a node type’s, edge type’s or the participant’s dynamic attributes in the printable protocol summary: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage."
-  },
-  "architect.protocolSummary.entity.ego": {
-    "defaultMessage": "Ego",
-    "description": "Heading of the section of the printable protocol summary for the ego, the codebook entry for the interviewee, above the table of its variables."
+    "description": "Heading of the table of the dynamic attributes of a node type, an edge type, the participant or the interview in the printable protocol summary. A dynamic attribute is an attribute whose value is worked out during the interview."
   },
   "architect.protocolSummary.entity.layouts": {
     "defaultMessage": "Layouts",
@@ -3463,10 +3499,6 @@
     "defaultMessage": "Current partner",
     "description": "Label for the boolean attribute marking a partnership as current, in the printable protocol summary."
   },
-  "architect.protocolSummary.stage.familyPedigree.framing": {
-    "defaultMessage": "Words for family members",
-    "description": "Label for the setting choosing the words used to describe family members, in the printable protocol summary."
-  },
   "architect.protocolSummary.stage.familyPedigree.framingGamete": {
     "defaultMessage": "Egg parent and sperm parent",
     "description": "Printable protocol summary text for the wording setting that describes biological parents by the egg or sperm they gave, without gendered words."
@@ -3474,10 +3506,6 @@
   "architect.protocolSummary.stage.familyPedigree.framingGendered": {
     "defaultMessage": "Everyday kinship words (mother, father, sister, brother)",
     "description": "Printable protocol summary text for the wording setting that uses the usual kinship words. It is what the stage uses when no wording is chosen."
-  },
-  "architect.protocolSummary.stage.familyPedigree.framingParticipantPreference": {
-    "defaultMessage": "The participant chooses between the two",
-    "description": "Printable protocol summary text for the wording setting that lets the participant choose between everyday kinship words and egg parent and sperm parent words."
   },
   "architect.protocolSummary.stage.familyPedigree.genderIdentity": {
     "defaultMessage": "Gender identity",
@@ -3518,14 +3546,6 @@
   "architect.protocolSummary.stage.familyPedigree.name": {
     "defaultMessage": "Name",
     "description": "Label for the text attribute that holds each family member’s name, in the printable protocol summary."
-  },
-  "architect.protocolSummary.stage.familyPedigree.nameQuestion": {
-    "defaultMessage": "Name question",
-    "description": "Label for the question asking each family member’s name, as participants read it, in the printable protocol summary."
-  },
-  "architect.protocolSummary.stage.familyPedigree.nameQuestionHint": {
-    "defaultMessage": "Name question guidance",
-    "description": "Label for the guidance shown beneath the question asking each family member’s name, in the printable protocol summary."
   },
   "architect.protocolSummary.stage.familyPedigree.nominationLimit": {
     "defaultMessage": "Who can be selected",
@@ -3590,42 +3610,6 @@
   "architect.protocolSummary.stage.familyPedigree.title": {
     "defaultMessage": "Family Pedigree",
     "description": "Heading of the printable protocol summary section describing how a Family Pedigree stage records each family member and each relationship."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerChildren": {
-    "defaultMessage": "List item: children",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s children."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerChildrenQuestion": {
-    "defaultMessage": "Question about children",
-    "description": "Label, in the printable protocol summary, for the side panel’s question asking about a person’s children."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerDetails": {
-    "defaultMessage": "List item: missing details",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for details still missing about a person."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerNoChildren": {
-    "defaultMessage": "Button: no children",
-    "description": "Label, in the printable protocol summary, for the words of the button that answers that a person has no children."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerNoSiblings": {
-    "defaultMessage": "Button: no brothers or sisters",
-    "description": "Label, in the printable protocol summary, for the words of the button that answers that a person has no brothers or sisters."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerParents": {
-    "defaultMessage": "List item: missing parents",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s missing parents."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerRecommendedNote": {
-    "defaultMessage": "Note under the list",
-    "description": "Label, in the printable protocol summary, for the note shown under the Family Pedigree’s list of what is still needed when participants may continue without completing it."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerSiblings": {
-    "defaultMessage": "List item: brothers and sisters",
-    "description": "Label, in the printable protocol summary, for the words of the entry in the Family Pedigree’s list of what is still needed that asks for a person’s brothers and sisters."
-  },
-  "architect.protocolSummary.stage.familyPedigree.trackerSiblingsQuestion": {
-    "defaultMessage": "Question about brothers and sisters",
-    "description": "Label, in the printable protocol summary, for the side panel’s question asking about a person’s brothers and sisters."
   },
   "architect.protocolSummary.stage.form.form": {
     "defaultMessage": "Form",
@@ -3789,7 +3773,7 @@
   },
   "architect.protocolSummary.variables.usedIn": {
     "defaultMessage": "Used In",
-    "description": "Column header in the table of variables of the printable protocol summary; each row lists the stages that use the variable."
+    "description": "Column header in the tables of attributes and of dynamic attributes of the printable protocol summary; each row lists the stages and the parts of the codebook that use the attribute."
   },
   "architect.protocolValidationDialogReporter.returnToStartScreen": {
     "defaultMessage": "Return to Start Screen",

@@ -43,7 +43,7 @@ import {
 } from '@codaco/shared-consts';
 
 import PassphraseEntry from '../../../components/PassphraseEntry';
-import type { LabelNode } from '../../../dynamicValues/FormDynamicValues';
+import type { CompleteForLabel } from '../../../dynamicValues/FormDynamicValues';
 import { LockedAnswerField } from '../../../forms/ProtocolFormField';
 import QuestionFlow from '../../../forms/QuestionFlow';
 import { useFormDocument } from '../../../forms/useFormDocument';
@@ -296,19 +296,18 @@ type PersonFormProps = {
   optionLabels: OwnedOptionLabels;
   /** The researcher's form, asked after the built-in questions, if any. */
   form: TitlelessForm | undefined;
-  /** The stage's record of who holds a label it saved as their name, by
-   * person id. Labels are given afresh, so a typed name may repeat one. */
+  /** The stage's record of whose name is words that it saved for them, by
+   * person id. The words are given afresh, so a typed name may repeat them. */
   generatedLabels: Readonly<Record<string, string>>;
   displayName: (personId: string) => string;
   /** The stage's question asking the person's name, and its hint. */
   nameField: NameFieldText;
   /** Edit only: ask whether the person has siblings, and children. */
   askAbout?: AskAbout;
-  /** What the researcher's questions call the relative, or the participant,
-   * where they show the node's label: the words the pedigree names them by,
-   * as the panel's answers leave them. Without it, the codebook's label
-   * rules name them. */
-  labelNode?: LabelNode;
+  /** The answers that the stage works out for the person, for the Label that
+   * the researcher's questions show: the words that stand in for a name, and
+   * the relationship to the participant, as the panel's answers leave them. */
+  completeForLabel?: CompleteForLabel;
   /** Add only: called with the person being added whenever the answers
    * that decide how they are drawn change. */
   onDraftChange?: (draft: PersonDraft) => void;
@@ -381,7 +380,7 @@ export default function PersonForm({
   displayName,
   nameField,
   askAbout,
-  labelNode,
+  completeForLabel,
   onDraftChange,
   onSubmit,
   stepNavigation,
@@ -422,17 +421,17 @@ export default function PersonForm({
   } = useProtectedFormValues(personNode, nameFields, stageVariables);
 
   const isEgo = person?.isEgo ?? false;
-  // The participant is never asked their own name: they are shown as "You",
-  // and only what the family tree needs is asked about them. Nor is anyone
-  // whose name can never be read, which the form would otherwise show as
-  // blank and clear.
+  // The participant is never asked their own name: "You" stands in for it
+  // where their node has none, and only what the family tree needs is asked
+  // about them. Nor is anyone whose name can never be read, which the form
+  // would otherwise show as blank and clear.
   const asksName = !isEgo && !unavailable.includes(config.nameAttribute);
   const nameLocked = Object.hasOwn(locked, config.nameAttribute);
   const writesName = asksName && !nameLocked;
   // Asked for in the form while a question shown in it is locked until the
   // passphrase is entered.
   const nameLockedForPassphrase = asksName && nameNeedsPassphrase;
-  // A label that the stage saved for someone left unnamed is not a name, so
+  // Words that the stage saved for someone left unnamed are not a name, so
   // the question opens empty, and a locked one shows no answer.
   const holdsLabel =
     personId !== undefined &&
@@ -455,11 +454,11 @@ export default function PersonForm({
   // A typed name follows whatever validation the codebook gives the name
   // attribute (unique, length…), by the same mapping the interview's other
   // forms use. The name may always be left blank, even when the attribute is
-  // required: anyone left unnamed is given a label when the participant
-  // leaves the stage. `unique` resolves against the people already in the
-  // network, leaving out the person being edited, so their own saved name is
-  // not a duplicate, and the labels saved for anyone else, which are given
-  // afresh. Every value stored encrypted that the name's rules read is
+  // required: words are saved as the name of anyone left unnamed when the
+  // participant leaves the stage. `unique` resolves against the people already
+  // in the network, leaving out the person being edited, so their own saved
+  // name is not a duplicate, and the words saved for anyone else, which are
+  // given afresh. Every value stored encrypted that the name's rules read is
   // compared as decrypted (`useValidationNetwork`).
   const nameValidation = selectValidationMetadataForVariable(
     stageVariables,
@@ -508,7 +507,7 @@ export default function PersonForm({
     currentEntityId: person?.id,
     precedingVariables: builtInVariables,
     lockedPrecedingVariables: lockedBuiltInVariables,
-    labelNode,
+    completeForLabel,
   });
 
   // The name's rules compare as the researcher's fields' rules do: a rule
@@ -541,9 +540,9 @@ export default function PersonForm({
       stageSubject,
     } = baseValidationContext;
     if (!stageSubject) return undefined;
-    // A label the stage saved is read as it is stored, so the people holding
-    // one are found in the stored network, whatever the name's rules compare
-    // with.
+    // Words that the stage saved as a name are read as they are stored, so the
+    // people who have them are found in the stored network, whatever the name's
+    // rules compare with.
     const savedLabelIds = new Set(
       storedNetwork.nodes.flatMap((node) =>
         holdsGeneratedLabel(

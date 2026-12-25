@@ -13,31 +13,20 @@ import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import {
-  attributesReadByFunction,
-  type ConditionRule,
-  type DynamicValueRole,
-  type FilterRule,
-  type Functions,
-  getStageNodeTypes,
-  type NodeDefinition,
-  type Stage,
-  stageMapsColumnTo,
-  type Variable,
-  VariableTypes,
-} from '@codaco/protocol-validation';
+import { stageMapsColumnTo, VariableTypes } from '@codaco/protocol-validation';
 
+import { ownerTypeName } from '../../../codebook/dynamicAttributes/attributePlaces.ts';
 import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
 import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { quotedNameListValue } from '../../../naming/quotedNameList.ts';
-import type { CodebookSubject } from '../../../protocol-context.ts';
-import { isPresenceOperator } from '../../../rules/operators.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
+import { encryptionBlockersOf } from '../encryptionBlockers.ts';
 import { anonymisationMessages } from './anonymisationMessages.ts';
 
 /**
@@ -62,125 +51,6 @@ type NodeTypeView = Readonly<{
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * The rules in one stage: its own filter, each filter of a narrative's
- * presets, its skip logic, the filter of each side panel, and the rules of its
- * conditions, which its text's logic chooses by. The protocol schema refuses a
- * comparison on an encrypted attribute in every one of them. Rules are
- * checked without the participant's passphrase, and the rows of a panel's
- * data file never carry an encrypted attribute, because no column can be
- * mapped to one.
- */
-const stageRules = (stage: Readonly<Stage>) => [
-  ...('filter' in stage ? (stage.filter?.rules ?? []) : []),
-  ...(stage.type === 'Narrative' ? stage.presets : []).flatMap(
-    (preset) => preset.filter?.rules ?? [],
-  ),
-  ...(stage.skipLogic?.filter.rules ?? []),
-  ...('panels' in stage ? (stage.panels ?? []) : []).flatMap(
-    (panel) => panel.filter?.rules ?? [],
-  ),
-  ...Object.values(stage.conditions ?? {}).flatMap(
-    (condition) => condition.rules,
-  ),
-];
-
-type Variables = Readonly<Record<string, Variable>>;
-
-/**
- * The variables of the node type `typeId` that a node of `role` on `stage`
- * may have, for a function that the stage's rules compare: the stage's node
- * roles are nodes of one of the stage's node types, and the two ends of an
- * edge are nodes of any type, as the schema reads them.
- */
-const typeVariablesFor =
-  (stage: Readonly<Stage>, typeId: string, variables: Variables) =>
-  (role: DynamicValueRole): readonly Variables[] => {
-    if (role === 'ego' || role === 'edge') return [];
-    if (role === 'edgeFrom' || role === 'edgeTo') return [variables];
-    return getStageNodeTypes(stage).includes(typeId) ? [variables] : [];
-  };
-
-/**
- * Whether `rule` compares the answers of the node attribute `variableId` of
- * the type `typeId`: a rule on the attribute, or a rule on a function of
- * `functions` whose result may come from it, directly or through other
- * functions (`attributesReadByFunction`). A rule that only checks whether
- * there is an answer still works once it is encrypted, so it does not count.
- */
-const comparesAttribute = (
-  rule: FilterRule | ConditionRule,
-  functions: Functions,
-  variablesFor: (role: DynamicValueRole) => readonly Variables[],
-  typeId: string,
-  variableId: string,
-): boolean => {
-  if (
-    !('operator' in rule.options) ||
-    isPresenceOperator(rule.options.operator)
-  ) {
-    return false;
-  }
-  if (rule.type === 'function') {
-    return attributesReadByFunction(
-      rule.options.function,
-      functions,
-      variablesFor,
-    ).some(
-      (read) => read.variableId === variableId && read.variable !== undefined,
-    );
-  }
-  return (
-    rule.type === 'node' &&
-    rule.options.type === typeId &&
-    'attribute' in rule.options &&
-    rule.options.attribute === variableId
-  );
-};
-
-/**
- * How many rules each stage holds that compare one node attribute's answers
- * (`comparesAttribute`).
- */
-const stagesWithComparisonsOn = (
-  stages: readonly Readonly<Stage>[],
-  typeId: string,
-  variableId: string,
-  variables: Variables,
-): readonly Readonly<{ stage: Readonly<Stage>; ruleCount: number }>[] =>
-  stages.flatMap((stage) => {
-    const functions = stage.functions ?? {};
-    const variablesFor = typeVariablesFor(stage, typeId, variables);
-    const ruleCount = stageRules(stage).filter((rule) =>
-      comparesAttribute(rule, functions, variablesFor, typeId, variableId),
-    ).length;
-    return ruleCount === 0 ? [] : [{ stage, ruleCount }];
-  });
-
-/**
- * How many rules in the conditions of the node type `typeId` compare one of
- * its attributes' answers (`comparesAttribute`). Its Label and dynamic
- * attributes choose their wording by those conditions, and the protocol
- * schema refuses a comparison on an encrypted attribute there as it does on
- * a stage. A node type's conditions read only the node itself, so no other
- * entity type's conditions can compare its attributes.
- */
-const typeComparisonsOn = (
-  definition: Partial<NodeDefinition> | undefined,
-  typeId: string,
-  variableId: string,
-): number => {
-  const functions = definition?.functions ?? {};
-  const variables = definition?.variables ?? {};
-  const variablesFor = (role: DynamicValueRole): readonly Variables[] =>
-    role === 'node' ? [variables] : [];
-  return Object.values(definition?.conditions ?? {})
-    .flatMap((condition) => condition.rules)
-    .filter((rule) =>
-      comparesAttribute(rule, functions, variablesFor, typeId, variableId),
-    ).length;
-};
 
 /**
  * Every attribute of one type carrying the flag, read from the AUTHORITATIVE
@@ -447,7 +317,7 @@ export default function EncryptedAttributesSection() {
     variableId: string,
     encrypted: boolean,
   ) => {
-    const subject: CodebookSubject = { entity: 'node', type: view.typeId };
+    const subject: AttributeSubject = { entity: 'node', type: view.typeId };
     const label =
       view.options.find((option) => option.value === variableId)?.label ??
       variableId;
@@ -458,7 +328,7 @@ export default function EncryptedAttributesSection() {
         subject,
         authoritativeDocument: authoritative,
         variableId,
-        layouts: protocolContext.codebook.layouts,
+        codebook: protocolContext.codebook,
         // Switching encryption off REMOVES the property rather than storing
         // `false`: absence is how the protocol schema spells "not
         // encrypted", and a stored `false` would go on saying something
@@ -498,7 +368,7 @@ export default function EncryptedAttributesSection() {
    * protected, which is neither of the two states the switch can show.
    */
   const clearType = async (view: NodeTypeView): Promise<boolean> => {
-    const subject: CodebookSubject = { entity: 'node', type: view.typeId };
+    const subject: AttributeSubject = { entity: 'node', type: view.typeId };
     setFailure(undefined);
     const outcome = await writeCodebookSection(subject, (authoritative) => {
       markAsked(view.typeId, false);
@@ -508,7 +378,7 @@ export default function EncryptedAttributesSection() {
             subject,
             authoritativeDocument: document,
             variableId,
-            layouts: protocolContext.codebook.layouts,
+            codebook: protocolContext.codebook,
             draft: {},
             replaceProperties: ['encrypted'],
           }),
@@ -568,6 +438,101 @@ export default function EncryptedAttributesSection() {
     return clearType(view);
   };
 
+  /**
+   * Why an attribute cannot be encrypted, encoded, or undefined when it can.
+   *
+   * Refused before anything is written, because the codebook change would
+   * leave something elsewhere in the protocol that the schema then refuses: on
+   * a stage that this editor is not editing, or in the codebook. Unticking is
+   * never refused: it is the way out of exactly that state.
+   */
+  const refusalToEncrypt = (
+    view: NodeTypeView,
+    variableId: string,
+    attributeName: string,
+  ): string | undefined => {
+    const { orderedStages, codebook } = protocolContext;
+    const blockers = encryptionBlockersOf(orderedStages, codebook, variableId);
+    if (blockers.stageRules.length > 0) {
+      return createMessageError(anonymisationMessages.attributeUsedByRule, {
+        attributeName,
+        ruleCount: blockers.stageRules.reduce(
+          (total, { count }) => total + count,
+          0,
+        ),
+        stageNames: quotedNameListValue(
+          blockers.stageRules.map(({ stage }) => stage.label),
+        ),
+      });
+    }
+    // A data file is stored in the protocol without encryption, so the
+    // schema refuses a column mapped to an encrypted attribute
+    // (`stageMapsColumnTo` reads the mappings as the schema does).
+    const mapping = orderedStages.filter((stage) =>
+      stageMapsColumnTo(stage, view.typeId, variableId),
+    );
+    if (mapping.length > 0) {
+      return createMessageError(
+        anonymisationMessages.attributeMappedFromDataFile,
+        {
+          attributeName,
+          stageNames: quotedNameListValue(mapping.map((stage) => stage.label)),
+        },
+      );
+    }
+    const [ownerRules] = blockers.ownerRules;
+    if (ownerRules !== undefined) {
+      const { owner, count: ruleCount } = ownerRules;
+      return owner.entity === 'node'
+        ? createMessageError(anonymisationMessages.attributeUsedByTypeRule, {
+            attributeName,
+            ruleCount,
+            typeName: ownerTypeName(codebook, owner),
+          })
+        : createMessageError(anonymisationMessages.attributeUsedByOwnerRule, {
+            attributeName,
+            ruleCount,
+            entity: owner.entity,
+            typeName: ownerTypeName(codebook, owner),
+          });
+    }
+    if (blockers.stageFunctions.length > 0) {
+      return createMessageError(
+        anonymisationMessages.attributeDecidesStageFunction,
+        {
+          attributeName,
+          stageNames: quotedNameListValue(
+            blockers.stageFunctions.map((stage) => stage.label),
+          ),
+        },
+      );
+    }
+    const [functionOwner] = blockers.ownerFunctions;
+    if (functionOwner !== undefined) {
+      return createMessageError(
+        anonymisationMessages.attributeDecidesOwnerFunction,
+        {
+          attributeName,
+          entity: functionOwner.entity,
+          typeName: ownerTypeName(codebook, functionOwner),
+        },
+      );
+    }
+    if (blockers.dynamicAttributes.length > 0) {
+      return createMessageError(
+        anonymisationMessages.attributeReadByDynamicAttribute,
+        {
+          attributeName,
+          count: blockers.dynamicAttributes.length,
+          dynamicAttributeNames: quotedNameListValue(
+            blockers.dynamicAttributes,
+          ),
+        },
+      );
+    }
+    return undefined;
+  };
+
   const handleChange = (view: NodeTypeView, next: readonly unknown[]) => {
     const chosen = new Set(
       next.filter((value): value is string => typeof value === 'string'),
@@ -576,75 +541,11 @@ export default function EncryptedAttributesSection() {
     for (const { value, label } of view.options) {
       if (chosen.has(value) === current.has(value)) continue;
       if (chosen.has(value)) {
-        // Refused before anything is written, because the codebook change
-        // would leave a rule elsewhere in the protocol that the schema then
-        // refuses — on a stage this editor is not editing. Unticking is never
-        // refused: it is the way out of exactly that state.
-        const using = stagesWithComparisonsOn(
-          protocolContext.orderedStages,
-          view.typeId,
-          value,
-          protocolContext.codebook.node?.[view.typeId]?.variables ?? {},
-        );
-        if (using.length > 0) {
-          setFailure({
-            message: createMessageError(
-              anonymisationMessages.attributeUsedByRule,
-              {
-                attributeName: label,
-                ruleCount: using.reduce(
-                  (total, { ruleCount }) => total + ruleCount,
-                  0,
-                ),
-                stageNames: quotedNameListValue(
-                  using.map(({ stage }) => stage.label),
-                ),
-              },
-            ),
-            // Said as a notice, as a read-only refusal is: nothing is wrong
-            // with the protocol, and the tick is fine once the rule is gone.
-            held: true,
-          });
-          continue;
-        }
-        // A data file is stored in the protocol without encryption, so the
-        // schema refuses a column mapped to an encrypted attribute
-        // (`stageMapsColumnTo` reads the mappings as the schema does).
-        const mapping = protocolContext.orderedStages.filter((stage) =>
-          stageMapsColumnTo(stage, view.typeId, value),
-        );
-        if (mapping.length > 0) {
-          setFailure({
-            message: createMessageError(
-              anonymisationMessages.attributeMappedFromDataFile,
-              {
-                attributeName: label,
-                stageNames: quotedNameListValue(
-                  mapping.map((stage) => stage.label),
-                ),
-              },
-            ),
-            held: true,
-          });
-          continue;
-        }
-        const typeRuleCount = typeComparisonsOn(
-          protocolContext.codebook.node?.[view.typeId],
-          view.typeId,
-          value,
-        );
-        if (typeRuleCount > 0) {
-          setFailure({
-            message: createMessageError(
-              anonymisationMessages.attributeUsedByTypeRule,
-              {
-                attributeName: label,
-                ruleCount: typeRuleCount,
-                typeName: view.name,
-              },
-            ),
-            held: true,
-          });
+        const refusal = refusalToEncrypt(view, value, label);
+        if (refusal !== undefined) {
+          // Said as a notice, as a read-only refusal is: nothing is wrong
+          // with the protocol, and the tick is fine once the use is gone.
+          setFailure({ message: refusal, held: true });
           continue;
         }
       }

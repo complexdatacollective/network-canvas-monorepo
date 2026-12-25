@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import { EnclosingHeadingLevel } from '../../../typography/EnclosingHeadingLevel';
 import Field from '../../Field/Field';
@@ -895,9 +896,6 @@ const clipboardOf = (data: Readonly<Record<string, string>>) =>
     items: [],
   }) as unknown as DataTransfer;
 
-/** Inline logic whose settings the test does not open. */
-const OPENS_NOTHING = { onActivate: () => undefined };
-
 describe('a single-line RichTextEditorField with versions', () => {
   it('keeps the versions a stored line holds', async () => {
     const onChange = vi.fn();
@@ -998,7 +996,7 @@ describe('versions holding malformed members', () => {
     const editor = await screen.findByRole('textbox', { name: 'Greeting' });
     expect(
       await within(editor).findByRole('button', {
-        name: 'Depending on the name: Hi',
+        name: 'Depending on the name: nothing / Hi',
       }),
     ).toBeInTheDocument();
   };
@@ -1046,10 +1044,7 @@ describe('typing into an ordinary field that holds text', () => {
   // (jsdom lays nothing out, so user-event puts the caret at the start).
   it.each([
     ['a plain field', {}],
-    [
-      'a field that holds inline logic',
-      { versions: { onActivate: () => undefined } },
-    ],
+    ['a field that holds conditional text', { versions: OPENS_NOTHING }],
   ])('puts the words typed at the start of %s', async (_name, options) => {
     const onChange = vi.fn();
     const user = withSafeTypingIntoRichText(userEvent.setup());
@@ -1151,6 +1146,7 @@ describe('undo and redo of values and versions', () => {
   }: RichTextInsertAbility): readonly RichTextInsertItem[] => [
     {
       key: 'name',
+      group: 'content',
       place: 'sentence',
       icon: null,
       label: 'Name',

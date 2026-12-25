@@ -10,12 +10,13 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { ensureError } from '@codaco/shared-consts';
 import { useAppDispatch } from '~/ducks/hooks';
 import {
+  deleteDynamicAttributeAsync,
   deleteLayoutAsync,
   deleteTypeAsync,
   deleteVariableAsync,
 } from '~/ducks/modules/protocol/codebook';
 
-import type { EntityRef } from './codebookLinks';
+import type { EntityRef, OwnerRef } from './codebookLinks';
 
 export const deletionMessages = defineMessages({
   deleteAttribute: {
@@ -148,6 +149,23 @@ export const useCodebookDeletion = () => {
     [ask, dispatch],
   );
 
+  const deleteDynamicAttribute = useCallback(
+    (
+      owner: OwnerRef,
+      { id, name }: Readonly<{ id: string; name: string }>,
+      focusAfter: () => HTMLElement | null,
+    ) =>
+      ask({
+        title: deletionMessages.deleteAttribute,
+        description: deletionMessages.confirmDeleteAttribute,
+        values: { name },
+        remove: () =>
+          dispatch(deleteDynamicAttributeAsync({ owner, id })).unwrap(),
+        focusAfter,
+      }),
+    [ask, dispatch],
+  );
+
   const deleteType = useCallback(
     (
       { entity, type }: Extract<EntityRef, { type: string }>,
@@ -179,5 +197,5 @@ export const useCodebookDeletion = () => {
     [ask, dispatch],
   );
 
-  return { deleteAttribute, deleteType, deleteLayout };
+  return { deleteAttribute, deleteDynamicAttribute, deleteType, deleteLayout };
 };

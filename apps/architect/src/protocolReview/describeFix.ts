@@ -1,5 +1,8 @@
 import { isValidationWithNumberValue } from '@codaco/protocol-builder/codebook/variableValidation';
-import type { Finding } from '@codaco/protocol-review-worker/contract';
+import {
+  CODEBOOK_ENTITIES,
+  type Finding,
+} from '@codaco/protocol-review-worker/contract';
 import {
   collectLocalizedStrings,
   type CurrentProtocol,
@@ -384,6 +387,8 @@ export const describeFixTextEdits = (
     operation.op === 'set' ? describeSetSafely(protocol, operation) : [],
   );
 
+type CodebookEntity = (typeof CODEBOOK_ENTITIES)[number];
+
 /** Where a finding is, for display and for a link to it. */
 export type FindingLocation =
   | {
@@ -397,8 +402,8 @@ export type FindingLocation =
     }
   | {
       kind: 'codebook';
-      entity: 'node' | 'edge' | 'ego';
-      /** Null for ego, or when the type no longer exists. */
+      entity: CodebookEntity;
+      /** Null for ego and the interview, or when the type no longer exists. */
       typeId: string | null;
       typeName: string | null;
       href: string;
@@ -430,7 +435,7 @@ export const resolveFindingLocation = (
     }
   }
   const entity = finding.codebookEntity;
-  if (entity === 'ego') {
+  if (entity === 'ego' || entity === 'interview') {
     return {
       kind: 'codebook',
       entity,
@@ -471,8 +476,8 @@ export type FixPlace = FindingLocation | { kind: 'stages'; href: string };
 
 const STAGES_HREF = '/protocol';
 
-const isCodebookEntity = (value: unknown): value is 'node' | 'edge' | 'ego' =>
-  value === 'node' || value === 'edge' || value === 'ego';
+const isCodebookEntity = (value: unknown): value is CodebookEntity =>
+  CODEBOOK_ENTITIES.some((entity) => entity === value);
 
 /**
  * The id of the one stage `operations` add, when adding it is the only
@@ -574,7 +579,9 @@ export const resolveFixPlace = (
     stageId: null,
     codebookEntity: entity,
     codebookTypeId:
-      entity !== 'ego' && types.size === 1 && typeId !== undefined
+      (entity === 'node' || entity === 'edge') &&
+      types.size === 1 &&
+      typeId !== undefined
         ? typeId
         : null,
   });

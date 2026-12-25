@@ -9,7 +9,11 @@ import {
   dynamicValueNameFor,
   getLocaleMetadata,
 } from '@codaco/protocol-validation';
-import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  formOf,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -26,13 +30,10 @@ const GUESS = testVariableId('guess');
 const COLOUR = testVariableId('colour');
 const RED = testId('option red');
 
-/** The name text gives an attribute of the participant. */
-const egoName = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
 const N = {
-  name: egoName(NAME),
-  nickname: egoName(NICKNAME),
-  colour: egoName(COLOUR),
+  name: attributeName('ego', NAME),
+  nickname: attributeName('ego', NICKNAME),
+  colour: attributeName('ego', COLOUR),
 };
 
 vi.mock('../interfaces', async () => {
@@ -678,7 +679,7 @@ describe('dynamic values in a stage’s text', () => {
     );
   });
 
-  it('chooses inline logic by a rule on a function’s result, and shows the result', async () => {
+  it('chooses conditional text by a rule on a function’s result, and shows the result', async () => {
     const people = testTypeId('person');
     const count = testId('function count');
     const several = testId('condition several');

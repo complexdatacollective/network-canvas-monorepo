@@ -1,4 +1,4 @@
-import { type Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { chooseAttribute } from './variables.js';
 
@@ -80,20 +80,53 @@ const entityTypeChip = (host: Locator, name: string): Locator =>
     .getByRole('radio', { name, exact: true })
     .locator('xpath=ancestor::label[1]');
 
-const ruleDialog = (host: Locator) =>
-  host.page().getByRole('dialog', { name: 'Construct a Rule' });
+export const ruleDialog = (page: Page): Locator =>
+  page.getByRole('dialog', { name: 'Construct a Rule' });
 
-async function selectAttribute(
+/** Chooses the attribute that the rule in the open dialog compares. */
+export async function selectAttribute(
   dialog: Locator,
   attributeName: string,
 ): Promise<void> {
   // Scoped to the field rather than named: the picker's own label is the
-  // entity it is about ('Node attribute', 'Participant attribute'), and this helper
+  // entity it is about ('Node attribute', 'Ego attribute'), and this helper
   // serves both. A rule builder offers no creation, so this only ever chooses.
   await chooseAttribute(
     dialog.locator('[data-field-name="options.attribute"]'),
     attributeName,
   );
+}
+
+/** Chooses how the rule in the open dialog compares, from its list. */
+export async function selectOperator(
+  dialog: Locator,
+  operator: string,
+): Promise<void> {
+  await dialog
+    .getByRole('combobox', { name: 'Operator' })
+    .selectOption({ label: operator });
+}
+
+/** Makes the rule in the open dialog one about the result of a function. */
+export async function chooseFunction(
+  dialog: Locator,
+  name: string | RegExp,
+): Promise<void> {
+  await dialog
+    .getByRole('radio', { name: /^Function - / })
+    .check({ force: true });
+  await dialog.getByRole('option', { name }).click();
+}
+
+/** Compares what the rule in the open dialog is about with a number, and finishes the rule. */
+export async function finishNumberRule(
+  dialog: Locator,
+  operator: string,
+  value: number,
+): Promise<void> {
+  await selectOperator(dialog, operator);
+  await dialog.getByRole('spinbutton').fill(String(value));
+  await finishRule(dialog);
 }
 
 /** Authors one rule in the Filter network section's builder. */
@@ -120,14 +153,12 @@ async function addEgoRule(
   host: Locator,
   spec: Extract<RuleSpec, { kind: 'egoBooleanExactly' }>,
 ): Promise<void> {
-  const dialog = ruleDialog(host);
+  const dialog = ruleDialog(host.page());
 
   await host.getByRole('button', { name: ADD_RULE_BUTTONS.skipLogic }).click();
-  await dialog.getByRole('radio', { name: /^Participant -/ }).click();
+  await dialog.getByRole('radio', { name: /^Ego -/ }).click();
   await selectAttribute(dialog, spec.variableName);
-  await dialog
-    .getByRole('combobox', { name: 'Operator' })
-    .selectOption({ label: 'is exactly' });
+  await selectOperator(dialog, 'is exactly');
   await dialog
     .getByRole('radiogroup', { name: 'Attribute value' })
     .locator(`[role="radio"][data-value="${String(spec.value)}"]`)
@@ -141,7 +172,7 @@ async function addEntityRule(
   addButtonLabel: string,
   spec: FilterRuleSpec,
 ): Promise<void> {
-  const dialog = ruleDialog(host);
+  const dialog = ruleDialog(host.page());
 
   await host.getByRole('button', { name: addButtonLabel }).click();
   const ruleTarget = dialog.getByRole('region', { name: 'Rule target' });
@@ -162,9 +193,7 @@ async function addEntityRule(
       .getByRole('option', { name: /^Attribute/ })
       .click();
     await selectAttribute(dialog, spec.variableName);
-    await dialog
-      .getByRole('combobox', { name: 'Operator' })
-      .selectOption({ label: 'is exactly' });
+    await selectOperator(dialog, 'is exactly');
     await dialog
       .getByRole('radiogroup', { name: 'Attribute value' })
       .locator('[role="radio"][data-value="true"]')
@@ -174,7 +203,8 @@ async function addEntityRule(
   await finishRule(dialog);
 }
 
-async function finishRule(dialog: Locator): Promise<void> {
+/** Finishes the rule in the open dialog, and waits until the dialog has gone. */
+export async function finishRule(dialog: Locator): Promise<void> {
   await dialog.getByRole('button', { name: 'Finish and Close' }).click();
   // Wait out the exit animation before the caller adds the next rule or
   // touches controls behind the dialog (see prompts.ts for the pattern).

@@ -1,5 +1,8 @@
 import { createInitialNetwork } from '@codaco/interview/contract';
-import { buildStageAvailabilityMap } from '@codaco/interview/stage-availability';
+import {
+  buildStageAvailabilityMap,
+  interviewDate,
+} from '@codaco/interview/stage-availability';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 /** The protocol that a preview launches, and the stage that it starts at. */
@@ -24,6 +27,7 @@ export function startsWithNothingToShow({
   const availability = buildStageAvailabilityMap(
     { stages, codebook: protocol.codebook },
     createInitialNetwork(),
+    interviewDate(),
   );
   return availability[stageIndex]?.kind === 'empty';
 }

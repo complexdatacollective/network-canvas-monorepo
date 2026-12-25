@@ -7,10 +7,22 @@ import type { VariablePickerGroup } from '../VariablePickerList.tsx';
 import VariablePickerList from '../VariablePickerList.tsx';
 
 const NODE = { id: 'node', label: 'Node' };
-const PARTICIPANT = { id: 'ego', label: 'Participant' };
+const PARTICIPANT = { id: 'ego', label: 'Ego' };
 
 /** An Insert attribute menu's groups. */
 const GROUPS: readonly VariablePickerGroup[] = [
+  {
+    id: 'node-label',
+    entity: NODE,
+    ordered: true,
+    options: [
+      {
+        value: 'node_label',
+        label: 'label',
+        description: 'Text shown on the node being placed',
+      },
+    ],
+  },
   {
     id: 'node-attributes',
     label: 'Attributes',
@@ -26,13 +38,7 @@ const GROUPS: readonly VariablePickerGroup[] = [
     label: 'Dynamic attributes',
     entity: NODE,
     ordered: true,
-    options: [
-      {
-        value: 'node_label',
-        label: 'label',
-        description: 'Text shown on the node being placed',
-      },
-    ],
+    options: [{ value: 'node_nickname', label: 'Nickname', type: 'text' }],
   },
   {
     id: 'ego-attributes',
@@ -64,20 +70,24 @@ describe('the attribute list', () => {
   it('opens on the first option, highlighted', async () => {
     renderList();
     const [first] = screen.getAllByRole('option');
-    expect(first).toHaveAttribute('data-attribute-id', 'node-name');
+    expect(first).toHaveAttribute('data-attribute-id', 'node_label');
     await waitFor(() => expect(first).toHaveAttribute('data-highlighted'));
   });
 
-  it('lists a node’s label under the heading Dynamic attributes, with what it is', () => {
+  it('lists a node’s label first, in a group without a heading of its own, with what it is', () => {
     renderList();
-    const label = within(
-      screen.getByRole('group', { name: 'Node, Dynamic attributes' }),
-    ).getByRole('option');
+    const label = within(screen.getByRole('group', { name: 'Node' })).getByRole(
+      'option',
+    );
     expect(label).toHaveAttribute('data-attribute-id', 'node_label');
     expect(label).toHaveAccessibleDescription(
       expect.stringContaining('Text shown on the node being placed'),
     );
-    expect(screen.getByText('Dynamic attributes')).toBeInTheDocument();
+    expect(optionValues()[0]).toBe('node_label');
+    // The node's heading, then the label, then the next group's heading.
+    const drawn = screen.getByRole('listbox').textContent ?? '';
+    expect(drawn.indexOf('Node')).toBeLessThan(drawn.indexOf('label'));
+    expect(drawn.indexOf('label')).toBeLessThan(drawn.indexOf('Attributes'));
   });
 
   it('finds an option by its entity’s heading and its name together', async () => {
@@ -89,13 +99,13 @@ describe('the attribute list', () => {
     expect(optionValues()).toEqual(['node_label']);
 
     await user.clear(search);
-    await user.type(search, 'participant name');
+    await user.type(search, 'ego name');
     expect(optionValues()).toEqual(['ego-name']);
 
     // A name alone still finds every option with it.
     await user.clear(search);
     await user.type(search, 'name');
-    expect(optionValues()).toEqual(['node-name', 'ego-name']);
+    expect(optionValues()).toEqual(['node-name', 'node_nickname', 'ego-name']);
   });
 
   it('names the listbox itself, and only once', () => {
@@ -191,9 +201,10 @@ describe('the attribute list', () => {
       ).getByRole('option', { name: 'First node: flag' }),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(
-      within(
-        screen.getByRole('group', { name: 'Participant, Attributes' }),
-      ).getByRole('option', { name: 'flag' }),
+      within(screen.getByRole('group', { name: 'Ego, Attributes' })).getByRole(
+        'option',
+        { name: 'flag' },
+      ),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText('It has no labels.')).toBeNull();
   });

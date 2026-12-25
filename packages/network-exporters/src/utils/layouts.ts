@@ -1,7 +1,7 @@
-import type { NcEntity } from '@codaco/shared-consts';
+import { type NcEntity, readOwnProperty } from '@codaco/shared-consts';
 
 import type { ExportCodebook } from '../input';
-import { getEntityAttributes, getOwn } from './general';
+import { getEntityAttributes } from './general';
 
 type LayoutEntry = readonly [layoutId: string, layout: { name: string }];
 
@@ -17,7 +17,9 @@ export const layoutsOfNodeType = (
 ): LayoutEntry[] =>
   Object.entries(codebook.layouts ?? {}).filter(
     ([layoutId]) =>
-      getOwn(codebook.layoutNodeTypes, layoutId)?.includes(nodeType) === true ||
+      readOwnProperty(codebook.layoutNodeTypes, layoutId)?.includes(
+        nodeType,
+      ) === true ||
       rows.some((row) => Object.hasOwn(getEntityAttributes(row), layoutId)),
   );
 

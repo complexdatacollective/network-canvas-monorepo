@@ -49,6 +49,10 @@ friends.addPrompt({
 const protocol = synth.getProtocol(); // protocol.localization is the declaration above
 ```
 
+## Dynamic attributes
+
+`addDynamicAttribute(owner, definition)`, `addCondition(owner, condition)` and `addFunction(owner, use)` add a dynamic attribute, and the conditions and functions that it reads, to a node type, an edge type, the participant or the interview. The `owner` is `{ entity: 'node', type }`, `{ entity: 'edge', type }`, `{ entity: 'ego' }` or `{ entity: 'interview' }`. Each method returns the `id` of what it added. Rules name a dynamic attribute by this id. In a string, use the name that `dynamicValueNameFor` from `@codaco/protocol-validation` returns.
+
 ## Family pedigree stages
 
 `generateNetwork` adds no people or relationships for a FamilyPedigree stage: the participant draws their own family in the interface. `SyntheticInterview.addStage('FamilyPedigree')` builds a valid stage, creating the person and family types and the variables the interface owns; the returned handle exposes their ids so a story can seed people and relationships.

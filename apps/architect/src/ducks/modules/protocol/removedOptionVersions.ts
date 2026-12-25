@@ -1,4 +1,5 @@
 import {
+  codebookOptionOwners,
   type CurrentProtocol,
   withoutVersionsForRemovedOptions,
 } from '@codaco/protocol-validation';
@@ -6,26 +7,16 @@ import {
 type Codebook = CurrentProtocol['codebook'];
 
 /**
- * The codebook's records that hold variables: the participant's, and every
- * node and edge type's.
- */
-const variableOwners = (codebook: Codebook | undefined): unknown[] => [
-  codebook?.ego,
-  ...Object.values(codebook?.node ?? {}),
-  ...Object.values(codebook?.edge ?? {}),
-];
-
-/**
- * `next` without the versions that its text writes for options that a
- * variable had in `previous` and no longer has: deleting an option, or
- * changing a variable so that it has none, takes the versions written for
- * them out of every translation in the protocol (see
- * `withoutVersionsForRemovedOptions`, which the stage editor's check applies
- * in the same way). Without this, the text would name options that do not
- * exist, and validation would refuse the whole protocol.
+ * `next` without the versions that its text writes for options that an
+ * attribute or a dynamic attribute had in `previous` and no longer has:
+ * deleting an option, or changing an attribute so that it has none, takes the
+ * versions written for them out of every translation in the protocol (see
+ * `withoutVersionsForRemovedOptions`, which the stage editor's check applies in
+ * the same way). Without this, the text would name options that do not exist,
+ * and validation would refuse the whole protocol.
  *
- * A variable that `next` no longer has at all is not looked at: a variable
- * that text uses cannot be deleted (`attributeInUse`).
+ * One that `next` no longer has at all is not looked at: an attribute that
+ * text uses cannot be deleted (`attributeInUse`).
  */
 export const withoutVersionsForCodebookChange = <
   T extends Readonly<{ codebook?: Codebook }>,
@@ -37,6 +28,6 @@ export const withoutVersionsForCodebookChange = <
     ? next
     : withoutVersionsForRemovedOptions(
         next,
-        variableOwners(previous.codebook),
-        variableOwners(next.codebook),
+        codebookOptionOwners(previous.codebook),
+        codebookOptionOwners(next.codebook),
       );

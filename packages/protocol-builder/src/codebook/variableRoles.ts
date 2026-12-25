@@ -24,7 +24,7 @@ import {
   quotedNameListValue,
 } from '../naming/quotedNameList.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
 
@@ -152,7 +152,7 @@ const protocolFrom = (context: ProtocolBuilderProtocolContext) => ({
 const normalizeSubject = (subject: {
   entity: 'node' | 'edge' | 'ego';
   type?: string;
-}): CodebookSubject | undefined => {
+}): AttributeSubject | undefined => {
   if (subject.entity === 'ego') return { entity: 'ego' };
   if (subject.type === undefined) return undefined;
   return { entity: subject.entity, type: subject.type };
@@ -160,7 +160,7 @@ const normalizeSubject = (subject: {
 
 /** Collision-safe key for a variable scoped to the entity that owns it. */
 export const variableRoleKey = (
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): string =>
   JSON.stringify([
@@ -228,21 +228,21 @@ export function buildVariableRoleMap(
 
 export const hasValidatedUse = (
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): boolean =>
   (roleMap[variableRoleKey(subject, variableId)]?.validated ?? 0) > 0;
 
 export const hasUnvalidatedUse = (
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): boolean =>
   (roleMap[variableRoleKey(subject, variableId)]?.unvalidated ?? 0) > 0;
 
 export const hasConflictingUse = (
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   writerClass: WriterClass,
 ): boolean =>
@@ -340,7 +340,7 @@ export function buildStageManagedOptionMap(
  */
 export const stageManagedOptionsLock = (
   map: StageManagedOptionMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   editingFrom?: Readonly<{
     stageId: string;
@@ -369,7 +369,7 @@ export const stageManagedOptionsLock = (
  */
 export const stageManagersElsewhere = (
   map: StageManagedOptionMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   stageId: string,
 ): readonly string[] =>
@@ -412,7 +412,7 @@ export const stageManagedOptionsRefusal = (
  */
 export const interfaceOwnedPickIssue = (
   slotMap: ExclusiveVariableSlotMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   ownSlot?: string,
 ): string | undefined => {
@@ -508,7 +508,7 @@ const asOptionList = (
 /** Save-time refusal for changing an interface-owned canonical option set. */
 export const interfaceOwnedOptionsIssue = (
   optionMap: InterfaceOwnedOptionMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   draftOptions: unknown,
 ): string | undefined => {

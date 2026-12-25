@@ -12,7 +12,7 @@ import { useCreateCodebookVariable } from '../../codebook/useCodebookVariableEdi
 import type { VariableNameScope } from '../../fields/variableNameRules.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { useLatest } from '../../state/useLatest.ts';
 import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import { needsCodebookEditorToCreate } from '../collectableTypes.ts';
@@ -20,7 +20,7 @@ import { useCreateVariableEditor } from './useCreateVariableEditor.tsx';
 
 export type CreateAttributeForSlotOptions = Readonly<{
   /** The type the attribute is created on. Absent while none is chosen. */
-  subject: CodebookSubject | null | undefined;
+  subject: AttributeSubject | null | undefined;
   /**
    * The attribute type this slot needs. It is the only type offered, because
    * the slot cannot bind anything else — a pedigree's participant marker is a

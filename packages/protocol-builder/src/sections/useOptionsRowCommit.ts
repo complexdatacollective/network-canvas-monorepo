@@ -13,7 +13,7 @@ import type {
 } from '../form/rowDialog.tsx';
 import {
   variablesForSubject,
-  type CodebookSubject,
+  type AttributeSubject,
 } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { attributeOptionsFieldFor } from './AttributeValueFields.tsx';
@@ -74,7 +74,7 @@ export function useOptionsRowCommit(
    * ROW because a tie-strength prompt names the connection type it is about,
    * so the type is part of the row rather than of the stage.
    */
-  subjectForRow: (row: RowValues) => CodebookSubject | undefined,
+  subjectForRow: (row: RowValues) => AttributeSubject | undefined,
 ): OptionsRowCommit {
   const setOptions = useSetVariableOptions();
   const protocolContext = useProtocolContext();

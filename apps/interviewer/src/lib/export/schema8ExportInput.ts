@@ -36,13 +36,15 @@ const withoutLayoutVariables = (
   return { ...definition, variables };
 };
 
-// Schema 8 edge types accepted any key, so a hand-edited file could carry the
-// two that make a schema 9 edge type directed or limit what it connects. A
-// schema 8 edge type is undirected, as the schema 9 migration makes it.
-const withoutEdgeTypeRules = (definition: unknown): unknown => {
+// Schema 8 edge types accepted any key, so a hand-edited file could contain
+// the keys that schema 9 added: the two that make an edge type directed or
+// limit what it connects, and its dynamic attributes. A schema 8 edge type is
+// undirected, as the schema 9 migration makes it, and has none of them.
+const withoutSchema9EdgeKeys = (definition: unknown): unknown => {
   if (!isRecord(definition)) return definition;
   const {
     directed: _directed,
+    dynamicAttributes: _dynamicAttributes,
     endpointRules: _endpointRules,
     ...rest
   } = definition;
@@ -67,8 +69,9 @@ const mapTypes = (
  * collected, never converted to schema 9: the exporter reads only what the two
  * schemas share (entity types, variable names, types and options), and its own
  * handling of each variable type covers schema 8's. It also reads whether an
- * edge type is directed, which schema 8 never set, so `directed` and
- * `endpointRules` are removed from every edge type. The one difference it
+ * edge type is directed and which dynamic attributes it has, which schema 8
+ * never set, so `directed`, `endpointRules` and `dynamicAttributes` are
+ * removed from every edge type. The one difference it
  * cannot read is a layout: schema 8 declared one as a variable of type
  * `layout`. A node layout variable is handed over as a layout of the codebook,
  * held by the node types that declared it, so its position columns stay in
@@ -89,7 +92,7 @@ export function schema8ExportInput(
     }),
   );
   const edge = mapTypes(codebook.edge, (_type, definition) =>
-    withoutLayoutVariables(withoutEdgeTypeRules(definition)),
+    withoutLayoutVariables(withoutSchema9EdgeKeys(definition)),
   );
   const ego =
     codebook.ego === undefined || codebook.ego === null
@@ -106,7 +109,7 @@ export function schema8ExportInput(
     hash: protocol.hash,
     name: protocol.name,
     schemaVersion: 8,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema 8 and current codebook types differ only in fields the exporter never reads, once layout variables are moved to layouts or dropped and edge direction is removed
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema 8 and current codebook types differ only in fields the exporter never reads, once layout variables are moved to layouts or dropped and the schema 9 keys of edge types are removed
     codebook: converted as ProtocolExportInput['codebook'],
     layoutNodeTypes,
   };

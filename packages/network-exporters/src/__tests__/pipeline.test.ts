@@ -22,7 +22,7 @@ import { InterviewRepository } from '../services/InterviewRepository';
 import { Output } from '../services/Output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
 import type * as GetFormatterModule from '../utils/getFormatter';
-import { runRecordedExport } from './exportHarness';
+import { fileFor, runRecordedExport } from './exportHarness';
 import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testTypeId, testVariableId } from './testIds';
 
@@ -362,18 +362,9 @@ describe('exportPipeline', () => {
     }
   };
 
-  const fileOf = (files: Map<string, string>, ending: string) => {
-    const entry = [...files].find(([name]) => name.endsWith(ending));
-    expect({ ending, written: entry !== undefined }).toEqual({
-      ending,
-      written: true,
-    });
-    return entry?.[1] ?? '';
-  };
-
   it('no export file contains endpoint rules', async () => {
     const { files, result } = await runEndpointRulesExport();
-    const fileEndingIn = (ending: string) => fileOf(files, ending);
+    const fileEndingIn = (ending: string) => fileFor(files, ending);
 
     expect(result.status).toBe('success');
     expect([...files.keys()]).toHaveLength(6);
@@ -415,7 +406,7 @@ describe('exportPipeline', () => {
     expect(result.status).toBe('success');
 
     const graphML = new DOMParser().parseFromString(
-      fileOf(files, '.graphml'),
+      fileFor(files, '.graphml'),
       MIME_TYPE.XML_APPLICATION,
     );
     const uuidOf = (element: Element) =>

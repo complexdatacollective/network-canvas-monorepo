@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Button } from '@codaco/fresco-ui/Button';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { readMessage } from '../../testing/i18n.ts';
 import {
   fixtureOptionId,
@@ -65,7 +65,7 @@ const SEX_ASSIGNED_AT_BIRTH_OPTIONS = [
  * that interface owns: the interview branches on the exact strings, so the
  * list is not the researcher's however the attribute is reached.
  */
-const FAMILY_MEMBER: CodebookSubject = {
+const FAMILY_MEMBER: AttributeSubject = {
   entity: 'node',
   type: FAMILY_MEMBER_TYPE,
 };
@@ -95,7 +95,7 @@ function WriteOptions({
   variableId,
   options,
 }: Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   variableId: string;
   options: unknown;
 }>) {
@@ -135,7 +135,7 @@ const familyMemberSection = sectionId({
 const write = async (
   variableId: string,
   options: unknown,
-  subject: CodebookSubject = FAMILY_MEMBER,
+  subject: AttributeSubject = FAMILY_MEMBER,
   stageId: 'family-pedigree-1' | 'name-generator-1' = 'family-pedigree-1',
 ): Promise<{
   harness: ReturnType<typeof renderStageEditor>;
@@ -183,7 +183,7 @@ describe('writing the answers an attribute offers', () => {
   });
 
   it('refuses a value whose export column is a position column of a layout', async () => {
-    const person: CodebookSubject = {
+    const person: AttributeSubject = {
       entity: 'node',
       type: fixtureTypeId('node', 'person'),
     };
@@ -259,7 +259,7 @@ describe('writing the answers an attribute offers', () => {
   });
 
   it('says a list of one value is too short to hold, and writes nothing', async () => {
-    const knows: CodebookSubject = { entity: 'edge', type: KNOWS };
+    const knows: AttributeSubject = { entity: 'edge', type: KNOWS };
     const { harness, outcome, before } = await write(
       CLOSENESS,
       [{ value: 1, label: { 'en-US': 'Some' } }],

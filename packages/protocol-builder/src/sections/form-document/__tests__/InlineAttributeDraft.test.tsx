@@ -5,7 +5,7 @@ import type { Codebook, Variable } from '@codaco/protocol-validation';
 
 import CodebookVariableValidationSection from '../../../codebook/validation/CodebookVariableValidationSection.tsx';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
@@ -21,7 +21,7 @@ import type { FieldCodebookWrites } from '../fieldCodebookWrites.ts';
 import { InlineAttributeDraft } from '../InlineAttributeDraft.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
-const SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
+const SUBJECT: AttributeSubject = { entity: 'node', type: PERSON };
 const CONTACT_TYPE = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'contactType',

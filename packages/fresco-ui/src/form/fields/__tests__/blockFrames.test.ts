@@ -32,7 +32,7 @@ describe('where a block’s tab stands', () => {
     });
   });
 
-  it('moves up beside a short block that ends a branch, so that it stays inside the branch', () => {
+  it('moves up beside a short block that ends a case, so that it stays inside the case', () => {
     expect(
       column({
         frameTop: 300,

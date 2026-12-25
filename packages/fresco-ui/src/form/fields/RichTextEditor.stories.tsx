@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { JSONContent } from '@tiptap/react';
 import { Braces, Split, Trash2 } from 'lucide-react';
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, useState, useSyncExternalStore } from 'react';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod/mini';
@@ -11,6 +11,7 @@ import { Button } from '../../Button';
 import { Popover, PopoverContent } from '../../Popover';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
+import { OPENS_NOTHING } from '../../testing/versions';
 import Field from '../Field/Field';
 import Form from '../Form';
 import SubmitButton from '../SubmitButton';
@@ -29,7 +30,6 @@ import RichTextEditorField, {
   type RichTextInlineValueSlots,
   type RichTextVersionsHandle,
   RichTextVersionField,
-  useInlineSettingsOpen,
 } from './RichTextEditor';
 
 const meta: Meta<typeof RichTextEditorField> = {
@@ -1089,6 +1089,7 @@ const valueMenu: RichTextInsertTools = {
   items: ({ canInsertInline, openList }) => [
     {
       key: 'value',
+      group: 'content',
       place: 'sentence',
       icon: <Braces aria-hidden />,
       label: 'Value',
@@ -1719,23 +1720,24 @@ const IF_ELSE = [
 ] as const;
 
 /**
- * A consumer's Logic item of the Insert menu: wraps the line, or what is
+ * A consumer's Conditional text item of the Insert menu: wraps the line, or what is
  * selected, in logic.
  */
 const logicTool: RichTextInsertTools = {
   items: ({ commands, canInsertVersions }) => [
     {
       key: 'logic',
+      group: 'content',
       place: 'sentence',
       icon: <Split aria-hidden />,
-      label: 'Logic',
+      label: 'Conditional text',
       description:
         'Change the wording in different cases, such as “friend” or “friends”.',
       disabled: !canInsertVersions,
       onSelect: () => {
         commands.insertVersions({
           meta: { logic: 'if' },
-          label: 'Logic',
+          label: 'Conditional text',
           versions: IF_ELSE,
           wrapSelection: true,
         });
@@ -1749,6 +1751,7 @@ const attributeTool: RichTextInsertTools = {
   items: ({ commands, canInsertInline }) => [
     {
       key: 'attribute',
+      group: 'content',
       place: 'sentence',
       icon: <Braces aria-hidden />,
       label: 'Attribute',
@@ -1759,98 +1762,67 @@ const attributeTool: RichTextInsertTools = {
   ],
 };
 
-type OpenedLogic = Readonly<{
-  element: HTMLElement;
-  handle: RichTextVersionsHandle;
-}>;
-
-/**
- * A consumer's settings for inline logic: a Show field for each version,
- * anchored to the pill. Closing them hands the keyboard back to the line,
- * with the logic selected.
- */
-function LogicSettings({
-  opened,
-  onClose,
-}: {
-  opened: OpenedLogic | null;
-  onClose: () => void;
-}) {
-  const versions = opened?.handle.attributes()?.versions ?? [];
-  useInlineSettingsOpen(opened?.element);
+/** The settings of conditional text: a Show field for each version. */
+function LogicSettings({ handle }: { handle: RichTextVersionsHandle }) {
+  const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
   return (
-    <Popover
-      open={opened !== null}
-      onOpenChange={(open) => {
-        if (open) return;
-        const handle = opened?.handle;
-        onClose();
-        // Back to the line, with the logic selected, once the settings
-        // have gone.
-        queueMicrotask(() => handle?.select());
-      }}
-    >
-      <PopoverContent
-        anchor={opened?.element ?? null}
-        side="bottom"
-        align="start"
-        aria-label="Logic"
-        className="w-[480px]"
-        finalFocus={false}
+    <>
+      {attributes?.versions.map((version) => (
+        <div key={version.key} className="mb-4">
+          <p className="text-info mb-1 text-sm font-semibold">
+            {version.label}
+          </p>
+          <RichTextVersionField
+            versions={handle}
+            versionKey={version.key}
+            aria-label={`Show: ${version.label}`}
+            placeholder="Nothing is shown"
+            insertTools={attributeTool}
+          />
+        </div>
+      ))}
+      <Button
+        size="sm"
+        color="destructive"
+        icon={<Trash2 />}
+        onClick={() => handle.remove()}
       >
-        {versions.map((version) => (
-          <div key={version.key} className="mb-4">
-            <p className="text-info mb-1 text-sm font-semibold">
-              {version.label}
-            </p>
-            {opened !== null && (
-              <RichTextVersionField
-                versions={opened.handle}
-                versionKey={version.key}
-                aria-label={`Show: ${version.label}`}
-                placeholder="Nothing is shown"
-                insertTools={attributeTool}
-              />
-            )}
-          </div>
-        ))}
-        <Button
-          size="sm"
-          color="destructive"
-          icon={<Trash2 />}
-          onClick={() => {
-            opened?.handle.remove();
-            onClose();
-          }}
-        >
-          Delete logic
-        </Button>
-      </PopoverContent>
-    </Popover>
+        Delete logic
+      </Button>
+    </>
   );
 }
 
-function InlineLogicEditor({ initial }: { initial: JSONContent }) {
+function ConditionalTextEditor({ initial }: { initial: JSONContent }) {
   const [value, setValue] = useState<JSONContent | undefined>(initial);
-  const [opened, setOpened] = useState<OpenedLogic | null>(null);
+  const [opened, setOpened] = useState<RichTextVersionsHandle | null>(null);
   return (
     <div className="flex w-[560px] flex-col gap-4">
       <RichTextEditorField
-        id="inline-logic"
-        name="inline-logic"
+        id="conditional-text"
+        name="conditional-text"
         aria-label="Question"
         singleLine
         inlineValues={offeredValues}
         versions={{
-          onActivate: (_meta, element, _position, handle) =>
-            setOpened({ element, handle }),
+          onActivate: setOpened,
+          settings:
+            opened === null
+              ? []
+              : [
+                  {
+                    handle: opened,
+                    name: 'Conditional text settings',
+                    onClose: () => setOpened(null),
+                    children: <LogicSettings handle={opened} />,
+                  },
+                ],
         }}
         insertTools={logicTool}
         changeMode="input"
         value={value}
         onChange={setValue}
       />
-      <LogicSettings opened={opened} onClose={() => setOpened(null)} />
       <pre data-testid="value" className="text-xs whitespace-pre-wrap">
         {JSON.stringify(value)}
       </pre>
@@ -1859,26 +1831,28 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
 }
 
 /**
- * Inline logic: a line of text that reads differently in different cases.
- * `versions={{ onActivate }}` draws each set of versions
- * as a pill that shows them ("Are you / Is this person"); clicking it, or
- * Enter or Space while it is selected, asks the consumer to open its
- * settings, where each version is written in a single-line Show field
- * (`RichTextVersionField`) with Bold, Italic and an Insert menu of the
+ * Conditional text: a line of text that reads differently in different cases.
+ * `versions` draws each set of versions as a pill that shows them
+ * ("Are you / Is this person"), and each case with its words in a tooltip.
+ * Clicking it, or Enter or Space while it is selected, asks the consumer for
+ * its `settings`, which open in the page under the line, for as long as the
+ * logic is selected. Each version is written there in a single-line Show
+ * field (`RichTextVersionField`) with Bold, Italic and an Insert menu of the
  * consumer's own items and emoji. The Show fields' edits are the line's: one
- * history undoes both. The logic has the focus ring in place of the line while
- * it is selected, and keeps it while its settings are open, with
- * `useInlineSettingsOpen`.
- * The Logic item of the Insert menu here puts it in with
+ * history undoes both.
+ * The Conditional text item of the Insert menu here puts it in with
  * `commands.insertVersions`, wrapping the line into the first version.
  *
  * ```tsx
  * <RichTextEditorField
  *   singleLine
- *   versions={{ onActivate: (meta, element, position, handle) => open(...) }}
+ *   versions={{
+ *     onActivate: setOpened,
+ *     settings: opened === null ? [] : [{ handle: opened, name, onClose, children }],
+ *   }}
  *   insertTools={{
  *     items: ({ commands }) => [
- *       { key: 'logic', place: 'sentence', icon, label: 'Logic', disabled: false,
+ *       { key: 'logic', group: 'content', place: 'sentence', icon, label: 'Conditional text', disabled: false,
  *         onSelect: () => commands.insertVersions({ meta, versions, wrapSelection: true }) },
  *     ],
  *   }}
@@ -1886,9 +1860,9 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
  * <RichTextVersionField versions={handle} versionKey="other" insertTools={attributeTool} />
  * ```
  */
-export const InlineLogic: Story = {
+export const ConditionalText: Story = {
   render: () => (
-    <InlineLogicEditor
+    <ConditionalTextEditor
       initial={{
         type: 'doc',
         content: [
@@ -1902,20 +1876,21 @@ export const InlineLogic: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
     const editor = await canvas.findByRole('textbox', { name: 'Question' });
 
-    // The Logic item wraps the line into the first version, and the logic's
+    // The Conditional text item wraps the line into the first version, and the logic's
     // settings open at once.
     await userEvent.click(editor);
-    await chooseInsertItem(canvasElement, /^Logic/);
-    const settings = await body.findByRole('dialog', { name: 'Logic' });
+    await chooseInsertItem(canvasElement, /^Conditional text/);
+    const settings = await canvas.findByRole('group', {
+      name: 'Conditional text settings',
+    });
     const ifShow = within(settings).getByRole('textbox', { name: 'Show: If' });
     await expect(ifShow).toHaveTextContent('Are you living or deceased?');
     const pill = canvas.getByRole('button', {
-      name: 'Logic: Are you living or deceased?',
+      name: 'Conditional text: Are you living or deceased? / nothing',
     });
-    await expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(pill).toHaveAttribute('aria-expanded', 'true');
 
     // A Show field has Bold, Italic and the Insert menu.
     const otherShow = within(settings).getByRole('textbox', {
@@ -1933,7 +1908,7 @@ export const InlineLogic: Story = {
     await userEvent.keyboard('Is this person living?');
     await expect(
       await canvas.findByRole('button', {
-        name: 'Logic: Are you living or deceased? / Is this person living?',
+        name: 'Conditional text: Are you living or deceased? / Is this person living?',
       }),
     ).toBeVisible();
 
@@ -1957,10 +1932,14 @@ export const InlineLogic: Story = {
     // logic selected.
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
-      expect(body.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+      expect(
+        canvas.queryByRole('group', { name: 'Conditional text settings' }),
+      ).toBeNull(),
     );
     await waitFor(() => expect(editor).toHaveFocus());
-    const logicPill = canvas.getByRole('button', { name: /^Logic: / });
+    const logicPill = canvas.getByRole('button', {
+      name: /^Conditional text: /,
+    });
     await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
     const line = editor.closest('[data-rich-text-field]');
     if (line === null) throw new Error('No field');
@@ -1969,8 +1948,18 @@ export const InlineLogic: Story = {
 
     // Enter opens the settings again; the pill never opens in place.
     await userEvent.keyboard('{Enter}');
-    await body.findByRole('dialog', { name: 'Logic' });
+    await canvas.findByRole('group', {
+      name: 'Conditional text settings',
+    });
     await expect(canvas.queryByRole('textbox', { name: 'If' })).toBeNull();
+    // Escape is theirs only once they have the keyboard.
+    await waitFor(() =>
+      expect(
+        canvas
+          .getByRole('group', { name: 'Conditional text settings' })
+          .contains(document.activeElement),
+      ).toBe(true),
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(editor).toHaveFocus());
 
@@ -1988,11 +1977,13 @@ export const InlineLogic: Story = {
     await new Promise((resolve) => setTimeout(resolve, 600));
     await userEvent.keyboard('{Backspace}');
     await waitFor(() =>
-      expect(canvas.queryByRole('button', { name: /^Logic: / })).toBeNull(),
+      expect(
+        canvas.queryByRole('button', { name: /^Conditional text: / }),
+      ).toBeNull(),
     );
     await userEvent.keyboard(withMod('z'));
     await expect(
-      await canvas.findByRole('button', { name: /^Logic: / }),
+      await canvas.findByRole('button', { name: /^Conditional text: / }),
     ).toBeVisible();
   },
 };
@@ -2007,7 +1998,7 @@ const storyLogic = (
 ): JSONContent => ({
   type: 'versions',
   attrs: {
-    label: 'Logic',
+    label: 'Conditional text',
     meta: { logic: 'if' },
     versions: shown.map((content, index) => ({
       key: IF_ELSE[index]?.key ?? String(index),
@@ -2072,7 +2063,7 @@ function TouchingTextEditor({
         name="touching-text"
         aria-label="Question"
         inlineValues={touchingTextValues}
-        versions={{ onActivate: () => undefined }}
+        versions={OPENS_NOTHING}
         changeMode="input"
         value={value}
         onChange={setValue}
@@ -2108,9 +2099,9 @@ const onOneLine = (one: DOMRect | undefined, other: DOMRect | undefined) => {
 /**
  * Text that touches a pill wraps with it, as punctuation wraps with the word
  * it touches: at no width of the column does a line break between a value or
- * inline logic and a character right before or after it ("{logic}/{logic}",
+ * conditional text and a character right before or after it ("{logic}/{logic}",
  * "({value})", "{value}’s"). A space beside a pill is still a place to break,
- * and a long piece of inline logic still wraps at the spaces inside it.
+ * and a long piece of conditional text still wraps at the spaces inside it.
  */
 export const TextTouchingAPillWrapsWithIt: Story = {
   render: () => <TouchingTextEditor />,
@@ -2199,14 +2190,14 @@ export const TextTouchingAPillWrapsWithIt: Story = {
       '’',
       '.',
     ]);
-    // The first piece of inline logic, the last value with the text before
+    // The first piece of conditional text, the last value with the text before
     // it, which ends in a space, and the run of words that ends the last
-    // piece of inline logic ("called Nickname or first name").
+    // piece of conditional text ("called Nickname or first name").
     const firstLogic = pills[0];
     const lastValue = pills[3];
     const about = lastValue === undefined ? undefined : textBefore(lastValue);
     const lastRun = [
-      ...(pills[4]?.querySelectorAll('[data-inline-logic-together]') ?? []),
+      ...(pills[4]?.querySelectorAll('[data-conditional-text-together]') ?? []),
     ].at(-1);
     if (
       firstLogic === undefined ||
@@ -2227,7 +2218,7 @@ export const TextTouchingAPillWrapsWithIt: Story = {
       width -= 2
     ) {
       column.style.width = `${width}px`;
-      // Inline logic settles whether a run of its words is a box of its own
+      // Conditional text settles whether a run of its words is a box of its own
       // on the frame after the column's width changes.
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
@@ -2250,8 +2241,8 @@ export const TextTouchingAPillWrapsWithIt: Story = {
     column.style.width = `${TOUCHING_TEXT_WIDTH}px`;
 
     await expect(apart).toEqual([]);
-    // A space beside a pill is still a place to break the line, and inline
-    // logic still wraps inside itself, also inside the run of words that
+    // A space beside a pill is still a place to break the line, and conditional
+    // text still wraps inside itself, also inside the run of words that
     // ends it, where that run is wider than a line.
     await expect(brokeAtASpace).toBe(true);
     await expect(logicWrapped).toBe(true);
@@ -2266,8 +2257,8 @@ const twoFrames = () =>
   );
 
 /**
- * A character typed straight after inline logic wraps with it, also where
- * the words that end the inline logic fit on a line by themselves, but not
+ * A character typed straight after conditional text wraps with it, also where
+ * the words that end the conditional text fit on a line by themselves, but not
  * with that character. Those words are then drawn among the pill's words,
  * and wrap at their spaces, so that the character stays on a line with the
  * last of them. Typing the character changes neither the size of those words
@@ -2304,7 +2295,7 @@ export const CharacterTypedAfterAPillWrapsWithIt: Story = {
       const logic = found?.querySelector('[data-versions-pill]');
       const run = [
         ...(logic?.querySelectorAll<HTMLElement>(
-          '[data-inline-logic-together]',
+          '[data-conditional-text-together]',
         ) ?? []),
       ].at(-1);
       if (
@@ -2390,8 +2381,8 @@ export const CharacterTypedAfterAPillWrapsWithIt: Story = {
 };
 
 /**
- * A character straight before inline logic wraps with it, also where the
- * words that start the inline logic ("Nickname or first name and") fit on a
+ * A character straight before conditional text wraps with it, also where the
+ * words that start the conditional text ("Nickname or first name and") fit on a
  * line by themselves, but not with that character. Those words are then
  * drawn among the pill's words, and wrap at their spaces, so that the
  * character stays on a line with the first of them.
@@ -2425,7 +2416,7 @@ export const TextBeforeAPillWrapsWithItsFirstWords: Story = {
       const found = editor.querySelector('p');
       const logic = found?.querySelector('[data-versions-pill]');
       const run = logic?.querySelector<HTMLElement>(
-        '[data-inline-logic-together]',
+        '[data-conditional-text-together]',
       );
       const text = [...(found?.childNodes ?? [])]
         .flatMap((node) => (node instanceof Text ? [node] : []))
@@ -2877,7 +2868,7 @@ function EditorWithInsertMenu({
       name="insert-menu"
       toolbarOptions={{ links: true, thematicBreak: true }}
       inlineValues={offeredValues}
-      versions={{ onActivate: () => undefined }}
+      versions={OPENS_NOTHING}
       assetBlocks={storyAssetBlocks}
       insertTools={insertTools}
       initial={{ type: 'doc', content: [{ type: 'paragraph' }] }}
@@ -2887,8 +2878,8 @@ function EditorWithInsertMenu({
 
 /**
  * The toolbar's Insert menu lists everything that can be added to the text, in
- * alphabetical order. Each item says what it does and gives an example of its
- * use.
+ * groups that a line separates: what the text says, then media, then symbols.
+ * Each item says what it does and gives an example of its use.
  */
 export const InsertMenu: Story = {
   render: () => <EditorWithInsertMenu />,
@@ -2901,18 +2892,19 @@ export const InsertMenu: Story = {
     const menu = within(await body.findByRole('menu'));
     const items = menu.getAllByRole('menuitem');
     const names = [
-      /^Audio/,
-      /^Emoji/,
-      /^Horizontal line/,
-      /^Image/,
-      /^Logic/,
       /^Value/,
+      /^Conditional text/,
+      /^Image/,
+      /^Audio/,
       /^Video/,
+      /^Horizontal line/,
+      /^Emoji/,
     ];
     await expect(items).toHaveLength(names.length);
     for (const [index, name] of names.entries()) {
       await expect(items[index]).toHaveTextContent(name);
     }
+    await expect(menu.getAllByRole('separator')).toHaveLength(2);
   },
 };
 
