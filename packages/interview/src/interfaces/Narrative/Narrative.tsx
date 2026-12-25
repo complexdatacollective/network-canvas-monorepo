@@ -2,11 +2,10 @@
 
 import { get } from 'es-toolkit/compat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Node from '@codaco/fresco-ui/Node';
-import { filter as networkFilter } from '@codaco/network-query';
+import { filteredNetwork } from '@codaco/network-query';
 import { getStageNodeTypes } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -25,8 +24,11 @@ import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { useOptionalLocalizedText } from '../../localization/ProtocolLocalizationProvider';
 import { useStageWording } from '../../localization/useStageWording';
-import { getInterviewReads } from '../../selectors/interviewReads';
-import { getCategoricalOptions, getNetwork } from '../../selectors/session';
+import {
+  getCategoricalOptions,
+  getNetwork,
+  getStageRuleReads,
+} from '../../selectors/session';
 import type { StageProps } from '../../types';
 import { compareCodeUnits } from '../../utils/compareCodeUnits';
 import { interfaceMessages } from '../messages';
@@ -46,7 +48,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
   // The whole network: a Narrative has no filter of its own, and each preset
   // narrows the network for itself (below).
   const network = useStageSelector(getNetwork);
-  const interview = useSelector(getInterviewReads);
+  const ruleReads = useStageSelector(getStageRuleReads);
 
   // The stage's own words (`stage-wording/narrative.ts`), and Network
   // Canvas's where the stage holds none. A heading is shown only while a
@@ -188,13 +190,9 @@ const Narrative = ({ stage }: NarrativeProps) => {
   const presetFilter = currentPreset?.filter;
   const { nodes, edges } = useMemo(() => {
     if (!network) return { nodes: NO_NODES, edges: NO_EDGES };
-    const shown = presetFilter
-      ? networkFilter(presetFilter, { interview, functions: stage.functions })(
-          network,
-        )
-      : network;
+    const shown = filteredNetwork(network, presetFilter, ruleReads);
     return { nodes: shown.nodes, edges: shown.edges };
-  }, [network, presetFilter, interview, stage.functions]);
+  }, [network, presetFilter, ruleReads]);
 
   // Behaviour Configuration
   const allowRepositioning = get(stage, 'behaviours.allowRepositioning', false);

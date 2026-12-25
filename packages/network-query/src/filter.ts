@@ -197,4 +197,15 @@ const filter = (
   };
 };
 
+/**
+ * What `networkFilter` keeps of `network` (see `filter`): the network itself
+ * where there is no filter.
+ */
+export const filteredNetwork = (
+  network: NcNetwork,
+  networkFilter: Filter | null | undefined,
+  reads: RuleReads,
+): NcNetwork =>
+  networkFilter ? filter(networkFilter, reads)(network) : network;
+
 export default filter;

@@ -22,3 +22,8 @@ A query can be comprised of multiple rules, joined by an operator.
 Filter a network by one or more queries, returning a network. Queries
 are joined by an operator which determines if the network is filtered
 cumulatively (AND) or if any query can match each entity (OR).
+
+### `filteredNetwork(network, query, reads)`
+
+The same, for a filter that may be absent: without one it returns `network`
+itself.

@@ -13,7 +13,7 @@ export {
   resolveTextParts,
   type ValueFormat,
 } from './entityText.ts';
-export { default as filter } from './filter.ts';
+export { default as filter, filteredNetwork } from './filter.ts';
 export {
   type FormDocumentReading,
   formDocumentReading,

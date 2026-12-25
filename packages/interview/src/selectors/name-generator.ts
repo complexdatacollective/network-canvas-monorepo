@@ -8,14 +8,13 @@ import { filterExternalPanelNodes } from '../contract/rosterData';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
 import { getNodeVariables } from './interface';
-import { getInterviewReads } from './interviewReads';
 import {
   getCurrentStage,
   getNetworkEdges,
   getNetworkNodesForType,
   getPromptId,
   getSingleStageNodeType,
-  getStageFunctions,
+  getStageRuleReads,
 } from './session';
 import { notInSet } from './utils';
 
@@ -94,15 +93,14 @@ export const getPanelNodes = (
     getNetworkNodesForType,
     getPromptId,
     getNetworkEdges,
-    getInterviewReads,
-    getStageFunctions,
-    (nodesOfType, promptId, networkEdges, interview, functions) => {
+    getStageRuleReads,
+    (nodesOfType, promptId, networkEdges, reads) => {
       if (panelConfig.dataSource === 'existing') {
         return networkPanelNodes(
           { nodes: nodesOfType, edges: networkEdges },
           promptId,
           panelConfig.filter,
-          { interview, functions },
+          reads,
         );
       }
 

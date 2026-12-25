@@ -1,7 +1,7 @@
 import type { Filter } from '@codaco/protocol-validation';
 import type { NcEdge, NcNode } from '@codaco/shared-consts';
 
-import filter from './filter.ts';
+import { filteredNetwork } from './filter.ts';
 import type { RuleReads } from './interviewReads.ts';
 
 /**
@@ -26,13 +26,13 @@ export function networkPanelNodes(
       promptId === undefined ||
       !(node.promptIDs ?? []).includes(promptId),
   );
-  if (panelFilter === undefined) return nodes;
-  return filter(
+  return filteredNetwork(
+    {
+      nodes,
+      edges: [...network.edges],
+      ego: reads.interview.network.ego,
+    },
     panelFilter,
     reads,
-  )({
-    nodes,
-    edges: [...network.edges],
-    ego: reads.interview.network.ego,
-  }).nodes;
+  ).nodes;
 }

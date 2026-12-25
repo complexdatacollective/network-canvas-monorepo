@@ -5,7 +5,7 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
-import getFilter from '../filter';
+import getFilter, { filteredNetwork } from '../filter';
 import { operators } from '../predicate';
 import { generateRuleConfig, getEntityGenerator, readsOf } from './helpers';
 
@@ -405,5 +405,31 @@ describe('Edge cases', () => {
     );
     expect(names).toEqual(['Person 1', 'Person 2', 'Org 1', 'Org 2']);
     expect(result.edges.length).toEqual(2);
+  });
+});
+
+describe('filteredNetwork', () => {
+  it('gives the network itself without a filter', () => {
+    const reads = readsOf(network);
+    expect(filteredNetwork(network, undefined, reads)).toBe(network);
+    expect(filteredNetwork(network, null, reads)).toBe(network);
+  });
+
+  it('gives what the filter keeps', () => {
+    const config = {
+      rules: [
+        generateRuleConfig('node', {
+          type: 'person',
+          operator: operators.EXACTLY,
+          attribute: 'name',
+          value: 'Rufus',
+        }),
+      ],
+      join: 'OR',
+    };
+    const reads = readsOf(network);
+    const kept = filteredNetwork(network, config, reads);
+    expect(kept.nodes).toEqual([network.nodes[2]]);
+    expect(kept).toEqual(getFilter(config, reads)(network));
   });
 });

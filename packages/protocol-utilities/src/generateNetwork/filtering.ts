@@ -81,6 +81,7 @@ export function getStageFilteredNetwork(
   const network = buildCurrentNetwork(draft);
   if (!ctx.respectSkipLogicAndFiltering) return network;
   const stageFilter = getStageFilter(stage);
+  // The reads copy the draft, so they are made only for a filter.
   return stageFilter
     ? getFilter(stageFilter, ruleReadsOf(ctx, draft, stage))(network)
     : network;

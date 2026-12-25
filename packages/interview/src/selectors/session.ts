@@ -6,7 +6,7 @@ import {
   type NodeColorSequence,
   type NodeShapeProp,
 } from '@codaco/fresco-ui/Node';
-import { filter as customFilter } from '@codaco/network-query';
+import { filteredNetwork, type RuleReads } from '@codaco/network-query';
 import {
   type Codebook,
   type EdgeColor,
@@ -329,9 +329,19 @@ const getStageFilter = createSelector(getCurrentStage, (stage) => {
 });
 
 /** The uses of functions that the current stage's rules name. */
-export const getStageFunctions = createSelector(
+const getStageFunctions = createSelector(
   getCurrentStage,
   (stage) => stage?.functions,
+);
+
+/** What the current stage's rules read. Explicit signature, as below. */
+export const getStageRuleReads: (
+  state: RootState,
+  currentStep: number,
+) => RuleReads = createSelector(
+  getInterviewReads,
+  getStageFunctions,
+  (interview, functions) => ({ interview, functions }),
 );
 
 // Filtered network. Explicit signature: the enlarged stage union makes the
@@ -343,19 +353,9 @@ const getFilteredNetwork: (
 ) => NcNetwork | null = createSelector(
   getNetwork,
   getStageFilter,
-  getInterviewReads,
-  getStageFunctions,
-  (network, nodeFilter, interview, functions) => {
-    if (!network) {
-      return null;
-    }
-
-    if (nodeFilter) {
-      return customFilter(nodeFilter, { interview, functions })(network);
-    }
-
-    return network;
-  },
+  getStageRuleReads,
+  (network, nodeFilter, reads) =>
+    network ? filteredNetwork(network, nodeFilter, reads) : null,
 );
 
 export const getNetworkNodes = createSelector(

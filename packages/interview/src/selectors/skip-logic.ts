@@ -2,7 +2,7 @@ import { createSelector } from '@reduxjs/toolkit';
 
 import {
   createInterviewReads,
-  filter as networkFilter,
+  filteredNetwork,
   type InterviewReads,
   isStageSkipped,
   resolveSkipLogicDestinationIndex,
@@ -132,7 +132,7 @@ const narrativeSubjectsShown = (
   let most = 0;
   for (const { layout, filter } of stage.presets ?? []) {
     if (layout === undefined) continue;
-    const visible = filter ? networkFilter(filter, reads)(network) : network;
+    const visible = filteredNetwork(network, filter, reads);
     let count = 0;
     for (const node of visible.nodes) {
       if (
@@ -221,9 +221,7 @@ const hasNothingToAsk = (
 ): boolean => {
   const { network } = reads.interview;
   if (stage.type && CENSUS_STAGE_TYPES.has(stage.type)) {
-    const visible = stage.filter
-      ? networkFilter(stage.filter, reads)(network)
-      : network;
+    const visible = filteredNetwork(network, stage.filter, reads);
     return !censusHasAStep(stage, codebook, visible.nodes);
   }
   const needed = stage.type ? SUBJECTS_NEEDED[stage.type] : undefined;
@@ -244,9 +242,7 @@ const hasNothingToAsk = (
     return narrativeSubjectsShown(stage, reads, subjectTypes, needed) < needed;
   }
 
-  const visible = stage.filter
-    ? networkFilter(stage.filter, reads)(network)
-    : network;
+  const visible = filteredNetwork(network, stage.filter, reads);
   const entities: readonly (NcNode | NcEdge)[] =
     subject.entity === 'edge' ? visible.edges : visible.nodes;
   let count = 0;
