@@ -3,8 +3,12 @@ import { createContext, useContext } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import type { RichTextConditionalSectionFieldScope } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { parseDynamicValueName } from '@codaco/protocol-validation';
 
-import { attributeGroupMessages } from '../fields/attributeGroups.ts';
+import {
+  attributeGroupMessages,
+  entityGroupMessages,
+} from '../fields/attributeGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
 
@@ -92,7 +96,8 @@ export const formAnswerScopeOf = (
 /**
  * An attribute list for a rule of a conditional section in a form: the answers on
  * the form first, then the attributes recorded before it, then the dynamic
- * attributes (`VariablePickerOption.dynamic`). An attribute that
+ * attributes (`VariablePickerOption.dynamic`), then the functions, in the order
+ * of the Insert attribute menu. An attribute that
  * only a field inside the block, or in another version of a block that
  * contains it, collects is listed with the form's answers, with the reason
  * that it cannot be chosen. `variableOf` names the attribute
@@ -108,6 +113,7 @@ export const formAnswerGroups = (
   const onForm: VariablePickerOption[] = [];
   const earlier: VariablePickerOption[] = [];
   const dynamic: VariablePickerOption[] = [];
+  const functions: VariablePickerOption[] = [];
   for (const option of options) {
     const variable = variableOf(option);
     if (scope.outside.has(variable)) {
@@ -126,6 +132,8 @@ export const formAnswerGroups = (
       });
     } else if (option.dynamic === true) {
       dynamic.push(option);
+    } else if (parseDynamicValueName(option.value)?.kind === 'function') {
+      functions.push(option);
     } else {
       earlier.push(option);
     }
@@ -145,6 +153,11 @@ export const formAnswerGroups = (
       id: 'dynamic-attributes',
       label: intl.formatMessage(attributeGroupMessages.dynamic),
       options: dynamic,
+    },
+    {
+      id: 'functions',
+      label: intl.formatMessage(entityGroupMessages.functions),
+      options: functions,
     },
   ].filter((group) => group.options.length > 0);
 };

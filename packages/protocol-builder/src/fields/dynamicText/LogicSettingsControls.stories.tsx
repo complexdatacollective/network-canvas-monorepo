@@ -6,8 +6,10 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
+import { expectLevel } from '../../testing/layoutStories.ts';
 import {
   casesByRules,
   expectNotClipped,
@@ -15,6 +17,7 @@ import {
   PERSON_SCOPE,
   SHORT_RULE,
 } from '../../testing/logicStories.tsx';
+import { testVariableId } from '../../testing/testId.ts';
 import { TextEnvironment } from '../../testing/textEnvironment.tsx';
 import type { ConditionalSectionState } from './conditionalSectionModel.ts';
 import type { LogicKind } from './logicOptions.ts';
@@ -24,6 +27,8 @@ import {
 } from './LogicSettingsControls.tsx';
 
 type HarnessProps = Readonly<{
+  /** The logic that the settings open with, in place of cases by rules. */
+  initial?: ConditionalSectionState;
   /** How many cases there are, each with its rules. */
   cases?: number;
   /** How many rules each case has; none for logic just put in. */
@@ -45,6 +50,7 @@ const valueField = (key: string) => (
 
 /** The settings of logic, as a dynamic attribute has them: no text editor. */
 function Harness({
+  initial,
   cases = 1,
   rules = 1,
   width = 36,
@@ -55,7 +61,7 @@ function Harness({
   const [{ state: first, conditions }] = useState(() =>
     casesByRules(cases, rules),
   );
-  const [state, setState] = useState<ConditionalSectionState>(first);
+  const [state, setState] = useState<ConditionalSectionState>(initial ?? first);
   const settings = (
     <LogicSettingsControls
       name="story-logic"
@@ -336,6 +342,12 @@ export const WhatTheCasesDependOn: Story = {
     };
     const stacked = await fieldsIn(36);
     await expect(stacked.second.top - stacked.first.bottom).toBe(32);
+    // One above the other, their controls start at the same place.
+    const [kind, attribute] = within(canvas.getByTestId('width-36'))
+      .getAllByRole('combobox')
+      .map((control) => control.getBoundingClientRect());
+    await expect(kind?.width).toBeGreaterThan(0);
+    await expect(attribute?.left).toBe(kind?.left);
 
     const beside = await fieldsIn(60);
     await expect(beside.second.left).toBeGreaterThan(beside.first.right);
@@ -347,6 +359,40 @@ export const WhatTheCasesDependOn: Story = {
     await expect(row?.bottom).toBe(
       Math.max(beside.first.bottom, beside.second.bottom),
     );
+  },
+};
+
+/**
+ * An attribute that has been deleted: what is wrong is said under its control,
+ * and its label stays level with the control, as that of the kind does.
+ */
+export const ADeletedAttribute: Story = {
+  args: {
+    width: 60,
+    initial: {
+      kind: 'answers',
+      conditionVersions: [],
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: testVariableId('deleted'),
+      }),
+      answerKeys: [],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText(
+        'This attribute is not available here. Choose another one.',
+      ),
+    ).toBeVisible();
+    for (const name of ['Cases depend on', 'Attribute']) {
+      await expectLevel(
+        canvas.getByText(name, { selector: 'label' }),
+        canvas.getByRole('combobox', { name: new RegExp(`^${name}`) }),
+      );
+    }
   },
 };
 

@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { createProtocolObjectId } from '@codaco/protocol-validation';
+import {
+  createProtocolObjectId,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
@@ -158,6 +161,53 @@ describe('formAnswerGroups', () => {
           { value: FLAG, label: 'Flag', unavailableReason: 'Not a number.' },
         ],
       },
+    ]);
+  });
+
+  it('gives the dynamic attributes and the functions that cases can depend on groups of their own', () => {
+    const nameOf = (variableId: string) =>
+      dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
+    const age = { value: nameOf(AGE), label: 'Age', type: 'number' } as const;
+    const note = { value: nameOf(NOTE), label: 'Note' };
+    const doubled = {
+      value: dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'node',
+        id: createProtocolObjectId(),
+      }),
+      label: 'Doubled age',
+      type: 'number',
+      dynamic: true,
+    } as const;
+    const count = {
+      value: dynamicValueNameFor({
+        kind: 'function',
+        id: createProtocolObjectId(),
+      }),
+      label: 'Number of nodes (Person)',
+    };
+
+    expect(
+      formAnswerGroups(
+        [count, doubled, note, age],
+        SCOPE,
+        intl,
+        ({ value }) =>
+          [AGE, NOTE].find((variable) => nameOf(variable) === value) ?? '',
+      ),
+    ).toEqual([
+      { id: 'form-answers', label: 'Answers on this form', options: [age] },
+      {
+        id: 'earlier-answers',
+        label: 'Answers from earlier stages',
+        options: [note],
+      },
+      {
+        id: 'dynamic-attributes',
+        label: 'Dynamic attributes',
+        options: [doubled],
+      },
+      { id: 'functions', label: 'Functions', options: [count] },
     ]);
   });
 });

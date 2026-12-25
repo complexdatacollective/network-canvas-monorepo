@@ -53,12 +53,36 @@ const NODE_VARIABLES: Variables = {
   [testVariableId('occupation')]: { name: 'occupation', type: 'text' },
   [testVariableId('employer')]: { name: 'employer', type: 'text' },
 };
+const AGE_NEXT_YEAR = testId('dynamic-attribute/age next year');
+const NODE_DYNAMIC_ATTRIBUTES = {
+  [AGE_NEXT_YEAR]: {
+    name: 'age next year',
+    type: 'number',
+    value: {
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: AGE,
+      }),
+    },
+  },
+} as const;
+/** The name that the dynamic attribute of the person has in the text. */
+export const AGE_NEXT_YEAR_VALUE = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: AGE_NEXT_YEAR,
+});
 const EGO_VARIABLES = {
   [testVariableId('employed')]: { name: 'employed', type: 'boolean' },
 } as const;
 const CODEBOOK: Codebook = {
   node: {
-    [PERSON]: nodeTypeFixture({ name: 'Person', variables: NODE_VARIABLES }),
+    [PERSON]: nodeTypeFixture({
+      name: 'Person',
+      variables: NODE_VARIABLES,
+      dynamicAttributes: NODE_DYNAMIC_ATTRIBUTES,
+    }),
   },
   ego: { variables: EGO_VARIABLES },
 };
@@ -140,6 +164,8 @@ export function LogicEditorHarness({
     roles: new Set<DynamicValueRole>(['node', 'ego']),
     entityTypeOf: (role) => (role === 'node' ? PERSON : undefined),
     variablesFor: (role) => (role === 'ego' ? EGO_VARIABLES : NODE_VARIABLES),
+    dynamicAttributesFor: (role) =>
+      role === 'node' ? NODE_DYNAMIC_ATTRIBUTES : undefined,
     functions: functionsOf(definitions.functions),
     conditions: new Map(
       Object.keys(definitions.conditions).map((id) => [

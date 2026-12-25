@@ -136,7 +136,8 @@ type RuleSession = Readonly<{
  *
  * It is laid out beside what introduces it (“If”), in a row that wraps: it
  * asks for the width that its longest sentence takes on one line, and goes
- * under what introduces it before a sentence is broken.
+ * under what introduces it before a sentence is broken. Where that is a grid, in
+ * a narrow place, it has the second row.
  */
 export function CaseRules({
   name,
@@ -238,7 +239,7 @@ export function CaseRules({
       ref={root}
       data-case-rules={name}
       className={cx(
-        'flex min-w-0 flex-auto flex-col items-start',
+        'col-span-full row-start-2 flex min-w-0 flex-auto flex-col items-start',
         // On a line of its own, as the control for the node needs the room.
         aboutChoices.length > 1 && 'basis-full',
       )}

@@ -781,6 +781,127 @@ export const EditControlSettingsInline: Story = {
   },
 };
 
+const YEARS_KNOWN = testId('story/dynamic-attribute/years known');
+const YEARS_KNOWN_VALUE = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: YEARS_KNOWN,
+});
+const PEOPLE = testId('story/function/people');
+const PEOPLE_VALUE = dynamicValueNameFor({ kind: 'function', id: PEOPLE });
+const KNOWN_FOR_YEARS = 'Think of the years that you have known them.';
+
+/** The control that gives the person's type a dynamic attribute. */
+const ADD_YEARS_KNOWN = 'Add a dynamic attribute as a collaborator';
+
+/** The person's type with a dynamic attribute that is a number. */
+const personWithYearsKnown = (): SectionDoc => ({
+  ...fixtureProtocolSections()[
+    sectionId({ kind: 'codebookNode', typeId: PERSON })
+  ],
+  dynamicAttributes: {
+    [YEARS_KNOWN]: {
+      name: 'years known',
+      type: 'number',
+      value: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: AGE,
+        }),
+      },
+    },
+  },
+});
+
+/**
+ * A conditional section of a form that depends on a dynamic attribute. The list
+ * of what it can depend on has the answers on the form first, then the
+ * dynamic attributes and the functions, each under a heading of their own and
+ * with the pill that they have in every other list.
+ */
+export const SectionByADynamicAttribute: Story = {
+  args: {
+    stage: {
+      ...ALTER_FORM,
+      fields: {
+        ...ALTER_FORM.fields,
+        form: {
+          ...ALTER_FORM.fields.form,
+          content: {
+            'en-US': [
+              `You named {${PEOPLE_VALUE}} people.`,
+              fieldBlockMarkdown(AGE_FIELD),
+              `{${YEARS_KNOWN_VALUE}, select, missing {} other {{${YEARS_KNOWN_VALUE}, plural, one {Think of last year.} other {${KNOWN_FOR_YEARS}}}}}`,
+            ].join('\n\n'),
+          },
+        },
+        functions: {
+          [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
+        },
+      },
+    },
+    localization: undefined,
+    collaboratorRevision: {
+      controlLabel: ADD_YEARS_KNOWN,
+      section: sectionId({ kind: 'codebookNode', typeId: PERSON }),
+      document: personWithYearsKnown(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const page = canvasElement.ownerDocument.body;
+    const editor = await formEditor(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: ADD_YEARS_KNOWN }),
+    );
+    await waitFor(() =>
+      expect(
+        editor.querySelector('[data-logic-branches]')?.parentElement,
+      ).toHaveTextContent(KNOWN_FOR_YEARS),
+    );
+    await userEvent.click(within(editor).getByText(KNOWN_FOR_YEARS));
+    const settings = within(
+      await within(canvasElement).findByRole('group', {
+        name: 'Conditional section settings',
+      }),
+    );
+    const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+    const pillIn = (element: Element | null | undefined) =>
+      element?.querySelector('[data-variable-pill-size]');
+    await waitFor(() =>
+      expect(pillIn(attribute)).toHaveAttribute('data-attribute-dynamic'),
+    );
+    await expect(attribute).toHaveTextContent('years known');
+
+    await userEvent.click(attribute);
+    const list = await attributeList(page);
+    const groups = Array.from(
+      list.querySelectorAll<HTMLElement>('[data-attribute-group]'),
+    );
+    await expect(groups.map(({ dataset }) => dataset.attributeGroup)).toEqual([
+      'form-answers',
+      'dynamic-attributes',
+      'functions',
+    ]);
+    await expect(groups[1]).toHaveTextContent('years known');
+    await expect(pillIn(groups[1])).toHaveAttribute('data-attribute-dynamic');
+    await expect(pillIn(groups[2])).toHaveAttribute(
+      'data-attribute-type',
+      'function',
+    );
+    // It can depend on the function in the same way.
+    await userEvent.click(
+      within(list).getByRole('option', { name: /^Number of nodes/ }),
+    );
+    await waitFor(() =>
+      expect(
+        pillIn(settings.getByRole('combobox', { name: /^Attribute/ })),
+      ).toHaveAttribute('data-attribute-type', 'function'),
+    );
+  },
+};
+
 const EMPLOYED = testId('story/ego/employed');
 const EMPLOYER = testId('story/ego/employer');
 const EMPLOYED_FIELD = testId('story/field/employed');

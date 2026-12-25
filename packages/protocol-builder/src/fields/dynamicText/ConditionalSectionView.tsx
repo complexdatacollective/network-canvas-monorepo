@@ -199,28 +199,34 @@ function ConditionalSectionView({
           name="Conditional section actions"
         >
           {changesLogic ? (
-            <LogicFooter state={state} apply={apply} className="p-0">
-              {missingNumbers.length > 0 && (
-                <Button
-                  variant="text"
-                  wrap
-                  icon={<Plus aria-hidden />}
-                  onClick={() =>
-                    update(
-                      meta,
-                      numberBranchesIn(
-                        state.value ?? '',
-                        branches,
-                        environment.locale,
-                      ),
-                    )
-                  }
-                >
-                  {intl.formatMessage(messages.addNumberForms, {
-                    language: languageName(environment.locale),
-                  })}
-                </Button>
-              )}
+            <LogicFooter
+              state={state}
+              apply={apply}
+              className="p-0"
+              {...(missingNumbers.length > 0 && {
+                addCase: (
+                  <Button
+                    color="primary"
+                    wrap
+                    icon={<Plus aria-hidden />}
+                    onClick={() =>
+                      update(
+                        meta,
+                        numberBranchesIn(
+                          state.value ?? '',
+                          branches,
+                          environment.locale,
+                        ),
+                      )
+                    }
+                  >
+                    {intl.formatMessage(messages.addNumberForms, {
+                      language: languageName(environment.locale),
+                    })}
+                  </Button>
+                ),
+              })}
+            >
               <Button
                 color="destructive"
                 wrap

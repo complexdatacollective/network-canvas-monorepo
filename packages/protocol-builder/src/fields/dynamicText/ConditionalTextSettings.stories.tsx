@@ -5,7 +5,12 @@ import { withMod } from '@codaco/fresco-ui/testing/modKey';
 
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import {
+  expectPillNotCutShort,
+  IN_A_NARROW_WINDOW,
+} from '../../testing/layoutStories.ts';
+import {
   AGE,
+  AGE_NEXT_YEAR_VALUE,
   byAge,
   COUNT,
   failsOnChangesInEffects,
@@ -30,6 +35,7 @@ const WITH_AGE = `Tell us about {${valueOf(NAME)}}${byAge(`, who is {${valueOf(A
 const NESTED = `Is {${valueOf(NAME)}} ${byAge(`your ${pronounCases('husband', 'wife', 'spouse')}`, 'someone you know')}?`;
 const PRONOUN = `What is ${pronounCases('his', 'her', 'their')} name?`;
 const PEOPLE = `You named {${functionValueName(COUNT)}} {${functionValueName(COUNT)}, select, missing {people} other {{${functionValueName(COUNT)}, plural, one {person} other {people}}}}.`;
+const NEXT_YEAR = `They will be {${AGE_NEXT_YEAR_VALUE}, select, missing {an unknown age} other {{${AGE_NEXT_YEAR_VALUE}, plural, one {one year old} other {older than one}}}}.`;
 const PARAGRAPHS = [
   'Thank you for telling us about the people in your life.',
   `The next questions are about ${byAge('your friend', 'someone you know')} {${valueOf(NAME)}}. You can skip any question that you do not want to answer.`,
@@ -217,6 +223,58 @@ export const ANumber: Story = {
   play: async ({ canvasElement }) => {
     const settings = await openSettings(canvasElement);
     await expect(settings.getByText('Any other number')).toBeVisible();
+    // The function has the same pill in the settings as in the line.
+    const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+    await expect(attribute).toHaveTextContent('Number of nodes (Person)');
+    await expect(
+      attribute.querySelector('[data-variable-pill-size]'),
+    ).toHaveAttribute('data-attribute-type', 'function');
+    await expectPillNotCutShort(attribute);
+  },
+};
+
+/** The name of the function is also drawn whole in a narrow window. */
+export const ANumberInANarrowWindow: Story = {
+  ...ANumber,
+  ...IN_A_NARROW_WINDOW,
+};
+
+/**
+ * Selected, with words that depend on a dynamic attribute: in the settings and
+ * in their list, its pill has the mark of a dynamic attribute.
+ */
+export const ADynamicAttribute: Story = {
+  args: { message: NEXT_YEAR },
+  play: async ({ canvasElement }) => {
+    const settings = await openSettings(canvasElement);
+    const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+    const pill = attribute.querySelector('[data-variable-pill-size]');
+    await expect(pill).toHaveTextContent('age next year');
+    await expect(pill).toHaveAttribute('data-attribute-type', 'number');
+    await expect(pill).toHaveAttribute('data-attribute-dynamic');
+    await expect(attribute).toHaveAccessibleDescription(
+      /Dynamic attribute, type: Number/,
+    );
+
+    await userEvent.click(attribute);
+    const list = within(
+      await within(canvasElement.ownerDocument.body).findByRole('listbox'),
+    );
+    const pillOf = (name: RegExp) =>
+      list
+        .getByRole('option', { name })
+        .querySelector('[data-variable-pill-size]');
+    await expect(pillOf(/^age next year/)).toHaveAttribute(
+      'data-attribute-dynamic',
+    );
+    await expect(pillOf(/^age(?! next)/)).not.toHaveAttribute(
+      'data-attribute-dynamic',
+    );
+    await expect(pillOf(/^Number of nodes/)).toHaveAttribute(
+      'data-attribute-type',
+      'function',
+    );
+    await userEvent.keyboard('{Escape}');
   },
 };
 

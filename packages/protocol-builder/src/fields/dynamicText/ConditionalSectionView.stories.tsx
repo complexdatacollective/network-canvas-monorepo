@@ -9,6 +9,7 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
+import { buttonPaint, TRANSPARENT } from '../../testing/buttonPaint.ts';
 import {
   CONTENT_LABEL,
   INFORMATION_STAGE,
@@ -190,6 +191,21 @@ export const CaptionsInTheInterfaceLanguage: Story = {
       name: /^Add a case for each number form of/,
     });
     await expect(addForms.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+    // It is drawn as “Add case” is, at the start of the row, with the button
+    // that deletes the section at the end, though that is on a line of its own.
+    const paint = buttonPaint(addForms);
+    await expect(paint.colour).toBe(paint.token('primary'));
+    await expect(paint.background).not.toBe(TRANSPARENT);
+    const footer = addForms
+      .closest('[data-logic-footer]')
+      ?.getBoundingClientRect();
+    const remove = canvas
+      .getByRole('button', { name: 'Delete conditional section' })
+      .getBoundingClientRect();
+    const add = addForms.getBoundingClientRect();
+    await expect(add.left).toBe(footer?.left);
+    await expect(remove.top).toBeGreaterThanOrEqual(add.bottom);
+    await expect(remove.right).toBeCloseTo(footer?.right ?? 0, 0);
   },
 };
 
