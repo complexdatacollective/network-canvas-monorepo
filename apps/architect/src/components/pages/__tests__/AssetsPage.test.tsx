@@ -67,7 +67,7 @@ const renderPage = (lock: ProtocolLockState) => {
 };
 
 const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
-  const card = await screen.findByRole('option', { name: /Spare photo/ });
+  const card = await screen.findByRole('gridcell', { name: /Spare photo/ });
   expect(card).toHaveTextContent('Unused');
   await user.click(within(card).getByRole('button'));
   return screen.findByRole('menuitem', { name: 'Delete resource' });
@@ -86,7 +86,17 @@ it('deletes an unused resource from the protocol, and Undo brings it back', asyn
   await user.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(stored()).toBeDefined());
   expect(
-    await screen.findByRole('option', { name: /Spare photo/ }),
+    await screen.findByRole('gridcell', { name: /Spare photo/ }),
+  ).toBeInTheDocument();
+});
+
+it('names each resource with a heading below that of the library', () => {
+  renderPage('owned');
+  expect(
+    within(screen.getByRole('grid', { name: 'Resource library' })).getByRole(
+      'heading',
+      { level: 3, name: 'Spare photo' },
+    ),
   ).toBeInTheDocument();
 });
 

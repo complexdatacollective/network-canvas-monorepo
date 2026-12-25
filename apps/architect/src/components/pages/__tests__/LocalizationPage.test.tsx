@@ -352,7 +352,9 @@ describe('LocalizationPage', () => {
       expect(await screen.findByText(sentence)).toBeInTheDocument();
       expect(
         await closedCellOnceLeft(FRENCH_CONTENT),
-      ).toHaveAccessibleDescription('Bonjour');
+      ).toHaveAccessibleDescription(
+        /^Bonjour You are editing this protocol in another tab/,
+      );
       expect(pageContent(store)).not.toHaveProperty('fr');
     },
   );

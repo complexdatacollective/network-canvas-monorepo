@@ -1,22 +1,15 @@
 import { isEqual } from 'es-toolkit';
 
-import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { apiKeyOriginsOf } from '@codaco/protocol-builder-core/derived/issues';
-import { applyProtocolOperation } from '@codaco/protocol-builder-core/operations/applyProtocolOperation';
-import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import type {
   DownloadOutcome,
-  EditorAccess,
   EditorEvent,
   EditorHistory,
   EditorPreferences,
   EditorPreview,
   EditorResources,
-  EditorReviewStorage,
-  EditOutcome,
   HistoryOutcome,
   ProtocolEditorHost,
-  ProtocolSnapshot,
   Readable,
   ResourceImportOutcome,
 } from '@codaco/protocol-builder/host/editorHost';
@@ -24,7 +17,6 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { posthog } from '~/analytics';
 import { launchPreview } from '~/components/PreviewHost/launchPreview';
 import {
-  protocolOperationApplied,
   redoWithNavigation,
   type TimelineOperationOutcome,
   undoWithNavigation,
@@ -39,7 +31,6 @@ import {
   getPreviewRespectSkipLogic,
   getPreviewUseSyntheticData,
   getProtocolLockState,
-  type ProtocolLockState,
   setPreviewEarlierStageData,
   setPreviewRespectSkipLogic,
   setPreviewUseSyntheticData,
@@ -51,19 +42,10 @@ import {
   importAssetAsync,
   type ImportAssetErrorInfo,
 } from '~/ducks/modules/protocol/assetManifest';
+import { protocolReview } from '~/ducks/modules/protocolReview';
 import type { RootState } from '~/ducks/modules/root';
 import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
 import { getArchitectIntl } from '~/i18n/imperative';
-import {
-  readStoredOwnModel,
-  readStoredProvider,
-  writeStoredOwnModel,
-  writeStoredProvider,
-} from '~/protocolReview/browserState';
-import {
-  readReviewRecord,
-  writeReviewRecord,
-} from '~/protocolReview/reviewStore';
 import { getCanRedo, getCanUndo, getProtocol } from '~/selectors/protocol';
 import { getBundledAssetUrl } from '~/templates/bundled-asset-url';
 import {
@@ -73,10 +55,7 @@ import {
   subscribeToAssetStore,
 } from '~/utils/assetUtils';
 import { getStoredProtocol } from '~/utils/protocolLibrary';
-import {
-  refusedCommitError,
-  refusedCommitMessage,
-} from '~/utils/protocolLockMessages';
+import { refusedCommitMessage } from '~/utils/protocolLockMessages';
 import { reportError } from '~/utils/reportError';
 
 import type { ArchitectStore } from './architectStore.ts';
@@ -88,37 +67,7 @@ import {
   type NavigateTo,
 } from './editorNavigation.tsx';
 import { pathToPlace, placeToPath } from './editorPlaces.ts';
-
-const OPEN_IN_OTHER_TAB: ReadOnlyReason = { kind: 'ownOtherTab' };
-const EDITING: EditorAccess = { state: 'editing' };
-
-const readOnlyFor = (lockState: ProtocolLockState): EditorAccess => ({
-  state: 'readOnly',
-  reason: OPEN_IN_OTHER_TAB,
-  saveRefusal: refusedCommitError(lockState, 'nested-editor') ?? undefined,
-});
-const ACCESS: Record<ProtocolLockState, EditorAccess> = {
-  'owned': EDITING,
-  'open-elsewhere': readOnlyFor('open-elsewhere'),
-  'reclaim-blocked': readOnlyFor('reclaim-blocked'),
-};
-
-let protocolsSeen = 0;
-const revisions = new WeakMap<CurrentProtocol, string>();
-
-/**
- * Every host in this tab gives one protocol object the same revision and no two
- * objects share one, so a revision that was read on one page is still correct
- * on the next.
- */
-const revisionOf = (protocol: CurrentProtocol): string => {
-  const known = revisions.get(protocol);
-  if (known !== undefined) return known;
-  protocolsSeen += 1;
-  const revision = String(protocolsSeen);
-  revisions.set(protocol, revision);
-  return revision;
-};
+import { createProtocolEditing } from './protocolEditing.ts';
 
 /** `select` over the store, the same object for as long as it is equal. */
 const readFromStore = <T>(
@@ -132,34 +81,6 @@ const readFromStore = <T>(
       const next = select(store.getState());
       if (!isEqual(next, last)) last = next;
       return last;
-    },
-  };
-};
-
-const readProtocol = (store: ArchitectStore): Readable<ProtocolSnapshot> => {
-  const read = (last?: ProtocolSnapshot): ProtocolSnapshot => {
-    const state = store.getState();
-    const protocol = getProtocol(state);
-    if (protocol === null) {
-      // The protocol closes before the page that shows it does.
-      if (last === undefined) throw new Error('No protocol is open');
-      return last;
-    }
-    const protocolId = getActiveProtocolId(state) ?? '';
-    const access = ACCESS[getProtocolLockState(state)];
-    return last !== undefined &&
-      last.protocol === protocol &&
-      last.protocolId === protocolId &&
-      last.access === access
-      ? last
-      : { protocolId, revision: revisionOf(protocol), protocol, access };
-  };
-  let snapshot = read();
-  return {
-    subscribe: store.subscribe,
-    getSnapshot: () => {
-      snapshot = read(snapshot);
-      return snapshot;
     },
   };
 };
@@ -281,19 +202,6 @@ const recordEvent = (event: EditorEvent) => {
   posthog.capture(name, properties);
 };
 
-const reviewStorage: EditorReviewStorage = {
-  read: readReviewRecord,
-  write: writeReviewRecord,
-  readSettings: () => ({
-    writer: readStoredProvider(),
-    ownModel: readStoredOwnModel(),
-  }),
-  writeSettings: ({ writer, ownModel }) => {
-    writeStoredProvider(writer);
-    if (ownModel !== null) writeStoredOwnModel(ownModel);
-  },
-};
-
 type ArchitectEditorHostOptions = Readonly<{
   store: ArchitectStore;
   adapter: ProtocolEditorHost['adapter'];
@@ -310,43 +218,8 @@ export function createArchitectEditorHost({
   adapter,
   navigate,
 }: ArchitectEditorHostOptions): ProtocolEditorHost {
-  const protocol = readProtocol(store);
+  const { protocol, apply, edit } = createProtocolEditing(store);
   const openProtocolId = () => protocol.getSnapshot().protocolId;
-
-  const apply = (
-    operation: ProtocolOperation,
-    { inPreviousStep }: Readonly<{ inPreviousStep: boolean }>,
-  ): EditOutcome => {
-    const before = protocol.getSnapshot();
-    if (before.access.state !== 'editing') {
-      return { status: 'readOnly', reason: OPEN_IN_OTHER_TAB };
-    }
-    try {
-      const result = applyProtocolOperation(before.protocol, operation, {
-        revision: before.revision,
-      });
-      if (result.status === 'refused') return result;
-      if (result.status === 'changed') {
-        const applied = protocolOperationApplied(result.protocol);
-        store.dispatch(
-          inPreviousStep
-            ? { ...applied, meta: { skipTimeline: true } }
-            : applied,
-        );
-      }
-      const after = protocol.getSnapshot();
-      return {
-        status: result.status === 'changed' ? 'saved' : 'unchanged',
-        protocol: after.protocol,
-        revision: after.revision,
-      };
-    } catch (error) {
-      reportError(error, { operation: operation.type });
-      return { status: 'failed', retryable: false };
-    }
-  };
-  const edit: ProtocolEditorHost['edit'] = (operation) =>
-    Promise.resolve(apply(operation, { inPreviousStep: false }));
 
   const history: EditorHistory = {
     state: readFromStore(store, (state) => ({
@@ -549,7 +422,7 @@ export function createArchitectEditorHost({
     resources,
     preview,
     preferences,
-    review: { storage: reviewStorage },
+    review: protocolReview,
     download,
     reportError: (error, context) => {
       reportError(error, { operation: context });

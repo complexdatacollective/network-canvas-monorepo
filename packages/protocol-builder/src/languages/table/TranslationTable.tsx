@@ -22,6 +22,7 @@ import {
   withoutIsolates,
 } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import {
@@ -37,8 +38,10 @@ import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import FormErrorsList from '@codaco/fresco-ui/form/FormErrors';
 import { useForm } from '@codaco/fresco-ui/form/hooks/useForm';
 import { useFormMeta } from '@codaco/fresco-ui/form/hooks/useFormState';
+import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import {
   FormStoreContext,
+  selectIsFormDirty,
   useFormFieldScope,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { FlattenedErrors } from '@codaco/fresco-ui/form/store/types';
@@ -51,6 +54,11 @@ import {
 } from '@codaco/fresco-ui/Popover';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { Table } from '@codaco/fresco-ui/Table';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@codaco/fresco-ui/Tooltip';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   localizationCoverageOf,
@@ -70,6 +78,10 @@ import {
   useEditorHost,
   useEditorProtocol,
 } from '../../host/EditorHostProvider.tsx';
+import {
+  ReadOnlyReason,
+  useReadOnlyReason,
+} from '../../host/ReadOnlyReason.tsx';
 import {
   localeDirection,
   translationText,
@@ -564,9 +576,19 @@ type TranslationTableProps = {
  * drawn again shows what it showed, and the row holding focus is drawn
  * wherever it is scrolled to.
  *
+ * While the protocol can only be read, the table says why, its cells do not
+ * open and Save is unavailable. What was typed before that stays in the table,
+ * and Save then says why it was not saved and what can be done.
+ *
  * Must be drawn inside the `FormStoreProvider` the cells keep their changes in.
  */
-const TranslationTable = ({
+const TranslationTable = (props: TranslationTableProps) => (
+  <ReadOnlyReason>
+    <TranslationTableForm {...props} />
+  </ReadOnlyReason>
+);
+
+const TranslationTableForm = ({
   heading,
   actions,
   onSaved,
@@ -575,6 +597,7 @@ const TranslationTable = ({
   const intl = useAppIntl();
   const languageName = useLanguageName();
   const { edit, links, protocol: liveProtocol } = useEditorHost();
+  const readOnly = useReadOnlyReason();
   const protocol = useEditorProtocol(wholeProtocol);
   const groups = useEditorProtocol(translationGroupsOf);
   const coverage = useEditorProtocol(localizationCoverageOf);
@@ -612,6 +635,8 @@ const TranslationTable = ({
   const formStore = useContext(FormStoreContext);
   const formScope = useFormFieldScope();
   const { isSubmitting } = useFormMeta();
+  const hasChanges = useFormStore(selectIsFormDirty);
+  const saveUnavailable = hasChanges ? undefined : readOnly;
   // The refused save waiting for its first invalid cell to be on screen.
   // Each refusal is its own object, so a repeated refusal with the same errors
   // still asks for focus; the layout effect below handles each request once.
@@ -1185,21 +1210,40 @@ const TranslationTable = ({
           >
             {intl.formatMessage(commonMessages.cancel)}
           </Button>
-          <Button
-            size="sm"
-            color="primary"
-            onClick={(event) => {
-              // Each save is checked afresh: what the last refused one found
-              // stops holding its cells back.
-              if (formStore) clearSaveFindings(formStore);
-              void formProps.onSubmit(event);
-            }}
-            disabled={isSubmitting}
-          >
-            {intl.formatMessage(commonMessages.save)}
-          </Button>
+          <Tooltip disabled={saveUnavailable === undefined}>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="sm"
+                  color="primary"
+                  aria-disabled={saveUnavailable !== undefined || undefined}
+                  aria-describedby={saveUnavailable?.id}
+                  onClick={(event) => {
+                    if (saveUnavailable !== undefined) return;
+                    // Each save is checked afresh: what the last refused one
+                    // found stops holding its cells back.
+                    if (formStore) clearSaveFindings(formStore);
+                    void formProps.onSubmit(event);
+                  }}
+                  disabled={isSubmitting}
+                >
+                  {intl.formatMessage(commonMessages.save)}
+                </Button>
+              }
+            />
+            <TooltipContent className="max-w-64">
+              {saveUnavailable?.text}
+            </TooltipContent>
+          </Tooltip>
         </div>
       </div>
+      {readOnly !== undefined && (
+        <div className="px-6 pb-4">
+          <Alert variant="info">
+            <AlertDescription>{readOnly.text}</AlertDescription>
+          </Alert>
+        </div>
+      )}
       {formErrors && formErrors.length > 0 && (
         <div className="px-6 pb-4">
           <FormErrorsList errors={formErrors} />

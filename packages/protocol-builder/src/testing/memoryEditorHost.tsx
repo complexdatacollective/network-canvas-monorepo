@@ -27,6 +27,7 @@ import type {
   EditorAccess,
   EditorLinks,
   EditorPlace,
+  EditorReview,
   HistoryOutcome,
   PreviewOptions,
   ProtocolEditorHost,
@@ -43,6 +44,15 @@ export type MemoryEditorHostOptions = Readonly<{
   access?: EditorAccess;
   /** The files of the protocol's resources, by resource id. */
   resources?: Readonly<Record<string, Blob>>;
+  /**
+   * What the protocol review starts from. Without a service, a review can only
+   * be written by the researcher's own model.
+   */
+  review?: Pick<EditorReview, 'hosted' | 'feedback'> &
+    Readonly<{
+      record?: Omit<StoredReviewRecord, 'protocolId'>;
+      settings?: ReviewBrowserSettings;
+    }>;
 }>;
 
 export type MemoryEditorHost = ProtocolEditorHost & {
@@ -118,6 +128,7 @@ export function createMemoryEditorHost({
   protocol: initial,
   access = EDITING,
   resources: files = {},
+  review = {},
 }: MemoryEditorHostOptions): MemoryEditorHost {
   const seededAssets = Object.entries(initial.assetManifest ?? {});
   const host = createInMemoryHost({
@@ -332,8 +343,13 @@ export function createMemoryEditorHost({
   });
   const dismissedMissing = createValue<number | null>(null);
   const noteDismissed = createValue(false);
-  const reviews = new Map<string, StoredReviewRecord>();
-  let reviewSettings: ReviewBrowserSettings = { writer: 'own', ownModel: null };
+  const reviews = new Map<string, StoredReviewRecord>(
+    review.record && [[protocolId, { protocolId, ...review.record }]],
+  );
+  let reviewSettings: ReviewBrowserSettings = review.settings ?? {
+    writer: 'own',
+    ownModel: null,
+  };
 
   return {
     appName: 'Example app',
@@ -471,6 +487,8 @@ export function createMemoryEditorHost({
           reviewSettings = settings;
         },
       },
+      hosted: review.hosted,
+      feedback: review.feedback,
     },
     download: () => Promise.resolve({ status: 'downloaded' }),
     reportError: () => undefined,

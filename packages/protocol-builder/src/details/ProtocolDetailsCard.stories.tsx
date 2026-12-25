@@ -2,12 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import Surface from '@codaco/fresco-ui/layout/Surface';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import { createMemoryEditorHost } from '../testing/memoryEditorHost.tsx';
 import { testId } from '../testing/testId.ts';
-import ProtocolDetailsCard from './ProtocolDetailsCard.tsx';
+import ProtocolDetailsCard, {
+  ProtocolDetailsFields,
+} from './ProtocolDetailsCard.tsx';
 
 const protocolNamed = (name: string): CurrentProtocol => ({
   name,
@@ -159,5 +162,38 @@ export const NameSizeStepsWhileTyping: Story = {
 
     await expect(control).toHaveValue('A'.repeat(33));
     await expect(fontSize()).toBeLessThan(before);
+  },
+};
+
+const FieldsFor = ({ protocol }: Readonly<{ protocol: CurrentProtocol }>) => {
+  const [host] = useState(() => createMemoryEditorHost({ protocol }));
+  return (
+    <EditorHostProvider host={host}>
+      <Surface>
+        <ProtocolDetailsFields />
+      </Surface>
+    </EditorHostProvider>
+  );
+};
+
+/** The same values as fields with labels, for a page of settings. */
+export const Fields: Story = {
+  args: Default.args,
+  parameters: { a11y: { test: 'error' } },
+  render: ({ protocol }) => <FieldsFor protocol={protocol} />,
+};
+
+/** An empty name is not saved. The field stays empty, and says why. */
+export const FieldsWithoutAName: Story = {
+  ...Fields,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = canvas.getByRole('textbox', { name: /Protocol name/ });
+    await userEvent.clear(name);
+    await userEvent.tab();
+    await expect(
+      await canvas.findByText('Protocol name is required'),
+    ).toBeVisible();
+    await expect(name).toHaveValue('');
   },
 };

@@ -8,7 +8,7 @@ import Paragraph from './Paragraph';
 
 type PageHeaderProps = {
   headerText: string;
-  subHeaderText: string;
+  subHeaderText: ReactNode;
   /** What can be done to the whole page, at the end of the header. */
   actions?: ReactNode;
   /** The state of what the page is about, beside the heading. */

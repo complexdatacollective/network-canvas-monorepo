@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
@@ -22,8 +22,11 @@ const REASON =
   'Ada is editing this protocol, so you can read it but not change it.';
 
 describe('Codebook while another person edits the protocol', () => {
-  it('disables every control that creates or edits', () => {
-    renderCodebook({ readOnly: true, prepare: withUnusedType });
+  it('makes no control that creates or edits available, and says why', async () => {
+    const { user } = renderCodebook({
+      readOnly: true,
+      prepare: withUnusedType,
+    });
 
     const controls = [
       screen.getByRole('button', { name: 'Create node type' }),
@@ -31,15 +34,20 @@ describe('Codebook while another person edits the protocol', () => {
       screen.getByRole('button', { name: 'Edit dynamic attributes of Ego' }),
       ...screen.getAllByRole('button', { name: /^Edit type / }),
       ...screen.getAllByRole('button', { name: 'Add attribute' }),
+      screen.getByRole('button', { name: 'Add layout' }),
       ...screen.getAllByRole('button', { name: /^Edit the label of / }),
     ];
     expect(controls.length).toBeGreaterThan(10);
     for (const control of controls) {
-      expect(control).toBeDisabled();
+      expect(control).toHaveAttribute('aria-disabled', 'true');
+      act(() => control.focus());
+      expect(control).toHaveFocus();
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
       expect(control).toHaveAccessibleDescription(
         expect.stringContaining(REASON),
       );
       fireEvent.click(control);
+      await user.keyboard('{Enter}');
     }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -59,9 +67,11 @@ describe('Codebook while another person edits the protocol', () => {
       screen.getByRole('textbox', { name: 'Attribute name' }),
     ).toHaveAttribute('readonly');
     for (const button of screen.getAllByRole('button', { name: /^Delete/ })) {
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button);
       expect(button).toHaveAccessibleDescription(REASON);
     }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Delete attribute' }),
     ).not.toBeInTheDocument();
@@ -119,6 +129,7 @@ it('offers every control while the protocol can be edited', () => {
     expect(buttons.length, name).toBeGreaterThan(0);
     for (const button of buttons) {
       expect(button).toBeEnabled();
+      expect(button).not.toHaveAttribute('aria-disabled');
       expect(button).not.toHaveAccessibleDescription(/read it but not change/);
     }
   }

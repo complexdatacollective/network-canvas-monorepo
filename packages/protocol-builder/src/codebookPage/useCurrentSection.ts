@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 
-import { sectionElementId } from './sectionElements.ts';
+import { useSectionElementIds } from './sectionElements.ts';
 
 /**
  * The section whose content is under the column headings: the last one that
@@ -16,6 +16,7 @@ import { sectionElementId } from './sectionElements.ts';
 const sectionBeingRead = (
   keys: readonly string[],
   heading: HTMLElement,
+  sectionElementId: (sectionKey: string) => string,
 ): string | undefined => {
   // Some tolerance, because a scroll position is rounded.
   const line = heading.getBoundingClientRect().bottom + 2;
@@ -53,6 +54,7 @@ export const useCurrentSection = (
   current: string | undefined;
   choose: (key: string) => void;
 }> => {
+  const { sectionElementId } = useSectionElementIds();
   const [reading, setReading] = useState(keys[0]);
   const [current, setCurrent] = useState(keys[0]);
   const chosen = useRef<string | undefined>(undefined);
@@ -70,7 +72,7 @@ export const useCurrentSection = (
       const heading = headingRef.current;
       if (!heading) return;
       const listed = keysRef.current;
-      const read = sectionBeingRead(listed, heading);
+      const read = sectionBeingRead(listed, heading, sectionElementId);
       setReading(read);
       setCurrent(
         chosen.current !== undefined && listed.includes(chosen.current)
@@ -119,7 +121,7 @@ export const useCurrentSection = (
       }
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `sections` is the trigger to measure again; the list is read through a ref
-  }, [headingRef, sections]);
+  }, [headingRef, sectionElementId, sections]);
 
   const choose = useCallback((key: string) => {
     chosen.current = key;

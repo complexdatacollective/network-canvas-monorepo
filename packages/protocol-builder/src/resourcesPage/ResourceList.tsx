@@ -171,14 +171,16 @@ export default function ResourceList({
           {unavailable}
         </span>
       )}
-      <SegmentedSwitcher
-        aria-label="Filter resources by type"
-        options={filterOptions}
-        value={filter}
-        onValueChange={setFilter}
-        size="md"
-        className="w-fit max-w-full"
-      />
+      <div className="-m-1 overflow-x-auto p-1">
+        <SegmentedSwitcher
+          aria-label="Filter resources by type"
+          options={filterOptions}
+          value={filter}
+          onValueChange={setFilter}
+          size="md"
+          className="w-fit"
+        />
+      </div>
       <Collection
         aria-label="Resource library"
         items={resources}
@@ -186,6 +188,7 @@ export default function ResourceList({
         textValueExtractor={resourceName}
         layout={layout}
         renderItem={renderItem}
+        itemsContainControls
         selectionMode="single"
         selectedKeys={[]}
         onSelectionChange={handleSelectionChange}

@@ -271,12 +271,12 @@ describe('another tab that takes the protocol', () => {
       'Edit type person',
       'Delete type person',
     ]) {
-      expect(button(name), name).toBeDisabled();
+      expect(button(name), name).toHaveAttribute('aria-disabled', 'true');
     }
     for (const add of screen.getAllByRole('button', {
       name: 'Add attribute',
     })) {
-      expect(add).toBeDisabled();
+      expect(add).toHaveAttribute('aria-disabled', 'true');
     }
 
     await user.click(button('Save changes'));

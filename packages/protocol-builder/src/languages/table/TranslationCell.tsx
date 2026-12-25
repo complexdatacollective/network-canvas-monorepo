@@ -70,6 +70,7 @@ import {
 import PlainTextField from '../../fields/PlainTextField.tsx';
 import RichTextField from '../../fields/RichTextField.tsx';
 import { useEditorProtocol } from '../../host/EditorHostProvider.tsx';
+import { useReadOnlyReason } from '../../host/ReadOnlyReason.tsx';
 import {
   localeDirection,
   type ProtocolLocalization,
@@ -651,18 +652,22 @@ const hasSelectedNode = (editable: HTMLElement) =>
  * place: whether it is being edited, and what to do as focus comes and goes.
  * Leaving the cell checks its text and keeps it. Escape leaves the cell once
  * the editor has nothing of its own to close or select with it, and Enter,
- * where it moves on, moves to the cell below.
+ * where it moves on, moves to the cell below. A cell does not open while the
+ * protocol can only be read, but one that is open already stays open until it
+ * is left.
  */
 const useEditedCell = ({
   draft,
   singleLine,
   onMove,
   isAtEdge,
+  readOnly,
 }: {
   draft: ReturnType<typeof useTranslationDraft>;
   singleLine: boolean;
   onMove: (delta: number) => boolean;
   isAtEdge: (editable: HTMLElement, edge: 'start' | 'end') => boolean;
+  readOnly: boolean;
 }) => {
   const cellRef = useRef<HTMLTableCellElement>(null);
   const leaveTimer = useRef<number | null>(null);
@@ -688,6 +693,7 @@ const useEditedCell = ({
   const onFocus = (event: FocusEvent<HTMLTableCellElement>) => {
     cancelLeaving();
     if (!editing) {
+      if (readOnly) return;
       holdFocus();
       setEditing(true);
     } else if (event.target === cellRef.current) {
@@ -824,12 +830,14 @@ const CellOpener = ({
   labelledBy,
   describedBy,
   invalid,
+  readOnly,
   rowIndex,
   colIndex,
 }: {
   labelledBy: string;
   describedBy: string;
   invalid: boolean;
+  readOnly: boolean;
   rowIndex: number;
   colIndex: number;
 }) => (
@@ -839,9 +847,10 @@ const CellOpener = ({
     aria-describedby={describedBy}
     // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- the closed cell's opener stands in for the editor it opens; screen readers still say "invalid entry" for it, which the description alone does not.
     aria-invalid={invalid}
+    aria-disabled={readOnly || undefined}
     data-row={rowIndex}
     data-col={colIndex}
-    className="absolute inset-0 cursor-text scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top) outline-none"
+    className="absolute inset-0 cursor-text scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top) outline-none aria-disabled:cursor-default"
   />
 );
 
@@ -915,12 +924,14 @@ const EditedCellFrame = ({
   const noteId = useId();
   const untranslatedId = useId();
   const formScope = useFormFieldScope();
+  const readOnly = useReadOnlyReason();
   const { text, error } = draft;
   const { editing, cellProps } = useEditedCell({
     draft,
     singleLine,
     onMove,
     isAtEdge: isEditableCaretAt,
+    readOnly: readOnly !== undefined,
   });
   const empty = isBlankTranslation(row, text);
   const fallbackShown = empty && error === undefined;
@@ -929,6 +940,7 @@ const EditedCellFrame = ({
     fallbackShown || !editing ? contentId : undefined,
     untranslatedShown ? untranslatedId : undefined,
     error === undefined ? undefined : noteId,
+    editing ? undefined : readOnly?.id,
   ]
     .filter(Boolean)
     .join(' ');
@@ -970,6 +982,7 @@ const EditedCellFrame = ({
         labelledBy={labelledBy}
         describedBy={describedBy}
         invalid={error !== undefined}
+        readOnly={readOnly !== undefined}
         rowIndex={rowIndex}
         colIndex={colIndex}
       />

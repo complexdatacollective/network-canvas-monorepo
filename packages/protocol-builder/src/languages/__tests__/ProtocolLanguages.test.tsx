@@ -131,22 +131,35 @@ describe('ProtocolLanguages', () => {
     expect(localization(host)).toEqual(protocol.localization);
   });
 
-  it('offers no change to a protocol that can only be read, but still shows its translations', () => {
-    renderWithEditorHost(<ProtocolLanguages />, {
+  it('offers no change to a protocol that can only be read, but still shows its translations', async () => {
+    const user = userEvent.setup();
+    const { host } = renderWithEditorHost(<ProtocolLanguages />, {
       protocol,
       access: { state: 'readOnly', reason: { kind: 'ownOtherTab' } },
     });
 
-    expect(
-      screen.getByRole('combobox', { name: 'Default language' }),
-    ).toBeDisabled();
-    for (const name of [
-      'Add languages',
-      'Remove German',
-      'Change German to a different language',
+    const defaultLanguage = screen.getByRole('combobox', {
+      name: 'Default language',
+    });
+    for (const control of [
+      defaultLanguage,
+      ...[
+        'Add languages',
+        'Remove German',
+        'Change German to a different language',
+      ].map((name) => screen.getByRole('button', { name })),
     ]) {
-      expect(screen.getByRole('button', { name })).toBeDisabled();
+      expect(control).toHaveAttribute('aria-disabled', 'true');
+      expect(control).toHaveAccessibleDescription(
+        /You are editing this protocol in another tab/,
+      );
+      await user.click(control);
+      expect(control).toHaveFocus();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     }
+    await user.selectOptions(defaultLanguage, 'German');
+    expect(defaultLanguage).toHaveDisplayValue('English');
+    expect(host.operations).toEqual([]);
     expect(
       screen.getByRole('button', { name: 'Edit German translations' }),
     ).toBeEnabled();

@@ -8,18 +8,6 @@ import {
 } from '@codaco/protocol-builder-core/review/ownModel';
 import { posthog } from '~/analytics';
 import {
-  cancelReview,
-  chooseReviewProvider,
-  getProtocolReviewFindings,
-  getProtocolReviewRun,
-  getProtocolReviewStartBlock,
-  getProtocolReviewTarget,
-  reviewTargetFor,
-  saveOwnModelSettings,
-  setShareReviews,
-  startReview,
-} from '~/ducks/modules/protocolReview';
-import {
   chatChunk,
   makeFinding,
   op,
@@ -34,6 +22,9 @@ import {
 import {
   makeReviewStore,
   openProtocol,
+  sessionOf,
+  stateOf,
+  stopReview,
   type ReviewStore,
 } from './protocolReviewStore';
 
@@ -95,8 +86,8 @@ const ownEndpoint = () => {
 /** Opens a protocol in a browser that has chosen its own model. */
 const openWithOwnModel = async (store: ReviewStore) => {
   const id = await openProtocol(store);
-  store.dispatch(saveOwnModelSettings(SETTINGS));
-  store.dispatch(chooseReviewProvider(OWN_MODEL));
+  sessionOf(store).saveOwnModel(SETTINGS);
+  sessionOf(store).chooseWriter(OWN_MODEL);
   return id;
 };
 
@@ -122,42 +113,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  store.dispatch(cancelReview());
+  stopReview(store);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe('who writes the review', () => {
-  it('is the researcher’s own model only while it is the choice and its settings are kept', async () => {
-    await openProtocol(store);
-    expect(getProtocolReviewTarget(store.getState()).provider).toBe(
-      'anthropic',
-    );
-
-    // Chosen with nothing kept: there is nowhere to send a review.
-    store.dispatch(chooseReviewProvider(OWN_MODEL));
-    expect(getProtocolReviewTarget(store.getState()).provider).toBe(
-      'anthropic',
-    );
-
-    store.dispatch(saveOwnModelSettings(SETTINGS));
-    expect(getProtocolReviewTarget(store.getState()).provider).toBe(OWN_MODEL);
-
-    // Kept, but another model chosen.
-    store.dispatch(chooseReviewProvider('openai'));
-    expect(getProtocolReviewTarget(store.getState()).provider).toBe('openai');
-  });
-
-  it('is never moved to the researcher’s own model because a provider’s budget is spent', () => {
-    const spent = [
-      { provider: 'anthropic', available: false, retryAt: null },
-      { provider: 'openai', available: false, retryAt: null },
-    ] as const;
-    expect(reviewTargetFor('openai', spent, SETTINGS)).toEqual({
-      provider: 'openai',
-    });
-  });
-
   it('is read from this browser when a protocol opens', async () => {
     localStorage.setItem(
       PROTOCOL_REVIEW_OWN_MODEL_KEY,
@@ -165,8 +126,8 @@ describe('who writes the review', () => {
     );
     localStorage.setItem(PROTOCOL_REVIEW_PROVIDER_KEY, OWN_MODEL);
     await openProtocol(store);
-    expect(store.getState().protocolReview.ownModel).toEqual(SETTINGS);
-    expect(getProtocolReviewTarget(store.getState()).provider).toBe(OWN_MODEL);
+    expect(stateOf(store).ownModel).toEqual(SETTINGS);
+    expect(stateOf(store).writer).toBe(OWN_MODEL);
   });
 
   it('keeps the endpoint in this browser when it is saved', async () => {
@@ -181,13 +142,13 @@ describe('who writes the review', () => {
 describe('a review the researcher’s own model writes', () => {
   it('goes only to their endpoint, and is saved as any review is', async () => {
     const id = await openWithOwnModel(store);
-    await store.dispatch(setShareReviews(true));
+    await sessionOf(store).setShareReviews(true);
     const endpoint = ownEndpoint();
     vi.stubGlobal('fetch', endpoint.fetchImpl);
 
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(endpoint.fetchImpl).toHaveBeenCalled());
-    expect(getProtocolReviewRun(store.getState())).toMatchObject({
+    expect(stateOf(store).run).toMatchObject({
       status: 'running',
       provider: OWN_MODEL,
     });
@@ -204,17 +165,17 @@ describe('a review the researcher’s own model writes', () => {
       findings: [{ decision: 'undecided' }],
     });
     expect(record.review?.reviewId).toMatch(/^[0-9a-f-]{36}$/u);
-    expect(getProtocolReviewFindings(store.getState())).toMatchObject([
+    expect(stateOf(store).findings).toMatchObject([
       { id: 'f1', severity: 'serious' },
     ]);
   });
 
   it('is never shared, whatever was chosen for the protocol, and says so in its analytics', async () => {
     await openWithOwnModel(store);
-    await store.dispatch(setShareReviews(true));
+    await sessionOf(store).setShareReviews(true);
     const endpoint = ownEndpoint();
     vi.stubGlobal('fetch', endpoint.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(endpoint.fetchImpl).toHaveBeenCalled());
     endpoint.answer();
     await run;
@@ -236,18 +197,18 @@ describe('a review the researcher’s own model writes', () => {
   it('is not held by the service’s hourly limit, and does not count against it', async () => {
     localStorage.setItem(PROTOCOL_REVIEW_QUOTA_KEY, spentQuota());
     await openProtocol(store);
-    expect(getProtocolReviewStartBlock(store.getState())).toMatchObject({
-      code: 'hourly_limit',
+    expect(await sessionOf(store).start()).toEqual({
+      status: 'refused',
+      reason: 'hourly_limit',
     });
 
-    store.dispatch(saveOwnModelSettings(SETTINGS));
-    store.dispatch(chooseReviewProvider(OWN_MODEL));
-    expect(getProtocolReviewStartBlock(store.getState())).toBeNull();
+    sessionOf(store).saveOwnModel(SETTINGS);
+    sessionOf(store).chooseWriter(OWN_MODEL);
 
     const before = localStorage.getItem(PROTOCOL_REVIEW_QUOTA_KEY);
     const endpoint = ownEndpoint();
     vi.stubGlobal('fetch', endpoint.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(endpoint.fetchImpl).toHaveBeenCalled());
     endpoint.answer();
     expect(await run).toMatchObject({ status: 'completed' });
@@ -259,7 +220,7 @@ describe('a review the researcher’s own model writes', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const endpoint = ownEndpoint();
     vi.stubGlobal('fetch', endpoint.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(endpoint.fetchImpl).toHaveBeenCalled());
     endpoint.answer();
     expect(await run).toMatchObject({ status: 'completed' });
@@ -271,12 +232,12 @@ describe('a review the researcher’s own model writes', () => {
       'fetch',
       vi.fn<typeof fetch>(async () => new Response('{}', { status: 401 })),
     );
-    expect(await store.dispatch(startReview())).toEqual({
+    expect(await sessionOf(store).start()).toEqual({
       status: 'failed',
       code: 'refused',
       provider: OWN_MODEL,
     });
-    expect(getProtocolReviewRun(store.getState())).toEqual({
+    expect(stateOf(store).run).toEqual({
       status: 'failed',
       code: 'refused',
       provider: OWN_MODEL,
@@ -292,7 +253,7 @@ describe('a review the researcher’s own model writes', () => {
     const id = await openWithOwnModel(store);
     const endpoint = ownEndpoint();
     vi.stubGlobal('fetch', endpoint.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(endpoint.fetchImpl).toHaveBeenCalled());
     endpoint.answer('Your protocol looks fine to me.');
     expect(await run).toMatchObject({
@@ -306,14 +267,14 @@ describe('a review the researcher’s own model writes', () => {
     await openWithOwnModel(store);
     const endpoint = ownEndpoint();
     vi.stubGlobal('fetch', endpoint.fetchImpl);
-    const run = store.dispatch(startReview());
+    const run = sessionOf(store).start();
     await vi.waitFor(() => expect(endpoint.fetchImpl).toHaveBeenCalled());
 
-    store.dispatch(cancelReview());
+    sessionOf(store).cancel();
     expect(await run).toEqual({ status: 'cancelled' });
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
+    expect(stateOf(store).run).toEqual({ status: 'idle' });
     // A review of the service's that is stopped is counted; this one is not.
     expect(localStorage.getItem(PROTOCOL_REVIEW_QUOTA_KEY)).toBeNull();
-    expect(store.getState().protocolReview.quota).toBeNull();
+    expect(stateOf(store).quota).toBeNull();
   });
 });

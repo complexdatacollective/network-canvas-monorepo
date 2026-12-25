@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import {
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { findRouteFocusTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
 import {
   Table,
   TableBody,
@@ -52,7 +54,11 @@ import {
   createCodebookView,
 } from './codebookView.ts';
 import LayoutsSectionRows from './LayoutsSectionRows.tsx';
-import { rowControlId, sectionControlId } from './sectionElements.ts';
+import {
+  createSectionElementIds,
+  SectionElementIdsContext,
+  useSectionElementIds,
+} from './sectionElements.ts';
 import TypeSectionRows, { type OpenAttribute } from './TypeSectionRows.tsx';
 import {
   type CodebookColumn,
@@ -169,6 +175,12 @@ const hasRow = (
   );
 
 export type CodebookProps = {
+  /**
+   * Whether the bars of the host above the page are inside the element that
+   * scrolls. What is above the headings of the table is then not hidden, as
+   * that would hide the bars too.
+   */
+  barsInScroller?: boolean;
   /** What the page's URL asked to open. */
   link?: CodebookLink;
   /** Told when the page has done with `link`, so that the URL can drop it. */
@@ -189,6 +201,8 @@ const Codebook = (props: CodebookProps) => {
     () => protocol.getSnapshot().protocolId,
   );
   const { register } = useNestedDraftRegistry();
+  const pageId = useId();
+  const elementIds = useMemo(() => createSectionElementIds(pageId), [pageId]);
   return (
     // An open editor counts as one of the page's nested editors, so every way
     // off the page asks about its unsaved work.
@@ -198,22 +212,12 @@ const Codebook = (props: CodebookProps) => {
       dialogDraftRegistrar={register}
     >
       <ReadOnlyReason>
-        <CodebookContent {...props} />
+        <SectionElementIdsContext value={elementIds}>
+          <CodebookContent {...props} />
+        </SectionElementIdsContext>
       </ReadOnlyReason>
     </ProtocolBuilder>
   );
-};
-
-/** Where focus goes when what had it is deleted. */
-const focusPage = () =>
-  document.querySelector<HTMLElement>('[data-route-focus-target]');
-/** The first of these sections that the page still lists, or the page. */
-const focusFirstSection = (sectionKeys: readonly string[]) => () => {
-  for (const key of sectionKeys) {
-    const control = document.getElementById(sectionControlId(key));
-    if (control) return control;
-  }
-  return focusPage();
 };
 
 /** Somewhere on the page to move to once it is drawn. */
@@ -223,9 +227,15 @@ type Destination = Readonly<{
   highlight: boolean;
 }>;
 
-const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
+const CodebookContent = ({
+  link,
+  onLinkClosed,
+  undoScope,
+  barsInScroller = false,
+}: CodebookProps) => {
   const intl = useAppIntl();
   const { protocol } = useEditorHost();
+  const { rowControlId, sectionControlId } = useSectionElementIds();
   const readOnly = useEditorReadOnly();
   const sectionsOf = useMemo(() => makeCodebookSectionsOf(intl), [intl]);
   const sections = useEditorProtocol(sectionsOf);
@@ -283,7 +293,7 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
   const headingRef = useRef<HTMLTableCellElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const columns = useCodebookColumns(tableRef);
-  useCutAboveHeadings(tableRef, headingRef);
+  useCutAboveHeadings(tableRef, headingRef, !barsInScroller);
   const { reading, current, choose } = useCurrentSection(
     listed.map(({ key }) => key),
     headingRef,
@@ -332,7 +342,7 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
         highlight,
       });
     },
-    [intl.locale, readSections],
+    [intl.locale, readSections, rowControlId, sectionControlId],
   );
 
   useLayoutEffect(() => {
@@ -364,13 +374,22 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
     }
     setDestination(null);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `listed` and `collapsed` are the triggers to look again for what was not drawn yet
-  }, [choose, destination, listed, collapsed]);
+  }, [choose, destination, listed, collapsed, sectionControlId]);
 
   useEffect(() => {
     if (highlighted === undefined) return undefined;
     const timer = setTimeout(() => setHighlighted(undefined), HIGHLIGHT_MS);
     return () => clearTimeout(timer);
   }, [highlighted]);
+
+  /** The first of these sections that the page still lists, or the page. */
+  const focusFirstSection = (sectionKeys: readonly string[]) => () => {
+    for (const key of sectionKeys) {
+      const control = document.getElementById(sectionControlId(key));
+      if (control) return control;
+    }
+    return findRouteFocusTarget();
+  };
 
   /** Does `next` once the open attribute is closed, asking first if need be. */
   const leaveAttribute = (next: () => void) => {
@@ -506,7 +525,6 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
           current={current}
           onSelect={goTo}
           onCreateType={(entity) => editEntity(entity)}
-          readOnly={readOnly}
         />
         <div ref={tableRef} className="min-w-0">
           <output aria-live="polite" className="sr-only" lang="en">
@@ -640,7 +658,9 @@ const CodebookContent = ({ link, onLinkClosed, undoScope }: CodebookProps) => {
                   }
                   onDeleteType={() => {
                     if (subject.entity !== 'ego') {
-                      deleteType(subject, section.name, focusPage);
+                      deleteType(subject, section.name, () =>
+                        findRouteFocusTarget(),
+                      );
                     }
                   }}
                 />

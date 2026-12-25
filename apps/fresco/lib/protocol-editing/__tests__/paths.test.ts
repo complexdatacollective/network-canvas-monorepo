@@ -6,6 +6,7 @@ import {
   parseSource,
   protocolHomePath,
   protocolPath,
+  reviewPath,
   skipLogicPath,
   upgradePath,
 } from '../paths';
@@ -107,6 +108,14 @@ describe('upgradePath', () => {
   it('leads to the version, with the question about the upgrade', () => {
     expect(upgradePath('lineage', 2)).toBe(
       '/dashboard/protocols/lineage/v2/stages?dialog=upgrade',
+    );
+  });
+});
+
+describe('reviewPath', () => {
+  it('leads to the review of the draft or a version', () => {
+    expect(reviewPath('a/b', 'v2')).toBe(
+      '/dashboard/protocols/a%2Fb/v2/review',
     );
   });
 });

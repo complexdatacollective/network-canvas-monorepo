@@ -49,8 +49,10 @@ const pageWithoutTableAbove = (
 export const useCutAboveHeadings = (
   tableRef: RefObject<HTMLElement | null>,
   headingRef: RefObject<HTMLElement | null>,
+  enabled: boolean,
 ) => {
   useLayoutEffect(() => {
+    if (!enabled) return undefined;
     const card = tableRef.current
       ?.querySelector('table')
       ?.closest<HTMLElement>('.publish-colors');
@@ -91,5 +93,5 @@ export const useCutAboveHeadings = (
       scroller.removeEventListener('scroll', schedule);
       scroller.style.clipPath = '';
     };
-  }, [tableRef, headingRef]);
+  }, [tableRef, headingRef, enabled]);
 };

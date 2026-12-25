@@ -99,11 +99,13 @@ const openTable = async ({
   );
 };
 
+const SPANISH_WELCOME = /^Stage 1 .*\bConfigure content Spanish$/;
+
 const typeSpanishWelcome = async (
   table: Awaited<ReturnType<typeof openTable>>,
   userEvent: PlayContext['userEvent'],
 ) => {
-  const name = /^Stage 1 .*\bConfigure content Spanish$/;
+  const name = SPANISH_WELCOME;
   await userEvent.click(await table.findByRole('button', { name }));
   const editor = await table.findByRole('textbox', { name });
   await waitFor(() => expect(editor).toHaveFocus());
@@ -127,12 +129,45 @@ export const ReadOnly: Story = {
     },
   },
   play: async ({ canvas }) => {
-    await expect(
-      await canvas.findByRole('button', { name: 'Add languages' }),
-    ).toBeDisabled();
+    const add = await canvas.findByRole('button', { name: 'Add languages' });
+    await expect(add).toHaveAttribute('aria-disabled', 'true');
+    add.focus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Ada is editing/,
+    );
+    const defaultLanguage = canvas.getByRole('combobox', {
+      name: 'Default language',
+    });
+    defaultLanguage.focus();
+    await expect(defaultLanguage).toHaveFocus();
+    await expect(defaultLanguage).toHaveAccessibleDescription(/Ada is editing/);
     await expect(
       canvas.getByRole('link', { name: 'Open translation table' }),
     ).toBeVisible();
+  },
+};
+
+/** The table can be read, says why it cannot be changed, and opens no cell. */
+export const ReadOnlyTranslationTable: Story = {
+  args: { ...ReadOnly.args, tableOpen: true },
+  play: async ({ userEvent }) => {
+    const table = within(
+      await screen.findByRole('dialog', { name: 'Translation table' }),
+    );
+    await expect(
+      await table.findByText(/Ada is editing/, {
+        selector: '[role=status] *',
+      }),
+    ).toBeVisible();
+    const cell = await table.findByRole('button', { name: SPANISH_WELCOME });
+    await userEvent.click(cell);
+    await expect(cell).toHaveFocus();
+    await expect(table.queryByRole('textbox')).not.toBeInTheDocument();
+    const save = table.getByRole('button', { name: 'Save' });
+    save.focus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      /Ada is editing/,
+    );
   },
 };
 

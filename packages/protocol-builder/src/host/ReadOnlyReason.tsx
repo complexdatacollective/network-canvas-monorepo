@@ -1,5 +1,11 @@
 import { Redacted } from 'effect';
-import { createContext, type ReactNode, useContext, useId } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useId,
+  useMemo,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -57,7 +63,7 @@ const messages = defineMessages({
 });
 
 /** Why the protocol cannot be changed, as a sentence, while it cannot be. */
-function useReadOnlyReason(): string | undefined {
+function useReasonInWords(): string | undefined {
   const intl = useAppIntl();
   const access = useEditorAccess();
   if (access.state === 'editing') return undefined;
@@ -90,33 +96,48 @@ function useReadOnlyReason(): string | undefined {
   return intl.formatMessage(messages.unavailable);
 }
 
-const ReasonIdContext = createContext<string | undefined>(undefined);
+type Reason = Readonly<{ id: string; text: string }>;
+
+const ReasonContext = createContext<Reason | undefined>(undefined);
 
 /**
  * Says why the protocol cannot be changed to whoever reaches a control of
- * `children` that is disabled for that reason. The page itself shows the reason
- * elsewhere, so the sentence is not seen here.
+ * `children` that is not available for that reason. The page itself shows the
+ * reason elsewhere, so the sentence is not seen here.
  */
 export function ReadOnlyReason({
   children,
 }: Readonly<{ children: ReactNode }>): ReactNode {
   const id = useId();
-  const reason = useReadOnlyReason();
+  const text = useReasonInWords();
+  const reason = useMemo(
+    () => (text === undefined ? undefined : { id, text }),
+    [id, text],
+  );
   return (
-    <ReasonIdContext value={reason === undefined ? undefined : id}>
+    <ReasonContext value={reason}>
       {children}
       {reason !== undefined && (
-        <span id={id} hidden>
-          {reason}
+        <span id={reason.id} hidden>
+          {reason.text}
         </span>
       )}
-    </ReasonIdContext>
+    </ReasonContext>
   );
 }
+
+/**
+ * Why a control that changes the protocol is not available, and the id of the
+ * element that says so. Undefined while the protocol can be changed. Such a
+ * control stays focusable (`aria-disabled` rather than `disabled`), so that the
+ * reason can be its tooltip and its `aria-describedby`.
+ */
+export const useReadOnlyReason = (): Reason | undefined =>
+  useContext(ReasonContext);
 
 /**
  * The `aria-describedby` of a control that is disabled while the protocol can
  * only be read, and undefined while it can be changed.
  */
 export const useReadOnlyReasonId = (): string | undefined =>
-  useContext(ReasonIdContext);
+  useReadOnlyReason()?.id;

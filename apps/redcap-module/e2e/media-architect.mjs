@@ -68,7 +68,7 @@ async function open(context, label) {
 }
 
 const library = (frame) =>
-  frame.getByRole('listbox', { name: 'Resource library' });
+  frame.getByRole('grid', { name: 'Resource library' });
 async function toLibrary(frame) {
   await A.go(frame, '/protocol/assets');
   await library(frame).waitFor({ timeout: 30000 });

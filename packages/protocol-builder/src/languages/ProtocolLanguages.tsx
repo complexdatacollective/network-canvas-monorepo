@@ -6,7 +6,14 @@ import {
   Table2,
   Trash2,
 } from 'lucide-react';
-import { useId, useMemo, useRef } from 'react';
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type MouseEvent,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -35,8 +42,8 @@ import { useLanguageName } from '../display/useLanguageName.ts';
 import {
   useEditorHost,
   useEditorProtocol,
-  useEditorReadOnly,
 } from '../host/EditorHostProvider.tsx';
+import { ReadOnlyReason, useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 import { describeLanguage } from './languageChoices.ts';
 import {
   type OpenStageDraft,
@@ -155,10 +162,70 @@ type ProtocolLanguagesProps = {
  * The protocol's languages and every change that can be made to them, for
  * whichever page shows them.
  */
-export const ProtocolLanguages = ({ draft }: ProtocolLanguagesProps) => {
+export const ProtocolLanguages = (props: ProtocolLanguagesProps) => (
+  <ReadOnlyReason>
+    <LanguageControls {...props} />
+  </ReadOnlyReason>
+);
+
+type LanguageSelectProps = Omit<
+  ComponentProps<typeof UnconnectedField<typeof NativeSelectField>>,
+  'component' | 'onChange'
+> &
+  Readonly<{ onChoose: (locale: string) => void }>;
+
+/**
+ * A list of languages. A native list cannot be read-only, and a disabled one
+ * cannot have focus. While the protocol can only be read, the list therefore
+ * has focus and says why, but does not open or change.
+ */
+const LanguageSelect = ({ hint, onChoose, ...props }: LanguageSelectProps) => {
+  const readOnly = useReadOnlyReason();
+  return (
+    <Tooltip disabled={readOnly === undefined}>
+      <TooltipTrigger
+        render={
+          <div>
+            <UnconnectedField
+              {...props}
+              component={NativeSelectField}
+              hint={
+                <>
+                  {hint}
+                  {readOnly !== undefined && (
+                    <span className="sr-only"> {readOnly.text}</span>
+                  )}
+                </>
+              }
+              {...(readOnly !== undefined && {
+                'aria-disabled': true,
+                'className': 'cursor-not-allowed opacity-50',
+                'onMouseDown': (event: MouseEvent<HTMLSelectElement>) => {
+                  event.preventDefault();
+                  event.currentTarget.focus();
+                },
+                'onKeyDown': (event: KeyboardEvent<HTMLSelectElement>) => {
+                  if (event.key !== 'Tab') event.preventDefault();
+                },
+              })}
+              onChange={(locale) => {
+                if (readOnly === undefined && typeof locale === 'string') {
+                  onChoose(locale);
+                }
+              }}
+            />
+          </div>
+        }
+      />
+      <TooltipContent className="max-w-64">{readOnly?.text}</TooltipContent>
+    </Tooltip>
+  );
+};
+
+const LanguageControls = ({ draft }: ProtocolLanguagesProps) => {
   const intl = useAppIntl();
   const { links } = useEditorHost();
-  const readOnly = useEditorReadOnly();
+  const readOnly = useReadOnlyReason();
   const { locales, defaultLocale, fallbackLocale } = useEditorProtocol(
     (protocol) => protocol.localization,
   );
@@ -202,34 +269,27 @@ export const ProtocolLanguages = ({ draft }: ProtocolLanguagesProps) => {
   return (
     <>
       {locales.length > 1 && (
-        <UnconnectedField
+        <LanguageSelect
           name="default-language"
           label={intl.formatMessage(messages.defaultLanguage)}
           hint={intl.formatMessage(messages.defaultLanguageHint)}
-          component={NativeSelectField}
           options={sortedLocales.map((locale) => ({
             value: locale,
             label: languageName(locale),
           }))}
           value={defaultLocale}
-          disabled={readOnly}
-          onChange={(locale) => {
-            if (typeof locale === 'string') {
-              setDefaultLanguage(locale);
-            }
-          }}
+          onChoose={setDefaultLanguage}
         />
       )}
       {/* Shown with a single language too: a protocol written only in a
           language Network Canvas has no wording in needs one as well. */}
       {needsFallbackLanguage({ defaultLocale, locales }) && (
-        <UnconnectedField
+        <LanguageSelect
           name="fallback-language"
           label={intl.formatMessage(messages.fallbackLanguage)}
           hint={intl.formatMessage(messages.fallbackLanguageHint, {
             language: languageName(defaultLocale),
           })}
-          component={NativeSelectField}
           required
           // Offered only until a language is chosen: a protocol that needs a
           // fallback language cannot go back to having none.
@@ -243,18 +303,13 @@ export const ProtocolLanguages = ({ draft }: ProtocolLanguagesProps) => {
             label: languageName(locale),
           }))}
           value={fallbackLocale}
-          disabled={readOnly}
           errors={
             fallbackLocale === undefined
               ? [intl.formatMessage(messages.fallbackLanguageRequired)]
               : undefined
           }
           showErrors={fallbackLocale === undefined}
-          onChange={(locale) => {
-            if (typeof locale === 'string') {
-              setFallbackLanguage(locale);
-            }
-          }}
+          onChoose={setFallbackLanguage}
         />
       )}
       <ul className="divide-outline flex flex-col divide-y">
@@ -269,7 +324,6 @@ export const ProtocolLanguages = ({ draft }: ProtocolLanguagesProps) => {
               strandedCount={
                 removalImpacts.get(locale)?.strandedStrings.length ?? 0
               }
-              readOnly={readOnly}
               onEdit={
                 showTable
                   ? () =>
@@ -299,14 +353,24 @@ export const ProtocolLanguages = ({ draft }: ProtocolLanguagesProps) => {
             </links.Link>
           </Button>
         )}
-        <Button
-          ref={addButtonRef}
-          icon={<Plus aria-hidden />}
-          disabled={readOnly}
-          onClick={() => void addLanguages()}
-        >
-          {intl.formatMessage(messages.addLanguages)}
-        </Button>
+        <Tooltip disabled={readOnly === undefined}>
+          <TooltipTrigger
+            render={
+              <Button
+                ref={addButtonRef}
+                icon={<Plus aria-hidden />}
+                aria-disabled={readOnly !== undefined || undefined}
+                aria-describedby={readOnly?.id}
+                onClick={() => {
+                  if (readOnly === undefined) void addLanguages();
+                }}
+              >
+                {intl.formatMessage(messages.addLanguages)}
+              </Button>
+            }
+          />
+          <TooltipContent className="max-w-64">{readOnly?.text}</TooltipContent>
+        </Tooltip>
       </div>
     </>
   );
@@ -316,7 +380,6 @@ type LanguageRowProps = {
   entry: LocaleCoverage;
   total: number;
   strandedCount: number;
-  readOnly: boolean;
   /** Opens the translation table on this language, where it is offered. */
   onEdit?: () => void;
   onChange: (returnFocus: ReturnFocus) => Promise<void>;
@@ -327,13 +390,13 @@ const LanguageRow = ({
   entry,
   total,
   strandedCount,
-  readOnly,
   onEdit,
   onChange,
   onRemove,
 }: LanguageRowProps) => {
   const intl = useAppIntl();
   const languageName = useLanguageName();
+  const readOnly = useReadOnlyReason();
   const changeButtonRef = useRef<HTMLButtonElement>(null);
   const removeButtonRef = useRef<HTMLButtonElement>(null);
   const removalReasonId = useId();
@@ -349,6 +412,7 @@ const LanguageRow = ({
           language,
         })
       : null;
+  const cannotRemove = readOnly?.text ?? removalBlockedReason;
 
   return (
     <li className="flex items-start gap-4 py-5">
@@ -432,19 +496,24 @@ const LanguageRow = ({
                 language,
               })}
               icon={<ArrowRightLeft aria-hidden />}
-              disabled={readOnly}
-              onClick={() => void onChange(() => changeButtonRef.current)}
+              aria-disabled={readOnly !== undefined || undefined}
+              aria-describedby={readOnly?.id}
+              onClick={() => {
+                if (readOnly !== undefined) return;
+                void onChange(() => changeButtonRef.current);
+              }}
             />
           }
         />
         <TooltipContent side="inline-start" className="max-w-64">
-          {intl.formatMessage(messages.changeLanguage, { language })}
+          {readOnly?.text ??
+            intl.formatMessage(messages.changeLanguage, { language })}
         </TooltipContent>
       </Tooltip>
       {/* An unavailable button stays focusable (aria-disabled rather than
           disabled), so its reason reaches keyboard and pointer users as a
           tooltip and screen readers as its description. */}
-      <Tooltip disabled={removalBlockedReason === null}>
+      <Tooltip disabled={cannotRemove === null}>
         <TooltipTrigger
           render={
             <IconButton
@@ -452,22 +521,22 @@ const LanguageRow = ({
               variant="text"
               aria-label={`Remove ${language}`}
               lang="en"
-              aria-disabled={removalBlockedReason !== null || undefined}
+              aria-disabled={cannotRemove !== null || undefined}
               aria-describedby={
-                removalBlockedReason === null ? undefined : removalReasonId
+                readOnly?.id ??
+                (removalBlockedReason === null ? undefined : removalReasonId)
               }
               icon={<Trash2 aria-hidden />}
-              disabled={readOnly}
               onClick={() => {
-                if (removalBlockedReason !== null) return;
+                if (cannotRemove !== null) return;
                 void onRemove(() => removeButtonRef.current);
               }}
             />
           }
         />
-        {removalBlockedReason !== null && (
+        {cannotRemove !== null && (
           <TooltipContent side="inline-start" className="max-w-64">
-            {removalBlockedReason}
+            {cannotRemove}
           </TooltipContent>
         )}
       </Tooltip>

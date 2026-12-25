@@ -1,0 +1,150 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+
+import {
+  createMemoryEditorHost,
+  type MemoryEditorHostOptions,
+} from '../../testing/memoryEditorHost.tsx';
+import { renderWithEditorHost } from '../../testing/renderWithEditorHost.tsx';
+import ReviewPopoverContent from '../ReviewPopoverContent.tsx';
+import { createReviewSession, type ReviewSession } from '../reviewSession.ts';
+import { useStartReviewWizard } from '../StartReviewWizard.tsx';
+import { makeProtocol } from './fixtures.ts';
+import {
+  FEEDBACK,
+  FINDINGS,
+  hostedService,
+  OWN_MODEL_SETTINGS,
+  recordOf,
+} from './reviewHost.ts';
+
+const protocol = makeProtocol();
+
+let session: ReviewSession | undefined;
+
+afterEach(() => session?.dispose());
+
+function AskForReview({ of }: Readonly<{ of: ReviewSession }>) {
+  const openWizard = useStartReviewWizard(of);
+  return (
+    <button type="button" onClick={() => void openWizard()}>
+      Ask for a review
+    </button>
+  );
+}
+
+const open = async (
+  review: MemoryEditorHostOptions['review'],
+  ui: (session: ReviewSession) => ReactNode,
+) => {
+  const host = createMemoryEditorHost({ protocol, review });
+  const opened = createReviewSession(host, { locale: () => 'en' });
+  session = opened;
+  await waitFor(() => expect(opened.getSnapshot().recordRead).toBe(true));
+  renderWithEditorHost(ui(opened), { host });
+  await act(async () => {});
+};
+
+const openPanel = (review: MemoryEditorHostOptions['review']) =>
+  open(review, (opened) => (
+    <Popover open>
+      <PopoverContent>
+        <ReviewPopoverContent
+          session={opened}
+          onClose={() => undefined}
+          onRequestReview={() => undefined}
+          onRetryReview={() => undefined}
+          onUseOwnModel={() => undefined}
+          announce={() => undefined}
+        />
+      </PopoverContent>
+    </Popover>
+  ));
+
+const openDialog = async (review: MemoryEditorHostOptions['review']) => {
+  await open(review, (opened) => <AskForReview of={opened} />);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Ask for a review' }),
+  );
+  const dialog = within(await screen.findByRole('dialog'));
+  await dialog.findByRole('table');
+  return dialog;
+};
+
+const toLastStep = async (dialog: ReturnType<typeof within>) => {
+  for (const heading of [
+    'Describe your study',
+    'Who takes part, and how?',
+    'What are your research questions?',
+    /own model|Choose/,
+  ]) {
+    await userEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    await dialog.findByRole('heading', { name: heading });
+  }
+};
+
+const ownModel = {
+  writer: 'own',
+  ownModel: OWN_MODEL_SETTINGS,
+} as const;
+
+describe('what a host without its own service offers', () => {
+  it('is only the researcher’s own model, and no limit of a service', async () => {
+    const dialog = await openDialog({ settings: ownModel });
+    await toLastStep(dialog);
+    expect(
+      dialog.getByRole('textbox', { name: 'Endpoint address' }),
+    ).toHaveValue(OWN_MODEL_SETTINGS.address);
+    expect(dialog.queryAllByRole('option')).toEqual([]);
+    expect(dialog.queryByText(/reviews? left/i)).toBeNull();
+  });
+
+  it('is every provider beside it when the host has a service', async () => {
+    const dialog = await openDialog({
+      hosted: hostedService().service,
+      settings: ownModel,
+    });
+    await toLastStep(dialog);
+    expect(dialog.getAllByRole('option')).toHaveLength(3);
+  });
+});
+
+describe('what a host without feedback leaves out', () => {
+  const record = recordOf(protocol, FINDINGS);
+  const cases = [
+    ['no', undefined, 0],
+    ['a', FEEDBACK, 1],
+  ] as const;
+
+  it.each(cases)(
+    'shows %s comment and rating control with feedback %o',
+    async (_name, feedback, count) => {
+      await openPanel({ settings: ownModel, record, feedback });
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      expect(
+        screen.queryAllByRole('button', { name: /feedback/i }),
+      ).toHaveLength(count);
+      await userEvent.click(
+        screen.getByRole('button', { name: /does not say whom to name/ }),
+      );
+      await screen.findByRole('button', { name: 'Fix for me' });
+      expect(screen.queryAllByText('Was this useful?')).toHaveLength(count);
+    },
+  );
+
+  it.each(cases)(
+    'shows %s sharing control with feedback %o',
+    async (_name, feedback, count) => {
+      const dialog = await openDialog({
+        hosted: hostedService().service,
+        settings: { writer: 'anthropic', ownModel: null },
+        feedback,
+      });
+      expect(dialog.queryAllByRole('checkbox')).toHaveLength(count);
+    },
+  );
+});

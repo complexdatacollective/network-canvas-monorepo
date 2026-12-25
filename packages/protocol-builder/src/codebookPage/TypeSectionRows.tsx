@@ -1,27 +1,22 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { Ref } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
 import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import type { CodebookVariableInlineEditorHandle } from '../codebook/components/CodebookVariableInlineEditor.tsx';
 import { edgeTypeConnectionsInWords } from '../display/edgeTypeConnections.tsx';
 import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
-import { useReadOnlyReasonId } from '../host/ReadOnlyReason.tsx';
 import { AttributeRow, DynamicAttributeRow } from './AttributeRows.tsx';
 import {
   type AttributeRow as AttributeRowData,
   stagesAmong,
   type TypeSection,
 } from './codebookSections.ts';
-import {
-  rowControlId,
-  sectionControlId,
-  sectionElementId,
-} from './sectionElements.ts';
+import SectionAddButton from './SectionAddButton.tsx';
+import { useSectionElementIds } from './sectionElements.ts';
 import SectionHeader from './SectionHeader.tsx';
 import SectionIconButton from './SectionIconButton.tsx';
 import { UsageLinks } from './UsageLinks.tsx';
@@ -178,8 +173,9 @@ const TypeSectionRows = ({
   onDeleteAttribute,
   onDeleteType,
 }: TypeSectionRowsProps) => {
+  const { rowControlId, sectionControlId, sectionElementId } =
+    useSectionElementIds();
   const intl = useAppIntl();
-  const readOnlyReasonId = useReadOnlyReasonId();
   const codebook = useEditorProtocol((protocol) => protocol.codebook);
   const { subject, attributes, dynamicAttributes, usage } = section;
   const isEgo = subject.entity === 'ego';
@@ -246,16 +242,10 @@ const TypeSectionRows = ({
         }
         actions={
           <>
-            <Button
-              variant="text"
-              size="sm"
-              icon={<Plus aria-hidden />}
-              disabled={readOnly}
-              aria-describedby={readOnlyReasonId}
+            <SectionAddButton
+              label={intl.formatMessage(messages.addAttribute)}
               onClick={onAddAttribute}
-            >
-              {intl.formatMessage(messages.addAttribute)}
-            </Button>
+            />
             <SectionIconButton
               name={
                 isEgo
@@ -266,7 +256,6 @@ const TypeSectionRows = ({
                 isEgo ? messages.editDynamicAttributes : messages.editType,
               )}
               icon={<Pencil aria-hidden />}
-              disabled={readOnly}
               onClick={() => onEditType()}
             />
             {!isEgo && (
@@ -284,7 +273,6 @@ const TypeSectionRows = ({
                       )
                     : undefined
                 }
-                disabled={readOnly}
                 onClick={onDeleteType}
               />
             )}
@@ -302,7 +290,6 @@ const TypeSectionRows = ({
               attribute={attribute}
               columns={columns}
               onEdit={() => onEditType(attribute.id)}
-              readOnly={readOnly}
             />
           ))}
           {attributes.map((attribute) => (
