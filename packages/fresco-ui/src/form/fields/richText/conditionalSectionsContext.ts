@@ -15,12 +15,10 @@ import type { RichTextConditionalSections } from './conditionalSectionNode';
 type ConditionalSectionsField = Readonly<{
   blocks: RichTextConditionalSections | null;
   editable: boolean;
-  active: boolean;
 }>;
 
 export const ConditionalSectionsContext =
   createContext<ConditionalSectionsField>({
     blocks: null,
     editable: true,
-    active: false,
   });

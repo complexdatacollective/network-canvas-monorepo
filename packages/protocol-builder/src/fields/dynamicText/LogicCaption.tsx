@@ -17,7 +17,7 @@ export function LogicCaption({
   blockMeta,
   branch,
   index,
-}: Pick<RichTextLogicBranchLabelProps, 'blockMeta' | 'branch' | 'index'>) {
+}: RichTextLogicBranchLabelProps) {
   const intl = useAppIntl();
   const { naming, locale, conditionSentence, conditions } =
     useDynamicTextEnvironment();

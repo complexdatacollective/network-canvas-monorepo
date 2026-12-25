@@ -6,12 +6,7 @@ import {
   NodeViewWrapper,
   type ReactNodeViewProps,
 } from '@tiptap/react';
-import {
-  type MouseEvent as ReactMouseEvent,
-  useContext,
-  useMemo,
-  useRef,
-} from 'react';
+import { type MouseEvent as ReactMouseEvent, useContext, useMemo } from 'react';
 
 import { cx } from '../../../utils/cva';
 import { isOneEmptyLine } from './allowedHere';
@@ -19,7 +14,6 @@ import {
   type BlockChrome,
   BlockChromeContext,
   selectBlock,
-  selectBlockKeepingFocus,
 } from './blockFrames';
 import { useSelectionInBlock } from './blockShelf';
 import { LOGIC_BLEED, LOGIC_INSET } from './conditionalSectionGeometry';
@@ -129,8 +123,7 @@ export function ConditionalSectionView({
   getPos,
   deleteNode,
 }: ReactNodeViewProps) {
-  const { blocks, editable, active } = useContext(ConditionalSectionsContext);
-  const frame = useRef<HTMLElement>(null);
+  const { blocks, editable } = useContext(ConditionalSectionsContext);
   const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
   const open = useConditionalSectionOpen(chrome) && editable;
   const content = (
@@ -141,7 +134,6 @@ export function ConditionalSectionView({
   );
   return (
     <NodeViewWrapper
-      ref={frame}
       data-conditional-section-view=""
       data-selected={selected || undefined}
       // Its settings' margins stay inside it (`flow-root`).
@@ -156,9 +148,6 @@ export function ConditionalSectionView({
             meta={node.attrs.meta as unknown}
             branches={branchesOf(node)}
             content={content}
-            selected={selected}
-            editable={editable}
-            active={active}
             open={open}
             {...conditionalSectionActions(chrome, editable)}
             remove={() => {
@@ -192,9 +181,6 @@ export function ConditionalSectionView({
                 { focus },
               );
             }}
-            select={() => selectBlock(editor, getPos)}
-            selectKeepingFocus={() => selectBlockKeepingFocus(editor, getPos)}
-            element={() => frame.current}
           />
         </BlockChromeContext>
       )}
@@ -297,7 +283,6 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
                 blockMeta={block?.attrs.meta as unknown}
                 branch={branch}
                 index={index}
-                empty={empty}
               />
             </>
           )}

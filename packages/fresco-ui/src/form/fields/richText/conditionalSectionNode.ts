@@ -97,9 +97,6 @@ export type RichTextConditionalSectionViewProps = Readonly<{
   branches: readonly RichTextLogicBranch[];
   /** The branches, as editable content. The view places it, exactly once. */
   content: ReactNode;
-  selected: boolean;
-  editable: boolean;
-  active: boolean;
   /**
    * Whether the block shows its settings: while it is selected, or the caret
    * is in one of its branches (see `useConditionalSectionOpen`). The view draws them
@@ -117,16 +114,6 @@ export type RichTextConditionalSectionViewProps = Readonly<{
    * (`RemovalFocus`).
    */
   takeBack: (options?: RemovalFocus) => void;
-  /** Selects the whole block, with the keyboard in the text. */
-  select: () => void;
-  /**
-   * Selects the whole block and leaves focus where it is: for a control of
-   * the block's own that opens over the page, such as its settings, which
-   * take focus themselves.
-   */
-  selectKeepingFocus: () => void;
-  /** The block as drawn. */
-  element: () => HTMLElement | null;
 }> &
   RichTextConditionalSectionActions;
 
@@ -137,8 +124,6 @@ export type RichTextLogicBranchLabelProps = Readonly<{
   branch: RichTextLogicBranch;
   /** The branch's place among the block's branches, from 0. */
   index: number;
-  /** Whether the branch shows nothing (one empty paragraph). */
-  empty: boolean;
 }>;
 
 /** What the settings of one branch are given. */

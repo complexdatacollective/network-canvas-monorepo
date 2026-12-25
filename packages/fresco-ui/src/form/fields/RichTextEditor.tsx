@@ -2378,9 +2378,8 @@ export default function RichTextEditorField({
     () => ({
       blocks: conditionalSectionsProp ?? null,
       editable: !disabled && !readOnly,
-      active: isActive,
     }),
-    [conditionalSectionsProp, disabled, readOnly, isActive],
+    [conditionalSectionsProp, disabled, readOnly],
   );
   const editorId = id ?? name ?? 'rich-text-editor';
   const editorName = name ?? editorId;
