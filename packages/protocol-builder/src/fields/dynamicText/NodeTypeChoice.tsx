@@ -82,9 +82,7 @@ export function NodeTypeChoice({
       </PillPopoverHeading>
       <NodeTypeChoices {...choices} />
       {onRemove !== undefined && (
-        <div className="border-outline mt-4 flex justify-end border-t pt-3">
-          <RemoveFromWordingButton onRemove={onRemove} />
-        </div>
+        <RemoveFromWordingButton onRemove={onRemove} />
       )}
     </div>
   );

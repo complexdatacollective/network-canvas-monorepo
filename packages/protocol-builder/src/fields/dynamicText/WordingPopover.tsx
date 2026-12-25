@@ -168,9 +168,7 @@ function WordingPopover({
           </Alert>
           {target.editor(headingId)}
           {remove !== undefined && (
-            <div className="border-outline mt-4 flex justify-end border-t pt-3">
-              <RemoveFromWordingButton onRemove={remove} />
-            </div>
+            <RemoveFromWordingButton onRemove={remove} />
           )}
         </div>
       </PillPopoverContent>

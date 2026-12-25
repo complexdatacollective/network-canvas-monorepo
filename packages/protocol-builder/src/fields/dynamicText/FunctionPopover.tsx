@@ -80,15 +80,12 @@ export function FunctionPopover({
             readOnly={!editable}
           />
           {onRemove !== undefined && environment.editable && (
-            // Spaced here: the parameters' last field or note has no margin.
-            <div className="border-outline mt-4 flex justify-end border-t pt-3">
-              <RemoveFromWordingButton
-                onRemove={() => {
-                  onRemove();
-                  onOpenChange(false);
-                }}
-              />
-            </div>
+            <RemoveFromWordingButton
+              onRemove={() => {
+                onRemove();
+                onOpenChange(false);
+              }}
+            />
           )}
         </div>
       </PillPopoverContent>
