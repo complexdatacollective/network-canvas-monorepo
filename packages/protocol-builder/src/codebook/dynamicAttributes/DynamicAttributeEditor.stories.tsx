@@ -279,6 +279,17 @@ export const Nested: Story = {
     await expect(sentenceOf(dialog)).toHaveTextContent(
       'The value is the sum of the number of Friend nodes and the number of Relative nodes, divided by 2.',
     );
+    // Each parameter is a field with its control beside its label, in line with
+    // that of the next one.
+    const [first, second] = ['Value 1', 'Value 2'].map((name) => ({
+      label: dialog.getByText(name, { exact: true }).getBoundingClientRect(),
+      control: dialog
+        .getByRole('combobox', { name: new RegExp(`^${name}`) })
+        .getBoundingClientRect(),
+    }));
+    if (!first || !second) throw new Error('No values');
+    await expect(first.control.left).toBeGreaterThan(first.label.right);
+    await expect(second.control.left).toBe(first.control.left);
     // What a change of the function would delete is asked about first.
     await choose(
       canvasElement,

@@ -268,7 +268,27 @@ describe('the parameters of a function', () => {
         'Attributes that the Find attribute function currently finds for Person nodes',
       ),
     ).toBeVisible();
-    expect(screen.queryByText('Enter the text to look for.')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText('Enter the text to look for.')).toBeNull(),
+    );
+  });
+
+  it('say a problem in a live region that is there before the problem is', async () => {
+    const user = userEvent.setup();
+    render(<Parameters kind="findAttribute" />);
+    const search = screen.getByRole('textbox', { name: /Text to look for/ });
+    await user.type(search, 'name');
+    // The region that `FieldErrors` draws, directly in the field.
+    const region = screen
+      .getByRole('group', { name: 'Text to look for' })
+      .querySelector('[data-field-name] > [aria-live]');
+    await waitFor(() => expect(region).toBeEmptyDOMElement());
+    expect(search).not.toHaveAccessibleDescription();
+
+    await user.clear(search);
+    expect(region).toBeInTheDocument();
+    expect(region).toHaveTextContent('Enter the text to look for.');
+    expect(search).toHaveAccessibleDescription('Enter the text to look for.');
   });
 
   it('say when the text to look for is longer than the protocol allows', async () => {
@@ -324,7 +344,9 @@ describe('the parameters of a function', () => {
     // A choice is one step of the text's history.
     expect(onFieldBlur).toHaveBeenCalled();
 
-    expect(screen.queryByText('Choose a value.')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText('Choose a value.')).toBeNull(),
+    );
 
     await chooseValue(user, 'Text', /^Title/);
     expect(lastUse(onChange)?.parameters.from).toEqual({ value: TITLE_VALUE });

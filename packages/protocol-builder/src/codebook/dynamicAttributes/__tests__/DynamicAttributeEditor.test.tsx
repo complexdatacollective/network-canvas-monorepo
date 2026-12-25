@@ -201,6 +201,47 @@ describe('the editor of a dynamic attribute', () => {
     expect(dialog.getByText('The value is 1.')).toBeInTheDocument();
   });
 
+  it.each([
+    ['Number', 'Choose a value.', 'combobox', /^Value/],
+    ['Categorical', 'Choose an option.', 'combobox', 'Option'],
+  ] as const)(
+    'says what each case of a %s needs in a live region that is there before it is said',
+    async (type, problem, role, name) => {
+      const { user, dialog } = await renderEditor({}, EGO_OWNER);
+      await user.selectOptions(
+        dialog.getByRole('combobox', { name: /^Type/ }),
+        type,
+      );
+      const byRules = dialog.queryByRole('switch', {
+        name: /This value depends on rules/,
+      });
+      if (byRules !== null) await user.click(byRules);
+      await dialog.findByRole('button', { name: 'Add case' });
+      const regions = () => [
+        ...screen
+          .getByRole('dialog')
+          .querySelectorAll('[aria-live="polite"][id$="-problem"]'),
+      ];
+      const before = regions();
+      expect(before).toHaveLength(2);
+      for (const region of before) expect(region).toBeEmptyDOMElement();
+
+      await user.click(dialog.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(before.map((region) => region.textContent)).toEqual([
+          problem,
+          problem,
+        ]),
+      );
+      expect(regions()).toEqual(before);
+      for (const control of dialog.getAllByRole(role, { name })) {
+        expect(control).toHaveAccessibleDescription(
+          expect.stringContaining(problem),
+        );
+      }
+    },
+  );
+
   it('writes nothing when nothing was changed', async () => {
     const { user, dialog, onSave } = await renderEditor(
       {

@@ -5,6 +5,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { ConfirmOptions } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 
 import {
   parameterSourceOf,
@@ -95,6 +96,8 @@ type ValueRowsProps = Readonly<{
    * it is not said by the field around it.
    */
   'problemId'?: string;
+  /** Whether the rows have the width of the dialog (`NestedParameters`). */
+  'inline'?: boolean;
   'disabled': boolean;
   'aria-labelledby'?: string | undefined;
   'aria-describedby'?: string | undefined;
@@ -112,6 +115,7 @@ export function ValueRows({
   offersNoValue = false,
   showsProblems,
   problemId,
+  inline = false,
   disabled,
   'aria-labelledby': labelledBy,
   'aria-describedby': describedBy,
@@ -134,7 +138,7 @@ export function ValueRows({
       ? parameterProblemOf(parameter, draft.value)
       : undefined;
   return (
-    <div className="@container/value min-w-0">
+    <div className="min-w-0">
       <ValuePicker
         parameter={parameter}
         draft={draft}
@@ -164,10 +168,14 @@ export function ValueRows({
           else confirmChange(draft, next, () => onChange(next));
         }}
       />
-      {problem !== undefined && problemId !== undefined && (
-        <p id={problemId} className="text-destructive-ink mt-1.5 text-sm">
-          {parameterProblemText(intl, problem)}
-        </p>
+      {problemId !== undefined && (
+        <FieldErrors
+          id={problemId}
+          errors={
+            problem === undefined ? [] : [parameterProblemText(intl, problem)]
+          }
+          show={problem !== undefined}
+        />
       )}
       {rootId !== undefined && (
         <NestedParameters
@@ -178,6 +186,7 @@ export function ValueRows({
           refuses={refuses}
           showsProblems={showsProblems}
           confirmChange={confirmChange}
+          inline={inline}
           disabled={disabled}
           onChange={({ uses }) => onChange({ ...draft, uses })}
         />

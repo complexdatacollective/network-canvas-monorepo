@@ -3,6 +3,7 @@ import type { FocusEvent, ReactNode } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
+import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
@@ -10,6 +11,7 @@ import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import {
   type DynamicAttributeType,
   dynamicAttributeTypesFor,
+  isDynamicAttributeType,
 } from '@codaco/protocol-validation';
 
 import {
@@ -20,7 +22,6 @@ import {
   type BooleanDraft,
   type CasesDraft,
   chosenOption,
-  isDynamicAttributeType,
   isNoValue,
   type OptionOutcome,
   type ValueOutcome,
@@ -223,6 +224,7 @@ export function ValueField({
           edited={edited}
           onChange={(next) => onChange?.(next)}
           showsProblems={ariaInvalid}
+          inline
           disabled={disabled}
           aria-labelledby={labelledBy}
           aria-describedby={describedBy}
@@ -352,14 +354,13 @@ export function OptionCasesField({
                   );
                 }}
               />
-              {invalid && (
-                <p
-                  id={problemId}
-                  className="text-destructive-ink mt-1.5 text-sm"
-                >
-                  {intl.formatMessage(messages.chooseOption)}
-                </p>
-              )}
+              <FieldErrors
+                id={problemId}
+                errors={
+                  invalid ? [intl.formatMessage(messages.chooseOption)] : []
+                }
+                show={invalid}
+              />
             </div>
           );
         }}

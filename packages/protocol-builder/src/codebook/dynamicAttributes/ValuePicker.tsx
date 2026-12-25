@@ -212,7 +212,9 @@ const rowOf = (
   }
 };
 
-type ValuePickerProps = Readonly<{
+export type ValuePickerProps = Readonly<{
+  /** The id of the list's control, for a label that names it. */
+  'id'?: string | undefined;
   /** What the value can be: a parameter of a function, or like one. */
   'parameter': FunctionParameterDefinition;
   'draft': ValueDraft;
@@ -245,6 +247,7 @@ type ValuePickerProps = Readonly<{
  * (`FunctionParameterField`).
  */
 export function ValuePicker({
+  id: controlId,
   parameter,
   draft,
   onChange,
@@ -304,6 +307,7 @@ export function ValuePicker({
   if (shape.kind === 'nodeType') {
     const field = {
       ...labelled,
+      'id': controlId,
       'name': `${id}-nodeType`,
       'aria-invalid': invalid,
       disabled,
@@ -367,6 +371,7 @@ export function ValuePicker({
       <div className="min-w-0 grow basis-48">
         <VariablePickerField
           {...labelled}
+          id={controlId}
           name={`${id}-value`}
           groups={groups}
           optionPill={({ value, label }) => {

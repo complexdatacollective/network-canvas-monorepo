@@ -5,16 +5,15 @@ import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import type { ConfirmOptions } from '@codaco/fresco-ui/dialogs/DialogProvider';
+import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   findAttributeCandidates,
   type FunctionKind,
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
-import { ValuePicker } from '../../codebook/dynamicAttributes/ValuePicker.tsx';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import { VariablePill } from '../VariablePill.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
@@ -43,6 +42,7 @@ import {
   withoutValueAt,
   withValueInSlot,
 } from './functionPill.ts';
+import { ParameterValueField } from './ParameterValueField.tsx';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 
 const messages = defineMessages({
@@ -199,7 +199,7 @@ export function FunctionParameters({
         </Paragraph>
       )}
       {rootId !== undefined && data !== undefined && use !== undefined && (
-        <div className="@container/value mb-4">
+        <div className="mb-4">
           <UseParameters
             rootId={rootId}
             ofUse={rootId}
@@ -311,14 +311,18 @@ type UseParametersProps = Readonly<{
     change: () => void,
     finalFocus?: ConfirmOptions['finalFocus'],
   ) => void;
+  /**
+   * Whether each control is beside its label. For rows with the width of a
+   * dialog: half of a popover, or of a case, is too narrow for the control.
+   */
+  inline?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
 }>;
 
 /**
  * A row for each parameter of the use `ofUse`, and beneath each the rows of the
- * function that gives its value, to any depth. The rows need an ancestor that
- * is the size container `value`, by which they have one column or two.
+ * function that gives its value, to any depth.
  */
 function UseParameters(props: UseParametersProps) {
   const use = props.data.uses[props.ofUse];
@@ -412,32 +416,29 @@ function RepeatedParameterFields(props: ParameterProps) {
         />
       ))}
       {props.readOnly !== true && (
-        <div className="py-1.5 @min-[30rem]/value:ms-39">
-          <Button
-            ref={addButton}
-            type="button"
-            size="sm"
-            icon={<Plus aria-hidden />}
-            disabled={props.disabled}
-            onClick={() => {
-              onChange(withAddedValue(data, ofUse, parameter.key));
-              onFieldBlur?.();
-            }}
-          >
-            {intl.formatMessage(messages.addValue)}
-          </Button>
-        </div>
+        <Button
+          ref={addButton}
+          type="button"
+          size="sm"
+          icon={<Plus aria-hidden />}
+          disabled={props.disabled}
+          onClick={() => {
+            onChange(withAddedValue(data, ofUse, parameter.key));
+            onFieldBlur?.();
+          }}
+        >
+          {intl.formatMessage(messages.addValue)}
+        </Button>
       )}
     </>
   );
 }
 
 /**
- * One parameter, as the value of a dynamic attribute is chosen: its label, and
- * the control that chooses its value (`ValuePicker`) in the column beside it,
- * or under it where there is no room for two columns. A function chosen as the
- * value has its own rows beneath it. For a parameter that is a list, it is the
- * value at `index`, with its number in its label.
+ * One parameter: a field whose control chooses its value
+ * (`ParameterValueField`). A function chosen as the value has its own rows beneath it.
+ * For a parameter that is a list, it is the value at `index`, with its number
+ * in its label.
  */
 function FunctionParameterField({
   index,
@@ -464,6 +465,7 @@ function FunctionParameterField({
     refuses,
     showsProblems = false,
     confirmChange,
+    inline = false,
     disabled = false,
     readOnly = false,
   } = shared;
@@ -489,8 +491,6 @@ function FunctionParameterField({
     ? parameterProblemOf(parameter, draft.value)
     : undefined;
   const labelId = `${id}-label`;
-  const problemId = `${id}-problem`;
-  const canDelete = onDelete !== undefined && !readOnly;
   return (
     // Not a <fieldset>: Chromium stops drawing rows that are sized by a
     // container query when one inside it changes.
@@ -499,31 +499,34 @@ function FunctionParameterField({
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
       role="group"
       aria-labelledby={labelId}
-      className="min-w-0"
+      // As a field is: the field is in the row of its delete button, where its
+      // own margin has no effect.
+      className="min-w-0 not-last:mb-8"
       onBlur={onFieldBlur}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-1.5 @min-[30rem]/value:grid-cols-[9rem_minmax(0,1fr)_auto]">
-        <span
-          id={labelId}
-          className="col-span-2 text-sm font-semibold @min-[30rem]/value:col-span-1"
-        >
-          {label}
-        </span>
-        <div className={cx('min-w-0', !canDelete && 'col-span-2')}>
-          <ValuePicker
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <UnconnectedField
+            name={`${id}-value`}
+            label={<span id={labelId}>{label}</span>}
+            inline={inline}
+            inlineControlWidth="half"
+            errors={
+              problem === undefined ? [] : [parameterProblemText(intl, problem)]
+            }
+            showErrors={problem !== undefined}
+            component={ParameterValueField}
             parameter={parameter}
-            draft={draft}
+            value={draft}
             source={source}
             limits={{
               role: subjectRoleOf(use, data),
               refuses,
               withinControl: isWithinControl(data, ofUse),
             }}
-            invalid={problem !== undefined}
+            aria-invalid={problem !== undefined}
             disabled={disabled}
             readOnly={readOnly}
-            aria-labelledby={labelId}
-            aria-describedby={problem === undefined ? undefined : problemId}
             onChange={(next, how) => {
               const change = () =>
                 onChange(withValueInSlot(rootId, data, slotKey, next));
@@ -540,24 +543,15 @@ function FunctionParameterField({
             }}
           />
         </div>
-        {canDelete && (
+        {onDelete !== undefined && !readOnly && (
           <IconButton
             icon={<X />}
-            size="sm"
             variant="text"
             // Read only by a screen reader, so English.
             aria-label={`Delete value ${(index ?? 0) + 1}`}
             disabled={disabled}
             onClick={onDelete}
           />
-        )}
-        {problem !== undefined && (
-          <p
-            id={problemId}
-            className="text-destructive-ink col-span-2 text-sm @min-[30rem]/value:col-start-2"
-          >
-            {parameterProblemText(intl, problem)}
-          </p>
         )}
       </div>
       {use.function === 'findAttribute' && (
