@@ -1,5 +1,6 @@
 import { invariant } from 'es-toolkit';
 
+import { localCalendarDate } from '@codaco/network-query';
 import {
   type ComponentType,
   CURRENT_SCHEMA_VERSION,
@@ -2794,7 +2795,10 @@ export class SyntheticInterview {
     return {
       codebook,
       valueGen: new ValueGenerator(this.seed, today),
-      config: resolveGenerationConfig({ today }),
+      config: resolveGenerationConfig({
+        today,
+        interviewDate: localCalendarDate(new Date()),
+      }),
       usedRosterUids: new Set(),
       externalData: undefined,
       respectSkipLogicAndFiltering: false,

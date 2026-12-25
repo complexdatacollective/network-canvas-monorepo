@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type ContentNodes,
@@ -462,23 +462,44 @@ describe('generateNetwork with rules about functions of the stage', () => {
     ).toEqual([true, true, false, false, false, false]);
   });
 
+  /** A form for an adult, by the date of birth 15 June 2000. */
+  const adult = egoForm('age', [AGE], {
+    functions: {
+      [YEARS]: { function: 'yearsSince', date: { date: '2000-06-15' } },
+    },
+    skipLogic: {
+      action: 'SHOW',
+      filter: rule('function', {
+        function: YEARS,
+        operator: 'GREATER_THAN_OR_EQUAL',
+        value: 18,
+      }),
+    },
+  });
+  const ageOn = (today?: string) =>
+    run([adult], 1, { today }).ego[entityAttributesProperty][AGE];
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
   it('reads today’s date as the configuration gives it', () => {
-    const adult = egoForm('age', [AGE], {
-      functions: {
-        [YEARS]: { function: 'yearsSince', date: { date: '2000-06-15' } },
-      },
-      skipLogic: {
-        action: 'SHOW',
-        filter: rule('function', {
-          function: YEARS,
-          operator: 'GREATER_THAN_OR_EQUAL',
-          value: 18,
-        }),
-      },
-    });
-    const ageOn = (today: string) =>
-      run([adult], 1, { today }).ego[entityAttributesProperty][AGE];
     expect(ageOn('2018-06-14')).toBeUndefined();
     expect(ageOn('2018-06-15')).toBeTypeOf('number');
   });
+
+  it.each([
+    // It is 15 June in UTC, and still 14 June in Chicago.
+    ['America/Chicago', '2018-06-15T02:00:00Z', false],
+    // It is 14 June in UTC, and already 15 June in Auckland.
+    ['Pacific/Auckland', '2018-06-14T20:00:00Z', true],
+  ])(
+    'reads today’s date as the date of the device in %s',
+    (timeZone, now, isAdult) => {
+      vi.stubEnv('TZ', timeZone);
+      vi.useFakeTimers({ now: new Date(now) });
+      expect(ageOn() !== undefined).toBe(isAdult);
+    },
+  );
 });

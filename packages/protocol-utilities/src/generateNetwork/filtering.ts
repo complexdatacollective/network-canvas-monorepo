@@ -48,7 +48,7 @@ export function interviewReadsOf(
       edges: [...draft.edges],
     },
     codebook: ctx.codebook,
-    today: ctx.config.today,
+    today: ctx.config.interviewDate,
   });
 }
 
