@@ -25,6 +25,7 @@ import session, {
 import ui from '../../store/modules/ui';
 import { WritesInFlightProvider } from '../../store/WritesInFlightContext';
 import useInterviewNavigation from '../useInterviewNavigation';
+import { renderHostedNavigation } from './renderHostedNavigation';
 
 const AGREES = testVariableId('agrees');
 
@@ -127,39 +128,14 @@ function renderStatefulNavigation(
   nodes: NcNode[] = [],
 ) {
   const store = makeStore(stages, [], nodes);
-  const onStepChange = vi.fn();
-
-  // The host's own way to change the step, as browser Back or a link would.
-  let hostSetStep: (step: number) => void = () => undefined;
-
-  function Wrapper({ children }: { children: ReactNode }) {
-    const [step, setStep] = useState(initialStep);
-    hostSetStep = setStep;
-    return (
-      <Provider store={store}>
-        <CurrentStepProvider
-          currentStep={step}
-          onStepChange={(nextStep, meta) => {
-            onStepChange(nextStep, meta);
-            setStep(nextStep);
-          }}
-        >
-          {children}
-        </CurrentStepProvider>
-      </Provider>
-    );
-  }
-
-  const { result } = renderHook(
-    () => useInterviewNavigation(initialStageOverrideIndex, reviewMode),
-    { wrapper: Wrapper },
-  );
-  /** The host moves to `step` itself, and the stage left finishes leaving. */
-  const hostMovesTo = (step: number) => {
-    act(() => hostSetStep(step));
-    act(() => result.current.handleExitComplete());
+  return {
+    store,
+    ...renderHostedNavigation(store, {
+      initialStep,
+      initialStageOverrideIndex,
+      reviewMode,
+    }),
   };
-  return { result, onStepChange, store, hostMovesTo };
 }
 
 // Navigation in a store that tracks the session writes under way, as the

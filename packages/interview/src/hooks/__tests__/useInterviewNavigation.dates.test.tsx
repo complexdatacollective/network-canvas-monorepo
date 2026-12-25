@@ -1,6 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
-import { type ReactNode, useState } from 'react';
-import { Provider } from 'react-redux';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getLocaleMetadata, type Stage } from '@codaco/protocol-validation';
@@ -11,13 +9,12 @@ import {
 } from '@codaco/shared-consts';
 
 import { testId, testVariableId } from '../../__tests__/testIds';
-import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import type { InterviewPayload } from '../../contract/types';
 import { getInterviewDate } from '../../selectors/interviewReads';
 import { getStageAvailabilityMap } from '../../selectors/skip-logic';
 import { dateRead } from '../../store/modules/ui';
 import { store as createStore } from '../../store/store';
-import useInterviewNavigation from '../useInterviewNavigation';
+import { renderHostedNavigation } from './renderHostedNavigation';
 
 const BORN = testVariableId('born');
 
@@ -74,37 +71,15 @@ const goToTime = (local: string) => vi.setSystemTime(new Date(local));
 function renderNavigation(initialStep: number) {
   const onSync = vi.fn().mockResolvedValue(undefined);
   const store = createStore(payload(), { onSync });
-  const steps: number[] = [];
-  let hostSetStep: (step: number) => void = () => undefined;
-  function Wrapper({ children }: { children: ReactNode }) {
-    const [step, setStep] = useState(initialStep);
-    hostSetStep = setStep;
-    return (
-      <Provider store={store}>
-        <CurrentStepProvider
-          currentStep={step}
-          onStepChange={(next) => {
-            steps.push(next);
-            setStep(next);
-          }}
-        >
-          {children}
-        </CurrentStepProvider>
-      </Provider>
-    );
-  }
-  const { result } = renderHook(() => useInterviewNavigation(), {
-    wrapper: Wrapper,
+  const { onStepChange, ...navigation } = renderHostedNavigation(store, {
+    initialStep,
   });
   return {
-    result,
+    ...navigation,
     store,
-    steps,
     onSync,
-    hostMovesTo: (step: number) => {
-      act(() => hostSetStep(step));
-      act(() => result.current.handleExitComplete());
-    },
+    /** The steps that the navigation has asked the host for, in order. */
+    steps: () => onStepChange.mock.calls.map(([step]) => step),
   };
 }
 
@@ -124,20 +99,20 @@ describe('the route after midnight passes on a stage', () => {
     const { result, steps } = renderNavigation(0);
     goToTime('2026-12-25T00:01:00');
     await act(async () => result.current.moveForward());
-    expect(steps).toEqual([ADULTS_ONLY]);
+    expect(steps()).toEqual([ADULTS_ONLY]);
   });
 
   it('is read by the same date before midnight', async () => {
     const { result, steps } = renderNavigation(0);
     await act(async () => result.current.moveForward());
-    expect(steps).toEqual([2]);
+    expect(steps()).toEqual([2]);
   });
 
   it('is read by the new date when Back is pressed', async () => {
     const { result, steps } = renderNavigation(2);
     goToTime('2026-12-25T00:01:00');
     await act(async () => result.current.moveBackward());
-    expect(steps).toEqual([ADULTS_ONLY]);
+    expect(steps()).toEqual([ADULTS_ONLY]);
   });
 
   it('is read by the new date when a stage is chosen in the stages menu', async () => {
@@ -147,25 +122,25 @@ describe('the route after midnight passes on a stage', () => {
       result.current.goToStage(ADULTS_ONLY, confirmUnavailable),
     );
     expect(confirmUnavailable).toHaveBeenCalledTimes(1);
-    expect(steps).toEqual([]);
+    expect(steps()).toEqual([]);
 
     goToTime('2026-12-25T00:01:00');
     await act(async () =>
       result.current.goToStage(ADULTS_ONLY, confirmUnavailable),
     );
     expect(confirmUnavailable).toHaveBeenCalledTimes(1);
-    expect(steps).toEqual([ADULTS_ONLY]);
+    expect(steps()).toEqual([ADULTS_ONLY]);
   });
 
   it('is read by the new date when the host changes the step', () => {
     const before = renderNavigation(0);
     before.hostMovesTo(ADULTS_ONLY);
-    expect(before.steps).toEqual([0]);
+    expect(before.steps()).toEqual([0]);
 
     const after = renderNavigation(0);
     goToTime('2026-12-25T00:01:00');
     after.hostMovesTo(ADULTS_ONLY);
-    expect(after.steps).toEqual([]);
+    expect(after.steps()).toEqual([]);
     expect(after.result.current.currentStep).toBe(ADULTS_ONLY);
     expect(after.result.current.canRenderStage).toBe(true);
   });
