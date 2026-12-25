@@ -17,7 +17,7 @@ A new node type is given a Label that needs no setting up and never needs updati
 
 1. the node's name, if it has one. This is the answer to the first of the node's Text attributes that has an answer and whose name contains "name". Capital and lower-case letters count as the same. An attribute called just "name" is tried first, then the others in the order of the [codebook](/en/design-protocols/key-concepts/codebook). For example, a node type with an attribute called `name`, `first_name` or `alter_name` shows its answer;
 2. otherwise, the answer to a Text attribute whose name contains "label", found in the same way;
-3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. When a node is deleted, the nodes after it are numbered again. A roster card that has not been added yet is numbered by its position in the roster's list.
+3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. See [Functions](/en/design-protocols/key-concepts/dynamic-attributes#functions) for how nodes are numbered after one is deleted, and how the cards of a roster are numbered.
 
 This Label is built with two [functions](/en/design-protocols/key-concepts/dynamic-attributes#functions), **Find attribute** and **Node number**, and [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text). It does not refer to any particular attribute, so it does not need to change when you create, rename or delete attributes. A node type with no attributes shows "Node 1", "Node 2" and so on, and it shows names as soon as it has an attribute such as `name`. Renaming an attribute can change what the Label finds.
 
@@ -58,7 +58,7 @@ The rules of conditional text in a Label are about the node that the label is on
 
 - an attribute or a dynamic attribute of the node, such as whether its age is at least 18;
 - whether the node has an edge of a given type, or an attribute of one of its edges;
-- the number of edges that the node has, of one type or of any type. The number can be compared with a number that you give, or with the other nodes of the same type, using **Is the highest among nodes of its type** and **Is the lowest among nodes of its type**. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number of edges;
+- the number of edges that the node has, of one type or of any type, compared with a number or with the other nodes of the same type (see [Rules](/en/design-protocols/key-concepts/piped-text#rules) for how ties are handled);
 - a dynamic attribute of the interview;
 - the result of a function, such as whether **Find attribute** has an answer.
 
