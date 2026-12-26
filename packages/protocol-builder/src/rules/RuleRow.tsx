@@ -4,6 +4,7 @@ import { type ReactNode, type Ref, useId, useRef } from 'react';
 
 import { IconButton } from '@codaco/fresco-ui/Button';
 import useTokenRadius from '@codaco/fresco-ui/hooks/useTokenRadius';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import RulePreview, { type RulePreviewProps } from './RulePreview.tsx';
 
@@ -15,6 +16,8 @@ type RuleRowProps = Readonly<{
   >;
   /** Drawn before the rule: the handle that moves it. */
   handle?: ReactNode;
+  /** The place of the rule in its list, by which an error refers to it. */
+  position?: string;
   /** Draws both buttons disabled, whether or not they have something to do. */
   disabled?: boolean;
   /** Absent for a rule that can only be read, which then has no button. */
@@ -48,6 +51,7 @@ type RuleRowProps = Readonly<{
 export default function RuleRow({
   rule,
   handle,
+  position,
   disabled = false,
   onEdit,
   onDelete,
@@ -65,7 +69,11 @@ export default function RuleRow({
   return (
     <motion.div
       ref={row}
-      className="flex w-full min-w-0 items-center gap-2 rounded"
+      className={cx(
+        'flex w-full min-w-0 gap-2 rounded',
+        // In an outline, everything is on the first line of the rule.
+        position === undefined ? 'items-center' : 'items-start',
+      )}
       {...(layoutId !== undefined && {
         layoutId,
         // Measured only as the dialog opens and closes, so that no other
@@ -74,8 +82,17 @@ export default function RuleRow({
         style: { borderRadius },
       })}
     >
-      {handle}
-      <div className="min-w-0 grow">
+      {position === undefined ? (
+        handle
+      ) : (
+        <span className="flex h-10 shrink-0 items-center gap-2">
+          {handle}
+          <span className="font-heading min-w-4 text-center font-bold tabular-nums">
+            {position}
+          </span>
+        </span>
+      )}
+      <div className={cx('min-w-0 grow', position !== undefined && 'py-1')}>
         <RulePreview {...rule} id={`${id}-rule`} />
       </div>
       {(canEdit || canDelete) && (
@@ -104,9 +121,7 @@ export default function RuleRow({
               ref={deleteRef}
               icon={<Trash2 />}
               aria-labelledby={`${id}-delete ${id}-rule`}
-              // Filled, and with a ring in the row's text colour: red does not
-              // stand out from the accent row of a list.
-              color="destructive"
+              variant="text"
               size="sm"
               className="focus:outline-current"
               disabled={disabled}

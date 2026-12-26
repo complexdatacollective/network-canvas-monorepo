@@ -107,13 +107,12 @@ test('skip-logic rule cards carry valid, distinct semantics', async ({
   const ruleItems = rules.getByRole('list').getByRole('listitem');
   await expect(ruleItems).toHaveCount(2);
 
-  for (const item of await ruleItems.all()) {
-    await expect(item.getByText('or', { exact: true })).toHaveCount(0);
-    await expect(item.getByText('and', { exact: true })).toHaveCount(0);
-  }
   await expect(
-    section.getByRole('button', { name: 'Any rule can match', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+    section.getByRole('combobox', { name: 'Rule matching' }),
+  ).toHaveText('any');
+  await expect(
+    section.getByText('Skip this stage if any of these is true:'),
+  ).toBeVisible();
 
   for (const sentence of [FLAGGED_RULE, HIGHLIGHTED_RULE]) {
     await expect(

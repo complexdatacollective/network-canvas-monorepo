@@ -31,10 +31,9 @@ import { chooseAttribute } from './variables.js';
 //   `options.attribute` field (`chooseAttribute`), which lists the
 //   attributes that a rule cannot compare, disabled, and takes only one that can
 //   be chosen.
-// - The switch above the rules only renders once 2+ rules exist, and starts on
-//   'All rules must match'. Its two buttons read 'All rules must match' / 'Any
-//   rule can match', and the chosen one is pressed; a single-rule set writes no
-//   `join` key.
+// - The sentence above the rules only renders once 2+ rules exist. One of its
+//   words is a menu named 'Rule matching', which starts on 'all' and also offers
+//   'any'; a single-rule set writes no `join` key.
 export type RuleSpec =
   | { kind: 'egoBooleanExactly'; variableName: string; value: boolean }
   | {
@@ -225,15 +224,16 @@ export function assertJoinMatchesRules(
   }
 }
 
-// The switch above the rules: 'All rules' → AND, 'Any rule' → OR. Only rendered
+// The menu above the rules: 'All rules' → AND, 'Any rule' → OR. Only rendered
 // once the host has 2+ rules.
 export async function chooseJoin(
   host: Locator,
   join: 'All rules' | 'Any rule',
 ): Promise<void> {
-  const label =
-    join === 'All rules' ? 'All rules must match' : 'Any rule can match';
-  const choice = host.getByRole('button', { name: label, exact: true });
-  await choice.click();
-  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  const word = join === 'All rules' ? 'all' : 'any';
+  const menu = host.getByRole('combobox', { name: 'Rule matching' });
+  await menu.click();
+  // The list is drawn at the end of the page, and not in the host.
+  await host.page().getByRole('option', { name: word, exact: true }).click();
+  await expect(menu).toHaveText(word);
 }

@@ -1,4 +1,10 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -64,6 +70,11 @@ type RuleListBinding = Readonly<{
   codebook: Readonly<Codebook>;
   allowedTargets: readonly RuleTargetType[];
   duplicateIds: ReadonlySet<string>;
+  /**
+   * Whether the rules are numbered. A rule that is still being added does not
+   * count, as it does not for the sentence above the rules.
+   */
+  isNumbered: boolean;
 }>;
 
 const RuleListBindingContext = createContext<RuleListBinding | null>(null);
@@ -91,7 +102,8 @@ function RuleListItem({
   disabled,
   readOnly,
 }: ArrayFieldItemProps<RuleDraft>) {
-  const { codebook, allowedTargets, duplicateIds } = useRuleListBinding();
+  const { codebook, allowedTargets, duplicateIds, isNumbered } =
+    useRuleListBinding();
   const rule = asRule(item);
   const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
@@ -152,6 +164,7 @@ function RuleListItem({
       // Found by the list as this row is deleted, so that focus goes to the
       // Delete button of the rule that takes its place.
       deleteRef={deleteTriggerRef}
+      {...(isNumbered && { position: intl.formatNumber(index + 1) })}
       handle={
         // The list owns reordering; the row owns where the handle sits. The
         // handle carries its own arrow-key equivalent, so the order of a rule
@@ -276,6 +289,8 @@ export type RuleListProps = Readonly<{
   /** How the rules combine; `undefined` where that is not chosen. */
   join: RuleSetJoin | undefined;
   onJoinChange: (join: RuleSetJoin) => void;
+  /** See `JoinedList`. */
+  sentence: (choice: ReactNode) => ReactNode;
   onChange: (rules: RuleDraft[]) => void;
   hasError?: boolean;
   disabled?: boolean;
@@ -351,6 +366,7 @@ export default function RuleList({
   addButtonLabel,
   join,
   onJoinChange,
+  sentence,
   onChange,
   hasError = false,
   disabled = false,
@@ -379,13 +395,15 @@ export default function RuleList({
   // Bound through a context rather than closed over: the item and editor
   // components are identified by reference, so rebuilding them with the
   // bindings would remount every row. Memoised on exactly what they read.
+  const isNumbered = rules.length > 1;
   const binding = useMemo<RuleListBinding>(
     () => ({
       codebook,
       allowedTargets,
       duplicateIds,
+      isNumbered,
     }),
-    [allowedTargets, codebook, duplicateIds],
+    [allowedTargets, codebook, duplicateIds, isNumbered],
   );
 
   const getId = useMemo(() => ruleRowId(duplicateIds), [duplicateIds]);
@@ -396,6 +414,7 @@ export default function RuleList({
         <JoinedList<RuleDraft>
           join={join}
           onJoinChange={onJoinChange}
+          sentence={sentence}
           value={[...rules]}
           onChange={(nextRules) => onChange(nextRules ?? [])}
           getId={getId}
@@ -406,12 +425,10 @@ export default function RuleList({
           emptyStateMessage={intl.formatMessage(messages.emptyState)}
           itemClasses={(item) =>
             cx(
-              'transition-colors duration-300 ease-in-out',
+              'border-2 border-transparent py-0 transition-colors duration-300 ease-in-out',
               hasError &&
                 (!namesRules || isBroken(asRule(item))) &&
-                // Red alone is hard to see on a row's color, so a line in the
-                // color that errors have on the row is drawn inside it.
-                'border-destructive inset-ring-2 inset-ring-(--destructive-ink)',
+                'border-destructive',
             )
           }
           sortable

@@ -37,16 +37,13 @@ const rulesDescribedBy = (canvasElement: HTMLElement) =>
     return rules;
   });
 
-/** The rows of the rules, without what is drawn between them. */
+/** The rows of the rules. */
 const ruleRows = (canvasElement: HTMLElement) =>
   canvasElement.querySelectorAll<HTMLElement>(`${RULES} li:not([aria-hidden])`);
 
-/** The words between the rules. */
-const joinWords = (canvasElement: HTMLElement) =>
-  Array.from(
-    canvasElement.querySelectorAll('[data-rule-join]'),
-    ({ textContent }) => textContent,
-  );
+/** The menu in the sentence above the rules, if there is one. */
+const joinMenu = (canvasElement: HTMLElement) =>
+  within(canvasElement).queryByRole('combobox', { name: 'Rule matching' });
 
 /** Where the schema keeps a stage's skip-logic rules, and its own filter. */
 const SKIP_LOGIC_RULES = 'skipLogic.filter';
@@ -71,6 +68,7 @@ function SkipLogicRules() {
     <Field<typeof QueryRuleSetField>
       name={SKIP_LOGIC_RULES}
       component={QueryRuleSetField}
+      action="SKIP"
       label="Rules"
       hint="Create one or more rules to determine when the action should occur."
       required={NO_RULES_MESSAGE}
@@ -238,9 +236,7 @@ export const TheRulesAStageHolds: Story = {
     await expect(
       await canvas.findAllByRole('button', { name: /^Edit rule:/ }),
     ).toHaveLength(2);
-    await expect(
-      canvas.getByRole('button', { name: 'All rules must match' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(joinMenu(canvasElement)).toHaveTextContent(/^all$/);
   },
 };
 
@@ -427,11 +423,13 @@ export const ASpectator: Story = {
       name: /^Edit rule:/,
     });
     for (const edit of edits) await expect(edit).toBeDisabled();
-    // The switch says how they combine, and choosing the other does nothing.
-    const any = canvas.getByRole('button', { name: 'Any rule can match' });
-    await userEvent.click(any);
-    await expect(any).toHaveAttribute('aria-pressed', 'false');
-    await expect(joinWords(canvasElement)).toEqual(['and']);
+    // The sentence says how they combine, and the word cannot be changed.
+    const menu = canvas.getByRole('combobox', { name: 'Rule matching' });
+    await expect(menu).toBeDisabled();
+    menu.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(screen.queryByRole('option')).toBeNull();
+    await expect(menu).toHaveTextContent(/^all$/);
   },
 };
 
@@ -940,24 +938,6 @@ const THREE_KINDS: readonly RuleDraft[] = [
   ...OF_EACH_KIND.filter(({ id }) => id === testId('rule-contact')),
 ];
 
-/** Rows that are together have no space between them, and rows apart do. */
-const gapsBetween = (rows: readonly HTMLElement[]) =>
-  rows
-    .slice(1)
-    .map(
-      (row, index) =>
-        row.getBoundingClientRect().top -
-        (rows[index]?.getBoundingClientRect().bottom ?? 0),
-    );
-
-const roundCorners = (row: HTMLElement) => {
-  const style = getComputedStyle(row);
-  return {
-    top: Number.parseFloat(style.borderTopLeftRadius) > 0,
-    bottom: Number.parseFloat(style.borderBottomRightRadius) > 0,
-  };
-};
-
 const drawnRows = async (canvasElement: HTMLElement, count: number) => {
   await awaitPassiveEffects();
   await expect(
@@ -968,101 +948,78 @@ const drawnRows = async (canvasElement: HTMLElement, count: number) => {
   return Array.from(ruleRows(canvasElement));
 };
 
-const isOneBlock =
-  (count: number): Story['play'] =>
+/**
+ * The rules are numbered lines under one sentence, beside a line that is solid
+ * where all of them must match and dotted where any of them can.
+ */
+const isOutline =
+  (count: number, word: 'all' | 'any'): Story['play'] =>
   async ({ canvasElement }) => {
     const rows = await drawnRows(canvasElement, count);
-    for (const gap of gapsBetween(rows)) {
-      await expect(gap).toBeGreaterThanOrEqual(0);
-      await expect(gap).toBeLessThan(2);
-    }
-    await expect(rows.map(roundCorners)).toEqual(
-      rows.map((_, index) => ({
-        top: index === 0,
-        bottom: index === count - 1,
-      })),
+    await expect(rows.map((row) => row.textContent?.trim().charAt(0))).toEqual(
+      rows.map((_, index) => String(index + 1)),
     );
-    await expect(joinWords(canvasElement)).toEqual(
-      Array.from({ length: count - 1 }, () => 'and'),
+    const menu = joinMenu(canvasElement);
+    await expect(menu).toHaveTextContent(new RegExp(`^${word}$`));
+    await expect(menu?.closest('p')).toHaveTextContent(
+      word === 'all'
+        ? 'Skip this stage if all of these are true:'
+        : 'Skip this stage if any of these is true:',
     );
     const list = within(canvasElement).getByRole('list', {
-      name: 'All of these rules must match',
+      name:
+        word === 'all'
+          ? 'All of these rules must match'
+          : 'Any of these rules can match',
     });
     await expect(within(list).getAllByRole('listitem')).toHaveLength(count);
-  };
-
-const isSeparateCards =
-  (count: number): Story['play'] =>
-  async ({ canvasElement }) => {
-    const rows = await drawnRows(canvasElement, count);
-    for (const gap of gapsBetween(rows)) {
-      await expect(gap).toBeGreaterThan(16);
-    }
-    for (const row of rows) {
-      await expect(roundCorners(row)).toEqual({ top: true, bottom: true });
-    }
-    await expect(joinWords(canvasElement)).toEqual(
-      Array.from({ length: count - 1 }, () => 'or'),
+    const line = list.closest('[data-rule-join]');
+    if (line === null) throw new Error('There is no line beside the rules');
+    await expect(getComputedStyle(line).borderInlineStartStyle).toBe(
+      word === 'all' ? 'solid' : 'dotted',
     );
-    const list = within(canvasElement).getByRole('list', {
-      name: 'Any of these rules can match',
-    });
-    await expect(within(list).getAllByRole('listitem')).toHaveLength(count);
   };
 
-/** Rules that must all match are one block, with “and” on each seam. */
 export const TwoRulesAllMustMatch: Story = {
   args: { seedEdit: holdingRules([OLDER_THAN_65, CONSENT_IS_FALSE], 'AND') },
-  play: isOneBlock(2),
+  play: isOutline(2, 'all'),
 };
 
-/** Rules of which any can match are separate, with “or” in each gap. */
 export const TwoRulesAnyCanMatch: Story = {
   args: { seedEdit: holdingRules([OLDER_THAN_65, CONSENT_IS_FALSE], 'OR') },
-  play: isSeparateCards(2),
+  play: isOutline(2, 'any'),
 };
 
 export const ThreeRulesAllMustMatch: Story = {
   args: { seedEdit: holdingRules(THREE_KINDS, 'AND') },
-  play: isOneBlock(3),
+  play: isOutline(3, 'all'),
 };
 
 export const ThreeRulesAnyCanMatch: Story = {
   args: { seedEdit: holdingRules(THREE_KINDS, 'OR') },
-  play: isSeparateCards(3),
+  play: isOutline(3, 'any'),
 };
 
-/** One rule combines with nothing, so there is no switch and no label. */
+/** One rule combines with nothing, so there is no sentence and no line. */
 export const OneRule: Story = {
   args: { seedEdit: holdingRules([OLDER_THAN_65]) },
   play: async ({ canvasElement }) => {
-    const [row] = await drawnRows(canvasElement, 1);
-    if (row === undefined) throw new Error('There is no rule');
-    await expect(roundCorners(row)).toEqual({ top: true, bottom: true });
-    await expect(joinWords(canvasElement)).toEqual([]);
-    await expect(
-      within(canvasElement).queryByRole('group', { name: 'Rule matching' }),
-    ).toBeNull();
+    await drawnRows(canvasElement, 1);
+    await expect(joinMenu(canvasElement)).toBeNull();
+    await expect(canvasElement.querySelector('[data-rule-join]')).toBeNull();
   },
 };
 
 /**
  * Several rules that were stored without saying how they combine. Nothing is
- * chosen in the switch, the rules are separate with nothing between them, and
- * the error of the field asks for the choice when the stage is saved.
+ * chosen in the menu, and the error of the field asks for the choice when the
+ * stage is saved.
  */
 export const MatchingNotChosen: Story = {
   args: { seedEdit: holdingRules(THREE_KINDS) },
   play: async ({ canvasElement }) => {
-    const rows = await drawnRows(canvasElement, 3);
-    for (const gap of gapsBetween(rows)) await expect(gap).toBeGreaterThan(4);
-    await expect(joinWords(canvasElement)).toEqual([]);
-    const choices = within(canvasElement).getByRole('group', {
-      name: 'Rule matching',
-    });
-    for (const choice of within(choices).getAllByRole('button')) {
-      await expect(choice).toHaveAttribute('aria-pressed', 'false');
-    }
+    await drawnRows(canvasElement, 3);
+    await expect(joinMenu(canvasElement)).toHaveTextContent('all or any');
     await userEvent.click(
       within(canvasElement).getByRole('button', { name: 'Save stage' }),
     );
@@ -1083,8 +1040,8 @@ const resolvedColor = (parent: HTMLElement, color: string) => {
   return resolved;
 };
 
-/** A rule with a problem has a red border on all sides, also inside a block. */
-export const AProblemInABlock: Story = {
+/** Only the rule with a problem has a red border. */
+export const AProblemInARule: Story = {
   args: {
     seedEdit: holdingRules(
       [
@@ -1101,7 +1058,7 @@ export const AProblemInABlock: Story = {
   },
   play: async (context) => {
     const { canvasElement } = context;
-    await isOneBlock(3)?.(context);
+    await isOutline(3, 'all')?.(context);
     await expect(
       await rulesDescribedBy(canvasElement),
     ).toHaveAccessibleDescription(/Rule 2: This rule is not complete\./);
@@ -1125,14 +1082,14 @@ export const AProblemInABlock: Story = {
   },
 };
 
-export const ReadOnlyBlock: Story = {
+export const ReadOnlyAllMustMatch: Story = {
   args: { ...ThreeRulesAllMustMatch.args, readOnly: true },
-  play: isOneBlock(3),
+  play: isOutline(3, 'all'),
 };
 
-export const ReadOnlyCards: Story = {
+export const ReadOnlyAnyCanMatch: Story = {
   args: { ...ThreeRulesAnyCanMatch.args, readOnly: true },
-  play: isSeparateCards(3),
+  play: isOutline(3, 'any'),
 };
 
 /** As wide as the filter of a side panel can be. */
@@ -1151,14 +1108,14 @@ const fitsItsWidth =
     await expect(box?.scrollWidth).toBe(box?.clientWidth);
   };
 
-export const NarrowBlock: Story = {
+export const NarrowAllMustMatch: Story = {
   args: { ...ThreeRulesAllMustMatch.args, children: narrow },
-  play: fitsItsWidth(isOneBlock(3)),
+  play: fitsItsWidth(isOutline(3, 'all')),
 };
 
-export const NarrowCards: Story = {
+export const NarrowAnyCanMatch: Story = {
   args: { ...ThreeRulesAnyCanMatch.args, children: narrow },
-  play: fitsItsWidth(isSeparateCards(3)),
+  play: fitsItsWidth(isOutline(3, 'any')),
 };
 
 /** The same rules in a stage that can only be read. */

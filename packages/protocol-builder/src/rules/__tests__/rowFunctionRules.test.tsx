@@ -128,8 +128,8 @@ const addFunctionRule = async (
   expect(functionsOfStage()).toBeDefined();
   // A second rule starts the matching on “All”.
   expect(
-    await within(dialog).findByRole('button', { name: 'All rules must match' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+    await within(dialog).findByRole('combobox', { name: 'Rule matching' }),
+  ).toHaveTextContent(/^all$/);
 };
 
 const closed = () =>

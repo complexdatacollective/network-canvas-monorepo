@@ -5107,6 +5107,18 @@
     "defaultMessage": "Notes about the whole protocol",
     "description": "Heading of the last part of the Issues panel in the stage editor. It lists notes about the protocol as a whole rather than about the open stage, such as a note that the protocol cannot be downloaded yet or that not everything is translated yet."
   },
+  "protocolBuilder.joinedList.all": {
+    "defaultMessage": "all",
+    "description": "Choice in a small menu that is part of a sentence above a list of rules, such as “Show this stage if all of these are true:”. Every rule must match. The menu takes the place of {choice} in that sentence."
+  },
+  "protocolBuilder.joinedList.any": {
+    "defaultMessage": "any",
+    "description": "Choice in a small menu that is part of a sentence above a list of rules, such as “Show this stage if any of these is true:”. It is enough that one rule matches. The menu takes the place of {choice} in that sentence."
+  },
+  "protocolBuilder.joinedList.choose": {
+    "defaultMessage": "all or any",
+    "description": "Shown in a small menu that is part of a sentence above a list of rules, such as “Show this stage if all or any of these are true:”, while the researcher has not yet chosen “all” or “any”."
+  },
   "protocolBuilder.labelCollisions.description": {
     "defaultMessage": "Participants could not tell these apart. The protocol can’t be downloaded until each pair has different labels.",
     "description": "Shown under the title of the warning about labels that are the same, above the list of pairs. “These” and “each pair” are the pairs of answer options or diseases listed below it. Researcher-facing."
@@ -12155,6 +12167,14 @@
     "defaultMessage": "No rules have been created yet.",
     "description": "Shown in place of the list when a researcher has added no rules to a rule set yet."
   },
+  "protocolBuilder.ruleSet.actIfAll": {
+    "defaultMessage": "The rules match if {choice} of these are true:",
+    "description": "Sentence above the rules of skip logic, while the researcher has not yet chosen in the control above whether to show the stage or to skip it. choice is a small menu in which “all” is chosen; the other word in it is “any”. The rules follow, each on a line of its own."
+  },
+  "protocolBuilder.ruleSet.actIfAny": {
+    "defaultMessage": "The rules match if {choice} of these is true:",
+    "description": "Sentence above the rules of skip logic, while the researcher has not yet chosen in the control above whether to show the stage or to skip it. choice is a small menu in which “any” is chosen; the other word in it is “all”. The rules follow, each on a line of its own."
+  },
   "protocolBuilder.ruleSet.addFilterRule": {
     "defaultMessage": "Add new filter rule",
     "description": "Action that adds a rule to the set narrowing which parts of the interview network a stage works on. A stage is one step of an interview. Named for its own rule set because a stage editor commonly shows two rule builders at once."
@@ -12175,6 +12195,10 @@
     "defaultMessage": "Edge - compare one of the attributes of the edge.",
     "description": "Choice offered when a researcher starts a rule for a case of text that refers to one edge (a relationship between two network members): the rule compares an attribute of that edge."
   },
+  "protocolBuilder.ruleSet.filterSentence": {
+    "defaultMessage": "Show only what matches {choice} of these rules:",
+    "description": "Sentence above the rules of a filter, which decides which nodes and edges are shown during the interview. choice is a small menu with the words “all” and “any”. The rules follow, each on a line of its own."
+  },
   "protocolBuilder.ruleSet.joinAll": {
     "defaultMessage": "All rules must match",
     "description": "Choice offered to a researcher whose rule set holds more than one rule: the set only applies when every rule in it is satisfied."
@@ -12182,14 +12206,6 @@
   "protocolBuilder.ruleSet.joinAny": {
     "defaultMessage": "Any rule can match",
     "description": "Choice offered to a researcher whose rule set holds more than one rule: the set applies as soon as any one rule in it is satisfied."
-  },
-  "protocolBuilder.ruleSet.joinWordAll": {
-    "defaultMessage": "and",
-    "description": "Small label between each two rules of a list in which every rule must match. It stands alone between two sentences, such as “person where age is greater than 65” and “knows exists”, and is not part of either."
-  },
-  "protocolBuilder.ruleSet.joinWordAny": {
-    "defaultMessage": "or",
-    "description": "Small label between each two rules of a list in which it is enough that one rule matches. It stands alone between two sentences, such as “person where age is greater than 65” and “knows exists”, and is not part of either."
   },
   "protocolBuilder.ruleSet.noJoin": {
     "defaultMessage": "Please choose how these rules should be combined.",
@@ -12202,6 +12218,22 @@
   "protocolBuilder.ruleSet.problemOfRule": {
     "defaultMessage": "Rule {position, number}: {problem}",
     "description": "One of the errors of a list of rules that contains more than one rule. position is the place of the rule in the list, counted from 1. problem is a sentence, or several, that says what is wrong with that rule, such as “This rule is not complete. Edit it to fill in every part, or delete it.”."
+  },
+  "protocolBuilder.ruleSet.showIfAll": {
+    "defaultMessage": "Show this stage if {choice} of these are true:",
+    "description": "Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “all” is chosen; the other word in it is “any”. The rules follow, each on a line of its own."
+  },
+  "protocolBuilder.ruleSet.showIfAny": {
+    "defaultMessage": "Show this stage if {choice} of these is true:",
+    "description": "Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “any” is chosen; the other word in it is “all”. The rules follow, each on a line of its own."
+  },
+  "protocolBuilder.ruleSet.skipIfAll": {
+    "defaultMessage": "Skip this stage if {choice} of these are true:",
+    "description": "Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “all” is chosen; the other word in it is “any”. The rules follow, each on a line of its own."
+  },
+  "protocolBuilder.ruleSet.skipIfAny": {
+    "defaultMessage": "Skip this stage if {choice} of these is true:",
+    "description": "Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “any” is chosen; the other word in it is “all”. The rules follow, each on a line of its own."
   },
   "protocolBuilder.ruleSet.targetEdge": {
     "defaultMessage": "Edge - match an edge type or one of its attributes.",

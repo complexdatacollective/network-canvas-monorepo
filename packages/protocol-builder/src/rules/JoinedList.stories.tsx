@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Plus, Trash2 } from 'lucide-react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
 import { expect, within } from 'storybook/test';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -88,6 +88,13 @@ function ItemRow({
       variables: { [CONSENT]: { name: 'consent', type: 'boolean' as const } },
     },
   };
+  const depth = useContext(DepthContext);
+  const position =
+    [
+      String(index + 1),
+      'abcdefgh'[index],
+      ['i', 'ii', 'iii', 'iv', 'v'][index],
+    ][depth % 3] ?? String(index + 1);
   const handle = (
     <ArrayFieldDragHandle
       dragControls={dragControls}
@@ -98,14 +105,21 @@ function ItemRow({
   );
   if (group !== undefined) {
     return (
-      <div className="flex w-full min-w-0 items-start gap-2 py-1">
-        {handle}
-        <Group {...group} />
+      <div className="flex w-full min-w-0 items-start gap-2">
+        <span className="flex h-10 shrink-0 items-center gap-2">
+          {handle}
+          <span className="font-heading min-w-4 text-center font-bold">
+            {position}
+          </span>
+        </span>
+        <DepthContext value={depth + 1}>
+          <Group {...group} />
+        </DepthContext>
         {isEditable && (
           <IconButton
             icon={<Trash2 />}
             aria-label="Delete group"
-            color="destructive"
+            variant="text"
             size="sm"
             onClick={onDelete}
           />
@@ -121,20 +135,38 @@ function ItemRow({
         codebook,
       }}
       handle={handle}
+      position={position}
       onEdit={() => undefined}
       onDelete={onDelete}
     />
   );
 }
 
+/** How many groups a list is in. */
+const DepthContext = createContext(0);
+
+const studySentence = (
+  choice: ReactNode,
+  join: RuleSetJoin,
+  isOutermost: boolean,
+) => (
+  <>
+    {isOutermost && 'Show this stage if '}
+    {choice}
+    {join === 'AND' ? ' of these are true:' : ' of these is true:'}
+  </>
+);
+
 function Group({ join: initialJoin, items: initialItems }: RuleGroup) {
   const [join, setJoin] = useState(initialJoin);
   const [items, setItems] = useState(initialItems);
   const isEditable = useContext(EditableContext);
-  const list = (
+  const isOutermost = useContext(DepthContext) === 0;
+  return (
     <JoinedList<RuleOrGroup>
       join={join}
       onJoinChange={setJoin}
+      sentence={(choice) => studySentence(choice, join, isOutermost)}
       value={items}
       onChange={(next) => setItems(next ?? [])}
       getId={({ id }) => id}
@@ -142,36 +174,37 @@ function Group({ join: initialJoin, items: initialItems }: RuleGroup) {
       sortable
       // The study adds items with controls of its own, or not at all.
       maxItems={0}
-    />
-  );
-  if (!isEditable) return list;
-  return (
-    <div className="w-full min-w-0">
-      {list}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          color="primary"
-          icon={<Plus />}
-          onClick={() => setItems([...items, nextRule()])}
-        >
-          Add rule
-        </Button>
-        <Button
-          size="sm"
-          icon={<Plus />}
-          onClick={() => {
-            const rules = [nextRule(), nextRule()];
-            // A new group combines its rules in the other way, as a group that
-            // combines them in the same way as its parent changes nothing.
-            const groupJoin = join === 'AND' ? 'OR' : 'AND';
-            setItems([...items, groupItem(`group-${added}`, groupJoin, rules)]);
-          }}
-        >
-          Add group
-        </Button>
-      </div>
-    </div>
+    >
+      {isEditable && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="text"
+            icon={<Plus />}
+            onClick={() => setItems([...items, nextRule()])}
+          >
+            Add rule
+          </Button>
+          <Button
+            size="sm"
+            variant="text"
+            icon={<Plus />}
+            onClick={() => {
+              const rules = [nextRule(), nextRule()];
+              // A new group combines its rules in the other way, as a group that
+              // combines them in the same way as its parent changes nothing.
+              const groupJoin = join === 'AND' ? 'OR' : 'AND';
+              setItems([
+                ...items,
+                groupItem(`group-${added}`, groupJoin, rules),
+              ]);
+            }}
+          >
+            Add group
+          </Button>
+        </div>
+      )}
+    </JoinedList>
   );
 }
 
@@ -203,7 +236,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A design study, not a feature. A protocol cannot contain a group of rules, and no field offers one. The study draws fixed data with the same component that draws the rules of skip logic and of a filter (`JoinedList`), to show that an item of the list can be a group with its own switch and its own “and” or “or”, to any depth.',
+          'A design study, not a feature. A protocol cannot contain a group of rules, and no field offers one. The study draws fixed data with the same component that draws the rules of skip logic and of a filter (`JoinedList`), to show that an item of the list can be a group with its own sentence and its own “all” or “any”, to any depth.',
       },
     },
   },
@@ -213,16 +246,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Each list by the words that join its own items, the outermost first. */
+/** How the items of each list combine, the outermost first. */
 const joinsOf = (canvasElement: HTMLElement) =>
   within(canvasElement)
-    .getAllByRole('list')
-    .map((list) =>
-      Array.from(
-        list.querySelectorAll(':scope > li[aria-hidden] [data-rule-join]'),
-        ({ textContent }) => textContent,
-      ),
-    );
+    .getAllByRole('combobox', { name: 'Rule matching' })
+    .map(({ textContent }) => textContent);
 
 /** Consent is false, or both a person exists and the age is less than 18. */
 export const AllGroupInAnyGroup: Story = {
@@ -231,7 +259,7 @@ export const AllGroupInAnyGroup: Story = {
     items: [consentIsFalse, groupItem('group', 'AND', [personExists, under18])],
   },
   play: async ({ canvasElement }) => {
-    await expect(joinsOf(canvasElement)).toEqual([['or'], ['and']]);
+    await expect(joinsOf(canvasElement)).toEqual(['any', 'all']);
   },
 };
 
@@ -246,7 +274,7 @@ export const AnyGroupInAllGroup: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await expect(joinsOf(canvasElement)).toEqual([['and', 'and'], ['or']]);
+    await expect(joinsOf(canvasElement)).toEqual(['all', 'any']);
   },
 };
 
@@ -264,11 +292,7 @@ export const ThreeLevels: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await expect(joinsOf(canvasElement)).toEqual([
-      ['or'],
-      ['and', 'and'],
-      ['or'],
-    ]);
+    await expect(joinsOf(canvasElement)).toEqual(['any', 'all', 'any']);
   },
 };
 

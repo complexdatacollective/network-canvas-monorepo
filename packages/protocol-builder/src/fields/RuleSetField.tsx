@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -34,7 +34,62 @@ const messages = defineMessages({
     description:
       'Action that adds a rule to the set deciding whether a stage is shown to a participant at all. A stage is one step of an interview. Named for its own rule set because a stage editor commonly shows two rule builders at once.',
   },
+  filterSentence: {
+    id: 'protocolBuilder.ruleSet.filterSentence',
+    defaultMessage: 'Show only what matches {choice} of these rules:',
+    description:
+      'Sentence above the rules of a filter, which decides which nodes and edges are shown during the interview. choice is a small menu with the words “all” and “any”. The rules follow, each on a line of its own.',
+  },
 });
+
+/**
+ * The sentences above the rules of skip logic. The verb agrees with the word
+ * that is chosen, so each of the two has a sentence of its own.
+ */
+const skipLogicSentences = {
+  SHOW: defineMessages({
+    AND: {
+      id: 'protocolBuilder.ruleSet.showIfAll',
+      defaultMessage: 'Show this stage if {choice} of these are true:',
+      description:
+        'Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “all” is chosen; the other word in it is “any”. The rules follow, each on a line of its own.',
+    },
+    OR: {
+      id: 'protocolBuilder.ruleSet.showIfAny',
+      defaultMessage: 'Show this stage if {choice} of these is true:',
+      description:
+        'Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “any” is chosen; the other word in it is “all”. The rules follow, each on a line of its own.',
+    },
+  }),
+  SKIP: defineMessages({
+    AND: {
+      id: 'protocolBuilder.ruleSet.skipIfAll',
+      defaultMessage: 'Skip this stage if {choice} of these are true:',
+      description:
+        'Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “all” is chosen; the other word in it is “any”. The rules follow, each on a line of its own.',
+    },
+    OR: {
+      id: 'protocolBuilder.ruleSet.skipIfAny',
+      defaultMessage: 'Skip this stage if {choice} of these is true:',
+      description:
+        'Sentence above the rules of skip logic. A stage is one step of an interview. choice is a small menu in which “any” is chosen; the other word in it is “all”. The rules follow, each on a line of its own.',
+    },
+  }),
+  UNKNOWN: defineMessages({
+    AND: {
+      id: 'protocolBuilder.ruleSet.actIfAll',
+      defaultMessage: 'The rules match if {choice} of these are true:',
+      description:
+        'Sentence above the rules of skip logic, while the researcher has not yet chosen in the control above whether to show the stage or to skip it. choice is a small menu in which “all” is chosen; the other word in it is “any”. The rules follow, each on a line of its own.',
+    },
+    OR: {
+      id: 'protocolBuilder.ruleSet.actIfAny',
+      defaultMessage: 'The rules match if {choice} of these is true:',
+      description:
+        'Sentence above the rules of skip logic, while the researcher has not yet chosen in the control above whether to show the stage or to skip it. choice is a small menu in which “any” is chosen; the other word in it is “all”. The rules follow, each on a line of its own.',
+    },
+  }),
+};
 
 export type RuleSetFieldProps = CreateFormFieldProps<
   RuleSetValue,
@@ -53,6 +108,8 @@ export type RuleSetFieldProps = CreateFormFieldProps<
      * readers and voice control.
      */
     addRuleLabel: string;
+    /** The sentence above the rules, by how they combine (`JoinedList`). */
+    sentence: (choice: ReactNode, join: RuleSetJoin | undefined) => ReactNode;
   }
 >;
 
@@ -61,7 +118,7 @@ export type RuleSetFieldProps = CreateFormFieldProps<
  *
  * The whole rule set — the rules and how they combine — is ONE value of the
  * surrounding form, so the parts inside it are not registered fields. That is
- * why the switch that says how the rules combine (`JoinedList`) has no
+ * why the menu that says how the rules combine (`JoinedList`) has no
  * validation of its own: a missing join is reported by the rule set's own
  * validation, and the same message shown twice is worse than shown once.
  *
@@ -89,6 +146,7 @@ function RuleSetControl({
   onFocus,
   site,
   addRuleLabel,
+  sentence,
   disabled = false,
   readOnly = false,
   'aria-labelledby': ariaLabelledBy,
@@ -104,6 +162,7 @@ function RuleSetControl({
   const ruleSet = useMemo(() => asRuleSetValue(value), [value]);
   const rules = ruleSet?.rules ?? NO_RULES;
   const join = ruleSet?.join;
+  const chosenJoin = isRuleSetJoin(join) ? join : undefined;
 
   // What the rules in this set may be ABOUT, which is both what it offers to
   // build and what a stored rule is held to. One answer rather than two: a
@@ -169,7 +228,8 @@ function RuleSetControl({
           ruleTypes={ruleTypes}
           allowedTargets={allowedTargets}
           addButtonLabel={addRuleLabel}
-          join={isRuleSetJoin(join) ? join : undefined}
+          join={chosenJoin}
+          sentence={(choice) => sentence(choice, chosenJoin)}
           onJoinChange={updateJoin}
           onChange={updateRules}
           hasError={ariaInvalid === true}
@@ -192,7 +252,7 @@ function RuleSetControl({
 export function FilterRuleSetField({
   site = 'stageFilter',
   ...props
-}: Omit<RuleSetFieldProps, 'site' | 'addRuleLabel'> &
+}: Omit<RuleSetFieldProps, 'site' | 'addRuleLabel' | 'sentence'> &
   Readonly<{
     /**
      * Which filter this is: a stage's own, a preset's, or one of the two that a
@@ -206,19 +266,32 @@ export function FilterRuleSetField({
       {...props}
       site={site}
       addRuleLabel={intl.formatMessage(messages.addFilterRule)}
+      sentence={(choice) =>
+        intl.formatMessage(messages.filterSentence, { choice })
+      }
     />
   );
 }
 
-export function QueryRuleSetField(
-  props: Omit<RuleSetFieldProps, 'site' | 'addRuleLabel'>,
-) {
+export function QueryRuleSetField({
+  action,
+  ...props
+}: Omit<RuleSetFieldProps, 'site' | 'addRuleLabel' | 'sentence'> &
+  Readonly<{
+    /** What happens when the rules match, which the sentence above them says. */
+    action?: 'SHOW' | 'SKIP' | undefined;
+  }>) {
   const intl = useAppIntl();
   return (
     <RuleSetControl
       {...props}
       site="skipLogic"
       addRuleLabel={intl.formatMessage(messages.addSkipLogicRule)}
+      sentence={(choice, join = 'AND') =>
+        intl.formatMessage(skipLogicSentences[action ?? 'UNKNOWN'][join], {
+          choice,
+        })
+      }
     />
   );
 }
