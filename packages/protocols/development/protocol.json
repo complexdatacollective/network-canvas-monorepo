@@ -167,12 +167,6 @@
       "id": "c34971a5-e8bb-5897-b430-7053ba7c3b8b",
       "label": "One to Many Dyad Census",
       "type": "OneToManyDyadCensus",
-      "functions": {
-        "cef7ee01-ce36-4dcc-9f65-90624af720e9": {
-          "function": "existingOrder",
-          "about": "node"
-        }
-      },
       "prompts": [
         {
           "id": "97256bc5-631c-5ae2-8b7e-18ded744279a",
@@ -186,7 +180,7 @@
           "bucketSortOrder": [
             {
               "id": "865e2c77-0079-5936-a3b8-e2e55f73179d",
-              "function": "cef7ee01-ce36-4dcc-9f65-90624af720e9",
+              "contextual": "existingOrder",
               "direction": "desc"
             }
           ],
@@ -969,12 +963,6 @@
       "behaviours": {
         "automaticLayout": true
       },
-      "functions": {
-        "f49ea13b-6c6d-4a7f-a606-1b0d25c0c18c": {
-          "function": "existingOrder",
-          "about": "node"
-        }
-      },
       "prompts": [
         {
           "id": "c1085b44-fcd2-5a7b-841d-2720fa91fe0f",
@@ -985,7 +973,7 @@
           "sortOrder": [
             {
               "id": "5c1200a6-8b5b-5162-903c-cff604ca6295",
-              "function": "f49ea13b-6c6d-4a7f-a606-1b0d25c0c18c",
+              "contextual": "existingOrder",
               "direction": "desc"
             }
           ],
@@ -1076,12 +1064,6 @@
         "image": "quadrant-1",
         "skewedTowardCenter": true
       },
-      "functions": {
-        "0e043ceb-fbfd-40e8-9178-99362d267d7e": {
-          "function": "existingOrder",
-          "about": "node"
-        }
-      },
       "prompts": [
         {
           "id": "f5f073b1-a1f3-55a7-ba69-bfafaa332223",
@@ -1092,7 +1074,7 @@
           "sortOrder": [
             {
               "id": "5e5faa44-52eb-5121-b841-990a6a5b7774",
-              "function": "0e043ceb-fbfd-40e8-9178-99362d267d7e",
+              "contextual": "existingOrder",
               "direction": "desc"
             }
           ]
@@ -1125,7 +1107,7 @@
           "sortOrder": [
             {
               "id": "5b0d6c1e-2f4a-4d8e-9c3b-7a1e6f2d8c40",
-              "property": "@type",
+              "contextual": "nodeType",
               "order": [
                 "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
                 "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
@@ -2518,8 +2500,8 @@
           }
         },
         "label": {
-          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}",
-          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}"
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
         },
         "conditions": {
           "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
@@ -2563,10 +2545,6 @@
             "search": {
               "text": "label"
             }
-          },
-          "c3d1f0a4-6a3e-4b8e-9d52-2f7e8a1b0c6d": {
-            "function": "nodeNumber",
-            "about": "node"
           }
         }
       },
@@ -2885,8 +2863,8 @@
           }
         },
         "label": {
-          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}",
-          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}"
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
         },
         "conditions": {
           "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
@@ -2930,10 +2908,6 @@
             "search": {
               "text": "label"
             }
-          },
-          "c3d1f0a4-6a3e-4b8e-9d52-2f7e8a1b0c6d": {
-            "function": "nodeNumber",
-            "about": "node"
           }
         }
       },
@@ -3040,8 +3014,8 @@
           }
         },
         "label": {
-          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}",
-          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}"
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
         },
         "conditions": {
           "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
@@ -3085,10 +3059,6 @@
             "search": {
               "text": "label"
             }
-          },
-          "c3d1f0a4-6a3e-4b8e-9d52-2f7e8a1b0c6d": {
-            "function": "nodeNumber",
-            "about": "node"
           }
         }
       },
@@ -3220,8 +3190,8 @@
           }
         },
         "label": {
-          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}",
-          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}"
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
         },
         "conditions": {
           "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
@@ -3265,10 +3235,6 @@
             "search": {
               "text": "label"
             }
-          },
-          "c3d1f0a4-6a3e-4b8e-9d52-2f7e8a1b0c6d": {
-            "function": "nodeNumber",
-            "about": "node"
           }
         }
       }
