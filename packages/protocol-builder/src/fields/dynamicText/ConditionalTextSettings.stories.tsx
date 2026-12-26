@@ -25,6 +25,7 @@ import {
 import {
   expectNotClipped,
   pressBesideDialog,
+  rulesIn,
 } from '../../testing/logicStories.ts';
 import { hostBarsStyle } from '../hostBars.ts';
 import { functionValueName } from './functionDraft.ts';
@@ -175,7 +176,9 @@ export const Rules: Story = {
       within(canvasElement.ownerDocument.body).queryByRole('dialog'),
     ).toBeNull();
     await expect(
-      settings.getByRole('button', { name: 'age is at least 18' }),
+      settings.getByRole('button', {
+        name: 'Edit rule: age (attribute type: Number) is at least 18',
+      }),
     ).toBeVisible();
     await expect(
       settings.getByRole('textbox', { name: 'Show: Otherwise' }),
@@ -537,7 +540,8 @@ export const Narrow: Story = {
   play: async ({ canvasElement }) => {
     const settings = await openSettings(canvasElement);
     const show = settings.getByRole('textbox', { name: 'Show: If' });
-    const rule = settings.getByRole('button', { name: 'age is at least 18' });
+    const [rule] = rulesIn(canvasElement);
+    if (rule === undefined) throw new Error('No rule');
     await expect(show.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       rule.getBoundingClientRect().bottom - 0.5,
     );
@@ -580,9 +584,8 @@ export const InASection: Story = {
     for (const other of others) {
       await expect(startOf(other)).toBeCloseTo(startOf(show), 0);
     }
-    const [rule] = settings.getAllByRole('button', {
-      name: 'Find attribute (name) has an answer',
-    });
+    const [rule] = rulesIn(canvasElement);
+    await expect(rule).toHaveTextContent('Find attribute (name) has an answer');
     await expect(startOf(rule ?? null)).toBeCloseTo(startOf(show), 0);
     await expectFunctionsInTheirPills(canvasElement);
   },
@@ -605,9 +608,12 @@ export const ReadOnly: Story = {
   args: { readOnly: true },
   play: async ({ canvasElement }) => {
     const settings = await openSettings(canvasElement);
+    await expect(rulesIn(canvasElement)[0]).toHaveTextContent(
+      'age is at least 18',
+    );
     await expect(
-      settings.getByRole('button', { name: 'age is at least 18' }),
-    ).toBeDisabled();
+      settings.queryByRole('button', { name: /^Edit rule:/ }),
+    ).toBeNull();
     const shows = settings.getAllByRole('textbox', { name: /^Show: / });
     await expect(shows).toHaveLength(2);
     for (const show of shows) {

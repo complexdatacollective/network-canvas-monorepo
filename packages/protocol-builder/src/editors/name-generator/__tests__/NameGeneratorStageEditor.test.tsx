@@ -548,7 +548,7 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
       'Create or select an attribute',
       FREE_ATTRIBUTE,
     );
-    await harness.user.click(prompt.getByRole('radio', { name: 'True' }));
+    await harness.user.click(prompt.getByRole('radio', { name: 'true' }));
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
@@ -630,7 +630,7 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
     ).toContain(FREE_ATTRIBUTE);
     // And the prompt saves with it.
     await choosePickerOption(harness, prompt, STAMP_PICKER, FREE_ATTRIBUTE);
-    await harness.user.click(prompt.getByRole('radio', { name: 'True' }));
+    await harness.user.click(prompt.getByRole('radio', { name: 'true' }));
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),

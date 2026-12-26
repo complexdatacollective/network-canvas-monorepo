@@ -507,14 +507,6 @@
     "defaultMessage": "Another row in this list already assigns a value to this attribute.",
     "description": "Shown under an attribute in the attribute list of one row of the list of attributes that a prompt sets on every node it creates, when another row of the same list already sets this attribute. A prompt is the question a participant reads."
   },
-  "protocolBuilder.assignAttributes.booleanFalse": {
-    "defaultMessage": "False",
-    "description": "The other of the two values a prompt can stamp onto every node it creates, for an attribute that records a yes/no answer."
-  },
-  "protocolBuilder.assignAttributes.booleanTrue": {
-    "defaultMessage": "True",
-    "description": "One of the two values a prompt can stamp onto every node it creates, for an attribute that records a yes/no answer. A prompt is the question a participant reads."
-  },
   "protocolBuilder.assignAttributes.emptyState": {
     "defaultMessage": "No additional attributes assigned.",
     "description": "Shown in place of the list while a prompt stamps nothing onto the nodes it creates. Not a problem to fix: assigning nothing is the ordinary case."
@@ -670,6 +662,14 @@
   "protocolBuilder.binBehaviours.unplacedNoticeLabel": {
     "defaultMessage": "Nodes not yet placed",
     "description": "Label of the field holding the message a participant sees when they try to continue while a member of their network is still waiting to be placed into a bin."
+  },
+  "protocolBuilder.booleanValue.false": {
+    "defaultMessage": "false",
+    "description": "The other of the two values of a Boolean attribute, wherever the researcher reads or chooses one in Architect: in a rule, such as “employed is false”, as the name of a case of conditional text, and in the printable protocol summary. Participants do not see it."
+  },
+  "protocolBuilder.booleanValue.true": {
+    "defaultMessage": "true",
+    "description": "One of the two values of a Boolean attribute, wherever the researcher reads or chooses one in Architect: in a rule, such as “employed is true”, as the name of a case of conditional text, and in the printable protocol summary. Participants do not see it."
   },
   "protocolBuilder.builtInWording.missingInDefaultLanguage": {
     "defaultMessage": "Network Canvas has no built-in wording, such as button labels and messages, in {language}. Translate it into {language}, or make a language that has built-in wording the default. The protocol can’t be downloaded until then.",
@@ -1951,14 +1951,6 @@
     "defaultMessage": "Add threshold",
     "description": "Button that adds one more threshold row to the list."
   },
-  "protocolBuilder.codebookEntity.shapeAnswerFalse": {
-    "defaultMessage": "False",
-    "description": "Stands for the negative answer of a yes/no attribute that carries no labels of its own, in the list of answers a shape can be chosen for."
-  },
-  "protocolBuilder.codebookEntity.shapeAnswerTrue": {
-    "defaultMessage": "True",
-    "description": "Stands for the affirmative answer of a yes/no attribute that carries no labels of its own, in the list of answers a shape can be chosen for."
-  },
   "protocolBuilder.codebookEntity.shapeAtThreshold": {
     "defaultMessage": "Shape at threshold {value}",
     "description": "Label of the control choosing the shape used from one threshold upwards. value is the threshold number itself, already formatted for the reader."
@@ -2781,11 +2773,11 @@
   },
   "protocolBuilder.dataFileRules.ruleAttributeNotMapped": {
     "defaultMessage": "No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.",
-    "description": "Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog."
+    "description": "Shown as an error under the filter rules of a side panel that lists the people in a data file, when a rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog."
   },
   "protocolBuilder.dataFileRules.ruleDynamicAttribute": {
     "defaultMessage": "This rule compares a dynamic attribute, but the data file does not contain the values of dynamic attributes. Choose another attribute, or delete the rule.",
-    "description": "Shown under a filter rule of a side panel that lists the people in a data file, when the rule compares a dynamic attribute. A dynamic attribute is a value that is worked out during the interview from other values, so the rows of a file have none."
+    "description": "Shown as an error under the filter rules of a side panel that lists the people in a data file, when a rule compares a dynamic attribute. A dynamic attribute is a value that is worked out during the interview from other values, so the rows of a file have none."
   },
   "protocolBuilder.describeProtocolProblems.additionalAttributes": {
     "defaultMessage": "Additional attributes",
@@ -3489,7 +3481,7 @@
   },
   "protocolBuilder.dynamicText.ifRow": {
     "defaultMessage": "If {rules}",
-    "description": "Caption of the first case of conditional text or of a conditional section: the case applies when its rules are met. rules is those rules as a phrase, such as “Age is at least 18” or “Age is at least 18 and Employed is Yes”."
+    "description": "Caption of the first case of conditional text or of a conditional section: the case applies when its rules are met. rules is those rules as a phrase, such as “Age is at least 18” or “Age is at least 18 and Employed is true”."
   },
   "protocolBuilder.dynamicText.interviewId": {
     "defaultMessage": "Interview ID",
@@ -3524,12 +3516,8 @@
     "description": "Shown under “Conditional text” and “Conditional section” in the Insert menu of a text editor in which neither can be added, such as a translation."
   },
   "protocolBuilder.dynamicText.needsAnswerLabels": {
-    "defaultMessage": "Add labels for its yes and no answers first",
+    "defaultMessage": "Add labels for its true and false answers first",
     "description": "Second line of an entry in the insert-a-value menu that cannot be chosen yet. The entry is a Boolean attribute without its own words for its two answers, so the text has nothing in the protocol’s languages to show for it. The researcher can add those words where the attribute is set up."
-  },
-  "protocolBuilder.dynamicText.no": {
-    "defaultMessage": "No",
-    "description": "Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is no."
   },
   "protocolBuilder.dynamicText.noRules": {
     "defaultMessage": "(no rules yet)",
@@ -3558,10 +3546,6 @@
   "protocolBuilder.dynamicText.versionOtherwise": {
     "defaultMessage": "Otherwise",
     "description": "Label of the last case of conditional text, of a conditional section or of a dynamic attribute whose cases depend on rules: the case that applies when none of the cases above does."
-  },
-  "protocolBuilder.dynamicText.yes": {
-    "defaultMessage": "Yes",
-    "description": "Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is yes."
   },
   "protocolBuilder.edgeTypeConnections.unavailableOneNodeType": {
     "defaultMessage": "Its allowed connections do not include an edge between two nodes of type {nodeType}.",
@@ -4538,10 +4522,6 @@
   "protocolBuilder.functions.nodeNumberPosition": {
     "defaultMessage": "The node’s position in the order in which the nodes of its type were added.",
     "description": "Says what the function Node number gives, under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes. The first node that was added is 1, the second is 2, and so on."
-  },
-  "protocolBuilder.functions.nodeTypePlaceholder": {
-    "defaultMessage": "Choose a node type",
-    "description": "Shown in the node type control of the function Number of nodes before the researcher has chosen the node type whose nodes it counts."
   },
   "protocolBuilder.functions.nodeTypeRequired": {
     "defaultMessage": "Choose a node type.",
@@ -11637,7 +11617,7 @@
   },
   "protocolBuilder.ruleDescription.encryptedFunction": {
     "defaultMessage": "This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer."
+    "description": "Shown as an error under a list of rules when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer."
   },
   "protocolBuilder.ruleDescription.functionComparison": {
     "defaultMessage": "{function} {comparison}",
@@ -11653,15 +11633,15 @@
   },
   "protocolBuilder.ruleDescription.functionReadsNoEntity": {
     "defaultMessage": "A filter can compare only the result of a function that reads the node or the edge that is filtered, and not both. This rule compares another function. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the list of rules that filter the nodes and edges of a stage. A function is a calculation that Network Canvas provides, such as Number of nodes. The function has to read a value of the node that is filtered or of the edge that is filtered, and not of both, because any other result would be the same for every node and edge or could not be worked out."
+    "description": "Shown as an error under the list of rules that filter the nodes and edges of a stage. A function is a calculation that Network Canvas provides, such as Number of nodes. The function has to read a value of the node that is filtered or of the edge that is filtered, and not of both, because any other result would be the same for every node and edge or could not be worked out."
   },
   "protocolBuilder.ruleDescription.functionReadsOther": {
     "defaultMessage": "This rule compares the result of a function that reads a value which is not available in this panel. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Node number. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used."
+    "description": "Shown as an error under the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Node number. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used."
   },
   "protocolBuilder.ruleDescription.functionReadsStage": {
     "defaultMessage": "This rule compares the result of a function that reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Node number. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview."
+    "description": "Shown as an error under the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Node number. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview."
   },
   "protocolBuilder.ruleDescription.interviewLabel": {
     "defaultMessage": "Interview",
@@ -11677,95 +11657,103 @@
   },
   "protocolBuilder.ruleDescription.problemDuplicateId": {
     "defaultMessage": "Another rule in this set has the same identifier, so this protocol cannot be saved with both. Edit or delete the rule.",
-    "description": "Shown on the rows of both rules in a rule set that share one internal identifier. Opening and saving either rule gives it a fresh one."
+    "description": "Shown as an error under a list of rules, once for each of the two rules that share one internal identifier. Opening and saving either rule gives it a fresh one."
+  },
+  "protocolBuilder.ruleDescription.problemEdgeTypeOutOfReach": {
+    "defaultMessage": "This rule refers to an edge type that these rules are not checked against. Edit or delete the rule.",
+    "description": "Shown as an error under the rules of a case when a rule names an edge type other than the type of the edge that the rules of the case are checked against. An edge type is a kind of relationship between two network members, such as a friendship."
   },
   "protocolBuilder.ruleDescription.problemEncryptedAttribute": {
     "defaultMessage": "This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example \"is exactly\" or \"contains\". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all."
+    "description": "Shown as an error under a list of rules when the rule compares the answers to an encrypted attribute, for example \"is exactly\" or \"contains\". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all."
   },
   "protocolBuilder.ruleDescription.problemEncryptedDynamicAttribute": {
     "defaultMessage": "This rule compares a dynamic attribute that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the dynamic attribute has an answer. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule compares a dynamic attribute whose value comes from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. A dynamic attribute is a value that is worked out during the interview from other values. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a dynamic attribute are those that check whether it has an answer."
+    "description": "Shown as an error under a list of rules when the rule compares a dynamic attribute whose value comes from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. A dynamic attribute is a value that is worked out during the interview from other values. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a dynamic attribute are those that check whether it has an answer."
   },
   "protocolBuilder.ruleDescription.problemFunctionNotOffered": {
     "defaultMessage": "This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file."
+    "description": "Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file."
   },
   "protocolBuilder.ruleDescription.problemIncomplete": {
     "defaultMessage": "This rule is not complete. Edit it to fill in every part, or delete it.",
-    "description": "Shown on a rule’s row in the rule list when one of the rule’s parts was never answered."
+    "description": "Shown as an error under a list of rules when one of the rule’s parts was never answered."
   },
   "protocolBuilder.ruleDescription.problemInvalidOperand": {
     "defaultMessage": "This rule compares its attribute against a value of the wrong kind for the attribute’s type. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the stored comparison value is of a kind the attribute is never answered with, so the interview could never match it."
+    "description": "Shown as an error under a list of rules when the stored comparison value is of a kind the attribute is never answered with, so the interview could never match it."
   },
   "protocolBuilder.ruleDescription.problemInvalidOperator": {
     "defaultMessage": "This rule uses an operator that is not valid for its attribute type. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the comparison the rule makes is not one the protocol allows for that kind of attribute — usually because someone changed the attribute after the rule was written."
+    "description": "Shown as an error under a list of rules when the comparison the rule makes is not one the protocol allows for that kind of attribute — usually because someone changed the attribute after the rule was written."
   },
   "protocolBuilder.ruleDescription.problemInvalidPattern": {
     "defaultMessage": "This rule compares its attribute against a pattern that is not a valid regular expression, so the interview cannot apply the rule. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule’s comparison value is meant to be a regular expression and will not compile. \"The interview\" is the session a participant takes."
+    "description": "Shown as an error under a list of rules when the rule’s comparison value is meant to be a regular expression and will not compile. \"The interview\" is the session a participant takes."
   },
   "protocolBuilder.ruleDescription.problemInvalidPresenceOperator": {
     "defaultMessage": "This rule asks whether an entity type is present, but uses an operator that cannot ask that. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when a rule about whether any node or edge of a type exists at all uses a comparison that cannot answer that question."
+    "description": "Shown as an error under a list of rules when a rule about whether any node or edge of a type exists at all uses a comparison that cannot answer that question."
   },
   "protocolBuilder.ruleDescription.problemMissingAttribute": {
     "defaultMessage": "This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the attribute the rule asks about has been deleted. An attribute is one variable a study records about a node, an edge or the ego."
+    "description": "Shown as an error under a list of rules when the attribute the rule asks about has been deleted. An attribute is one variable a study records about a node, an edge or the ego."
   },
   "protocolBuilder.ruleDescription.problemMissingEdgeType": {
     "defaultMessage": "This rule refers to an edge type that is no longer in the codebook. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the edge type the rule names has been deleted. An edge is a relationship between two network members; the codebook is the protocol’s definition of the types and attributes a study records."
+    "description": "Shown as an error under a list of rules when the edge type the rule names has been deleted. An edge is a relationship between two network members; the codebook is the protocol’s definition of the types and attributes a study records."
   },
   "protocolBuilder.ruleDescription.problemMissingEgo": {
     "defaultMessage": "This rule refers to the ego, but this protocol no longer defines any ego attributes. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more."
+    "description": "Shown as an error under a list of rules when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more."
   },
   "protocolBuilder.ruleDescription.problemMissingFunction": {
     "defaultMessage": "This rule compares the result of a function whose parameters are no longer in the protocol. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted."
+    "description": "Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted."
   },
   "protocolBuilder.ruleDescription.problemMissingId": {
     "defaultMessage": "This rule has no identifier, so this protocol cannot be saved with it. Edit the rule to give it one, or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule carries no internal identifier. Nothing on screen asks for one — opening and saving the rule supplies it — so the sentence names that repair."
+    "description": "Shown as an error under a list of rules when the rule carries no internal identifier. Nothing on screen asks for one — opening and saving the rule supplies it — so the sentence names that repair."
   },
   "protocolBuilder.ruleDescription.problemMissingNodeType": {
     "defaultMessage": "This rule refers to a node type that is no longer in the codebook. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the node type the rule names has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records."
+    "description": "Shown as an error under a list of rules when the node type the rule names has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records."
   },
   "protocolBuilder.ruleDescription.problemMissingOption": {
     "defaultMessage": "This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule names one of a multiple-choice attribute’s options and that option has since been renamed or deleted."
+    "description": "Shown as an error under a list of rules when the rule names one of a multiple-choice attribute’s options and that option has since been renamed or deleted."
+  },
+  "protocolBuilder.ruleDescription.problemNodeTypeOutOfReach": {
+    "defaultMessage": "This rule refers to a node type that these rules are not checked against. Edit or delete the rule.",
+    "description": "Shown as an error under the rules of a case when a rule names a node type other than the type of the node that the rules of the case are checked against. A node type is a kind of network member that the study records, such as a person or a place."
   },
   "protocolBuilder.ruleDescription.problemUnknownTarget": {
     "defaultMessage": "This rule does not say what it is about. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule never recorded what it is about: a node, an edge, the ego (the person being interviewed), the interview, or the result of a function."
+    "description": "Shown as an error under a list of rules when the rule never recorded what it is about: a node, an edge, the ego (the person being interviewed), the interview, or the result of a function."
   },
   "protocolBuilder.ruleDescription.problemUnusableDateImpossible": {
     "defaultMessage": "This rule compares its attribute against “{value}”, which is not a date on the calendar. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule’s stored date is the right shape but not a real date, e.g. 31 February. value is the stored date, unchanged."
+    "description": "Shown as an error under a list of rules when the rule’s stored date is the right shape but not a real date, e.g. 31 February. value is the stored date, unchanged."
   },
   "protocolBuilder.ruleDescription.problemUnusableDateOutOfRange": {
     "defaultMessage": "This rule compares its attribute against “{value}”, which is outside the dates that attribute can record. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule’s stored date falls outside the range the attribute’s own date picker offers. value is the stored date, unchanged."
+    "description": "Shown as an error under a list of rules when the rule’s stored date falls outside the range the attribute’s own date picker offers. value is the stored date, unchanged."
   },
   "protocolBuilder.ruleDescription.problemUnusableDateWrongResolution": {
     "defaultMessage": "This rule compares its attribute against “{value}”, but the attribute is now answered with {resolution}. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the attribute records dates at a different precision from the one the rule’s date is written at. value is the stored date, unchanged; resolution is a noun phrase such as \"a year\"."
+    "description": "Shown as an error under a list of rules when the attribute records dates at a different precision from the one the rule’s date is written at. value is the stored date, unchanged; resolution is a noun phrase such as \"a year\"."
   },
   "protocolBuilder.ruleDescription.problemUnusableNumberOptionCount": {
     "defaultMessage": "This rule compares the number of selected options against {value}. This attribute offers {optionCount, plural, one {# option} other {# options}}, so between 0 and {optionCount, number} of them can be selected. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule counts how many options a multiple-choice attribute was answered with and names a count the option list puts out of reach. value is the number the rule names; optionCount is how many options the attribute offers."
+    "description": "Shown as an error under a list of rules when the rule counts how many options a multiple-choice attribute was answered with and names a count the option list puts out of reach. value is the number the rule names; optionCount is how many options the attribute offers."
   },
   "protocolBuilder.ruleDescription.problemUnusableNumberScale": {
     "defaultMessage": "This rule compares its attribute against {value}. The attribute is answered on a scale from {min} to {max}. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the attribute records a reading on a fixed scale and the rule names a number off it. value is the number the rule names; min and max are the ends of the scale."
+    "description": "Shown as an error under a list of rules when the attribute records a reading on a fixed scale and the rule names a number off it. value is the number the rule names; min and max are the ends of the scale."
   },
   "protocolBuilder.ruleDescription.problemUnusableOption": {
     "defaultMessage": "This rule compares its attribute against {describedAs}, which cannot be one of that attribute’s choices. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the stored comparison value is of no kind an authored option could ever be. describedAs is a noun phrase naming that kind, e.g. \"a Boolean value\"."
+    "description": "Shown as an error under a list of rules when the stored comparison value is of no kind an authored option could ever be. describedAs is a noun phrase naming that kind, e.g. \"a Boolean value\"."
   },
   "protocolBuilder.ruleDescription.subjectAlterAttribute": {
     "defaultMessage": "{entity} where {attribute}",
@@ -11793,19 +11781,19 @@
   },
   "protocolBuilder.ruleDescription.targetNotOfferedEdge": {
     "defaultMessage": "This rule is about an edge, but the rules in this rule set cannot ask about edges. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to."
+    "description": "Shown as an error under a list of rules when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedEgo": {
     "defaultMessage": "This rule is about the ego, but the rules in this rule set cannot ask about the ego. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to."
+    "description": "Shown as an error under a list of rules when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedInterview": {
     "defaultMessage": "This rule is about the interview, but the rules in this rule set cannot ask about the interview. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule compares a dynamic attribute of the interview and this kind of rule set is not allowed to: a filter of nodes and edges, for which the value would be the same every time."
+    "description": "Shown as an error under a list of rules when the rule compares a dynamic attribute of the interview and this kind of rule set is not allowed to: a filter of nodes and edges, for which the value would be the same every time."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedNode": {
     "defaultMessage": "This rule is about a node, but the rules in this rule set cannot ask about nodes. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to."
+    "description": "Shown as an error under a list of rules when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.unnamedFunction": {
     "defaultMessage": "a function",
@@ -11836,8 +11824,8 @@
     "description": "Guidance under the comparison control, for a rule about a function, such as Number of edges, whose result for the node can also be compared with its results for the other nodes of the same node type. “Is the highest” and “Is the lowest” are the first words of two of the choices of that control (“is the highest among nodes of its type” and “is the lowest among nodes of its type”), and must match their translations."
   },
   "protocolBuilder.ruleEditor.description": {
-    "defaultMessage": "Rules are used to filter the data in your study. You can use them to show or hide nodes and edges based on their attributes. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic> and <networkFiltering>network filtering</networkFiltering>.",
-    "description": "Opening paragraph of the rule editor. Nodes are the members of an interview network and edges the relationships between them. The two tags wrap the link text for documentation articles: skip logic decides whether a stage is shown to a participant, network filtering narrows what a stage works on."
+    "defaultMessage": "A rule is a condition that the data of an interview either meets or does not meet. Rules can decide whether a stage is skipped, which nodes and edges a stage shows, which wording or section participants see, and the value of a dynamic attribute. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic>, <networkFiltering>network filtering</networkFiltering>, <conditionalText>conditional text and conditional sections</conditionalText>, and <dynamicAttributes>dynamic attributes</dynamicAttributes>.",
+    "description": "Opening paragraph of the rule editor, which is the same wherever a rule is written: in skip logic, in a filter, in conditional text, in a conditional section and in a dynamic attribute. Nodes are the members of an interview network and edges the relationships between them. Each tag wraps the link text for a documentation article: skip logic decides whether a stage is shown to a participant, network filtering narrows what a stage works on, conditional text and conditional sections are parts of the text of an interview that are shown only when their rules are met, and a dynamic attribute is a value that is worked out during the interview from other values."
   },
   "protocolBuilder.ruleEditor.edgeAttributeEmpty": {
     "defaultMessage": "This edge type has no attributes a rule can compare.",
@@ -11848,12 +11836,16 @@
     "description": "Label of the control where a researcher chooses which attribute of an edge — a relationship between network members — a rule asks about."
   },
   "protocolBuilder.ruleEditor.edgeTypeHint": {
-    "defaultMessage": "Choose an edge type to base your rule on. Remember you can add multiple rules if you need to cover different types.",
+    "defaultMessage": "Choose an edge type to base your rule on. Each rule is about one edge type.",
     "description": "Guidance under the control where a researcher chooses which kind of edge a rule is about. One rule covers one type, so several types need several rules."
   },
   "protocolBuilder.ruleEditor.edgeTypeLabel": {
     "defaultMessage": "Edge type",
     "description": "Label of the control where a researcher chooses which kind of edge — which kind of relationship between network members — a rule is about."
+  },
+  "protocolBuilder.ruleEditor.edgeTypeUnavailable": {
+    "defaultMessage": "These rules are checked against an edge of the type {type}.",
+    "description": "The reason that an edge type cannot be chosen for a rule of conditional text or of a dynamic attribute: the rules are checked against one edge (a relationship between two network members), which is always of another type. Shown over the edge type, which is drawn faded, and shown as an error where a stored rule names the type. type is the name that the researcher gave to the type of that edge, such as Friendship."
   },
   "protocolBuilder.ruleEditor.egoAttributeEmpty": {
     "defaultMessage": "This protocol has no ego attributes that a rule can compare.",
@@ -11940,12 +11932,16 @@
     "description": "Label of the control where a researcher chooses which attribute of a node — a member of the interview network — a rule asks about."
   },
   "protocolBuilder.ruleEditor.nodeTypeHint": {
-    "defaultMessage": "Choose a node type to base your rule on. Remember you can add multiple rules if you need to cover different types.",
+    "defaultMessage": "Choose a node type to base your rule on. Each rule is about one node type.",
     "description": "Guidance under the control where a researcher chooses which kind of node a rule is about. One rule covers one type, so several types need several rules."
   },
   "protocolBuilder.ruleEditor.nodeTypeLabel": {
     "defaultMessage": "Node type",
     "description": "Label of the control where a researcher chooses which kind of node — which kind of network member — a rule is about."
+  },
+  "protocolBuilder.ruleEditor.nodeTypeUnavailable": {
+    "defaultMessage": "These rules are checked against a node of the type {type}.",
+    "description": "The reason that a node type cannot be chosen for a rule of conditional text, of a conditional section or of a dynamic attribute: the rules are checked against one node, which is always of another type. Shown over the node type, which is drawn faded, and shown as an error where a stored rule names the type. type is the name that the researcher gave to the type of that node, such as Person."
   },
   "protocolBuilder.ruleEditor.operatorLabel": {
     "defaultMessage": "Operator",
@@ -12172,8 +12168,8 @@
     "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute of the node (network member) that the text refers to."
   },
   "protocolBuilder.ruleSet.conditionTargetNodeEdges": {
-    "defaultMessage": "Edges - whether the node has an edge, or an attribute of one.",
-    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes."
+    "defaultMessage": "Edge - match an edge that the node has, or one of its attributes.",
+    "description": "Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes, either that it has an edge of some type at all, or that an attribute of such an edge has a particular value."
   },
   "protocolBuilder.ruleSet.conditionTargetOwnEdge": {
     "defaultMessage": "Edge - compare one of the attributes of the edge.",
@@ -12203,17 +12199,9 @@
     "defaultMessage": "Please create at least one rule.",
     "description": "Shown when a researcher has switched a rule builder on and created no rules, or deleted the last one. Also the rule-set field’s own required message, so both read alike."
   },
-  "protocolBuilder.ruleSet.summaryCodebook": {
-    "defaultMessage": "{count, plural, =1 {Rule {position, number} no longer works with this protocol's codebook. Open it to fix it, or delete it.} other {# of these rules no longer work with this protocol's codebook. Open each marked rule to fix it, or delete it.}}",
-    "description": "The one error a rule-set field shows when a rule was finished and the protocol moved under it — an attribute or a type it names has been renamed, retyped or deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records. count is how many rules are affected; position is the 1-based position of the single affected rule."
-  },
-  "protocolBuilder.ruleSet.summaryUnfinished": {
-    "defaultMessage": "{count, plural, =1 {Rule {position, number} is not finished. Open it to fill in every part, or delete it.} other {# of these rules are not finished. Open each marked rule to fill in every part, or delete it.}}",
-    "description": "The one error a rule-set field shows when a rule was never completed. count is how many rules are affected; position is the 1-based position of the single affected rule."
-  },
-  "protocolBuilder.ruleSet.summaryUnusable": {
-    "defaultMessage": "{count, plural, =1 {Rule {position, number} cannot be used as it stands. Open it to fix it, or delete it.} other {# of these rules cannot be used as they stand. Open each marked rule to fix it, or delete it.}}",
-    "description": "The one error a rule-set field shows when its rules are exactly as the researcher wrote them and the protocol still cannot use them where they sit. count is how many rules are affected; position is the 1-based position of the single affected rule, as the researcher counts the rows on screen. Each row also carries its own message saying what is wrong with it."
+  "protocolBuilder.ruleSet.problemOfRule": {
+    "defaultMessage": "Rule {position, number}: {problem}",
+    "description": "One of the errors of a list of rules that contains more than one rule. position is the place of the rule in the list, counted from 1. problem is a sentence, or several, that says what is wrong with that rule, such as “This rule is not complete. Edit it to fill in every part, or delete it.”."
   },
   "protocolBuilder.ruleSet.targetEdge": {
     "defaultMessage": "Edge - match an edge type or one of its attributes.",
@@ -12533,7 +12521,7 @@
   },
   "protocolBuilder.shortRule.exactly": {
     "defaultMessage": "{attribute} is {value}",
-    "description": "One rule, written briefly, such as “employed is Yes”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+    "description": "One rule, written briefly, such as “employed is true”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
   },
   "protocolBuilder.shortRule.fewest": {
     "defaultMessage": "{attribute} is the lowest among nodes of its type",
@@ -12561,7 +12549,7 @@
   },
   "protocolBuilder.shortRule.not": {
     "defaultMessage": "{attribute} is not {value}",
-    "description": "One rule, written briefly, such as “employed is not Yes”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
+    "description": "One rule, written briefly, such as “employed is not true”. attribute is the name of an attribute, or a function in words; value is what it is compared with."
   },
   "protocolBuilder.skipDestination.finish": {
     "defaultMessage": "End interview",
@@ -13406,10 +13394,6 @@
   "protocolBuilder.summary.behaviours.repositioningenabled": {
     "defaultMessage": "Repositioning enabled",
     "description": "Row label in the behaviours table of a stage in the printable protocol summary; its value says whether participants may drag nodes to new positions."
-  },
-  "protocolBuilder.summary.boolean": {
-    "defaultMessage": "{value, select, true {TRUE} other {FALSE}}",
-    "description": "Display of a boolean value in the printable summary. Stored values are unchanged."
   },
   "protocolBuilder.summary.label.aPIKey": {
     "defaultMessage": "API Key",

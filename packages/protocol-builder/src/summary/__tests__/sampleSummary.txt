@@ -1132,7 +1132,7 @@ discuss_network_research
 (attribute type: Boolean)
 <td>
 <em>
-TRUE
+true
 <h2>
 Customize built-in wording
 <table>
@@ -1931,12 +1931,14 @@ Next available stage
 <td>
 Rules
 <td>
+<span data-rule-part="subject">
 <span aria-hidden="true">
 <span aria-hidden="true">
 <span dir="auto">
 <strong>
 <bdi dir="ltr">
 Clinic
+<span data-rule-part="predicate">
 <span data-rule-part="operator">
 does not exist
 <h2>
@@ -2128,7 +2130,7 @@ Behaviors
 Automatic layout enabled
 <td>
 <em>
-TRUE
+true
 <h2>
 Interviewer Script
 <div id="stage-903709bb-8e63-5216-8d64-20f49dc3d855">
@@ -2154,12 +2156,14 @@ Next available stage
 <td>
 Rules
 <td>
+<span data-rule-part="subject">
 <span aria-hidden="true">
 <span aria-hidden="true">
 <span dir="auto">
 <strong>
 <bdi dir="ltr">
 Classmate
+<span data-rule-part="predicate">
 <span data-rule-part="operator">
 does not exist
 <h2>
@@ -2324,12 +2328,14 @@ Next available stage
 <td>
 Rules
 <td>
+<span data-rule-part="subject">
 <span aria-hidden="true">
 <span aria-hidden="true">
 <span dir="auto">
 <strong>
 <bdi dir="ltr">
 Classmate
+<span data-rule-part="predicate">
 <span data-rule-part="operator">
 exists
 <h2>
@@ -2777,12 +2783,14 @@ Next available stage
 <td>
 Rules
 <td>
+<span data-rule-part="subject">
 <span aria-hidden="true">
 <span aria-hidden="true">
 <span dir="auto">
 <strong>
 <bdi dir="ltr">
 Person
+<span data-rule-part="predicate">
 <span data-rule-part="operator">
 exists
 and
@@ -2916,13 +2924,13 @@ Behaviors
 Repositioning enabled
 <td>
 <em>
-TRUE
+true
 <tr>
 <td>
 Freedraw enabled
 <td>
 <em>
-TRUE
+true
 <h2>
 Presets
 <h2>
@@ -3389,7 +3397,7 @@ Label
 <tr>
 <td>
 <em>
-TRUE
+true
 <td>
 <span lang="en" dir="ltr">
 <p>
@@ -3399,7 +3407,7 @@ Yes
 <tr>
 <td>
 <em>
-FALSE
+false
 <td>
 <span lang="en" dir="ltr">
 <p>
@@ -4180,7 +4188,7 @@ Label
 <tr>
 <td>
 <em>
-TRUE
+true
 <td>
 <span lang="en" dir="ltr">
 <p>
@@ -4188,7 +4196,7 @@ Visited
 <tr>
 <td>
 <em>
-FALSE
+false
 <td>
 <span lang="en" dir="ltr">
 <p>

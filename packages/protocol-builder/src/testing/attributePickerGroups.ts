@@ -25,7 +25,7 @@ export const ANOTHER_FIELD =
   'Another field on this stage already uses this attribute.';
 const UNVALIDATED =
   'The Household stage sets this attribute without validation, so it cannot also be collected here.';
-const NO_LABELS = 'Add labels for its yes and no answers first.';
+const NO_LABELS = 'Add labels for its true and false answers first.';
 
 /**
  * The names that text uses for two dynamic attributes of the node's type,

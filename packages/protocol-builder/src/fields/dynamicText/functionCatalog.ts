@@ -405,6 +405,54 @@ export const functionUseWords = (
     });
   });
 
+/**
+ * A part of a function in words: words as they are, or a node type or an edge
+ * type that one of its parameters names, which its pill draws with a mark.
+ */
+export type FunctionUsePart =
+  | string
+  | Readonly<{ entity: 'node' | 'edge'; type: string; name: string }>;
+
+/**
+ * A use of a function in the same words as `functionUseText`, with each node
+ * type and edge type that its parameters name as a part of its own.
+ */
+export const functionUseParts = (
+  intl: IntlShape,
+  use: FunctionUseWords,
+  names: FunctionValueNames,
+): readonly FunctionUsePart[] => {
+  const words = functionUseWords(intl, use, names);
+  const types = functionParameters(use.function).flatMap((parameter) => {
+    const entity = typedEntityOf(parameter);
+    return parameterValuesOf(use, parameter).map((value) =>
+      entity !== undefined && typeof value === 'string' && value !== ''
+        ? { entity, type: value }
+        : undefined,
+    );
+  });
+  return functionPieces(intl, use.function, words).map((piece) => {
+    if (typeof piece === 'string') return piece;
+    const name = words[piece] ?? '';
+    const type = types[piece];
+    return type === undefined ? name : { ...type, name };
+  });
+};
+
+const PARTS_MARK = '\uE002';
+
+/**
+ * The parts of a function that is read on one of two nodes, inside the words
+ * that `ofEntity` puts round it to say which node.
+ */
+export const partsOfEntity = <Part>(
+  parts: readonly Part[],
+  ofEntity: (text: string) => string,
+): readonly (Part | string)[] => {
+  const [before = '', after = ''] = ofEntity(PARTS_MARK).split(PARTS_MARK);
+  return [before, ...parts, after].filter((part) => part !== '');
+};
+
 /** A stored use of a function, read leniently: undefined if it is not one. */
 const asFunctionUse = (value: unknown): FunctionUse | undefined => {
   const parsed = FunctionUseSchema.safeParse(value);

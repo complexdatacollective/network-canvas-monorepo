@@ -538,7 +538,11 @@ describe('the rules of a dynamic attribute', () => {
       },
       FRIEND_OWNER,
     );
-    const rule = await openRule(user, dialog, /^age is greater than 17/);
+    const rule = await openRule(
+      user,
+      dialog,
+      /^Edit rule: age .* is greater than 17/,
+    );
     await user.click(rule.getByRole('combobox', { name: /^Node attribute/ }));
     const reader = await screen.findByRole('option', { name: /^reader one/ });
     expect(reader).toHaveAttribute('aria-disabled', 'true');
@@ -578,7 +582,11 @@ describe('the rules of a dynamic attribute', () => {
       },
       INTERVIEW_OWNER,
     );
-    const rule = await openRule(user, dialog, /^household size is/);
+    const rule = await openRule(
+      user,
+      dialog,
+      /^Edit rule: household size .* is/,
+    );
     await user.click(rule.getByRole('combobox', { name: /attribute/i }));
     for (const name of [/^edited one/, /^reader one/]) {
       expect(await screen.findByRole('option', { name })).toHaveAttribute(
@@ -683,11 +691,28 @@ describe('the rules of a dynamic attribute', () => {
       );
       expect(
         dialog.getByRole('button', {
-          name: 'Number of edges (Knows) is the highest among nodes of its type',
+          name: 'Edit rule: Number of edges (Knows) (function) is the highest among nodes of its type',
         }),
       ).toBeVisible();
     },
   );
+
+  it('take the keyboard to the node types when a save is refused because none is chosen', async () => {
+    const { user, dialog, onSave } = await renderEditor({}, INTERVIEW_OWNER);
+    await user.type(dialog.getByRole('textbox', { name: /^Name/ }), 'count');
+    await user.selectOptions(
+      dialog.getByRole('combobox', { name: /^Type/ }),
+      'Number',
+    );
+    await user.click(await dialog.findByRole('combobox', { name: /^Value/ }));
+    await user.click(
+      await screen.findByRole('option', { name: /^Number of nodes/ }),
+    );
+    const [first] = await dialog.findAllByRole('radio');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(onSave).not.toHaveBeenCalled();
+  });
 
   it('name a function that is not saved yet, with its parameters as they are now', async () => {
     const { user, dialog } = await renderEditor(
@@ -712,14 +737,14 @@ describe('the rules of a dynamic attribute', () => {
     const rule = await openRule(
       user,
       dialog,
-      /^Number of edges \(any type\) is the highest/,
+      /^Edit rule: Number of edges \(any type\) .* is the highest/,
     );
     await user.click(rule.getByRole('button', { name: /any type/ }));
     await user.click(await screen.findByRole('option', { name: /^Knows/ }));
     await saveRule(user);
     expect(
       await dialog.findByRole('button', {
-        name: 'Number of edges (Knows) is the highest among nodes of its type',
+        name: 'Edit rule: Number of edges (Knows) (function) is the highest among nodes of its type',
       }),
     ).toBeVisible();
 
@@ -733,15 +758,19 @@ describe('the rules of a dynamic attribute', () => {
     );
     await saveRule(user);
     expect(
-      await dialog.findByRole('button', { name: 'Node number has an answer' }),
+      await dialog.findByRole('button', {
+        name: 'Edit rule: Node number (function) has an answer',
+      }),
     ).toBeVisible();
-    expect(
-      dialog
-        .getAllByRole('button', { name: /^Remove rule: / })
-        .map((button) => button.getAttribute('aria-label')),
-    ).toEqual([
-      'Remove rule: Number of edges (Knows) is the highest among nodes of its type',
-      'Remove rule: Node number has an answer',
-    ]);
+    const [first, second, ...others] = dialog.getAllByRole('button', {
+      name: /^Delete rule: /,
+    });
+    expect(first).toHaveAccessibleName(
+      'Delete rule: Number of edges (Knows) (function) is the highest among nodes of its type',
+    );
+    expect(second).toHaveAccessibleName(
+      'Delete rule: Node number (function) has an answer',
+    );
+    expect(others).toEqual([]);
   });
 });

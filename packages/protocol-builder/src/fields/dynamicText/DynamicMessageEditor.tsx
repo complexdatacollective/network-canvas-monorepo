@@ -709,7 +709,7 @@ export function DynamicMessageEditor({
                       intl,
                       naming,
                       locale,
-                      conditionSentence: environment.conditionSentence,
+                      conditionReading: environment.conditionReading,
                       conditions: conditionValues,
                     },
                     logic,

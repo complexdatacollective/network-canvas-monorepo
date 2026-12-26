@@ -405,7 +405,7 @@ describe('steps through dialogs and the codebook', () => {
       screen.getByRole('option', { name: 'Create “nominated_early”' }),
     );
     await harness.user.click(
-      await within(dialog).findByRole('radio', { name: 'True' }),
+      await within(dialog).findByRole('radio', { name: 'true' }),
     );
     await harness.user.click(
       within(dialog).getByRole('button', { name: 'Save' }),

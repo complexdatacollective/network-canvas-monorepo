@@ -19,7 +19,7 @@ import {
   ruleSetIssues,
   ruleSetProblem,
   ruleSetTargets,
-  ruleSetValidationMessage,
+  ruleSetErrors,
 } from '../ruleSet.ts';
 import { testCodebook } from './fixtures.ts';
 
@@ -130,14 +130,10 @@ describe('ruleSetProblem', () => {
       );
       // And the field says the same, which is what blocks the stage save.
       expect(
-        ruleSetValidationMessage(
-          { join, rules: [presenceRule('a')] },
-          codebook,
-          targets,
-        ),
-      ).toBe(
+        ruleSetErrors({ join, rules: [presenceRule('a')] }, codebook, targets),
+      ).toEqual([
         'These rules record a way of combining them that this protocol cannot use. Edit or delete a rule to clear it.',
-      );
+      ]);
     }
   });
 
@@ -173,7 +169,6 @@ describe('ruleSetIssues', () => {
     expect(issues).toEqual([
       {
         position: 2,
-        summary: 'codebook',
         message:
           'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
       },
@@ -196,7 +191,6 @@ describe('ruleSetIssues', () => {
     ).toEqual([
       {
         position: 1,
-        summary: 'unfinished',
         message:
           'This rule is not complete. Edit it to fill in every part, or delete it.',
       },
@@ -387,13 +381,8 @@ const rulesFor = (code: RuleProblemCode): RuleDraft[] => {
 };
 
 /**
- * Every problem a rule can have reaches the researcher, in both places.
- *
- * The rule LIST renders `describeRule`'s problems as they come, so a problem
- * that reaches `ruleSetIssues` with its own message is a problem the row
- * marks; the field's verdict is what refuses the stage save. The list this
- * replaced named the reportable codes by hand and left `incomplete` and
- * `unknownTarget` out of both.
+ * Every problem a rule can have reaches the researcher: the field's errors are
+ * `describeRule`'s problems as they come, and they refuse the stage save.
  */
 describe('every problem a rule can have', () => {
   it('has a rule to demonstrate it', () => {
@@ -430,15 +419,10 @@ describe('every problem a rule can have', () => {
       expect.objectContaining({ position: 1, message: problem?.message }),
     );
     expect(
-      ruleSetValidationMessage(
-        { join: 'AND', rules },
-        codebook,
-        filterTargets,
-        {
-          functions: FILTER_FUNCTIONS,
-        },
-      ),
-    ).toEqual(expect.any(String));
+      ruleSetErrors({ join: 'AND', rules }, codebook, filterTargets, {
+        functions: FILTER_FUNCTIONS,
+      }),
+    ).toContainEqual(expect.stringContaining(problem?.message ?? ''));
   });
 });
 
@@ -475,7 +459,6 @@ describe('a rule on an encrypted attribute', () => {
     expect(readAs(site)).toEqual([
       {
         position: 1,
-        summary: 'unusable',
         message:
           'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
       },
@@ -520,63 +503,64 @@ describe('a rule on an encrypted attribute', () => {
       ),
     ).toEqual(['encryptedAttribute']);
     expect(
-      ruleSetValidationMessage({ rules: [encryptedRule] }, codebook, targets),
-    ).toBe(
-      'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-    );
+      ruleSetErrors({ rules: [encryptedRule] }, codebook, targets),
+    ).toEqual([
+      'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+    ]);
   });
 });
 
-describe('ruleSetValidationMessage', () => {
-  it('says that a rule comparing a deleted function cannot be used, not that the codebook changed', () => {
+describe('ruleSetErrors', () => {
+  it('says what is wrong with a rule comparing a deleted function, not that the codebook changed', () => {
     // The parameters of a function belong to the text's owner, not to the
     // codebook.
     expect(
-      ruleSetValidationMessage(
+      ruleSetErrors(
         { rules: [RULE_BY_PROBLEM.missingFunction] },
         codebook,
         targets,
         { functions: FILTER_FUNCTIONS },
       ),
-    ).toBe(
-      'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-    );
+    ).toEqual([
+      'This rule compares the result of a function whose parameters are no longer in the protocol. Edit or delete the rule.',
+    ]);
   });
 
-  it('reports the shape problem before looking at the codebook', () => {
-    expect(ruleSetValidationMessage({ rules: [] }, codebook, targets)).toBe(
+  it('asks for a rule where there is none', () => {
+    expect(ruleSetErrors({ rules: [] }, codebook, targets)).toEqual([
       'Please create at least one rule.',
-    );
+    ]);
   });
 
   it('names the one rule that has to be fixed', () => {
     expect(
-      ruleSetValidationMessage(
+      ruleSetErrors(
         { join: 'OR', rules: [presenceRule('a'), danglingAttributeRule('b')] },
         codebook,
         targets,
       ),
-    ).toBe(
-      "Rule 2 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-    );
+    ).toEqual([
+      'Rule 2: This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
+    ]);
   });
 
-  it('counts them when there is more than one', () => {
+  it('reports each of several broken rules, and how they combine', () => {
     expect(
-      ruleSetValidationMessage(
+      ruleSetErrors(
         {
-          join: 'OR',
           rules: [danglingAttributeRule('a'), danglingAttributeRule('b')],
         },
         codebook,
         targets,
       ),
-    ).toBe(
-      "2 of these rules no longer work with this protocol's codebook. Open each marked rule to fix it, or delete it.",
-    );
+    ).toEqual([
+      'Please choose how these rules should be combined.',
+      'Rule 1: This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
+      'Rule 2: This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
+    ]);
   });
 
-  it('counts the rules that are broken, not the things wrong with each', () => {
+  it('reports each thing that is wrong with one rule, without its number', () => {
     // One rule, two problems: losing the entity type takes the attribute's
     // definition with it, so `describeRule` reports both against the same row.
     const orphanedRule = {
@@ -596,10 +580,11 @@ describe('ruleSetValidationMessage', () => {
       ],
     );
 
-    expect(
-      ruleSetValidationMessage({ rules: [orphanedRule] }, codebook, targets),
-    ).toBe(
-      "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
+    expect(ruleSetErrors({ rules: [orphanedRule] }, codebook, targets)).toEqual(
+      [
+        'This rule refers to a node type that is no longer in the codebook. Edit or delete the rule.',
+        'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
+      ],
     );
   });
 
@@ -608,7 +593,7 @@ describe('ruleSetValidationMessage', () => {
     // the OPERATOR is wrong here — only the operand, which a categorical
     // attribute answers as a list.
     expect(
-      ruleSetValidationMessage(
+      ruleSetErrors(
         {
           rules: [
             {
@@ -626,9 +611,10 @@ describe('ruleSetValidationMessage', () => {
         codebook,
         targets,
       ),
-    ).toBe(
-      "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-    );
+    ).toEqual([
+      'This rule compares its attribute against a value of the wrong kind for the attribute’s type. Edit or delete the rule.',
+      'This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.',
+    ]);
   });
 
   it('refuses a rule naming an option the attribute no longer offers', () => {
@@ -636,7 +622,7 @@ describe('ruleSetValidationMessage', () => {
     // categorical, `INCLUDES` is still legal for one, and the operand is still
     // an option value — it is just not one of `mood`'s options any more.
     expect(
-      ruleSetValidationMessage(
+      ruleSetErrors(
         {
           rules: [
             {
@@ -654,9 +640,9 @@ describe('ruleSetValidationMessage', () => {
         codebook,
         targets,
       ),
-    ).toBe(
-      "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-    );
+    ).toEqual([
+      'This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.',
+    ]);
   });
 
   it('refuses a rule whose operator was never given its operand', () => {
@@ -664,7 +650,7 @@ describe('ruleSetValidationMessage', () => {
     // schema accepts it — `value` is optional there — and the interview reads
     // it as a presence test the researcher never wrote.
     expect(
-      ruleSetValidationMessage(
+      ruleSetErrors(
         {
           rules: [
             {
@@ -681,64 +667,15 @@ describe('ruleSetValidationMessage', () => {
         codebook,
         targets,
       ),
-    ).toBe(
-      'Rule 1 is not finished. Open it to fill in every part, or delete it.',
-    );
-  });
-
-  it('says which sentence a set of unfinished rules gets', () => {
-    const unfinished = (id: string) => ({
-      id,
-      type: 'node',
-      options: { type: PERSON, attribute: AGE, operator: 'EXACTLY' },
-    });
-    expect(
-      ruleSetValidationMessage(
-        { join: 'AND', rules: [unfinished('a'), unfinished('b')] },
-        codebook,
-        targets,
-      ),
-    ).toBe(
-      '2 of these rules are not finished. Open each marked rule to fill in every part, or delete it.',
-    );
-  });
-
-  it('lets codebook drift take the sentence over from an unfinished rule', () => {
-    // A rule the researcher left half-written is one they know about; a rule a
-    // collaborator broke under them is not, so that is what the field says.
-    expect(
-      ruleSetValidationMessage(
-        {
-          join: 'AND',
-          rules: [
-            {
-              id: 'a',
-              type: 'node',
-              options: {
-                type: PERSON,
-                attribute: AGE,
-                operator: 'EXACTLY',
-              },
-            },
-            danglingAttributeRule('b'),
-          ],
-        },
-        codebook,
-        targets,
-      ),
-    ).toBe(
-      "2 of these rules no longer work with this protocol's codebook. Open each marked rule to fix it, or delete it.",
-    );
+    ).toEqual([
+      'This rule is not complete. Edit it to fill in every part, or delete it.',
+    ]);
   });
 
   it('passes a healthy rule set', () => {
     expect(
-      ruleSetValidationMessage(
-        { rules: [presenceRule('a')] },
-        codebook,
-        targets,
-      ),
-    ).toBeUndefined();
+      ruleSetErrors({ rules: [presenceRule('a')] }, codebook, targets),
+    ).toEqual([]);
   });
 });
 
@@ -766,16 +703,13 @@ describe('a rule set that reads the rows of a data file', () => {
     expect(ruleSetIssues(value, codebook, filter, { dataFileRows })).toEqual([
       {
         position: 2,
-        summary: 'unusable',
         message:
           'No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.',
       },
     ]);
-    expect(
-      ruleSetValidationMessage(value, codebook, filter, { dataFileRows }),
-    ).toBe(
-      'Rule 2 cannot be used as it stands. Open it to fix it, or delete it.',
-    );
+    expect(ruleSetErrors(value, codebook, filter, { dataFileRows })).toEqual([
+      'Rule 2: No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.',
+    ]);
   });
 
   it('accepts the same rule where the set reads no data file', () => {
@@ -802,7 +736,7 @@ describe('a rule set that reads the rows of a data file', () => {
         codebook,
         filter,
         { dataFileRows },
-      ).map(({ position, summary }) => ({ position, summary })),
-    ).toEqual([{ position: 1, summary: 'codebook' }]);
+      ).map(({ position }) => position),
+    ).toEqual([1]);
   });
 });

@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
@@ -9,14 +8,12 @@ import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import type { RuleSite } from '@codaco/protocol-validation';
 
 import type { RuleDraft } from '../rules/rule.ts';
-import type { RuleTargetType } from '../rules/ruleCodebook.ts';
 import {
   FunctionRulesProvider,
   useRuleCodebook,
 } from '../rules/ruleCodebookSource.ts';
-import type { RuleTypeOption } from '../rules/RuleEditorDialog.tsx';
 import RuleList from '../rules/RuleList.tsx';
-import { ownerTargetMessages } from '../rules/ruleMessages.ts';
+import { ruleTypeOptions } from '../rules/ruleMessages.ts';
 import {
   asRuleSetValue,
   joinOptions,
@@ -24,35 +21,6 @@ import {
   ruleSetTargets,
 } from '../rules/ruleSet.ts';
 import { useStageFunctionRules } from '../rules/stageFunctionRules.ts';
-
-/**
- * What a rule about a node or an edge is offered as, in the sentence that says
- * what it matches. The rest are in `ownerTargetMessages`.
- */
-const entityTargetMessages = defineMessages({
-  node: {
-    id: 'protocolBuilder.ruleSet.targetNode',
-    defaultMessage: 'Node - match a node type or one of its attributes.',
-    description:
-      'Choice offered when a researcher starts a rule: the rule will be about a node — a member of the interview network — either that a node of some type exists at all, or that one of its attributes has a particular value.',
-  },
-  edge: {
-    id: 'protocolBuilder.ruleSet.targetEdge',
-    defaultMessage: 'Edge - match an edge type or one of its attributes.',
-    description:
-      'Choice offered when a researcher starts a rule: the rule will be about an edge — a relationship between two network members — either that an edge of some type exists at all, or that one of its attributes has a particular value.',
-  },
-}) satisfies Record<'node' | 'edge', MessageDescriptor>;
-
-/**
- * Keyed by target and read through the targets of this set's site
- * (`ruleSetTargets`), so what the editor offers and what it accepts are one
- * list.
- */
-const RULE_TYPE_LABELS: Readonly<Record<RuleTargetType, MessageDescriptor>> = {
-  ...entityTargetMessages,
-  ...ownerTargetMessages,
-};
 
 const messages = defineMessages({
   joinLabel: {
@@ -158,11 +126,7 @@ function RuleSetControl({
   const allowedTargets = ruleSetTargets(site);
 
   const ruleTypes = useMemo(
-    () =>
-      allowedTargets.map<RuleTypeOption>((target) => ({
-        label: intl.formatMessage(RULE_TYPE_LABELS[target]),
-        value: target,
-      })),
+    () => ruleTypeOptions(allowedTargets, 'network', intl),
     [allowedTargets, intl],
   );
 

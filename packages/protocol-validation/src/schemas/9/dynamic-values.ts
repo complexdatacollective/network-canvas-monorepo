@@ -399,7 +399,7 @@ export const dynamicValueUnshowableReason = (
     variable.name === undefined
       ? 'the Boolean attribute'
       : `"${variable.name}"`;
-  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different case for each answer.`;
+  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for true and a label for false to ${attribute}, or give the wording a different case for each answer.`;
 };
 
 /**
@@ -937,7 +937,7 @@ const typedValueStatus = (
   const cases = givenCases(caseKeysOfVariable(value), caseKeys);
   if ('wrong' in cases) {
     if (value.type === 'boolean') {
-      return wrongCaseProblem(description, 'neither for yes nor for no');
+      return wrongCaseProblem(description, 'neither for true nor for false');
     }
     if (CASED_VARIABLE_TYPES.has(value.type)) {
       return wrongCaseProblem(

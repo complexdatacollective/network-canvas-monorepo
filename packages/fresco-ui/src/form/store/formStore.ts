@@ -710,6 +710,12 @@ export const createFormStore = (
   // transitions clear all field tokens because a field schema may depend on
   // any value in the form.
   const fieldValidationTokens = new Map<string, symbol>();
+  /**
+   * The fields whose errors were asked for by a validation that has not
+   * finished. When another field registers or changes, that validation is
+   * started again, and the fields named here still show what it finds.
+   */
+  const fieldsToShowErrorsOf = new Set<string>();
   let formValidationToken = Symbol('form-validation');
   const fieldRecords = new Map<string, FieldState>();
   const dormantRecords = new Map<string, FieldState>();
@@ -1237,6 +1243,7 @@ export const createFormStore = (
           return;
         }
         fieldHolders.delete(fieldName);
+        fieldsToShowErrorsOf.delete(fieldName);
         if (fieldRecords.has(fieldName)) {
           // Unmounting removes a value from the snapshot, so it invalidates
           // every in-flight validation for the same reason `registerField`
@@ -1423,6 +1430,7 @@ export const createFormStore = (
           fieldName,
         );
 
+        fieldsToShowErrorsOf.delete(fieldName);
         invalidateAllValidations();
         set((state) => {
           state.isValidating = false;
@@ -1737,6 +1745,10 @@ export const createFormStore = (
         // submission that is already validating the same values.
         if (!field?.validation || state.isValidating) return;
         const validationToken = beginFieldValidation(fieldName);
+        if (options?.showErrors === true) fieldsToShowErrorsOf.add(fieldName);
+        if (options?.showErrors === false) {
+          fieldsToShowErrorsOf.delete(fieldName);
+        }
         const isCurrentValidation = () =>
           fieldValidationTokens.get(fieldName) === validationToken;
 
@@ -1759,6 +1771,7 @@ export const createFormStore = (
           );
 
           if (!isCurrentValidation()) return;
+          const showErrors = fieldsToShowErrorsOf.delete(fieldName);
 
           if (!result.success) {
             set((draft) => {
@@ -1766,7 +1779,7 @@ export const createFormStore = (
               const draftField = updateFieldMeta(fieldRecords, fieldName, {
                 isValidating: false,
                 isValid: false,
-                ...(options?.showErrors
+                ...(showErrors
                   ? { isTouched: true, isBlurred: true, isDirty: true }
                   : {}),
               });
@@ -1822,12 +1835,13 @@ export const createFormStore = (
           }
         } catch {
           if (!isCurrentValidation()) return;
+          const showErrors = fieldsToShowErrorsOf.delete(fieldName);
           set((draft) => {
             const form = draft;
             const currentField = updateFieldMeta(fieldRecords, fieldName, {
               isValid: false,
               isValidating: false,
-              ...(options?.showErrors
+              ...(showErrors
                 ? { isTouched: true, isBlurred: true, isDirty: true }
                 : {}),
             });
@@ -2053,6 +2067,7 @@ export const createFormStore = (
       },
 
       resetForm: () => {
+        fieldsToShowErrorsOf.clear();
         invalidateAllValidations();
         set((state) => {
           // Reset all fields to their initial values (inline to avoid nested set calls)
@@ -2089,6 +2104,7 @@ export const createFormStore = (
         );
         if (!fieldRecords.has(fieldName)) return;
 
+        fieldsToShowErrorsOf.delete(fieldName);
         invalidateAllValidations();
         set((state) => {
           state.isValidating = false;

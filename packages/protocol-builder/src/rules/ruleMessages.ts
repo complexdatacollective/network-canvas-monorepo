@@ -1,6 +1,8 @@
 import { defineMessage, defineMessages } from '@codaco/app-i18n/messages';
-import type { MessageDescriptor } from '@codaco/app-i18n/messages';
+import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import type { DateFormat } from '@codaco/protocol-validation';
+
+import type { RuleTargetType } from './ruleCodebook.ts';
 
 /**
  * The rule copy that more than one module renders.
@@ -143,11 +145,38 @@ export const ruleSubjectMessage = (
     : ruleSubjectMessages.alterAttribute;
 };
 
-/**
- * What a rule about the ego and one about the interview are offered as, in the
- * rule editors of stages (`RuleSetField.tsx`) and of cases (`CaseRules.tsx`).
- */
-export const ownerTargetMessages = defineMessages({
+const targetMessages = defineMessages({
+  node: {
+    id: 'protocolBuilder.ruleSet.targetNode',
+    defaultMessage: 'Node - match a node type or one of its attributes.',
+    description:
+      'Choice offered when a researcher starts a rule: the rule will be about a node — a member of the interview network — either that a node of some type exists at all, or that one of its attributes has a particular value.',
+  },
+  edge: {
+    id: 'protocolBuilder.ruleSet.targetEdge',
+    defaultMessage: 'Edge - match an edge type or one of its attributes.',
+    description:
+      'Choice offered when a researcher starts a rule: the rule will be about an edge — a relationship between two network members — either that an edge of some type exists at all, or that one of its attributes has a particular value.',
+  },
+  ownNode: {
+    id: 'protocolBuilder.ruleSet.conditionTargetNode',
+    defaultMessage: 'Node - compare one of the attributes of the node.',
+    description:
+      'Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute of the node (network member) that the text refers to.',
+  },
+  edgeOfNode: {
+    id: 'protocolBuilder.ruleSet.conditionTargetNodeEdges',
+    defaultMessage:
+      'Edge - match an edge that the node has, or one of its attributes.',
+    description:
+      'Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes, either that it has an edge of some type at all, or that an attribute of such an edge has a particular value.',
+  },
+  ownEdge: {
+    id: 'protocolBuilder.ruleSet.conditionTargetOwnEdge',
+    defaultMessage: 'Edge - compare one of the attributes of the edge.',
+    description:
+      'Choice offered when a researcher starts a rule for a case of text that refers to one edge (a relationship between two network members): the rule compares an attribute of that edge.',
+  },
   ego: {
     id: 'protocolBuilder.ruleSet.targetEgo',
     defaultMessage: 'Ego - compare one of the attributes of the ego.',
@@ -162,6 +191,40 @@ export const ownerTargetMessages = defineMessages({
       'Choice offered when a researcher starts a rule: the rule compares a dynamic attribute of the interview itself, which belongs to no node, edge or participant. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values.',
   },
 });
+
+/** One choice of what a rule is about, as the rule editor offers it. */
+export type RuleTypeOption = Readonly<{
+  label: string;
+  value: RuleTargetType;
+  /** Shown so a stored target is visible, but not offered as a choice. */
+  disabled?: boolean;
+}>;
+
+/**
+ * What the rule editor offers a rule to be about, for `targets`. The words for
+ * a node and an edge say what the rules are checked against: the network, for
+ * skip logic and filters, or one node or one edge, for the rules of a case.
+ */
+export const ruleTypeOptions = (
+  targets: readonly RuleTargetType[],
+  checkedAgainst: 'network' | 'node' | 'edge',
+  intl: IntlShape,
+): readonly RuleTypeOption[] => {
+  const labels = {
+    ...targetMessages,
+    ...(checkedAgainst !== 'network' && {
+      node: targetMessages.ownNode,
+      edge:
+        checkedAgainst === 'edge'
+          ? targetMessages.ownEdge
+          : targetMessages.edgeOfNode,
+    }),
+  };
+  return targets.map((value) => ({
+    value,
+    label: intl.formatMessage(labels[value]),
+  }));
+};
 
 /**
  * What an unanswered control inside the rule editor says.

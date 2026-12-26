@@ -76,7 +76,8 @@ import {
   nameRequiredError,
   typeRequiredError,
 } from './attributeProblems.ts';
-import { describedSettings } from './describeDefinition.ts';
+import { DefinitionSentence } from './DefinitionValue.tsx';
+import { definitionMessages } from './describeDefinition.ts';
 import type { EditedAttribute } from './ownerValues.ts';
 
 const messages = defineMessages({
@@ -700,18 +701,21 @@ function StatusLine({
 }>) {
   const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
-  const { sentence, usage } = useMemo(() => {
+  const { definition, context } = useMemo(() => {
     const result = attributeFromForm(form, definitions);
-    return describedSettings(intl, type, result?.attribute, {
-      codebook:
-        result === undefined
-          ? edited.codebook
-          : codebookWithResult(edited, result),
-      owner: edited.owner,
-      localization,
-      locale,
-    });
-  }, [intl, type, form, edited, definitions, localization, locale]);
+    return {
+      definition: result?.attribute,
+      context: {
+        codebook:
+          result === undefined
+            ? edited.codebook
+            : codebookWithResult(edited, result),
+        owner: edited.owner,
+        localization,
+        locale,
+      },
+    };
+  }, [form, edited, definitions, localization, locale]);
   return (
     <div data-value-status="" className="flex min-w-0 items-start gap-3">
       {type !== undefined && (
@@ -719,9 +723,17 @@ function StatusLine({
       )}
       <div className="min-w-0 text-sm">
         <p dir="auto" className="text-match-parent wrap-anywhere">
-          {sentence}
+          <DefinitionSentence
+            type={type}
+            definition={definition}
+            context={context}
+          />
         </p>
-        {usage !== undefined && <p className="text-current/70">{usage}</p>}
+        {type !== undefined && (
+          <p className="text-current/70">
+            {intl.formatMessage(definitionMessages.usage)}
+          </p>
+        )}
       </div>
     </div>
   );

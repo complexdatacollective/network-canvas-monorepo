@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -26,10 +27,7 @@ import {
 import type { RuleSite } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import {
-  FilterRuleSetField,
-  QueryRuleSetField,
-} from '../../fields/RuleSetField.tsx';
+import { QueryRuleSetField } from '../../fields/RuleSetField.tsx';
 import { RULE_VALUE_FIELD } from '../../fields/RuleValueField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import {
@@ -42,20 +40,17 @@ import {
 } from '../../testing/attributePicker.ts';
 import type { DataFileRowAttributes } from '../dataFileRuleAttributes.ts';
 import type { RuleDraft } from '../rule.ts';
-import { DataFileRowAttributesProvider } from '../ruleCodebookSource.ts';
 import {
   describeRule,
   type FunctionRuleReading,
   RULE_PROBLEM_CODES,
   type RuleProblemCode,
 } from '../ruleDescription.ts';
-import RuleEditorDialog, {
-  ruleDraftRefusal,
-  type RuleTypeOption,
-} from '../RuleEditorDialog.tsx';
+import RuleEditorDialog, { ruleDraftRefusal } from '../RuleEditorDialog.tsx';
+import type { RuleTypeOption } from '../ruleMessages.ts';
 import { type RuleSetValue, ruleSetTargets } from '../ruleSet.ts';
 import { nodeRule, ruleSections, testCodebook } from './fixtures.ts';
-import { RuleEditorHost } from './ruleEditorHost.tsx';
+import { RuleEditorHost, ValidatedRuleSetField } from './ruleEditorHost.tsx';
 import {
   findRuleEditor,
   pressFinishAndClose,
@@ -780,10 +775,12 @@ describe('the operand a rule compares against', () => {
     await buildNodeAttributeRuleUpTo(user, FLAG, 'EXACTLY');
 
     // Choosing an operator is not choosing an operand. A control that opened
-    // on "No" would both put an answer nobody gave into the rule and satisfy
+    // on "false" would both put an answer nobody gave into the rule and satisfy
     // the field's own `required`, so the researcher would never be asked.
-    expect(await screen.findByRole('radio', { name: 'Yes' })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: 'No' })).not.toBeChecked();
+    expect(
+      await screen.findByRole('radio', { name: 'true' }),
+    ).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'false' })).not.toBeChecked();
 
     await pressFinishAndClose(user);
 
@@ -795,12 +792,12 @@ describe('the operand a rule compares against', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('commits a yes/no operand of "No" as an answer', async () => {
+  it('commits a yes/no operand of "false" as an answer', async () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
     await buildNodeAttributeRuleUpTo(user, FLAG, 'EXACTLY');
-    await user.click(await screen.findByRole('radio', { name: 'No' }));
+    await user.click(await screen.findByRole('radio', { name: 'false' }));
     await pressFinishAndClose(user);
 
     // `false` is an answer, not an absence: the rule the researcher meant to
@@ -1060,22 +1057,11 @@ function renderRuleSetOf(
   render(
     <RuleEditorHost sections={ruleSections(rules)}>
       <BuilderSection sectionKey="form-fields" title="Rules">
-        <DataFileRowAttributesProvider value={dataFileRows}>
-          {site === 'skipLogic' ? (
-            <Field
-              name={RULE_SET_FIELD}
-              label="Rules"
-              component={QueryRuleSetField}
-            />
-          ) : (
-            <Field
-              name={RULE_SET_FIELD}
-              label="Rules"
-              component={FilterRuleSetField}
-              site={site}
-            />
-          )}
-        </DataFileRowAttributesProvider>
+        <ValidatedRuleSetField
+          name={RULE_SET_FIELD}
+          site={site}
+          dataFileRows={dataFileRows}
+        />
       </BuilderSection>
     </RuleEditorHost>,
   );
@@ -1187,11 +1173,11 @@ describe('an encrypted attribute', () => {
     },
   };
 
-  it('marks a stored comparison, and lets it become a question of whether it is answered', async () => {
+  it('reports a stored comparison, and lets it become a question of whether it is answered', async () => {
     const user = userEvent.setup();
     renderRuleSetOf('skipLogic', [storedRule]);
 
-    expect(screen.getByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
+    expect(await screen.findByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
 
     await openExistingRule(user);
     const attribute = await waitFor(() => attributeField('Node attribute'));
@@ -1221,10 +1207,10 @@ describe('an encrypted attribute', () => {
     expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
   });
 
-  it('marks a stored comparison in a panel over an imported file too', () => {
+  it('reports a stored comparison in a panel over an imported file too', async () => {
     renderRuleSetOf('panelDataFile', [storedRule]);
 
-    expect(screen.getByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
+    expect(await screen.findByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
   });
 });
 
@@ -1279,14 +1265,16 @@ describe('an attribute that no column of the data file is mapped to', () => {
     expect(await unavailableReason(user, field, AGE)).toBe(NOT_MAPPED);
   });
 
-  it('marks a stored rule about one, and the rule set refuses it', () => {
+  it('reports a stored rule about one, and the rule set refuses it', async () => {
     renderRuleSetOf('panelDataFile', [ageRule], ROWS);
 
-    expect(screen.getByText(ROW_PROBLEM)).toBeInTheDocument();
+    expect(await screen.findByText(ROW_PROBLEM)).toBeInTheDocument();
   });
 
-  it('is not judged for a rule set that reads no data file', () => {
+  it('is not judged for a rule set that reads no data file', async () => {
     renderRuleSetOf('panelDataFile', [ageRule]);
+    // An error would be there by the next turn.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     expect(screen.queryByText(ROW_PROBLEM)).toBeNull();
   });

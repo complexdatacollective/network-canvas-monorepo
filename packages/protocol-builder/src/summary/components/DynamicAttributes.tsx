@@ -5,6 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { dynamicAttributeUsesOf } from '@codaco/protocol-builder-core/derived/dynamicAttributes';
 
+import { DefinitionSummary } from '../../codebook/dynamicAttributes/DefinitionValue.tsx';
 import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
 import type { OwnerRef } from '../../display/codebookLinks.ts';
 import { describeDynamicAttributes } from '../../display/codebookUsage.ts';
@@ -61,7 +62,16 @@ const DynamicAttributes = ({ owner }: Readonly<{ owner: OwnerRef }>) => {
           )}
         </div>,
         <span key={`value-${id}`} className="wrap-anywhere">
-          {value}
+          {value !== undefined && (
+            <DefinitionSummary
+              definition={definition}
+              context={{
+                codebook: protocol.codebook,
+                owner,
+                localization: protocol.localization,
+              }}
+            />
+          )}
         </span>,
         <UsedIn key={`uses-${id}`} usage={usage} />,
       ];

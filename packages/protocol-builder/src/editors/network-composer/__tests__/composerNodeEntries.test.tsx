@@ -557,7 +557,7 @@ describe('the rules of an “If” in a node entry’s form', () => {
       ruleEditor.getByRole('radio', { name: /^Node - / }),
     ).toBeInTheDocument();
     expect(
-      ruleEditor.getByRole('radio', { name: /^Edges - / }),
+      ruleEditor.getByRole('radio', { name: /^Edge - / }),
     ).toBeInTheDocument();
   });
 });

@@ -283,9 +283,7 @@ describe('TranslationTable', () => {
       'Else if Find attribute (label) has an answer',
       'Otherwise',
     ]) {
-      expect(within(english).getAllByText(placeholder).length).toBeGreaterThan(
-        0,
-      );
+      expect(english).toHaveTextContent(placeholder);
     }
     // Not a nested version for each case of each answer.
     expect(within(english).queryByText(/has no answer/)).toBeNull();

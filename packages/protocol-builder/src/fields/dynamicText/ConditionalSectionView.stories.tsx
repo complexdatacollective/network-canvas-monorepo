@@ -1,10 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
-import {
-  FIRST_STRONG_ISOLATE,
-  POP_DIRECTIONAL_ISOLATE,
-} from '@codaco/app-i18n/messages';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
@@ -306,9 +302,9 @@ export const RulesInTheInterfaceLanguage: Story = {
     });
     // The label says its own language and direction.
     await expect(label.querySelector('[dir]')).toHaveAttribute('dir', 'ltr');
-    await expect(label.textContent).toContain(
-      `${FIRST_STRONG_ISOLATE}${IN_PERSON_DAILY}${POP_DIRECTIONAL_ISOLATE}`,
-    );
+    await expect(
+      label.querySelector('bdi[data-rule-part="value"]'),
+    ).toHaveTextContent(IN_PERSON_DAILY);
 
     const characters = charactersOf(label);
     const stop = characters.findLastIndex(({ character }) => character === '.');

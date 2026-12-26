@@ -1248,17 +1248,11 @@ describe('a panel filter on an encrypted attribute', () => {
 
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
-      dialog.getByText(
+      await dialog.findByText(
         'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await dialog.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -1271,17 +1265,11 @@ describe('a panel filter on an encrypted attribute', () => {
 
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
-      dialog.getByText(
+      await dialog.findByText(
         'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await dialog.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -1335,14 +1323,8 @@ describe('a panel filter on an attribute that no column is mapped to', () => {
     });
 
     const dialog = await openPanel(harness, 'Edit panel');
-    expect(dialog.getByText(ROW_PROBLEM)).toBeInTheDocument();
+    expect(await dialog.findByText(ROW_PROBLEM)).toBeInTheDocument();
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await dialog.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 

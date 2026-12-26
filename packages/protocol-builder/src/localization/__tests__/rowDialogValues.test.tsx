@@ -353,7 +353,7 @@ describe('a yes-or-no value without labels for its answers', () => {
     await harness.user.click(asItself);
     await waitFor(() =>
       expect(asItself).toHaveTextContent(
-        'Add labels for its yes and no answers first',
+        'Add labels for its true and false answers first',
       ),
     );
     expect(

@@ -2,7 +2,6 @@ import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
   type CodebookDynamicAttribute,
-  type DynamicAttributeType,
   type DynamicAttributeValue,
   type FunctionUse,
   isValueCases,
@@ -22,7 +21,8 @@ import type { CodebookSubject } from '../../protocol-context.ts';
 import type { FunctionRuleReading } from '../../rules/ruleDescription.ts';
 import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
 
-const messages = defineMessages({
+/** What is said of the value of a dynamic attribute. */
+export const definitionMessages = defineMessages({
   boolean: {
     id: 'protocolBuilder.dynamicAttribute.booleanSummary',
     defaultMessage: 'True when {rules}',
@@ -300,7 +300,7 @@ class Describer {
     const phrase = this.value(value, within);
     const kind = this.#giving(value)?.function;
     return phrase !== undefined && (kind === 'subtract' || kind === 'divide')
-      ? this.#intl.formatMessage(messages.result, { phrase })
+      ? this.#intl.formatMessage(definitionMessages.result, { phrase })
       : phrase;
   }
 
@@ -317,7 +317,7 @@ class Describer {
       this.#isCalculated(values[0]) &&
       first !== undefined &&
       second !== undefined
-      ? this.#intl.formatMessage(messages.pair, { first, second })
+      ? this.#intl.formatMessage(definitionMessages.pair, { first, second })
       : this.#intl.formatList(parts);
   }
 
@@ -333,10 +333,10 @@ class Describer {
       ? undefined
       : this.#intl.formatMessage(
           !this.#isCalculated(first)
-            ? messages[message]
+            ? definitionMessages[message]
             : message === 'subtract'
-              ? messages.subtractFrom
-              : messages.divideFrom,
+              ? definitionMessages.subtractFrom
+              : definitionMessages.divideFrom,
           { first: before, second: after },
         );
   }
@@ -357,7 +357,7 @@ class Describer {
         const values = this.#joined(use.values, within);
         return values === undefined
           ? undefined
-          : intl.formatMessage(messages[use.function], { values });
+          : intl.formatMessage(definitionMessages[use.function], { values });
       }
       case 'subtract':
         return this.#pair('subtract', use.from, use.subtract, within);
@@ -367,13 +367,13 @@ class Describer {
         const date = this.value(use.date, within);
         return date === undefined
           ? undefined
-          : intl.formatMessage(messages.yearsSince, { date });
+          : intl.formatMessage(definitionMessages.yearsSince, { date });
       }
       case 'firstLetters': {
         const text = this.value(use.from, within);
         return text === undefined
           ? undefined
-          : intl.formatMessage(messages.firstLetters, {
+          : intl.formatMessage(definitionMessages.firstLetters, {
               text,
               count: 'number' in use.count ? use.count.number : 0,
             });
@@ -382,12 +382,12 @@ class Describer {
         const text = this.value(use.from, within);
         return text === undefined
           ? undefined
-          : intl.formatMessage(messages.initials, { text });
+          : intl.formatMessage(definitionMessages.initials, { text });
       }
       case 'findAttribute': {
         const { search } = use;
         const text = 'pattern' in search ? `/${search.pattern}/` : search.text;
-        return intl.formatMessage(messages.findAttribute, { text });
+        return intl.formatMessage(definitionMessages.findAttribute, { text });
       }
       case 'numberOfNodes': {
         const type = readOwnProperty(
@@ -396,11 +396,11 @@ class Describer {
         )?.name;
         return type === undefined
           ? undefined
-          : intl.formatMessage(messages.numberOfNodes, { type });
+          : intl.formatMessage(definitionMessages.numberOfNodes, { type });
       }
       case 'numberOfEdges': {
         if (use.edgeType === undefined) {
-          return intl.formatMessage(messages.edgesOfAnyType);
+          return intl.formatMessage(definitionMessages.edgesOfAnyType);
         }
         const type = readOwnProperty(
           this.#context.codebook.edge,
@@ -408,12 +408,12 @@ class Describer {
         )?.name;
         return type === undefined
           ? undefined
-          : intl.formatMessage(messages.edgesOfType, { type });
+          : intl.formatMessage(definitionMessages.edgesOfType, { type });
       }
       case 'nodeNumber':
-        return intl.formatMessage(messages.nodeNumber);
+        return intl.formatMessage(definitionMessages.nodeNumber);
       case 'today':
-        return intl.formatMessage(messages.today);
+        return intl.formatMessage(definitionMessages.today);
       // Only a sort rule can use it, so no value of the codebook reads it.
       case 'existingOrder':
         return undefined;
@@ -466,7 +466,8 @@ const outcomesOf = (
  * What a dynamic attribute's value is, briefly, for a list of them: “the sum
  * of age and 1”; for a Boolean, when it is true (“True when age is greater
  * than 17”); and for one whose value depends on rules, the values that it can
- * have (“Child, Adult or no value”). Undefined while part of the value has not
+ * have (“Child, Adult or no value”). `DefinitionSummary` draws it, where it can
+ * be drawn. Undefined while part of the value has not
  * been chosen, or names something that no longer exists.
  */
 export const definitionSummary = (
@@ -479,7 +480,7 @@ export const definitionSummary = (
     const rules = describer.rules(definition.conditionId);
     return rules === undefined
       ? undefined
-      : intl.formatMessage(messages.boolean, { rules });
+      : intl.formatMessage(definitionMessages.boolean, { rules });
   }
   const outcomeOf = outcomesOf(describer, definition, context);
   const { value } = definition;
@@ -489,7 +490,7 @@ export const definitionSummary = (
   const outcomes = [
     ...value.cases.map((each) => outcomeOf(each.value)),
     value.otherwise === undefined
-      ? intl.formatMessage(messages.noValue)
+      ? intl.formatMessage(definitionMessages.noValue)
       : outcomeOf(value.otherwise),
   ];
   const complete = outcomes.filter((outcome) => outcome !== undefined);
@@ -498,74 +499,76 @@ export const definitionSummary = (
     : intl.formatList([...new Set(complete)], { type: 'disjunction' });
 };
 
+/** One of the values that a definition can have, and the rules that choose it. */
+type DescribedCase = Readonly<{
+  when: 'met' | 'notMet';
+  outcome: string;
+  conditionId: string;
+  /** The case in words. */
+  text: string;
+}>;
+
 /**
- * What a dynamic attribute's value is, in a whole sentence, for its editor:
- * “The value is the sum of age and 1.” Undefined where `definitionSummary` is.
+ * What a dynamic attribute's value is, for the sentence of its editor
+ * (`DefinitionSentence`): one value, the rules of a Boolean, or the values that
+ * rules choose between.
  */
-const definitionSentence = (
+export type DescribedValue =
+  | Readonly<{ kind: 'one'; value: string }>
+  | Readonly<{ kind: 'boolean'; conditionId: string }>
+  | Readonly<{
+      kind: 'cases';
+      cases: readonly DescribedCase[];
+      otherwise: string;
+    }>;
+
+/** Undefined where `definitionSummary` is. */
+export const describedValue = (
   intl: IntlShape,
   definition: CodebookDynamicAttribute,
   context: DescribeDefinitionContext,
-): string | undefined => {
+): DescribedValue | undefined => {
   const describer = new Describer(intl, context);
   if (definition.type === 'boolean') {
-    const rules = describer.rules(definition.conditionId);
-    return rules === undefined
+    const { conditionId } = definition;
+    return describer.rules(conditionId) === undefined
       ? undefined
-      : intl.formatMessage(messages.booleanSentence, { rules });
+      : { kind: 'boolean', conditionId };
   }
   const outcomeOf = outcomesOf(describer, definition, context);
   const { value } = definition;
-  const sentence = (described: string | undefined) =>
-    described === undefined
-      ? undefined
-      : intl.formatMessage(messages.single, { value: described });
   if (!isValueCases<DynamicAttributeValue | OptionValue>(value)) {
-    return sentence(outcomeOf(value));
+    const outcome = outcomeOf(value);
+    return outcome === undefined ? undefined : { kind: 'one', value: outcome };
   }
-  const cases = value.cases.flatMap((each) => {
-    const outcome = outcomeOf(each.value);
-    const rules = describer.rules(each.conditionId);
-    return outcome === undefined || rules === undefined
-      ? []
-      : [
-          intl.formatMessage(
-            each.when === 'met' ? messages.metCase : messages.notMetCase,
-            { value: outcome, rules },
-          ),
-        ];
-  });
+  const cases = value.cases.flatMap(
+    ({ value: of, conditionId, when }): DescribedCase[] => {
+      const outcome = outcomeOf(of);
+      const rules = describer.rules(conditionId);
+      return outcome === undefined || rules === undefined
+        ? []
+        : [
+            {
+              when,
+              outcome,
+              conditionId,
+              text: intl.formatMessage(caseMessage(when), {
+                value: outcome,
+                rules,
+              }),
+            },
+          ];
+    },
+  );
   const otherwise =
     value.otherwise === undefined
-      ? intl.formatMessage(messages.noValue)
+      ? intl.formatMessage(definitionMessages.noValue)
       : outcomeOf(value.otherwise);
-  if (cases.length < value.cases.length || otherwise === undefined) {
-    return undefined;
-  }
-  return sentence(
-    intl.formatMessage(messages.joinedCases, {
-      cases: intl.formatList(cases, { type: 'unit' }),
-      last: intl.formatMessage(messages.otherwiseCase, { value: otherwise }),
-    }),
-  );
+  return cases.length < value.cases.length || otherwise === undefined
+    ? undefined
+    : { kind: 'cases', cases, otherwise };
 };
 
-/**
- * What the editor of a dynamic attribute says of the value that its settings
- * make, or of what they still need, and what the attribute can be used for.
- */
-export const describedSettings = (
-  intl: IntlShape,
-  type: DynamicAttributeType | undefined,
-  definition: CodebookDynamicAttribute | undefined,
-  context: DescribeDefinitionContext,
-): Readonly<{ sentence: string; usage: string | undefined }> => ({
-  sentence:
-    (definition === undefined
-      ? undefined
-      : definitionSentence(intl, definition, context)) ??
-    intl.formatMessage(
-      type === undefined ? messages.noType : messages.undescribed,
-    ),
-  usage: type === undefined ? undefined : intl.formatMessage(messages.usage),
-});
+/** How a case is said, by whether its rules must match. */
+export const caseMessage = (when: 'met' | 'notMet') =>
+  when === 'met' ? definitionMessages.metCase : definitionMessages.notMetCase;

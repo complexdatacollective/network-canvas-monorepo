@@ -317,7 +317,8 @@ describe('Protocol Summary rules about the number of edges of a node', () => {
       {},
       { operator: 'GREATER_THAN', value: 2 },
       'any type',
-      'is greater than 2',
+      // In columns of the table, which have no space between them.
+      'is greater than2',
     ],
   ])(
     'say the edge type and the comparison: %o, %o',
@@ -360,7 +361,9 @@ describe('Protocol Summary rules about the number of edges of a node', () => {
 
       expect(
         screen.getByText(/Number of edges/).closest('tr'),
-      ).toHaveTextContent(`Number of edges (${type}) ${words}`);
+      ).toHaveTextContent(
+        new RegExp(`Number of edges \\(${type}\\) ?${words}`),
+      );
     },
   );
 });

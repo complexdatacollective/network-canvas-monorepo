@@ -464,7 +464,7 @@ describe('a rule this filter cannot be about', () => {
     ],
   };
 
-  it('marks a stored ego rule on its own row and refuses the stage', async () => {
+  it('marks a stored ego rule as the field’s error and refuses the stage', async () => {
     const harness = renderStageEditor({
       stage: alterForm({ filter: egoFilter }),
       sections: nodeFilterSection,
@@ -480,12 +480,6 @@ describe('a rule this filter cannot be about', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 
   it('leaves the same rule alone in a rule set that may hold it', () => {
@@ -512,7 +506,7 @@ describe('a rule this filter cannot be about', () => {
 /**
  * A stage filter reads the interview, and rules are checked without the
  * participant's passphrase, so the schema refuses one comparing an encrypted
- * attribute. A rule that already holds one says so on its row and keeps the
+ * attribute. A rule that already holds one is reported by the field and keeps the
  * stage from saving, in the field's own words rather than only the schema's.
  * Whether the attribute was answered survives encryption, so a rule asking
  * only that saves.
@@ -559,7 +553,7 @@ describe('a rule on an encrypted attribute', () => {
     expect(await harness.submit()).toBeNull();
   });
 
-  it('marks the rule on its own row and refuses the stage', async () => {
+  it('marks the rule as the field’s error and refuses the stage', async () => {
     const harness = renderStageEditor({
       stage: alterForm({
         filter: { rules: [personRule(testId('rule-a'), NAME)] },
@@ -571,12 +565,6 @@ describe('a rule on an encrypted attribute', () => {
     expect(await screen.findByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 });
 

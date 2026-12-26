@@ -15,6 +15,8 @@ import {
   expectNotClipped,
   linesOf,
   PERSON_SCOPE,
+  EDIT_SHORT_RULE,
+  rulesIn,
   SHORT_RULE,
 } from '../../testing/logicStories.ts';
 import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
@@ -131,7 +133,7 @@ export const CasesByRules: Story = {
       await canvas.findByRole('combobox', { name: /Cases depend on/ }),
     ).toHaveTextContent('Rules');
     await expect(
-      canvas.getByRole('button', { name: SHORT_RULE }),
+      canvas.getByRole('button', { name: EDIT_SHORT_RULE }),
     ).toBeVisible();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Add case' }));
@@ -199,7 +201,7 @@ export const CasesWithContent: Story = {
     const canvas = within(canvasElement);
     const fields = await canvas.findAllByRole('textbox', { name: /^Value of/ });
     await expect(fields).toHaveLength(3);
-    const [rule] = canvas.getAllByRole('button', { name: SHORT_RULE });
+    const [rule] = rulesIn(canvasElement);
     const [field] = fields;
     if (rule === undefined || field === undefined) throw new Error('No case');
     const selects = rule.getBoundingClientRect();
@@ -223,7 +225,7 @@ export const CasesWithContentInANarrowContainer: Story = {
     const [field] = await canvas.findAllByRole('textbox', {
       name: /^Value of/,
     });
-    const [rule] = canvas.getAllByRole('button', { name: SHORT_RULE });
+    const [rule] = rulesIn(canvasElement);
     if (rule === undefined || field === undefined) throw new Error('No case');
     await expect(field.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       rule.getBoundingClientRect().bottom,
@@ -249,14 +251,14 @@ export const AShortRuleStaysOnOneLine: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const sentences = await canvas.findAllByRole('button', {
-      name: SHORT_RULE,
+    const rules = await waitFor(() => {
+      const found = rulesIn(canvasElement);
+      expect(found).toHaveLength(WIDTHS.length * 4);
+      return found;
     });
-    await expect(sentences).toHaveLength(WIDTHS.length * 4);
-    for (const sentence of sentences) {
+    for (const rule of rules) {
       // The room of a narrow window is less than the widths ask for.
-      await expect(linesOf(sentence)).toBe(1);
+      await expect(linesOf(rule)).toBe(1);
     }
   },
 };
@@ -289,7 +291,7 @@ export const ManyCasesInADialog: Story = {
         .getByRole('button', { name: 'Save' })
         .getBoundingClientRect().height,
     );
-    const [rule] = within(dialog).getAllByRole('button', { name: SHORT_RULE });
+    const rule = rulesIn(dialog)[0]?.parentElement?.parentElement;
     const when = within(dialog).getByRole('combobox', {
       name: 'When case 1 is shown',
     });
@@ -397,13 +399,11 @@ export const OnlyRead: Story = {
     });
     await expect(kind).toHaveTextContent('Rules');
     await expect(kind).toHaveAttribute('data-readonly');
-    // The rules are read, and no button is offered besides them.
-    const buttons = canvas.getAllByRole('button');
-    await expect(buttons).toHaveLength(4);
-    for (const button of buttons) {
-      await expect(button).toHaveTextContent(SHORT_RULE);
-      await expect(button).toBeDisabled();
-    }
+    // The rules are read, and no button is offered.
+    const rules = rulesIn(canvasElement);
+    await expect(rules).toHaveLength(4);
+    for (const rule of rules) await expect(rule).toHaveTextContent(SHORT_RULE);
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
 

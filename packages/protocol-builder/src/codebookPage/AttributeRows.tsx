@@ -19,12 +19,14 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import CodebookVariableInlineEditor, {
   type CodebookVariableInlineEditorHandle,
 } from '../codebook/components/CodebookVariableInlineEditor.tsx';
-import type { EntityRef } from '../display/codebookLinks.ts';
+import { DefinitionSummary } from '../codebook/dynamicAttributes/DefinitionValue.tsx';
+import type { EntityRef, OwnerRef } from '../display/codebookLinks.ts';
 import type { UsageMeta } from '../display/codebookUsage.ts';
 import {
   VariablePill,
   type VariablePillProps,
 } from '../fields/VariablePill.tsx';
+import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
 import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
 import {
   type AttributeRow as AttributeRowData,
@@ -508,6 +510,7 @@ export const LabelRow = ({
  */
 export const DynamicAttributeRow = ({
   controlId,
+  owner,
   attribute,
   columns,
   onEdit,
@@ -515,13 +518,24 @@ export const DynamicAttributeRow = ({
   highlighted,
 }: DefinitionRowProps &
   Readonly<{
+    owner: OwnerRef;
     attribute: DynamicAttributeRowData;
     onDelete: () => void;
     highlighted: boolean;
   }>) => {
   const intl = useAppIntl();
-  const { name, type, description, matchedOptions, value, inUse, usage } =
-    attribute;
+  const codebook = useEditorProtocol((protocol) => protocol.codebook);
+  const localization = useEditorProtocol((protocol) => protocol.localization);
+  const {
+    name,
+    type,
+    description,
+    matchedOptions,
+    definition,
+    value,
+    inUse,
+    usage,
+  } = attribute;
   return (
     <RowFrame
       controlId={controlId}
@@ -543,7 +557,15 @@ export const DynamicAttributeRow = ({
             <Nothing words="The value is not complete" />
           ) : (
             <span className="line-clamp-2 wrap-anywhere" title={value}>
-              {intl.formatMessage(messages.value, { value })}
+              {intl.formatMessage(messages.value, {
+                value: (
+                  <DefinitionSummary
+                    key="value"
+                    definition={definition}
+                    context={{ codebook, owner, localization }}
+                  />
+                ),
+              })}
             </span>
           ),
         usedIn: (

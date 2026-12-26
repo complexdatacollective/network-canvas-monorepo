@@ -27,7 +27,7 @@ import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import type { DataFileRowAttributes } from '../dataFileRuleAttributes.ts';
 import type { RuleDraft } from '../rule.ts';
 import { useRuleCodebook } from '../ruleCodebookSource.ts';
-import { ruleSetTargets, ruleSetValidationMessage } from '../ruleSet.ts';
+import { ruleSetTargets, ruleSetErrors } from '../ruleSet.ts';
 import { useStageFunctionRuleReading } from '../stageFunctionRules.ts';
 import { chooseFunction, findRuleEditor } from './ruleEditorSteps.ts';
 
@@ -229,7 +229,7 @@ function Verdicts({
     <ul>
       {RULE_KINDS.filter(
         (kind) =>
-          ruleSetValidationMessage(
+          ruleSetErrors(
             { rules: [RULES[kind]] },
             codebook,
             ruleSetTargets(site),
@@ -238,7 +238,7 @@ function Verdicts({
               ...(functions !== undefined && { functions }),
               ...(dataFileRows !== undefined && { dataFileRows }),
             },
-          ) === undefined,
+          ).length === 0,
       ).map((kind) => (
         <li key={kind} data-accepted={kind} />
       ))}

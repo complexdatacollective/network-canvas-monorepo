@@ -1,4 +1,8 @@
-import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type IntlShape,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import {
   type PresentationalText,
   presentationalTextValue,
@@ -19,6 +23,10 @@ import {
   MISSING_VERSION,
   OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
+import {
+  type ConditionReading,
+  shortConditionSentence,
+} from '../../rules/shortRuleSentence.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
 
 const versionLabelMessages = defineMessages({
@@ -38,7 +46,7 @@ const versionLabelMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.ifRow',
     defaultMessage: 'If {rules}',
     description:
-      'Caption of the first case of conditional text or of a conditional section: the case applies when its rules are met. rules is those rules as a phrase, such as “Age is at least 18” or “Age is at least 18 and Employed is Yes”.',
+      'Caption of the first case of conditional text or of a conditional section: the case applies when its rules are met. rules is those rules as a phrase, such as “Age is at least 18” or “Age is at least 18 and Employed is true”.',
   },
   ifNotRow: {
     id: 'protocolBuilder.dynamicText.ifNotRow',
@@ -168,10 +176,10 @@ type CaseLabelSources = Readonly<{
 }>;
 
 /** What the caption of a case needs: its rules as a phrase too. */
-type CaseCaptionSources = CaseLabelSources &
+export type CaseCaptionSources = CaseLabelSources &
   Readonly<{
-    /** The condition's rules as one phrase; empty for one with no rules. */
-    conditionSentence: (conditionId: string) => string;
+    /** The condition's rules, and what they are read with. */
+    conditionReading: (conditionId: string) => ConditionReading;
     /** The conditions of the text's owner: a deleted one is not among them. */
     conditions: Readonly<Record<string, unknown>>;
   }>;
@@ -199,52 +207,79 @@ const valueCaseLabel = (
   return isPluralCategory(key) ? numberVersionLabel(intl, locale, key) : key;
 };
 
+/**
+ * When a case applies, in words that need nothing beside them: “If Age is at
+ * least 18”, “If Gender is Woman”, “Otherwise”, “Not known”. It is one message
+ * and what goes in its places, which `logicCaseCaption` writes and
+ * `CaseCaption` draws, or a label that is whole already.
+ */
+export type CaptionOfCase =
+  | Readonly<{ kind: 'label'; label: PresentationalText }>
+  | Readonly<{
+      kind: 'rules';
+      message: MessageDescriptor;
+      conditionId: string;
+    }>
+  | Readonly<{
+      kind: 'answer';
+      message: MessageDescriptor;
+      /** The name of the value whose answer it is. */
+      value: string;
+      answer: PresentationalText;
+    }>;
+
+const sentenceOf = (intl: IntlShape, condition: ConditionReading): string =>
+  shortConditionSentence(intl, condition, condition.reading);
+
 /** “If Age is at least 18”, “Else if not …”: the caption of a case by rules. */
-const ruleCaseCaption = (
-  { intl, conditionSentence, conditions }: CaseCaptionSources,
+const captionOfRules = (
+  { intl, conditionReading, conditions }: CaseCaptionSources,
   { conditionId, when }: ConditionVersionMeta,
   index: number,
-): string => {
-  const sentence = Object.hasOwn(conditions, conditionId)
-    ? conditionSentence(conditionId)
-    : intl.formatMessage(valueNamingMessages.deletedCondition);
+): CaptionOfCase => {
   const notMet = when === 'notMet';
-  return intl.formatMessage(
+  const message =
     index === 0
       ? notMet
         ? versionLabelMessages.ifNotRow
         : versionLabelMessages.ifRow
       : notMet
         ? versionLabelMessages.elseIfNotRow
-        : versionLabelMessages.elseIfRow,
-    {
-      rules:
-        sentence === ''
-          ? intl.formatMessage(versionLabelMessages.noRules)
-          : sentence,
-    },
-  );
+        : versionLabelMessages.elseIfRow;
+  const inPlaceOfRules = !Object.hasOwn(conditions, conditionId)
+    ? valueNamingMessages.deletedCondition
+    : sentenceOf(intl, conditionReading(conditionId)) === ''
+      ? versionLabelMessages.noRules
+      : undefined;
+  return inPlaceOfRules === undefined
+    ? { kind: 'rules', message, conditionId }
+    : {
+        kind: 'label',
+        label: intl.formatMessage(message, {
+          rules: intl.formatMessage(inPlaceOfRules),
+        }),
+      };
 };
 
 /**
- * When a case applies, in words that need nothing beside them: “If Age is at
- * least 18”, “If Gender is Woman”, “Otherwise”, “Not known”. It is the one
- * caption of a case wherever its settings are not shown with it.
+ * The one caption of a case wherever its settings are not shown with it.
  * `conditionVersion` is what a case by rules records, and `index` its place
  * among those cases.
  */
-export const logicCaseCaption = (
+export const captionOfCase = (
   sources: CaseCaptionSources,
   meta: ConditionalSectionMeta,
   key: string,
   conditionVersion: ConditionVersionMeta | undefined,
   index: number,
-): PresentationalText => {
-  const { intl, naming } = sources;
+): CaptionOfCase => {
   if (meta.kind === 'conditions') {
     return conditionVersion === undefined
-      ? intl.formatMessage(versionLabelMessages.otherwise)
-      : ruleCaseCaption(sources, conditionVersion, index);
+      ? {
+          kind: 'label',
+          label: sources.intl.formatMessage(versionLabelMessages.otherwise),
+        }
+      : captionOfRules(sources, conditionVersion, index);
   }
   const label = valueCaseLabel(sources, meta, key);
   // The cases of a contextual value are named in full already.
@@ -254,11 +289,34 @@ export const logicCaseCaption = (
     key !== OTHERWISE_VERSION &&
     parseDynamicValueName(meta.value)?.kind !== 'contextual';
   return namesAnswer
-    ? intl.formatMessage(versionLabelMessages.answerRow, {
-        attribute: presentationalTextValue(naming.recordedLabel(meta.value)),
-        answer: presentationalTextValue(label),
-      })
-    : label;
+    ? {
+        kind: 'answer',
+        message: versionLabelMessages.answerRow,
+        value: meta.value,
+        answer: label,
+      }
+    : { kind: 'label', label };
+};
+
+/** The caption of a case (`captionOfCase`) as a string. */
+const logicCaseCaption = (
+  { intl, naming, conditionReading }: CaseCaptionSources,
+  caption: CaptionOfCase,
+): PresentationalText => {
+  switch (caption.kind) {
+    case 'rules':
+      return intl.formatMessage(caption.message, {
+        rules: sentenceOf(intl, conditionReading(caption.conditionId)),
+      });
+    case 'answer':
+      return intl.formatMessage(caption.message, {
+        attribute: presentationalTextValue(naming.recordedLabel(caption.value)),
+        answer: presentationalTextValue(caption.answer),
+      });
+    case 'label':
+    default:
+      return caption.label;
+  }
 };
 
 /** What selects the case `key` by rules, and its place among such cases. */
@@ -273,19 +331,23 @@ const conditionVersionIn = (
 };
 
 /**
- * The caption (`logicCaseCaption`) of the case `key` of conditional text,
- * which records the conditions of all of its cases in its `meta`.
+ * The caption (`captionOfCase`) of the case `key` of conditional text as a
+ * string, for the tooltip of its pill, which the editor draws. The text records
+ * the conditions of all of its cases in its `meta`.
  */
 export const conditionalTextCaseCaption = (
   sources: CaseCaptionSources,
   meta: ConditionalTextMeta,
   key: string,
 ): PresentationalText => {
-  if (meta.kind !== 'conditions') {
-    return logicCaseCaption(sources, meta, key, undefined, 0);
-  }
-  const { conditionVersion, index } = conditionVersionIn(meta, key);
-  return logicCaseCaption(sources, meta, key, conditionVersion, index);
+  const { conditionVersion, index } =
+    meta.kind === 'conditions'
+      ? conditionVersionIn(meta, key)
+      : { conditionVersion: undefined, index: 0 };
+  return logicCaseCaption(
+    sources,
+    captionOfCase(sources, meta, key, conditionVersion, index),
+  );
 };
 
 /**

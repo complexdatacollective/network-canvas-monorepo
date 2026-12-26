@@ -24,7 +24,7 @@ const messages = defineMessages({
     defaultMessage:
       'No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.',
     description:
-      'Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog.',
+      'Shown as an error under the filter rules of a side panel that lists the people in a data file, when a rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog.',
   },
   dynamicAttribute: {
     id: 'protocolBuilder.dataFileRules.dynamicAttribute',
@@ -38,7 +38,7 @@ const messages = defineMessages({
     defaultMessage:
       'This rule compares a dynamic attribute, but the data file does not contain the values of dynamic attributes. Choose another attribute, or delete the rule.',
     description:
-      'Shown under a filter rule of a side panel that lists the people in a data file, when the rule compares a dynamic attribute. A dynamic attribute is a value that is worked out during the interview from other values, so the rows of a file have none.',
+      'Shown as an error under the filter rules of a side panel that lists the people in a data file, when a rule compares a dynamic attribute. A dynamic attribute is a value that is worked out during the interview from other values, so the rows of a file have none.',
   },
 });
 
@@ -133,7 +133,7 @@ export const comparesDynamicAttribute = (
 /**
  * What is wrong with a rule that reads the rows of a data file, when it is
  * about an attribute that the rows do not carry; `undefined` otherwise.
- * Shown on the rule's row and refused by the rule set's validation alike.
+ * Reported by the rule set's validation (`ruleProblems`).
  *
  * An attribute that is not in `codebook` is not reported here: the rule's
  * description already reports it as deleted (`missingAttribute`).

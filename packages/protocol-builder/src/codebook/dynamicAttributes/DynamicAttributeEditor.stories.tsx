@@ -191,14 +191,7 @@ export const Interview: Story = {
         row.getAllByRole('combobox')[0] as HTMLElement,
         /^Number of nodes/,
       );
-      await waitFor(() =>
-        expect(row.getAllByRole('combobox').length).toBeGreaterThan(1),
-      );
-      await chooseOption(
-        canvasElement,
-        row.getAllByRole('combobox')[1] as HTMLElement,
-        type,
-      );
+      await userEvent.click(await row.findByRole('radio', { name: type }));
     }
     // Number of nodes counts every node of the type.
     await expect(
@@ -673,8 +666,8 @@ export const Categorical: Story = {
 };
 
 /**
- * In a narrow window, the button that adds a rule is beside a short rule in
- * every case, and the button that removes a case is beside “Else if”.
+ * In a narrow window, the button that edits a short rule and the one that
+ * adds a rule are side by side in every case, and the button that removes a case is beside “Else if”.
  */
 export const CategoricalInANarrowWindow: Story = {
   ...IN_A_NARROW_WINDOW,
@@ -685,7 +678,7 @@ export const CategoricalInANarrowWindow: Story = {
       'Dynamic attribute for the ego',
     );
     const rules = dialog.getAllByRole('button', {
-      name: /^hours worked is less than/,
+      name: /^Edit rule: hours worked .* is less than/,
     });
     const adds = dialog.getAllByRole('button', { name: 'Add another rule' });
     await expect(rules).toHaveLength(2);

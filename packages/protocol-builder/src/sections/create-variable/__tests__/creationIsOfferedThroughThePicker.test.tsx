@@ -18,9 +18,8 @@ import { shimMarkdownEditorMeasurement } from '../../../editors/family-pedigree/
 import enCatalog from '../../../locales/en.json';
 import { ruleSections } from '../../../rules/__tests__/fixtures.ts';
 import { RuleEditorHost } from '../../../rules/__tests__/ruleEditorHost.tsx';
-import RuleEditorDialog, {
-  type RuleTypeOption,
-} from '../../../rules/RuleEditorDialog.tsx';
+import RuleEditorDialog from '../../../rules/RuleEditorDialog.tsx';
+import type { RuleTypeOption } from '../../../rules/ruleMessages.ts';
 import { ruleSetTargets } from '../../../rules/ruleSet.ts';
 import {
   attributeField,

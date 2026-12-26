@@ -4,33 +4,26 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
-import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import type { RuleSite } from '@codaco/protocol-validation';
 
-import { useLatest } from '../state/useLatest.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
 import { ruleSetRules } from './ruleSet.ts';
+import { useRuleSetFieldValidation } from './useRuleSetValidation.ts';
 import { useRuleSetVerdict } from './useRuleSetVerdict.ts';
 
 /** The field a row holds its own filter at: a side panel's, a preset's. */
 const ROW_FILTER_FIELD = 'filter';
 
 /**
- * A row's filter held to the codebook as it stands NOW.
- *
- * A rule set is validated against the types and attributes the rules may
- * name, and a collaborator can delete either while the row's dialog is open.
- * Read through a getter rather than closed over, for the reason
- * `useRuleSetValidation` gives: a field's validation is registered once, so a
- * closure would judge every later value against the codebook it was
- * registered with. The site is read the same way — a rule that is fine
- * over the interview's own network is not fine over an imported file — and so
- * is the reader's formatter, so the verdict is stated in the language they
- * are reading now.
+ * A row's filter held to the codebook as it stands NOW: a collaborator can
+ * delete a type or an attribute that its rules name while the row's dialog is
+ * open.
  *
  * The stage-level counterpart is `useRuleSetValidation`, which reads the
- * stage's form; this one is for a filter inside a row's own dialog form.
+ * stage's form; this one is for a filter inside a row's own dialog form. Both
+ * report the same problems at the same moments (`useRuleSetFieldValidation`).
  */
 export function useRowFilterValidation(
   site: RuleSite,
@@ -42,18 +35,16 @@ export function useRowFilterValidation(
    */
   dataFileRows?: DataFileRowAttributes,
 ) {
+  const storeApi = useContext(FormStoreContext);
+  const { [ROW_FILTER_FIELD]: value } = useFormValue([ROW_FILTER_FIELD]);
   const verdict = useRuleSetVerdict(site, dataFileRows);
-  const currentVerdict = useLatest(verdict);
-
-  return useMemo(
-    () => ({
-      custom: messageRuleValidation([
-        (value: unknown) =>
-          value === undefined ? undefined : currentVerdict()(value),
-      ]),
-    }),
-    [currentVerdict],
-  );
+  const custom = useRuleSetFieldValidation({
+    storeApi,
+    name: ROW_FILTER_FIELD,
+    value,
+    verdict,
+  });
+  return useMemo(() => ({ custom }), [custom]);
 }
 
 /** What switching a row's filter off destroys, in the row's own words. */

@@ -32,6 +32,7 @@ const Rule = ({ rule, codebook, functions }: RuleProps) => {
 
   return (
     <RulePreview
+      codebook={codebook}
       description={describeRule({
         rule,
         codebook,

@@ -465,7 +465,10 @@ test.describe('the translation table, for text that differs between languages', 
     await rule.getByRole('textbox', { name: 'Attribute value' }).fill('Sam');
     await finishRule(rule);
     await expect(
-      block.getByRole('button', { name: 'first_name is Sam', exact: true }),
+      block.getByRole('button', {
+        name: 'Edit rule: first_name (attribute type: Text) is Sam',
+        exact: true,
+      }),
     ).toBeVisible();
 
     await translationTable(page)

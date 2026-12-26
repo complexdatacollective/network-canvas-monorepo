@@ -26,6 +26,7 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
+import { booleanValueText } from '../../codebook/booleanValue.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import { codebookLabel } from '../../rules/ruleCodebook.ts';
 import {
@@ -36,7 +37,13 @@ import {
   contextualCaseLabel,
   contextualValueName,
 } from './contextualValueNames.ts';
-import { functionUseText } from './functionCatalog.ts';
+import {
+  type FunctionUsePart,
+  functionUseParts,
+  functionUseText,
+  type FunctionValueNames,
+  partsOfEntity,
+} from './functionCatalog.ts';
 import { draftOfUse } from './functionDraft.ts';
 
 export const valueNamingMessages = defineMessages({
@@ -105,18 +112,6 @@ export const valueNamingMessages = defineMessages({
     defaultMessage: 'Deleted condition',
     description:
       'Shown in place of the rules of an “If” in a piece of text that a participant reads, when the rules that the “If” tests have been deleted from the stage.',
-  },
-  yes: {
-    id: 'protocolBuilder.dynamicText.yes',
-    defaultMessage: 'Yes',
-    description:
-      'Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is yes.',
-  },
-  no: {
-    id: 'protocolBuilder.dynamicText.no',
-    defaultMessage: 'No',
-    description:
-      'Label of the case of conditional text or of a conditional section that applies when a Boolean attribute is no.',
   },
 });
 
@@ -201,7 +196,7 @@ export type ValueNaming = Readonly<{
   recordedLabel: (name: string) => PresentationalText;
   /**
    * What an answer of the attribute that `argument` names is called, by its
-   * case key: its option's label, "Yes" or "No", or a deleted option; or
+   * case key: its option's label, "true" or "false", or a deleted option; or
    * what a case of a contextual value is called. Undefined for a key that
    * chooses no option.
    */
@@ -228,6 +223,12 @@ export type ValueNaming = Readonly<{
     role: DynamicValueRole,
     value: PresentationalText,
   ) => PresentationalText;
+  /**
+   * The use `id` of a function in the words of its `recordedLabel`, with each
+   * node type and edge type that its parameters name as a part of its own.
+   * Undefined for a use that is not declared.
+   */
+  functionParts: (id: string) => readonly FunctionUsePart[] | undefined;
   /** What a node type is called: its name, or its key where it has none. */
   nodeTypeName: (type: string) => string;
   /** What an edge type is called: its name, or its key where it has none. */
@@ -339,9 +340,24 @@ export const namingFor = (
     codebookLabel(sources.codebook?.node?.[type]?.name, type);
   const edgeTypeName = (type: string): string =>
     codebookLabel(sources.codebook?.edge?.[type]?.name, type);
+  // What a use of a function reads is called as it is anywhere else, so each
+  // value says whose it is. `within` is the uses that this one is inside.
+  const functionValueNames = (
+    within: ReadonlySet<string>,
+  ): FunctionValueNames => ({
+    valueName: (name) => {
+      const parsed = parseDynamicValueName(name);
+      return presentationalTextValue(
+        parsed?.kind === 'function'
+          ? functionLabel(parsed.id, within)
+          : recordedLabel(name),
+      );
+    },
+    nodeTypeName,
+    edgeTypeName,
+  });
   // A use of a function, with its parameters, said of the node that it is
-  // read on where that is one of two nodes. The values that it reads are
-  // named as they are anywhere else, so each says whose it is.
+  // read on where that is one of two nodes.
   const functionLabel = (
     id: string,
     seen: ReadonlySet<string>,
@@ -350,20 +366,28 @@ export const namingFor = (
     if (use === undefined || seen.has(id)) {
       return intl.formatMessage(valueNamingMessages.deletedFunction);
     }
-    const within = new Set([...seen, id]);
-    const text = functionUseText(intl, draftOfUse(use), {
-      valueName: (name) => {
-        const parsed = parseDynamicValueName(name);
-        return presentationalTextValue(
-          parsed?.kind === 'function'
-            ? functionLabel(parsed.id, within)
-            : recordedLabel(name),
-        );
-      },
-      nodeTypeName,
-      edgeTypeName,
-    });
+    const text = functionUseText(
+      intl,
+      draftOfUse(use),
+      functionValueNames(new Set([...seen, id])),
+    );
     return 'about' in use ? ofEntity(use.about, text) : text;
+  };
+  const functionParts = (
+    id: string,
+  ): readonly FunctionUsePart[] | undefined => {
+    const use = functionUseOf(id);
+    if (use === undefined) return undefined;
+    const parts = functionUseParts(
+      intl,
+      draftOfUse(use),
+      functionValueNames(new Set([id])),
+    );
+    return 'about' in use
+      ? partsOfEntity(parts, (text) =>
+          presentationalTextValue(ofEntity(use.about, text)),
+        )
+      : parts;
   };
   const recordedLabel = (name: string): PresentationalText => {
     const parsed = parseDynamicValueName(name);
@@ -384,7 +408,7 @@ export const namingFor = (
       case 'condition':
         return sources.conditions !== undefined &&
           Object.hasOwn(sources.conditions, parsed.conditionId)
-          ? intl.formatMessage(valueNamingMessages.yes)
+          ? booleanValueText(intl, true)
           : intl.formatMessage(valueNamingMessages.deletedCondition);
       case 'dynamicAttribute': {
         // A codebook entity type's, by its name.
@@ -444,14 +468,7 @@ export const namingFor = (
       return contextualCaseLabel(intl, contextual.value, key);
     }
     if (key === TRUE_CASE || key === FALSE_CASE) {
-      const option = optionsOf(argument).find(
-        (each) => isRecord(each) && each.value === (key === TRUE_CASE),
-      );
-      const label = isRecord(option) ? optionLabel(option.label) : undefined;
-      if (label !== undefined) return label;
-      return intl.formatMessage(
-        key === TRUE_CASE ? valueNamingMessages.yes : valueNamingMessages.no,
-      );
+      return booleanValueText(intl, key === TRUE_CASE);
     }
     const optionId = optionIdFromCaseKey(key);
     if (optionId === undefined) return undefined;
@@ -543,6 +560,7 @@ export const namingFor = (
     variableOf: (name) => variableOfParsed(parseDynamicValueName(name)),
     pillFor,
     ofEntity,
+    functionParts,
     nodeTypeName,
     edgeTypeName,
   };

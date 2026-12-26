@@ -156,7 +156,7 @@ describe('the rules of a conditional section in a form', () => {
     const section = await openBlockSettings();
     await harness.user.click(
       within(section).getByRole('button', {
-        name: /relationship_to_ego has an answer/,
+        name: /^Edit rule: relationship_to_ego .* has an answer/,
       }),
     );
     const popup = await openAttributePicker(

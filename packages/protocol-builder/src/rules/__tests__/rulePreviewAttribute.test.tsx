@@ -38,6 +38,7 @@ const ruleAbout = (attribute: string) => ({
 const previewOf = (attribute: string) =>
   render(
     <RulePreview
+      codebook={testCodebook}
       description={describeRule({
         rule: ruleAbout(attribute),
         codebook: testCodebook,
@@ -133,6 +134,7 @@ describe('a rule about whether an attribute has an answer', () => {
   const presencePreview = (operator: 'EXISTS' | 'NOT_EXISTS') =>
     render(
       <RulePreview
+        codebook={testCodebook}
         description={describeRule({
           rule: {
             id: 'rule-1',

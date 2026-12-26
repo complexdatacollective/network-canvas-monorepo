@@ -10,6 +10,7 @@ import DatePickerField from '@codaco/fresco-ui/form/fields/DatePicker';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 
+import { booleanValueOptions } from '../codebook/booleanValue.ts';
 import {
   operandNumberRange,
   type OperandRequirement,
@@ -281,6 +282,7 @@ function RuleValueField({
         <Field
           {...shared}
           component={BooleanField}
+          options={booleanValueOptions(intl)}
           initialValue={asBooleanValue(seeded)}
         />
       );

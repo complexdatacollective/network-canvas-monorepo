@@ -56,8 +56,6 @@ describe('describeRule', () => {
       kind: 'node',
       typeId: PERSON,
       label: 'Person',
-      color: 'node-color-seq-2',
-      shape: 'square',
       missing: false,
     });
     expect(description.attribute).toBeUndefined();
@@ -249,7 +247,6 @@ describe('describeRule', () => {
     expect(description.entity).toMatchObject({
       kind: 'edge',
       label: 'Friend',
-      color: 'edge-color-seq-3',
       missing: false,
     });
     expect(description.attribute?.type).toBe('scalar');
@@ -1257,7 +1254,9 @@ describe('a rule that compares the result of a function', () => {
       },
       // Not read: the rules below are described by `label`.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub that the readings asked of here never call
-      naming: {} as FunctionRuleSource['naming'],
+      naming: {
+        functionParts: () => undefined,
+      } as unknown as FunctionRuleSource['naming'],
       codebook: {
         node: {
           [KEPT_SECRET]: nodeTypeFixture({

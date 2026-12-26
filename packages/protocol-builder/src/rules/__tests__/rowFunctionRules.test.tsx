@@ -182,11 +182,15 @@ describe.each(['panel', 'preset'] as const)(
       await chooseNodeNumber(harness, editor);
       expect(functionsOfStage()).toBeDefined();
       expect(
-        await within(dialog).findByText(/Node number has an answer/),
+        await within(dialog).findByRole('button', {
+          name: 'Edit rule: Node number (function) has an answer',
+        }),
       ).toBeInTheDocument();
       await waitFor(() =>
         expect(
-          within(dialog).queryByText(/cannot be used as it stands/),
+          within(dialog).queryByText(
+            /parameters are no longer in the protocol/,
+          ),
         ).toBeNull(),
       );
     });

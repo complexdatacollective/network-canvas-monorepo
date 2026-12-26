@@ -531,7 +531,7 @@ const OPERAND_CONTROLS: Readonly<
 > = Object.freeze({
   boolean: {
     empty: undefined,
-    // Read back as the answer it is, so a stored `false` opens on "No" and a
+    // Read back as the answer it is, so a stored `false` opens on "false" and a
     // rule with no operand yet opens on neither.
     parse: (value) => (typeof value === 'boolean' ? value : undefined),
     holds: (value) => typeof value === 'boolean',

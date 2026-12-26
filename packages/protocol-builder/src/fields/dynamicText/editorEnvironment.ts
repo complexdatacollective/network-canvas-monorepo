@@ -12,6 +12,7 @@ import type {
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import type { ConditionScope } from '../../rules/conditionScope.ts';
+import type { ConditionReading } from '../../rules/shortRuleSentence.ts';
 import type { NewConditionalSections } from './newConditionalSections.ts';
 import type { ValueNaming } from './valueNaming.ts';
 
@@ -190,10 +191,10 @@ export type DynamicTextEnvironment = Readonly<{
   /** A translatable string in the language being edited, with its fallback. */
   labelText: (label: unknown) => string;
   /**
-   * The rules of the condition `conditionId` (of those beside the text) as
-   * one short phrase, or empty for one with none.
+   * The rules of the condition `conditionId` (of those beside the text), and
+   * what they are read with, to be drawn or written in a few words.
    */
-  conditionSentence: (conditionId: string) => string;
+  conditionReading: (conditionId: string) => ConditionReading;
   /** The conditional sections just put in from the toolbar, until left. */
   newSections: NewConditionalSections;
   /**

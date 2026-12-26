@@ -80,6 +80,17 @@ export type VariablePillProps = Readonly<{
    */
   dashed?: boolean;
   /**
+   * Continues a name that is longer than its line on another line inside the
+   * pill, where the whole name has to be read (a rule), rather than cutting it
+   * short. Only for `sm`.
+   */
+  wraps?: boolean;
+  /**
+   * The name as it is drawn, where a part of it has a mark of its own (a node
+   * type that a function names). It says the same as `name`.
+   */
+  drawnName?: ReactNode;
+  /**
    * Adds a visually hidden statement of the kind, in English, for screen
    * readers, where nothing else says it (an inline pill in text). Leave it off
    * where the pill names a list row: that row's name has to be the attribute's
@@ -279,12 +290,14 @@ const variablePillClassNames = ({
   missing = false,
   size = 'lg',
   dashed = false,
+  wraps = false,
   className,
 }: Pick<
   VariablePillProps,
-  'kind' | 'dynamic' | 'missing' | 'size' | 'dashed' | 'className'
+  'kind' | 'dynamic' | 'missing' | 'size' | 'dashed' | 'wraps' | 'className'
 >): VariablePillClassNames => {
   const inline = size === 'inline';
+  const multiline = wraps && size === 'sm';
   const glows = dynamic && !missing && !dashed;
   let accent: string = NEUTRAL_ACCENT_CLASS;
   if (missing) accent = MISSING_ACCENT_CLASS;
@@ -309,6 +322,8 @@ const variablePillClassNames = ({
       size === 'lg' && 'h-12 p-0.5 text-base',
       size === 'md' && 'h-9 p-0.5 text-base',
       size === 'sm' && 'h-6.5 p-px align-middle text-sm',
+      // Its ends stay as round as those of one line, however many it has.
+      multiline && 'h-auto min-h-6.5 rounded-[0.8125rem]',
       // In a line of text: no height of its own, line-height 1 and the
       // baseline of its name, so the line it sits in keeps its height.
       inline && 'items-baseline p-px align-baseline text-[0.86em] leading-none',
@@ -354,6 +369,7 @@ const variablePillClassNames = ({
       size === 'lg' && 'px-6',
       size === 'md' && 'px-4',
       size === 'sm' && 'px-2.5',
+      multiline && 'py-0.5 leading-tight wrap-anywhere whitespace-normal',
       inline && 'px-[0.5em] py-[0.12em]',
     ),
   };
@@ -451,6 +467,7 @@ export function VariablePill(props: VariablePillProps) {
     dir = 'auto',
     description,
     descriptionId,
+    drawnName = name,
   } = props;
   const classes = variablePillClassNames(props);
   const kindDescription = describeKind
@@ -461,7 +478,7 @@ export function VariablePill(props: VariablePillProps) {
       <VariablePillBody {...props}>
         {/* oxlint-disable-next-line direction/typed-text-matches-parent -- the name class from `variablePillClassNames` contains `text-match-parent` */}
         <span dir={dir} lang={lang} className={classes.name}>
-          {name}
+          {drawnName}
         </span>
       </VariablePillBody>
       {kindDescription !== undefined && (

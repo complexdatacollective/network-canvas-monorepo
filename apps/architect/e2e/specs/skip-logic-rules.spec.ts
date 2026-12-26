@@ -233,7 +233,9 @@ test('rules in a node type’s label compare a function and never ask whether th
   await chooseFunction(rule, 'Node number');
   await finishNumberRule(rule, 'is greater than', 1);
   await expect(
-    logic.getByRole('button', { name: 'Node number is greater than 1' }),
+    logic.getByRole('button', {
+      name: 'Edit rule: Node number (function) is greater than 1',
+    }),
   ).toBeVisible();
 
   await logic.getByRole('textbox', { name: 'Show: Otherwise' }).click();

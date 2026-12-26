@@ -352,7 +352,7 @@ describe('dynamic values in stage text', () => {
       (protocol.codebook.node as Record<string, { variables: Variables }>)[
         testTypeId('person')
       ]!.variables;
-    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give the wording a different case for each answer.`;
+    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a Boolean attribute without labels for both of its answers. Add a label for true and a label for false to "Flag", or give the wording a different case for each answer.`;
 
     it('shows a yes/no attribute with a label for each answer', () => {
       expect(problemsOf(askingInAlterForm(guarded(FLAG)))).toEqual([]);
@@ -389,7 +389,7 @@ describe('dynamic values in stage text', () => {
       ).toEqual([
         expect.objectContaining({
           message:
-            'This wording chooses between cases by the "Flag" attribute of the node this stage is about, but one of its cases is neither for yes nor for no.',
+            'This wording chooses between cases by the "Flag" attribute of the node this stage is about, but one of its cases is neither for true nor for false.',
         }),
       ]);
     });

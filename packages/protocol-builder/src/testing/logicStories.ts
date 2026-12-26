@@ -57,6 +57,14 @@ export const PERSON_SCOPE: ConditionScope = {
 
 export const SHORT_RULE = 'employment is Part time';
 
+/** The button that opens `SHORT_RULE`, whose name says what the pill is. */
+export const EDIT_SHORT_RULE =
+  'Edit rule: employment (attribute type: Categorical) is Part time';
+
+/** The rules that are drawn in `root` (`RulePreview`). */
+export const rulesIn = (root: ParentNode): HTMLElement[] =>
+  Array.from(root.querySelectorAll<HTMLElement>('[data-rule-preview]'));
+
 const partTimeRule = (key: string): RuleDraft => ({
   id: testId(`story/rule/${key}`),
   type: 'node',
@@ -97,17 +105,18 @@ export const casesByRules = (count: number, rules = 1) => {
   return { state, conditions };
 };
 
-/** How many lines the words of `element` are drawn on. */
+/** How many lines the words of `element` are drawn on, those in pills included. */
 export const linesOf = (element: HTMLElement): number => {
   const range = element.ownerDocument.createRange();
   range.selectNodeContents(element);
-  const tops: number[] = [];
-  for (const { top, width } of range.getClientRects()) {
-    if (width > 0 && !tops.some((each) => Math.abs(each - top) < 4)) {
-      tops.push(top);
+  const middles: number[] = [];
+  for (const { top, height, width } of range.getClientRects()) {
+    const middle = top + height / 2;
+    if (width > 0 && !middles.some((each) => Math.abs(each - middle) < 8)) {
+      middles.push(middle);
     }
   }
-  return tops.length;
+  return middles.length;
 };
 
 /** The outline of a control with focus: 2 pixels wide, 3 away from it. */

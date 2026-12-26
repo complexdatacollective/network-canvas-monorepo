@@ -1,9 +1,11 @@
-import { Plus, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useId, useMemo, useRef, useState } from 'react';
+import { v4 as uuid } from 'uuid';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import { useRemovalConfirmation } from '@codaco/fresco-ui/form/fields/ArrayField/useRemovalConfirmation';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
@@ -23,7 +25,7 @@ import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx'
 import {
   ABOUT_LABELS,
   aboutOf,
-  conditionProblem,
+  conditionProblems,
   ruleReadingOf,
 } from '../../rules/conditionScope.ts';
 import type { RuleDraft } from '../../rules/rule.ts';
@@ -31,10 +33,11 @@ import {
   FunctionRulesProvider,
   RuleCodebookProvider,
 } from '../../rules/ruleCodebookSource.ts';
+import { describeRule, duplicateRuleIds } from '../../rules/ruleDescription.ts';
 import RuleEditorDialog from '../../rules/RuleEditorDialog.tsx';
-import { ownerTargetMessages } from '../../rules/ruleMessages.ts';
+import { ruleTypeOptions } from '../../rules/ruleMessages.ts';
+import RuleRow from '../../rules/RuleRow.tsx';
 import { joinOptions } from '../../rules/ruleSet.ts';
-import { shortRuleSentence } from '../../rules/shortRuleSentence.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import { useLatest } from '../../state/useLatest.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
@@ -59,25 +62,6 @@ const messages = defineMessages({
     description:
       'Guidance under the “Check rules against” control, where a researcher chooses which node the rules of a case are checked against.',
   },
-  targetNode: {
-    id: 'protocolBuilder.ruleSet.conditionTargetNode',
-    defaultMessage: 'Node - compare one of the attributes of the node.',
-    description:
-      'Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule compares an attribute of the node (network member) that the text refers to.',
-  },
-  targetEdges: {
-    id: 'protocolBuilder.ruleSet.conditionTargetNodeEdges',
-    defaultMessage:
-      'Edges - whether the node has an edge, or an attribute of one.',
-    description:
-      'Choice offered when a researcher starts a rule for a case of conditional text, of a conditional section or of a dynamic attribute: the rule is about the edges (relationships) that join the node that the text refers to with other nodes.',
-  },
-  targetEdge: {
-    id: 'protocolBuilder.ruleSet.conditionTargetOwnEdge',
-    defaultMessage: 'Edge - compare one of the attributes of the edge.',
-    description:
-      'Choice offered when a researcher starts a rule for a case of text that refers to one edge (a relationship between two network members): the rule compares an attribute of that edge.',
-  },
 });
 
 type CaseRulesProps = Readonly<{
@@ -97,22 +81,22 @@ type CaseRulesProps = Readonly<{
 
 /** One opening of the rule dialog: on the rule at `index`, or on a new one. */
 type RuleSession = Readonly<{
-  id: number;
+  /** Gives each opening fields of its own. */
+  key: string;
   index: number | null;
   seed: RuleDraft;
-  open: boolean;
 }>;
 
 /**
- * The rules of one case, each written as a sentence in a button that opens
- * the rule dialog, with a button that adds another. With more than one rule,
- * each can be removed, and a control says whether all or any must match. For
- * text that refers to two nodes, a control above them says which node the
- * rules are checked against.
+ * The rules of one case, each drawn in a few words (`RulePreview`, without the
+ * entity that the case is about) beside the button that opens the rule dialog,
+ * and a button that adds another. With more than one rule, each can be deleted,
+ * and a control says whether all or any must match. For text that refers to two
+ * nodes, a control above them says which node the rules are checked against.
+ * Rules that can only be read have no buttons.
  *
- * In a row that wraps, it asks for the width that its longest sentence takes
- * on one line, and goes under what introduces it (“If”) before a sentence is
- * broken.
+ * In a row that wraps, it asks for the width that its longest rule takes on one
+ * line, and goes under what introduces it (“If”) before a rule is broken.
  */
 export function CaseRules({
   name,
@@ -136,23 +120,21 @@ export function CaseRules({
     () => conditionCodebook(codebook, subject, about, allowEgoRules),
     [codebook, subject, about, allowEgoRules],
   );
+  const ruleCodebooks = useMemo(
+    () => ({ codebook: ruleCodebook, wholeCodebook: codebook ?? ruleCodebook }),
+    [codebook, ruleCodebook],
+  );
   const targets = useMemo(
     () => conditionTargets(subject, about, allowEgoRules),
     [subject, about, allowEgoRules],
   );
-  const ruleTypes = useMemo(() => {
-    const labels = {
-      node: messages.targetNode,
-      edge: about === 'edge' ? messages.targetEdge : messages.targetEdges,
-      ego: ownerTargetMessages.ego,
-      interview: ownerTargetMessages.interview,
-    } as const;
-    return targets.map((target) => ({
-      value: target,
-      label: intl.formatMessage(labels[target]),
-    }));
-  }, [targets, about, intl]);
-  const [session, setSession] = useState<RuleSession | null>(null);
+  const ruleTypes = useMemo(
+    () => ruleTypeOptions(targets, about === 'edge' ? 'edge' : 'node', intl),
+    [targets, about, intl],
+  );
+  const { session, openSession, closeSession } =
+    useDialogSession<RuleSession>();
+  const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const confirmRemoval = useRemovalConfirmation();
   // Read as a removal is confirmed, which can be after the rules can no
@@ -160,25 +142,26 @@ export function CaseRules({
   const isReadOnly = useLatest(readOnly);
 
   const { rules } = condition;
-  const reading = ruleReadingOf(scope, about, { localization, locale });
-  const sentenceOf = (rule: RuleDraft) =>
-    shortRuleSentence(intl, rule, reading);
-  const ruleButton = (index: number) =>
+  const { aboutEdge = false, ...reading } = ruleReadingOf(scope, about, {
+    localization,
+    locale,
+  });
+  /** The button that opens the rule at `index`. */
+  const editButton = (index: number) =>
     root.current?.querySelector<HTMLElement>(`[data-case-rule="${index}"]`) ??
     null;
+  const addButton = () =>
+    root.current?.querySelector<HTMLElement>('[data-add-case-rule]') ?? null;
+  /** What the rule at `index` and the dialog that edits it share. */
+  const layoutIdOf = (index: number) => `${id}-rule-${index}`;
   const openRule = (index: number | null) => {
     const rule = index === null ? undefined : rules[index];
-    setSession({
-      id: (session?.id ?? 0) + 1,
+    openSession({
+      key: uuid(),
       index,
       seed: rule ?? { id: createProtocolObjectId(), type: '' },
-      open: true,
     });
   };
-  const closeRule = () =>
-    setSession((current) =>
-      current === null ? null : { ...current, open: false },
-    );
   const writeRules = (next: readonly RuleDraft[]) => {
     const { join } = condition;
     onChange({
@@ -191,10 +174,10 @@ export function CaseRules({
     const remove = () => writeRules(rules.filter((_, at) => at !== index));
     // The button that was pressed goes with its rule, so the keyboard goes to
     // the rule that takes its place, or to the one before it.
-    const next = () => ruleButton(Math.min(index, rules.length - 2));
+    const next = () => editButton(Math.min(index, rules.length - 2));
     if (scope.undoable === true) {
       // Either neighbour stays as it is while this rule goes.
-      ruleButton(index === rules.length - 1 ? index - 1 : index + 1)?.focus();
+      editButton(index === rules.length - 1 ? index - 1 : index + 1)?.focus();
       remove();
       return;
     }
@@ -205,7 +188,7 @@ export function CaseRules({
       dataAttributes: FORM_DOCUMENT_POPUP.attributes,
     });
   };
-  const problem = conditionProblem(condition, scope, intl);
+  const problems = conditionProblems(condition, scope, intl);
   const addRuleButton = readOnly ? null : (
     <IconButton
       icon={<Plus />}
@@ -213,6 +196,7 @@ export function CaseRules({
       variant="text"
       size="sm"
       className="shrink-0"
+      data-add-case-rule
       onClick={() => openRule(null)}
     />
   );
@@ -251,38 +235,43 @@ export function CaseRules({
         />
       )}
       <div className="flex w-full min-w-0 flex-col items-start gap-2">
-        {rules.map((rule, index) => (
-          <div
-            key={typeof rule.id === 'string' ? rule.id : index}
-            // A sentence too long for the row wraps, with its button beside
-            // it.
-            className="flex max-w-full min-w-0 items-center gap-1"
-          >
-            <Button
-              data-case-rule={index}
-              // A sentence wider than the row wraps between its words.
-              wrap
-              size="sm"
-              className="min-w-0 text-start"
-              disabled={readOnly}
-              onClick={() => openRule(index)}
-            >
-              {sentenceOf(rule)}
-            </Button>
-            {rules.length > 1 && !readOnly && (
-              <IconButton
-                icon={<X />}
-                // Read only by a screen reader, so English.
-                aria-label={`Remove rule: ${sentenceOf(rule)}`}
-                variant="text"
-                size="sm"
-                className="shrink-0"
-                onClick={() => removeRule(index)}
-              />
+        {rules.length > 0 && (
+          // As wide as the longest rule where there is room, with the buttons
+          // of each rule at its end on any width.
+          <div className="flex max-w-full min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              {rules.map((rule, index) => (
+                <RuleRow
+                  key={typeof rule.id === 'string' ? rule.id : index}
+                  rule={{
+                    description: describeRule({ ...reading, rule, intl }),
+                    codebook: reading.codebook,
+                    brief: true,
+                    aboutEdge,
+                  }}
+                  caseRule={index}
+                  layoutId={layoutIdOf(index)}
+                  isBeingEdited={
+                    session?.open === true && session.index === index
+                  }
+                  {...(!readOnly && {
+                    onEdit: () => openRule(index),
+                    ...(rules.length > 1 && {
+                      onDelete: () => removeRule(index),
+                    }),
+                  })}
+                />
+              ))}
+            </div>
+            {rules.length === 1 && addRuleButton !== null && (
+              // Apart from the button that edits the rule, as it does not act
+              // on the rule.
+              <div className="border-outline border-s ps-2">
+                {addRuleButton}
+              </div>
             )}
-            {rules.length === 1 && addRuleButton}
           </div>
-        ))}
+        )}
         {rules.length > 1 && (
           // What is about all of the rules, under them: beside the last one,
           // the button that adds a rule would read as that rule's.
@@ -306,7 +295,7 @@ export function CaseRules({
         )}
         {rules.length === 0 && (
           <Button
-            data-case-rule={0}
+            data-add-case-rule
             size="sm"
             icon={<Plus aria-hidden />}
             disabled={readOnly}
@@ -315,28 +304,34 @@ export function CaseRules({
             {intl.formatMessage(messages.addRule)}
           </Button>
         )}
-        {problem !== undefined && (rules.length === 0 || showsProblem) && (
-          <p
-            className={cx(
-              'text-sm',
-              // As wide as there is room, without asking for more of it.
-              rules.length > 0 && 'w-0 min-w-full',
-              showsProblem ? 'text-destructive-ink' : 'opacity-70',
-            )}
-          >
-            {problem}
-          </p>
-        )}
+        {(rules.length === 0 || showsProblem) &&
+          problems.map((problem, index) => (
+            <p
+              key={index}
+              className={cx(
+                'text-sm',
+                // As wide as there is room, without asking for more of it.
+                rules.length > 0 && 'w-0 min-w-full',
+                showsProblem ? 'text-destructive-ink' : 'opacity-70',
+              )}
+            >
+              {problem}
+            </p>
+          ))}
       </div>
-      <RuleCodebookProvider value={ruleCodebook}>
+      <RuleCodebookProvider value={ruleCodebooks}>
         <FunctionRulesProvider value={functionRules}>
           {session !== null && (
             <RuleEditorDialog
-              key={session.id}
+              key={session.key}
               open={session.open}
               seed={session.seed}
               ruleTypes={ruleTypes}
               allowedTargets={targets}
+              idIsShared={
+                typeof session.seed.id === 'string' &&
+                duplicateRuleIds(rules).has(session.seed.id)
+              }
               onSave={
                 readOnly
                   ? undefined
@@ -348,13 +343,16 @@ export function CaseRules({
                               index === session.index ? rule : each,
                             ),
                       );
-                      closeRule();
+                      closeSession();
                     }
               }
-              onCancel={closeRule}
+              onCancel={closeSession}
               finalFocus={() =>
-                ruleButton(session.index ?? Math.max(rules.length - 1, 0))
+                session.index === null ? addButton() : editButton(session.index)
               }
+              {...(session.index !== null && {
+                layoutId: layoutIdOf(session.index),
+              })}
             />
           )}
         </FunctionRulesProvider>

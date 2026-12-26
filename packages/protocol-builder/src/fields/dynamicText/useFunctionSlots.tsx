@@ -7,11 +7,10 @@ import type {
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
-import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Codebook, Functions } from '@codaco/protocol-validation';
 
-import { nodeTypeColor } from '../attributeGroups.ts';
-import { edgeTypeColor } from '../EdgeTypeChip.tsx';
+import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
+import { entityTypeMarkSpec } from '../entityTypeMark.ts';
 import {
   type VariablePillSize,
   variablePillFrameSpec,
@@ -74,70 +73,23 @@ type FocusedSlot = Readonly<{
   element: HTMLElement;
 }>;
 
-/** The mark of a node type in a line of text, by the type's shape. */
-const NODE_MARK_SHAPES: Readonly<Record<string, string>> = {
-  circle: 'rounded-full',
-  square: 'rounded-[25%]',
-  diamond: 'scale-[0.85] rotate-45 rounded-[25%]',
-};
-
 /**
- * A type chosen for a function's parameter, inside the function's pill: a small
- * mark in the type's colour, and its name. `attributes` say which type it is.
+ * A type chosen for a function's parameter, inside the function's pill: its
+ * mark (`entityTypeMarkSpec`), and its name. The attribute says which type it is.
  */
-const typeSpec = (
-  attributes: Readonly<Record<string, string>>,
+const entityTypeSpec = (
+  codebook: Readonly<Codebook> | undefined,
+  entity: RuleEntityTarget,
+  type: string,
   name: string,
-  color: string | undefined,
-  mark: string,
 ): SlotSpec => {
+  const attributes = { [`data-${entity}-type`]: type };
   const text = ['span', { dir: 'auto' }, name] as const;
-  if (color === undefined) return ['span', attributes, text];
-  return [
-    'span',
-    attributes,
-    [
-      'span',
-      {
-        'aria-hidden': 'true',
-        'class': cx('me-[0.35em] inline-block', mark),
-        'style': `background-color: ${color}`,
-      },
-    ],
-    text,
-  ];
+  const mark = entityTypeMarkSpec({ codebook, entity, type });
+  return mark === undefined
+    ? ['span', attributes, text]
+    : ['span', attributes, mark, text];
 };
-
-/**
- * A node type in a pill (`typeSpec`), marked with its shape. A custom shape,
- * too detailed for the size of a letter, is marked with a circle.
- */
-const nodeTypeSpec = (
-  codebook: Readonly<Codebook> | undefined,
-  type: string,
-  name: string,
-): SlotSpec => {
-  const shape = codebook?.node?.[type]?.shape.default ?? 'circle';
-  return typeSpec(
-    { 'data-node-type': type },
-    name,
-    nodeTypeColor(codebook, type),
-    cx('size-[0.75em]', NODE_MARK_SHAPES[shape] ?? NODE_MARK_SHAPES.circle),
-  );
-};
-
-/** An edge type in a pill (`typeSpec`), marked with a short line. */
-const edgeTypeSpec = (
-  codebook: Readonly<Codebook> | undefined,
-  type: string,
-  name: string,
-): SlotSpec =>
-  typeSpec(
-    { 'data-edge-type': type },
-    name,
-    edgeTypeColor(codebook, type),
-    'h-[0.2em] w-[1em] rounded-full align-middle',
-  );
 
 /** Finds a pill by its name, with its data as it is shown now. */
 type PillNamed = (name: string) => FunctionPill | undefined;
@@ -202,9 +154,14 @@ export function useFunctionSlots({
     valueSpec: (name) =>
       variablePillSpec({ ...naming.pillFor(name), size: 'inline' }),
     entityTypeSpec: (entity, type) =>
-      entity === 'node'
-        ? nodeTypeSpec(codebook, type, naming.nodeTypeName(type))
-        : edgeTypeSpec(codebook, type, naming.edgeTypeName(type)),
+      entityTypeSpec(
+        codebook,
+        entity,
+        type,
+        entity === 'node'
+          ? naming.nodeTypeName(type)
+          : naming.edgeTypeName(type),
+      ),
     nestedFrame: () =>
       variablePillFrameSpec({ kind: 'function', size: 'inline' }),
     ofEntity,

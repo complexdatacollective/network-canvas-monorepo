@@ -38,7 +38,8 @@ import {
 } from '../operators.ts';
 import type { RuleDraft } from '../rule.ts';
 import { isOperandValidForAttributeType } from '../ruleCodebook.ts';
-import RuleEditorDialog, { type RuleTypeOption } from '../RuleEditorDialog.tsx';
+import RuleEditorDialog from '../RuleEditorDialog.tsx';
+import type { RuleTypeOption } from '../ruleMessages.ts';
 import { ruleSetTargets } from '../ruleSet.ts';
 import { RuleEditorHost, STAGE_SECTION } from './ruleEditorHost.tsx';
 import { pressFinishAndClose } from './ruleEditorSteps.ts';
@@ -220,7 +221,7 @@ const ENTER_OPERAND: Readonly<
   Record<OperandControl, (user: User) => Promise<void>>
 > = Object.freeze({
   boolean: async (user) => {
-    await user.click(await screen.findByRole('radio', { name: 'Yes' }));
+    await user.click(await screen.findByRole('radio', { name: 'true' }));
   },
   // Keyed by control, so this one answers for every option-bearing attribute
   // it is offered against: the categorical `Mood` and, for a membership
@@ -453,7 +454,7 @@ describe('the rule every offered presence operator commits', () => {
  * Every operand is required, and `required` is the only thing standing between
  * an untouched operand and a saved rule. It reads emptiness through Fresco's
  * own `isUnanswered`, so an empty sentinel that is a real answer — `false`,
- * which is exactly what a yes/no control commits for "No" — satisfies the rule
+ * which is exactly what a yes/no control commits for "false" — satisfies the rule
  * the moment an operator is chosen, and the researcher is never asked.
  */
 describe('the operand every offered rule starts empty', () => {

@@ -220,7 +220,7 @@ describe("a name generator's prompts", () => {
       dialog.getByRole('button', { name: 'Add new attribute to assign' }),
     );
     await chooseStamp(harness, dialog, HIGHLIGHTED);
-    await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
+    await harness.user.click(dialog.getByRole('radio', { name: 'true' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -408,7 +408,7 @@ describe("a name generator's prompts", () => {
       within(stampPicker(dialog)).getByText('nominated_early'),
     ).toBeInTheDocument();
 
-    await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
+    await harness.user.click(dialog.getByRole('radio', { name: 'true' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
@@ -559,7 +559,7 @@ describe("a name generator's prompts", () => {
       }),
     );
     await expectWindowClosed(window);
-    await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
+    await harness.user.click(dialog.getByRole('radio', { name: 'true' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),

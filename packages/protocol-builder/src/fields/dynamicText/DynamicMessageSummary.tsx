@@ -46,13 +46,14 @@ import {
 } from '../../localization/messageDocument.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
 import { CaseLabel } from './CaseLabel.tsx';
+import { CaseCaption } from './LogicCaption.tsx';
 import { logicMessages, type LogicSubject } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { useSiteReading } from './useSiteReading.ts';
 import {
   conditionalTextTitle,
   conditionalSectionTitle,
-  logicCaseCaption,
+  captionOfCase,
 } from './versionLabels.ts';
 
 /** The first of the private-use characters that hold a value's place. */
@@ -626,7 +627,7 @@ export function DynamicMessageSummary({
   const labelLanguage = useInterfaceLanguage();
   const { context } = site;
   const conditionValues = site.conditions?.values ?? {};
-  const { naming, conditionSentence } = useSiteReading({
+  const { naming, conditionReading } = useSiteReading({
     context,
     codebook: site.conditions?.codebook,
     subject: site.conditions?.subject,
@@ -726,13 +727,15 @@ export function DynamicMessageSummary({
                     data-case-summary={sectionCase.key}
                     className="flex flex-col"
                   >
-                    <CaseLabel
-                      label={logicCaseCaption(
+                    <CaseCaption
+                      naming={naming}
+                      conditionReading={conditionReading}
+                      caption={captionOfCase(
                         {
                           intl,
                           naming,
                           locale,
-                          conditionSentence,
+                          conditionReading,
                           conditions: conditionValues,
                         },
                         meta,

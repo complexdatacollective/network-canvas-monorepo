@@ -27,6 +27,7 @@ import {
   functionUseWords,
   type FunctionValueNames,
   parameterValueText,
+  partsOfEntity,
 } from './functionCatalog.ts';
 import {
   asNodeRole,
@@ -717,8 +718,6 @@ export type PillDrawing = Readonly<{
   note?: string;
 }>;
 
-const PREFIX_MARK = '';
-
 /**
  * The words of the pill of the use `useId` and the places of its slots
  * (`RichTextInlineValueSlots.parts`).
@@ -750,10 +749,8 @@ export const pillParts = (
   });
   if (use.about === undefined) return parts;
   // On one of two nodes, the words say which, round the whole function.
-  const [before = '', after = ''] = drawing
-    .ofEntity(use.about, PREFIX_MARK)
-    .split(PREFIX_MARK);
-  return [before, ...parts, after].filter((part) => part !== '');
+  const { about } = use;
+  return partsOfEntity(parts, (text) => drawing.ofEntity(about, text));
 };
 
 /**

@@ -184,12 +184,14 @@ describe('the rules of a case', () => {
     expect(latest.join).toBe('OR');
   });
 
-  it('writes each rule as a sentence that opens the rule', async () => {
+  it('writes each rule as a sentence, beside the button that opens the rule', async () => {
     const user = userEvent.setup();
     renderControl(EGO_SCOPE, { rules: [hasName('one')] });
 
     await user.click(
-      screen.getByRole('button', { name: 'EgoName has an answer' }),
+      screen.getByRole('button', {
+        name: 'Edit rule: EgoName (attribute type: Text) has an answer',
+      }),
     );
     const dialog = await findRuleEditor();
     await user.selectOptions(
@@ -199,7 +201,9 @@ describe('the rules of a case', () => {
     await pressFinishAndClose(user);
 
     expect(
-      await screen.findByRole('button', { name: 'EgoName has no answer' }),
+      await screen.findByRole('button', {
+        name: 'Edit rule: EgoName (attribute type: Text) has no answer',
+      }),
     ).toBeInTheDocument();
     expect(latest.rules).toEqual([
       {
@@ -224,7 +228,9 @@ describe('the rules of a case', () => {
     );
     const { rerender } = render(rules(true));
     await user.click(
-      screen.getByRole('button', { name: 'EgoName has an answer' }),
+      screen.getByRole('button', {
+        name: 'Edit rule: EgoName (attribute type: Text) has an answer',
+      }),
     );
     const dialog = await findRuleEditor();
     const operator = await within(dialog).findByRole('combobox', {
@@ -277,7 +283,7 @@ describe('deleting a rule of a case', () => {
     rules: [hasName('one'), hasName('two')],
   };
   const removeSecond = async (user: ReturnType<typeof userEvent.setup>) => {
-    const [, second] = screen.getAllByRole('button', { name: /^Remove rule:/ });
+    const [, second] = screen.getAllByRole('button', { name: /^Delete rule:/ });
     if (second === undefined) throw new Error('There is only one rule.');
     await user.click(second);
   };
@@ -309,7 +315,9 @@ describe('deleting a rule of a case', () => {
     await waitFor(() => expect(latest).toEqual({ rules: [hasName('one')] }));
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'EgoName has an answer' }),
+        screen.getByRole('button', {
+          name: 'Edit rule: EgoName (attribute type: Text) has an answer',
+        }),
       ).toHaveFocus(),
     );
   });
@@ -322,7 +330,9 @@ describe('deleting a rule of a case', () => {
     expect(latest).toEqual({ rules: [hasName('one')] });
     expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'EgoName has an answer' }),
+      screen.getByRole('button', {
+        name: 'Edit rule: EgoName (attribute type: Text) has an answer',
+      }),
     ).toHaveFocus();
   });
 });
@@ -384,7 +394,7 @@ describe('what the rules of a case are checked against', () => {
         rules: [noteRule('one'), noteRule('two')],
       },
     );
-    const [first] = screen.getAllByRole('button', { name: /^Remove rule:/ });
+    const [first] = screen.getAllByRole('button', { name: /^Delete rule:/ });
     if (first === undefined) throw new Error('There is no rule.');
     await user.click(first);
     expect(latest).toEqual({ about: 'dyadTarget', rules: [noteRule('two')] });
@@ -663,7 +673,7 @@ describe('a rule that compares the result of a function', () => {
     ]);
     expect(
       await screen.findByRole('button', {
-        name: 'Number of edges (any type) is the highest among nodes of its type',
+        name: 'Edit rule: Number of edges (any type) (function) is the highest among nodes of its type',
       }),
     ).toBeVisible();
   });
@@ -689,9 +699,10 @@ describe('a rule that compares the result of a function', () => {
         <OwnedHarness stored={{ [STORED]: use }} condition={stored} />
       </RuleEditorHost>,
     );
-    const row = screen.getByRole('button', { name: / nodes of its type$/ });
-    const sentence = row.textContent;
-    await user.click(row);
+    const sentence = document.querySelector('[data-rule-preview]')?.textContent;
+    await user.click(
+      screen.getByRole('button', { name: /^Edit rule: .* nodes of its type$/ }),
+    );
     const dialog = await findRuleEditor();
     const operator = await within(dialog).findByRole('combobox', {
       name: /Operator/,
@@ -865,7 +876,7 @@ describe('the rules of a condition asked of a census pair', () => {
       types: [PERSON, VENUE],
     });
     expect(
-      await within(dialog).findByRole('radio', { name: /^Edges - / }),
+      await within(dialog).findByRole('radio', { name: /^Edge - / }),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole('radio', { name: NODE_RULE })).toBeNull();
   });
@@ -882,16 +893,18 @@ describe('the rules of a condition asked of a census pair', () => {
     const dialog = await openRuleTypes({ entity: 'node', type: PERSON });
     await user.click(
       await within(dialog).findByRole('radio', {
-        name: 'Edges - whether the node has an edge, or an attribute of one.',
+        name: 'Edge - match an edge that the node has, or one of its attributes.',
       }),
     );
     // The number of edges is a function, so neither it nor an edge of any type
     // is offered here. The only edge type is chosen already.
-    const types = await within(dialog).findByRole<HTMLSelectElement>(
-      'combobox',
-      { name: /^Edge type/ },
-    );
-    expect([...types.options].map((option) => option.text)).toEqual(['Knows']);
+    const types = await within(dialog).findByRole('radiogroup', {
+      name: /^Edge type/,
+    });
+    const [only, ...others] = within(types).getAllByRole('radio');
+    expect(only).toHaveAccessibleName('Knows');
+    expect(only).toBeChecked();
+    expect(others).toEqual([]);
     const kinds = within(
       await within(dialog).findByRole('listbox', { name: /^Rule type/ }),
     ).getAllByRole('option');

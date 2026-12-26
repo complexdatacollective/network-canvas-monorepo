@@ -143,7 +143,7 @@ export const Selected: Story = {
       within(settings).getByRole('combobox', { name: /Cases depend on/ }),
     ).toHaveTextContent('Rules');
     const rule = within(section).getByRole('button', {
-      name: /age is at least 18/,
+      name: 'Edit rule: age (attribute type: Number) is at least 18',
     });
     await expect(boxOf(rule).bottom).toBeLessThanOrEqual(
       boxOf(within(section).getByText(ADULT_CONTENT)).top,
@@ -400,7 +400,10 @@ export const TabbingRoundTheRuleDialog: Story = {
     await select(canvasElement);
     await expectKeptRoundDialog(
       canvasElement,
-      await openRuleDialog(canvasElement, 'age is at least 18'),
+      await openRuleDialog(
+        canvasElement,
+        'Edit rule: age (attribute type: Number) is at least 18',
+      ),
     );
   },
 };
