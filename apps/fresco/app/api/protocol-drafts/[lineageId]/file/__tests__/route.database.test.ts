@@ -1,4 +1,3 @@
-import { Effect, Layer } from 'effect';
 import JSZip from 'jszip';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -6,7 +5,6 @@ import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protoco
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { prisma } from '~/lib/db';
 import { createProtocol } from '~/lib/protocol-draft/openDraft';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 import { GET } from '../route';
 
@@ -18,14 +16,12 @@ vi.mock('~/lib/posthog-server', () => ({
   captureException: vi.fn(),
   flushPostHog: vi.fn(),
 }));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        readAsset: () => Effect.succeed(new TextEncoder().encode('picture')),
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({
+    readAsset: () => Promise.resolve(new TextEncoder().encode('picture')),
+  });
+});
 
 const KEY_VALUE = 'pk.own-secret-value';
 

@@ -2,7 +2,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { createId } from '@paralleldrive/cuid2';
-import { Effect, Layer, Redacted } from 'effect';
+import { Redacted } from 'effect';
 import {
   afterEach,
   beforeEach,
@@ -28,7 +28,6 @@ import {
   expireLease,
 } from '~/lib/protocol-draft/__tests__/draftFixture';
 import { confirmMigration } from '~/lib/protocol-draft/openDraft';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
 const { loginOf, files } = vi.hoisted(() => ({
@@ -81,21 +80,14 @@ vi.mock('~/lib/storage/fileUrl', () => ({
 vi.mock('~/lib/storage/config', () => ({
   getStorageConfig: () => Promise.resolve({ provider: 'uploadthing' }),
 }));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        confirmAsset: (key) =>
-          Effect.succeed({
-            key,
-            url: `/api/assets/${key}`,
-            size: files.get(key)?.byteLength ?? 0,
-          }),
-        deleteAssets: () => Effect.void,
-        readAsset: (key) => Effect.succeed(files.get(key) ?? new Uint8Array()),
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({
+    confirmAsset: () => Promise.resolve(),
+    deleteAssets: () => Promise.resolve(),
+    readAsset: (key) => Promise.resolve(files.get(key) ?? new Uint8Array()),
+  });
+});
 
 const LINEAGE = 'study';
 const COPY_ID = '00000000-0000-4000-8000-000000000002';

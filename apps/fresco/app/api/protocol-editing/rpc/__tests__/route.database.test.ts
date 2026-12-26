@@ -33,7 +33,6 @@ import { readDraft } from '~/lib/protocol-draft/draftStore';
 import { acquireLease, releaseLease } from '~/lib/protocol-draft/lease';
 import { FrescoRpcGroup } from '~/lib/protocol-editing/frescoRpcGroup';
 import { versionProtocolId } from '~/lib/protocol-editing/versionProtocolId';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
 const { cookie, responses, afterwards, scopes, files, requiresTwoFactorSetup } =
@@ -67,15 +66,13 @@ vi.mock('~/lib/storage/fileUrl', () => ({
 vi.mock('~/lib/storage/config', () => ({
   getStorageConfig: () => Promise.resolve({ provider: 'uploadthing' }),
 }));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        deleteAssets: () => Effect.void,
-        readAsset: (key) => Effect.succeed(files.get(key) ?? new Uint8Array()),
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({
+    deleteAssets: () => Promise.resolve(),
+    readAsset: (key) => Promise.resolve(files.get(key) ?? new Uint8Array()),
+  });
+});
 vi.mock(import('~/lib/protocol-editing/handlers'), async (importOriginal) => {
   const { protocolHandlers } = await importOriginal();
   return {
