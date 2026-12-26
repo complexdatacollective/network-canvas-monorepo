@@ -30,6 +30,7 @@ import { useLocation } from 'wouter';
 
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { DropdownMenuItem } from '@codaco/fresco-ui/DropdownMenu';
+import HistoryToolbarGroup from '@codaco/fresco-ui/HistoryToolbarGroup';
 import {
   ToolbarButton,
   ToolbarMenu,
@@ -37,7 +38,6 @@ import {
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { useActionToolbar } from '~/components/ProjectNav/ActionToolbar';
-import { HistoryToolbarControls } from '~/components/ProjectNav/historyToolbarItems';
 import { useAppSelector } from '~/ducks/hooks';
 import { useProtocolUndoRedo } from '~/hooks/useProtocolUndoRedo';
 import { getAssetManifest } from '~/selectors/protocol';
@@ -292,7 +292,7 @@ const ProjectActions = ({
       ],
       navigation: [
         showHistoryActions ? (
-          <HistoryToolbarControls
+          <HistoryToolbarGroup
             key="history"
             canUndo={canUndo}
             canRedo={canRedo}

@@ -304,7 +304,7 @@ describe('an open stage', () => {
     fireEvent.change(name, { target: { value: `${savedName}!` } });
     await waitFor(() =>
       expect(
-        within(bar.getByRole('group', { name: 'Undo and redo' })).getByRole(
+        within(bar.getByRole('group', { name: 'History controls' })).getByRole(
           'button',
           { name: 'Undo' },
         ),
@@ -542,7 +542,7 @@ describe('a stage that cannot be edited', () => {
       bar.queryByRole('button', { name: 'Finished Editing' }),
     ).not.toBeInTheDocument();
     expect(
-      bar.queryByRole('group', { name: 'Undo and redo' }),
+      bar.queryByRole('group', { name: 'History controls' }),
     ).not.toBeInTheDocument();
   });
 
@@ -599,7 +599,7 @@ describe('a stage that cannot be edited', () => {
         screen.getByRole('button', { name: 'Finished Editing' }),
       ).not.toHaveAttribute('aria-disabled'),
     );
-    const history = { name: 'Undo and redo' };
+    const history = { name: 'History controls' };
     expect(
       await (await editingBar()).findByRole('group', history),
     ).toBeVisible();

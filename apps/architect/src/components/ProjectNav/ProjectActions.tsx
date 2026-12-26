@@ -23,11 +23,14 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { DropdownMenuItem } from '@codaco/fresco-ui/DropdownMenu';
+import HistoryToolbarGroup from '@codaco/fresco-ui/HistoryToolbarGroup';
 import {
   ToolbarButton,
   ToolbarMenu,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import PreviewToolbarGroup from '@codaco/protocol-builder/preview/PreviewToolbarGroup';
 import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import ProtocolFailureDetails from '@codaco/protocol-builder/protocolFile/ProtocolFailureDetails';
 import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
@@ -50,8 +53,6 @@ import { reportError } from '~/utils/reportError';
 import { sendProtocolToInterviewer } from '~/utils/sendToInterviewer';
 
 import { useActionToolbar } from './ActionToolbar';
-import { HistoryToolbarControls } from './historyToolbarItems';
-import { usePreviewToolbarGroup } from './PreviewToolbarGroup';
 const chromeMessages = defineMessages({
   returnToStages: {
     id: 'architect.chrome.projectNav.projectActions.returnToStages',
@@ -501,25 +502,30 @@ const ProjectActions = ({
         : undefined,
     [protocol],
   );
+  const { preview: previewHost } = useEditorHost();
   const { preview, isOpening: isOpeningPreview } =
     usePreviewLauncher(resolvePreview);
   const previewStart = useMemo(
     () => (protocol ? { protocol, stageIndex: 0 } : undefined),
     [protocol],
   );
-  const previewGroup = usePreviewToolbarGroup({
-    isOpening: isOpeningPreview,
-    unavailableReason: hasStages
-      ? undefined
-      : intl.formatMessage(messages.addAStageToPreview),
-    start: previewStart,
-    onPreview: preview,
-  });
-
   const toolbarProps = useMemo(
     () => ({
       actions: [
-        onStagesPage ? previewGroup : null,
+        onStagesPage ? (
+          <PreviewToolbarGroup
+            key="preview"
+            preview={previewHost}
+            start={previewStart}
+            isOpening={isOpeningPreview}
+            unavailableReason={
+              hasStages
+                ? undefined
+                : intl.formatMessage(messages.addAStageToPreview)
+            }
+            onPreview={preview}
+          />
+        ) : null,
         onStagesPage ? (
           // While an item runs, or just after, the button says how it went in
           // place of its own name.
@@ -575,7 +581,7 @@ const ProjectActions = ({
       issues: issuesControl,
       navigation: [
         showHistoryActions ? (
-          <HistoryToolbarControls
+          <HistoryToolbarGroup
             key="history"
             canUndo={canUndo}
             canRedo={canRedo}
@@ -621,10 +627,14 @@ const ProjectActions = ({
       handleUndo,
       isExporting,
       isSavingSource,
+      hasStages,
+      isOpeningPreview,
       issuesControl,
       isSending,
       onStagesPage,
-      previewGroup,
+      preview,
+      previewHost,
+      previewStart,
       returnsToTimeline,
       sendSuccess,
       showHistoryActions,

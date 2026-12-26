@@ -7,6 +7,7 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
+import HistoryToolbarGroup from '@codaco/fresco-ui/HistoryToolbarGroup';
 import {
   defineToolbarChild,
   ToolbarButton,
@@ -14,7 +15,9 @@ import {
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import type { PreviewStart } from '@codaco/protocol-builder/preview/previewStart';
+import PreviewToolbarGroup from '@codaco/protocol-builder/preview/PreviewToolbarGroup';
 import type {
   StageElsewhereStore,
   StageHistoryStore,
@@ -31,9 +34,8 @@ import { getProtocolName } from '~/selectors/protocol';
 
 import { useActionToolbar } from './ActionToolbar';
 import Breadcrumb, { type BreadcrumbItem } from './Breadcrumb';
-import { HistoryToolbarControls } from './historyToolbarItems';
 import NavShell from './NavShell';
-import { usePreviewToolbarGroup } from './PreviewToolbarGroup';
+
 const chromeMessages = defineMessages({
   untitledProtocol: {
     id: 'architect.chrome.projectNav.stageEditorNav.untitledProtocol',
@@ -249,28 +251,32 @@ export const StageEditorToolbar = ({
     accessMode === 'editable' ? 'authoring' : 'locked',
   );
 
-  const previewGroup = usePreviewToolbarGroup({
-    isOpening: isOpeningPreview,
-    // Why the stage cannot be previewed, which the researcher has to be told:
-    // the button gives no other sign of it.
-    unavailableReason: previewUnavailable,
-    isChecking: previewBlock?.reason === 'checking',
-    start: previewStart,
-    onPreview,
-  });
+  const { preview } = useEditorHost();
+  const isChecking = previewBlock?.reason === 'checking';
 
   const { canUndo, canRedo, undo, redo } = useStageUndoRedo(history);
   const showHistoryActions = canUndo || canRedo;
 
   const toolbarProps = useMemo(
     () => ({
-      actions: [previewGroup, reviewControl],
+      actions: [
+        <PreviewToolbarGroup
+          key="preview"
+          preview={preview}
+          start={previewStart}
+          isOpening={isOpeningPreview}
+          unavailableReason={previewUnavailable}
+          isChecking={isChecking}
+          onPreview={onPreview}
+        />,
+        reviewControl,
+      ],
       issues: issuesControl,
       // Undo and Redo as the pages of the protocol have them, under the same
       // keys, so that they stay where they are when both pages show them.
       navigation: [
         showHistoryActions ? (
-          <HistoryToolbarControls
+          <HistoryToolbarGroup
             key="history"
             canUndo={canUndo}
             canRedo={canRedo}
@@ -299,12 +305,17 @@ export const StageEditorToolbar = ({
       canUndo,
       formId,
       hasUnsavedChanges,
+      isChecking,
       isNewStage,
+      isOpeningPreview,
       isSubmitting,
       issuesControl,
       onCancel,
+      onPreview,
       openIssues,
-      previewGroup,
+      preview,
+      previewStart,
+      previewUnavailable,
       redo,
       reviewControl,
       showHistoryActions,
@@ -336,21 +347,26 @@ export const StageEditorOpeningToolbar = ({
     location,
     accessMode === 'editable' ? 'authoring' : 'locked',
   );
-  const previewGroup = usePreviewToolbarGroup({
-    isOpening: false,
-    unavailableReason: intl.formatMessage(messages.previewChecking),
-    isChecking: true,
-    start: undefined,
-    onPreview: NO_PREVIEW,
-  });
+  const { preview } = useEditorHost();
   const toolbarProps = useMemo(
     () => ({
-      actions: [previewGroup, reviewControl],
+      actions: [
+        <PreviewToolbarGroup
+          key="preview"
+          preview={preview}
+          start={undefined}
+          isOpening={false}
+          unavailableReason={intl.formatMessage(messages.previewChecking)}
+          isChecking
+          onPreview={NO_PREVIEW}
+        />,
+        reviewControl,
+      ],
       navigation: [
         cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
       ],
     }),
-    [intl, onCancel, previewGroup, reviewControl],
+    [intl, onCancel, preview, reviewControl],
   );
 
   useActionToolbar(toolbarProps);

@@ -13,6 +13,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import HistoryToolbarGroup from '@codaco/fresco-ui/HistoryToolbarGroup';
 import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { focusRouteTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
@@ -35,7 +36,6 @@ import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { reviewPath } from '~/lib/protocol-editing/paths';
 
 import IssuesControl from '../_issues/IssuesControl';
-import HistoryControls, { useHistory } from './HistoryControls';
 import {
   type StageToolbarSlot,
   useStageIssuesSlot,
@@ -46,6 +46,7 @@ import { useProtocol } from './ProtocolContext';
 import SaveStatus, { useSaves } from './SaveStatus';
 import { placeOf } from './sections';
 import { type EditAction, useEditAction } from './useEditAction';
+import { useHistory } from './useHistory';
 
 const messages = defineMessages({
   actions: {
@@ -326,11 +327,12 @@ export default function BottomBar({
       className="flex min-w-0"
     >
       {hasHistory && (
-        <HistoryControls
+        <HistoryToolbarGroup
           key="history"
           canUndo={canUndo}
           canRedo={canRedo}
-          step={step}
+          onUndo={() => void step('undo')}
+          onRedo={() => void step('redo')}
         />
       )}
       {hasHistory && slot !== null && (
