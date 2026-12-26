@@ -4,9 +4,8 @@ import { after } from 'next/server';
 import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { getStorageConfig } from '~/lib/storage/config';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
+import { runWithStorage } from '~/lib/storage/runWithStorage';
 import { generateS3Key } from '~/lib/storage/s3';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { isStorageShared } from '~/lib/storage/sharedStorage';
 import { isFileInUse } from '~/lib/storage/storedFile';
 import { DATABASE_NOW, sweepFiles } from '~/lib/storage/sweepFiles';
@@ -56,13 +55,11 @@ export async function secureUploads(
 
   const copies = keys.map((key) => [key, generateS3Key(key)] as const);
   await recordUpload(copies.map(([, copy]) => copy));
-  const storageLayer = await getStorageLayer();
-  const copied = await Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    return yield* Effect.forEach(
+  const copied = await runWithStorage((storage) =>
+    Effect.forEach(
       copies,
       ([key, copy]) =>
-        assetStorage.copyAsset(key, copy).pipe(
+        storage.copyAsset(key, copy).pipe(
           Effect.as([[key, copy] as const]),
           Effect.catch((error) =>
             Effect.sync(() => {
@@ -73,8 +70,8 @@ export async function secureUploads(
           ),
         ),
       { concurrency: 5 },
-    );
-  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+    ),
+  );
   return new Map(copied.flat());
 }
 
@@ -133,13 +130,8 @@ export async function expireUploads(keys: string[]): Promise<void> {
       AND NOT ${isStaged(Prisma.sql`"UnreferencedFile".key`)}`;
 }
 
-async function deleteFromCurrentStorage(keys: string[]) {
-  const storageLayer = await getStorageLayer();
-  await Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    yield* assetStorage.deleteAssets(keys);
-  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
-}
+export const deleteFromCurrentStorage = (keys: string[]) =>
+  runWithStorage((storage) => storage.deleteAssets(keys));
 
 /** `sweepFiles`, with the storage that Fresco is set up to use. */
 export function sweepUnreferencedFiles(): Promise<number> {

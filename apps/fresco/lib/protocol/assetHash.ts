@@ -4,8 +4,7 @@ import { Effect } from 'effect';
 
 import { prisma } from '~/lib/db';
 import { type Asset } from '~/lib/db/generated/client';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { runWithStorage } from '~/lib/storage/runWithStorage';
 import { hasFile } from '~/lib/storage/storedFile';
 
 /**
@@ -19,11 +18,9 @@ export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
   );
   if (unhashed.length === 0) return assets;
 
-  const storageLayer = await getStorageLayer();
-  const computed = await Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    return yield* Effect.forEach(unhashed, ({ key }) =>
-      assetStorage.readAsset(key).pipe(
+  const computed = await runWithStorage((storage) =>
+    Effect.forEach(unhashed, ({ key }) =>
+      storage.readAsset(key).pipe(
         Effect.map((contents) => ({
           key,
           sha256: createHash('sha256').update(contents).digest('hex'),
@@ -37,8 +34,8 @@ export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
           }),
         ),
       ),
-    );
-  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+    ),
+  );
 
   const found = new Map<string, { sha256: string; size: number }>();
   for (const result of computed) {

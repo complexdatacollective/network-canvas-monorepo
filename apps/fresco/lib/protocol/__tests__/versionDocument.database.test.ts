@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 
-import { Effect, Layer } from 'effect';
 import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,8 +11,6 @@ import {
 } from '@codaco/protocol-validation';
 import { prisma } from '~/lib/db';
 import type { Prisma } from '~/lib/db/generated/client';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 import { ensureAssetHashes } from '../assetHash';
 import { readVersionDocument } from '../versionDocument';
@@ -23,23 +20,13 @@ const { readFromStorage, noFile } = vi.hoisted(() => ({
   readFromStorage: vi.fn<(key: string) => Promise<Uint8Array>>(),
 }));
 
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        readAsset: (key) =>
-          Effect.tryPromise({
-            try: () => readFromStorage(key),
-            catch: (cause) =>
-              new AssetStorageError({
-                cause,
-                userMessage: 'Failed',
-                isMissing: cause === noFile,
-              }),
-          }),
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage(
+    { readAsset: readFromStorage },
+    (error) => error === noFile,
+  );
+});
 
 const files = new Map<string, Uint8Array>();
 const utf8 = new TextEncoder();
