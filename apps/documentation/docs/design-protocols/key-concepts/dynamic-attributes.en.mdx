@@ -86,7 +86,7 @@ To create a dynamic attribute on the **Codebook** page of Architect or Fresco:
 1. Choose the pencil button of a node type, an edge type or the ego, and then choose **Create dynamic attribute** in the **Dynamic attributes** section. For a dynamic attribute of the interview, choose **Create dynamic attribute** in the page's **Interview** section.
 2. Enter a **Name**. The name is used in Architect or Fresco and in exported data, and participants never see it. It must be different from the names of the owner's other attributes and dynamic attributes (see [Names that would clash in exported data](/en/design-protocols/key-concepts/variables#names-that-would-clash-in-exported-data)).
 3. Choose a **Type**.
-4. Set the **Value**. One list contains everything that you can choose: the owner's attributes and dynamic attributes, functions, the dynamic attributes of the interview, and, for a Number or a Date, a value that you enter. When you choose a function, its parameters are shown below it. For a Boolean, add rules under **This attribute is true when…**. For a Categorical, add the options first, and then choose an option for each case.
+4. Set the **Value**. One list contains everything that you can choose: the owner's attributes and dynamic attributes, the dynamic attributes of the interview, functions, and, for a Number or a Date, a value that you enter. When you choose a function, its parameters are shown below it. For a Boolean, add rules under **This attribute is true when…**. For a Categorical, add the options first, and then choose an option for each case.
 5. If you want to, write a **Description** for the people who edit the protocol. Participants never see it.
 6. Read the sentence at the end of the dialog, which describes the value in words, such as "The value is the number of whole years since date_of_birth." Then choose **Save**, or choose **Cancel** to discard the dynamic attribute.
 
@@ -209,7 +209,7 @@ Attributes that the participant answers, or that a stage records, are always ord
 
 ### Sort rules
 
-In Architect, each sort rule has a **Sort by** picker, which lists the functions, and the attributes and dynamic attributes of each node type that the rules can sort.
+In Architect, each sort rule has a **Sort by** picker, which lists the attributes and dynamic attributes of each node type that the rules can sort, and then the functions.
 
 - A dynamic attribute can be used in the same way as an ordinary attribute of its type. For a Categorical dynamic attribute, put the options in the order in which you want the nodes to be sorted.
 - A function is shown with its parameters below the picker. At least one parameter must be a value of the node that is sorted, unless the function reads the node itself, as **Find attribute**, **Node number**, **Number of edges** and **Existing order** do. **Number of nodes** and **Today’s date** have the same value for every node, so nodes cannot be sorted by them.
