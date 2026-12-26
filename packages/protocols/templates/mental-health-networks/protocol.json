@@ -660,25 +660,11 @@
             "component": "LikertScale",
             "options": [
               {
-                "id": "2a2967e5-91b6-574b-9a62-226ec93682ed",
+                "id": "7810ab5f-6ee8-5561-9bfe-3faceb9093de",
                 "label": {
-                  "en": "Not at all close"
+                  "en": "Extremely close"
                 },
-                "value": 1
-              },
-              {
-                "id": "81d68b6b-7ca1-5ce8-8a6c-831c4e6df46a",
-                "label": {
-                  "en": "A little close"
-                },
-                "value": 2
-              },
-              {
-                "id": "8f99068b-367f-5d22-8e3b-60a2c694ea3d",
-                "label": {
-                  "en": "Fairly close"
-                },
-                "value": 3
+                "value": 5
               },
               {
                 "id": "d083a058-9c22-508c-bac0-a7c4d5eeda76",
@@ -688,11 +674,25 @@
                 "value": 4
               },
               {
-                "id": "7810ab5f-6ee8-5561-9bfe-3faceb9093de",
+                "id": "8f99068b-367f-5d22-8e3b-60a2c694ea3d",
                 "label": {
-                  "en": "Extremely close"
+                  "en": "Fairly close"
                 },
-                "value": 5
+                "value": 3
+              },
+              {
+                "id": "81d68b6b-7ca1-5ce8-8a6c-831c4e6df46a",
+                "label": {
+                  "en": "A little close"
+                },
+                "value": 2
+              },
+              {
+                "id": "2a2967e5-91b6-574b-9a62-226ec93682ed",
+                "label": {
+                  "en": "Not at all close"
+                },
+                "value": 1
               }
             ]
           }
