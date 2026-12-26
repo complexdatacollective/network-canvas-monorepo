@@ -536,7 +536,8 @@ export const TallerThanTheRoom: Story = {
 
     // The keyboard reaches the last item, and brings it into view, to within a
     // pixel: a browser scrolls by whole pixels, and an item's edge can lie
-    // between two.
+    // between two. The menu gets the focus a moment after it appears.
+    await waitFor(() => expect(menu).toHaveFocus());
     await userEvent.keyboard('{End}');
     const last = within(menu).getByRole('menuitem', { name: '1967' });
     await waitFor(() => expect(last).toHaveFocus());

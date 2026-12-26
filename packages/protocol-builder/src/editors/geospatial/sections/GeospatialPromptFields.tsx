@@ -5,6 +5,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { geospatialStage } from '@codaco/protocol-validation';
 import type { VariableType } from '@codaco/protocol-validation';
 
@@ -18,7 +19,6 @@ import type {
   RowPreviewProps,
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import { asLocalizedString } from '../../../localization/localizedText.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import { useVariableChoices } from '../../../sections/canvas/codebookChoices.ts';

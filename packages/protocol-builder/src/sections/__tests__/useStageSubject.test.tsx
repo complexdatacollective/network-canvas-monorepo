@@ -1,8 +1,9 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testTypeId } from '../../testing/testId.ts';
 import { useStageSubject } from '../useStageSubject.ts';
 
 const PERSON = testTypeId('person');

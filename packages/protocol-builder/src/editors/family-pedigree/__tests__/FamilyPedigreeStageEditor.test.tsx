@@ -4,6 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   createOptionId,
   createVariableId,
   dynamicValueNameFor,
@@ -53,12 +59,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import {
-  testId,
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../../testing/testId.ts';
 import { switchOnValidation } from '../../../testing/validationSection.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { familyPedigreeStageEditor } from '../FamilyPedigreeStageEditor.ts';

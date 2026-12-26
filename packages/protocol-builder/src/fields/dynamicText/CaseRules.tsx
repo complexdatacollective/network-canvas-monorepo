@@ -337,16 +337,20 @@ export function CaseRules({
               seed={session.seed}
               ruleTypes={ruleTypes}
               allowedTargets={targets}
-              onSave={(rule) => {
-                writeRules(
-                  session.index === null
-                    ? [...rules, rule]
-                    : rules.map((each, index) =>
-                        index === session.index ? rule : each,
-                      ),
-                );
-                closeRule();
-              }}
+              onSave={
+                readOnly
+                  ? undefined
+                  : (rule) => {
+                      writeRules(
+                        session.index === null
+                          ? [...rules, rule]
+                          : rules.map((each, index) =>
+                              index === session.index ? rule : each,
+                            ),
+                      );
+                      closeRule();
+                    }
+              }
               onCancel={closeRule}
               finalFocus={() =>
                 ruleButton(session.index ?? Math.max(rules.length - 1, 0))

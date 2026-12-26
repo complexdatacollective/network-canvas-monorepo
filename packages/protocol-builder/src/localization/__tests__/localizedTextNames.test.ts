@@ -6,6 +6,10 @@ import {
   POP_DIRECTIONAL_ISOLATE,
 } from '@codaco/app-i18n/messages';
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   collectLocalizedStrings,
   type CurrentProtocol,
   CurrentProtocolSchema,
@@ -26,7 +30,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
-import { testId, testVariableId } from '../../testing/testId.ts';
 import {
   nameLocalizedText,
   stageWordingSettings,

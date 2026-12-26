@@ -29,6 +29,7 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import type {
   LocalizedString,
   VariableOptions,
@@ -36,7 +37,6 @@ import type {
 import { toCanonicalText } from '@codaco/shared-consts';
 
 import { LocalizedOptionLabelField } from '../../fields/LocalizedStringField.tsx';
-import { asLocalizedString } from '../../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,

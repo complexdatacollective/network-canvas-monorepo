@@ -20,14 +20,22 @@
 // The upgrade under test leaves the schema 8 protocols and interviews a
 // deployment holds as they were, and exports and the interview API read them
 // with schema 8's own code, so every export file is held to being identical:
-// nothing in a CSV or GraphML file is reconciled. The one difference that is
-// reconciled is in the interview API, which now names, for every interview, the finish
-// stage it ended at and the outcome that stage declares (finishStageId,
-// finishOutcome). A schema 8 interview has no finish stages, so both are null
-// for every interview this lane seeded, and a key the baseline lacks that the
-// current reading adds as null is reconciled. A value in either — an outcome
-// on an interview that never recorded one — is invented data, and stays a
-// difference. Reconciled differences are listed under "reconciled".
+// nothing in a CSV or GraphML file that both sides have is reconciled. What is
+// reconciled is only what the newer build adds to say that nothing happened:
+//
+// - The API names the finish stage of each interview and the outcome that the
+//   stage declares (finishStageId, finishOutcome). A schema 8 interview has no
+//   finish stages, so both are null.
+// - The API names the version of the protocol that each interview used, and the
+//   versions of each protocol. A protocol that was stored before the upgrade is
+//   version 1, published when it was imported.
+// - An archive contains protocols.csv, which names the protocol and version of
+//   each interview.
+//
+// Anything else in those places (an outcome that nobody recorded, version 2 on
+// an interview that was seeded, a protocol that the baseline did not have) is
+// invented data, and stays a difference. Reconciled differences are listed
+// under "reconciled".
 //
 // Usage: node diff-exports.mjs <baselineDir> <currentDir> --work <dir> [--out <file>]
 import { spawnSync } from 'node:child_process';
@@ -40,7 +48,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 
 const DIFF_EXCERPT_LINES = 60;
 
@@ -158,19 +166,36 @@ function normalizeContent(name, text) {
 const isRecord = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-// The fields the interview API names for every interview, null for one that
-// recorded no finish stage — every schema 8 interview. Only a null is
-// reconciled: see the header.
-const FINISH_FIELDS = ['finishStageId', 'finishOutcome'];
+// What the data API adds to an interview or a protocol that it already listed,
+// and the one value that says nothing new about data stored before the upgrade:
+// no finish stage or outcome, and version 1 of its protocol. Any other value is
+// a difference: see the header.
+const ADDED_FIELDS = {
+  finishStageId: { is: (value) => value === null, as: 'null' },
+  finishOutcome: { is: (value) => value === null, as: 'null' },
+  protocolVersion: { is: (value) => value === 1, as: '1' },
+  versions: {
+    is: (value, baselineItem) =>
+      JSON.stringify(normalizeJsonDeep(value)) ===
+      JSON.stringify([
+        { protocolVersion: 1, publishedAt: baselineItem.importedAt },
+      ]),
+    as: 'version 1, published when the protocol was imported',
+  },
+};
 
 /**
- * `item` with every finish field the baseline item lacks and the current one
- * holds as null removed, and the removals counted in `tally`.
+ * `item` without the fields that the API added with the value above, and the
+ * removals counted in `tally`.
  */
-function withoutAddedFinishFields(baselineItem, item, tally) {
+function withoutAddedFields(baselineItem, item, tally) {
   const restored = { ...item };
-  for (const field of FINISH_FIELDS) {
-    if (field in item && !(field in baselineItem) && item[field] === null) {
+  for (const [field, { is }] of Object.entries(ADDED_FIELDS)) {
+    if (
+      field in item &&
+      !(field in baselineItem) &&
+      is(item[field], baselineItem)
+    ) {
       delete restored[field];
       tally[field] = (tally[field] ?? 0) + 1;
     }
@@ -178,18 +203,13 @@ function withoutAddedFinishFields(baselineItem, item, tally) {
   return restored;
 }
 
-const finishFieldDifferences = (tally, noun) =>
-  FINISH_FIELDS.filter((field) => tally[field]).map(
-    (field) => `${noun(tally[field])} ${field} added as null`,
-  );
-
 /**
- * An interview API snapshot — the collection, or one interview — with the
- * finish fields the API added as null taken out, or null when there were
- * none. Interviews in a collection are paired with the baseline's by id, so
- * one that exists on only one side is compared as it stands.
+ * An API snapshot (the interviews, one interview, or the protocols) without
+ * those fields, or null when there were none. The items of a collection are
+ * paired with the baseline's by id, so one that exists on only one side is
+ * compared as it stands.
  */
-function reconcileInterviewJson(baselineText, currentText) {
+function reconcileApiJson(baselineText, currentText) {
   let baseline;
   let current;
   try {
@@ -199,29 +219,91 @@ function reconcileInterviewJson(baselineText, currentText) {
     return null;
   }
   const tally = {};
-  let data;
-  let noun;
-  if (Array.isArray(baseline?.data) && Array.isArray(current?.data)) {
+  const restoreAll = (baselineItems, items) => {
     const baselineById = new Map(
-      baseline.data.filter(isRecord).map((item) => [item.id, item]),
+      baselineItems.filter(isRecord).map((item) => [item.id, item]),
     );
-    data = current.data.map((item) => {
+    return items.map((item) => {
       const baselineItem = isRecord(item) ? baselineById.get(item.id) : null;
       return baselineItem
-        ? withoutAddedFinishFields(baselineItem, item, tally)
+        ? withoutAddedFields(baselineItem, item, tally)
         : item;
     });
-    noun = (count) => `${count} interview(s):`;
-  } else if (isRecord(baseline?.data) && isRecord(current?.data)) {
-    data = withoutAddedFinishFields(baseline.data, current.data, tally);
-    noun = () => 'interview';
-  } else return null;
-  const differences = finishFieldDifferences(tally, noun);
+  };
+  let restored;
+  if (Array.isArray(baseline) && Array.isArray(current))
+    restored = restoreAll(baseline, current);
+  else if (Array.isArray(baseline?.data) && Array.isArray(current?.data))
+    restored = { ...current, data: restoreAll(baseline.data, current.data) };
+  else if (isRecord(baseline?.data) && isRecord(current?.data))
+    restored = {
+      ...current,
+      data: withoutAddedFields(baseline.data, current.data, tally),
+    };
+  else return null;
+  const differences = Object.entries(tally).map(
+    ([field, count]) =>
+      `${count} item(s): ${field} added as ${ADDED_FIELDS[field].as}`,
+  );
   if (differences.length === 0) return null;
   return {
-    text: `${JSON.stringify(normalizeJsonDeep({ ...current, data }), null, 2)}\n`,
+    text: `${JSON.stringify(normalizeJsonDeep(restored), null, 2)}\n`,
     differences,
   };
+}
+
+/**
+ * The protocols and interviews that the baseline's API snapshots list: the name
+ * of each protocol, and the protocol of each interview, by id.
+ */
+function readBaselineApi(baseline) {
+  const protocolNames = new Map();
+  const interviewProtocols = new Map();
+  for (const name of baseline.names.filter((n) => n.endsWith('.json'))) {
+    let snapshot;
+    try {
+      snapshot = JSON.parse(read(baseline, name));
+    } catch {
+      continue;
+    }
+    const items = [snapshot?.data ?? snapshot].flat().filter(isRecord);
+    for (const item of items) {
+      if (typeof item.protocolId === 'string')
+        interviewProtocols.set(item.id, item.protocolId);
+      else if ('importedAt' in item) protocolNames.set(item.id, item.name);
+    }
+  }
+  return { protocolNames, interviewProtocols };
+}
+
+/**
+ * Whether every row of an added protocols.csv gives an interview of the
+ * baseline version 1 of the protocol that it had there.
+ */
+function onlyNamesBaselineProtocols(
+  text,
+  { protocolNames, interviewProtocols },
+) {
+  const [header, ...rows] = text
+    .split(/\r?\n/)
+    .filter((line) => line !== '')
+    .map((line) =>
+      splitCsvRow(line).map((cell) =>
+        cell.replace(/^"|"$/g, '').replaceAll('""', '"'),
+      ),
+    );
+  if (rows.length === 0) return false;
+  return rows.every((cells) => {
+    const row = Object.fromEntries(
+      header.map((column, index) => [column, cells[index]]),
+    );
+    return (
+      row.networkCanvasProtocolVersion === '1' &&
+      protocolNames.has(row.protocolId) &&
+      protocolNames.get(row.protocolId) === row.networkCanvasProtocolName &&
+      interviewProtocols.get(row.networkCanvasSessionID) === row.protocolId
+    );
+  });
 }
 
 function listFiles(dir) {
@@ -309,10 +391,26 @@ function main() {
     reconciled: [],
   };
 
+  const baselineApi = readBaselineApi(baseline);
+  summary.onlyInCurrent = summary.onlyInCurrent.filter((name) => {
+    if (
+      basename(name) !== 'protocols.csv' ||
+      !onlyNamesBaselineProtocols(read(current, name), baselineApi)
+    )
+      return true;
+    summary.reconciled.push({
+      file: name,
+      differences: [
+        'file added: each interview used version 1 of its protocol',
+      ],
+    });
+    return false;
+  });
+
   const shared = baseline.names.filter((n) => currentSet.has(n));
   for (const name of shared) {
     const reconciled = name.endsWith('.json')
-      ? reconcileInterviewJson(read(baseline, name), read(current, name))
+      ? reconcileApiJson(read(baseline, name), read(current, name))
       : null;
     let currentPath = join(current.normalizedDir, name);
     if (reconciled) {

@@ -7,6 +7,11 @@ import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   validateProtocol,
 } from '@codaco/protocol-validation';
@@ -22,7 +27,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../protocolFixture.ts';
-import { testId, testTypeId, testVariableId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -347,6 +351,7 @@ describe('the in-memory host', () => {
     expect(readOnly.lock).toBe('readOnly');
     expect(
       readOnly.lock === 'readOnly' &&
+        readOnly.holder !== undefined &&
         Redacted.value(readOnly.holder.displayName),
     ).toBe('Grace');
 

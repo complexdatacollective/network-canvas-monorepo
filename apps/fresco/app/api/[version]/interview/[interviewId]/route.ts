@@ -10,6 +10,7 @@ import {
 import { prisma } from '~/lib/db';
 import { parseStoredInterviewSession } from '~/lib/db/storedInterviewSession';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { lineageIdOf, versionNumberOf } from '~/lib/protocol/lineage';
 import { parseLegacyStoredInterviewSession } from '~/lib/schema-8/storedInterviewSession';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getAppSetting } from '~/queries/appSettings';
@@ -67,6 +68,8 @@ export async function GET(
           select: {
             id: true,
             name: true,
+            lineageId: true,
+            versionNumber: true,
             schemaVersion: true,
             description: true,
             codebook: true,
@@ -108,12 +111,23 @@ export async function GET(
       );
     }
 
+    const { name, schemaVersion, description } = interview.protocol;
+    const lineageId = lineageIdOf(interview.protocol);
+
     return NextResponse.json(
       {
         data: {
           ...interview,
           ...stored.data,
-          protocol: { ...interview.protocol, codebook: codebook.data },
+          protocolId: lineageId,
+          protocolVersion: versionNumberOf(interview.protocol),
+          protocol: {
+            id: lineageId,
+            name,
+            schemaVersion,
+            description,
+            codebook: codebook.data,
+          },
         },
       },
       { headers: corsHeaders },

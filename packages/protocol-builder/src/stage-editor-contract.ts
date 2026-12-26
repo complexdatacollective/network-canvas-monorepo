@@ -60,6 +60,11 @@ export type StageSection = Readonly<{
    * that unlocks the rest.
    */
   problems: readonly string[];
+  /**
+   * The fields on the page in this section, as a host names them: where the
+   * value is in the stage (`prompts`, `behaviours.minNodes`), and the label.
+   */
+  fields: readonly Readonly<{ name: string; label: string }>[];
 }>;
 
 /**
@@ -138,7 +143,7 @@ export type StageEditorActionContext = Readonly<{
    *
    * The slot is called inside the form's own provider, so chrome rendered here
    * can subscribe to this and draw the list wherever the host's page has room
-   * for it — the package draws no list of its own.
+   * for it, as `stagePage/StageEditorChrome` does.
    */
   sections: StageSectionsStore;
   /** The refusals no section answers for: the other half of `sections`. */
@@ -202,12 +207,6 @@ export type StageEditorRegistry = {
  * to know how any of them is built.
  */
 export type StageEditorRegistryPart = Partial<StageEditorRegistry>;
-
-export function defineStageEditorRegistry<T extends StageEditorRegistry>(
-  registry: T,
-): T {
-  return registry;
-}
 
 export function missingStageEditors(
   registry: Partial<StageEditorRegistry>,

@@ -5,6 +5,11 @@ import { Check, CheckIcon, ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as React from 'react';
 
+import {
+  MENU_HEIGHT_CLASS_NAME,
+  MenuItemsContext,
+  useMenuItemsContext,
+} from './menuItems';
 import { MenuScrollArea } from './MenuScrollArea';
 import { ArrowSvg, BaseUISharedPopoverContainer } from './Popover';
 import {
@@ -18,24 +23,6 @@ import {
   proportionalLucideIconVariants,
 } from './styles/controlVariants';
 import { cx } from './utils/cva';
-
-type DropdownMenuContextValue = {
-  mounted: boolean;
-  setMounted: (mounted: boolean) => void;
-};
-
-const DropdownMenuContext =
-  React.createContext<DropdownMenuContextValue | null>(null);
-
-function useDropdownMenuContext() {
-  const context = React.useContext(DropdownMenuContext);
-  if (!context) {
-    throw new Error(
-      'DropdownMenu components must be used within a DropdownMenu',
-    );
-  }
-  return context;
-}
 
 /**
  * Moves the highlight that a menu opened from the keyboard starts on to its
@@ -90,7 +77,7 @@ function DropdownMenu({
   return (
     // A controlled menu shows its content whenever it is open, including when
     // opened by the caller rather than by its trigger.
-    <DropdownMenuContext.Provider value={{ mounted: open, setMounted }}>
+    <MenuItemsContext.Provider value={{ mounted: open, setMounted }}>
       <Menu.Root
         {...props}
         open={open}
@@ -102,20 +89,13 @@ function DropdownMenu({
       >
         {children}
       </Menu.Root>
-    </DropdownMenuContext.Provider>
+    </MenuItemsContext.Provider>
   );
 }
 
 const DropdownMenuTrigger = Menu.Trigger;
 
 const DropdownMenuGroup = Menu.Group;
-
-/**
- * A menu is never taller than the room Base UI reports beside its trigger,
- * and `MenuScrollArea` scrolls the rest, so every item can be reached however
- * long the list.
- */
-const MENU_HEIGHT_CLASS_NAME = 'flex max-h-(--available-height) flex-col';
 
 /** Whether the nested menu around is open, for its content. */
 const DropdownMenuSubContext = React.createContext<boolean | null>(null);
@@ -172,7 +152,7 @@ const DropdownMenuSubContent = React.forwardRef<
     { className, sideOffset = 8, keepMounted = true, children, ...props },
     ref,
   ) => {
-    const { mounted } = useDropdownMenuContext();
+    const { mounted } = useMenuItemsContext();
     const subOpen = React.useContext(DropdownMenuSubContext);
     const portalContainer = usePortalContainer();
     const [portalNode, setPortalNode] = React.useState<HTMLDivElement | null>(
@@ -241,7 +221,7 @@ const DropdownMenuContent = React.forwardRef<
     },
     ref,
   ) => {
-    const { mounted } = useDropdownMenuContext();
+    const { mounted } = useMenuItemsContext();
     const portalContainer = usePortalContainer();
     const physicalSide = usePhysicalSide(side);
     const [portalNode, setPortalNode] = React.useState<HTMLDivElement | null>(

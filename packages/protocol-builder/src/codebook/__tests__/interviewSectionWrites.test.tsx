@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { isRecord } from '@codaco/shared-consts';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
@@ -17,7 +18,6 @@ import {
 } from '../../testing/host/createInMemoryHost.ts';
 import { readMessage } from '../../testing/i18n.ts';
 import { fixtureProtocolSections } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import { useCodebookSectionWrite } from '../writes.ts';
 
 const INTERVIEW = sectionId({ kind: 'codebookInterview' });

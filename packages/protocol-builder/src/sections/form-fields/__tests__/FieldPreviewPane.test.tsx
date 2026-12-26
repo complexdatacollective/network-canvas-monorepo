@@ -25,6 +25,7 @@ import {
   useFormValue,
 } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { protocolBuilderCatalogLoaders } from '../../../locales/catalogs.ts';
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
@@ -36,7 +37,6 @@ import type {
   AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../../protocol-context.ts';
-import { testVariableId } from '../../../testing/testId.ts';
 
 /**
  * The protocol the pane reads, stated rather than hosted.
@@ -51,7 +51,7 @@ import { testVariableId } from '../../../testing/testId.ts';
  * `vi.hoisted` because `vi.mock`'s factory runs before the module body.
  */
 const mocks = await vi.hoisted(async () => {
-  const testIds = await import('../../../testing/testId.ts');
+  const testIds = await import('@codaco/protocol-builder-core/testing/testId');
   const { withDefaultNodeLabel } =
     await import('@codaco/protocol-validation/testing');
   const ids = {

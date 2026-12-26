@@ -2,7 +2,7 @@ import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { describe, expect, it, vi } from 'vitest';
 
-import { getS3PublicClient } from '~/lib/storage/layers/S3Client';
+import { getS3Public } from '~/lib/storage/layers/S3Client';
 
 vi.mock('server-only', () => ({}));
 vi.mock('~/lib/storage/config', () => ({
@@ -18,13 +18,14 @@ vi.mock('~/lib/storage/config', () => ({
     }),
 }));
 
-describe('getS3PublicClient', () => {
+describe('getS3Public', () => {
   it('presigns uploads without a checksum of the not-yet-sent body', async () => {
+    const { client, bucket } = await getS3Public();
     const url = new URL(
       await getSignedUrl(
-        await getS3PublicClient(),
+        client,
         new PutObjectCommand({
-          Bucket: 'assets',
+          Bucket: bucket,
           Key: 'a.png',
           ContentLength: 5,
         }),

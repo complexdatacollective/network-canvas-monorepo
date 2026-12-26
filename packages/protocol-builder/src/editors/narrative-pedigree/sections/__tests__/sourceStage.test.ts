@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import {
   protocolContextFromSections,
@@ -12,7 +13,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../../../testing/protocolFixture.ts';
-import { testVariableId } from '../../../../testing/testId.ts';
 import {
   diseaseMarksNobody,
   resolveSourceStages,

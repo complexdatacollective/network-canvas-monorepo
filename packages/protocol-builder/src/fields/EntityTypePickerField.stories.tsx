@@ -5,6 +5,7 @@ import { buttonVariants } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { REQUIRED } from '../form/requiredField.ts';
@@ -13,7 +14,6 @@ import { useStageNodeTypes } from '../sections/useStageSubject.ts';
 import { chooseSelectOption } from '../testing/chooseSelectOption.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
-import { testTypeId } from '../testing/testId.ts';
 import EntityTypePickerField, {
   EntitySubjectPickerField,
   NodeTypeListPickerField,

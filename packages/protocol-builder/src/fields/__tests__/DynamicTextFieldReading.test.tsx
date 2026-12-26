@@ -1,13 +1,13 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { mountedAs } from '../../editors/__tests__/formEditorHarness.tsx';
 import { informationStageEditor } from '../../editors/information/InformationStageEditor.ts';
 import type { ProtocolReading } from '../../state/protocolContext.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../testing/testId.ts';
 
 const reading: { status: 'read' | 'reading' } = { status: 'read' };
 

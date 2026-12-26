@@ -1,11 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
+import { createAppIntl } from '@codaco/app-i18n/messages';
 import {
   testId,
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
+import { entityWithUsageOf } from '@codaco/protocol-builder/display/codebookUsage';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
@@ -14,7 +16,6 @@ import {
   attributeName,
   nodeTypeFixture,
 } from '@codaco/protocol-validation/testing';
-import { makeGetEntityWithUsage } from '~/components/Codebook/helpers';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
@@ -164,8 +165,11 @@ describe('a type that only a function in a filter reads', () => {
       stages,
     });
 
-  const usageOf = (store: ReturnType<typeof storeWith>, type: string) =>
-    makeGetEntityWithUsage()(store.getState())(type);
+  const usageOf = (store: ReturnType<typeof storeWith>, type: string) => {
+    const protocol = getProtocol(store.getState());
+    if (!protocol) throw new Error('No protocol is open');
+    return entityWithUsageOf(protocol, type, createAppIntl({ locale: 'en' }));
+  };
 
   // `collectEntityTypeUses` finds the uses, and its own test has every kind of
   // filter and of attribute.

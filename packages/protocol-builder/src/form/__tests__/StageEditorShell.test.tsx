@@ -7,12 +7,12 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { fixtureMessage } from '../../testing/i18n.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { REQUIRED } from '../requiredField.ts';
 import { createStageDraftProbe } from './stageDraftProbe.tsx';
 
@@ -1190,7 +1190,7 @@ describe('StageEditorShell', () => {
 
     expect(
       await screen.findByText(
-        'This stage is read-only, so your change was not made. Somebody else is editing it.',
+        'This stage is read-only, so your change was not made. Robin is editing this protocol.',
       ),
     ).toBeInTheDocument();
     expect(harness.protocolSections()[stageSection]).toEqual(before);

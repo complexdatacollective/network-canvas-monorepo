@@ -8,7 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 
-import { ButtonSizeByContainer } from './ContainerButtonSize';
+import {
+  ButtonSizeByAction,
+  ButtonSizeByContainer,
+} from './ContainerButtonSize';
 import { PortalContainerProvider } from './PortalContainer';
 import { cx } from './utils/cva';
 
@@ -41,7 +44,11 @@ export function ThemedRegion({
   const themed =
     theme === 'interview' ? (
       // What an interview draws looks the same in every app that shows it.
-      <ButtonSizeByContainer enabled={false}>{children}</ButtonSizeByContainer>
+      <ButtonSizeByAction enabled={false}>
+        <ButtonSizeByContainer enabled={false}>
+          {children}
+        </ButtonSizeByContainer>
+      </ButtonSizeByAction>
     ) : (
       children
     );

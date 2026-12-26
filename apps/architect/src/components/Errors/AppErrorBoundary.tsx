@@ -6,9 +6,9 @@ import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import CopyButton from '@codaco/protocol-builder/display/CopyButton';
 import { ensureError } from '@codaco/shared-consts';
 import { posthog } from '~/analytics';
-import CopyButton from '~/components/CopyButton';
 
 const messages = defineMessages({
   details: {
@@ -71,6 +71,7 @@ function ErrorContents({
             color="default"
             label={intl.formatMessage(messages.copyError)}
             value={error.stack ?? error.message}
+            onCopyError={(copyError) => posthog.captureException(copyError)}
           />
           <Button color="default" onClick={resetError}>
             {intl.formatMessage(commonMessages.confirm)}

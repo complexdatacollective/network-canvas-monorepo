@@ -7,10 +7,7 @@ import { type z } from 'zod';
 import { z as zm } from 'zod/mini';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
-import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
-import { safeUpdateTag } from '~/lib/cache';
-import { prisma } from '~/lib/db';
 import { ensureInstallationId } from '~/lib/installationId';
 import {
   captureEvent,
@@ -18,11 +15,16 @@ import {
   flushPostHog,
 } from '~/lib/posthog-server';
 import { getStorageEnvStatus } from '~/lib/storage/config';
+import { storeAppSetting } from '~/lib/storeAppSetting';
+import { getUploadThingAppId } from '~/lib/uploadthing/appId';
+import { getAppSetting } from '~/queries/appSettings';
+import { getStorageProvider } from '~/queries/storageProvider';
 import {
   type AppSetting,
   appSettingPreprocessedSchema,
   createUploadThingSchemas,
 } from '~/schemas/appSettings';
+import { leaveCurrentStorage } from '~/utils/leaveCurrentStorage';
 import { getStringValue } from '~/utils/serializeHelpers';
 
 const messages = defineMessages({
@@ -111,10 +113,33 @@ function isStorageSettingEnvManaged(key: AppSetting): boolean {
   return false;
 }
 
-export async function setAppSetting<
-  Key extends AppSetting,
-  V extends z.infer<typeof appSettingPreprocessedSchema>[Key],
->(key: Key, value: V): Promise<V> {
+/** Whether Fresco would store files in another place with this setting. */
+async function changesStorage(key: AppSetting, value: string) {
+  if (key === 'storageProvider') return value !== (await getStorageProvider());
+  if (key === 's3Endpoint' || key === 's3Bucket') {
+    return (
+      (await getStorageProvider()) === 's3' &&
+      value !== (await getAppSetting(key))
+    );
+  }
+  if (key === 'uploadThingToken') {
+    if ((await getStorageProvider()) !== 'uploadthing') return false;
+    const current = await getAppSetting(key);
+    return (
+      !current || getUploadThingAppId(value) !== getUploadThingAppId(current)
+    );
+  }
+  return false;
+}
+
+/**
+ * Stores a setting. It is refused, and the reason returned, when it would
+ * leave files behind in the current storage. Any other failure is thrown.
+ */
+export async function setAppSetting<Key extends AppSetting>(
+  key: Key,
+  value: z.infer<typeof appSettingPreprocessedSchema>[Key],
+): Promise<{ success: true } | { success: false; error: string }> {
   const session = await requireApiAuth();
 
   if (!appSettingPreprocessedSchema.shape[key]) {
@@ -161,37 +186,13 @@ export async function setAppSetting<
       );
     }
 
-    await prisma.appSettings.upsert({
-      where: { key },
-      create: { key, value: stringValue },
-      update: { value: stringValue },
-    });
+    const refusal = (await changesStorage(key, stringValue))
+      ? await leaveCurrentStorage()
+      : null;
+    if (refusal) return { success: false, error: refusal };
 
-    safeUpdateTag(`appSettings-${key}`);
-
-    const REDACTED_KEYS: AppSetting[] = [
-      'uploadThingToken',
-      's3SecretAccessKey',
-      's3AccessKeyId',
-    ];
-    const displayValue = REDACTED_KEYS.includes(key)
-      ? '[REDACTED]'
-      : String(value);
-
-    await addEvent(
-      'Setting Changed',
-      `"${session.user.username}" changed "${key}" to "${displayValue}"`,
-      {
-        kind: 'settingChanged',
-        values: {
-          username: session.user.username,
-          setting: key,
-          value: displayValue,
-        },
-      },
-    );
-
-    return value;
+    await storeAppSetting(key, stringValue, session.user.username);
+    return { success: true };
   } catch (error) {
     throw new Error(
       createMessageError(messages.copyFailedToUpdateAppSettings),
@@ -276,8 +277,13 @@ export async function setUploadThingToken(rawData: unknown) {
     };
   }
 
-  await setAppSetting('uploadThingToken', token);
-  return { success: true as const };
+  const stored = await setAppSetting('uploadThingToken', token);
+  return stored.success
+    ? { success: true as const }
+    : {
+        success: false as const,
+        fieldErrors: { uploadThingToken: [stored.error] },
+      };
 }
 
 async function verifyUploadThingToken(token: string): Promise<string | null> {

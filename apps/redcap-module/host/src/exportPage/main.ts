@@ -354,7 +354,7 @@ async function run(
       startTime: started ? new Date(started) : NO_DATE,
       finishTime: finished ? new Date(finished) : null,
       network,
-      protocolHash: version.hash,
+      protocolKey: version.hash,
       finishOutcome: isFinishOutcome(outcome) ? outcome : null,
     });
   }
@@ -434,7 +434,7 @@ async function run(
     sessions: sessions.map((s) => ({
       record: s.participantIdentifier,
       id: s.id,
-      protocolHash: s.protocolHash,
+      protocolHash: s.protocolKey,
       nodes: s.network.nodes.length,
       edges: s.network.edges.length,
     })),

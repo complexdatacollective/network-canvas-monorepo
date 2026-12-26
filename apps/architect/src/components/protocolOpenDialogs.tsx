@@ -2,44 +2,29 @@ import { createElement, type ReactNode } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
-import {
-  AppErrorMessage,
-  AppMessage,
-  useAppIntl,
-} from '@codaco/app-i18n/react';
-import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  AccordionTrigger,
-} from '@codaco/fresco-ui/Accordion';
+import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import type {
   ChoiceDialog,
   DialogContextType,
 } from '@codaco/fresco-ui/dialogs/DialogProvider';
-import {
-  ALLOWED_MARKDOWN_SECTION_TAGS,
-  applicationTextUrlTransform,
-  RenderMarkdown,
-} from '@codaco/fresco-ui/RenderMarkdown';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { formatMigrationNotes } from '@codaco/protocol-validation/messages';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
+import ProtocolValidationFailedDetails, {
+  protocolValidationFailedContentClass,
+  protocolValidationFailedTitle,
+} from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
+import MigrationNotes from '@codaco/protocol-builder/protocolFile/MigrationNotes';
+import ProtocolFailureDetails from '@codaco/protocol-builder/protocolFile/ProtocolFailureDetails';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
-import ExternalLink from '~/components/ExternalLink';
+import { posthog } from '~/analytics';
 import type { ProtocolOpenResult } from '~/ducks/modules/userActions/userActions';
-import { documentationLinks } from '~/utils/documentationLinks';
 import {
   getBundledLegacyArchitect,
   LEGACY_ARCHITECT_MAJOR,
 } from '~/utils/legacyArchitect';
 
 import { legacyProtocolMessages } from './legacyProtocolMessages';
-import ProtocolValidationFailedDetails, {
-  protocolValidationFailedContentClass,
-  protocolValidationFailedTitle,
-} from './ProtocolValidationFailedDetails';
 
 const additionalMessages = defineMessages({
   resourcesMissingTitle: {
@@ -89,19 +74,6 @@ const additionalMessages = defineMessages({
     description:
       'Paragraph in the dialog offering to upgrade an older protocol to the current schema. Explains that upgrading makes a new copy at the current schema and opens it, and that the original protocol stays as it was.',
   },
-  upgradeChangesList: {
-    id: 'architect.protocolOpenDialogs.upgradeChangesList',
-    defaultMessage:
-      'If you upgrade, the following changes will be made to your protocol:',
-    description:
-      'Sentence in the dialog offering to upgrade an older protocol, introducing the box below it that lists every change the upgrade makes to the protocol.',
-  },
-  migratingToSchemaVersionWill: {
-    id: 'architect.additional.protocolOpenDialogs.migratingToSchemaVersionWill',
-    defaultMessage: 'Changes in schema version {version}:',
-    description:
-      'Heading above the list of changes for one schema version, in the dialog shown to researchers when Architect offers to upgrade an older protocol. {version} is the schema version number.',
-  },
   chooseHowToOpen: {
     id: 'architect.protocolOpenDialogs.chooseHowToOpen',
     defaultMessage: 'How do you want to open this protocol?',
@@ -149,15 +121,6 @@ const additionalMessages = defineMessages({
       'Small print at the bottom of an error dialog shown when opening a protocol fails. The <ExternalLink> tag wraps the words that link to the Network Canvas community website.',
   },
 });
-const messages = defineMessages({
-  technicalDetails: {
-    id: 'architect.protocolOpenDialogs.technicalDetails',
-    defaultMessage: 'Technical details (English)',
-    description:
-      'Label of the collapsed section, in an error dialog about opening a protocol, that holds the underlying error text. The text inside is always English, which the label says.',
-  },
-});
-
 type ShowProtocolOpenResultDialogArgs = {
   result: ProtocolOpenResult | undefined;
   openDialog: DialogContextType['openDialog'];
@@ -170,25 +133,6 @@ type ShowProtocolOpenResultDialogArgs = {
   onKeepLegacy?: () => Promise<void>;
   /** Where focus goes when the dialog closes and its opener has gone. */
   finalFocus?: ChoiceDialog['finalFocus'];
-};
-
-const MigrationNotes = ({
-  version,
-  notes,
-}: {
-  version: number;
-  notes: string;
-}) => {
-  const intl = useAppIntl();
-  return (
-    <RenderMarkdown
-      allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
-      urlTransform={applicationTextUrlTransform}
-      render={<span />}
-    >
-      {formatMigrationNotes(version, notes, intl)}
-    </RenderMarkdown>
-  );
 };
 
 const renderDocumentationLink = (chunks: ReactNode[]) => (
@@ -273,29 +217,7 @@ export const showProtocolOpenResultDialog = async ({
               message: additionalMessages.upgradeMakesACopy,
             })}
           </Paragraph>
-          {result.migrationNotes.length > 0 && (
-            <>
-              <Paragraph>
-                {createElement(AppMessage, {
-                  message: additionalMessages.upgradeChangesList,
-                })}
-              </Paragraph>
-              <div className="bg-surface-2 max-h-72 overflow-y-auto rounded-sm px-4 py-2 [&_li]:mb-2 [&_li]:leading-relaxed [&_ul]:list-disc [&_ul]:ps-5">
-                {result.migrationNotes.map(({ version, notes }) => (
-                  <div key={version}>
-                    <Heading level="h4">
-                      {createElement(AppMessage, {
-                        message:
-                          additionalMessages.migratingToSchemaVersionWill,
-                        values: { version: version },
-                      })}
-                    </Heading>
-                    <MigrationNotes version={version} notes={notes} />
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          <MigrationNotes changes={result.migrationNotes} />
         </>
       ),
       // Not booleans: the test suite's dialog mock answers `true`, which must
@@ -388,6 +310,8 @@ export const showProtocolOpenResultDialog = async ({
           failure={result.failure}
           technicalDetails={result.message}
           context="opening"
+          appName="Architect"
+          onCopyError={(error) => posthog.captureException(error)}
         />
       ),
       actions: {
@@ -437,42 +361,4 @@ export const showProtocolOpenResultDialog = async ({
       },
     },
   });
-};
-
-/**
- * The underlying error's own text, collapsed.
- *
- * Architect runs offline and a researcher may have exception reporting turned
- * off, so without this the only record of what actually failed is a console
- * they will never open. It stays shut by default because it is written for
- * whoever reads the bug report, not for the person who just wanted to open
- * their protocol — the dialog above it says everything they need in order to
- * decide what to do next.
- */
-export const ProtocolFailureDetails = ({ detail }: { detail?: string }) => {
-  const intl = useAppIntl();
-  if (!detail) {
-    return null;
-  }
-
-  return (
-    <Accordion className="mt-4">
-      <AccordionItem value="technical-details">
-        <AccordionHeader>
-          <AccordionTrigger>
-            {intl.formatMessage(messages.technicalDetails)}
-          </AccordionTrigger>
-        </AccordionHeader>
-        <AccordionPanel>
-          <pre
-            lang="en"
-            dir="ltr"
-            className="bg-surface-1 max-h-40 overflow-auto rounded-sm p-4 text-sm whitespace-pre-wrap"
-          >
-            {detail}
-          </pre>
-        </AccordionPanel>
-      </AccordionItem>
-    </Accordion>
-  );
 };

@@ -1,18 +1,18 @@
 import {
-  PROTOCOL_REVIEW_SERVICE_URL,
   type ProviderAvailability,
+  type ReviewRequest,
+} from '@codaco/protocol-builder-core/review/contract';
+import { readEventStream } from '@codaco/protocol-builder-core/review/eventStream';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
+import {
+  PROTOCOL_REVIEW_SERVICE_URL,
   PROVIDERS_PATH,
   ProviderStatusSchema,
   REVIEW_PATH,
-  type ReviewErrorCode,
   ReviewErrorSchema,
   type ReviewEvent,
   ReviewEventSchema,
-  type ReviewRequest,
-  type ReviewResult,
 } from '@codaco/protocol-review-worker/contract';
-
-import { readEventStream } from './eventStream';
 
 /**
  * Talks to the protocol review service. A review is one `POST`, answered with
@@ -29,11 +29,6 @@ export const reviewServiceUrl = (path: string = REVIEW_PATH): string => {
       : PROTOCOL_REVIEW_SERVICE_URL;
   return new URL(path, base).toString();
 };
-
-export type ReviewOutcome =
-  | { kind: 'result'; result: ReviewResult }
-  | { kind: 'error'; code: ReviewErrorCode; retryAt: string | null }
-  | { kind: 'aborted' };
 
 const UNAVAILABLE: ReviewOutcome = {
   kind: 'error',
@@ -148,6 +143,8 @@ export const requestReview = async ({
 };
 
 type RequestProviderStatusOptions = {
+  /** Ends the request, whose answer is then null. */
+  signal?: AbortSignal;
   url?: string;
   fetchImpl?: typeof fetch;
 };
@@ -159,6 +156,7 @@ type RequestProviderStatusOptions = {
  * the researcher or the protocol, and no header that needs a preflight.
  */
 export const requestProviderStatus = async ({
+  signal,
   url = reviewServiceUrl(PROVIDERS_PATH),
   fetchImpl = fetch,
 }: RequestProviderStatusOptions = {}): Promise<
@@ -169,6 +167,7 @@ export const requestProviderStatus = async ({
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
+      signal,
     });
     if (!response.ok) return null;
     const body: unknown = await response.json();

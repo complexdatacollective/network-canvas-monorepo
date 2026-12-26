@@ -6,7 +6,9 @@
 //   catalog:        -> the version pinned in pnpm-workspace.yaml's `catalog:` block
 //   workspace:*     -> `^<version>` of the published monorepo package, OR dropped
 //                      entirely when the workspace package is private (unpublishable,
-//                      e.g. another app used only as a build-time dependency)
+//                      e.g. another app used only as a build-time dependency).
+//                      A private RUNTIME dependency is never dropped: the caller
+//                      vendors it and names it in `keepPrivate`, or this throws.
 //
 // After rewriting, it asserts that no `workspace:`/`catalog:` specifier remains.
 //
@@ -94,7 +96,13 @@ export function readWorkspacePackages() {
   return map;
 }
 
-function resolveSpec(name, spec, { catalog, wsPackages, appName }) {
+const RUNTIME_FIELDS = new Set(['dependencies', 'optionalDependencies']);
+
+function resolveSpec(
+  name,
+  spec,
+  { catalog, wsPackages, appName, keepPrivate, field },
+) {
   if (spec.startsWith('catalog:')) {
     const named = spec.slice('catalog:'.length);
     if (named) {
@@ -114,6 +122,14 @@ function resolveSpec(name, spec, { catalog, wsPackages, appName }) {
       throw new Error(`${appName}: unknown workspace package "${name}".`);
     }
     if (ws.private) {
+      if (keepPrivate.has(name)) {
+        return { action: 'set', version: 'workspace:^' };
+      }
+      if (RUNTIME_FIELDS.has(field)) {
+        throw new Error(
+          `${appName}: runtime dependency on private package "${name}", which npm does not have and the caller does not vendor.`,
+        );
+      }
       return { action: 'drop' };
     }
     return { action: 'set', version: `^${ws.version}` };
@@ -121,8 +137,13 @@ function resolveSpec(name, spec, { catalog, wsPackages, appName }) {
   return { action: 'keep' };
 }
 
-// Returns { manifest, dropped: string[] }.
-export function resolveManifest(appDir, { catalog, wsPackages } = {}) {
+// Returns { manifest, dropped: string[] }. `keepPrivate` names the private
+// packages that the caller vendors as workspace members beside the manifest;
+// their `workspace:` specifiers stay.
+export function resolveManifest(
+  appDir,
+  { catalog, wsPackages, keepPrivate = new Set() } = {},
+) {
   const resolvedCatalog =
     catalog ??
     parseCatalog(
@@ -144,6 +165,8 @@ export function resolveManifest(appDir, { catalog, wsPackages } = {}) {
         catalog: resolvedCatalog,
         wsPackages: resolvedWs,
         appName,
+        keepPrivate,
+        field,
       });
       if (result.action === 'set') deps[name] = result.version;
       else if (result.action === 'drop') {
@@ -156,6 +179,7 @@ export function resolveManifest(appDir, { catalog, wsPackages } = {}) {
   // Belt-and-braces: fail loudly if anything pnpm-specific survived.
   for (const field of DEP_FIELDS) {
     for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
+      if (keepPrivate.has(name)) continue;
       if (typeof spec === 'string' && /^(workspace|catalog):/.test(spec)) {
         throw new Error(
           `${appName}: unresolved specifier "${spec}" for "${name}".`,

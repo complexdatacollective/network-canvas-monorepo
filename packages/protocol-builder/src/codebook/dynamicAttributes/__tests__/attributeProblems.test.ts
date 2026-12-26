@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { formatMessageError } from '@codaco/app-i18n/messages';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type Codebook,
   type CodebookDynamicAttribute,
@@ -39,7 +40,6 @@ import {
   skipLogic,
 } from '../../../testing/dynamicAttributeProtocol.ts';
 import { enIntl } from '../../../testing/i18n.ts';
-import { testId } from '../../../testing/testId.ts';
 import {
   type AttributeForm,
   attributeFromForm,

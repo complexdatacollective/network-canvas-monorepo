@@ -56,7 +56,9 @@ For developers:
   `freshenProtocolFragmentIds` gives a stage or list of stages new ids wherever
   they would collide with ids already in a destination protocol, updating stage
   references, and the condition and option ids that the fragment's text names,
-  and returning the old-to-new id map.
+  and returning the old-to-new id map. Its optional `createId` argument is a
+  function that supplies each new id, for a caller that must be able to repeat
+  a copy with the same ids.
 - A repeated id is reported once at each place it is used, as a `custom` issue
   with `params.rule === 'duplicateObjectId'`. Each issue from `validateProtocol`
   has an optional `objectId`, the id of the nearest object it is about, and

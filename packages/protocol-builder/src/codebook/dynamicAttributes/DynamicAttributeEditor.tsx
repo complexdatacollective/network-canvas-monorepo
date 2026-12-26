@@ -11,6 +11,7 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import { dynamicAttributeUses } from '@codaco/protocol-builder-core/derived/dynamicAttributes';
 import {
   type Codebook,
   createDynamicAttributeId,
@@ -46,7 +47,6 @@ import { OptionsFieldSection } from '../../sections/OptionsSection.tsx';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { changedDefinitions } from '../changedDefinitions.ts';
 import { recordOf } from '../codebookOwners.ts';
-import { dynamicAttributeUses } from '../dynamicAttributeUses.ts';
 import { useStageUnderEdit } from '../useStageUnderEdit.ts';
 import {
   asValueCases,
@@ -96,9 +96,9 @@ const messages = defineMessages({
   nameHint: {
     id: 'protocolBuilder.dynamicAttribute.nameHint',
     defaultMessage:
-      'This name is used in Architect and in exported data. Participants never see it.',
+      'This name is used in the codebook and in exported data. Participants never see it.',
     description:
-      'Guidance under the name of a dynamic attribute. Architect is the name of the app.',
+      'Guidance under the name of a dynamic attribute. The codebook is the list of the types and attributes of the protocol.',
   },
   descriptionLabel: {
     id: 'protocolBuilder.dynamicAttribute.descriptionLabel',
@@ -109,9 +109,9 @@ const messages = defineMessages({
   descriptionHint: {
     id: 'protocolBuilder.dynamicAttribute.descriptionHint',
     defaultMessage:
-      'A note for the people who edit this protocol, shown with the attribute in Architect. Participants never see it.',
+      'A note for the people who edit this protocol, shown with the attribute in the codebook. Participants never see it.',
     description:
-      'Guidance under the description of a dynamic attribute. Architect is the name of the app.',
+      'Guidance under the description of a dynamic attribute. The codebook is the list of the types and attributes of the protocol.',
   },
   typeLabel: {
     id: 'protocolBuilder.dynamicAttribute.typeLabel',
@@ -237,6 +237,8 @@ type DynamicAttributeEditorProps = Readonly<{
     id: string,
     result: DynamicAttributeResult,
   ) => void | DialogFormErrors | Promise<void | DialogFormErrors>;
+  /** Why the attribute cannot be saved at the moment (see `DialogForm`). */
+  unavailable?: string | undefined;
   finalFocus?: DialogProps['finalFocus'];
 }>;
 
@@ -253,6 +255,7 @@ export function DynamicAttributeEditor({
   owner,
   attributeId,
   onSave,
+  unavailable,
   finalFocus,
 }: DynamicAttributeEditorProps) {
   const intl = useAppIntl();
@@ -313,6 +316,7 @@ export function DynamicAttributeEditor({
       formId="dynamic-attribute"
       document={opened.form}
       submitLabel={intl.formatMessage(commonMessages.save)}
+      unavailable={unavailable}
       finalFocus={finalFocus}
       validate={(values) => {
         const result = resultOf(values);

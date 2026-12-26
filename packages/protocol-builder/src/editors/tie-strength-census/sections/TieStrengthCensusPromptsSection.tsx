@@ -7,6 +7,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { tieStrengthCensusPromptSchema } from '@codaco/protocol-validation';
 import type { VariableType } from '@codaco/protocol-validation';
 
@@ -37,7 +38,6 @@ import type {
   RowValues,
 } from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
-import { asLocalizedString } from '../../../localization/localizedText.ts';
 import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import { variablesForSubject } from '../../../protocol-context.ts';
 import { useRowValue } from '../../../sections/AttributeCodebookControls.tsx';

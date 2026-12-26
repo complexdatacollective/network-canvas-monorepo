@@ -9,6 +9,7 @@ import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 
 import {
   attributeAvailabilityMessages,
@@ -42,10 +43,7 @@ import {
 } from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import {
-  asLocalizedString,
-  localizedFromText,
-} from '../../../localization/localizedText.ts';
+import { localizedFromText } from '../../../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,

@@ -122,7 +122,7 @@ describe('exportPipeline', () => {
         edges: [],
         ego: { _uid: 'ego-1', [entityAttributesProperty]: {} },
       },
-      protocolHash: 'h1',
+      protocolKey: 'h1',
       finishOutcome: 'completed',
     };
 
@@ -180,7 +180,7 @@ describe('exportPipeline', () => {
         edges: [],
         ego: { _uid: 'ego-2', [entityAttributesProperty]: {} },
       },
-      protocolHash: 'h2',
+      protocolKey: 'h2',
       finishOutcome: 'completed',
     };
 
@@ -225,7 +225,7 @@ describe('exportPipeline', () => {
           edges: [],
           ego: { _uid: 'ego', [entityAttributesProperty]: {} },
         },
-        protocolHash: 'hA',
+        protocolKey: 'hA',
         finishOutcome: 'completed',
       },
       {
@@ -238,7 +238,7 @@ describe('exportPipeline', () => {
           edges: [],
           ego: { _uid: 'ego', [entityAttributesProperty]: {} },
         },
-        protocolHash: 'hMISSING',
+        protocolKey: 'hMISSING',
         finishOutcome: 'completed',
       },
     ];
@@ -316,7 +316,7 @@ describe('exportPipeline', () => {
           [entityAttributesProperty]: {},
         },
       },
-      protocolHash: 'rules',
+      protocolKey: 'rules',
       finishOutcome: 'completed',
     };
     const nodeType = (

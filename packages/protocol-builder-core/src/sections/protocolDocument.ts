@@ -22,7 +22,7 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 /** How `assembleProtocolSections` treats a stage order that does not match the stages. */
-type AssemblyOptions = Readonly<{
+export type AssemblyOptions = Readonly<{
   /**
    * Leave out a stage the order names but the sections do not hold, and a
    * stage the order does not name, rather than refusing the protocol. For a

@@ -20,7 +20,6 @@ import {
   type ShapeMappingDraft,
 } from '../../../codebook/shapeMapping.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
-import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import type { AttributeSubject } from '../../../protocol-context.ts';
@@ -93,7 +92,7 @@ export default function PersonSymbolsControl({
   personSubject,
 }: Readonly<{ personSubject: Extract<AttributeSubject, { entity: 'node' }> }>) {
   const intl = useAppIntl();
-  const { readOnly, savedFields } = useStageEditorForm();
+  const { readOnly, writeRefusal: refusal, savedFields } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const writeCodebookSection = useCodebookSectionWrite();
   const { confirm } = useDialog();
@@ -127,6 +126,7 @@ export default function PersonSymbolsControl({
   >(undefined);
   /** Read when a confirmed choice is acted on, not when it was asked for. */
   const writable = useLatest(!readOnly);
+  const writeRefusal = useLatest(refusal);
 
   const definition = protocolContext.codebook.node?.[personSubject.type];
   const variables = shapeMappingVariables(definition?.variables);
@@ -271,7 +271,7 @@ export default function PersonSymbolsControl({
       if (confirmed !== true) return;
     }
     if (!writable()) {
-      setFailure({ message: READ_ONLY_MESSAGE, held: true });
+      setFailure({ message: writeRefusal(), held: true });
       return;
     }
     await write(choice);

@@ -1,6 +1,7 @@
 import { isEqual } from 'es-toolkit';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   ComponentTypes,
   findDuplicateOptionLabels,
@@ -9,10 +10,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { isOptionLabelEmpty } from '../form/arrayFields/optionCompleteness.ts';
-import {
-  asLocalizedString,
-  type ProtocolLocalization,
-} from '../localization/localizedText.ts';
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 
 const messages = defineMessages({
   unnamedAnswer: {

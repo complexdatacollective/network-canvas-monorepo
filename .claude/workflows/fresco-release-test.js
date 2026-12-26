@@ -13,12 +13,12 @@ export const meta = {
     {
       title: 'Upgrade lane',
       detail:
-        'seed released instance (with a schema 8 interview left unfinished), swap to pending image, check the schema 8 data was left as it was, capture exports, finish that interview in the schema 8 interview, import a schema 8 protocol both ways, verify data',
+        'seed released instance (with a schema 8 interview left unfinished), swap to pending image, check the schema 8 data was left as it was, capture exports, upgrade a schema 8 protocol in the editor and publish it, finish that interview in the schema 8 interview, import a schema 8 protocol both ways, verify data',
     },
     {
       title: 'Fresh lane',
       detail:
-        'setup wizard end-to-end on the pending image, then the scripted interview, schema 9 interview (in Spanish), health and localization checks',
+        'setup wizard end-to-end on the pending image, then the scripted interview, schema 9 interview (in Spanish), protocol editing, health and localization checks, and a restart that has to delete only unused files',
     },
     {
       title: 'Analytics lane',
@@ -184,14 +184,15 @@ if (hotfixRun && skipBuild)
 // What each OLDER release line's own release test covered, by the major
 // version of its tags, where it differs from main's. A line with no entry here
 // is main's own line. Fresco 4 stores schema 8 and nothing newer: its release
-// test conducted no schema 9 interview and had no stored schema 8 data to
-// carry across an upgrade, seeded five synthetic interviews, and its
+// test conducted no schema 9 interview, edited no protocol and had no stored
+// schema 8 data to carry across an upgrade, seeded five synthetic interviews, and its
 // interview lane predates the ego form's introduction panel. The Build phase
 // holds the result to the tables in the tag's own copy of this workflow.
 const releaseLines = {
   4: {
     schema9Lane: false,
     migrationLanes: false,
+    editingLanes: false,
     syntheticCount: 5,
     droppedScriptChecks: ['interview-ego-form-opens-with-introduction'],
   },
@@ -199,6 +200,7 @@ const releaseLines = {
 const lineProfile = (releaseLine !== null && releaseLines[releaseLine]) || null;
 const schema9Lane = lineProfile ? lineProfile.schema9Lane : true;
 const migrationLanes = lineProfile ? lineProfile.migrationLanes : true;
+const editingLanes = lineProfile ? lineProfile.editingLanes : true;
 // Where an older line's app or harness differs from main's, the prompt text
 // for that line follows the line.
 const fresco4Line = releaseLine === 4;
@@ -870,6 +872,24 @@ const expectedScriptChecks = {
     'migration-import-keeps-schema-8',
     'migration-import-upgrades-schema-7-to-8',
   ],
+  editingUpgrade: [
+    'editing-carried-protocol-marked-schema-8',
+    'editing-upgrade-makes-a-draft',
+    'editing-upgrade-published-as-version-2',
+    'editing-upgrade-new-interview-uses-version-2',
+  ],
+  editing: [
+    'editing-protocol-made-from-nothing',
+    'editing-resource-reaches-storage',
+    'editing-version-1-published',
+    'editing-interview-uses-version-1',
+    'editing-draft-continues-after-publication',
+    'editing-version-2-published',
+    'editing-each-interview-keeps-its-version',
+    'editing-protocol-made-from-a-template',
+    'editing-recorded-in-the-activity-list',
+  ],
+  editingSweep: ['editing-startup-deletes-only-unused-files'],
   health: [
     'health-answers-anonymously',
     'health-hides-deployment-details',
@@ -915,6 +935,11 @@ const expectedScriptChecks = {
   ],
 };
 
+// The seeded interviews are test interviews, which newer builds leave out of an
+// export unless told otherwise. Both sides of the diff must contain them.
+const EXPORT_CHOICES =
+  'every format toggle on; if the dialog has the switch "Leave out test interviews", turn it OFF, because it starts on and the synthetic interviews are test interviews; if it has the switch "Include protocol files", leave it off';
+
 // The seed agent's checklist, numbered as it is given. The UI export item is
 // the one that may be skipped, so the skip rules below follow its position.
 const seedItems = [
@@ -956,7 +981,7 @@ It imports a second protocol and leaves one interview of it unfinished, then pri
   },
   {
     key: 'ui-export',
-    text: `Export ALL interviews via the interviews page UI, capturing the zip with the download-hook technique in AGENT_NOTES: run bash ${HARNESS}/enable-captures.sh --lane upgrade --name baseline-ui-export.zip (it prints a JSON line with a presigned putUrl and getUrl), install the download hook, drive the export menu + "Confirm File Export Options" dialog (leave every format toggle on), PUT the captured blob to that putUrl, and curl its getUrl to ${BASELINE_DIR}/ui-export.zip on the host. THIS ITEM MAY BE SKIPPED: if no blob is captured, set uiExportCaptured:false, mark this check "skipped" with the reason, and continue — the API snapshots still enable the diff. Set uiExportCaptured:true only if ${BASELINE_DIR}/ui-export.zip actually exists on the host afterwards.`,
+    text: `Export ALL interviews via the interviews page UI, capturing the zip with the download-hook technique in AGENT_NOTES: run bash ${HARNESS}/enable-captures.sh --lane upgrade --name baseline-ui-export.zip (it prints a JSON line with a presigned putUrl and getUrl), install the download hook, drive the export menu + "Confirm File Export Options" dialog (${EXPORT_CHOICES}), PUT the captured blob to that putUrl, and curl its getUrl to ${BASELINE_DIR}/ui-export.zip on the host. THIS ITEM MAY BE SKIPPED: if no blob is captured, set uiExportCaptured:false, mark this check "skipped" with the reason, and continue — the API snapshots still enable the diff. Set uiExportCaptured:true only if ${BASELINE_DIR}/ui-export.zip actually exists on the host afterwards.`,
   },
   {
     key: 'counts',
@@ -976,7 +1001,9 @@ const laneApplies = (lane) =>
     ? schema9Lane
     : lane.startsWith('migration')
       ? migrationLanes
-      : true;
+      : lane.startsWith('editing')
+        ? editingLanes
+        : true;
 const droppedScriptChecks = lineProfile?.droppedScriptChecks ?? [];
 // A dropped id that no lane lists drops nothing, so the line would be held to
 // a check its own release test never ran.
@@ -1619,8 +1646,8 @@ ${BROWSER_HOWTO}
 Record one check per numbered item:
 1. mkdir -p ${UPGRADED_DIR}, then snapshot the API exactly as the baseline did: ${asData('paths', apiPaths)}, with curl -fsS -H "Authorization: Bearer ${apiToken ?? '<no usable token was recorded — create one in settings and say so in notes>'}" ${UPGRADE_URL}<path> saved to ${UPGRADED_DIR}/api-<last-path-segment>.json (same filenames as in ${BASELINE_DIR}).
 2. Snapshot every per-interview payload exactly as the baseline did: for each api-interview-<id>.json in ${BASELINE_DIR}, curl /api/v1/interview/<id> to ${UPGRADED_DIR}/api-interview-<id>.json (these carry the stored network; the collection endpoint is metadata only). Record how many succeeded in networkSnapshots; this item fails unless every baseline snapshot has an upgraded counterpart.
-3. In the browser, export ALL interviews from the interviews page with the SAME options as the baseline export (every format toggle on), using the download-hook capture in AGENT_NOTES (run enable-captures.sh --lane upgrade --name upgraded-ui-export.zip for a fresh putUrl/getUrl pair; install the hook BEFORE triggering the export); PUT the blob to that putUrl and curl its getUrl to ${UPGRADED_DIR}/ui-export.zip. THIS ITEM MAY BE SKIPPED, and ONLY when ${BASELINE_DIR}/ui-export.zip does not exist — check first; without a baseline archive there is nothing to compare against. Set uiExportCaptured:true only if ${UPGRADED_DIR}/ui-export.zip actually exists on the host afterwards.
-4. Verify the export COMMITTED its status — the zip blob is assembled before the post-export commit action runs, so a captured blob alone does not prove it: wait for the export success toast (note that Fresco shows the SUCCESS toast even when some interviews failed to export, naming how many — if it names any, this item FAILS: the archive is incomplete), then run docker exec fresco-release-test-upgrade-postgres-1 psql -U postgres -t -c 'SELECT max("exportTime") FROM "Interview";' and confirm the value is from the last few minutes (this export, not the baseline one). A captured blob with a stale or null exportTime is a FAILURE. THIS ITEM MAY BE SKIPPED, and ONLY when item 3 was skipped — there was no export whose status could be committed; the per-interview API snapshots carry the comparison instead.
+3. In the browser, export ALL interviews from the interviews page with the SAME options as the baseline export (${EXPORT_CHOICES}), using the download-hook capture in AGENT_NOTES (run enable-captures.sh --lane upgrade --name upgraded-ui-export.zip for a fresh putUrl/getUrl pair; install the hook BEFORE triggering the export); PUT the blob to that putUrl and curl its getUrl to ${UPGRADED_DIR}/ui-export.zip. THIS ITEM MAY BE SKIPPED, and ONLY when ${BASELINE_DIR}/ui-export.zip does not exist — check first; without a baseline archive there is nothing to compare against. Set uiExportCaptured:true only if ${UPGRADED_DIR}/ui-export.zip actually exists on the host afterwards.
+4. Verify the export COMMITTED its status — the zip blob is assembled before the post-export commit action runs, so a captured blob alone does not prove it: wait for the export success toast (note that Fresco shows the SUCCESS toast even when some interviews failed to export, naming how many — if it names any, this item FAILS: the archive is incomplete; it also FAILS if the toast says that test interviews were left out, or that nothing was exported), then run docker exec fresco-release-test-upgrade-postgres-1 psql -U postgres -t -c 'SELECT max("exportTime") FROM "Interview";' and confirm the value is from the last few minutes (this export, not the baseline one). A captured blob with a stale or null exportTime is a FAILURE. THIS ITEM MAY BE SKIPPED, and ONLY when item 3 was skipped — there was no export whose status could be committed; the per-interview API snapshots carry the comparison instead.
 5. Run: node ${HARNESS}/scripts/diff-exports.mjs ${BASELINE_DIR} ${UPGRADED_DIR} --work ${DIFF_WORK} --out ${DIFF_SUMMARY} — this item passes only if the command exits 0 and ${DIFF_SUMMARY} exists.
 ${CHECK_DISCIPLINE}
 Set area="capture" and pass=true only if every item passed or was legitimately skipped, and report the changedFiles / onlyInBaseline / onlyInCurrent counts from the summary. Do NOT paste diff content.`,
@@ -1631,6 +1658,24 @@ Set area="capture" and pass=true only if every item passed or was legitimately s
       ...UI,
     },
   );
+
+  // After the capture, whose exports a second version would change, and before
+  // the old interview is resumed: that interview has to continue on version 1
+  // while version 2 is live.
+  if (editingLanes)
+    lane.editingUpgrade = await agent(
+      scriptPrompt(
+        'editing-lane.mjs',
+        '--lane upgrade --phase upgrade',
+        'the editor, where a schema 8 protocol from before the upgrade is upgraded to a draft and published as version 2',
+      ),
+      {
+        label: 'editing-upgrade-lane',
+        phase: 'Upgrade lane',
+        schema: SCRIPT_LANE_SCHEMA,
+        ...MECHANICAL,
+      },
+    );
 
   // After the capture, which has to see the interview as the upgrade left
   // it, and before integrity, which counts it: the participant comes back to
@@ -1656,11 +1701,11 @@ Set area="capture" and pass=true only if every item passed or was legitimately s
     `Verify data survived a Fresco upgrade at ${UPGRADE_URL}. Sign in as ${ADMIN_USER} / ${ADMIN_PASSWORD}. Pre-upgrade the instance had ${asData('counts', counts)} ${
       fresco4Line
         ? `(protocols include "Sample Protocol"; interviews are ${SYNTHETIC_COUNT} synthetic ones).`
-        : `(protocols are "Sample Protocol" and the migration lane's "fresco-release-test-migration"; interviews are ${SYNTHETIC_COUNT} synthetic ones of the first and one of the second, for participant "migration-resume", which the migration lane has since finished on this build). Since the upgrade the migration lane has also imported two protocols, "release-test-kept-schema-8" and "release-test-schema-7", with no interviews: the protocol count is now exactly 2 more than before the upgrade, and every other count is unchanged.`
+        : `(protocols are "Sample Protocol" and the migration lane's "fresco-release-test-migration"; interviews are ${SYNTHETIC_COUNT} synthetic ones of the first and one of the second, for participant "migration-resume", which the migration lane has since finished on this build). Since the upgrade the migration lane has also imported two protocols, "release-test-kept-schema-8" and "release-test-schema-7", with no interviews: the protocol count is now exactly 2 more than before the upgrade. The editing lane has published a version 2 of "fresco-release-test-migration", which is still one protocol, and has started one interview of it for a new participant, "editing-version-2": the participant count and the interview count are now each exactly 1 more than before the upgrade.`
     }
 ${BROWSER_HOWTO}
 Record one check per numbered item:
-1. Dashboard summary counts match the pre-upgrade counts${fresco4Line ? '' : ', with the 2 protocols imported since'}.
+1. Dashboard summary counts match the pre-upgrade counts${fresco4Line ? '' : ', with the 2 protocols, the 1 participant and the 1 interview added since'}.
 2. The protocols page lists the seeded protocol.
 3. The interviews page lists the synthetic interviews.
 4. The participants page loads.
@@ -1818,6 +1863,21 @@ Set area="freshSetup".`,
         ...MECHANICAL,
       },
     );
+  // Also in English, so also before the localization lane.
+  if (editingLanes)
+    lane.editing = await agent(
+      scriptPrompt(
+        'editing-lane.mjs',
+        '--lane fresh --phase fresh',
+        'the protocol editor: a protocol made, given a resource, published twice and used in interviews, and another made from a template',
+      ),
+      {
+        label: 'editing-lane',
+        phase: 'Fresh lane',
+        schema: SCRIPT_LANE_SCHEMA,
+        ...MECHANICAL,
+      },
+    );
   lane.health = await agent(
     scriptPrompt(
       'health-lane.mjs',
@@ -1844,6 +1904,21 @@ Set area="freshSetup".`,
       ...MECHANICAL,
     },
   );
+  // The last thing that uses this instance, because it restarts Fresco.
+  if (editingLanes)
+    lane.editingSweep = await agent(
+      scriptPrompt(
+        'editing-lane.mjs',
+        '--lane fresh --phase sweep',
+        'nothing — it restarts the Fresco container of this lane itself and reads the database and the storage afterwards',
+      ),
+      {
+        label: 'editing-sweep-lane',
+        phase: 'Fresh lane',
+        schema: SCRIPT_LANE_SCHEMA,
+        ...MECHANICAL,
+      },
+    );
   lane.relaySink = await agent(relaySinkPrompt('fresh'), {
     label: 'relay-sink-fresh',
     phase: 'Fresh lane',
@@ -1970,7 +2045,7 @@ Read them with the shell rather than by eye: node -e 'const s=require("./${AUDIT
       `You are judging whether a Fresco upgrade changed exported interview data in UNANTICIPATED ways. The same seeded interviews were exported before the upgrade (released build) and after (pending build); a deterministic normalizer already masked ONLY the volatile export-marking fields (GraphML sessionExportTime, CSV sessionExported, JSON lastUpdated/exportTime) and id-sorted API arrays — stable persisted times (sessionStart/sessionFinish, startTime/finishTime) are compared literally, so a difference in them is real.${
         fresco4Line
           ? ` A freshly re-run diff of exactly those files is at ${AUDIT_DIFF_SUMMARY} (JSON: onlyInBaseline / onlyInCurrent / identical / changed with per-file diff excerpts and fullDiff paths under ${AUDIT_DIFF_WORK}/diffs/). Use that one — it describes the files as they stand now; ignore any other summary in that directory.`
-          : ` The upgrade does NOT upgrade stored protocols or interviews: every seeded protocol is schema 8 (the released build stored them so) and stays schema 8, its interviews run in the schema 8 interview Fresco bundles, and exports and the interview API read them with schema 8's own code — so every exported CSV and GraphML file is expected to be byte-identical after normalization, and nothing in them is reconciled. The one thing the same script reconciled is in the interview API snapshots: the API now names each interview's finishStageId and finishOutcome, which are null for every schema 8 interview (schema 8 has no finish stages), and a key the baseline lacks that appears as null is listed per file under "reconciled". That is anticipated by design and is not a finding; a file whose only differences were reconciled is listed as identical. Whatever remains under "changed" was not predicted by the upgrade — a schemaVersion that moved, a codebook or stage that changed, a currentStep or stageMetadata that moved, a finish outcome that appeared, a column added to or dropped from an export — and is judged as usual. A freshly re-run diff of exactly those files is at ${AUDIT_DIFF_SUMMARY} (JSON: onlyInBaseline / onlyInCurrent / identical / changed with per-file diff excerpts and fullDiff paths under ${AUDIT_DIFF_WORK}/diffs/ / reconciled). Use that one — it describes the files as they stand now; ignore any other summary in that directory.`
+          : ` The upgrade does NOT upgrade stored protocols or interviews: every seeded protocol is schema 8 (the released build stored them so) and stays schema 8, its interviews run in the schema 8 interview Fresco bundles, and exports and the interview API read them with schema 8's own code — so every exported CSV and GraphML file that the baseline has is expected to be byte-identical after normalization. The same script reconciled only additions whose value the upgrade fixes, and lists them per file under "reconciled": in the API snapshots, each interview's finishStageId and finishOutcome, which are null for every schema 8 interview (schema 8 has no finish stages), its protocolVersion, which is 1, and each protocol's list of versions, which contains version 1 alone; and in the export, a new protocols.csv that names version 1 for every interview. An addition with any other value is not reconciled. That is anticipated by design and is not a finding; a file whose only differences were reconciled is listed as identical. Whatever remains under "changed" was not predicted by the upgrade — a schemaVersion that moved, a codebook or stage that changed, a currentStep or stageMetadata that moved, a finish outcome that appeared, a column added to or dropped from an export — and is judged as usual. A freshly re-run diff of exactly those files is at ${AUDIT_DIFF_SUMMARY} (JSON: onlyInBaseline / onlyInCurrent / identical / changed with per-file diff excerpts and fullDiff paths under ${AUDIT_DIFF_WORK}/diffs/ / reconciled). Use that one — it describes the files as they stand now; ignore any other summary in that directory.`
       }
 Read ${AUDIT_DIFF_SUMMARY} yourself — do not rely on any count reported to you. Enumerate every differing or one-sided file it lists: every entry of onlyInBaseline, every entry of onlyInCurrent (both plain file-name strings), and the "file" of every entry of changed (objects, whose name lives under the "file" key). For each one, read as much of the full diff as needed to characterize it. Then read the pending changesets (.changeset/*.md in your working directory) — they describe everything this release ships.${consumedChangesetsNote}${
         migrationLanes
@@ -2225,6 +2300,18 @@ const scriptLanes = {
   migrationResume: {
     result: upgradeLane?.migrationResume,
     what: 'an interview begun before the upgrade, finished after it in the schema 8 interview, and a schema 8 protocol imported both ways',
+  },
+  editingUpgrade: {
+    result: upgradeLane?.editingUpgrade,
+    what: 'a schema 8 protocol from before the upgrade, upgraded and published as version 2',
+  },
+  editing: {
+    result: freshLane?.editing,
+    what: 'protocols made, edited and published in Fresco',
+  },
+  editingSweep: {
+    result: freshLane?.editingSweep,
+    what: 'whether a start of Fresco deletes only the stored files that nothing uses',
   },
   health: {
     result: freshLane?.health,

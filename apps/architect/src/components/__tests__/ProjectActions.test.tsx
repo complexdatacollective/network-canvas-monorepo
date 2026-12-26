@@ -12,6 +12,8 @@ import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
+import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { renderQueuedMessage } from '~/test/renderQueuedMessage';
 
@@ -45,14 +47,6 @@ vi.mock('~/ducks/modules/activeProtocol', () => ({
   undoWithNavigation: () => () => undoMock(),
   redoWithNavigation: () => () => redoMock(),
   clearActiveProtocol: () => clearActiveProtocolMock(),
-  updateProtocolName: vi.fn((args: unknown) => ({
-    type: 'activeProtocol/updateProtocolName',
-    payload: args,
-  })),
-  updateProtocolDescription: vi.fn((args: unknown) => ({
-    type: 'activeProtocol/updateProtocolDescription',
-    payload: args,
-  })),
 }));
 
 const exportUnwrap = vi.fn();
@@ -144,11 +138,15 @@ const createTestStore = ({
 
 type TestStore = ReturnType<typeof createTestStore>;
 
+const editorHost = createMemoryEditorHost({ protocol });
+
 const wrap = (store: TestStore) => {
   return ({ children }: { children: ReactNode }) => (
     <Provider store={store}>
       <Toast.Provider>
-        <ActionToolbarProvider>{children}</ActionToolbarProvider>
+        <ActionToolbarProvider>
+          <EditorHostProvider host={editorHost}>{children}</EditorHostProvider>
+        </ActionToolbarProvider>
       </Toast.Provider>
     </Provider>
   );

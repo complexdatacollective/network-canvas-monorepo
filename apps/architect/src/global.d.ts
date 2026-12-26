@@ -46,8 +46,3 @@ declare const __filename: undefined;
 declare const require: undefined;
 declare const module: undefined;
 declare const exports: undefined;
-
-// Map react-recompose types to @types/recompose declarations
-declare module 'react-recompose' {
-  export * from 'recompose';
-}

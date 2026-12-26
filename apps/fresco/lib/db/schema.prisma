@@ -20,6 +20,11 @@ model User {
   totpCredential      TotpCredential?
   recoveryCodes       RecoveryCode[]
   webAuthnCredentials WebAuthnCredential[]
+  publishedVersions   Protocol[]
+  draftEvents         ProtocolDraftEvent[]
+  editLeases          ProtocolEditLease[]  @relation("EditLeaseHolder")
+  editRequests        ProtocolEditLease[]  @relation("EditLeaseRequester")
+  stagedResources     StagedResource[]
 }
 
 model Session {
@@ -62,7 +67,11 @@ model WebAuthnCredential {
 
 model Protocol {
   id              String      @id @default(cuid())
-  hash            String      @unique
+  // The content hash. Two rows may share one: it leaves out the name,
+  // description, resources and experiments. The migration also creates
+  // "Protocol_hash_legacy_key", a unique index for schema 8 and earlier, whose
+  // exporter looks protocols up by hash.
+  hash            String
   name            String
   schemaVersion   Int
   description     String?
@@ -86,17 +95,150 @@ model Protocol {
   experiments     Json?
   originalFileKey String?
   originalFileUrl String?
+
+  // One row is one published version, whose content never changes. The lineage
+  // is the id of the first version. NULL (a row stored before versions existed,
+  // or by an older server) reads as version 1 of its own lineage.
+  lineageId     String?
+  lineage       Protocol?       @relation("ProtocolLineage", fields: [lineageId], references: [id], onDelete: NoAction)
+  versions      Protocol[]      @relation("ProtocolLineage")
+  versionNumber Int?
+  publishedAt   DateTime?
+  publishedById String?
+  publishedBy   User?           @relation(fields: [publishedById], references: [id], onDelete: SetNull)
+  versionNote   String?
+  // The version of a lineage with the latest liveSince is used for new
+  // interviews. NULL reads as importedAt.
+  liveSince     DateTime?
+  // The name and the resources as the protocol states them. NULL when only the
+  // original file has them. An API key's value is in Asset, never here.
+  ownName       String?
+  assetManifest Json?
+  basedDrafts   ProtocolDraft[]
+
+  @@unique([lineageId, versionNumber])
+  @@index([hash])
+}
+
+model ProtocolDraft {
+  // The id of the lineage's first version, chosen before that version exists.
+  lineageId     String               @id
+  // By section id: { document, sequence }. NULL when there is no draft. The row
+  // stays, so that the sequence never repeats.
+  sections      Json?
+  name          String?
+  sequence      BigInt               @default(0)
+  // The sequence at which the draft last equalled its base version.
+  cleanSequence BigInt               @default(0)
+  baseVersionId String?
+  baseVersion   Protocol?            @relation(fields: [baseVersionId], references: [id], onDelete: SetNull)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @default(now())
+  assets        Asset[]
+  events        ProtocolDraftEvent[]
+  lease         ProtocolEditLease?
+  staged        StagedResource[]
+
+  @@index([baseVersionId])
+}
+
+model ProtocolDraftEvent {
+  lineageId  String
+  sequence   BigInt
+  operation  String
+  requestId  String
+  // [{ sectionId, before, after }]; null for a section that did not exist.
+  changes    Json
+  result     Json
+  authorId   String?
+  author     User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorName String
+  createdAt  DateTime      @default(now())
+  draft      ProtocolDraft @relation(fields: [lineageId], references: [lineageId], onDelete: Cascade)
+
+  @@id([lineageId, sequence])
+  @@unique([lineageId, operation, requestId])
+  @@index([createdAt])
+  @@index([authorId])
+}
+
+model ProtocolEditLease {
+  lineageId         String        @id
+  draft             ProtocolDraft @relation(fields: [lineageId], references: [lineageId], onDelete: Cascade)
+  // Increases whenever another tab gets the lease. The row stays after a
+  // release, so that a number is never used twice.
+  fence             BigInt        @default(1)
+  userId            String?
+  user              User?         @relation("EditLeaseHolder", fields: [userId], references: [id], onDelete: SetNull)
+  username          String
+  tabId             String
+  expiresAt         DateTime
+  lastActivityAt    DateTime
+  openSectionId     String?
+  // Undo reaches events after this sequence only.
+  undoFrom          BigInt        @default(0)
+  requestedById     String?
+  requestedBy       User?         @relation("EditLeaseRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  requestedByName   String?
+  requestedTabId    String?
+  requestedAt       DateTime?
+  requestDeclinedAt DateTime?
+
+  @@index([userId])
+  @@index([requestedById])
+}
+
+// A file or an API key that an editor chose in a dialog which is still open. It
+// becomes an Asset in the write that uses it. A sweep deletes it after 24 hours.
+model StagedResource {
+  id          String        @id
+  lineageId   String
+  draft       ProtocolDraft @relation(fields: [lineageId], references: [lineageId], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tabId       String
+  editId      String
+  requestId   String
+  type        String
+  name        String
+  createdAt   DateTime      @default(now())
+  // For a file only.
+  key         String?       @unique
+  url         String?
+  source      String?
+  contentType String?
+  size        Int?
+  sha256      String?
+  // For an API key only.
+  value       String?
+
+  @@unique([lineageId, userId, tabId, editId, type, requestId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Files in storage that nothing refers to: an upload that is not used yet, or a
+// file whose protocol was deleted.
+model UnreferencedFile {
+  key         String    @id
+  deleteAfter DateTime
+  claimedAt   DateTime?
+
+  @@index([deleteAfter])
 }
 
 model Asset {
-  key       String     @id
-  assetId   String     @unique
+  key       String          @id
+  assetId   String          @unique
   name      String
   type      String
   url       String
   size      Int
   protocols Protocol[]
+  drafts    ProtocolDraft[]
   value     String?
+  // SHA-256 of the file, in hexadecimal. NULL until it has been computed.
+  sha256    String?
 
   @@index(fields: [assetId, key])
 }

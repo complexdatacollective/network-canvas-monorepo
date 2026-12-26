@@ -19,7 +19,6 @@ import {
   createVariableId,
 } from '@codaco/protocol-validation';
 
-import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import type { AttributeSubject } from '../protocol-context.ts';
 import { attempt, type Refusal } from '../state/attempt.ts';
 import { readCreatedSection } from '../state/channel.ts';
@@ -154,7 +153,9 @@ type CodebookWriteTag = Extract<
   | 'AcquireLock'
   | 'Submit'
   | 'Create'
+  | 'Delete'
   | 'RefactorDeleteVariable'
+  | 'RefactorDeleteEntityType'
   | 'RefactorSetEdgeTypeDirection'
 >;
 
@@ -170,7 +171,7 @@ type CodebookWriteTag = Extract<
  * procedure changes nothing for the others. `undefined` is a failure no
  * contract declares: the call never reached a host that would answer it.
  */
-const writeRefusal = (
+export const writeRefusal = (
   refusal: Refusal<CodebookWriteTag> | undefined,
 ): CodebookRefusal => {
   if (refusal === undefined) return { kind: 'unreachable' };
@@ -326,7 +327,7 @@ function stageCodebookChange(
   if (refusal === 'readOnly') {
     return {
       status: 'refused',
-      message: READ_ONLY_MESSAGE,
+      message: store.writeRefusal,
       refusal: { kind: 'held' },
     };
   }

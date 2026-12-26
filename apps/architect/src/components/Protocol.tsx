@@ -1,10 +1,15 @@
+import { Pattern } from '@codaco/art';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import ProtocolDetailsCard from '@codaco/protocol-builder/details/ProtocolDetailsCard';
+import { useEditorProtocol } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { useRunOnce } from '~/hooks/useRunOnce';
 
-import ProtocolInfoCard from './ProtocolInfoCard';
 import { routeFocusTargetProps } from './RouteFocus';
 import Timeline from './Timeline';
 
 const Protocol = () => {
+  const isFirstMount = useRunOnce('protocol-summary-entrance');
+  const name = useEditorProtocol((protocol) => protocol.name);
   return (
     <div className="mt-10 flex flex-col items-center">
       {/*
@@ -23,7 +28,16 @@ const Protocol = () => {
         {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
         {'Stages'}
       </Heading>
-      <ProtocolInfoCard />
+      <ProtocolDetailsCard
+        background={
+          <Pattern
+            aria-hidden
+            seed={name}
+            className="absolute inset-0 size-full"
+          />
+        }
+        animateEntrance={isFirstMount}
+      />
       <Timeline />
     </div>
   );

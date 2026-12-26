@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { BuilderStoryHost } from '../../testing/BuilderStoryHost.tsx';
 import {
   fixtureLocalization,
   fixtureProtocolSections,
 } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import CodebookEntityEditorDialog from '../components/CodebookEntityEditorDialog.tsx';
 
 const EGO = sectionId({ kind: 'codebookEgo' });

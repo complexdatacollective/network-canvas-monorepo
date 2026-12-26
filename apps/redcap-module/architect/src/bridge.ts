@@ -10,7 +10,7 @@
  */
 // Architect's stylesheet, plus the REDCap toolbar's own sources for Tailwind.
 import './redcap/redcap.css';
-import '~/styles/protocol-summary.css';
+import '@codaco/protocol-builder/summary/protocol-summary.css';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { putStoredProtocol } from '~/utils/protocolLibrary';

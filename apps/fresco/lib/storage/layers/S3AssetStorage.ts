@@ -1,32 +1,23 @@
-import { randomUUID } from 'node:crypto';
-import { extname } from 'node:path';
-
-import { DeleteObjectsCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  CopyObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  NoSuchKey,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Effect, Layer } from 'effect';
 
 import { AssetStorageError } from '~/lib/storage/errors';
-import {
-  getS3Bucket,
-  getS3PublicClient,
-  getS3ServerClient,
-} from '~/lib/storage/layers/S3Client';
+import { getS3Public, getS3Server } from '~/lib/storage/layers/S3Client';
+import { deleteFromS3, generateS3Key } from '~/lib/storage/s3';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
-
-function generateS3Key(fileName: string): string {
-  // The key is embedded in /api/assets/{key} URLs, so strip any
-  // URL-significant characters (#, ?, etc.) the user's filename may carry.
-  const ext = extname(fileName)
-    .toLowerCase()
-    .replace(/[^.a-z0-9]/g, '');
-  return `${randomUUID()}${ext}`;
-}
 
 export const S3AssetStorage = Layer.succeed(AssetStorage, {
   generatePresignedUploadUrls: (files) =>
     Effect.gen(function* () {
-      const [client, bucket] = yield* Effect.tryPromise({
-        try: () => Promise.all([getS3PublicClient(), getS3Bucket()]),
+      const { client, bucket } = yield* Effect.tryPromise({
+        try: () => getS3Public(),
         catch: (error) =>
           new AssetStorageError({
             cause: error,
@@ -56,7 +47,6 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
           return {
             uploadUrl,
             fileKey,
-            publicUrl: `/api/assets/${fileKey}`,
           };
         }),
       );
@@ -64,12 +54,84 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       return results;
     }),
 
+  writeAsset: ({ name, contents }) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const { client, bucket } = await getS3Server();
+        const key = generateS3Key(name);
+        await client.send(
+          new PutObjectCommand({ Bucket: bucket, Key: key, Body: contents }),
+          { abortSignal },
+        );
+        return key;
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to store a file.',
+        }),
+    }),
+
+  readAsset: (key) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const { client, bucket } = await getS3Server();
+        const { Body } = await client.send(
+          new GetObjectCommand({ Bucket: bucket, Key: key }),
+          { abortSignal },
+        );
+        if (!Body) throw new Error('The answer from storage has no content');
+        return Body.transformToByteArray();
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to read a file from storage.',
+          isMissing: error instanceof NoSuchKey,
+        }),
+    }),
+
+  confirmAsset: (key) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const { client, bucket } = await getS3Server();
+        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), {
+          abortSignal,
+        });
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to find a file in storage.',
+        }),
+    }),
+
+  copyAsset: (from, to) =>
+    Effect.tryPromise({
+      try: async (abortSignal) => {
+        const { client, bucket } = await getS3Server();
+        await client.send(
+          new CopyObjectCommand({
+            Bucket: bucket,
+            CopySource: `${bucket}/${encodeURIComponent(from)}`,
+            Key: to,
+          }),
+          { abortSignal },
+        );
+      },
+      catch: (error) =>
+        new AssetStorageError({
+          cause: error,
+          userMessage: 'Failed to copy a file in storage.',
+        }),
+    }),
+
   deleteAssets: (keys) =>
     Effect.gen(function* () {
       if (keys.length === 0) return;
 
-      const [client, bucket] = yield* Effect.tryPromise({
-        try: () => Promise.all([getS3ServerClient(), getS3Bucket()]),
+      const { client, bucket } = yield* Effect.tryPromise({
+        try: () => getS3Server(),
         catch: (error) =>
           new AssetStorageError({
             cause: error,
@@ -78,15 +140,7 @@ export const S3AssetStorage = Layer.succeed(AssetStorage, {
       });
 
       yield* Effect.tryPromise({
-        try: () =>
-          client.send(
-            new DeleteObjectsCommand({
-              Bucket: bucket,
-              Delete: {
-                Objects: keys.map((key) => ({ Key: key })),
-              },
-            }),
-          ),
+        try: () => deleteFromS3(client, bucket, keys),
         catch: (error) =>
           new AssetStorageError({
             cause: error,

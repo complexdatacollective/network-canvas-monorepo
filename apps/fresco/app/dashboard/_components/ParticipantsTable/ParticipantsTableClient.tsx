@@ -349,6 +349,7 @@ const Toolbar = ({
       <AddParticipantButton existingParticipants={existingParticipants} />
       <ImportParticipants />
       <Button
+        size="sm"
         onClick={onExportAll}
         disabled={isExportResolving}
         icon={<FileUp />}

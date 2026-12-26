@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Functions } from '@codaco/protocol-validation';
 import {
   attributeName,
@@ -31,7 +36,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');

@@ -28,14 +28,18 @@ export function stubUseServer() {
         return null;
       }
 
-      const stubs: string[] = [`'use server';`];
+      // Mocks that do nothing, for which a story can set a result.
+      const stubs: string[] = [
+        `'use server';`,
+        `import { fn } from 'storybook/test';`,
+      ];
 
       for (const match of code.matchAll(exportAsyncFunctionRegex)) {
-        stubs.push(`export async function ${match[1]}() {}`);
+        stubs.push(`export const ${match[1]} = fn(async () => {});`);
       }
 
       for (const match of code.matchAll(exportConstAsyncRegex)) {
-        stubs.push(`export const ${match[1]} = async () => {};`);
+        stubs.push(`export const ${match[1]} = fn(async () => {});`);
       }
 
       for (const match of code.matchAll(exportTypeRegex)) {

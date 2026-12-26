@@ -7,6 +7,7 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import DatePickerField from '@codaco/fresco-ui/form/fields/DatePicker';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   ComposerFormFieldSchema,
   VariableSchema,
@@ -17,7 +18,6 @@ import {
 } from '@codaco/shared-consts';
 
 import { LocalizedRichTextField } from '../../fields/LocalizedStringField.tsx';
-import { asLocalizedString } from '../../localization/localizedText.ts';
 import { markdownTextShapeAt } from '../../localization/textShape.ts';
 import {
   DAY_OFFSET_KEYS,

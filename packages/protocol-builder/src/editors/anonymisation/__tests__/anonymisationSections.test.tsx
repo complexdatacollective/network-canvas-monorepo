@@ -1,16 +1,12 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
 
-import {
-  StageEditorFormContext,
-  useStageEditorForm,
-} from '../../../form/stageEditorContext.ts';
 import {
   findRuleEditor,
   saveRule,
@@ -31,7 +27,7 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
+import { UntilTheEditorIsReadOnly } from '../../../testing/UntilTheEditorIsReadOnly.tsx';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
 import { anonymisationMessages } from '../sections/anonymisationMessages.ts';
 import EncryptedAttributesSection from '../sections/EncryptedAttributesSection.tsx';
@@ -64,35 +60,6 @@ const RELATIONSHIP_TO_EGO = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'relationship_to_ego',
 );
-
-/**
- * Mounts a section on a form the test can make read-only without taking it
- * away.
- *
- * The shell's own transition cannot be driven here: a stage refused for its
- * lock discards the draft and remounts everything under it, so a confirmation
- * opened before that is a closure from a subtree that no longer exists. What
- * this section has to get right is the question it asks when the researcher
- * answers, and the context it reads that from is what moves here.
- */
-function UntilTheEditorIsReadOnly({
-  onStop,
-  children,
-}: Readonly<{
-  /** Handed the function that makes the editor read-only, once mounted. */
-  onStop: (now: () => void) => void;
-  children: ReactNode;
-}>) {
-  const context = useStageEditorForm();
-  const [readOnly, setReadOnly] = useState(false);
-  useEffect(() => {
-    onStop(() => setReadOnly(true));
-  }, [onStop]);
-  const value = useMemo(() => ({ ...context, readOnly }), [context, readOnly]);
-  return (
-    <StageEditorFormContext value={value}>{children}</StageEditorFormContext>
-  );
-}
 
 /**
  * One codebook attribute as the EDITOR shows it: the protocol's, with the
@@ -1497,7 +1464,7 @@ describe('the attributes a passphrase protects', () => {
       // they would be left to guess at.
       expect(
         screen.getByText(
-          'This stage is read-only, so your change was not made. Somebody else is editing it.',
+          'This stage is read-only, so your change was not made. It belongs to published version 3 of the protocol.',
         ),
       ).toBeInTheDocument();
     });

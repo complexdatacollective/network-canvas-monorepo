@@ -31,11 +31,9 @@ const stageNameInput = (): HTMLInputElement =>
  * done anything. The proposal is the interface's own name, refined by what the
  * stage collects, so an editor that stopped reading the draft could not pass.
  *
- * Where the stage SITS in the interview is no longer asked here. A stage the
- * interview does not contain has no place in it to report — but nothing in
- * this package draws a position line at all now: the stage's title is the
- * host's, and Architect's own `StageTitle` is where the line, and its absence
- * for a stage being created, are asked about.
+ * Where the stage SITS in the interview is not asked here: `StageTitle` draws
+ * that line, and its own tests ask about it and about its absence for a stage
+ * being created.
  */
 export async function expectOpenedAsANewStage(
   interfaceName: string,

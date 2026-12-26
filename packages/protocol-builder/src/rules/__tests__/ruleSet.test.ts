@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { RuleSite } from '@codaco/protocol-validation';
 
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { RuleDraft } from '../rule.ts';
 import {
   describeRule,

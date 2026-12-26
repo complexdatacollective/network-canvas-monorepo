@@ -3,31 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { RootState } from '~/ducks/modules/root';
-import { buildMapboxToken } from '~/templates/__tests__/buildMapboxToken';
-import {
-  protocolShowingUnplacedLayout,
-  protocolWithReachableLayouts,
-  SHOWN_ONLY_LAYOUT,
-} from '~/templates/__tests__/layoutReadFixtures';
-import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
-import { developmentProtocol } from '~/templates/development-protocol';
-import {
-  RETIRED_MAPBOX_TOKEN_IDS,
-  TESTING_MAPBOX_TOKEN,
-} from '~/templates/testingMapboxToken';
 
 import {
   getHasUnusedAssets,
   getHasUnusedVariables,
-  getUnreachableLayoutReads,
   getUnusedAssets,
   getUnusedVariables,
-  getUsesRetiredMapboxToken,
-  getUsesTestingMapboxToken,
 } from '../issues';
 
 // Minimal protocol: asset1 + variable v1 are referenced by the stages, while
@@ -172,167 +157,6 @@ describe('issues selectors', () => {
   describe('getHasUnusedVariables()', () => {
     it('is true when there is at least one unused variable', () => {
       expect(getHasUnusedVariables(buildState())).toBe(true);
-    });
-  });
-
-  describe('getUsesTestingMapboxToken()', () => {
-    it('is true when an apikey asset holds the testing token', () => {
-      const state = buildState({
-        assetManifest: {
-          token: {
-            id: 'token',
-            type: 'apikey',
-            name: 'Mapbox token (testing only)',
-            value: TESTING_MAPBOX_TOKEN,
-          },
-        },
-      });
-
-      expect(getUsesTestingMapboxToken(state)).toBe(true);
-    });
-
-    it('is false when an apikey asset holds a different token', () => {
-      const state = buildState({
-        assetManifest: {
-          token: {
-            id: 'token',
-            type: 'apikey',
-            name: 'My token',
-            value: 'pk.some.other.token',
-          },
-        },
-      });
-
-      expect(getUsesTestingMapboxToken(state)).toBe(false);
-    });
-
-    it('is false when the protocol has no apikey assets', () => {
-      const state = buildState({ assetManifest: {} });
-      expect(getUsesTestingMapboxToken(state)).toBe(false);
-    });
-
-    it('is false for a retired testing token: the match is exact, not historical', () => {
-      const state = buildState({
-        assetManifest: {
-          token: {
-            id: 'token',
-            type: 'apikey',
-            name: 'Mapbox token (testing only)',
-            value: buildMapboxToken(RETIRED_MAPBOX_TOKEN_IDS[0]),
-          },
-        },
-      });
-
-      expect(getUsesTestingMapboxToken(state)).toBe(false);
-    });
-  });
-
-  describe('getUsesRetiredMapboxToken()', () => {
-    // A protocol created from the template before the 2026-09-02 rotation
-    // still carries the token that was revoked that day. Rebuilt from its id
-    // at runtime so the revoked token is never written into the repository.
-    const withApiKey = (value: string) =>
-      buildState({
-        assetManifest: {
-          token: {
-            id: 'token',
-            type: 'apikey',
-            name: 'Mapbox token (testing only)',
-            value,
-          },
-        },
-      });
-
-    it('is true when an apikey asset holds a retired testing token', () => {
-      expect(RETIRED_MAPBOX_TOKEN_IDS.length).toBeGreaterThan(0);
-      for (const id of RETIRED_MAPBOX_TOKEN_IDS) {
-        expect(
-          getUsesRetiredMapboxToken(withApiKey(buildMapboxToken(id))),
-        ).toBe(true);
-      }
-    });
-
-    it('is false for a token of this account whose id is not retired', () => {
-      const state = withApiKey(buildMapboxToken('cmnotretired000000000000'));
-
-      expect(getUsesRetiredMapboxToken(state)).toBe(false);
-      expect(getUsesTestingMapboxToken(state)).toBe(false);
-    });
-
-    it('is false for the current testing token', () => {
-      expect(getUsesRetiredMapboxToken(withApiKey(TESTING_MAPBOX_TOKEN))).toBe(
-        false,
-      );
-    });
-
-    it('reports neither retired nor testing for a token that is neither', () => {
-      const state = withApiKey('pk.some.other.token');
-
-      expect(getUsesRetiredMapboxToken(state)).toBe(false);
-      expect(getUsesTestingMapboxToken(state)).toBe(false);
-    });
-
-    it('ignores a retired token string on an asset that is not an apikey', () => {
-      const state = buildState({
-        assetManifest: {
-          note: {
-            id: 'note',
-            type: 'image',
-            name: 'Not a key',
-            value: buildMapboxToken(RETIRED_MAPBOX_TOKEN_IDS[0]),
-          },
-        },
-      });
-
-      expect(getUsesRetiredMapboxToken(state)).toBe(false);
-    });
-
-    it('is false when the protocol has no apikey assets', () => {
-      expect(getUsesRetiredMapboxToken(buildState({ assetManifest: {} }))).toBe(
-        false,
-      );
-    });
-  });
-
-  describe('getUnreachableLayoutReads()', () => {
-    const DEV_PERSON = templateTypeId(developmentProtocol, 'node', 'person');
-
-    it('reports a stage that shows a layout no stage places its node types in', () => {
-      const {
-        protocol: showing,
-        narrativeId,
-        presetIds,
-      } = protocolShowingUnplacedLayout();
-
-      expect(getUnreachableLayoutReads(buildState({ ...showing }))).toEqual([
-        {
-          stageId: narrativeId,
-          presetId: presetIds[0],
-          layoutId: SHOWN_ONLY_LAYOUT.id,
-          nodeTypes: [DEV_PERSON],
-        },
-      ]);
-    });
-
-    it('reports nothing when a stage places every type a stage shows', () => {
-      expect(
-        getUnreachableLayoutReads(
-          buildState({ ...protocolWithReachableLayouts() }),
-        ),
-      ).toEqual([]);
-    });
-
-    it('reports the shown layout once no stage places people in it', () => {
-      const unplaced = protocolWithReachableLayouts();
-      for (const stage of unplaced.stages) {
-        if (stage.type === 'Sociogram' || stage.type === 'NetworkComposer') {
-          stage.layout = SHOWN_ONLY_LAYOUT.id;
-        }
-      }
-
-      expect(
-        getUnreachableLayoutReads(buildState({ ...unplaced })),
-      ).not.toEqual([]);
     });
   });
 });

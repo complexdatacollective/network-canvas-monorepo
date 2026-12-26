@@ -5,7 +5,6 @@ import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import createTimeline from '~/ducks/middleware/timeline';
 import activeProtocol, {
   setActiveProtocol,
@@ -16,6 +15,7 @@ import app, {
 } from '~/ducks/modules/app';
 import protocols from '~/ducks/modules/protocols';
 import protocolValidation from '~/ducks/modules/protocolValidation';
+import { useNestedDraft } from '~/test/editorDrafts';
 import { renderQueuedMessage } from '~/test/renderQueuedMessage';
 
 import NestedDraftReclaimDialog from '../NestedDraftReclaimDialog';
@@ -46,7 +46,7 @@ type TestStore = ReturnType<typeof createTestStore>;
 // A variable, entity-type, array-row or rule editor, open with unsaved values
 // in its own form store.
 const NestedEditor = ({ dirty = true }: { dirty?: boolean }) => {
-  useNestedDraft(true, () => dirty);
+  useNestedDraft(() => dirty);
   return null;
 };
 

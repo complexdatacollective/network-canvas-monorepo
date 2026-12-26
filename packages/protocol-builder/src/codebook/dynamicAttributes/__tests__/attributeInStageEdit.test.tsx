@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   attributeName,
   conditionName,
@@ -28,7 +29,6 @@ import {
   type RenderStageEditorOptions,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { recordOf } from '../../codebookOwners.ts';
 import CodebookEntityEditorDialog from '../../components/CodebookEntityEditorDialog.tsx';
 import { useStageUnderEdit } from '../../useStageUnderEdit.ts';

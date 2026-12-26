@@ -17,7 +17,7 @@ import { sceneNamesIn } from '../walkthrough-editor/sceneNames.mjs';
 // would rewrite parts of the file nobody touched.
 const content = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../../src/components/StageEditor/walkthrough/content',
+  '../../../../packages/protocol-builder/src/walkthrough/content',
 );
 
 const files = [

@@ -5,6 +5,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { contrastRatio } from '@codaco/fresco-ui/storybook-support/colorContrast';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { AttributeSubject } from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
@@ -16,7 +17,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../testing/protocolFixture.ts';
-import { testVariableId } from '../testing/testId.ts';
 import ColumnMappingField from './ColumnMappingField.tsx';
 
 const PERSON_TYPE = { entity: 'node', typeName: 'person' } as const;

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   shapeMappingDraft,
   type ShapeMappingVariable,
 } from '../../../../codebook/shapeMapping.ts';
-import { testVariableId } from '../../../../testing/testId.ts';
 import {
   pedigreeSymbolMapping,
   personSymbolState,

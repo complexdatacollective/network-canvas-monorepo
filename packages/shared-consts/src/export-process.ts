@@ -5,6 +5,7 @@ export const edgeExportIDProperty = 'edgeID';
 export const egoProperty = 'networkCanvasEgoUUID';
 export const ncTypeProperty = 'networkCanvasType';
 export const ncProtocolNameProperty = 'networkCanvasProtocolName';
+export const ncProtocolVersionProperty = 'networkCanvasProtocolVersion';
 export const ncCaseProperty = 'networkCanvasCaseID';
 export const ncFinishOutcomeProperty = 'networkCanvasFinishOutcome';
 export const ncSessionProperty = 'networkCanvasSessionID';

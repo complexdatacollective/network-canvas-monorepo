@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type DynamicValueSiteContext,
   dynamicValueContextFor,
   dynamicValueNameFor,
@@ -18,7 +23,6 @@ import {
   interviewDynamicAttributeName,
 } from '@codaco/protocol-validation/testing';
 
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { dynamicValueChoices, isFlagChoice } from '../dynamicValueCatalog';
 
 const PERSON = testTypeId('person');

@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 
 import { functionRowValue } from '../../../../fields/dynamicText/entityGroups.ts';
@@ -23,7 +27,6 @@ import {
 } from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
 import { createStageHistoryProbe } from '../../../../testing/stageHistoryProbe.tsx';
-import { testId, testVariableId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import ExternalDataSourceSection from '../ExternalDataSourceSection.tsx';
 import RosterCardProperties from '../RosterCardProperties.tsx';

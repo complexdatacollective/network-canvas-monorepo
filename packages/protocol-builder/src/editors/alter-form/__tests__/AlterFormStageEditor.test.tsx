@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   fixtureStageIds,
   loadFixtureStage,
@@ -9,7 +11,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import {
   expectStageUntouched,
   fieldAttributeTexts,

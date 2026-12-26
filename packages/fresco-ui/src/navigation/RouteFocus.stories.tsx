@@ -111,6 +111,40 @@ const RepeatedTitleDemo = () => {
   );
 };
 
+/** Stands in for a router that hides the page that was left. */
+const KeptPagesDemo = () => {
+  const [location, setLocation] = useState(TIMELINE);
+
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <RouteFocus location={location} />
+      {[TIMELINE, CODEBOOK].map((page) => {
+        const elsewhere = page === CODEBOOK ? TIMELINE : CODEBOOK;
+        return (
+          <div
+            key={page}
+            className="flex flex-col items-start gap-4"
+            style={{ display: page === location ? undefined : 'none' }}
+          >
+            <h1
+              {...routeFocusTargetProps}
+              className="font-heading text-3xl font-bold"
+            >
+              {routeTitle(page)}
+            </h1>
+            <p className="text-base">
+              Both pages are always in the document, and one of them is hidden.
+            </p>
+            <Button size="sm" onClick={() => setLocation(elsewhere)}>
+              {`Open ${routeTitle(elsewhere)}`}
+            </Button>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 const documentation = `
 Route-change focus and announcement, mounted once above the host's router.
 
@@ -140,6 +174,9 @@ route's content is replaced without the location changing.
 - **A route with no landing point announces nothing** — and clears whatever the
   last route left in the regions, rather than leaving a screen reader holding
   the name of a page the researcher has left.
+- **A landing point that is not shown is passed over.** A router can keep the
+  page that was left in the document, hidden, and that page has a landing point
+  of its own.
 - **A landing point inside \`[inert]\` is refused.** Focusing an inert element
   silently fails and leaves focus on \`<body>\`, which is worse than not trying.
 
@@ -243,5 +280,25 @@ export const AnnouncesARepeatedTitleAgain: Story = {
       expect(announcements(canvasElement)).toEqual(['', SHARED_TITLE]),
     );
     await expect(heading()).toHaveFocus();
+  },
+};
+
+/**
+ * The page that was left stays in the document, hidden, and it comes first.
+ * Focus goes to the heading of the page that is shown.
+ */
+export const PassesOverAHiddenPage: Story = {
+  render: () => <KeptPagesDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open Codebook' }),
+    );
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('heading', { level: 1, name: 'Codebook' }),
+      ).toHaveFocus(),
+    );
+    await expect(announcements(canvasElement)).toEqual(['Codebook', '']);
   },
 };

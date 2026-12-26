@@ -2,6 +2,7 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   informationStage,
@@ -11,7 +12,6 @@ import DynamicTextField from '../fields/DynamicTextField.tsx';
 import { markdownTextShapeAt } from '../localization/textShape.ts';
 import type { InMemoryHost } from './host/createInMemoryHost.ts';
 import { fixtureStageId } from './protocolFixture.ts';
-import { testId } from './testId.ts';
 
 /**
  * What the stories of the researcher's text editor share: an Information

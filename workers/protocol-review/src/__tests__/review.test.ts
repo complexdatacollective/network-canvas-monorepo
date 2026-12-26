@@ -5,12 +5,10 @@ import {
 } from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 
+import { MAX_FINDINGS } from '@codaco/protocol-builder-core/review/findings';
+
 import { classifyProviderError } from '../anthropic-model.ts';
-import {
-  ANALYTICS_DISTINCT_ID,
-  MAX_FINDINGS,
-  SERVICE_FAILURE_EVENT,
-} from '../constants.ts';
+import { ANALYTICS_DISTINCT_ID, SERVICE_FAILURE_EVENT } from '../constants.ts';
 import { REVIEW_LIMITS } from '../contract.ts';
 import {
   BILLING_UNKNOWN,

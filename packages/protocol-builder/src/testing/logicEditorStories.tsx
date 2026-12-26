@@ -4,6 +4,11 @@ import { expect, spyOn } from 'storybook/test';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   dynamicValueNameFor,
   type DynamicValueRole,
@@ -25,7 +30,6 @@ import {
 import { functionsOf } from '../fields/dynamicText/functionCatalog.ts';
 import type { DynamicMessageSite } from '../fields/dynamicText/messageSite.ts';
 import { ProtocolLocalizationProvider } from '../localization/ProtocolLocalization.tsx';
-import { testId, testTypeId, testVariableId } from './testId.ts';
 
 /**
  * What the stories of conditional text and of conditional sections share: a

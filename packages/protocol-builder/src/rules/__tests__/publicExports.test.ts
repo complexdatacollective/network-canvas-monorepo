@@ -3,7 +3,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId } from '../../testing/testId.ts';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
+
 import type * as RuleDescriptionModule from '../ruleDescription.ts';
 import { testCodebook } from './fixtures.ts';
 

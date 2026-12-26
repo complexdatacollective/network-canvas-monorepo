@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
+import DashboardMain from '~/app/dashboard/_components/DashboardMain';
 import { SettingsCardSkeleton } from '~/components/settings/SettingsCard';
 import SettingsNavigation, {
   type SettingsSection,
@@ -149,7 +150,7 @@ export default async function Settings() {
   const intl = await getServerIntl();
 
   return (
-    <>
+    <DashboardMain>
       <PageHeader
         headerText={intl.formatMessage(messages.settings)}
         subHeaderText={intl.formatMessage(
@@ -160,7 +161,7 @@ export default async function Settings() {
       <Suspense fallback={<SettingsContentSkeleton />}>
         <SettingsContent />
       </Suspense>
-    </>
+    </DashboardMain>
   );
 }
 

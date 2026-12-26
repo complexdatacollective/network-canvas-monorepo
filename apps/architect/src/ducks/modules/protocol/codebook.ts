@@ -52,18 +52,12 @@ const errorMessages = defineMessages({
     description:
       'Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it.',
   },
-  layoutInUse: {
-    id: 'architect.codebook.error.layoutInUse',
-    defaultMessage:
-      'This layout is in use and cannot be deleted. Remove it from the stages and rules listed with it first.',
-    description:
-      'Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a layout (a set of node positions on a Sociogram) that a stage or a rule (a filter, skip logic or a condition) still uses. The stages and rules are listed with the layout on the same page.',
-  },
 });
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { get, omit, size } from 'es-toolkit/compat';
 
 import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
+import { clearEncryptedAttributes } from '@codaco/protocol-builder-core/stages/encryptedAttributes';
 import {
   createEntityTypeId,
   createVariableId,
@@ -74,7 +68,6 @@ import {
   type LayoutDefinition,
   type Variable,
   withoutRosterLayoutNamesOf,
-  withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
 import { getEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
@@ -82,13 +75,10 @@ import {
   normalizeCodebookName,
   normalizeForComparison,
 } from '@codaco/shared-consts';
-import type { OwnerRef } from '~/components/Codebook/codebookLinks';
 import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import type { RootState } from '~/ducks/store';
 import { getVariablesForSubject } from '~/selectors/codebook';
-import { getDynamicAttributeUses } from '~/selectors/codebook/dynamicAttributes';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
-import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import { getEntityTypeUsageHitsById } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
@@ -319,23 +309,9 @@ export const deleteVariableAsync = createAppAsyncThunk(
   },
 );
 
-export const deleteDynamicAttributeAsync = createAppAsyncThunk(
-  'codebook/deleteDynamicAttributeAsync',
-  async (
-    { owner, id }: Readonly<{ owner: OwnerRef; id: string }>,
-    { dispatch, getState },
-  ) => {
-    // Rejects for the same reason as `deleteVariableAsync`.
-    if (getDynamicAttributeUses(getState()).has(id)) {
-      throw new Error(createMessageError(errorMessages.attributeInUse));
-    }
-    dispatch(codebookSlice.actions.deleteDynamicAttribute({ owner, id }));
-  },
-);
-
 /**
  * Whether the protocol references this entity type anywhere — the same hits
- * the Codebook's "used in" tags are built from (`makeGetEntityWithUsage`), read
+ * the Codebook's "used in" tags are built from (`entityWithUsageOf`), read
  * again here at the moment of the write.
  *
  * Asked twice on purpose: a row's `inUse` prop is a render-time snapshot, so a
@@ -403,21 +379,6 @@ export const deleteTypeAsync = createAppAsyncThunk(
   },
 );
 
-export const deleteLayoutAsync = createAppAsyncThunk(
-  'codebook/deleteLayoutAsync',
-  async ({ layoutId }: { layoutId: string }, { dispatch, getState }) => {
-    // Rejects for the same reason as `deleteTypeAsync`: the row's Delete
-    // control is a render-time snapshot of whether anything names the layout.
-    const entry = getLayoutEntries(getState()).find(
-      (layout) => layout.id === layoutId,
-    );
-    if (entry?.inUse) {
-      throw new Error(createMessageError(errorMessages.layoutInUse));
-    }
-    dispatch(codebookSlice.actions.deleteLayout({ layoutId }));
-  },
-);
-
 // Reducer helpers
 
 /**
@@ -434,28 +395,6 @@ export const writeInterview = (
   } else {
     codebook.interview = definition;
   }
-};
-
-/**
- * An owner in the codebook without its dynamic attribute `id`, and without the
- * conditions and functions that nothing else in it reads.
- */
-const withoutDynamicAttribute = <
-  T extends Pick<InterviewDefinition, 'dynamicAttributes'>,
->(
-  definition: T | undefined,
-  id: string,
-): T => {
-  const { dynamicAttributes = {}, ...rest } = definition ?? {};
-  const kept = omit(dynamicAttributes, id);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the owner that was given, with one entry of an optional record left out
-  return withoutUnusedTextDefinitions(
-    {
-      ...rest,
-      ...(size(kept) > 0 && { dynamicAttributes: kept }),
-    },
-    undefined,
-  ) as T;
 };
 
 const getStateWithUpdatedType = (
@@ -577,25 +516,6 @@ const codebookSlice = createSlice({
         ? withoutRosterNames
         : { ...withoutRosterNames, layouts };
     },
-    deleteDynamicAttribute: (
-      state,
-      action: PayloadAction<Readonly<{ owner: OwnerRef; id: string }>>,
-    ) => {
-      const { owner, id } = action.payload;
-      if (owner.entity === 'interview') {
-        writeInterview(state, withoutDynamicAttribute(state.interview, id));
-        return;
-      }
-      if (owner.entity === 'ego') {
-        if (state.ego) state.ego = withoutDynamicAttribute(state.ego, id);
-        return;
-      }
-      const types = state[owner.entity];
-      const definition = types?.[owner.type];
-      if (types && definition) {
-        types[owner.type] = withoutDynamicAttribute(definition, id);
-      }
-    },
     deleteVariable: (state, action: PayloadAction<DeleteVariablePayload>) => {
       const { entity, type, variable } = action.payload;
       const variablePath =
@@ -616,11 +536,7 @@ const codebookSlice = createSlice({
       .addCase(deleteStage, (state, action) => {
         if (!action.payload.clearEncryptedVariables) return;
 
-        for (const nodeType of Object.values(state.node ?? {})) {
-          for (const variable of Object.values(nodeType.variables ?? {})) {
-            delete variable.encrypted;
-          }
-        }
+        Object.values(state.node ?? {}).forEach(clearEncryptedAttributes);
       })
       .addCase(setEdgeTypeDirection, (state, action) => {
         setEdgeTypeDirectionInCodebook(state, action.payload);

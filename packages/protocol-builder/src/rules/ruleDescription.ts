@@ -629,7 +629,7 @@ const PRESENCE_OPERATOR_TEXT = defineMessages({
 }) satisfies Record<PresenceOperator, MessageDescriptor>;
 
 /** How a rule that compares the result of a function reads. */
-export const functionRuleMessages = defineMessages({
+const functionRuleMessages = defineMessages({
   hasAnswer: {
     id: 'protocolBuilder.ruleDescription.functionHasAnswer',
     defaultMessage: 'has an answer',

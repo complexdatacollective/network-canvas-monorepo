@@ -10,8 +10,8 @@ import {
   contentHash,
   type SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
+import { protocolSections } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { protocolSections } from '@codaco/protocol-builder/host/protocolSections';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { getActiveProtocolId } from '~/ducks/modules/app';
 import { getProtocol } from '~/selectors/protocol';

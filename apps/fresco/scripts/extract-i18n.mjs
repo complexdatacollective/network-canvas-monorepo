@@ -14,6 +14,7 @@ const sourceDirectories = [
   'components',
   'hooks',
   'i18n',
+  'lib',
   'schemas',
   'utils',
 ];

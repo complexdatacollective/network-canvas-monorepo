@@ -17,7 +17,6 @@ import {
   openSketchProtocol,
   type ProtocolOpenResult,
 } from '~/ducks/modules/userActions/userActions';
-import { PROTOCOL_OPEN_FAILURE_MESSAGE } from '~/utils/protocolImportErrors';
 import { reportError } from '~/utils/reportError';
 
 import {
@@ -54,6 +53,9 @@ const messages = defineMessages({
 export const READY_INTERVAL_MS = 1_000;
 /** How long to wait for Sketch's payload before giving up. */
 export const PAYLOAD_TIMEOUT_MS = 30_000;
+
+/** Sent to Sketch, which shows no translation of it. */
+const PROTOCOL_OPEN_FAILURE_MESSAGE = 'Architect could not open this protocol.';
 
 type ImportState = 'waiting' | 'importing' | 'timeout' | 'error';
 

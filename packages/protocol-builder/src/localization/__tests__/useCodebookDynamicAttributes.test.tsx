@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
@@ -12,7 +13,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { useCodebookDynamicAttributes } from '../useCodebookDynamicAttributes.ts';
 
 const PERSON = fixtureTypeId('node', 'person');

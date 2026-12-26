@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Redacted } from 'effect';
 import { isEqual } from 'es-toolkit/compat';
 import { useEffect, type ReactNode } from 'react';
 import { expect } from 'vitest';
@@ -28,6 +29,7 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type Codebook,
   creationIndex,
@@ -40,6 +42,7 @@ import {
   saveStageMessages,
 } from '../editors/saveStageAction.tsx';
 import StageEditorShell from '../form/StageEditorShell.tsx';
+import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import { newStageFields } from '../interfaces/templates.ts';
 import { protocolBuilderCatalogLoaders } from '../locales/catalogs.ts';
 import type { ProtocolLocalization } from '../localization/localizedText.ts';
@@ -77,6 +80,7 @@ import {
 import type { HostPrincipal } from './host/protocolStore.ts';
 import HostStageTitle from './HostStageTitle.tsx';
 import { readMessage } from './i18n.ts';
+import { createEditorHostOver } from './memoryEditorHost.tsx';
 import {
   fixtureAssetContentFor,
   fixtureAssetManifest,
@@ -86,7 +90,6 @@ import {
   loadFixtureStage,
 } from './protocolFixture.ts';
 import { HARNESS_PRINCIPAL, SeedProtocolCache } from './seedProtocolCache.tsx';
-import { testId } from './testId.ts';
 
 /**
  * The layers a host actually mounts, in the order Architect merges them.
@@ -742,6 +745,19 @@ export function renderStageEditor<T extends StageType = StageType>(
     });
   }
 
+  const editorHost = createEditorHostOver(host, {
+    tolerateStageOrder: true,
+    ...(options.readOnly === true && {
+      access: {
+        state: 'readOnly',
+        reason: {
+          kind: 'person',
+          displayName: Redacted.make(COLLABORATOR.displayName),
+        },
+      },
+    }),
+  });
+
   const saved: SavedStage[] = [];
   const sectionsProbe = createSectionsProbe();
   const submitLabel = options.submitLabel ?? defaultSubmitLabel(options.locale);
@@ -764,41 +780,43 @@ export function renderStageEditor<T extends StageType = StageType>(
         : { direction: options.direction })}
     >
       <DialogProvider>
-        <ProtocolBuilder adapter={editorAdapter} protocolId={protocolId}>
-          <SeedProtocolCache store={store}>
-            <HarnessEditor
-              target={target}
-              formId={formId}
-              editId={editId}
-              submitLabel={submitLabel}
-              onSaved={(id) => {
-                saved.push({
-                  sectionId: id,
-                  stageDocument: store.read(id).document,
-                });
-              }}
-              captureSections={sectionsProbe.wrap}
-              {...(options.withoutActionChrome === undefined
-                ? {}
-                : { withoutActionChrome: options.withoutActionChrome })}
-              {...(options.actions === undefined
-                ? {}
-                : { actions: options.actions })}
-              {...(options.header === undefined
-                ? {}
-                : { hostHeader: options.header })}
-              {...(options.editor === undefined
-                ? {}
-                : { editor: options.editor })}
-              {...(options.sections === undefined
-                ? {}
-                : { sections: options.sections })}
-              {...(options.registry === undefined
-                ? {}
-                : { registry: options.registry })}
-            />
-          </SeedProtocolCache>
-        </ProtocolBuilder>
+        <EditorHostProvider host={editorHost}>
+          <ProtocolBuilder adapter={editorAdapter} protocolId={protocolId}>
+            <SeedProtocolCache store={store}>
+              <HarnessEditor
+                target={target}
+                formId={formId}
+                editId={editId}
+                submitLabel={submitLabel}
+                onSaved={(id) => {
+                  saved.push({
+                    sectionId: id,
+                    stageDocument: store.read(id).document,
+                  });
+                }}
+                captureSections={sectionsProbe.wrap}
+                {...(options.withoutActionChrome === undefined
+                  ? {}
+                  : { withoutActionChrome: options.withoutActionChrome })}
+                {...(options.actions === undefined
+                  ? {}
+                  : { actions: options.actions })}
+                {...(options.header === undefined
+                  ? {}
+                  : { hostHeader: options.header })}
+                {...(options.editor === undefined
+                  ? {}
+                  : { editor: options.editor })}
+                {...(options.sections === undefined
+                  ? {}
+                  : { sections: options.sections })}
+                {...(options.registry === undefined
+                  ? {}
+                  : { registry: options.registry })}
+              />
+            </SeedProtocolCache>
+          </ProtocolBuilder>
+        </EditorHostProvider>
       </DialogProvider>
     </LocaleFrame>,
   );

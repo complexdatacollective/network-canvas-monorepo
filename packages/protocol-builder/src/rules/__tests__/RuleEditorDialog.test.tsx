@@ -18,6 +18,11 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { RuleSite } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -35,7 +40,6 @@ import {
   unavailableAttributes,
   unavailableReason,
 } from '../../testing/attributePicker.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { DataFileRowAttributes } from '../dataFileRuleAttributes.ts';
 import type { RuleDraft } from '../rule.ts';
 import { DataFileRowAttributesProvider } from '../ruleCodebookSource.ts';
@@ -325,6 +329,42 @@ describe('the shared-element morph out of a rule row', () => {
     expect(
       dialogRenders.mock.calls.every(([props]) => props.layoutId === undefined),
     ).toBe(true);
+  });
+});
+
+describe('a rule set that becomes read-only while the editor is open', () => {
+  it('keeps the rule, and lets it be saved when editing is possible again', async () => {
+    const user = userEvent.setup();
+    const ruleSet = (readOnly: boolean) => (
+      <RuleEditorHost sections={ruleSections()}>
+        <Field
+          name={RULE_SET_FIELD}
+          label="Rules"
+          component={QueryRuleSetField}
+          readOnly={readOnly}
+        />
+        <RuleSetProbe />
+      </RuleEditorHost>
+    );
+    const { rerender } = render(ruleSet(false));
+    await openNewRule(user);
+    const node = screen.getByRole('radio', {
+      name: 'Node - match a node type or one of its attributes.',
+    });
+    await user.click(node);
+
+    rerender(ruleSet(true));
+    const save = screen.getByRole('button', { name: 'Finish and Close' });
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+    expect(save).toHaveAccessibleDescription(/This stage is read-only/);
+    expect(node).toBeChecked();
+    await user.click(save);
+    expect(probedRuleSet()).toBeNull();
+
+    rerender(ruleSet(false));
+    await waitFor(() => expect(save).not.toHaveAttribute('aria-disabled'));
+    expect(node).toBeInTheDocument();
+    expect(node).toBeChecked();
   });
 });
 

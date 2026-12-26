@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { Button } from '@codaco/fresco-ui/Button';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import type { AttributeSubject } from '../../protocol-context.ts';
 import { readMessage } from '../../testing/i18n.ts';
 import { fixtureTypeId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../testing/testId.ts';
 import { sectionIdForCodebookSubject } from '../editing.ts';
 import {
   useCreateCodebookVariable,

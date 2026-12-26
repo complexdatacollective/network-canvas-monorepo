@@ -35,11 +35,11 @@ import {
   ToolbarMenu,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { useActionToolbar } from '~/components/ProjectNav/ActionToolbar';
 import { HistoryToolbarControls } from '~/components/ProjectNav/historyToolbarItems';
 import { useAppSelector } from '~/ducks/hooks';
 import { useProtocolUndoRedo } from '~/hooks/useProtocolUndoRedo';
-import { useSingleFlight } from '~/hooks/useSingleFlight';
 import { getAssetManifest } from '~/selectors/protocol';
 
 import { parentHost } from '../host';

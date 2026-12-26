@@ -4,10 +4,14 @@
 // versions npm does not have yet — is vendored; everything else resolves from
 // the registry, as the released image will.
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { test } from 'vitest';
+import { onTestFinished, test } from 'vitest';
 
 import {
+  collectPendingReleases,
   partitionClosure,
   unpublishedAtCurrentVersion,
 } from '../../apps/fresco/release-test/scripts/bundle-pending-packages.mjs';
@@ -94,5 +98,36 @@ test('with nothing planned or unpublished the whole closure resolves from the re
   assert.deepEqual(
     partitionClosure({ closure, planned: new Map(), unpublished: [] }),
     { vendored: [], registry: closure },
+  );
+});
+
+// `changeset status` fails when packages differ from the base branch and no
+// changeset explains it, which is the state after `changeset version`.
+test('a tree that is already versioned has no planned release, and is not asked for one', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bundler-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, '.changeset'));
+  const write = (file, contents) =>
+    writeFileSync(join(root, '.changeset', file), contents);
+  write('config.json', JSON.stringify({ ignore: ['@codaco/documentation'] }));
+  write('docs.md', "---\n'@codaco/documentation': patch\n---\n\nDocs.\n");
+  const plan = {
+    releases: [
+      { name: '@codaco/interview', type: 'major', newVersion: '12.0.0' },
+      { name: '@codaco/sketch', type: 'none', newVersion: '1.0.0' },
+    ],
+  };
+  const asked = [];
+  const readPlan = () => {
+    asked.push('plan');
+    return plan;
+  };
+  assert.deepEqual(collectPendingReleases(root, readPlan), new Map());
+  assert.deepEqual(asked, []);
+
+  write('ui.md', "---\n'@codaco/interview': major\n---\n\nNew.\n");
+  assert.deepEqual(
+    collectPendingReleases(root, readPlan),
+    new Map([['@codaco/interview', '12.0.0']]),
   );
 });

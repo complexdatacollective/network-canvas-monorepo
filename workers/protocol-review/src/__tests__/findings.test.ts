@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { normaliseFindings } from '../findings.ts';
+import { normaliseFindings } from '@codaco/protocol-builder-core/review/findings';
+
 import { modelFinding } from './helpers.ts';
 
 const answerWith = (codebookEntity: unknown) =>

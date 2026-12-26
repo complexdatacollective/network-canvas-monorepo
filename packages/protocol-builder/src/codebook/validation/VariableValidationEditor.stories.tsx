@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
-import { testVariableId } from '../../testing/testId.ts';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+
 import type { ValidationMap } from '../variableValidation.ts';
 import VariableValidationEditor from './VariableValidationEditor.tsx';
 

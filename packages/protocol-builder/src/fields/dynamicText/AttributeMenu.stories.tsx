@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { WordingRow } from '../../form/WordingRow.tsx';
@@ -15,7 +16,6 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import { CodebookDefinitionSlotContext } from './codebookDefinitionSlot.ts';
 
 const meta = {

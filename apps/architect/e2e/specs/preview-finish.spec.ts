@@ -13,11 +13,11 @@ import { Timeline } from '../pageobjects/timeline.js';
 
 /**
  * Regression coverage for issue #1398: confirming **Finish Interview** in the
- * Architect preview was a visible no-op. `PreviewHost` passed a `noopFinish`
+ * Architect preview was a visible no-op. `PreviewSession` passed a `noopFinish`
  * to the Shell, so the confirmation closed back onto the same Finish screen —
  * no completed state, no next action, and Finish confirmable again forever.
  *
- * Driven end-to-end rather than only in `PreviewHost.test.tsx` because the
+ * Driven end-to-end rather than only in `PreviewSession.test.tsx` because the
  * defect lives in the seam between two realms: the interview package owns the
  * Finish button and its confirmation dialog, Architect owns the popup and what
  * replaces the Shell. The unit test mocks the Shell away, so only this spec
@@ -166,7 +166,7 @@ test('finishing a preview reports completion, prevents a repeat, and can be rest
   //    protocol, back at the stage Architect launched (the first screen's own
   //    copy, which the second screen does not share). That the restarted run
   //    carries a genuinely new session — not the finished one revived — is
-  //    pinned in PreviewHost.test.tsx, which can read the session id.
+  //    pinned in PreviewSession.test.tsx, which can read the session id.
   await preview
     .getByRole('button', { name: 'Start the preview again' })
     .click();

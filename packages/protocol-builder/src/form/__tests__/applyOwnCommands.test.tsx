@@ -9,11 +9,11 @@ import type {
   Command,
   SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import {
   type OwnCommandsResult,
   useStageEditorForm,
@@ -152,7 +152,7 @@ describe('the form’s own structural writes', () => {
     // editor being broken.
     expect(
       await screen.findByText(
-        'This stage is read-only, so your change was not made. Somebody else is editing it.',
+        'This stage is read-only, so your change was not made. Robin is editing this protocol.',
       ),
     ).toBeInTheDocument();
   });

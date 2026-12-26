@@ -1,10 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
+import { interviewCategoricalAttribute } from '@codaco/protocol-builder-core/testing/categoricalDynamicAttribute';
 import {
   testId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   dynamicValueNameFor,
@@ -16,7 +17,6 @@ import { actionCreators as protocolActions } from '~/ducks/modules/activeProtoco
 import { rootReducer } from '~/ducks/modules/root';
 import { submitSection } from '~/protocolBuilder/sectionWrites';
 import { getProtocol } from '~/selectors/protocol';
-import { interviewCategoricalAttribute } from '~/templates/__tests__/categoricalDynamicAttribute';
 
 /**
  * Text on a stage chooses its wording by the participant's mood, with a

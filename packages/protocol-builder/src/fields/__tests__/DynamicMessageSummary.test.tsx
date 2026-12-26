@@ -2,13 +2,17 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   type LocaleTag,
 } from '@codaco/protocol-validation';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { DynamicMessageSummary } from '../dynamicText/DynamicMessageSummary.tsx';
 import type { DynamicMessageSite } from '../dynamicText/messageSite.ts';
 

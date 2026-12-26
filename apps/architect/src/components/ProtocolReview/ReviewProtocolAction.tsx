@@ -3,8 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useRef,
-  useState,
+  useSyncExternalStore,
 } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -16,28 +15,23 @@ import {
   type ToolbarButtonProps,
   ToolbarPopover,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { OWN_MODEL } from '@codaco/protocol-builder-core/review/ownModel';
+import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
+import ReviewPopoverContent from '@codaco/protocol-builder/review/ReviewPopoverContent';
+import ReviewProgressRing from '@codaco/protocol-builder/review/ReviewProgressRing';
+import type { ReviewSession } from '@codaco/protocol-builder/review/reviewSession';
+import ReviewSparklesIcon from '@codaco/protocol-builder/review/ReviewSparklesIcon';
+import { useReviewAvailability } from '@codaco/protocol-builder/review/useReviewAvailability';
+import { useReviewControl } from '@codaco/protocol-builder/review/useReviewControl';
+import { useReviewSessionState } from '@codaco/protocol-builder/review/useReviewSessionState';
 import type { ProjectActionsMode } from '~/components/ProjectNav/ProjectActions';
-import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
-import { getActiveProtocolId } from '~/ducks/modules/app';
-import {
-  getIsProtocolReviewRecordRead,
-  getProtocolReviewCounts,
-  getProtocolReviewProgress,
-  getProtocolReviewRun,
-  getProtocolReviewSummary,
-  getProtocolReviewTarget,
-  refreshReviewProviders,
-  startReview,
-} from '~/ducks/modules/protocolReview';
-import { OWN_MODEL } from '~/protocolReview/ownModel';
-import { type ReviewPlace, reviewPlaceAt } from '~/protocolReview/reviewPlace';
+import { useAppSelector, useAppStore } from '~/ducks/hooks';
+import { getProtocolLockState } from '~/ducks/modules/app';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
+import { reviewSessionOf } from '~/protocolReview/reviewListener';
+import { reviewPlaceAt } from '~/protocolReview/reviewPlace';
 import { getIsProtocolReviewEnabled } from '~/selectors/protocol';
-
-import ReviewPopoverContent from './ReviewPopoverContent';
-import ReviewProgressRing from './ReviewProgressRing';
-import ReviewSparklesIcon from './ReviewSparklesIcon';
-import { useStartReviewWizard } from './StartReviewWizard';
-import { useReviewAvailability } from './useReviewAvailability';
+import { refusedCommitMessage } from '~/utils/protocolLockMessages';
 
 const messages = defineMessages({
   reviewProtocol: {
@@ -57,7 +51,14 @@ const messages = defineMessages({
 type ReviewProtocolActionProps = {
   ref?: ToolbarButtonProps['ref'];
   /** The screen it is on, other than the Stages screen. */
-  place?: ReviewPlace | null;
+  place?: EditorPlace | null;
+};
+
+const nothingToFollow = () => () => {};
+
+const useReviewSession = (): ReviewSession | null => {
+  const session = reviewSessionOf(useAppStore());
+  return useSyncExternalStore(session.subscribe, session.getSnapshot);
 };
 
 /**
@@ -65,105 +66,64 @@ type ReviewProtocolActionProps = {
  * dialog every review is asked for through, and the panel that shows a
  * review running and then its results.
  *
- * The review itself lives in the store, so it carries on when this closes or
+ * The review itself is in the protocol's session, so it carries on when this closes or
  * the researcher leaves the page, and everything here shows its current
  * state when they come back.
  */
-const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
+const ReviewControl = ({
   ref,
   place = null,
-}: ReviewProtocolActionProps) {
+  session,
+}: ReviewProtocolActionProps & { session: ReviewSession }) => {
   const intl = useAppIntl();
-  const dispatch = useAppDispatch();
   const store = useAppStore();
-  const { online, canRequest } = useReviewAvailability();
-  const recordRead = useAppSelector(getIsProtocolReviewRecordRead);
-  const run = useAppSelector(getProtocolReviewRun);
-  const progress = useAppSelector(getProtocolReviewProgress);
-  const counts = useAppSelector(getProtocolReviewCounts);
-  const summary = useAppSelector(getProtocolReviewSummary);
-  const openWizard = useStartReviewWizard();
-  const protocolId = useAppSelector(getActiveProtocolId);
+  const { online, canRequest } = useReviewAvailability(session);
+  const { recordRead, run, counts, summary } = useReviewSessionState(session);
+  const studyDetailsRefusal = useCallback(
+    () =>
+      refusedCommitMessage(
+        getProtocolLockState(store.getState()),
+        'study-details',
+        intl,
+      ),
+    [store, intl],
+  );
   const { announce } = useAccessibilityAnnouncements();
+  const { open, setOpen, triggerRef, start, request, finalFocus } =
+    useReviewControl(session, {
+      studyDetailsRefusal,
+      // Offline, the dialog saved the study details and nothing can be sent;
+      // but for the researcher's own model, which may be on this computer.
+      mayStart: () => {
+        const { writer, ownModel } = session.getSnapshot();
+        return online || (writer === OWN_MODEL && ownModel !== null);
+      },
+      // The popover may be closed, and the button's own change is silent.
+      onFailed: () =>
+        announce(
+          'Protocol review could not be completed. Open Review protocol to see why.',
+        ),
+      onFinished: (count) =>
+        announce(
+          `Protocol review finished. ${
+            count === 0
+              ? 'It found no problems.'
+              : `It found ${count} ${count === 1 ? 'problem' : 'problems'}.`
+          }`,
+        ),
+      onStartResult: ({ status }) => {
+        if (status === 'refused') {
+          announce('The review could not start. Review protocol says why.');
+        }
+      },
+    });
 
   // Whether any provider has budget left decides what the button opens, so
   // the service is asked as soon as the button is on screen, and again when
   // the connection comes back; not first when it is pressed.
   useEffect(() => {
-    if (online) void dispatch(refreshReviewProviders());
-  }, [dispatch, online]);
-
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  // Set while the popover closes to hand the researcher to a dialog: focus
-  // then belongs to the dialog, not back on the button.
-  const handingOff = useRef(false);
-  const returnToTrigger = useCallback(() => triggerRef.current, []);
-
-  // A run that ends is said aloud: the popover may be closed, and the
-  // button's own change is silent.
-  // The review a run began from: the new one is saved a moment before the
-  // run is marked finished, so the comparison is with where it started.
-  const reviewId = summary?.reviewId ?? null;
-  const previous = useRef({ status: run.status, startedFrom: reviewId });
-  useEffect(() => {
-    const before = previous.current;
-    const startedFrom =
-      run.status === 'running' && before.status !== 'running'
-        ? reviewId
-        : before.startedFrom;
-    previous.current = { status: run.status, startedFrom };
-    if (before.status !== 'running' || run.status === 'running') return;
-    if (run.status === 'failed') {
-      announce(
-        'Protocol review could not be completed. Open Review protocol to see why.',
-      );
-    } else if (reviewId !== null && reviewId !== startedFrom) {
-      announce(
-        `Protocol review finished. ${
-          counts.total === 0
-            ? 'It found no problems.'
-            : `It found ${counts.total} ${counts.total === 1 ? 'problem' : 'problems'}.`
-        }`,
-      );
-    }
-  }, [announce, counts.total, reviewId, run.status]);
-
-  // A refused start changes nothing on screen, so it is said aloud; the
-  // popover shows why.
-  // Started for the protocol that was open when the researcher asked. The
-  // dialog waits on a save before it gets here, and a protocol opened in
-  // that time is not the one they asked to have reviewed.
-  const start = useCallback(async () => {
-    const result = await dispatch(startReview(protocolId ?? undefined));
-    if (result.status === 'refused') {
-      announce('The review could not start. Review protocol says why.');
-    }
-  }, [announce, dispatch, protocolId]);
-
-  // Every review is asked for through the dialog. Completing it opens the
-  // panel, where the review is seen running; leaving it returns the
-  // researcher to the button.
-  const requestReview = useCallback(
-    async (options: { preferOwnModel?: boolean } = {}) => {
-      handingOff.current = true;
-      setOpen(false);
-      const completed = await openWizard(returnToTrigger, options);
-      handingOff.current = false;
-      if (!completed) return;
-      setOpen(true);
-      // Offline, the dialog saved the study details and nothing can be sent;
-      // but for the researcher's own model, which may be on this computer.
-      // Who writes the review was chosen in the dialog, so it is read now.
-      if (
-        online ||
-        getProtocolReviewTarget(store.getState()).provider === OWN_MODEL
-      ) {
-        await start();
-      }
-    },
-    [online, openWizard, returnToTrigger, start, store],
-  );
+    if (online) void session.refreshProviders();
+  }, [session, online]);
 
   const running = run.status === 'running';
   let icon: ReactNode = <ReviewSparklesIcon aria-hidden />;
@@ -174,8 +134,10 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
   if (running && open) {
     icon = <Loader2 className="motion-safe:animate-spin" aria-hidden />;
     label = intl.formatMessage(messages.reviewing);
-  } else if (running) {
-    icon = <ReviewProgressRing fraction={progress ?? 0} />;
+  } else if (run.status === 'running') {
+    icon = (
+      <ReviewProgressRing received={run.received} thinking={run.thinking} />
+    );
     label = intl.formatMessage(messages.reviewing);
   } else if (summary && counts.undecided > 0) {
     badge = (
@@ -212,10 +174,9 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
             run.status === 'idle' &&
             canRequest
           ) {
-            void requestReview();
+            void request();
             return;
           }
-          if (next) handingOff.current = false;
           setOpen(next);
         }}
         contentProps={{
@@ -224,7 +185,7 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
           // Named by its own heading, not by the button's label.
           'aria-label': undefined,
           'showArrow': true,
-          'finalFocus': () => !handingOff.current,
+          finalFocus,
         }}
         trigger={
           <ToolbarButton
@@ -240,15 +201,28 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
         }
       >
         <ReviewPopoverContent
+          session={session}
           onClose={() => setOpen(false)}
-          onRequestReview={() => void requestReview()}
+          onRequestReview={() => void request()}
           onRetryReview={() => void start()}
-          onUseOwnModel={() => void requestReview({ preferOwnModel: true })}
+          onUseOwnModel={() => void request({ preferOwnModel: true })}
           announce={announce}
           place={place}
         />
       </ToolbarPopover>
     </>
+  );
+};
+
+const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction(
+  props: ReviewProtocolActionProps,
+) {
+  const session = useReviewSession();
+  // The toolbar is drawn outside the page that has the editor's host.
+  return session === null ? null : (
+    <ArchitectEditorHostProvider>
+      <ReviewControl {...props} session={session} />
+    </ArchitectEditorHostProvider>
   );
 });
 
@@ -264,8 +238,10 @@ export const useReviewProtocolToolbarAction = (
   mode: ProjectActionsMode,
 ): ReactNode | undefined => {
   const enabled = useAppSelector(getIsProtocolReviewEnabled);
-  const reviewed = useAppSelector(
-    (state) => getProtocolReviewSummary(state) !== null,
+  const session = useReviewSession();
+  const reviewed = useSyncExternalStore(
+    session?.subscribe ?? nothingToFollow,
+    () => session !== null && session.getSnapshot().summary !== null,
   );
   if (!enabled || mode !== 'authoring') return undefined;
   if (location === '/protocol') {
