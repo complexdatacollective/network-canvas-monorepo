@@ -58,10 +58,11 @@ The rules of conditional text in a Label are about the node that the label is on
 
 - an attribute or a dynamic attribute of the node, such as whether its age is at least 18;
 - whether the node has an edge of a given type, or an attribute of one of its edges;
-- a dynamic attribute of the interview;
+- the **Node number** of the node;
+- a dynamic attribute of the interview, or its **Interview ID**, **Protocol name** or **Today’s date**;
 - the result of a function, such as whether **Find attribute** has an answer, or whether **Number of edges** is more than 3. **Number of edges** can also be compared with the other nodes of the same type (see [Number of edges](/en/design-protocols/key-concepts/dynamic-attributes#number-of-edges)).
 
-A rule cannot test the Label itself, because the Label is wording in the participant's language. Test the attributes, dynamic attributes and functions that it shows instead.
+A rule cannot test the Label itself, because the Label is wording in the participant's language. Test the attributes, dynamic attributes and functions that it shows instead. A Label cannot use **Node type**, which is the same for every node with the Label, or **Interview language**, which is not saved with the interview.
 
 ### Editing the Label from a Stage
 

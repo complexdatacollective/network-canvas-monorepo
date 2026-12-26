@@ -46,7 +46,7 @@ What a dynamic attribute can use depends on its owner:
 - [functions](#functions);
 - in the rules of a node type's dynamic attribute, the edges of the node, such as whether the node has an edge of a given type.
 
-A dynamic attribute has the same value wherever it is used. For this reason, it cannot use a value that depends on the stage, such as the other node of a pair. A dynamic attribute of a node type, an edge type or the interview cannot use the attributes of the ego. No dynamic attribute can use a node's [Label](/en/design-protocols/key-concepts/node-labelling), or the interview ID, the protocol name or the interview language.
+A dynamic attribute has the same value wherever it is used. For this reason, it cannot use a value that depends on the stage, such as the other node of a pair. A dynamic attribute of a node type, an edge type or the interview cannot use the attributes of the ego. No dynamic attribute can use a node's [Label](/en/design-protocols/key-concepts/node-labelling) or the interview language.
 
 A dynamic attribute cannot use itself, either directly or through another dynamic attribute. A value that would do this is dimmed in Architect's list of values. Choose it to see the reason.
 
@@ -135,7 +135,7 @@ A function gives a value of one type. Most functions have parameters, which are 
 Each parameter of a function takes a value of one type. A parameter can be:
 
 - a value that you enter, such as the number 2;
-- an attribute or a dynamic attribute;
+- an attribute, a dynamic attribute or a contextual attribute;
 - another function. For example, **Divide** can divide the result of **Add** by 2.
 
 The text that **First letters** and **Initials** read is the one exception. It is always an attribute, a dynamic attribute or another function, and never words that you enter. A scalar attribute can be used where a function takes a number. The answer to a categorical or ordinal attribute cannot be used as text.
@@ -182,7 +182,7 @@ For example, a node type can have a Boolean dynamic attribute called `most_frien
 
 ## Contextual attributes
 
-Network Canvas supplies these values. They are not listed on the **Codebook** page.
+Network Canvas supplies these values. Each one has a type and has no parameters. You cannot change its value, and no question or stage can record an answer in it. Contextual attributes are not listed on the **Codebook** page.
 
 | Contextual attribute   | Type        | Value                                                                                                                                                                                                                                                                 |
 | ---------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -194,13 +194,29 @@ Network Canvas supplies these values. They are not listed on the **Codebook** pa
 | **Interview language** | Categorical | The language in which the interview is shown.                                                                                                                                                                                                                         |
 | **Today’s date**       | Date        | The date on which the interview takes place. See [Today's date](#todays-date).                                                                                                                                                                                        |
 
-- Strings and their conditional text can use every contextual attribute except **Existing order**. A string can use **Node type** and **Node number** only when it refers to a node.
+- Strings, and the rules of their conditional text, can use every contextual attribute except **Existing order**. A string can use **Node type** and **Node number** only when it refers to a node.
 - Skip logic can test the values that are about the interview: **Interview ID**, **Protocol name**, **Interview language** and **Today’s date**.
-- The filter of a stage can test **Node number**. The filter of a side panel that shows people already in the interview can test **Node number** and the values that are about the interview.
-- Dynamic attributes, the functions that they use, and Labels can use **Interview ID**, **Protocol name** and **Today’s date**. Those of a node type can also use **Node number**. They cannot use **Interview language**, because it can change during the interview and is not exported.
-- Sort rules can use **Existing order**, **Node number** and, for a list that contains several node types, **Node type**.
+- The filter of a stage or of a Narrative preset can test **Node number**. The filter of a side panel that shows people already in the interview can test **Node number** and the values that are about the interview. The filter of a side panel that shows the rows of a data file cannot test any contextual attribute.
+- Dynamic attributes, the functions that they use, and Labels can use **Interview ID**, **Protocol name** and **Today’s date**. Those of a node type can also use **Node number**. They cannot use **Interview language**, because it can change during the interview and is not saved with it.
+- Sort rules can use **Existing order**, **Node number** and, for a list that contains several node types, **Node type**. The cards of a roster can be sorted by **Existing order** only.
+
+In Architect, contextual attributes are listed after the ordinary and dynamic attributes of the node or of the interview. The pill of a contextual attribute has the color and icon of its type, with a small frame around a dot at its end. If a contextual attribute of the node or the interview cannot be used in a particular place, it may be dimmed in the list. Choose it to see the reason.
+
+A contextual attribute is not a column of the exported data. To export one, create a dynamic attribute whose value is that contextual attribute, such as a Text dynamic attribute of the interview whose value is **Protocol name**.
 
 The wording supplied by Network Canvas has contextual attributes of its own, such as the minimum number of nodes that a stage requires. See [Contextual attributes](/en/design-protocols/key-concepts/piped-text#contextual-attributes).
+
+### Node type
+
+A node always has exactly one node type. A rule can therefore test only whether **Node type** is, or is not, one of the node types that you choose. It cannot test whether **Node type** has an answer.
+
+Use **Node type** in a string that can refer to nodes of several types, such as the prompt of a Dyad Census that shows both people and places. [Conditional text](/en/design-protocols/key-concepts/piped-text#cases-chosen-by-an-answer) can have a case for each node type.
+
+### Interview language
+
+**Interview language** is the language in which the interview is shown when the value is used. If the participant chooses another language, the value changes. Skip logic uses the language that is chosen when the participant is about to reach a stage. A rule compares **Interview language** with the languages of the protocol, and it cannot test whether there is an answer.
+
+You do not need this value to write different wording for each language, because each language already has its own translation. For this reason, the cases of conditional text cannot depend on **Interview language** as **An answer**.
 
 ### Today's date
 
@@ -230,7 +246,9 @@ Attributes that the participant answers, or that a stage records, are always ord
 
 ### Sort rules
 
-In Architect, each sort rule has a **Sort by** picker, which lists the contextual attributes, then the attributes and dynamic attributes of each node type that the rules can sort, and then the functions.
+In Architect, each sort rule has a **Sort by** picker. It starts with the heading **All node types**, which lists the contextual attributes. Then it lists the attributes and dynamic attributes of each node type that the rules can sort, and then the functions.
+
+- A contextual attribute applies to the nodes of every type. **Existing order** and **Node number** have a direction. For **Node type**, put the node types in the order in which you want them to be sorted. **Node type** is listed only when the rules sort nodes of several types.
 
 - A dynamic attribute can be used in the same way as an ordinary attribute of its type. For a Categorical dynamic attribute, put the options in the order in which you want the nodes to be sorted.
 - A function is shown with its parameters below the picker. At least one parameter must be a value of the node that is sorted, unless the function reads the node itself, as **Find attribute** and **Number of edges** do. **Number of nodes** has the same value for every node, so nodes cannot be sorted by it.

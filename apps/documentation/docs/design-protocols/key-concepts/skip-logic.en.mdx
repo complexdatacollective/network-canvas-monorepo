@@ -65,10 +65,11 @@ In a schema 9 protocol, an edge rule ignores the direction of a [directed](/en/d
 
 ### Dynamic attributes and functions
 
-In a schema 9 protocol, rules can also test [dynamic attributes and functions](/en/design-protocols/key-concepts/dynamic-attributes):
+In a schema 9 protocol, rules can also test [dynamic attributes, contextual attributes and functions](/en/design-protocols/key-concepts/dynamic-attributes):
 
 - **A dynamic attribute of an alter, an edge or the ego** is listed with the ordinary attributes, and it has the same operators as an ordinary attribute of its type.
-- **A dynamic attribute of the interview** is tested by a rule about the **Interview**. This choice is offered once the interview has a dynamic attribute.
+- **A dynamic attribute of the interview** is tested by a rule about the **Interview**.
+- **A [contextual attribute](/en/design-protocols/key-concepts/dynamic-attributes#contextual-attributes) of the interview** is also tested by a rule about the **Interview**: **Interview ID**, **Protocol name**, **Interview language** or **Today’s date**. For example, a stage can be shown only when **Interview language** is exactly Spanish. Skip logic cannot use the contextual attributes of a node, because it is not about one particular node.
 - **The result of a function** is tested by a rule about a **Function**, such as whether **Number of nodes** is less than 5. Skip logic can use only a function that reads the ego or the interview, because it is not about one particular alter or edge.
 
 For example, suppose that a protocol has the node types Friend and Family member, and that a stage should be skipped when the participant has named fewer than five people of both types together. Create a Number dynamic attribute of the interview called `combined_node_count`, whose value is the function **Add** with **Number of nodes** for each of the two types. Then choose **Skip this stage**, and add a rule about the interview that `combined_node_count` is less than 5.
@@ -130,7 +131,8 @@ forward or backward returns to the active interview path.
 ## When skip logic is checked
 
 Skip logic is checked when the participant is about to reach a stage, and it
-uses the current interview data at that moment. Moving back to an earlier stage
+uses the current interview data at that moment.<AppOnly app="current"> This
+includes the language in which the interview is shown and today's date.</AppOnly> Moving back to an earlier stage
 and changing an answer can therefore reopen stages that were previously
 bypassed.
 
