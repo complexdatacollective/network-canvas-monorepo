@@ -326,7 +326,7 @@ function useShortRule(
   aboutEdge: boolean,
 ): ReactNode {
   const intl = useAppIntl();
-  const short = shortRuleOf(intl, description, aboutEdge);
+  const short = shortRuleOf(description, aboutEdge);
   if (short === undefined) return undefined;
   const { attribute, function: compared } = description;
   return intl.formatMessage(short.message, {

@@ -1537,8 +1537,8 @@ type BranchProps = Readonly<{
   dateParameters: RuleDateParameters;
 }>;
 
-/** The words for choosing an attribute of the ego, of the interview, and of a node of any type. */
-const OWNER_WORDS = {
+/** The words for choosing an attribute, by what the rule is about. */
+const ATTRIBUTE_RULE_WORDS = {
   ego: {
     label: messages.egoAttributeLabel,
     hint: messages.egoAttributeHint,
@@ -1560,16 +1560,30 @@ const OWNER_WORDS = {
     operatorHint: messages.attributeOperatorHint,
     regExpHint: messages.attributeRegExpHint,
   },
+  node: {
+    label: messages.nodeAttributeLabel,
+    hint: messages.attributeHint,
+    empty: messages.nodeAttributeEmpty,
+    operatorHint: messages.attributeOperatorHint,
+    regExpHint: messages.attributeRegExpHint,
+  },
+  edge: {
+    label: messages.edgeAttributeLabel,
+    hint: messages.attributeHint,
+    empty: messages.edgeAttributeEmpty,
+    operatorHint: messages.attributeOperatorHint,
+    regExpHint: messages.attributeRegExpHint,
+  },
 } as const;
 
 /**
- * The rule's questions about the ego, the interview or a node of any type, for
- * which no type is chosen: which attribute, how it is compared, and with what.
+ * The questions of a rule that compares an attribute: which attribute, how it
+ * is compared, and with what.
  */
-function OwnerRuleFields({
-  owner,
+function AttributeRuleFields({
+  about,
   ...branch
-}: BranchProps & Readonly<{ owner: keyof typeof OWNER_WORDS }>) {
+}: BranchProps & Readonly<{ about: keyof typeof ATTRIBUTE_RULE_WORDS }>) {
   const {
     seed,
     attributeId,
@@ -1580,7 +1594,7 @@ function OwnerRuleFields({
     variableChoices,
     dateParameters,
   } = branch;
-  const words = OWNER_WORDS[owner];
+  const words = ATTRIBUTE_RULE_WORDS[about];
   const intl = useAppIntl();
   const attributeList = useAttributeList(variableOptions);
   return (
@@ -1635,24 +1649,8 @@ function EntityRuleFields({
   ruleKind,
   ...branch
 }: EntityBranchProps) {
-  const {
-    seed,
-    attributeId,
-    operator,
-    variableOptions,
-    operatorOptions,
-    variableType,
-    variableChoices,
-    dateParameters,
-  } = branch;
-  // `rule.type` is the entity CLASS, so it is an internal token and never
-  // display copy. Interpolating it produced "node Type" and "Choose an node
-  // type…". Each heading and sentence is written out whole rather than
-  // assembled from the token, because the indefinite article differs between
-  // the two and a sentence built from fragments cannot be localised.
-  const isNode = target === 'node';
+  const { seed, operatorOptions } = branch;
   const intl = useAppIntl();
-  const attributeList = useAttributeList(variableOptions);
 
   return (
     <>
@@ -1686,51 +1684,7 @@ function EntityRuleFields({
       )}
 
       {ruleKind === VARIABLE_RULE && entityTypeId !== undefined && (
-        <Section
-          title={intl.formatMessage(messages.ruleStructureSection)}
-          description={intl.formatMessage(messages.ruleStructureHint)}
-        >
-          <Field
-            name={ATTRIBUTE_FIELD}
-            label={intl.formatMessage(
-              isNode
-                ? messages.nodeAttributeLabel
-                : messages.edgeAttributeLabel,
-            )}
-            hint={intl.formatMessage(messages.attributeHint)}
-            component={VariablePickerField}
-            {...attributeList}
-            emptyMessage={intl.formatMessage(
-              isNode
-                ? messages.nodeAttributeEmpty
-                : messages.edgeAttributeEmpty,
-            )}
-            initialValue={seedString(seed, 'attribute')}
-            required={intl.formatMessage(ruleEditorRequiredMessage)}
-          />
-          {attributeId !== undefined && (
-            <Field
-              name={OPERATOR_FIELD}
-              label={intl.formatMessage(messages.operatorLabel)}
-              hint={intl.formatMessage(
-                operatorHintOf(branch, messages.attributeOperatorHint),
-              )}
-              component={NativeSelectField}
-              placeholder={intl.formatMessage(messages.operatorPlaceholder)}
-              options={[...operatorOptions]}
-              initialValue={seedString(seed, 'operator')}
-              required={intl.formatMessage(ruleEditorRequiredMessage)}
-            />
-          )}
-          <RuleOperandField
-            variableType={variableType}
-            operator={operator}
-            options={variableChoices}
-            dateParameters={dateParameters}
-            initialValue={seed.options?.value}
-            regExpHint={intl.formatMessage(messages.attributeRegExpHint)}
-          />
-        </Section>
+        <AttributeRuleFields {...branch} about={target} />
       )}
     </>
   );
@@ -2121,10 +2075,10 @@ function RuleEditorFields({
       </Section>
 
       {(target === 'ego' || target === 'interview') && (
-        <OwnerRuleFields {...branchProps} owner={target} />
+        <AttributeRuleFields {...branchProps} about={target} />
       )}
       {isAboutAnyNode && (
-        <OwnerRuleFields {...branchProps} owner={ANY_NODE_TARGET} />
+        <AttributeRuleFields {...branchProps} about={ANY_NODE_TARGET} />
       )}
       {values[TARGET_FIELD] === FUNCTION_TARGET &&
         functionRules !== undefined && (

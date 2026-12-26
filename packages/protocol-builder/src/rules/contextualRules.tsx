@@ -9,7 +9,6 @@ import {
   dynamicValueNameFor,
   getLocaleMetadata,
   nodeContextualAttributeNamed,
-  parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
 import { contextualAttributeLabel } from '../fields/contextualAttributeNames.ts';
@@ -114,9 +113,7 @@ export const contextualRuleOptions = (
     return [
       {
         ...contextualAttributeOption(intl, parsed.attribute, name, reason),
-        type: contextualAttributeDefinition(parsed.attribute).type,
         label: contextualAttributeLabel(intl, parsed),
-        contextual: true,
       },
     ];
   };
@@ -227,10 +224,8 @@ export const editorSeedOf = (
   oneType: string | undefined,
 ): RuleDraft => {
   if (rule.type !== 'contextual') return rule;
-  const name = rule.options?.attribute;
-  const parsed =
-    typeof name === 'string' ? parseDynamicValueName(name) : undefined;
-  if (parsed?.kind === 'contextualAttribute' && !('role' in parsed)) {
+  const parsed = contextualAttributeNamed(rule.options?.attribute);
+  if (parsed !== undefined && !('role' in parsed)) {
     return { ...rule, type: 'interview' };
   }
   return oneType === undefined

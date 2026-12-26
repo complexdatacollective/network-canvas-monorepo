@@ -21,8 +21,8 @@ import type { OperandOptionProblem } from '../ruleCodebook.ts';
 import {
   operandDateProblems,
   operandOptionProblems,
+  hasEntityType,
   ruleAttributeType,
-  ruleEntityTypeExists,
   ruleOperatorOptions,
   ruleOperatorSubject,
   ruleVariableChoices,
@@ -643,8 +643,8 @@ describe('reading the codebook for a rule', () => {
 
   it('offers nothing for an entity type the codebook no longer has', () => {
     expect(ruleVariables(codebook, 'node', GHOST)).toEqual({});
-    expect(ruleEntityTypeExists(codebook, 'node', GHOST)).toBe(false);
-    expect(ruleEntityTypeExists(codebook, 'node', PERSON)).toBe(true);
+    expect(hasEntityType(codebook, 'node', GHOST)).toBe(false);
+    expect(hasEntityType(codebook, 'node', PERSON)).toBe(true);
   });
 
   it('answers undefined for the type of a deleted attribute', () => {

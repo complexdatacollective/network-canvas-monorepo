@@ -120,7 +120,6 @@ type ShortRule = Readonly<{
  * compares no attribute, or that compares it in another way.
  */
 export const shortRuleOf = (
-  intl: IntlShape,
   description: RuleDescription,
   aboutEdge = false,
 ): ShortRule | undefined => {
@@ -158,7 +157,7 @@ export const shortRuleSentence = (
   { aboutEdge = false, ...reading }: ShortRuleReading,
 ): string => {
   const description = describeRule({ ...reading, rule, intl });
-  const short = shortRuleOf(intl, description, aboutEdge);
+  const short = shortRuleOf(description, aboutEdge);
   if (short === undefined) return description.text;
   const { message, compared, operand } = short;
   return intl.formatMessage(message, {

@@ -266,20 +266,6 @@ export const ruleVariables = (
   return variables;
 };
 
-/** Whether the codebook still describes the entity type a rule names. */
-export const ruleEntityTypeExists = (
-  codebook: Readonly<Codebook>,
-  target: RuleTargetType,
-  entityTypeId: string | undefined,
-): boolean => {
-  if (target === 'ego') return codebook.ego !== undefined;
-  // Every protocol has an interview, whether or not the codebook defines
-  // anything for it.
-  if (target === 'interview') return true;
-  if (entityTypeId === undefined || entityTypeId === '') return false;
-  return codebook[target]?.[entityTypeId] !== undefined;
-};
-
 /**
  * Every attribute of an entity, each saying why a rule cannot be built
  * against it where one cannot.
