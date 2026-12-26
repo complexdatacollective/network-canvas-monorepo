@@ -205,9 +205,21 @@ export function layoutReferences(
 }
 
 /**
- * Where in `path` a list entry can be cut out: the innermost list index, and
- * for a row of a Narrative highlight (`presets.N.highlight.M.attributes.K`)
- * the highlight's index after it.
+ * Whether `path` is an entry of the list of values that a rule compares with:
+ * the node types that a rule about Node type names
+ * (`rules.N.options.value.M`).
+ */
+const isRuleValueEntry = (path: readonly (string | number)[]): boolean =>
+  typeof path.at(-1) === 'number' &&
+  path.at(-2) === 'value' &&
+  path.at(-3) === 'options' &&
+  typeof path.at(-4) === 'number';
+
+/**
+ * Where in `path` a list entry can be cut out: the innermost list index. For a
+ * row of a Narrative highlight (`presets.N.highlight.M.attributes.K`) and for a
+ * value of a rule (`isRuleValueEntry`), the index of the highlight or the rule
+ * comes after it.
  */
 function removalCuts(path: readonly (string | number)[]): number[] {
   const [innermost, enclosing] = [...path.entries()]
@@ -215,6 +227,9 @@ function removalCuts(path: readonly (string | number)[]): number[] {
     .map(([at]) => at)
     .toReversed();
   if (innermost === undefined) return [];
+  if (enclosing !== undefined && isRuleValueEntry(path)) {
+    return [innermost, enclosing];
+  }
   const highlightRow =
     enclosing !== undefined &&
     innermost === enclosing + 2 &&
@@ -233,7 +248,8 @@ function removalCuts(path: readonly (string | number)[]): number[] {
  * option — is removed by dropping the entry that holds it. A row of a
  * Narrative highlight's `attributes` can also be removed with its whole
  * highlight, which the caller takes when the highlight would be left with no
- * attribute. No other entry goes with the last entry of its own list: the
+ * attribute, and a node type that a rule compares with is removed with the rule
+ * when the rule would compare with no other. No other entry goes with the last entry of its own list: the
  * only rule of a preset's or panel's filter and the only attribute of a
  * Sociogram highlight task stay, and the host reports them, because dropping
  * the preset, panel or prompt would lose what the researcher wrote there. A
@@ -246,7 +262,7 @@ function referenceRemovals(
   document: SectionDoc,
   path: readonly (string | number)[],
 ): SectionDoc[] {
-  return removalCuts(path).flatMap((cut) => {
+  return removalCuts(path).flatMap((cut, attempt) => {
     const index = path[cut];
     if (typeof index !== 'number') return [];
     const next = structuredClone(document);
@@ -260,6 +276,11 @@ function referenceRemovals(
     }
     if (!Array.isArray(holder)) return [];
     holder.splice(index, 1);
+    // The shape of a rule allows an empty list of values, for a rule that is
+    // still being written, but a protocol with one is not valid.
+    if (attempt === 0 && holder.length === 0 && isRuleValueEntry(path)) {
+      return [];
+    }
     return [next];
   });
 }

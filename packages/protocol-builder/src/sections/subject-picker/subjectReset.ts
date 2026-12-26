@@ -1,6 +1,5 @@
-import { isEqual } from 'es-toolkit';
-
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
+import { fitRowsToNodeTypes } from '@codaco/protocol-builder-core/sections/node-type-rows';
 
 /**
  * Everything a stage keeps when its subject changes.
@@ -147,56 +146,10 @@ const isAboutOneOf = (row: unknown, types: readonly string[]): boolean =>
   isRecord(row) && typeof row.type === 'string' && types.includes(row.type);
 
 /**
- * One highlight entry or sort rule once the node types in `removed` are no
- * longer shown and the stage shows `after`. An entry or rule about a removed
- * type goes. A rule that sorts by node type loses each removed type from its
- * order, and goes when its order is left empty or when the stage is left
- * showing one type.
- */
-const fitRow = (
-  row: unknown,
-  removed: readonly string[],
-  after: readonly string[] | undefined,
-): unknown[] => {
-  if (isAboutOneOf(row, removed)) return [];
-  if (
-    !isRecord(row) ||
-    row.contextual !== 'nodeType' ||
-    !Array.isArray(row.order)
-  ) {
-    return [row];
-  }
-  const order = row.order.filter(
-    (type) => typeof type !== 'string' || !removed.includes(type),
-  );
-  if (order.length === 0 || (after !== undefined && after.length <= 1)) {
-    return [];
-  }
-  return order.length === row.order.length ? [row] : [{ ...row, order }];
-};
-
-/**
- * Sort rules once the node types in `removed` are no longer among the types
- * that they sort and the types left are `after` (see `fitRow`), or
- * `undefined` when nothing changes.
- */
-export const fitSortRulesToNodeTypes = (
-  rows: unknown,
-  removed: readonly string[],
-  after: readonly string[],
-): Record<string, FieldValue>[] | undefined => {
-  if (!Array.isArray(rows)) return undefined;
-  const kept = rows
-    .flatMap((row) => fitRow(row, removed, after))
-    .filter(isRecord);
-  return isEqual(kept, rows) ? undefined : kept;
-};
-
-/**
  * A stage's prompts once the node types in `removed` are no longer shown and
  * the stage shows `after`: the highlight entries and sort rules about a
  * removed type removed, and each removed type taken out of a rule that sorts
- * by node type (see `fitRow`). A type that is added is not put into such a
+ * by node type (see `fitRowsToNodeTypes`). A type that is added is not put into such a
  * rule, because a type that the rule does not list sorts after the types that
  * it lists. A list left empty goes, because absence is how the schema spells
  * "none".
@@ -221,10 +174,8 @@ export function fitPromptsToNodeTypes(
       'bucketSortOrder',
       'binSortOrder',
     ]) {
-      const rows = prompt[key];
-      if (!Array.isArray(rows)) continue;
-      const kept = rows.flatMap((row) => fitRow(row, removed, after));
-      if (isEqual(kept, rows)) continue;
+      const kept = fitRowsToNodeTypes(prompt[key], removed, after);
+      if (kept === undefined) continue;
       changed = true;
       if (kept.length === 0) delete next[key];
       else next[key] = kept;

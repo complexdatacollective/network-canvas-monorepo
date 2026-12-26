@@ -3,6 +3,7 @@ import { isRecord } from '@codaco/shared-consts';
 import {
   attributeIdNamed,
   optionIdFromCaseKey,
+  type ParsedDynamicValuePath,
   parseDynamicValueName,
 } from '../schemas/9/dynamic-values.ts';
 // The protocol's structure, imported from its own module rather than through
@@ -23,26 +24,55 @@ import {
 } from './messageStructure.ts';
 
 /**
- * `nodes` without the versions that a select on the attribute or dynamic
- * attribute `variableId` (shown for any role) gives an option in `optionIds`, at any depth.
+ * `nodes` without the versions that a select on a value that `isChosenBy`
+ * accepts gives an option in `optionIds`, at any depth.
  */
 const withoutOptionVersions = (
   nodes: readonly MessageNode[],
-  variableId: string,
+  isChosenBy: (value: ParsedDynamicValuePath) => boolean,
   optionIds: ReadonlySet<string>,
 ): MessageNode[] =>
   flatMapMessageNodes(nodes, (node) => {
     if (node.kind !== 'switch' || node.type !== 'select') return [node];
     const parsed = parseDynamicValueName(node.argument);
-    if (parsed === undefined || attributeIdNamed(parsed) !== variableId) {
-      return [node];
-    }
+    if (parsed === undefined || !isChosenBy(parsed)) return [node];
     const versions = node.versions.filter(({ key }) => {
       const optionId = optionIdFromCaseKey(key);
       return optionId === undefined || !optionIds.has(optionId);
     });
     return [{ ...node, versions }];
   });
+
+/** `message` rewritten by `withoutOptionVersions`, or as it is if it cannot be read. */
+const messageWithoutOptionVersions = (
+  message: string,
+  isChosenBy: (value: ParsedDynamicValuePath) => boolean,
+  optionIds: ReadonlySet<string>,
+): string => {
+  const structure = messageStructure(message);
+  return 'nodes' in structure
+    ? printMessageStructure(
+        withoutOptionVersions(structure.nodes, isChosenBy, optionIds),
+      )
+    : message;
+};
+
+/**
+ * One translation without the versions that its choices by a node's type give the
+ * node type `typeId`, for a host that deletes the type
+ * (`collectEntityTypeReferences` finds the translations). As with an option, a
+ * choice left with only its `other` version is kept.
+ */
+export const messageWithoutNodeTypeVersions = (
+  message: string,
+  typeId: string,
+): string =>
+  messageWithoutOptionVersions(
+    message,
+    (value) =>
+      value.kind === 'contextualAttribute' && value.attribute === 'nodeType',
+    new Set([typeId]),
+  );
 
 /**
  * The records of `codebook` that contain attributes or dynamic attributes with
@@ -159,13 +189,13 @@ export const withoutRemovedOptionVersions = <T>(
   for (const path of paths.values()) {
     const message = valueAt(copy, path);
     if (typeof message !== 'string') continue;
-    const structure = messageStructure(message);
-    if (!('nodes' in structure)) continue;
     setValueAt(
       copy,
       path,
-      printMessageStructure(
-        withoutOptionVersions(structure.nodes, variableId, removed),
+      messageWithoutOptionVersions(
+        message,
+        (value) => attributeIdNamed(value) === variableId,
+        removed,
       ),
     );
   }

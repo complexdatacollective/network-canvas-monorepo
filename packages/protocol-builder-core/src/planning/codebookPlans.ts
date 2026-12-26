@@ -5,6 +5,7 @@ import {
 import { isRecord } from '@codaco/shared-consts';
 
 import type { AttributeSubject } from '../contract/schemas.ts';
+import type { SectionDoc } from '../sections/apply.ts';
 import {
   planEdgeTypeDirection,
   type EdgeTypeDirectionChange,
@@ -30,6 +31,7 @@ import type {
   SectionWrite,
 } from './types.ts';
 import { NOTHING_OWNED, unlessBlocked } from './unlessBlocked.ts';
+import { writesWithoutNodeType } from './writesWithoutNodeType.ts';
 
 type RemovalPlan = PlannedWrites | NotFound | Referenced | Blocked;
 
@@ -88,6 +90,12 @@ export function planDeleteVariable(
   );
 }
 
+/**
+ * Removes a node or edge type and the references that can go with it. The
+ * wording that a string has for a node type, and the sort rules that no longer apply
+ * without it, are removed first, so that the sweep never drops the prompt or the
+ * form field that contains them.
+ */
 export function planDeleteEntityType(
   context: PlanContext,
   entity: 'node' | 'edge',
@@ -99,7 +107,12 @@ export function planDeleteEntityType(
   const type = entityTypeWithAttributes(entity, typeId, document);
   return planRemoval(
     context,
-    [[owner, undefined]],
+    [
+      [owner, undefined],
+      ...(entity === 'node'
+        ? writesWithoutNodeType(context.documents, typeId)
+        : []),
+    ],
     (after) => entityTypeReferences(assembledProtocol(after), type),
     new Set([owner]),
   );
@@ -138,7 +151,17 @@ function planRemoval(
     referencesTo,
   );
   if (remaining.length > 0) return { status: 'referenced', remaining };
-  return unlessBlocked(access, [...seed, ...rewritten], owned);
+  // The sweep can rewrite a section that `seed` already changes.
+  return unlessBlocked(
+    access,
+    [
+      ...new Map<ProtocolSectionId, SectionDoc | undefined>([
+        ...seed,
+        ...rewritten,
+      ]),
+    ],
+    owned,
+  );
 }
 
 function subjectSectionId(subject: AttributeSubject): ProtocolSectionId {

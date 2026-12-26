@@ -19,6 +19,7 @@ import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import Section from '@codaco/fresco-ui/Section';
+import { fitRowsToNodeTypes } from '@codaco/protocol-builder-core/sections/node-type-rows';
 import {
   edgeTypeAllowsAnyPair,
   type FocalRole,
@@ -43,7 +44,6 @@ import type {
 } from '../../../form/rowDialog.tsx';
 import SortRulesSection from '../../../sections/prompts/SortRulesSection.tsx';
 import PromptsSection from '../../../sections/PromptsSection.tsx';
-import { fitSortRulesToNodeTypes } from '../../../sections/subject-picker/subjectReset.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 import {
@@ -392,7 +392,7 @@ const sortRulesFittedTo = (
   types: readonly string[],
 ): Record<string, unknown> => {
   if (rules === undefined) return {};
-  const fitted = fitSortRulesToNodeTypes(
+  const fitted = fitRowsToNodeTypes(
     rules,
     without(typesNamedBy(rules), types),
     types,
@@ -689,11 +689,7 @@ function useKeepSelectionWorking(
       const removed = without(was, now);
       if (removed.length === 0) return;
       if (state.getFieldState(field) === undefined) return;
-      const fitted = fitSortRulesToNodeTypes(
-        state.getValue(field),
-        removed,
-        now,
-      );
+      const fitted = fitRowsToNodeTypes(state.getValue(field), removed, now);
       if (fitted !== undefined) state.setFieldValue(field, fitted);
     };
     fitOrder(FOCAL_ORDER_FIELD, before.selection.focal, next.focal);

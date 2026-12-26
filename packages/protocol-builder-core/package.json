@@ -64,6 +64,7 @@
     "./review/stageReferences": "./src/review/stageReferences.ts",
     "./sections/apply": "./src/sections/apply.ts",
     "./sections/edge-type-direction": "./src/sections/edgeTypeDirection.ts",
+    "./sections/node-type-rows": "./src/sections/nodeTypeRows.ts",
     "./sections/protocol-document": "./src/sections/protocolDocument.ts",
     "./sections/protocol-sections": "./src/sections/protocolSections.ts",
     "./sections/references": "./src/sections/references.ts",

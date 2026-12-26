@@ -533,6 +533,7 @@ export {
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
 export {
   codebookOptionOwners,
+  messageWithoutNodeTypeVersions,
   removedOptionIds,
   withoutRemovedOptionVersions,
   withoutVersionsForRemovedOptions,
