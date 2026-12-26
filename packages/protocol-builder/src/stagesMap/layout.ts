@@ -34,9 +34,6 @@ export type MapEdge = Readonly<{
   from?: string;
   to?: string;
   points: readonly MapPoint[];
-  /** Whether the line is on the default path. */
-  isMain: boolean;
-  hasArrow: boolean;
   label?: MapLabel;
   /** Where something can be added to the line. */
   spot?: MapPoint;
@@ -72,7 +69,7 @@ const SPACE = {
   /** Inside a group, beside the path. */
   edge: 24,
   /** Before the first item. */
-  top: 44,
+  top: 76,
 } as const;
 
 /** The free space around each kind of element, where paths are beside each
@@ -144,13 +141,10 @@ const targetOf = (
     ? items[position + 1]?.id
     : items.find(({ id }) => id === to)?.id;
 
-/** The middle of a line, which an arrow at the end makes shorter. */
-const middle = (
-  from: Along,
-  till: Along,
-  across: Across,
-  hasArrow = true,
-): RawPoint => [(from + till - (hasArrow ? 8 : 0)) / 2, across];
+const middle = (from: Along, till: Along, across: Across): RawPoint => [
+  (from + till) / 2,
+  across,
+];
 
 const sequence = (
   items: readonly MapItem[],
@@ -529,11 +523,16 @@ const sequence = (
       ? start(id) + 16 + place * slot(id, all.length + 1)
       : centre(id) + (place - (all.length - 1) / 2) * slot(id, all.length);
   };
+  /** Where a line meets the side of an item. The sides of a decision slope, so
+   * the line goes on below the decision. */
+  const meetsSide = (id: string, side: Side): Across =>
+    across(id) +
+    side * (outward(id, side) - (byId.get(id)?.kind === 'decision' ? 20 : 0));
   const landing = (branch: Branch, id: string): RawPoint[] => {
     const at = arrives(branch, id);
     return [
       [at, branch.side * branch.lane],
-      [at, across(id) + branch.side * outward(id, branch.side)],
+      [at, meetsSide(id, branch.side)],
     ];
   };
 
@@ -564,7 +563,6 @@ const sequence = (
         id: `${item.id}>${index}`,
         from: item.id,
         to,
-        hasArrow: to !== END,
       };
       const branch = branchOf.get(link);
       if (item.kind === 'decision' && branch !== undefined) {
@@ -589,10 +587,9 @@ const sequence = (
           first === undefined ? arrives(branch, to) : start(first.id);
         edges.push({
           ...base,
-          isMain: false,
           label,
           points: [
-            [at, edge],
+            [at, meetsSide(item.id, branch.side)],
             [at, lane],
             ...(first === undefined
               ? landing(branch, to)
@@ -624,13 +621,12 @@ const sequence = (
       const till = isBack ? arrives(owner, to) : start(to);
       edges.push({
         ...base,
-        isMain: owner === undefined,
         label,
         points: [
           [bottom, path],
           ...(isBack ? landing(owner, to) : [[till, path] as const]),
         ],
-        spot: middle(from, isBack ? till - 8 : till, path, to !== END),
+        spot: middle(from, isBack ? till - 8 : till, path),
       });
     }
   }
@@ -735,7 +731,6 @@ const addContents = (
     along: box.along + moveAlong,
     across: box.across + node.path,
   });
-  const isMain = node.path === 0;
   const joins = raw.joins.map(move).toSorted((one, two) => one[0] - two[0]);
   const end = `${group.id}:end`;
   result.nodes.push(
@@ -751,7 +746,6 @@ const addContents = (
       const points = edge.points.map(move);
       const moved = {
         ...edge,
-        isMain: edge.isMain && isMain,
         points,
         spot: edge.spot && move(edge.spot),
         label: edge.label && moveBox(edge.label),
@@ -767,7 +761,7 @@ const addContents = (
       return {
         ...moved,
         points: [first, [till, node.path]],
-        spot: middle(from, till, node.path, false),
+        spot: middle(from, till, node.path),
       };
     }),
   );
@@ -780,8 +774,6 @@ const addContents = (
         [along, node.path],
         [till, node.path],
       ],
-      isMain,
-      hasArrow: false,
     });
   }
   const [first] = raw.nodes;
@@ -793,8 +785,6 @@ const addContents = (
       [top, node.path],
       [till, node.path],
     ],
-    isMain,
-    hasArrow: first !== undefined,
     spot: middle(top, till, node.path),
   });
 };
@@ -840,12 +830,10 @@ export const layOut = (
       id: FIRST_EDGE,
       to: first.id,
       points: [
-        [x(0), 6],
+        [x(0), 8],
         [x(0), SPACE.top],
       ],
-      isMain: true,
-      hasArrow: true,
-      spot: [x(0), 2 + SPACE.top / 2],
+      spot: [x(0), (16 + SPACE.top) / 2],
     });
   }
   return {

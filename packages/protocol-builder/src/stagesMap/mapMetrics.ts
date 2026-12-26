@@ -4,8 +4,6 @@ import type { MapMetrics } from './layout.ts';
 import type { MapDecision, MapItem, MapLink, MapStage } from './mapItems.ts';
 
 /** Sizes in pixels at a zoom of 100%. */
-export const BADGE = 44;
-export const STRIP = 52;
 /** The width of each pointed end of a decision point. */
 export const TIP = 26;
 
@@ -14,16 +12,16 @@ const sizes = {
     /** The width of a card beside its picture. */
     beside: 246,
     leastHeight: 96,
-    name: 180,
-    kind: 156,
+    name: 214,
+    kind: 190,
     farName: 252,
     decision: { width: 320, name: 176, farName: 216, leastHeight: 72 },
   },
   phone: {
     beside: 202,
     leastHeight: 75,
-    name: 140,
-    kind: 116,
+    name: 170,
+    kind: 146,
     farName: 180,
     decision: { width: 256, name: 112, farName: 156, leastHeight: 72 },
   },
@@ -185,17 +183,15 @@ const metricsFor = (
     return Math.max(size.leastHeight, Math.ceil(kind + 4 + name) + 20);
   };
   const pictureWidth = (item: MapItem) => Math.round((heightOf(item) * 4) / 3);
+  const widthOf = (item: MapItem) =>
+    item.kind === 'decision'
+      ? size.decision.width
+      : pictureWidth(item) + size.beside;
 
   return {
     direction,
-    size: (item) =>
-      item.kind === 'decision'
-        ? { width: size.decision.width, height: heightOf(item) }
-        : { width: pictureWidth(item) + size.beside, height: heightOf(item) },
-    pathInset: (item) =>
-      item.kind === 'decision'
-        ? size.decision.width / 2
-        : pictureWidth(item) + STRIP / 2,
+    size: (item) => ({ width: widthOf(item), height: heightOf(item) }),
+    pathInset: (item) => widthOf(item) / 2,
     labelWidth: (decision, link) =>
       Math.ceil(measured(pathName(decision, link)).width) + 24,
     labelHeight: 28,

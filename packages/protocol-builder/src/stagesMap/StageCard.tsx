@@ -1,7 +1,6 @@
 import { createElement, memo, useId } from 'react';
 
 import { useDragSource } from '@codaco/fresco-ui/dnd/useDragSource';
-import { StageBadge } from '@codaco/fresco-ui/stages/StageBadge';
 import {
   stageTypeColorStyle,
   stageTypeIcon,
@@ -13,12 +12,10 @@ import type { ItemHandlers } from './itemHandlers.ts';
 import type { MapNode } from './layout.ts';
 import type { MapStage } from './mapItems.ts';
 import {
-  BADGE,
   type CardMetrics,
   FAR_LINE_HEIGHT,
   kindClassName,
   nameClassName,
-  STRIP,
   wrapStyle,
 } from './mapMetrics.ts';
 import MoreButton from './MoreButton.tsx';
@@ -69,22 +66,7 @@ export function StageFace({
           />
         </span>
         <span
-          className="relative flex h-full shrink-0 items-center justify-center"
-          style={{ width: STRIP }}
-        >
-          <span
-            className={cx(
-              'absolute inset-x-0 top-0 mx-auto w-[3px] bg-[color-mix(in_oklab,var(--text)_55%,var(--surface))]',
-              // The path ends at a stage that ends the interview.
-              stage.finish === undefined ? 'bottom-0' : 'bottom-1/2',
-            )}
-          />
-          <span className="relative flex">
-            <StageBadge type={stage.type} size={BADGE} />
-          </span>
-        </span>
-        <span
-          className="flex flex-col justify-center gap-1"
+          className="ms-[16px] flex flex-col justify-center gap-1"
           style={{ width: metrics.widths.name }}
         >
           <span
@@ -137,7 +119,6 @@ type StageCardProps = Readonly<{
   isMenuOpen: boolean;
   /** The stage is being moved, so only its old place is drawn. */
   isMoving: boolean;
-  isReadOnly: boolean;
   handlers: ItemHandlers;
 }>;
 
@@ -153,7 +134,6 @@ function StageCard({
   isTabStop,
   isMenuOpen,
   isMoving,
-  isReadOnly,
   handlers,
 }: StageCardProps) {
   const { id } = stage;
@@ -167,14 +147,14 @@ function StageCard({
     sourceMoves: true,
     scrollAware: false,
     touch: false,
-    disabled: isReadOnly,
-    onDragMove: (event) => handlers.drag(id, event),
-    onDragEnd: ({ cancelled }) => handlers.endDrag(id, cancelled),
+    disabled: handlers.drag === undefined,
+    onDragMove: (event) => handlers.drag?.(id, event),
+    onDragEnd: ({ cancelled }) => handlers.endDrag?.(id, cancelled),
   });
   return (
     <div
       data-map-key={id}
-      data-map-grab={isReadOnly ? undefined : ''}
+      data-map-grab={handlers.drag === undefined ? undefined : ''}
       className="group/item absolute z-2 hover:z-5"
       style={{
         left: node.x,

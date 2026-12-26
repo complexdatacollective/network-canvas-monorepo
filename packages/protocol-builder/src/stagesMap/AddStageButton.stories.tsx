@@ -73,7 +73,7 @@ const meta = {
     zoom: {
       ...zoomControl,
       description:
-        'The zoom of the map. The button keeps its size on the screen.',
+        'The zoom of the map. Below 0.65, a button is visible only while it has the focus, and does not become smaller.',
     },
   },
 } satisfies Meta<typeof Example>;

@@ -1,31 +1,7 @@
 import { memo } from 'react';
 
-import { cx } from '@codaco/fresco-ui/utils/cva';
-
 import { addKey } from './AddStageButton.tsx';
 import { linePath, type MapDrawing } from './layout.ts';
-
-const LINE = 'color-mix(in oklab, var(--text) 62%, var(--background))';
-
-const Arrow = ({
-  id,
-  fill,
-  width,
-  height,
-}: Readonly<{ id: string; fill: string; width: number; height: number }>) => (
-  <marker
-    id={id}
-    viewBox="0 0 10 12"
-    refX={10}
-    refY={6}
-    markerWidth={width}
-    markerHeight={height}
-    markerUnits="userSpaceOnUse"
-    orient="auto"
-  >
-    <path d="M0 0L10 6L0 12Z" fill={fill} />
-  </marker>
-);
 
 type MapLinesProps = Readonly<{
   drawing: MapDrawing;
@@ -51,31 +27,19 @@ function MapLines({ drawing, lit, open }: MapLinesProps) {
       fill="none"
       className="pointer-events-none absolute inset-0 z-1 overflow-visible"
     >
-      <defs>
-        <Arrow id="map-arrow" fill={LINE} width={9} height={11} />
-        <Arrow
-          id="map-arrow-lit"
-          fill="var(--primary)"
-          width={11}
-          height={14}
-        />
-      </defs>
-      {ordered.map(({ id, points, isMain, hasArrow }) => {
-        const isLit = lit.has(id);
+      {ordered.map(({ id, points }) => {
         const path = linePath(points);
-        const arrow = isLit ? 'url(#map-arrow-lit)' : 'url(#map-arrow)';
         return (
           <g key={id}>
             <path
               d={path}
+              strokeLinecap="round"
               strokeLinejoin="round"
-              className={cx(
-                isLit
-                  ? 'stroke-primary stroke-[3.5]'
-                  : 'stroke-[color-mix(in_oklab,var(--text)_50%,var(--background))]',
-                !isLit && (isMain ? 'stroke-3' : 'stroke-[2.5]'),
-              )}
-              markerEnd={hasArrow ? arrow : undefined}
+              className={
+                lit.has(id)
+                  ? 'stroke-primary stroke-8'
+                  : 'stroke-neon-coral stroke-6'
+              }
             />
             {open.has(id) && (
               <path
@@ -90,10 +54,16 @@ function MapLines({ drawing, lit, open }: MapLinesProps) {
         );
       })}
       {start !== undefined && (
-        <circle cx={start[0]} cy={start[1]} r={5} fill={LINE} />
+        <circle cx={start[0]} cy={start[1]} r={8} className="fill-neon-coral" />
       )}
       {joins.map(([x, y]) => (
-        <circle key={`${x}:${y}`} cx={x} cy={y} r={4.5} fill={LINE} />
+        <circle
+          key={`${x}:${y}`}
+          cx={x}
+          cy={y}
+          r={8}
+          className="fill-neon-coral"
+        />
       ))}
     </svg>
   );

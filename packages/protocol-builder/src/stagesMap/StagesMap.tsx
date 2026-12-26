@@ -192,7 +192,7 @@ export default function StagesMap({
     const point = points.get(key);
     if (node !== undefined) show(node);
     else if (point !== undefined) {
-      show({ x: point.x - 14, y: point.y - 14, width: 28, height: 28 });
+      show({ x: point.x - 20, y: point.y - 20, width: 40, height: 40 });
     }
   };
   const focusKey = (key: string) => {
@@ -353,10 +353,12 @@ export default function StagesMap({
     (): ItemHandlers => ({
       open: (key) => latest.current?.open(key),
       openMenu,
-      drag: (key, event) => latest.current?.drag(key, event),
-      endDrag: (key, cancelled) => latest.current?.endDrag(key, cancelled),
+      ...(!readOnly && {
+        drag: (key, event) => latest.current?.drag?.(key, event),
+        endDrag: (key, cancelled) => latest.current?.endDrag?.(key, cancelled),
+      }),
     }),
-    [],
+    [readOnly],
   );
 
   const hot = moving === null ? (hovered ?? focused) : null;
@@ -478,7 +480,6 @@ export default function StagesMap({
                           isTabStop={tabStop === id}
                           isMenuOpen={menuItem === id}
                           isMoving={moving?.stageId === id}
-                          isReadOnly={readOnly}
                           handlers={handlers}
                         />
                       )}
