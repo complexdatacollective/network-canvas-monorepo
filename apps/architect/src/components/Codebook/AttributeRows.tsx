@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { type MouseEvent, type ReactNode, type Ref, useId } from 'react';
+import { useSelector } from 'react-redux';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -18,13 +19,15 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import CodebookVariableInlineEditor, {
   type CodebookVariableInlineEditorHandle,
 } from '@codaco/protocol-builder/codebook/components/CodebookVariableInlineEditor';
+import { DefinitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/DefinitionValue';
 import {
   VariablePill,
   type VariablePillProps,
 } from '@codaco/protocol-builder/fields/VariablePill';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
+import { getProtocol } from '~/selectors/protocol';
 
-import type { EntityRef } from './codebookLinks';
+import type { EntityRef, OwnerRef } from './codebookLinks';
 import {
   type AttributeRow as AttributeRowData,
   type DynamicAttributeRow as DynamicAttributeRowData,
@@ -504,6 +507,7 @@ export const LabelRow = ({
  */
 export const DynamicAttributeRow = ({
   controlId,
+  owner,
   attribute,
   columns,
   onEdit,
@@ -512,13 +516,23 @@ export const DynamicAttributeRow = ({
   highlighted,
 }: DefinitionRowProps &
   Readonly<{
+    owner: OwnerRef;
     attribute: DynamicAttributeRowData;
     onDelete: () => void;
     highlighted: boolean;
   }>) => {
   const intl = useAppIntl();
-  const { name, type, description, matchedOptions, value, inUse, usage } =
-    attribute;
+  const protocol = useSelector(getProtocol);
+  const {
+    name,
+    type,
+    description,
+    matchedOptions,
+    definition,
+    value,
+    inUse,
+    usage,
+  } = attribute;
   return (
     <RowFrame
       controlId={controlId}
@@ -536,11 +550,23 @@ export const DynamicAttributeRow = ({
       highlighted={highlighted}
       cells={{
         validation:
-          value === undefined ? (
+          value === undefined || protocol === null ? (
             <Nothing words="The value is not complete" />
           ) : (
             <span className="line-clamp-2 wrap-anywhere" title={value}>
-              {intl.formatMessage(messages.value, { value })}
+              {intl.formatMessage(messages.value, {
+                value: (
+                  <DefinitionSummary
+                    key="value"
+                    definition={definition}
+                    context={{
+                      codebook: protocol.codebook,
+                      owner,
+                      localization: protocol.localization,
+                    }}
+                  />
+                ),
+              })}
             </span>
           ),
         usedIn: (

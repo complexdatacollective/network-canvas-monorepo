@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
@@ -138,7 +138,9 @@ describe('TranslationTable: an “If” in a Network Composer node entry’s for
     const row = cell.closest('td');
     await user.click(cell);
 
-    expect(await screen.findAllByText('If close is Yes')).not.toHaveLength(0);
+    await waitFor(() =>
+      expect(document.body).toHaveTextContent('If close is true'),
+    );
     expect(row).not.toHaveTextContent(PERSON);
   });
 });

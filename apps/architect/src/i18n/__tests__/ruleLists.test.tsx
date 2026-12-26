@@ -63,6 +63,7 @@ function RuleSentence({
   const intl = useAppIntl();
   return (
     <RulePreview
+      codebook={codebook}
       description={describeRule({ rule, codebook, intl })}
       variant={variant}
     />

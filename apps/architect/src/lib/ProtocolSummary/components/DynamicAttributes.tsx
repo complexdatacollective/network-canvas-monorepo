@@ -3,6 +3,7 @@ import { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import { DefinitionSummary } from '@codaco/protocol-builder/codebook/dynamicAttributes/DefinitionValue';
 import { dynamicAttributeUses } from '@codaco/protocol-builder/codebook/dynamicAttributeUses';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import type { OwnerRef } from '~/components/Codebook/codebookLinks';
@@ -60,7 +61,16 @@ const DynamicAttributes = ({ owner }: Readonly<{ owner: OwnerRef }>) => {
         )}
       </div>,
       <span key={`value-${id}`} className="wrap-anywhere">
-        {value}
+        {value !== undefined && (
+          <DefinitionSummary
+            definition={definition}
+            context={{
+              codebook: protocol.codebook,
+              owner,
+              localization: protocol.localization,
+            }}
+          />
+        )}
       </span>,
       <UsedIn key={`uses-${id}`} usage={usage} />,
     ],

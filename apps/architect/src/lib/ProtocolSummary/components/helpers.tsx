@@ -1,23 +1,15 @@
-import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { booleanValueText } from '@codaco/protocol-builder/codebook/booleanValue';
 import { controlLabel } from '@codaco/protocol-builder/sections/collectableTypes';
 import type { Codebook } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { IndexEntry } from './SummaryContext';
-const messages = defineMessages({
-  boolean: {
-    id: 'architect.summary.boolean',
-    defaultMessage: '{value, select, true {TRUE} other {FALSE}}',
-    description:
-      'Display of a boolean value in the printable summary. Stored values are unchanged.',
-  },
-});
 
 export const SummaryValue = ({ value }: { value: unknown }) => {
   const intl = useAppIntl();
   return typeof value === 'boolean' ? (
-    <em>{intl.formatMessage(messages.boolean, { value: String(value) })}</em>
+    <em>{booleanValueText(intl, value)}</em>
   ) : typeof value === 'number' ? (
     intl.formatNumber(value)
   ) : (

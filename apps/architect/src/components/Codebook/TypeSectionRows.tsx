@@ -382,6 +382,7 @@ const TypeSectionRows = ({
             <DynamicAttributeRow
               key={attribute.id}
               controlId={rowControlId(section.key, attribute.id)}
+              owner={section.subject}
               attribute={attribute}
               columns={columns}
               onEdit={() => onEditDynamicAttribute(attribute.id)}

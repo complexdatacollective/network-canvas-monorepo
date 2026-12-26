@@ -135,7 +135,7 @@ const deleteSamuelRuleIn = async (
 ) => {
   const settings = await openConditionalText(user, editor);
   const [, samuel] = within(settings).getAllByRole('button', {
-    name: /^Remove rule:/,
+    name: /^Delete rule:/,
   });
   if (samuel === undefined) throw new Error('The logic has one rule.');
   await user.click(samuel);

@@ -89,6 +89,7 @@ export type DynamicAttributeRow = Readonly<{
   options: readonly string[];
   /** The options that a search found, where it found nothing else in the row. */
   matchedOptions?: readonly string[];
+  definition: CodebookDynamicAttribute;
   /** What its value is, in words, where that can be said. */
   value?: string;
   inUse: boolean;
@@ -207,9 +208,9 @@ const dynamicAttributeRows = (
     owner,
     getDynamicAttributeUses(state),
     intl,
-  ).map(({ definition, ...row }) => ({
+  ).map((row) => ({
     ...row,
-    options: optionLabels(definition, protocol.localization),
+    options: optionLabels(row.definition, protocol.localization),
     inUse: row.usage.length > 0,
   }));
 

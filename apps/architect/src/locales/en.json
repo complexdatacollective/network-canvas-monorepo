@@ -4139,10 +4139,6 @@
     "defaultMessage": "Repositioning enabled",
     "description": "Row label in the behaviours table of a stage in the printable protocol summary; its value says whether participants may drag nodes to new positions."
   },
-  "architect.summary.boolean": {
-    "defaultMessage": "{value, select, true {TRUE} other {FALSE}}",
-    "description": "Display of a boolean value in the printable summary. Stored values are unchanged."
-  },
   "architect.summary.label.aPIKey": {
     "defaultMessage": "API Key",
     "description": "Label in the printable protocol summary. Researcher-authored content and identifiers are displayed separately."
