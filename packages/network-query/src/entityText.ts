@@ -186,7 +186,7 @@ const optionLabel = (
   const option = variable?.options?.find((candidate) =>
     isSameOptionValue(value, candidate.value),
   );
-  return option === undefined
+  return option?.label === undefined
     ? undefined
     : formatters.resolveLabel(option.label);
 };
@@ -210,7 +210,7 @@ const formatOne = (
 
 /**
  * A present value as text in the participant's language: numbers and dates
- * in its formats, an option by its label, a list in its list pattern, a
+ * in its formats, an option by its label, a node type by its name, a list in its list pattern, a
  * language by its name, an encrypted answer that is not decrypted as
  * `encryptedValue`, and text as written.
  */
@@ -219,8 +219,9 @@ const formatDynamicValue = (
   formatters: DynamicValueFormatters,
 ): string => {
   if (isLocked(resolved)) return formatters.encryptedValue();
-  const { value, variable, intrinsic } = resolved;
-  if (intrinsic === 'interviewLanguage' && typeof value === 'string') {
+  const { value, variable, name, language } = resolved;
+  if (name !== undefined) return name;
+  if (language === true && typeof value === 'string') {
     return formatLanguage(value, formatters.format.locale);
   }
   if (variable?.type === 'datetime') {
@@ -489,7 +490,7 @@ const resolveParts = (
  * The version of `message` (written in `locale`) that the values at this
  * place read, as parts, with each value it shows formatted. Each name the
  * message uses is read for what it stands for (see `parseDynamicValueName`):
- * an attribute or a dynamic attribute, a value the interview knows, a
+ * an attribute, a dynamic attribute or a contextual attribute, a
  * condition and a function's result, each as `readDynamicValue` reads it, and
  * the Label of a node on screen, which shows its own text, resolved in turn on
  * that node. Selects and

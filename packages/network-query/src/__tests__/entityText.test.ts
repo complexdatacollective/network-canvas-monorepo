@@ -87,8 +87,8 @@ const N = {
   first: labelName('dyadSource'),
   second: labelName('dyadTarget'),
   language: dynamicValueNameFor({
-    kind: 'intrinsic',
-    name: 'interviewLanguage',
+    kind: 'contextualAttribute',
+    attribute: 'interviewLanguage',
   }),
 };
 
@@ -392,29 +392,12 @@ describe('resolveTextParts', () => {
         today: '2026-10-13',
       }).text,
     ).toBe('Since October 13, 2026');
-    const intrinsics = { interviewLanguage: 'es' };
-    expect(resolve(`In {${N.language}}`, {}, 'en', { intrinsics }).text).toBe(
-      'In Spanish',
-    );
+    const interviewValues = { interviewLanguage: 'es' };
+    expect(
+      resolve(`In {${N.language}}`, {}, 'en', { interviewValues }).text,
+    ).toBe('In Spanish');
     // A host that does not say shows nothing.
     expect(resolve(`In {${N.language}}`, {}).text).toBe('In ');
-  });
-
-  it('gives a function the interview’s language as its tag, the same in every language', () => {
-    const LETTERS = testId('letters of the language');
-    const extra: Partial<LogicSources> = {
-      intrinsics: { interviewLanguage: 'es' },
-      functions: {
-        [LETTERS]: {
-          function: 'firstLetters',
-          from: { value: N.language },
-          count: { number: 5 },
-        },
-      },
-    };
-    const message = `{${functionName(LETTERS)}}`;
-    expect(resolve(message, {}, 'en', extra).text).toBe('es');
-    expect(resolve(message, {}, 'fr', extra).text).toBe('es');
   });
 
   it('never parses a value as message syntax', () => {
@@ -479,8 +462,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   const NICKNAME_ID = testId('dynamic nickname');
   const HAS_NICKNAME = testId('condition has a nickname');
   const PROTOCOL_NAME = dynamicValueNameFor({
-    kind: 'intrinsic',
-    name: 'protocolName',
+    kind: 'contextualAttribute',
+    attribute: 'protocolName',
   });
 
   const codebook = {
@@ -619,11 +602,11 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     expect(shown(message, { attributes: { dyadSource: {} } })).toBe('unknown');
   });
 
-  it('reads only its own node in a Label', () => {
-    const intrinsics = { protocolName: 'Study' };
+  it('reads only its own node and the interview in a Label', () => {
+    const interviewValues = { protocolName: 'Study' };
     expect(
       shown(`{${attributeName('ego', NAME)}} {${PROTOCOL_NAME}}`, {
-        intrinsics,
+        interviewValues,
       }),
     ).toBe('Ada Study');
     const curious = {
@@ -638,8 +621,11 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
       },
     } as Codebook;
     expect(
-      shown(`{${labelName('dyadSource')}}`, { intrinsics, codebook: curious }),
-    ).toBe('[||Jim Bob]');
+      shown(`{${labelName('dyadSource')}}`, {
+        interviewValues,
+        codebook: curious,
+      }),
+    ).toBe('[|Study|Jim Bob]');
   });
 
   it('shows the label that the host gives in place of the codebook Label', () => {

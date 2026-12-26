@@ -13,7 +13,11 @@ import {
 
 import { createInterviewReads, type RuleReads } from '../interviewReads.ts';
 import { conditionMet, readDynamicValue } from '../logicInputs.ts';
-import type { DynamicValueReading, LogicSources } from '../sources.ts';
+import type {
+  DynamicValueReading,
+  InterviewValues,
+  LogicSources,
+} from '../sources.ts';
 import {
   type LogicEntities,
   stageLogicSources,
@@ -55,8 +59,14 @@ export const readsOf = (
   codebook?: ValuesCodebook,
   functions?: Functions,
   today = '2026-12-24',
+  interviewValues: InterviewValues = {},
 ): RuleReads => ({
-  interview: createInterviewReads({ network, codebook, today }),
+  interview: createInterviewReads({
+    network,
+    codebook,
+    today,
+    interviewValues,
+  }),
   functions,
 });
 
@@ -68,7 +78,14 @@ export const stageSourcesOf = (
   { interview, functions }: RuleReads,
   entities: LogicEntities,
 ): StageLogicSources => {
-  const { network, codebook, networkIndex, connectivity, today } = interview;
+  const {
+    network,
+    codebook,
+    networkIndex,
+    connectivity,
+    today,
+    interviewValues,
+  } = interview;
   return withLogicEntities(
     stageLogicSources(
       {
@@ -81,7 +98,7 @@ export const stageSourcesOf = (
       {
         codebook,
         egoAttributes: network.ego[entityAttributesProperty],
-        intrinsics: {},
+        interviewValues,
         networkIndex,
         connectivity,
         today,

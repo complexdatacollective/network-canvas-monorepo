@@ -1,4 +1,5 @@
 import type { EntityFilterRule, FilterRule } from '@codaco/protocol-validation';
+import { parseDynamicValueName } from '@codaco/protocol-validation/label-reading';
 import {
   entityPrimaryKeyProperty,
   type NcEdge,
@@ -9,6 +10,7 @@ import { functionSubject } from './functions.ts';
 import type { RuleReads } from './interviewReads.ts';
 import {
   attributeMatcher,
+  contextualMatches,
   functionMatches,
   type RuleSubject,
 } from './ruleValues.ts';
@@ -35,12 +37,15 @@ const entityMatcher = (
 
 /**
  * Whether the interview matches a rule that is about no one node or edge: a
- * rule about the participant or the interview, or one about a function that
- * reads no node and no edge.
+ * rule about the participant or the interview, one about a function that
+ * reads no node and no edge, or one about a contextual attribute of the interview.
  */
 const wholeMatcher = (rule: FilterRule, reads: RuleReads): (() => boolean) => {
   if (rule.type === 'function') {
     return () => functionMatches(rule, { entity: 'interview' }, reads);
+  }
+  if (rule.type === 'contextual') {
+    return () => contextualMatches(rule, { entity: 'interview' }, reads);
   }
   const entity = rule.type === 'interview' ? 'interview' : 'ego';
   const matches = attributeMatcher(rule, reads);
@@ -117,6 +122,14 @@ export const getRuleFunction = (
       if (asks === 'node') return keepNodes(matches);
       if (asks === 'edge') return keepEdges(matches);
       return { asks, holds: wholeMatcher(rule, reads) };
+    }
+    // Its name says whether it is about the node that is filtered or about the
+    // interview.
+    case 'contextual': {
+      const named = parseDynamicValueName(rule.options.attribute);
+      return named !== undefined && 'role' in named
+        ? keepNodes((subject) => contextualMatches(rule, subject, reads))
+        : { asks: 'whole', holds: wholeMatcher(rule, reads) };
     }
     default: {
       const unhandled: never = rule;

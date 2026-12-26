@@ -1,4 +1,5 @@
 import type {
+  ContextualAttribute,
   DynamicValueRole,
   FilterRule,
   ParsedDynamicValuePath,
@@ -14,16 +15,21 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { functionRuleHolds, resultMatches } from './conditions.ts';
+import {
+  contextualRuleHolds,
+  functionRuleHolds,
+  resultMatches,
+} from './conditions.ts';
 import { isStoredEncrypted } from './encrypted.ts';
 import type { InterviewReads, RuleReads } from './interviewReads.ts';
 import { readDynamicValue } from './logicInputs.ts';
 import { variablesIn } from './owners.ts';
 import predicate from './predicate.ts';
-import type {
-  AttributeReading,
-  DynamicValueReading,
-  LogicSources,
+import {
+  type AttributeReading,
+  type DynamicValueReading,
+  type LogicSources,
+  present,
 } from './sources.ts';
 
 /** What a rule is asked of, or whose dynamic attribute is read. */
@@ -33,7 +39,8 @@ export type RuleSubject =
   | Readonly<{ entity: 'ego' }>
   | Readonly<{ entity: 'interview' }>;
 
-type AttributeRule = Exclude<FilterRule, { type: 'function' }>;
+type AttributeRule = Exclude<FilterRule, { type: 'function' | 'contextual' }>;
+type ContextualRule = Extract<FilterRule, { type: 'contextual' }>;
 type FunctionRule = Extract<FilterRule, { type: 'function' }>;
 
 /** The node or edge that `subject` is, or undefined for any other. */
@@ -56,8 +63,15 @@ const sourcesOfSubject = (
   subject: RuleSubject,
   interview: InterviewReads,
 ): LogicSources => {
-  const { network, codebook, today, networkIndex, connectivity, values } =
-    interview;
+  const {
+    network,
+    codebook,
+    today,
+    interviewValues,
+    networkIndex,
+    connectivity,
+    values,
+  } = interview;
   const entity = typedEntityOf(subject);
   const ofEntity = <T>(value: (known: NcNode | NcEdge) => T) =>
     entity === undefined ? {} : { [subject.entity]: value(entity) };
@@ -76,6 +90,7 @@ const sourcesOfSubject = (
     connectivity,
     codebook,
     today,
+    interviewValues,
     values,
   };
   return {
@@ -111,6 +126,44 @@ export const dynamicAttributeReading = (
       ? { kind: 'interviewDynamicAttribute', id }
       : { kind: 'dynamicAttribute', role: subject.entity, id };
   return readDynamicValue(path, sourcesOfSubject(subject, interview));
+};
+
+/**
+ * The value of the contextual attribute `attribute` for `subject`: what sort
+ * rules sort by. One about a node is missing for anything else. The existing
+ * order of a node is its position among all the nodes of the network, whatever
+ * their type, so that no two nodes have the same one.
+ */
+export const contextualAttributeReading = (
+  attribute: ContextualAttribute,
+  subject: RuleSubject,
+  interview: InterviewReads,
+): DynamicValueReading => {
+  switch (attribute) {
+    case 'existingOrder':
+      return present(
+        subject.entity === 'node'
+          ? interview.networkIndex.overallPositionOf(
+              subject.of[entityPrimaryKeyProperty],
+            )
+          : undefined,
+      );
+    case 'nodeType':
+    case 'nodeNumber':
+      return readDynamicValue(
+        { kind: 'contextualAttribute', attribute, role: 'node' },
+        sourcesOfSubject(subject, interview),
+      );
+    case 'interviewId':
+    case 'protocolName':
+    case 'interviewLanguage':
+    case 'today':
+    default:
+      return readDynamicValue(
+        { kind: 'contextualAttribute', attribute },
+        sourcesOfSubject(subject, interview),
+      );
+  }
 };
 
 /** What a function of the stage is read from, on `subject`. */
@@ -176,3 +229,18 @@ export const functionMatches = (
   reads: RuleReads,
 ): boolean =>
   functionRuleHolds(rule, functionSourcesOf(subject, reads), readDynamicValue);
+
+/**
+ * Whether the contextual attribute that a rule names matches the rule, read on
+ * `subject`, with the comparison that a condition makes (`contextualRuleHolds`).
+ */
+export const contextualMatches = (
+  rule: ContextualRule,
+  subject: RuleSubject,
+  { interview }: RuleReads,
+): boolean =>
+  contextualRuleHolds(
+    rule,
+    sourcesOfSubject(subject, interview),
+    readDynamicValue,
+  );

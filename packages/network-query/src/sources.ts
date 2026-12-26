@@ -3,7 +3,8 @@ import type {
   ContextualValues,
   DynamicValueRole,
   Functions,
-  IntrinsicDynamicValue,
+  LocalizedString,
+  InterviewContextualAttribute,
   ValuesCodebook,
   ValuesVariable,
 } from '@codaco/protocol-validation';
@@ -32,6 +33,18 @@ export type AttributeReading =
     }>;
 
 /**
+ * The contextual attributes of the interview that its host supplies: its ID, the
+ * protocol's name, and its language, as a locale tag. Today's date is supplied
+ * apart (`today`), because Years since reads it too. One that is left out reads
+ * as missing.
+ */
+export type InterviewValues = Readonly<
+  Partial<
+    Record<Exclude<InterviewContextualAttribute, 'today'>, string | undefined>
+  >
+>;
+
+/**
  * What values are read from at one place in an interview, or about one
  * synthetic participant: the attributes of each entity on screen by role, with
  * its entity type, the values that the interview itself knows, the codebook,
@@ -55,7 +68,8 @@ export type LogicSources = Readonly<{
    * Number of edges counts.
    */
   connectivity?: ConnectivityIndex | undefined;
-  intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
+  /** What the interview itself knows, besides today's date. */
+  interviewValues?: InterviewValues | undefined;
   /**
    * The contextual values that the place showing built-in wording supplies,
    * by the argument name the wording uses for each (see protocol-
@@ -152,14 +166,25 @@ export type EncryptedReading = Readonly<{
  * What a value is, for showing it and for choosing cases by it: its type, and
  * its options where it has them. An attribute of the codebook and the
  * definition of a dynamic attribute both are one.
+ * So is a node's type, whose options are node types and have no labels.
  */
-export type ValueDescription = Pick<ValuesVariable, 'type' | 'options'>;
+export type ValueDescription = Readonly<{
+  type: ValuesVariable['type'];
+  options?:
+    | readonly Readonly<{
+        id?: unknown;
+        value: unknown;
+        label?: LocalizedString;
+      }>[]
+    | undefined;
+}>;
 
 /**
  * A value as it is read: missing, or present, with the raw value and what it
- * is (what describes an attribute, a dynamic attribute or a function's result;
- * the intrinsic of a value that the interview knows). Text shows it, rules
- * compare it and exports write it. A value read from an encrypted attribute is
+ * is (what describes an attribute, a dynamic attribute, a contextual attribute or
+ * a function's result). Text shows it, rules compare it and exports write it. Text
+ * shows a value by its `name` where it has one, and one marked `language` by the
+ * name of the language. A value read from an encrypted attribute is
  * marked `encrypted`; while it is not decrypted, its value is undefined, but it
  * is still an answer.
  */
@@ -169,7 +194,8 @@ export type DynamicValueReading =
       missing: false;
       value: unknown;
       variable?: ValueDescription;
-      intrinsic?: IntrinsicDynamicValue;
+      name?: string;
+      language?: true;
       encrypted?: EncryptedReading;
     }>;
 

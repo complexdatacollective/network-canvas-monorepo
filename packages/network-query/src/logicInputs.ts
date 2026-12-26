@@ -5,12 +5,15 @@ import type {
   LogicValue,
   ParsedDynamicValuePath,
 } from '@codaco/protocol-validation';
-import { parseDynamicValueName } from '@codaco/protocol-validation/label-reading';
+import {
+  CONTEXTUAL_ATTRIBUTES,
+  parseDynamicValueName,
+} from '@codaco/protocol-validation/label-reading';
 import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
 
 import { conditionHoldsWith } from './conditions.ts';
 import { dynamicAttributeValue } from './dynamicAttributes.ts';
-import { functionResult } from './functions.ts';
+import { functionResult, nodeNumberOf } from './functions.ts';
 import {
   interviewOwner,
   ownerInRole,
@@ -143,18 +146,49 @@ const dynamicAttributeIn = (
   return value;
 };
 
+/** A contextual attribute, as `readDynamicValue` reads it. */
+const readContextualAttribute = (
+  parsed: Extract<ParsedDynamicValuePath, { kind: 'contextualAttribute' }>,
+  sources: LogicSources,
+): DynamicValueReading => {
+  const { type } = CONTEXTUAL_ATTRIBUTES[parsed.attribute];
+  const reading = (value: unknown): DynamicValueReading =>
+    isUnanswered(value)
+      ? MISSING
+      : { missing: false, value, variable: { type } };
+  if (!('role' in parsed)) {
+    if (parsed.attribute === 'today') return reading(sources.today);
+    const read = reading(sources.interviewValues?.[parsed.attribute]);
+    return read.missing || parsed.attribute !== 'interviewLanguage'
+      ? read
+      : { ...read, language: true };
+  }
+  const { role } = parsed;
+  // A role with no attributes is not on screen. A node whose text shows only its
+  // label still has a type and a number.
+  if (sources.attributes[role] === undefined) return MISSING;
+  if (parsed.attribute === 'nodeNumber') {
+    return reading(nodeNumberOf(sources, role));
+  }
+  const nodeType = sources.types?.[role];
+  if (nodeType === undefined) return MISSING;
+  const name = readOwnProperty(sources.codebook?.node, nodeType)?.name;
+  return {
+    missing: false,
+    value: nodeType,
+    variable: { type, options: [{ id: nodeType, value: nodeType }] },
+    ...(name !== undefined && { name }),
+  };
+};
+
 const readValue = (
   parsed: ParsedDynamicValuePath,
   sources: LogicSources,
   reading: Reading,
 ): DynamicValueReading => {
   switch (parsed.kind) {
-    case 'intrinsic': {
-      const value = sources.intrinsics?.[parsed.name];
-      return isUnanswered(value)
-        ? MISSING
-        : { missing: false, value, intrinsic: parsed.name };
-    }
+    case 'contextualAttribute':
+      return readContextualAttribute(parsed, sources);
     case 'contextual': {
       // A list is read whole; an empty one, as an empty name, is missing.
       const value = readOwnProperty(sources.contextual, parsed.name);
@@ -213,7 +247,8 @@ export const conditionMet = (
  * on screen, and when it names a condition, a function or a dynamic attribute
  * that is not declared. An encrypted attribute is an answer, even before it is
  * decrypted. A dynamic attribute is worked out from its definition, which reads
- * only its own entity and the interview (`sourcesOfOwner`). A node's label is
+ * only its own entity and the interview (`sourcesOfOwner`). A node's type is the
+ * type that its role is given, and its number is that of `nodeNumberOf`. A node's label is
  * only the one that the host gives in place of its Label, because a Label is
  * wording, which only text shows.
  */

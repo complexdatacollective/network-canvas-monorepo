@@ -17,4 +17,4 @@ export { isStoredEncrypted } from './encrypted.ts';
 export { createInterviewReads, type InterviewReads } from './interviewReads.ts';
 export { evaluateNodeLabel } from './label.ts';
 export { dynamicAttributeReading, type RuleSubject } from './ruleValues.ts';
-export { type DynamicValueReading } from './sources.ts';
+export { type DynamicValueReading, type InterviewValues } from './sources.ts';

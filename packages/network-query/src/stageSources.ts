@@ -3,9 +3,10 @@ import {
   type DynamicValueRole,
   dynamicValueLabelOnlyRolesAt,
   dynamicValueNameFor,
+  dynamicValueNamesIn,
   getStageNodeTypes,
-  type IntrinsicDynamicValue,
   networkReadThrough,
+  parseDynamicValueName,
   type ResolvedSubject,
   resolveSubjectValue,
   type Stage,
@@ -16,16 +17,16 @@ import {
 
 import type { ConnectivityIndex } from './connectivity.ts';
 import type { NetworkIndex } from './networkIndex.ts';
-import type { LogicSources } from './sources.ts';
+import type { InterviewValues, LogicSources } from './sources.ts';
 import type { ValueCache } from './valueCache.ts';
 
 /**
  * The sources of logic on a stage, before any entity is on screen. The
- * interview attributes are always given.
+ * interview's own values are always given.
  */
 export type StageLogicSources = LogicSources &
   Readonly<{
-    intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
+    interviewValues: InterviewValues;
   }>;
 
 /** A stage that asks about pairs of nodes. */
@@ -83,8 +84,8 @@ const stageNodeTypeCount = (stage: Stage): number =>
  * What logic on `stage` reads before any entity is on screen, wherever it
  * is read: by the interview as it shows the stage, and by synthetic data as
  * it answers the stage's forms. Each host supplies what it knows (the
- * network's nodes in order and how they are connected, the interview
- * attributes, today's date, the participant's attributes), and everything else
+ * network's nodes in order and how they are connected, the interview's
+ * own values, today's date, the participant's attributes), and everything else
  * follows from the stage: its conditions and functions, and the type of its
  * subject. A host that leaves the network out reads Node number and Number of
  * nodes as missing, so it may do that only for a stage that reads neither, and
@@ -104,7 +105,7 @@ export const stageLogicSources = (
   {
     codebook,
     egoAttributes,
-    intrinsics,
+    interviewValues,
     networkIndex,
     connectivity,
     today,
@@ -112,7 +113,7 @@ export const stageLogicSources = (
   }: Readonly<{
     codebook: ValuesCodebook | undefined;
     egoAttributes: Readonly<Record<string, unknown>>;
-    intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
+    interviewValues: InterviewValues;
     networkIndex: NetworkIndex | undefined;
     connectivity: ConnectivityIndex | undefined;
     today: string | undefined;
@@ -122,7 +123,7 @@ export const stageLogicSources = (
   const resolved = stageSubjectOf(stage);
   const subject = resolved?.entity === 'ego' ? undefined : resolved;
   return {
-    intrinsics,
+    interviewValues,
     codebook,
     today,
     values,
@@ -225,10 +226,26 @@ export const withLogicEntities = <S extends LogicSources>(
 });
 
 /**
+ * The names of the contextual attributes that the text of a stage uses, in
+ * whatever part of the stage each piece of text is.
+ */
+const contextualAttributeNamesIn = (value: unknown): readonly string[] => {
+  if (typeof value === 'string') {
+    if (!value.includes('{')) return [];
+    return dynamicValueNamesIn(value).filter(
+      (name) => parseDynamicValueName(name)?.kind === 'contextualAttribute',
+    );
+  }
+  return typeof value === 'object' && value !== null
+    ? Object.values(value).flatMap(contextualAttributeNamesIn)
+    : [];
+};
+
+/**
  * What the text and logic on `stage` can read of the network besides its
  * entities' answers (`textReads`): whether a condition or a function asks about
- * edges (`edges`), and whether a function reads the order or number of the
- * nodes (`nodes`). Its logic may read any of its conditions and functions, and its
+ * edges (`edges`), and whether a function or a contextual attribute reads the
+ * order or number of the nodes (`nodes`). Its logic may read any of its conditions and functions, and its
  * text may show any dynamic attribute of any entity type that is on screen or
  * of the interview, so the walk starts from all of them. The label of each
  * node on screen is given where the stage's own text shows it, so that is not
@@ -253,6 +270,7 @@ export const stageNetworkReads = (
       name: dynamicValueNameFor({ kind: 'function', id }),
       place,
     })),
+    ...contextualAttributeNamesIn(stage).map((name) => ({ name, place })),
     ...codebookDynamicAttributeStarts(
       stage === undefined ? { interview: codebook?.interview } : codebook,
     ),

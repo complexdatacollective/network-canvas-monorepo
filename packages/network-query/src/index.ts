@@ -38,7 +38,11 @@ export { conditionMet, logicInputsFor } from './logicInputs.ts';
 export { createNetworkIndex, type NetworkIndex } from './networkIndex.ts';
 export { variablesIn } from './owners.ts';
 export { networkPanelNodes } from './panelNodes.ts';
-export { dynamicAttributeReading, functionReading } from './ruleValues.ts';
+export {
+  contextualAttributeReading,
+  dynamicAttributeReading,
+  functionReading,
+} from './ruleValues.ts';
 export {
   countOperators,
   default as predicate,
@@ -59,5 +63,9 @@ export {
   stageNetworkReads,
   withLogicEntities,
 } from './stageSources.ts';
-export { type AttributeReading, type LogicSources } from './sources.ts';
+export {
+  type AttributeReading,
+  type InterviewValues,
+  type LogicSources,
+} from './sources.ts';
 export { createValueCache, type ValueCache } from './valueCache.ts';

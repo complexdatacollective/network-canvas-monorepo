@@ -64,6 +64,10 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   // the module that defines it.
   'packages/protocol-validation/src/labelReading.ts',
 
+  // What a definition can read of the interview and of a node besides their
+  // attributes (`CONTEXTUAL_ATTRIBUTES`).
+  'packages/protocol-validation/src/schemas/9/contextual-attributes.ts',
+
   // A protocol's text in a language, with its fallbacks
   // (`resolveLocalizedString`), which the exporter uses to translate the
   // option labels and the wording that a Label shows.

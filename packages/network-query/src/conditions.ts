@@ -6,7 +6,10 @@ import type {
   ParsedDynamicValuePath,
   ValuesCodebook,
 } from '@codaco/protocol-validation';
-import { namesDynamicAttribute } from '@codaco/protocol-validation/label-reading';
+import {
+  namesDynamicAttribute,
+  parseDynamicValueName,
+} from '@codaco/protocol-validation/label-reading';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -26,8 +29,8 @@ export type ReadPath = (
 ) => DynamicValueReading;
 
 /**
- * Whether a value that is worked out (a function's result or a dynamic
- * attribute) matches a rule's comparison: "has an answer" and "has no answer"
+ * Whether a value that is worked out (a function's result, a dynamic
+ * attribute or a contextual attribute) matches a rule's comparison: "has an answer" and "has no answer"
  * by whether it is missing (an encrypted answer is one, even before it is
  * decrypted), and any other comparison as `predicate` makes it, with a missing
  * value compared as no value. Conditions, filters and skip logic all compare
@@ -101,6 +104,26 @@ export const functionRuleHolds = (
     : resultMatches(read({ kind: 'function', id }, sources), operator, value);
 };
 
+type ContextualRule = Extract<FilterRule, { type: 'contextual' }>;
+
+/**
+ * Whether the contextual attribute that `rule` names matches the rule. Its name
+ * says whose it is. One of a node that is not on screen is not known, so nothing
+ * is true of it. Conditions, filters and skip logic all compare one here.
+ */
+export const contextualRuleHolds = (
+  { options }: ContextualRule,
+  sources: LogicSources,
+  read: ReadPath,
+): boolean => {
+  const parsed = parseDynamicValueName(options.attribute);
+  if (parsed?.kind !== 'contextualAttribute') return false;
+  if ('role' in parsed && sources.attributes[parsed.role] === undefined) {
+    return false;
+  }
+  return resultMatches(read(parsed, sources), options.operator, options.value);
+};
+
 /**
  * The sources of a rule about an attribute of `edge`, which joins the node that
  * a condition is about to another: that edge alone, in the role
@@ -124,7 +147,7 @@ const sourcesOfJoiningEdge = (
  * are compared.
  */
 const attributeComparison = (
-  rule: Exclude<FilterRule, FunctionRule>,
+  rule: Exclude<FilterRule, FunctionRule | ContextualRule>,
   id: string,
   codebook: ValuesCodebook | undefined,
   read: ReadPath,
@@ -152,6 +175,9 @@ const ruleHolds = (
   const { codebook } = sources;
   // A function says itself which node it is read on.
   if (rule.type === 'function') return functionRuleHolds(rule, sources, read);
+  if (rule.type === 'contextual') {
+    return contextualRuleHolds(rule, sources, read);
+  }
   if (rule.type === 'interview') {
     const { attribute, operator, value } = rule.options;
     const result = read(

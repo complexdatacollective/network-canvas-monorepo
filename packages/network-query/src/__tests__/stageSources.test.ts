@@ -197,7 +197,7 @@ describe('stageLogicSources', () => {
     const sources = stageLogicSources(STAGE, {
       codebook,
       egoAttributes: { [BORN]: '1990-12-25' },
-      intrinsics: {},
+      interviewValues: {},
       networkIndex: createNetworkIndex([
         { _uid: 'a', type: PERSON, attributes: {} },
       ]),

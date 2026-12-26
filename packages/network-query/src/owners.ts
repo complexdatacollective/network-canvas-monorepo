@@ -3,9 +3,13 @@ import type {
   ValuesOwner,
   ValuesVariable,
 } from '@codaco/protocol-validation';
+import {
+  definitionContextualAttributes,
+  isContextualAttribute,
+} from '@codaco/protocol-validation/label-reading';
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import type { LogicSources } from './sources.ts';
+import type { InterviewValues, LogicSources } from './sources.ts';
 
 /**
  * Whose definitions are read: a node type, an edge type, the participant or
@@ -84,13 +88,28 @@ const entryFor = <T>(
 ): Readonly<Partial<Record<DynamicValueRole, T>>> =>
   role === undefined || value === undefined ? {} : { [role]: value };
 
+const RECORDED = definitionContextualAttributes('interview');
+
+/**
+ * The interview's values that definitions can read: those that an export can
+ * work out again, so not its language.
+ */
+const recordedValues = (values: InterviewValues | undefined): InterviewValues =>
+  Object.fromEntries(
+    Object.entries(values ?? {}).filter(
+      ([attribute]) =>
+        isContextualAttribute(attribute) && RECORDED.has(attribute),
+    ),
+  );
+
 /**
  * What the definitions of `owner` read on the entity in `role` (undefined for
  * the interview): the entity itself, under the owner's own role, with its
  * attributes, id, type and Node number; the owner's conditions and functions;
- * the interview's dynamic attributes, through the codebook; the network; and
- * today's date. Nothing else of the place where they are read: no other
- * entity, no interview attribute, not whether the entity is the participant,
+ * the interview's dynamic attributes, through the codebook; the network; the
+ * interview's ID and the protocol's name; and today's date. Nothing else of the
+ * place where they are read: no other entity, not the interview's language, not
+ * whether the entity is the participant,
  * and not a label that the host shows for the node in place of its Label
  * (`labelOverrides`). So a definition gives the same value on every stage.
  */
@@ -116,6 +135,7 @@ export const sourcesOfOwner = (
     networkIndex: sources.networkIndex,
     connectivity: sources.connectivity,
     today: sources.today,
+    interviewValues: recordedValues(sources.interviewValues),
     values: sources.values,
     ...(readAttribute !== undefined &&
       role !== undefined && {

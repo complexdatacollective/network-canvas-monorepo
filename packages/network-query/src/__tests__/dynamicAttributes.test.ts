@@ -341,10 +341,14 @@ describe('what a dynamic attribute can read', () => {
     ).toBe(2);
   });
 
-  it('is its own entity, and not the participant, another node, the stage’s label or an interview attribute', () => {
+  it('is its own entity, and not the participant, another node, the stage’s label or the interview’s language', () => {
     const protocolName = dynamicValueNameFor({
-      kind: 'intrinsic',
-      name: 'protocolName',
+      kind: 'contextualAttribute',
+      attribute: 'protocolName',
+    });
+    const language = dynamicValueNameFor({
+      kind: 'contextualAttribute',
+      attribute: 'interviewLanguage',
     });
     const read = (value: DynamicValueName) => {
       const codebook = codebookWith(
@@ -365,7 +369,10 @@ describe('what a dynamic attribute can read', () => {
             },
             types: { dyadSource: PERSON, dyadTarget: PERSON },
             labelOverrides: { dyadTarget: 'You' },
-            intrinsics: { protocolName: 'Study' },
+            interviewValues: {
+              protocolName: 'Study',
+              interviewLanguage: 'es',
+            },
             codebook,
           },
         ),
@@ -375,7 +382,9 @@ describe('what a dynamic attribute can read', () => {
     expect(read(attributeName('ego', EGO_NAME))).toBeUndefined();
     expect(read(attributeName('dyadSource', NAME))).toBeUndefined();
     expect(read(attributeName('dyadTarget', NAME))).toBeUndefined();
-    expect(read(protocolName)).toBeUndefined();
+    // An export has the protocol's name, and not the language.
+    expect(read(protocolName)).toBe('Study');
+    expect(read(language)).toBeUndefined();
     expect(
       read(dynamicValueNameFor({ kind: 'label', role: 'node' })),
     ).toBeUndefined();
@@ -982,7 +991,7 @@ describe('a dynamic attribute in text and in logic', () => {
   const sources = onScreen(
     codebook,
     { [NAME]: 'Ada' },
-    { intrinsics: { interviewLanguage: 'fr' } },
+    { interviewValues: { interviewLanguage: 'fr' } },
   );
   const shownIn = (locale: string, message: string) =>
     resolveTextParts(message, locale, sources, formattersIn(locale));

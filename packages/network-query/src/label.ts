@@ -26,7 +26,11 @@ import {
 import { conditionMet } from './logicInputs.ts';
 import type { NetworkIndex } from './networkIndex.ts';
 import { ownerInRole, sourcesOfOwner } from './owners.ts';
-import type { AttributeReading, LogicSources } from './sources.ts';
+import type {
+  AttributeReading,
+  InterviewValues,
+  LogicSources,
+} from './sources.ts';
 import type { ValueCache } from './valueCache.ts';
 
 /**
@@ -63,6 +67,8 @@ type NodeReads = Readonly<{
   nodeNumber?: number | undefined;
   /** Today's date, as `YYYY-MM-DD`, for a definition that reads it. */
   today?: string | undefined;
+  /** The interview's ID and the protocol's name, for a definition that reads them. */
+  interviewValues?: InterviewValues | undefined;
   values?: ValueCache | undefined;
 }>;
 
@@ -74,6 +80,7 @@ const nodeSources = ({
   connectivity,
   nodeNumber,
   today,
+  interviewValues,
   values,
 }: NodeReads): LogicSources => {
   const id = node[entityPrimaryKeyProperty];
@@ -85,6 +92,7 @@ const nodeSources = ({
     networkIndex,
     connectivity,
     today,
+    interviewValues,
     values,
     nodeNumbers: nodeNumber === undefined ? {} : { node: nodeNumber },
   };
