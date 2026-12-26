@@ -573,7 +573,7 @@ export type ReviewFeedbackService = Readonly<{
 
 - **Applying a fix:** `planFix` on `protocol.getSnapshot()`, then `edit({ type: 'replaceProtocol', base: revision, protocol })`. On `stale`, plan again.
 - **Stay:** reviewClient 180, reviewListener 68, reviewAnalytics 222, the Dexie part of reviewStore, browserState, reviewPlace. ReviewProtocolAction 277 stays, because it is a nav button typed by `ProjectActionsMode`.
-- **Privacy:** Fresco stores the model's address and key in the browser, never on the server. `protocolAsReviewed` already removes key values.
+- **Privacy:** Fresco stores the model's address and key in the browser, never on the server. `protocolAsShown` already removes key values.
 - **Content security policy:** Fresco must permit the browser to reach the address that the researcher enters. Not checked.
 - **Release lanes:** the Worker is separately gated and imports core after this change. Its own source changes, so it needs its own changeset, in a separate file from any Architect one. `knip.json:360`, the CI workflow tests, Architect's CSP script and `shared-consts/src/protocol-review.ts` name the Worker.
 
