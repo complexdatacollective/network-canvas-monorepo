@@ -1,3 +1,4 @@
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import {
   getSingleStageNodeType,
   type Stage,
@@ -8,8 +9,8 @@ import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.t
 
 type SourceStageOption = Readonly<{
   value: string;
-  /** The stage's own name. */
-  label: string;
+  /** The stage's own name, which reads in its own direction. */
+  label: PresentationalText;
 }>;
 
 /**
@@ -79,8 +80,10 @@ export function resolveSourceStages(
 
   const options = stages
     .slice(0, placement.index)
-    .flatMap((stage) =>
-      isPedigree(stage) ? [{ value: stage.id, label: stage.label }] : [],
+    .flatMap((stage): SourceStageOption[] =>
+      isPedigree(stage)
+        ? [{ value: stage.id, label: { text: stage.label, dir: 'auto' } }]
+        : [],
     );
 
   if (typeof currentSourceStageId !== 'string' || currentSourceStageId === '') {

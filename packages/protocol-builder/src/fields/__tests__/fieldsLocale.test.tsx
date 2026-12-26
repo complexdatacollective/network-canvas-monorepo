@@ -295,12 +295,21 @@ describe('the fields in this directory, read in Spanish', () => {
 
     expect(optionText()).toEqual([
       'Siguiente etapa disponible',
-      // Only the words around the stage are translated: its own name is the
-      // researcher's and stays exactly as they wrote it.
-      'Etapa 2 — Middle',
-      'Etapa 3 — Goodbye',
+      // The name of a stage is the researcher's and stays exactly as they
+      // wrote it.
+      'Middle',
+      'Goodbye',
       'Finalizar la entrevista',
     ]);
+    // It also reads in its own direction, and Architect's words in Architect's.
+    for (const [name, dir] of [
+      ['Middle', 'auto'],
+      ['Finalizar la entrevista', null],
+    ] as const) {
+      expect(screen.getByRole('option', { name }).getAttribute('dir')).toBe(
+        dir,
+      );
+    }
     expectNoLocaleLeaks('the skip destination select', researcherWords());
   });
 
