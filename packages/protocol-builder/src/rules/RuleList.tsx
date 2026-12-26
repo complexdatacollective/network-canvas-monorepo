@@ -243,13 +243,7 @@ function RuleListEditor({
   const nextSession = nextEditorSession(session, item, isNewItem, duplicateIds);
   if (nextSession !== session) setSession(nextSession);
 
-  // `ArrayField` withdraws its save handler while the list is not accepting
-  // changes, and there is no editor to render then: a disabled or read-only
-  // list offers neither Add nor Edit, and neither state can arrive while a
-  // dialog is open — the dialog is modal, so the controls that disable a list
-  // are out of reach, and a stage somebody else holds is read-only from the
-  // moment it opens.
-  if (session === null || onSave === undefined) return null;
+  if (session === null) return null;
 
   return (
     <RuleEditorDialog

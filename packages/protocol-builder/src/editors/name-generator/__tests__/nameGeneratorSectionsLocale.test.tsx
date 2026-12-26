@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import AlterLimitsSection from '../../../sections/alter-limits/AlterLimitsSection.tsx';
 import NameGeneratorPromptsSection from '../../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
@@ -11,7 +12,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../../testing/testId.ts';
 import {
   alreadyProtecting,
   personRule,

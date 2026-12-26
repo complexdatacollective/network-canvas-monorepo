@@ -9,9 +9,8 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { IncompleteInterviewUrlData } from '~/actions/interviews';
 import { useDownload } from '~/hooks/useDownload';
+import type { ProtocolOption } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
-
-import type { ProtocolWithInterviews } from '../../_components/ProtocolsTable/ProtocolsTableClient';
 
 const messages = defineMessages({
   copyAnErrorOccurredWhileExportingIncompleteInterview: {
@@ -65,7 +64,7 @@ function ExportCSVInterviewURLs({
   interviews,
   disabled = false,
 }: {
-  protocol?: ProtocolWithInterviews;
+  protocol?: ProtocolOption;
   interviews: IncompleteInterviewUrlData[];
   disabled?: boolean;
 }) {
@@ -91,8 +90,7 @@ function ExportCSVInterviewURLs({
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       // trigger the download
-      const protocolNameWithoutExtension = protocol.name.split('.')[0];
-      const fileName = `incomplete_interview_urls_${protocolNameWithoutExtension}.csv`;
+      const fileName = `incomplete_interview_urls_${protocol.name}.csv`;
       download(url, fileName);
       // Clean up the URL object
       URL.revokeObjectURL(url);
@@ -132,7 +130,6 @@ function ExportCSVInterviewURLs({
       disabled={!protocol || isExporting || disabled}
       onClick={handleExport}
       icon={<Download />}
-      color="primary"
     >
       {isExporting
         ? intl.formatMessage(messages.copyExporting)

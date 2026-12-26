@@ -3,12 +3,12 @@ import { z } from 'zod/mini';
 
 import type { CustomFieldValidation } from '@codaco/fresco-ui/form/store/types';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
+import { isLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   lacksDefaultLanguageText,
   type LocaleTag,
 } from '@codaco/protocol-validation';
 
-import { isLocalizedString } from '../localization/localizedText.ts';
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import { REQUIRED } from './requiredField.ts';
 

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireApiAuth } from '~/lib/auth/guards';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { recordUpload } from '~/lib/storage/unreferencedFiles';
 import { getStorageProvider } from '~/queries/storageProvider';
 
 const requestSchema = z.object({
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
       const assetStorage = yield* AssetStorage;
       return yield* assetStorage.generatePresignedUploadUrls(parsed.data.files);
     }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+
+    await recordUpload(urls.map(({ fileKey }) => fileKey));
 
     return Response.json({ provider: 's3', urls });
   } catch (error) {

@@ -28,7 +28,7 @@ const mkSession = (
     edges: [],
     ego: { _uid: ego, [entityAttributesProperty]: {} },
   },
-  protocolHash: hash,
+  protocolKey: hash,
   finishOutcome: 'completed',
 });
 

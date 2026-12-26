@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
 import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   DEFAULT_NODE_LABEL,

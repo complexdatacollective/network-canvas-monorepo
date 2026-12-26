@@ -138,6 +138,12 @@ export type DialogFormProps = Readonly<{
      */
     document: Record<string, unknown>,
   ) => void | DialogFormErrors | Promise<void | DialogFormErrors>;
+  /**
+   * Why this dialog cannot be submitted at the moment, encoded or as plain
+   * text. The dialog stays open with its draft, shows the reason above the
+   * fields and refuses the submission until this is `undefined` again.
+   */
+  unavailable?: string;
   /** Footer submit label — 'Save', 'Add rule'. */
   submitLabel: string;
   /**
@@ -299,6 +305,7 @@ function DialogFormBody({
   document = NO_DOCUMENT,
   validate,
   onSubmit,
+  unavailable,
   submitLabel,
   cancelLabel,
   size,
@@ -349,7 +356,10 @@ function DialogFormBody({
       });
     };
   }, []);
-  const blockedReasons = [...submissionBlocks.values()];
+  const blockedReasons = [
+    ...(unavailable === undefined ? [] : [unavailable]),
+    ...submissionBlocks.values(),
+  ];
   const blocked = blockedReasons.length > 0;
   const blockedReasonsId = `${domFormId}-unsubmittable`;
 

@@ -9,9 +9,9 @@ import type {
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import createTimeline, { timelineActions } from '~/ducks/middleware/timeline';
 import activeProtocol, {
+  actionCreators,
   clearActiveProtocol,
   setActiveProtocol,
-  updateProtocolName,
 } from '~/ducks/modules/activeProtocol';
 import app from '~/ducks/modules/app';
 import { setLayout } from '~/ducks/modules/protocol/codebook';
@@ -25,7 +25,7 @@ import { timelineOptions } from '~/ducks/modules/root';
  * rather than mutate an immer draft. Reference equality cannot see that a
  * rebuild reproduced the state it was given, so every one of them recorded an
  * undo step for an operation that changed nothing and threw away any pending
- * redo with it. `updateProtocolName` is the one a researcher meets by
+ * redo with it. `updateProtocol` is the one a researcher meets by
  * accident — clicking into the protocol name and out again without typing —
  * and the codebook writers are the same shape.
  */
@@ -95,12 +95,12 @@ describe('operations that change nothing and the protocol timeline', () => {
 
   it('records nothing when the protocol is renamed to the name it already has', () => {
     // The protocol name field commits on blur, so clicking into it and away
-    // again dispatches this. `updateProtocolName` returns `{ ...state, name }`
+    // again dispatches this. `updateProtocol` returns `{ ...state, ...payload }`
     // — a new object whichever name it is handed.
     const before = history(store);
     const presentBefore = presentOf(store);
 
-    store.dispatch(updateProtocolName({ name: 'Kinship Study' }));
+    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study' }));
 
     expect(history(store)).toEqual(before);
     expect(presentOf(store)).toBe(presentBefore);
@@ -109,11 +109,11 @@ describe('operations that change nothing and the protocol timeline', () => {
   it('leaves a pending redo alone when the protocol is renamed to the name it already has', () => {
     // The sharper half: the fall-through clears `future` before it pushes its
     // own past entry, so a no-op destroyed work that was still redoable.
-    store.dispatch(updateProtocolName({ name: 'Kinship Study 2' }));
+    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study 2' }));
     store.dispatch({ type: 'timeline/undo' });
     expect(history(store)).toMatchObject({ past: 0, future: 1 });
 
-    store.dispatch(updateProtocolName({ name: 'Kinship Study' }));
+    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study' }));
 
     expect(history(store)).toMatchObject({ past: 0, future: 1 });
     expect(history(store).futureTimeline).toBe(1);
@@ -123,7 +123,7 @@ describe('operations that change nothing and the protocol timeline', () => {
     // The guard must not swallow the operation it is named after.
     const before = history(store);
 
-    store.dispatch(updateProtocolName({ name: 'Kinship Study 2' }));
+    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study 2' }));
 
     expect(history(store).past).toBe(before.past + 1);
     expect(presentOf(store)?.name).toBe('Kinship Study 2');
@@ -166,7 +166,7 @@ describe('operations that change nothing and the protocol timeline', () => {
     // it passes on the source that predates this change (where nothing was
     // structurally compared) as well as on the fixed source. Reverting only the
     // reordering, with the structural guard in place, fails it.
-    store.dispatch(updateProtocolName({ name: 'Kinship Study 2' }));
+    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study 2' }));
     store.dispatch({ type: 'timeline/undo' });
     expect(history(store)).toMatchObject({ past: 0, future: 1 });
 

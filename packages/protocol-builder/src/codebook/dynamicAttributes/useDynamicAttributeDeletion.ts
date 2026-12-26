@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import type { dynamicAttributeUses } from '@codaco/protocol-builder-core/derived/dynamicAttributes';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
-import type { dynamicAttributeUses } from '../dynamicAttributeUses.ts';
 import { dynamicAttributeDeletionRefusal } from './attributePlaces.ts';
 
 type DeletedAttribute = Readonly<{ id: string; name: string }>;

@@ -580,6 +580,8 @@ export type StagedCodebookStore = Readonly<{
   subscribe: (listener: () => void) => () => void;
   /** Whether a change may be kept: the stage is this editor's to change. */
   writable: boolean;
+  /** What to say of a change that is refused as `readOnly`. */
+  writeRefusal: string;
   /**
    * Lays a change over a section (see `stageSectionChange`). Refused as
    * `readOnly` while the stage is not this editor's to change.

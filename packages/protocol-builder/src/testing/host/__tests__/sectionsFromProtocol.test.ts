@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
-import { testVariableId, withTestCodebookIds } from '../../testId.ts';
+import { withTestCodebookIds } from '../../testId.ts';
 import { sectionsFromProtocol } from '../sectionsFromProtocol.ts';
 
 const SOCIOGRAM = testVariableId('sociogram');

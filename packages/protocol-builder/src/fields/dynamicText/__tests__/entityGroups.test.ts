@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type ContextualBinding,
   type DynamicValueRole,
@@ -12,7 +17,6 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { dynamicValueChoices } from '../../../localization/dynamicValueCatalog.ts';
 import { enIntl } from '../../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import type { FunctionParameterSource } from '../editorEnvironment.ts';
 import {
   entityGroups,

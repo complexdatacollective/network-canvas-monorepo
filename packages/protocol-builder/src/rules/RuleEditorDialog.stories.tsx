@@ -4,6 +4,10 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { CaseRules } from '../fields/dynamicText/CaseRules.tsx';
@@ -19,7 +23,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../testing/protocolFixture.ts';
-import { testId, testTypeId } from '../testing/testId.ts';
 import { TextEnvironment } from '../testing/textEnvironment.tsx';
 import type { RuleDraft } from './rule.ts';
 import { useStageFunctionRules } from './stageFunctionRules.ts';

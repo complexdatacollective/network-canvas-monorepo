@@ -35,16 +35,16 @@ export const Validating: Story = {
   },
 };
 
-export const CheckingDuplicates: Story = {
+export const ExtractingAssets: Story = {
   args: {
-    phase: 'checking-duplicates',
+    phase: 'extracting-assets',
     progress: 28.6,
   },
 };
 
-export const ExtractingAssets: Story = {
+export const CheckingDuplicates: Story = {
   args: {
-    phase: 'extracting-assets',
+    phase: 'checking-duplicates',
     progress: 42.9,
   },
 };

@@ -8,10 +8,8 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { BUNDLED_TEMPLATES } from '~/templates';
 
 import { sampleProtocol } from '../sample-protocol';
-import {
-  bundledTemplateAssetUrls,
-  warmBundledTemplateAssets,
-} from '../warmBundledAssets';
+import { bundledTemplateAssetUrls } from '../template-assets';
+import { warmBundledTemplateAssets } from '../warmBundledAssets';
 
 const setServiceWorker = (value: unknown) => {
   Object.defineProperty(navigator, 'serviceWorker', {

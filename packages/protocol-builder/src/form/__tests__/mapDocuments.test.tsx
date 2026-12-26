@@ -6,12 +6,12 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import type { StageFormDraft } from '../../stageDocument.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import {
   type StageEditorFormContextValue,
   useStageEditorForm,

@@ -253,18 +253,11 @@
             "component": "LikertScale",
             "options": [
               {
-                "id": "73239835-cc9e-5a71-92c6-03b45f7acd19",
+                "id": "5092e625-5f9f-5763-b13e-f2cc0bf59349",
                 "label": {
-                  "en": "Not close"
+                  "en": "Very close"
                 },
-                "value": 1
-              },
-              {
-                "id": "222abc6d-6e7c-5088-8dee-46a93b064924",
-                "label": {
-                  "en": "Somewhat close"
-                },
-                "value": 2
+                "value": 4
               },
               {
                 "id": "5d4881da-986c-579d-9979-bffa6fb80946",
@@ -274,11 +267,18 @@
                 "value": 3
               },
               {
-                "id": "5092e625-5f9f-5763-b13e-f2cc0bf59349",
+                "id": "222abc6d-6e7c-5088-8dee-46a93b064924",
                 "label": {
-                  "en": "Very close"
+                  "en": "Somewhat close"
                 },
-                "value": 4
+                "value": 2
+              },
+              {
+                "id": "73239835-cc9e-5a71-92c6-03b45f7acd19",
+                "label": {
+                  "en": "Not close"
+                },
+                "value": 1
               }
             ]
           },

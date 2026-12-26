@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   createProtocolObjectId,
   ProtocolObjectIdSchema,
@@ -130,7 +130,7 @@ describe('activeProtocol', () => {
       store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
 
       store.dispatch(
-        actionCreators.updateProtocolDescription({
+        actionCreators.updateProtocol({
           description: 'Updated Description',
         }),
       );
@@ -160,12 +160,12 @@ describe('activeProtocol', () => {
       expect(state).toMatchObject(mockProtocol);
     });
 
-    it('should handle updateProtocolDescription action', () => {
+    it('should handle updateProtocol action with a description', () => {
       // Set initial protocol
       store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
 
       store.dispatch(
-        actionCreators.updateProtocolDescription({
+        actionCreators.updateProtocol({
           description: 'Updated Description',
         }),
       );

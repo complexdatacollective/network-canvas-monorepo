@@ -2,7 +2,7 @@
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { logout } from '~/actions/auth';
+import { useSignOut } from '~/components/navigation/useSignOut';
 import SubmitButton from '~/components/SubmitButton';
 
 const messages = defineMessages({
@@ -16,10 +16,11 @@ const messages = defineMessages({
 
 const UserMenu = () => {
   const intl = useAppIntl();
+  const signOut = useSignOut();
 
   return (
-    <form action={() => void logout()}>
-      <SubmitButton color="secondary" type="submit">
+    <form action={() => void signOut()}>
+      <SubmitButton size="sm" color="secondary" type="submit">
         {intl.formatMessage(messages.signOut)}
       </SubmitButton>
     </form>

@@ -5,6 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { chooseOption } from '../../testing/chooseOptionStories.ts';
@@ -18,7 +19,6 @@ import {
   rulesIn,
   SHORT_RULE,
 } from '../../testing/logicStories.ts';
-import { testVariableId } from '../../testing/testId.ts';
 import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
 import { conditionalTextOf } from './conditionalTextModel.ts';
 import type { LogicState } from './logicModel.ts';

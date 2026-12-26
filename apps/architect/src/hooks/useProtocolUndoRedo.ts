@@ -2,19 +2,19 @@ import { useCallback, useMemo } from 'react';
 
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
-import { clearCodebookView } from '~/components/Codebook/codebookView';
-import { confirmDiscardNestedDraft } from '~/components/DialogForm/confirmDiscardNestedDraft';
-import {
-  discardNestedDrafts,
-  hasDirtyNestedDraft,
-} from '~/components/DialogForm/nestedDraftRegistry';
+import { confirmDiscardNestedDraft } from '@codaco/protocol-builder/stagePage/confirmDiscardNestedDraft';
+import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   redoWithNavigation,
   undoWithNavigation,
 } from '~/ducks/modules/activeProtocol';
-import { useSingleFlight } from '~/hooks/useSingleFlight';
+import {
+  hasDirtyNestedDraft,
+  nestedDrafts,
+} from '~/protocolBuilder/editorDrafts';
 import { getCanRedo, getCanUndo } from '~/selectors/protocol';
+import { codebookView } from '~/utils/codebookView';
 
 type ProtocolUndoRedo = {
   canUndo: boolean;
@@ -67,7 +67,7 @@ const redoAnnouncement = (navigatedTo: string | null): string => {
  * see.
  */
 const showWholeCodebook = (navigatedTo: string | null) => {
-  if (navigatedTo === '/protocol/codebook') clearCodebookView();
+  if (navigatedTo === '/protocol/codebook') codebookView.clear();
 };
 
 /**
@@ -99,7 +99,7 @@ export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
     useCallback(
       async (operation: () => void) => {
         if (!(await confirmDiscardNestedDraft(openDialog))) return;
-        discardNestedDrafts();
+        nestedDrafts.discardAll();
         operation();
       },
       [openDialog],

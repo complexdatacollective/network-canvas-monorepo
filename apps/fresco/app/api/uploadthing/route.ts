@@ -1,8 +1,10 @@
 import { invariant } from 'es-toolkit';
 import { type NextRequest } from 'next/server';
 import { createRouteHandler } from 'uploadthing/next';
+import { z } from 'zod/mini';
 
 import { getStorageConfig } from '~/lib/storage/config';
+import { recordUpload } from '~/lib/storage/unreferencedFiles';
 import { getBaseUrl } from '~/utils/getBaseUrl';
 
 import { ourFileRouter } from './core';
@@ -35,9 +37,19 @@ const routeHandler = async () => {
   return handler;
 };
 
+const issuedUploadsSchema = z.array(z.object({ key: z.string() }));
+
 const POST_HANDLER = async (request: NextRequest) => {
   const { POST } = await routeHandler();
-  return POST(request);
+  const response = await POST(request);
+  if (
+    response.ok &&
+    request.nextUrl.searchParams.get('actionType') === 'upload'
+  ) {
+    const issued = issuedUploadsSchema.parse(await response.clone().json());
+    await recordUpload(issued.map(({ key }) => key));
+  }
+  return response;
 };
 
 export { POST_HANDLER as POST };

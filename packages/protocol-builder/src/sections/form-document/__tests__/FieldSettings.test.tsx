@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { type Codebook, fieldBlockMarkdown } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
@@ -19,7 +20,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { switchOnValidation } from '../../../testing/validationSection.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {

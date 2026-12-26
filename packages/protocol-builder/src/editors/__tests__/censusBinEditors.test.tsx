@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { StageType } from '@codaco/protocol-validation';
 
 import type { StageEditorRegistry } from '../../stage-editor-contract.ts';
@@ -23,7 +24,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { categoricalBinStageEditor } from '../categorical-bin/CategoricalBinStageEditor.ts';
 import { dyadCensusStageEditor } from '../dyad-census/DyadCensusStageEditor.ts';
 import { nameGeneratorQuickAddStageEditor } from '../name-generator-quick-add/NameGeneratorQuickAddStageEditor.ts';

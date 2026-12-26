@@ -35,11 +35,14 @@ function RuleEditorHost({
   rule,
   requireVariable,
   openOnMount,
+  unavailable,
 }: {
   rule: Readonly<Record<string, FieldValue>>;
   requireVariable: boolean;
   /** Shows the editor as soon as the story renders, rather than on the button. */
   openOnMount: boolean;
+  /** Why the rule cannot be saved at the moment. */
+  unavailable?: string;
 }) {
   const [saved, setSaved] = useState(rule);
   const [open, setOpen] = useState(openOnMount);
@@ -66,6 +69,7 @@ function RuleEditorHost({
               ? { formErrors: ['Name the attribute this rule looks at.'] }
               : undefined
           }
+          unavailable={unavailable}
           submitLabel="Save rule"
         >
           <Field
@@ -161,5 +165,27 @@ export const WithAFormLevelCheck: Story = {
     await expect(
       await screen.findByText('Name the attribute this rule looks at.'),
     ).toBeInTheDocument();
+  },
+};
+
+/**
+ * Another person took over while the dialog was open: the draft stays, and the
+ * dialog says why it cannot be saved.
+ */
+export const Unavailable: Story = {
+  args: {
+    rule: { label: 'Adults only', variable: 'age' },
+    requireVariable: false,
+    openOnMount: true,
+    unavailable:
+      'This stage is read-only, so your change was not made. Ana Ruiz Ortega is editing this protocol.',
+  },
+  play: async () => {
+    await awaitPassiveEffects();
+
+    const dialog = await screen.findByRole('dialog');
+    await expect(
+      within(dialog).getByRole('button', { name: 'Save rule' }),
+    ).toHaveAccessibleDescription(/Ana Ruiz Ortega is editing this protocol/);
   },
 };

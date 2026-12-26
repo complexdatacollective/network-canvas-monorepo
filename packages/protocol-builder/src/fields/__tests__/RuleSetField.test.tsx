@@ -9,6 +9,11 @@ import {
   parseSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -30,7 +35,6 @@ import {
   openAttributePicker,
 } from '../../testing/attributePicker.ts';
 import type { InMemoryProtocolStore } from '../../testing/host/protocolStore.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');

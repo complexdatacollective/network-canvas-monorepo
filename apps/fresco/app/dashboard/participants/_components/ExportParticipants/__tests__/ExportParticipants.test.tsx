@@ -3,7 +3,7 @@ import Papa from 'papaparse';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ParticipantExportRow } from '~/actions/participants';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
+import type { ProtocolOption } from '~/queries/protocols';
 
 import { useExportParticipants } from '../ExportParticipants';
 
@@ -15,23 +15,7 @@ vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: addToast }),
 }));
 
-const protocol: ProtocolWithInterviews = {
-  id: 'protocol-1',
-  hash: 'hash',
-  name: 'My Protocol.netcanvas',
-  schemaVersion: 9,
-  description: null,
-  importedAt: new Date(0),
-  lastModified: new Date(0),
-  stages: [],
-  codebook: {},
-  localization: { defaultLocale: 'en', locales: ['en'] },
-  interfaceText: null,
-  experiments: null,
-  originalFileKey: null,
-  originalFileUrl: null,
-  interviews: [],
-};
+const protocol: ProtocolOption = { id: 'protocol-1', name: 'My Protocol' };
 
 const participant: ParticipantExportRow = {
   id: 'participant-id-1',
@@ -41,8 +25,11 @@ const participant: ParticipantExportRow = {
 
 const createObjectURL = vi.fn((_blob: Blob) => 'blob:url');
 
-const exportRows = async (participants: ParticipantExportRow[]) => {
-  const { result } = renderHook(() => useExportParticipants([protocol]));
+const exportRows = async (
+  participants: ParticipantExportRow[],
+  protocols = [protocol],
+) => {
+  const { result } = renderHook(() => useExportParticipants(protocols));
   result.current(participants);
 
   const blob = createObjectURL.mock.calls[0]?.[0];
@@ -67,6 +54,28 @@ describe('useExportParticipants', () => {
     // database id, and the identifier must be URL encoded.
     expect(rows[0]?.['interview_url_My Protocol']).toBe(
       'http://localhost:3000/onboard/protocol-1/?participantIdentifier=p%201%2F%26',
+    );
+  });
+
+  it('has a column for each protocol, also for protocols with the same name', async () => {
+    const [row] = await exportRows(
+      [participant],
+      [
+        { ...protocol, name: 'Wave 1.5' },
+        { ...protocol, id: 'protocol-2', name: 'Networks' },
+        { ...protocol, id: 'protocol-3', name: 'Networks' },
+      ],
+    );
+    expect(Object.keys(row ?? {})).toEqual([
+      'id',
+      'identifier',
+      'label',
+      'interview_url_Wave 1.5',
+      'interview_url_Networks_protocol-2',
+      'interview_url_Networks_protocol-3',
+    ]);
+    expect(row?.['interview_url_Networks_protocol-3']).toContain(
+      '/onboard/protocol-3/',
     );
   });
 

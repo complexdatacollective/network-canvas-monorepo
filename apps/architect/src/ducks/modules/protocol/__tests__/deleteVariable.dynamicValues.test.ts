@@ -1,13 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 
-import { testVariableId } from '@codaco/protocol-builder/testing/testId';
+import { createAppIntl } from '@codaco/app-i18n/messages';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+import { entityPropertiesOf } from '@codaco/protocol-builder/display/codebookUsage';
 import {
   type CurrentProtocol,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 import developmentProtocol from '@codaco/protocols/development';
-import { getEntityProperties } from '~/components/Codebook/helpers';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { deleteVariableAsync } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
@@ -72,7 +73,9 @@ describe('a variable used only by a stage’s dynamic value', () => {
     const state = store.getState();
 
     expect(getIsUsed(state)[NICKNAME]).toBe(true);
-    const stageIndex = getProtocol(state)?.stages.findIndex(
+    const protocol = getProtocol(state);
+    assert(protocol);
+    const stageIndex = protocol.stages.findIndex(
       (stage) => stage.id === SHOWING_STAGE,
     );
     expect(
@@ -82,7 +85,12 @@ describe('a variable used only by a stage’s dynamic value', () => {
       ['stages', stageIndex, 'content', 'es'],
     ]);
     expect(
-      getEntityProperties(state, { entity: 'ego' })?.variables[NICKNAME]?.usage,
+      entityPropertiesOf(
+        protocol,
+        { entity: 'ego' },
+        createAppIntl({ locale: 'en' }),
+        getIsUsed(state),
+      )?.variables[NICKNAME]?.usage,
     ).toEqual([{ label: SHOWING_STAGE_LABEL, id: SHOWING_STAGE }]);
   });
 

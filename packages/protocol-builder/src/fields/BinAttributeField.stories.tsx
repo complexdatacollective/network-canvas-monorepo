@@ -3,6 +3,10 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { CATEGORICAL_BIN_MAX_BINS } from '@codaco/protocol-validation';
 
 import { binMessages } from '../editors/ordinal-bin/sections/binMessages.ts';
@@ -13,7 +17,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../testing/protocolFixture.ts';
-import { testVariableId, testId } from '../testing/testId.ts';
 import BinAttributeField, {
   type BinAttributeSlot,
 } from './BinAttributeField.tsx';

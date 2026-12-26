@@ -1,5 +1,10 @@
 import { interfaceTextAsShown } from '@codaco/interview/supplied-wording';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type Condition,
   type CurrentProtocol,
@@ -14,7 +19,6 @@ import {
 } from '@codaco/protocol-validation/testing';
 
 import type { CodebookSubject } from '../protocol-context.ts';
-import { testId, testTypeId, testVariableId } from './testId.ts';
 
 /**
  * The protocol of the tests and stories of the dynamic attribute editor: each

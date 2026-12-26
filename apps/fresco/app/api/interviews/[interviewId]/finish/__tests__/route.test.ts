@@ -100,7 +100,10 @@ const STAGES = [
   },
 ];
 
+// Version 2 of a protocol: the cookie is named after the lineage.
 const STORED_PROTOCOL = {
+  id: 'protocol-1-version-2',
+  lineageId: 'protocol-1',
   stages: STAGES,
   codebook: { node: {}, edge: {} },
   localization: { defaultLocale: 'en', locales: ['en'] },
@@ -120,7 +123,6 @@ function post(body: unknown) {
 
 // The row as the route re-reads it after its write, with the participant.
 const FINISHED_ROW = {
-  protocolId: 'protocol-1',
   network: {
     nodes: [{ _uid: 'node-1', type: 'person', attributes: {} }],
     edges: [],
@@ -142,9 +144,7 @@ function installInterview(
 ) {
   findUniqueMock.mockImplementation((args: FindUniqueArgs) =>
     Promise.resolve(
-      args.include
-        ? afterWrite
-        : { finishTime, protocolId: 'protocol-1', protocol: STORED_PROTOCOL },
+      args.include ? afterWrite : { finishTime, protocol: STORED_PROTOCOL },
     ),
   );
 }
@@ -256,7 +256,6 @@ describe('interview finish route', () => {
           ? FINISHED_ROW
           : {
               finishTime: null,
-              protocolId: 'protocol-1',
               protocol: {
                 ...STORED_PROTOCOL,
                 stages: STAGES.filter(
@@ -289,7 +288,6 @@ describe('interview finish route', () => {
             ? FINISHED_ROW
             : {
                 finishTime: null,
-                protocolId: 'protocol-1',
                 // Schema 8 has no finish stages to choose between.
                 protocol: { ...STORED_PROTOCOL, stages: [], schemaVersion: 8 },
               },
@@ -338,7 +336,6 @@ describe('interview finish route', () => {
   it('refuses to finish against a stored protocol that does not parse, without touching the row', async () => {
     findUniqueMock.mockResolvedValue({
       finishTime: null,
-      protocolId: 'protocol-1',
       protocol: {
         ...STORED_PROTOCOL,
         stages: [...STAGES, { id: 'broken', type: 'NotAnInterface' }],

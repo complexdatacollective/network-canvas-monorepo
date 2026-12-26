@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   CurrentProtocolSchema,
@@ -57,7 +57,7 @@ const SECTION = '.page-break-marker';
  * that makes each captured section exactly the column a researcher holds.
  *
  * Both numbers are READ FROM THE DOCUMENT rather than restated here: the sheet
- * from `--page-size-width` (architect-theme.css) and the margin from
+ * from `--page-size-width` (protocol-summary.css) and the margin from
  * `--margin` (protocol-summary.css). Hard-coding either would put a third copy
  * of the paper size in the tree, free to drift from the two that already
  * exist — which is the defect class this branch spent its time removing.
@@ -69,7 +69,7 @@ const printableWidthPx = async (page: {
 }): Promise<{ width: number; height: number }> => {
   // Read from a SECTION, not from `document.documentElement`. `--margin` is on
   // `:root`, but `--page-size-width`/`--page-size-height` come from the
-  // `protocol-summary-surface` Tailwind utility, which is applied to an element
+  // `protocol-summary-surface` class, which is applied to an element
   // inside the document — so they are absent on `<html>` and resolve to NaN
   // there. Custom properties inherit, and a `.page-break-marker` sits inside
   // that surface, so it sees all three. (The first attempt read the root and
@@ -368,7 +368,7 @@ test('lists roster data-source references under Used in', async ({
 });
 
 // The same references reach the printable Summary's own "Used In" column,
-// which is built from a separate index (lib/ProtocolSummary/helpers.ts) and
+// which is built from a separate index (helpers.ts in @codaco/protocol-builder/summary) and
 // renders one link per collected reference. A stage that reads one variable
 // through several sites must still be named once — the fixture's roster names
 // `age` in cardOptions, sortOptions.sortOrder, sortOptions.sortableProperties
@@ -978,7 +978,9 @@ test.describe('dynamic attributes', () => {
         added.getByRole('combobox').first(),
         /^Number of nodes/,
       );
-      await editor.choose(added.getByRole('combobox').nth(1), type);
+      await added
+        .getByRole('radio', { name: type, exact: true })
+        .check({ force: true });
     }
     await expect(
       editor.dialog.getByText(

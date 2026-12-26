@@ -5,9 +5,14 @@ import { useMemo } from 'react';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { InterfaceTextUpdate } from '@codaco/protocol-validation';
 
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import { useStandingStageNameProposal } from '../naming/useStandingStageNameProposal.ts';
-import { stageDocument } from '../stageDocument.ts';
+import {
+  stageDocument,
+  type StageFormDraft,
+  type StageIdentity,
+} from '../stageDocument.ts';
 import { useStageEdit } from '../stageEdit.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import {
@@ -67,6 +72,19 @@ export type StageDraft = Readonly<{
 }>;
 
 /**
+ * A stage that has no unsaved changes, read as `StageDraft.stage` is, so that
+ * the two differ only in what the researcher changed.
+ */
+export const stageAsOpened = (
+  identity: StageIdentity,
+  fields: StageFormDraft,
+  localization: ProtocolLocalization | undefined,
+): StageFormDraft =>
+  withoutMissingValues(
+    stageAsSaved(identity, fields, { localization, staged: NOTHING_STAGED }),
+  );
+
+/**
  * The open stage editor's draft, as an external store a host follows.
  *
  * A store rather than a value, for the reason the sections are one: the form
@@ -103,10 +121,7 @@ export function useStageDraftStore(): StageDraftStore | undefined {
 
     // The opened document read as a save would write it, as the draft is, so
     // that a save's own changes to it are not counted as the researcher's.
-    const committed = stageAsSaved(identity, committedFields, {
-      localization,
-      staged: NOTHING_STAGED,
-    });
+    const committed = stageAsOpened(identity, committedFields, localization);
 
     const read = (): StageDraft => {
       const words = pendingSharedWording();
@@ -136,7 +151,7 @@ export function useStageDraftStore(): StageDraftStore | undefined {
           Object.keys(codebook).length > 0 ||
           !isEqualDeep(
             withoutMissingValues(withoutProposal(draft, committed)),
-            withoutMissingValues(committed),
+            committed,
           ),
         editing,
       };

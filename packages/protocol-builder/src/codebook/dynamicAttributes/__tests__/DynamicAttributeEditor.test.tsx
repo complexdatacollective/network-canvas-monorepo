@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type {
   Codebook,
   CodebookDynamicAttribute,
@@ -36,7 +37,6 @@ import {
   skipLogic,
 } from '../../../testing/dynamicAttributeProtocol.ts';
 import { DynamicAttributeStoryHost } from '../../../testing/DynamicAttributeStoryHost.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { DynamicAttributeEditor } from '../DynamicAttributeEditor.tsx';
 
 const EDITED = testId('edited');
@@ -696,6 +696,23 @@ describe('the rules of a dynamic attribute', () => {
       ).toBeVisible();
     },
   );
+
+  it('take the keyboard to the node types when a save is refused because none is chosen', async () => {
+    const { user, dialog, onSave } = await renderEditor({}, INTERVIEW_OWNER);
+    await user.type(dialog.getByRole('textbox', { name: /^Name/ }), 'count');
+    await user.selectOptions(
+      dialog.getByRole('combobox', { name: /^Type/ }),
+      'Number',
+    );
+    await user.click(await dialog.findByRole('combobox', { name: /^Value/ }));
+    await user.click(
+      await screen.findByRole('option', { name: /^Number of nodes/ }),
+    );
+    const [first] = await dialog.findAllByRole('radio');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(onSave).not.toHaveBeenCalled();
+  });
 
   it('name a function that is not saved yet, with its parameters as they are now', async () => {
     const { user, dialog } = await renderEditor(

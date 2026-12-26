@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
 import {
@@ -21,11 +26,6 @@ import {
 } from '../../../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../../../testing/renderStageEditor.tsx';
 import { renderStageEditor } from '../../../../../testing/renderStageEditor.tsx';
-import {
-  testId,
-  testTypeId,
-  testVariableId,
-} from '../../../../../testing/testId.ts';
 import {
   addPreset,
   narrativeHolding,

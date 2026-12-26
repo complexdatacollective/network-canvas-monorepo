@@ -388,7 +388,8 @@ MUST match the type:
 
 `options` (ordinal/categorical) = `[{ "id": "<uuid>", "label": { "en-US": "…" }, "value": <int|string> }]`.
 Each option needs its own `id` (a UUID, as for every object id in §2). Answers are stored and
-exported by `value`; text names an option by its `id` (§2.1). (Ordinal: use integer `value`s that encode the response — normally ascending, but an
+exported by `value`; text names an option by its `id` (§2.1). (Ordinal: use integer `value`s that encode the response — normally ascending, except for a
+variable used on an OrdinalBin stage, which lists its highest value first (§ OrdinalBin below); an
 instrument's official scoring may be encoded directly (e.g. reverse-scored EPDS items), so
 non-ascending integer values are allowed.) Option `label`s, and a scalar's `minLabel` /
 `maxLabel`, are localized strings. Examples:
@@ -466,7 +467,7 @@ Required keys per stage type used by these templates:
   of the rows in the file. A dynamic attribute or another function cannot be used there.
 - **AlterForm**: `subject`(node) + `form:{content, fields}` (node-variable fields) + `filter?`.
 - **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{content, fields}` (edge-variable fields).
-- **OrdinalBin**: `subject`(node) + `prompts:[{id,text, variable:"<ordinal node key>", color?, bucketSortOrder?, binSortOrder?}]` (≥1). `bucketSortOrder` sorts the nodes that have not been placed, and `binSortOrder` sorts the nodes in each bin. Each has the shape of a Sociogram prompt's `sortOrder` (below), but its rules have no `type` and cannot sort by `"@type"`.
+- **OrdinalBin**: `subject`(node) + `prompts:[{id,text, variable:"<ordinal node key>", color?, bucketSortOrder?, binSortOrder?}]` (≥1). The bins appear in the order of the variable's `options`, and the first bin has the strongest color. List the options from the highest value to the lowest (for example, "Very close" = 4 first and "Not close" = 1 last), and put any missing-value option (a negative `value`) at the end. `bucketSortOrder` sorts the nodes that have not been placed, and `binSortOrder` sorts the nodes in each bin. Each has the shape of a Sociogram prompt's `sortOrder` (below), but its rules have no `type` and cannot sort by `"@type"`.
 - **CategoricalBin**: `subject`(node) + `prompts:[{id,text, variable:"<categorical node key>", otherVariable?, otherVariablePrompt?, otherOptionLabel?, bucketSortOrder?, binSortOrder?}]` (≥1). The two sort orders are those of an OrdinalBin prompt.
 - **Sociogram**: `subject`(node) + `layout:"<layout key>"` + `prompts:[{id,text, highlight?, edges?:{create?:"<edge key>", display?:["<edge key>"]}, allowPositioning?:bool, sortOrder?}]` (≥1) + `background?:{concentricCircles?:int, skewedTowardCenter?:bool, image?}` + `behaviours?:{automaticLayout?:bool}`. Each prompt sets one task. The task has no field of its own and follows from the prompt's keys: a prompt with `edges.create` is a connect task, in which the participant taps two nodes to create or remove an edge of that type; otherwise, a prompt with `highlight:[{id, type:"<node key>", variable:"<boolean node key of that type>"}]` (≥1) is a highlight task, in which tapping a node toggles that attribute; any other prompt is a position task. A prompt cannot have both `highlight` and `edges.create`, and an `edges` object must create edges or list at least one edge type in `display`. During a position task the participant can place nodes on the canvas, move them and take them off it. During a highlight or connect task the participant can do the same, unless the prompt sets `allowPositioning:false`. Leave `allowPositioning` out when it is true, and write `false` only on a highlight or connect prompt: validation refuses it on a position task. Only placed nodes can be tapped, so if the first prompt sets `allowPositioning:false`, turn `automaticLayout` on or make sure that an earlier stage sets the layout. On a stage with several node types, a highlight prompt has at most one entry per node type, and a connect prompt's edge type must allow at least one pair of the stage's node types. A prompt's `sortOrder` sorts the nodes waiting to be placed. It is one list of rules, applied in order, and each rule is one of these:
   - `{id, type:"<node key>", property:"<variable key of that type>", direction:"asc"|"desc"}` sorts the nodes of that type by the attribute. `property` can also be the id of a dynamic attribute of that type, here and in the next rule.
@@ -556,6 +557,10 @@ The validator does **not** cross-check asset references, and a malformed `assetM
     `packages/protocols/templates/<id>/assets/` (loaded into the library by `apps/architect/src/templates/template-assets.ts`),
     referenced by `dataSourceAssetId`. Each feature must expose the property named in
     `targetFeatureProperty` (e.g. `name`).
+- After you add, rename or remove a bundled file, or change the template's entry in
+  `manifest.json`, run `node packages/protocols/scripts/generate-catalogue.mjs` from the
+  repository root. It writes `packages/protocols/catalogue.generated.ts`, from which the apps read
+  the list of templates and their files.
 
 ## 7. Researcher-facing notes — keep them in the protocol
 

@@ -6,12 +6,12 @@ import { InvalidShape } from '@codaco/protocol-builder-core/contract/errors';
 import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { loadFixtureStage } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 
 /**
  * A new stage with the fields of one the protocol already holds, so it can be

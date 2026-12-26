@@ -1,3 +1,19 @@
+import {
+  type ProviderAvailability,
+  type ReviewErrorCode,
+  type ReviewProvider,
+  type ReviewRequest,
+  ReviewRequestSchema,
+} from '@codaco/protocol-builder-core/review/contract';
+import {
+  normaliseFindings,
+  REVIEW_OUTPUT_SCHEMA,
+} from '@codaco/protocol-builder-core/review/findings';
+import {
+  buildReviewMessage,
+  REVIEW_SYSTEM_PROMPT,
+} from '@codaco/protocol-builder-core/review/prompt/build';
+
 import { readBodyWithLimit } from './body.ts';
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -6,19 +22,13 @@ import {
   PROVIDER_MODELS,
 } from './constants.ts';
 import {
-  type ProviderAvailability,
   PROVIDERS_PATH,
   type ProviderStatus,
   REVIEW_LIMITS,
   REVIEW_PATH,
-  type ReviewErrorCode,
   type ReviewEvent,
-  type ReviewProvider,
-  type ReviewRequest,
-  ReviewRequestSchema,
 } from './contract.ts';
 import { allowedOrigin, corsHeaders, preflightHeaders } from './cors.ts';
-import { normaliseFindings, REVIEW_OUTPUT_SCHEMA } from './findings.ts';
 import type {
   AdmitRequest,
   AdmitResult,
@@ -33,7 +43,6 @@ import {
 } from './model.ts';
 import type { FailureLog, FailureNotifier } from './notify.ts';
 import { costMicros, reservationMicros } from './pricing.ts';
-import { buildReviewMessage, REVIEW_SYSTEM_PROMPT } from './prompt/build.ts';
 
 /**
  * The review service: everything between the request and the response, with

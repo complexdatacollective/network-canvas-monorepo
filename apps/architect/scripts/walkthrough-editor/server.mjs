@@ -3,22 +3,25 @@
 //   pnpm --filter @codaco/architect walkthrough-editor
 //
 // then open http://localhost:4319. It reads and writes the markdown files in
-// src/components/StageEditor/walkthrough/content directly, so with
+// packages/protocol-builder/src/walkthrough/content directly, and writes the
+// modules generated from them after each save, so with
 // `pnpm --filter @codaco/architect dev` running alongside, every save updates
-// the walkthrough panel in Architect live. Commit the files as usual.
+// the walkthrough panel in Architect live. Commit both as usual.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { generateWalkthroughs } from '../../../../packages/protocol-builder/scripts/generate-walkthroughs.mjs';
 // Node strips the types from this file as it loads it.
 import { SECTION_KEYS } from '../../../../packages/protocol-builder/src/sections/sectionKeys.ts';
 import { CONTROLS, parse } from './format.mjs';
 import { sceneNamesIn } from './sceneNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const walkthrough = join(here, '../../src/components/StageEditor/walkthrough');
+const root = join(here, '../../../..');
+const walkthrough = join(root, 'packages/protocol-builder/src/walkthrough');
 const content = join(walkthrough, 'content');
 const portArgument = process.argv.indexOf('--port');
 const port =
@@ -40,14 +43,13 @@ const resolveFile = (path) => {
   return join(content, path);
 };
 
-// The page's modules, served at their paths under apps/architect so that
+// The page's modules, served at their paths in the repository so that
 // format.mjs's relative import of walkthroughFormat.ts resolves in the browser
 // as it does in Node. The browser cannot read TypeScript, so that file goes
 // out with its types stripped (it uses only erasable syntax for this reason).
-const architect = join(here, '../..');
 const MODULES = {
-  '/scripts/walkthrough-editor/format.mjs': (source) => source,
-  '/src/components/StageEditor/walkthrough/walkthroughFormat.ts': (source) =>
+  '/apps/architect/scripts/walkthrough-editor/format.mjs': (source) => source,
+  '/packages/protocol-builder/src/walkthrough/walkthroughFormat.ts': (source) =>
     stripTypeScriptTypes(source),
 };
 
@@ -139,7 +141,7 @@ const server = createServer(async (request, response) => {
       );
     }
     if (request.method === 'GET' && Object.hasOwn(MODULES, url.pathname)) {
-      const source = readFileSync(join(architect, url.pathname), 'utf8');
+      const source = readFileSync(join(root, url.pathname), 'utf8');
       return send(
         response,
         200,
@@ -176,6 +178,7 @@ const server = createServer(async (request, response) => {
           });
         }
         writeFileSync(file, source);
+        generateWalkthroughs();
         return send(response, 200, { path, source });
       }
     }

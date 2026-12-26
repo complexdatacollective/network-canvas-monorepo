@@ -16,9 +16,9 @@ import { definitionSummary } from './describeDefinition.ts';
 
 /**
  * One dynamic attribute in a list: its pill, in the colour and mark of its
- * type, with what its value is beside it, in one line (`DefinitionSummary`),
- * which is cut short on screen and read in full by a screen reader. Its
- * description is under both, and the row's buttons (`actions`) after them.
+ * type, with what its value is beside it (`DefinitionSummary`), on as many
+ * lines as it needs. Its description is under both, and the row's buttons
+ * (`actions`) after them.
  */
 export function DynamicAttributeRow({
   attribute,
@@ -57,7 +57,10 @@ export function DynamicAttributeRow({
             />
           </span>
           {definition !== undefined && summary !== undefined && (
-            <span title={summary} className="min-w-0 flex-1 truncate text-sm">
+            <span
+              title={summary}
+              className="min-w-0 flex-1 text-sm wrap-anywhere"
+            >
               <DefinitionSummary definition={definition} context={context} />
             </span>
           )}

@@ -1,4 +1,10 @@
 import type { IntlShape } from '@codaco/app-i18n/messages';
+import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type {
   Codebook,
   DynamicValueRole,
@@ -10,7 +16,6 @@ import { namingFor } from '../fields/dynamicText/valueNaming.ts';
 import type { RuleDraft } from '../rules/rule.ts';
 import { functionRuleReadingOf } from '../rules/ruleCodebookSource.ts';
 import type { ShortRuleReading } from '../rules/shortRuleSentence.ts';
-import { testId, testOptionId, testTypeId, testVariableId } from './testId.ts';
 
 const PERSON = testTypeId('person');
 const KNOWS = testTypeId('knows');

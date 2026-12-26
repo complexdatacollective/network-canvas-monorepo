@@ -5,6 +5,11 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type Functions,
   NODE_TYPE_SORT_KEY,
@@ -17,7 +22,6 @@ import {
 
 import { RuleCodebookProvider } from '../rules/ruleCodebookSource.ts';
 import { useStageFunctionRules } from '../rules/stageFunctionRules.ts';
-import { testId, testTypeId, testVariableId } from '../testing/testId.ts';
 import {
   type EditorOwner,
   EditorOwnerContext,

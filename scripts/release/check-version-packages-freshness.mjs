@@ -38,16 +38,20 @@ export function unconsumedChangesets(changesets, ignored) {
   return changesets.filter((cs) => !isIgnoredLaneChangeset(cs, ignored));
 }
 
-function main() {
-  const changesetDir = join(process.cwd(), '.changeset');
+// The changesets of a checked-out tree that `changeset version` would consume.
+export function normalLaneChangesets(repoRoot) {
+  const changesetDir = join(repoRoot, '.changeset');
   const config = JSON.parse(
     readFileSync(join(changesetDir, 'config.json'), 'utf8'),
   );
-  const ignored = new Set(config.ignore ?? []);
-  const unconsumed = unconsumedChangesets(
+  return unconsumedChangesets(
     readChangesets(changesetDir),
-    ignored,
+    new Set(config.ignore ?? []),
   );
+}
+
+function main() {
+  const unconsumed = normalLaneChangesets(process.cwd());
 
   if (unconsumed.length === 0) {
     console.log(

@@ -28,6 +28,7 @@ import {
 } from '../fields/dynamicText/NodeTypeChoice.tsx';
 import { labelWordingMessages } from '../fields/dynamicText/WordingPopover.tsx';
 import DialogForm, { type DialogFormErrors } from '../form/DialogForm.tsx';
+import { useWriteRefusal } from '../form/stageEditorContext.ts';
 import { codebookDefinitionProblems } from '../localization/dynamicAttributeProblems.ts';
 import { useCodebookDynamicAttributes } from '../localization/useCodebookDynamicAttributes.ts';
 import { codebookLabel } from '../rules/ruleCodebook.ts';
@@ -52,7 +53,9 @@ const messages = defineMessages({
  * is the label of every node of the type. Save writes the Label, with the
  * conditions and functions that it reads (`useCodebookDynamicAttributes`):
  * with the stage inside a stage editor, and to the codebook elsewhere. Cancel
- * changes nothing. In text that cannot be edited it only shows the Label.
+ * changes nothing. In text that cannot be edited it only shows the Label. If
+ * the text becomes read-only while the dialog is open, the dialog keeps what
+ * was typed and refuses to save it.
  *
  * For an end of an edge, whose node can be of any type, a dialog first asks
  * which node type's Label to edit: the types that the protocol's stages
@@ -130,6 +133,8 @@ function NodeTypeLabelDialog({
   const { saveLabel } = useCodebookDynamicAttributes();
   // Text that cannot be edited opens its Labels to read only.
   const { editable } = useDynamicTextEnvironment();
+  const [openedEditable] = useState(editable);
+  const writeRefusal = useWriteRefusal();
   const stored = recordOf(readOwnProperty<unknown>(codebook.node, nodeType));
   // The Label as the dialog opened. Only the researcher's own changes are
   // written: `stored` is read again on every render, and a change made
@@ -152,7 +157,7 @@ function NodeTypeLabelDialog({
     stored,
   };
 
-  if (!editable) {
+  if (!openedEditable) {
     return (
       <Dialog
         open={open}
@@ -183,6 +188,7 @@ function NodeTypeLabelDialog({
       onClose={onClose}
       title={title}
       document={opened}
+      unavailable={editable ? undefined : writeRefusal}
       submitLabel={intl.formatMessage(commonMessages.save)}
       finalFocus={finalFocus}
       validate={(values): DialogFormErrors | undefined => {
@@ -200,6 +206,7 @@ function NodeTypeLabelDialog({
           : { formErrors: [problem.message] };
       }}
       onSubmit={async (values): Promise<DialogFormErrors | undefined> => {
+        if (!editable) return { formErrors: [writeRefusal] };
         const draft = recordOf(values.label);
         if (isEqual(draft, opened.label)) return undefined;
         const outcome = await saveLabel(

@@ -1,0 +1,101 @@
+import React, { useContext, useMemo } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+
+import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
+import Rule from './Rule.tsx';
+import SummaryContext from './SummaryContext.tsx';
+import { SummaryDynamicValuesContext } from './SummaryText.tsx';
+import { useStageNaming } from './useStageNaming.ts';
+
+const messages = defineMessages({
+  join: {
+    id: 'protocolBuilder.query.sentence.join',
+    defaultMessage: '{join, select, AND {and} OR {or} other {}}',
+    description:
+      'How adjacent network-filter rules combine. AND and OR are protocol identifiers; translate their displayed labels only.',
+  },
+});
+
+type JoinProps = {
+  value?: string;
+};
+
+/**
+ * The printable-summary separator between two rules, reading how they combine
+ * ("and"/"or"). The editable rule list keeps this information in its Rule
+ * Matching field instead of repeating it between cards.
+ */
+const Join = ({ value = '' }: JoinProps) => {
+  const intl = useAppIntl();
+  return (
+    <div className="w-full py-5 text-center text-current/70 uppercase italic">
+      {intl.formatMessage(messages.join, { join: value })}
+    </div>
+  );
+};
+
+export type FilterType = {
+  join?: string;
+  rules: Array<{
+    type: string;
+    options: Record<string, unknown>;
+  }>;
+};
+
+type RulesProps = {
+  filter?: FilterType | null;
+};
+
+/** The functions of the stage being summarized, as its rules name them. */
+const useStageFunctions = () => {
+  const { protocol } = useContext(SummaryContext);
+  const site = useContext(SummaryDynamicValuesContext);
+  const naming = useStageNaming();
+  const { codebook } = protocol;
+  return useMemo(
+    () =>
+      site === undefined || naming === undefined
+        ? undefined
+        : functionRuleReadingOf({
+            functions: site.context.functions ?? {},
+            codebook,
+            naming,
+          }),
+    [codebook, naming, site],
+  );
+};
+
+const Rules = ({ filter = null }: RulesProps) => {
+  const { protocol } = useContext(SummaryContext);
+  const functions = useStageFunctions();
+
+  if (!filter) {
+    return null;
+  }
+
+  const { join, rules } = filter;
+
+  return (
+    <div>
+      {rules.map((rule, index) => {
+        const key = `rule-${rule.type}-${JSON.stringify(rule.options)}`;
+        return (
+          <React.Fragment key={key}>
+            <div className="flex w-full grow items-center gap-6 not-last:mb-2.5">
+              <Rule
+                rule={rule}
+                codebook={protocol.codebook}
+                functions={functions}
+              />
+            </div>
+            {index !== rules.length - 1 && join && <Join value={join} />}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+};
+
+export default Rules;

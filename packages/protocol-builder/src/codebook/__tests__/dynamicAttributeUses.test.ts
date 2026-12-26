@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  definitionsUsing,
+  dynamicAttributeUses,
+} from '@codaco/protocol-builder-core/derived/dynamicAttributes';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type CodebookDynamicAttribute,
   dynamicValueNameFor,
@@ -10,12 +18,6 @@ import {
   functionName,
   nodeTypeFixture,
 } from '@codaco/protocol-validation/testing';
-
-import { testId, testTypeId } from '../../testing/testId.ts';
-import {
-  definitionsUsing,
-  dynamicAttributeUses,
-} from '../dynamicAttributeUses.ts';
 
 const PERSON = testTypeId('person');
 const FRIENDS = testTypeId('friends');

@@ -5,6 +5,10 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import { findRuleEditor } from '../../../rules/__tests__/ruleEditorSteps.ts';
 import type { RuleDraft } from '../../../rules/rule.ts';
@@ -19,7 +23,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import BuilderSection from '../../BuilderSection.tsx';
 import InterviewerGuidanceSection from '../../interviewer-guidance/InterviewerGuidanceSection.tsx';
 import SkipLogicSection from '../SkipLogicSection.tsx';
@@ -749,6 +752,39 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
+  });
+
+  // The section after it adds a field while the rules are first checked.
+  it('shows the problem of a stored rule when a later section has a field', async () => {
+    renderStageEditor({
+      stage: stageHolding({
+        interviewScript: { en: 'Read this aloud.' },
+        skipLogic: {
+          action: 'SHOW',
+          filter: {
+            rules: [
+              {
+                id: testId('rule-a'),
+                type: 'node',
+                options: {
+                  type: PERSON,
+                  attribute: CONTACT_TYPE,
+                  operator: 'INCLUDES',
+                  value: ['retired'],
+                },
+              },
+            ],
+          },
+        },
+      }),
+      sections: editorSections,
+    });
+
+    expect(
+      await screen.findByText(
+        'This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.',
+      ),
+    ).toBeVisible();
   });
 
   /**

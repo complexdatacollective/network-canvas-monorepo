@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   CurrentProtocolSchema,
   type Stage,
@@ -13,7 +18,6 @@ import {
 } from '@codaco/protocol-validation/testing';
 
 import { functionValue } from '../../../testing/dynamicAttributeProtocol.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { encryptionBlockersOf } from '../encryptionBlockers.ts';
 
 const PERSON = testTypeId('person');

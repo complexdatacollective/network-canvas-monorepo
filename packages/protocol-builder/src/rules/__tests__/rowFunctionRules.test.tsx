@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { narrativeSections } from '../../editors/narrative/__tests__/narrativeFixtures.tsx';
 import { useStageValue } from '../../form/stageFormHooks.ts';
@@ -15,7 +16,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { chooseFunction, findRuleEditor, saveRule } from './ruleEditorSteps.ts';
 
 const PERSON = fixtureTypeId('node', 'person');

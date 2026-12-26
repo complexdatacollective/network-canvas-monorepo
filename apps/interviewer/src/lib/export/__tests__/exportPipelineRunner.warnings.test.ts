@@ -53,7 +53,7 @@ const session: InterviewExportInput = {
     edges: [],
     ego: { _uid: 'ego-1', attributes: {} },
   },
-  protocolHash: 'hash-1',
+  protocolKey: 'hash-1',
 };
 
 describe('runPipelineWithData with an answer GraphML cannot store', () => {

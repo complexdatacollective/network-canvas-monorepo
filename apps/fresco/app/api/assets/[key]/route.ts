@@ -1,8 +1,10 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
+import { getAdmittedSession } from '~/lib/auth/guards';
 import { prisma } from '~/lib/db';
-import { getS3Bucket, getS3PublicClient } from '~/lib/storage/layers/S3Client';
+import { getS3Public } from '~/lib/storage/layers/S3Client';
+import { HAS_FILE } from '~/lib/storage/storedFile';
 
 // Must exceed the longest plausible interview session so cached redirect
 // targets keep working for ranged media requests.
@@ -65,6 +67,27 @@ function getExtension(key: string): string {
   return match ? match[0].toLowerCase() : '';
 }
 
+async function isPermitted(key: string): Promise<boolean> {
+  const asset = await prisma.asset.findUnique({
+    where: { key, ...HAS_FILE },
+    select: { key: true },
+  });
+  if (asset) return true;
+
+  const protocol = await prisma.protocol.findFirst({
+    where: { originalFileKey: key },
+    select: { id: true },
+  });
+  if (protocol) return true;
+
+  // A file that was uploaded but is not in use yet is for researchers only.
+  const upload = await prisma.unreferencedFile.findFirst({
+    where: { key, claimedAt: null },
+    select: { key: true },
+  });
+  return upload !== null && (await getAdmittedSession()) !== null;
+}
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ key: string }> },
@@ -75,30 +98,15 @@ export async function GET(
     return Response.json({ error: 'Invalid asset key' }, { status: 400 });
   }
 
-  // Only sign GETs for keys actually referenced by a stored asset or a
-  // protocol's original file. Without this the route is an oracle that will
-  // sign a GET for any object name in the bucket.
-  const asset = await prisma.asset.findUnique({
-    where: { key },
-    select: { key: true },
-  });
-  let permitted = asset !== null;
-  if (!permitted) {
-    const protocol = await prisma.protocol.findFirst({
-      where: { originalFileKey: key },
-      select: { id: true },
-    });
-    permitted = protocol !== null;
-  }
-  if (!permitted) {
+  // Only sign GETs for keys actually referenced by a stored asset, a
+  // protocol's original file or a recorded upload. Without this the route is
+  // an oracle that will sign a GET for any object name in the bucket.
+  if (!(await isPermitted(key))) {
     return Response.json({ error: 'Asset not found' }, { status: 404 });
   }
 
   try {
-    const [client, bucket] = await Promise.all([
-      getS3PublicClient(),
-      getS3Bucket(),
-    ]);
+    const { client, bucket } = await getS3Public();
 
     const ext = getExtension(key);
     const disposition = INLINE_SAFE_EXTENSIONS.has(ext)

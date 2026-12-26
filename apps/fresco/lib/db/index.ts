@@ -53,4 +53,9 @@ const globalForPrisma = globalThis as unknown as {
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
+/** What an interactive transaction gives to its callback. */
+export type TransactionClient = Parameters<
+  Parameters<typeof prisma.$transaction>[0]
+>[0];
+
 if (env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;

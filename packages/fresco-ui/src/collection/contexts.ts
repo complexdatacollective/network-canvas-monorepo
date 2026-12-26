@@ -69,6 +69,9 @@ export const CollectionItemContext =
 /** Whether rendered items keep their native link/button semantics. */
 export const NativeItemSemanticsContext = createContext(false);
 
+/** Whether the collection is a grid, because its items contain controls. */
+export const ItemsContainControlsContext = createContext(false);
+
 /**
  * Context for the SelectionManager.
  * Provides access to selection operations throughout the component tree.

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type {
   CurrentProtocol,
@@ -12,7 +12,6 @@ import type {
   Stage,
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import NestedDraftReclaimDialog from '~/components/NestedDraftReclaimDialog';
 import createTimeline from '~/ducks/middleware/timeline';
 import activeProtocol, {
@@ -24,13 +23,14 @@ import app, {
 } from '~/ducks/modules/app';
 import protocols from '~/ducks/modules/protocols';
 import protocolValidation from '~/ducks/modules/protocolValidation';
-import { renderQueuedMessage } from '~/test/renderQueuedMessage';
-
+import { openStage } from '~/protocolBuilder/editorDrafts';
 import {
   closeStageDraft,
   publishStageDraft,
-  readStageDraft,
-} from '../stageDraftBeacon';
+  useNestedDraft,
+} from '~/test/editorDrafts';
+import { renderQueuedMessage } from '~/test/renderQueuedMessage';
+
 import StageDraftConflictDialog from '../StageDraftConflictDialog';
 
 const STAGE_ID = ProtocolObjectIdSchema.parse(
@@ -120,7 +120,7 @@ const renderDialog = (store: TestStore) =>
 // A variable, entity-type, array-row or rule editor, open with its own values
 // in its own form store. `dirty` says whether anything has been typed into it.
 const NestedEditor = ({ dirty }: { dirty: boolean }) => {
-  useNestedDraft(true, () => dirty);
+  useNestedDraft(() => dirty);
   return null;
 };
 
@@ -224,7 +224,7 @@ describe('StageDraftConflictDialog', () => {
     await waitFor(() => {
       expect(openDialogMock).toHaveBeenCalled();
     });
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
     expect(mockSetLocation).not.toHaveBeenCalled();
   });
 
@@ -238,7 +238,7 @@ describe('StageDraftConflictDialog', () => {
     await waitFor(() => {
       expect(openDialogMock).toHaveBeenCalledTimes(1);
     });
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
     expect(downloadActiveProtocol).not.toHaveBeenCalled();
   });
 
@@ -268,7 +268,7 @@ describe('StageDraftConflictDialog', () => {
     await waitFor(() => {
       expect(openDialogMock).toHaveBeenCalledTimes(2);
     });
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
     expect(renderQueuedMessage(lastChoiceDialog().description)).toMatch(
       /has been downloaded/i,
     );
@@ -288,7 +288,7 @@ describe('StageDraftConflictDialog', () => {
       unsaved: true,
       editing: true,
     });
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
     store.dispatch(setProtocolLockState('reclaim-blocked'));
     openDialogMock
       .mockResolvedValueOnce('download')

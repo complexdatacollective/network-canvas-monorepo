@@ -1,21 +1,13 @@
-import { useEffect } from 'react';
-import { useSelector } from 'react-redux';
-
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
+import ProtocolSummaryPage from '@codaco/protocol-builder/summary/ProtocolSummaryPage';
 import PageHeading from '~/components/ProjectNav/PageHeading';
 import { pageInsetClasses } from '~/components/ProjectNav/pageInset';
-import AssetManifest from '~/lib/ProtocolSummary/components/AssetManifest';
-import Codebook from '~/lib/ProtocolSummary/components/Codebook';
-import Contents from '~/lib/ProtocolSummary/components/Contents';
-import Cover from '~/lib/ProtocolSummary/components/Cover';
-import InterfaceText from '~/lib/ProtocolSummary/components/InterfaceText';
-import PrintedPage from '~/lib/ProtocolSummary/components/PrintedPage';
-import Stages from '~/lib/ProtocolSummary/components/Stages';
-import SummaryContext from '~/lib/ProtocolSummary/components/SummaryContext';
-import { getCodebookIndex } from '~/lib/ProtocolSummary/helpers';
-import { getProtocolAsShown, getProtocolName } from '~/selectors/protocol';
+import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';
+import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
+
 const messages = defineMessages({
   protocolSummary: {
     id: 'architect.pages.summaryPage.protocolSummary',
@@ -32,65 +24,26 @@ const messages = defineMessages({
   },
 });
 
+const BARS = hostBarsStyle({
+  top: `var(${NAV_HEIGHT_VARIABLE})`,
+  bottom: `var(${ACTION_TOOLBAR_REACH_VARIABLE}, 6rem)`,
+});
+
 const SummaryPage = () => {
   const intl = useAppIntl();
-  // Toggle a document-level class so global stylesheets can switch <html>
-  // and <body> into the summary "paged" layout. The class name avoids
-  // `print` because Tailwind's `print:` variant makes that token noisy to
-  // grep for.
-  useEffect(() => {
-    document.documentElement.classList.add('summary-view');
-    return () => {
-      document.documentElement.classList.remove('summary-view');
-    };
-  }, []);
-  // The protocol with the wording a participant is shown written out, so the
-  // summary prints Network Canvas's wording where the protocol holds none.
-  const protocol = useSelector(getProtocolAsShown);
-  const protocolName = useSelector(getProtocolName);
-  const index = getCodebookIndex(protocol);
-  // Unreachable: ProtocolRouteGuard renders no /protocol route without a
-  // protocol, which is what replaced the unbounded "Loading protocol..." state
-  // this page used to sit in forever. Kept because it is the narrowing that
-  // SummaryContext's non-nullable `protocol` and `protocolName` require.
-  if (!protocol || protocolName === undefined) {
-    return null;
-  }
   return (
-    <SummaryContext.Provider
-      value={{
-        protocol,
-        protocolName,
-        index,
-      }}
-    >
-      <div className="w-full">
-        <div className={cx(pageInsetClasses, 'w-full print:hidden')}>
-          <PageHeading
-            title={intl.formatMessage(messages.protocolSummary)}
-            description={intl.formatMessage(
-              messages.belowIsAComprehensiveSummaryOf,
-            )}
-          />
-        </div>
-        {/* Attribute pills, each alone in a table cell, are drawn smaller. A
-          pill in a line of text is left alone: it is already sized to the
-          text, and a transform would leave its full width blank beside it. */}
-        <div className="protocol-summary-surface mt-6 [&_.variable-pill:not([data-variable-pill-size=inline])]:origin-left [&_.variable-pill:not([data-variable-pill-size=inline])]:scale-[0.8] rtl:[&_.variable-pill:not([data-variable-pill-size=inline])]:origin-right">
-          <PrintedPage first>
-            <Cover />
-          </PrintedPage>
-          <PrintedPage>
-            <Contents />
-          </PrintedPage>
-
-          <Stages />
-          <Codebook />
-          <AssetManifest />
-          <InterfaceText />
-        </div>
+    <div className="w-full" style={BARS}>
+      <div className={cx(pageInsetClasses, 'w-full print:hidden')}>
+        <PageHeading
+          title={intl.formatMessage(messages.protocolSummary)}
+          description={intl.formatMessage(
+            messages.belowIsAComprehensiveSummaryOf,
+          )}
+        />
       </div>
-    </SummaryContext.Provider>
+      <ProtocolSummaryPage showHeading={false} />
+    </div>
   );
 };
+
 export default SummaryPage;

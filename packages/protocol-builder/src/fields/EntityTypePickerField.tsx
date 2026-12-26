@@ -55,7 +55,6 @@ import {
   usePendingNodeShapes,
 } from '../codebook/useNodeShapeSvgs.ts';
 import { withoutLabelPlate } from '../codebook/withoutLabelPlate.ts';
-import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import {
   StageEditorFormContext,
   useStageEditorForm,
@@ -475,16 +474,17 @@ const DELETED_TARGET_TITLES = defineMessages({
  * render away from the closure that resumes, so it is read live.
  */
 function useRefuseUneditableChange(): (controlUneditable?: boolean) => boolean {
-  const { readOnly, reportRefusedWrite } = useStageEditorForm();
+  const { readOnly, writeRefusal, reportRefusedWrite } = useStageEditorForm();
   const liveReadOnly = useLatest(readOnly);
+  const liveRefusal = useLatest(writeRefusal);
 
   return useCallback(
     (controlUneditable = false) => {
       if (!liveReadOnly() && !controlUneditable) return false;
-      reportRefusedWrite(READ_ONLY_MESSAGE);
+      reportRefusedWrite(liveRefusal());
       return true;
     },
-    [liveReadOnly, reportRefusedWrite],
+    [liveReadOnly, liveRefusal, reportRefusedWrite],
   );
 }
 
@@ -633,6 +633,7 @@ function EntityOption({
   readOnly,
   edgeTraits,
   unavailable,
+  takesErrorFocus = false,
   inputRef,
   onSelect,
 }: Readonly<{
@@ -653,6 +654,8 @@ function EntityOption({
    * with a reason can still be unticked.
    */
   unavailable?: Unavailable;
+  /** Whether focus comes here when a save is refused because of the choice. */
+  takesErrorFocus?: boolean;
   /** Given the option's input, so that an editor it opened can return there. */
   inputRef?: (element: HTMLInputElement | null) => void;
   onSelect: () => void;
@@ -789,6 +792,7 @@ function EntityOption({
           ref={setInput}
           type="radio"
           className="peer sr-only"
+          {...(takesErrorFocus && { 'data-field-focus-target': 'invalid' })}
           name={groupName}
           value={option.value}
           // The type's own name, stated on the control rather than left to be
@@ -1223,6 +1227,14 @@ function EntityTypeChoices({
     entityType !== 'edge' || (isMissing && typeId === value)
       ? {}
       : { edgeTraits: edgeTraits(typeId) };
+  const canTakeFocus = ({ value: typeId }: RuleEntityTypeOption) =>
+    !disabled && !(isMissing && typeId === value);
+  const errorFocus =
+    ariaInvalid === true
+      ? (options.find(
+          (option) => option.value === value && canTakeFocus(option),
+        ) ?? options.find(canTakeFocus))
+      : undefined;
 
   return (
     <div
@@ -1269,6 +1281,7 @@ function EntityTypeChoices({
                 readOnly={readOnly}
                 {...edgeTraitsOf(option.value)}
                 {...unavailableOf(option.value)}
+                takesErrorFocus={option === errorFocus}
                 inputRef={(element) => {
                   if (element === null) {
                     optionInputs?.current.delete(option.value);

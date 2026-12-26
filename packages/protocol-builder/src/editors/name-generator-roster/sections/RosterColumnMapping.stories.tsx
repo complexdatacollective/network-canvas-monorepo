@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../../StageEditor.tsx';
 import { chooseOption } from '../../../testing/chooseOptionStories.ts';
@@ -11,7 +12,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { nameGeneratorRosterStageEditor } from '../NameGeneratorRosterStageEditor.ts';
 
 const PERSON = { entity: 'node', typeName: 'person' } as const;

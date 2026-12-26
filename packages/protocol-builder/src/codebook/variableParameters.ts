@@ -1,5 +1,6 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
+import { isLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   ComponentTypes,
   DATE_RESOLUTION,
@@ -9,10 +10,7 @@ import {
   VariableTypes,
 } from '@codaco/protocol-validation';
 
-import {
-  isLocalizedString,
-  translationText,
-} from '../localization/localizedText.ts';
+import { translationText } from '../localization/localizedText.ts';
 
 const messages = defineMessages({
   resolutionFull: {
@@ -137,7 +135,7 @@ export const DEFAULT_DATE_RESOLUTION = 'full';
  * unoffered, but the sentences are not assembled from it: a label built by
  * gluing a phrase to a format string is a label no translator can move around.
  */
-export const DATE_RESOLUTION_LABELS = {
+const DATE_RESOLUTION_LABELS = {
   full: messages.resolutionFull,
   month: messages.resolutionMonth,
   year: messages.resolutionYear,

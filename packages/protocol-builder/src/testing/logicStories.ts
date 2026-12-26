@@ -1,12 +1,16 @@
 import { expect, userEvent, waitFor } from 'storybook/test';
 
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { LogicState } from '../fields/dynamicText/logicModel.ts';
 import type { ConditionScope } from '../rules/conditionScope.ts';
 import type { RuleDraft } from '../rules/rule.ts';
-import { testId, testTypeId, testVariableId } from './testId.ts';
 
 /**
  * What the stories of the settings of logic share: a node type with an

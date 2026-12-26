@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import type { FieldText } from '../../../localization/messageDocument.ts';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   fieldCollecting,
   fieldsAfterEdit,

@@ -20,6 +20,8 @@ export type GestureDrag = {
    * touch drags in every direction at once, as on a canvas.
    */
   scroll: ScrollAxes | 'none';
+  /** False when a finger does not drag. A mouse and a pen still do. */
+  touch?: boolean;
   /** Called once, when movement crosses the drag distance. */
   onStart: (event: PointerEvent) => void;
   /** Called for every movement of the drag, including the first. */
@@ -97,6 +99,7 @@ type LiveDrag = {
 
 type LiveGesture = {
   pointerId: number;
+  pointerType: string;
   origin: { x: number; y: number };
   /**
    * The axes a touch drag shares its gesture with, fixed when the finger
@@ -204,6 +207,8 @@ class GestureRecognizer {
   private published = new Map<ParticipantHandle, GestureState>();
   private readonly element: HTMLElement;
   private readonly onEmpty: () => void;
+  /** Stops waiting for the release of a press whose drag Escape cancelled. */
+  private stopAwaitingRelease: () => void = () => undefined;
 
   constructor(element: HTMLElement, onEmpty: () => void) {
     this.element = element;
@@ -287,8 +292,11 @@ class GestureRecognizer {
     );
   }
 
-  private dragOwner() {
-    return this.active().find((participant) => participant.options.drag);
+  private dragOwner(pointerType: string) {
+    return this.active().find(
+      ({ options: { drag } }) =>
+        drag && (pointerType !== 'touch' || drag.touch !== false),
+    );
   }
 
   private assertOneDrag() {
@@ -319,19 +327,21 @@ class GestureRecognizer {
       this.endGesture(null, true);
     }
 
+    this.stopAwaitingRelease();
     this.suppression.disarm();
     const active = this.active();
     for (const participant of active) participant.options.onGestureStart?.();
     // A fresh gesture either way: it simply cannot become a hold or a drag.
     if (event.button !== 0 || active.length === 0) return;
 
-    const drag = this.dragOwner()?.options.drag;
+    const drag = this.dragOwner(event.pointerType)?.options.drag;
     const sharedAxes = drag && drag.scroll !== 'none' ? drag.scroll : NO_SCROLL;
     // Mouse movement never scrolls, so a mouse gesture has no axes to share.
     const axes = event.pointerType === 'mouse' || !drag ? null : sharedAxes;
 
     const gesture: LiveGesture = {
       pointerId: event.pointerId,
+      pointerType: event.pointerType,
       origin: { x: event.clientX, y: event.clientY },
       axes,
       captured: false,
@@ -371,6 +381,16 @@ class GestureRecognizer {
     // The window lost the pointer without a release (an app switch, or a
     // release outside the browser). Nothing else will end the sequence.
     const handleBlur = () => this.endGesture(null, true);
+    // Heard on the window, before anything else: a pointer drag leaves focus
+    // wherever it was, and Escape must cancel the drag without also closing a
+    // dialog around it. Without a drag, Escape is not the gesture's.
+    const handleKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== 'Escape' || !gesture.drag) return;
+      keyEvent.preventDefault();
+      keyEvent.stopPropagation();
+      this.endGesture(null, true);
+      this.swallowClickOfRelease(gesture.pointerId);
+    };
 
     // Listening on the window rather than the element catches releases away
     // from it, and keeps the gesture going after the element has gone.
@@ -379,12 +399,14 @@ class GestureRecognizer {
     window.addEventListener('pointercancel', handleEnd);
     window.addEventListener('scroll', handleScroll, true);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('keydown', handleKeyDown, true);
     gesture.detach = () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleEnd);
       window.removeEventListener('pointercancel', handleEnd);
       window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
 
     const holds = active.some((participant) => participant.options.onHold);
@@ -445,7 +467,7 @@ class GestureRecognizer {
     // not read as a tap.
     if (gesture.still) this.interruptHold(gesture);
 
-    const owner = this.dragOwner();
+    const owner = this.dragOwner(gesture.pointerType);
     const callbacks = owner?.options.drag;
     if (!owner || !callbacks) return;
     event.preventDefault();
@@ -521,6 +543,31 @@ class GestureRecognizer {
     drag?.callbacks.onEnd(event ?? drag.lastEvent, { cancelled });
     this.suppression.expire();
     if (this.participants.size === 0) this.detachElement();
+  }
+
+  /**
+   * The drag is over but the pointer is still down. The click that its release
+   * may produce belongs to the cancelled drag, so it stays swallowed until
+   * then, however long that takes.
+   */
+  private swallowClickOfRelease(pointerId: number) {
+    this.suppression.arm();
+    const settle = () => {
+      this.stopAwaitingRelease();
+      this.suppression.expire();
+    };
+    const handleRelease = (event: PointerEvent) => {
+      if (event.pointerId === pointerId) settle();
+    };
+    window.addEventListener('pointerup', handleRelease);
+    window.addEventListener('pointercancel', handleRelease);
+    window.addEventListener('blur', settle);
+    this.stopAwaitingRelease = () => {
+      this.stopAwaitingRelease = () => undefined;
+      window.removeEventListener('pointerup', handleRelease);
+      window.removeEventListener('pointercancel', handleRelease);
+      window.removeEventListener('blur', settle);
+    };
   }
 
   private clearHoldTimer(gesture: LiveGesture) {

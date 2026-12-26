@@ -37,6 +37,7 @@ import {
   mountedPathsOf,
 } from './documentFromSubmission.ts';
 import { EditedRowContext, type EditedRowScope } from './editedRow.ts';
+import { useWriteRefusal } from './stageEditorContext.ts';
 
 /** One row of a list a section owns, as the stage document holds it. */
 export type RowValues = Record<string, unknown>;
@@ -479,13 +480,9 @@ export function RowDialog({
   const session = useRowEditorSession(item, index, isNewItem, expand);
   const rowSaved = useReleaseRowConditions(session?.open === true);
 
-  // `ArrayField` withdraws its save handler while the list is not accepting
-  // changes, and there is no editor to render then: a disabled or read-only
-  // list offers neither Add nor Edit, and neither state can arrive while a
-  // dialog is open — the dialog is modal, so the stage controls that disable a
-  // list are out of reach, and a stage somebody else holds is read-only from
-  // the moment it opens.
-  if (session === null || onSave === undefined) return null;
+  const writeRefusal = useWriteRefusal();
+
+  if (session === null) return null;
 
   return (
     <DialogForm
@@ -505,10 +502,15 @@ export function RowDialog({
           ? { size: 'editor' as const }
           : {}
         : { size: dialogSize })}
+      // `ArrayField` withdraws its save handler while the list is not accepting
+      // changes. That can happen while the dialog is open, because another
+      // person can take over the protocol, and the draft must not be lost.
+      unavailable={onSave === undefined ? writeRefusal : undefined}
       submitLabel={intl.formatMessage(
         session.isNewItem ? messages.addSubmit : commonMessages.save,
       )}
       onSubmit={async (_values, edited) => {
+        if (onSave === undefined) return { formErrors: [writeRefusal] };
         const outcome = beforeSave
           ? await beforeSave(edited, {
               ...(session.editIndex === undefined

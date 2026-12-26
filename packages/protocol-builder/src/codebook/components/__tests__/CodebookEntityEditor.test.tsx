@@ -18,6 +18,11 @@ import {
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
@@ -37,7 +42,6 @@ import {
   fixtureStageId,
   fixtureTypeId,
 } from '../../../testing/protocolFixture.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { CodebookEditorHost } from '../../__tests__/codebookEditorHost.tsx';
 import { codebookRefusalMessage } from '../../compoundFailureCopy.ts';
 import type { CodebookWriteOutcome } from '../../writes.ts';

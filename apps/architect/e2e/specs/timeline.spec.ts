@@ -65,7 +65,7 @@ function stagesOf(protocol: CurrentProtocol): Stage[] {
   }));
 }
 
-// The persisting edit this route offers `settleAfterRefusal`: ProtocolInfoCard
+// The persisting edit this route offers `settleAfterRefusal`: ProtocolDetailsCard
 // sits above the timeline, and its description field commits on blur. It
 // touches nothing the refusal specs assert on — stage order, stage count, and
 // the announcements they read are all untouched by a description change.
@@ -240,8 +240,8 @@ test('inserts a new Information stage at the clicked index', async ({
   const timeline = new Timeline(architectPage);
   await timeline.insertAt(insertIndex);
 
-  // NewStageScreen opens as a fullscreen dialog titled "Select an Interface
-  // Type" (Dialog `title` prop in NewStageScreen.tsx).
+  // StageChooserDialog opens as a fullscreen dialog titled "Select an Interface
+  // Type" (Dialog `title` prop in StageChooserDialog.tsx).
   await expect(
     architectPage.getByRole('dialog', { name: 'Select an Interface Type' }),
   ).toBeVisible();
@@ -260,7 +260,7 @@ test('inserts a new Information stage at the clicked index', async ({
     .getByRole('button', { name: 'Information', exact: true })
     .click();
 
-  // handleSelectInterface (NewStageScreen.tsx) builds the query string as
+  // handleChooseStageType (Timeline.tsx) builds the query string as
   // `type` then `insertAtIndex`, in that order.
   await architectPage.waitForURL(
     new RegExp(
@@ -330,7 +330,7 @@ test('blocks deleting a FamilyPedigree stage referenced by NarrativePedigree', a
   const timeline = new Timeline(architectPage);
   await timeline.deleteStage('Family Pedigree');
   // Guard shows an acknowledge dialog, not the destructive confirm. All of
-  // fresco-ui's `useDialog` dialogs (and NewStageScreen's inline `Dialog`)
+  // fresco-ui's `useDialog` dialogs (and StageChooserDialog's inline `Dialog`)
   // share one `Dialog` component built on a plain (non-alert) Base UI
   // `Dialog.Root`, so the accessible role is `dialog`, not `alertdialog`.
   const guardDialog = architectPage.getByRole('dialog', {

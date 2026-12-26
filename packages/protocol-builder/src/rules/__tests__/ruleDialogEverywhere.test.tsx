@@ -10,13 +10,17 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import { CaseRules } from '../../fields/dynamicText/CaseRules.tsx';
 import { useDynamicTextEnvironment } from '../../fields/dynamicText/editorEnvironment.ts';
 import { writeConditionsTo } from '../../fields/dynamicText/LogicSettingsControls.tsx';
 import { conditionIn } from '../../localization/conditionText.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { TextEnvironment } from '../../testing/textEnvironment.tsx';
 import type { RuleDraft } from '../rule.ts';
 import { useStageFunctionRules } from '../stageFunctionRules.ts';

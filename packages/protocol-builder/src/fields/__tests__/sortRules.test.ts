@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook, Functions } from '@codaco/protocol-validation';
 import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { enIntl, readMessage } from '../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { FunctionRuleSource } from '../dynamicText/editorEnvironment.ts';
 import { functionRowValue } from '../dynamicText/entityGroups.ts';
 import { namingFor } from '../dynamicText/valueNaming.ts';

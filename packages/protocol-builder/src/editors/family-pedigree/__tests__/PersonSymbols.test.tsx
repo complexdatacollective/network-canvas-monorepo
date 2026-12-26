@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
@@ -11,6 +11,8 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
+import { UntilTheEditorIsReadOnly } from '../../../testing/UntilTheEditorIsReadOnly.tsx';
+import PersonSymbolsControl from '../sections/PersonSymbolsControl.tsx';
 import {
   familyPedigreeEditor,
   shimMarkdownEditorMeasurement,
@@ -398,6 +400,53 @@ describe('the pedigree symbols choice', () => {
     );
 
     await waitFor(() => expect(shapeOf(harness)).toEqual(SEX_SYMBOLS));
+  });
+
+  it('says why nothing was replaced when the editor becomes read-only first', async () => {
+    const stopWriting = { now: () => undefined as void };
+    const harness = renderStageEditor({
+      stageId: 'family-pedigree-1',
+      sections: (
+        <UntilTheEditorIsReadOnly
+          onStop={(now) => {
+            stopWriting.now = now;
+          }}
+        >
+          <PersonSymbolsControl
+            personSubject={{ entity: 'node', type: FAMILY_MEMBER }}
+          />
+        </UntilTheEditorIsReadOnly>
+      ),
+    });
+    await harness.opened();
+    const handMade = {
+      default: 'circle',
+      dynamic: {
+        variable: IS_EGO,
+        type: 'discrete',
+        map: [{ value: true, shape: 'square' }],
+      },
+    };
+    receiveShape(harness, handMade);
+    await waitFor(async () =>
+      expect(await expectChosen(OPTION.codebook)).toHaveTextContent(
+        CODEBOOK.other,
+      ),
+    );
+
+    await choose(harness, OPTION.sex);
+    const replace = await screen.findByRole('button', {
+      name: 'Replace symbols',
+    });
+    act(() => stopWriting.now());
+    await harness.user.click(replace);
+
+    expect(
+      await screen.findByText(
+        'This stage is read-only, so your change was not made. It belongs to published version 3 of the protocol.',
+      ),
+    ).toBeInTheDocument();
+    expect(shapeOf(harness)).toEqual(handMade);
   });
 
   it('is disabled for a spectator', async () => {

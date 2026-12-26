@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type Condition,
   type FunctionUse,
@@ -40,7 +41,6 @@ import {
   IN_A_NARROW_WINDOW,
 } from '../../testing/layoutStories.ts';
 import { expectNotClipped } from '../../testing/logicStories.ts';
-import { testId } from '../../testing/testId.ts';
 import { StoredAttributeEditor } from './StoredAttributeEditor.tsx';
 
 const EDITED = testId('story/edited');

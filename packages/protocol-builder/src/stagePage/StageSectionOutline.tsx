@@ -1,0 +1,201 @@
+import { AlertCircle, Check, Circle, Lock, MinusCircle } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+
+import { formatMessageError } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import Surface from '@codaco/fresco-ui/layout/Surface';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+
+import { focusStageSection } from '../form/stageSections.ts';
+import type {
+  StageSection,
+  StageSectionsStore,
+  StageSectionStatus,
+} from '../stage-editor-contract.ts';
+import SectionOutlineItem from './SectionOutlineItem.tsx';
+
+/**
+ * What each state of a section is CALLED, read out after the section's own
+ * name and never shown on screen (the same state is drawn as a color and an
+ * icon). It is screen-reader text, so it stays English in every language. The
+ * record is keyed by the state itself so it stays exhaustive: a state added to
+ * `StageSectionStatus` with no words for it is a section a screen-reader user
+ * is told nothing about, and this is what turns that into a typecheck failure
+ * rather than a silence.
+ */
+const STATUS_LABELS = {
+  error: 'Has a problem',
+  incomplete: 'Not finished',
+  complete: 'Finished',
+  switchedOff: 'Switched off',
+  unavailable: 'Not available yet',
+} satisfies Record<StageSectionStatus, string>;
+
+/**
+ * Status is carried by an icon AND by words, never by colour alone: the five
+ * states are the difference between "you still have work here" and "this is
+ * done", which nobody should have to distinguish by hue.
+ */
+const STATUS_PRESENTATION: Record<
+  StageSectionStatus,
+  Readonly<{ label: string; icon: typeof Check; className: string }>
+> = {
+  error: {
+    label: STATUS_LABELS.error,
+    icon: AlertCircle,
+    className: 'text-destructive-ink',
+  },
+  incomplete: {
+    label: STATUS_LABELS.incomplete,
+    icon: Circle,
+    className: 'text-current/60',
+  },
+  complete: {
+    label: STATUS_LABELS.complete,
+    icon: Check,
+    className: 'text-success',
+  },
+  switchedOff: {
+    label: STATUS_LABELS.switchedOff,
+    icon: MinusCircle,
+    className: 'text-current/40',
+  },
+  unavailable: {
+    label: STATUS_LABELS.unavailable,
+    icon: Lock,
+    className: 'text-current/40',
+  },
+};
+
+/**
+ * The stage editor's section list, rendered beside the editor.
+ *
+ * One control per section, so a researcher editing a long stage can see how
+ * much of it is done and get to any part of it without scrolling. Where there
+ * is room it sits alongside the form and stays put while the form scrolls;
+ * where there is not, the same list becomes a row of chips above the form.
+ * It is the same navigation either way — one implementation, one set of
+ * semantics, and nothing that only works at one size.
+ *
+ * The page that draws it decides which column it goes in, and where in that
+ * column it starts.
+ */
+export default function StageSectionOutline({
+  sections,
+  currentSection,
+}: Readonly<{
+  sections: StageSectionsStore;
+  /** The key of the section that the open walkthrough's step is about. */
+  currentSection?: string | undefined;
+}>) {
+  const entries = useSyncExternalStore(
+    sections.subscribe,
+    sections.getSnapshot,
+    sections.getServerSnapshot,
+  );
+
+  if (entries.length === 0) return null;
+
+  return (
+    <nav
+      aria-label="Stage sections"
+      // `min-w-0`: a grid item's own minimum is its content, so without it the
+      // strip of sections below the two-column breakpoint makes this column as
+      // wide as the whole list — and the list's `overflow-x-auto` never has
+      // anything to scroll, while the page does.
+      //
+      // It sticks to the bottom of the host's bar rather than to the top of
+      // the page: the bar paints above this, so a list stuck at `top-0` loses
+      // its first rows behind it (`hostBarsStyle`).
+      //
+      // Where the list STARTS is the page's: it pads the column so the first
+      // row clears the title above the section cards. The padding is on the
+      // column and not here, so this still comes to rest under the host's bar
+      // rather than that far below it.
+      className="min-w-0 @min-[60rem]:sticky @min-[60rem]:top-(--protocol-builder-covered-top,0px)"
+    >
+      {/*
+        `contents` below the two-column breakpoint, so the row of chips above
+        the form keeps the layout and background it has always had.
+
+        `noContainer`: the wrapper Surface renders by default declares
+        `@container`, and the `@min-[60rem]` breakpoints here are asked of the
+        page's column, not of this 16rem card.
+      */}
+      <Surface
+        noContainer
+        spacing="xs"
+        shadow="sm"
+        className="@max-[60rem]:contents @min-[60rem]:max-h-[calc(var(--protocol-builder-page-height)-var(--protocol-builder-covered-top,0px))] @min-[60rem]:overflow-y-auto"
+      >
+        <ol className="flex list-none gap-2 overflow-x-auto p-0 @min-[60rem]:flex-col @min-[60rem]:overflow-visible">
+          {entries.map((section) => (
+            <li key={section.id} className="shrink-0">
+              <StageSectionOutlineItem
+                section={section}
+                current={section.sectionKey === currentSection}
+              />
+            </li>
+          ))}
+        </ol>
+      </Surface>
+    </nav>
+  );
+}
+
+function StageSectionOutlineItem({
+  section,
+  current,
+}: Readonly<{ section: StageSection; current: boolean }>) {
+  const intl = useAppIntl();
+  const presentation = STATUS_PRESENTATION[section.status];
+  const StatusIcon = presentation.icon;
+  // The control's own words come first, one problem at a time. A control
+  // showing a message beside itself has already said what is wrong in the
+  // vocabulary of the thing being edited, and repeating the schema's version
+  // of THAT underneath would be two accounts of one fault — so the editor
+  // publishes only the problems no field of the section is already stating.
+  // Every one of those is read out: a reference to a resource the protocol
+  // does not have, a type a collaborator deleted, because for those this is
+  // the only place it is written down.
+  //
+  // The problems are DECODED here rather than read as they were stored: the
+  // editor has no reader, so each one arrives as an encoded descriptor — or as
+  // a plain sentence a host or the protocol schema wrote, which the same call
+  // passes through untouched.
+  const statusLabel = presentation.label;
+  // Joined with a space rather than through `formatList`: these are whole
+  // sentences in sequence, not the members of a list, and "a, b and c" would
+  // read them as one thing that is three ways wrong.
+  const problems = section.problems
+    .map((sentence) => formatMessageError(sentence, intl) ?? sentence)
+    .join(' ');
+  const spokenStatus = problems ? `${statusLabel}.` : statusLabel;
+  const spokenProblems = problems ? ` ${problems}` : null;
+
+  return (
+    <SectionOutlineItem
+      onClick={() => focusStageSection(section.id)}
+      current={current ? 'step' : undefined}
+    >
+      <StatusIcon
+        aria-hidden
+        className={cx('size-4 shrink-0', presentation.className)}
+      />
+      <span className="truncate">{section.title}</span>
+      {/*
+        The status, and — when the problem is one only the schema can see —
+        what it is. A dangling resource reference has no field showing a
+        message beside it, so this list is the only place it is written down,
+        and reading it must not depend on seeing the colour of an icon.
+      */}
+      <span className="sr-only">
+        {/* The status is English screen-reader text; the problems are
+            decoded sentences in the researcher's language, so they stay
+            outside the English span. */}
+        <span lang="en">{spokenStatus}</span>
+        {spokenProblems}
+      </span>
+    </SectionOutlineItem>
+  );
+}

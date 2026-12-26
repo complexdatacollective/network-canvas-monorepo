@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CodebookDynamicAttribute,
   type Functions,
@@ -15,7 +16,6 @@ import {
   functionValue,
   KNOWS,
 } from '../../../testing/dynamicAttributeProtocol.ts';
-import { testId } from '../../../testing/testId.ts';
 import { DefinitionSentence, DefinitionSummary } from '../DefinitionValue.tsx';
 
 const CONDITION = testId('condition');

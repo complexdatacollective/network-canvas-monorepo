@@ -151,6 +151,7 @@ export default defineConfig({
             'es-toolkit/compat',
             'lucide-react',
             'motion/react',
+            'react-dropzone',
             'uuid',
             'zod',
           ],

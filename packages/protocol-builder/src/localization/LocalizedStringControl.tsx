@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { FieldValueProps } from '@codaco/fresco-ui/form/Field/types';
+import { withTranslation } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import type { LocalizedString } from '@codaco/protocol-validation';
 
 import { EditingLanguageSwitcher } from './EditingLanguageSwitcher.tsx';
@@ -15,7 +16,6 @@ import {
   resolveTranslation,
   translationText,
   withMessage,
-  withTranslation,
 } from './localizedText.ts';
 import { useEditingLanguage } from './ProtocolLocalization.tsx';
 

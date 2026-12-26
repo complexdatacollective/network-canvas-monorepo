@@ -141,8 +141,12 @@ function S3FieldEditor({
     setSaving(true);
     setError(null);
     try {
-      await setAppSetting(settingsKey, value);
-      setSavedValue(value);
+      const result = await setAppSetting(settingsKey, value);
+      if (result.success) {
+        setSavedValue(value);
+      } else {
+        setError(result.error);
+      }
     } catch (caught) {
       captureClientException(caught);
       setError(createMessageError(messages.copyFailedToSaveSetting));
@@ -170,8 +174,9 @@ function S3FieldEditor({
         </p>
       )}
       {value !== savedValue && (
-        <div className="mt-2 flex justify-end gap-2">
+        <div className="mt-2 flex items-center justify-end gap-2">
           <Button
+            size="sm"
             onClick={() => {
               setValue(savedValue);
             }}

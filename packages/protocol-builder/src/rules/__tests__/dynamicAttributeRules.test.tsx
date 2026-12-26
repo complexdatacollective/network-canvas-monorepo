@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { type Codebook, type Variable } from '@codaco/protocol-validation';
 
 import {
@@ -18,7 +23,6 @@ import {
 } from '../../testing/attributePicker.ts';
 import { attributeValue } from '../../testing/dynamicAttributeProtocol.ts';
 import { enIntl } from '../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   unmappedRuleProblem,
   withUnmappedAttributesUnavailable,

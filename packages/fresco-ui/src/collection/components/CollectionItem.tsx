@@ -4,6 +4,7 @@ import { memo, useCallback, useContext, useRef } from 'react';
 
 import {
   CollectionItemContext,
+  ItemsContainControlsContext,
   NativeItemSemanticsContext,
   useCollectionId,
   useSelectionManager,
@@ -28,6 +29,7 @@ function CollectionItemComponent<T>({
   const selectionManager = useSelectionManager();
   const collectionId = useCollectionId() ?? 'collection';
   const nativeItemSemantics = useContext(NativeItemSemanticsContext);
+  const itemsContainControls = useContext(ItemsContainControlsContext);
   const localRef = useRef<HTMLElement>(null);
 
   const { itemProps, isSelected, isFocused, isDisabled } = useSelectableItem({
@@ -46,7 +48,7 @@ function CollectionItemComponent<T>({
 
   // Extract DnD props, excluding ones that would override Collection's accessibility semantics:
   // - tabIndex: Collection uses roving tabindex (-1), DnD sets 0
-  // - role: Collection uses 'option', DnD sets 'button'
+  // - role: Collection uses 'option' or 'gridcell', DnD sets 'button'
   // - aria-label: Should come from rendered item (e.g., Node's label), not DnD's announcedName
   // - onKeyDown: Must be composed with Collection's handler (extracted separately below)
   const {
@@ -146,7 +148,7 @@ function CollectionItemComponent<T>({
     : {
         'ref': combinedRef,
         'tabIndex': itemProps.tabIndex,
-        'role': 'option',
+        'role': itemsContainControls ? 'gridcell' : 'option',
         // An option that can be selected always states whether it is, so a
         // screen reader can say "not selected". A collection with no
         // selection says nothing.

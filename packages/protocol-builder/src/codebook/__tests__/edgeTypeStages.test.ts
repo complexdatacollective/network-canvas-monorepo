@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   collectEntityTypeUses,
   dynamicValueNameFor,
@@ -10,7 +15,6 @@ import {
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   heldByDraft,
   stagesLeftWithoutWork,

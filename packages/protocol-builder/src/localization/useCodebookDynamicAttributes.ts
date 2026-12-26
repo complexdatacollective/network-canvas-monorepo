@@ -9,6 +9,7 @@ import type {
 import {
   ownerWithDefinitions,
   ownerWithDynamicAttribute,
+  ownerWithoutDynamicAttribute,
 } from '../codebook/codebookOwners.ts';
 import {
   documentWithEntityProperties,
@@ -42,6 +43,14 @@ export type CodebookDynamicAttributeWrites = Readonly<{
     owner: CodebookSubject,
     id: string,
     result: DynamicAttributeResult,
+  ) => Promise<CodebookWriteOutcome>;
+  /**
+   * Deletes the dynamic attribute `id` of `owner`. What uses the attribute is
+   * not looked for here.
+   */
+  deleteDynamicAttribute: (
+    owner: CodebookSubject,
+    id: string,
   ) => Promise<CodebookWriteOutcome>;
   /**
    * Writes the Label of the node type `type`, with the conditions and
@@ -98,6 +107,14 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
     [writeOwner],
   );
 
+  const deleteDynamicAttribute = useCallback(
+    (owner: CodebookSubject, id: string) =>
+      writeOwner(owner, (document) =>
+        ownerWithoutDynamicAttribute(document, id),
+      ),
+    [writeOwner],
+  );
+
   const saveLabel = useCallback(
     (type: string, label: Label, definitions: TextDefinitions) =>
       writeOwner({ entity: 'node', type }, (document) =>
@@ -107,7 +124,7 @@ export function useCodebookDynamicAttributes(): CodebookDynamicAttributeWrites {
   );
 
   return useMemo(
-    () => ({ saveDynamicAttribute, saveLabel }),
-    [saveDynamicAttribute, saveLabel],
+    () => ({ saveDynamicAttribute, deleteDynamicAttribute, saveLabel }),
+    [saveDynamicAttribute, deleteDynamicAttribute, saveLabel],
   );
 }

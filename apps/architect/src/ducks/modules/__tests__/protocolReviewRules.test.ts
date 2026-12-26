@@ -2,30 +2,10 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { testOptionId } from '@codaco/protocol-builder/testing/testId';
 import type {
   Finding,
   ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
-import {
-  createProtocolObjectId,
-  type CurrentProtocol,
-} from '@codaco/protocol-validation';
-import { timelineActions } from '~/ducks/middleware/timeline';
-import {
-  actionCreators,
-  setProtocolTranslation,
-} from '~/ducks/modules/activeProtocol';
-import {
-  cancelReview,
-  checkFixAvailability,
-  decideFinding,
-  getProtocolReviewFindings,
-  getShareReviewsChoice,
-  setShareReviews,
-  startReview,
-  undoFix,
-} from '~/ducks/modules/protocolReview';
+} from '@codaco/protocol-builder-core/review/contract';
 import {
   makeFinding,
   makeProtocol,
@@ -36,16 +16,28 @@ import {
   FINISH_STAGE_ID,
   FREQ,
   PERSON,
-} from '~/protocolReview/__tests__/fixtures';
-import type { ReviewOutcome } from '~/protocolReview/reviewClient';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import { testOptionId } from '@codaco/protocol-builder-core/testing/testId';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
+import {
+  createProtocolObjectId,
+  type CurrentProtocol,
+} from '@codaco/protocol-validation';
+import { timelineActions } from '~/ducks/middleware/timeline';
+import { actionCreators } from '~/ducks/modules/activeProtocol';
+import { getActiveProtocolId } from '~/ducks/modules/app';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 
 /**
  * The slice's halves of the review engine's rules (the engine's own are in
  * `protocolReview/__tests__/reviewRules.test.ts`).
  */
 import {
+  fixesChecked,
   makeReviewStore,
   openProtocol,
+  sessionOf,
+  stateOf,
   type ReviewStore,
 } from './protocolReviewStore';
 
@@ -79,7 +71,7 @@ const reviewed = async (
     kind: 'result',
     result: resultOf(findings),
   } satisfies ReviewOutcome);
-  expect(await target.dispatch(startReview())).toMatchObject({
+  expect(await sessionOf(target).start()).toMatchObject({
     status: 'completed',
   });
   return id;
@@ -92,7 +84,7 @@ const protocolOf = (target: ReviewStore) => {
 };
 
 const findingOf = (target: ReviewStore, id: string) => {
-  const finding = getProtocolReviewFindings(target.getState()).find(
+  const finding = stateOf(target).findings.find(
     (candidate) => candidate.id === id,
   );
   if (!finding) throw new Error(`No finding ${id}`);
@@ -118,7 +110,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  store.dispatch(cancelReview());
+  sessionOf(store).cancel();
   vi.restoreAllMocks();
 });
 
@@ -128,18 +120,17 @@ describe('A: one finding’s failure never stops the others', () => {
       makeFinding('broken', [op('set', '/stages', {})]),
       TITLE,
     ]);
-    await expect(store.dispatch(checkFixAvailability())).resolves.toBe(
-      undefined,
-    );
+    await expect(fixesChecked(store)).resolves.toBe(undefined);
     expect(findingOf(store, 'broken').availability).toBe('invalid');
     expect(findingOf(store, 'title').availability).toBe('available');
   });
 
   it('refuses such a fix as invalid rather than throwing', async () => {
     await reviewed(store, [makeFinding('broken', [op('set', '/stages', {})])]);
-    await expect(
-      store.dispatch(decideFinding('broken', 'fix')),
-    ).resolves.toEqual({ ok: false, reason: 'invalid' });
+    await expect(sessionOf(store).decide('broken', 'fix')).resolves.toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
   });
 
   it('saves a review whose fixes cannot even be recorded', async () => {
@@ -150,7 +141,7 @@ describe('A: one finding’s failure never stops the others', () => {
       ]),
       TITLE,
     ]);
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
     expect(findingOf(store, 'deep').availability).toBe('invalid');
     expect(findingOf(store, 'title').availability).toBe('available');
   });
@@ -173,13 +164,13 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
       [makeFinding('drop', [op('remove', `/stages/${NAMES_STAGE_ID}`)])],
       customised,
     );
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
     const before = protocolOf(store);
-    expect(await store.dispatch(decideFinding('drop', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('drop', 'fix')).toEqual({
       ok: true,
     });
     expect(protocolOf(store).interfaceText?.quickAdd).toBeUndefined();
-    expect(await store.dispatch(undoFix('drop'))).toEqual({ ok: true });
+    expect(await sessionOf(store).undoFix('drop')).toEqual({ ok: true });
     expect(protocolOf(store)).toEqual(before);
   });
 
@@ -193,8 +184,8 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
     await reviewed(store, [
       makeFinding('add', [op('insert', `/stages/${FINISH_STAGE_ID}`, stage)]),
     ]);
-    await store.dispatch(checkFixAvailability());
-    expect(await store.dispatch(decideFinding('add', 'fix'))).toEqual({
+    await fixesChecked(store);
+    expect(await sessionOf(store).decide('add', 'fix')).toEqual({
       ok: true,
     });
     expect(findingOf(store, 'add').status).toBe('fixed');
@@ -210,7 +201,7 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
       status: 'fixed',
       canUndo: false,
     });
-    expect(await store.dispatch(undoFix('add'))).toEqual({
+    expect(await sessionOf(store).undoFix('add')).toEqual({
       ok: false,
       reason: 'not_fixed',
     });
@@ -223,8 +214,8 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
         op('remove', `/codebook/node/${PERSON}/variables/${FREQ}`),
       ]),
     ]);
-    await store.dispatch(checkFixAvailability());
-    await store.dispatch(decideFinding('drop', 'fix'));
+    await fixesChecked(store);
+    await sessionOf(store).decide('drop', 'fix');
     const person = protocolOf(store).codebook.node?.[PERSON];
     if (!person) throw new Error('fixture changed');
     store.dispatch(
@@ -244,7 +235,7 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
       }),
     );
     expect(findingOf(store, 'drop').canUndo).toBe(false);
-    expect(await store.dispatch(undoFix('drop'))).toEqual({
+    expect(await sessionOf(store).undoFix('drop')).toEqual({
       ok: false,
       reason: 'not_fixed',
     });
@@ -252,8 +243,8 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
 
   it('is offered again after the app’s Undo and Redo bring the fix back', async () => {
     await reviewed(store, [TITLE]);
-    await store.dispatch(checkFixAvailability());
-    await store.dispatch(decideFinding('title', 'fix'));
+    await fixesChecked(store);
+    await sessionOf(store).decide('title', 'fix');
     store.dispatch(timelineActions.undo());
     expect(findingOf(store, 'title').status).toBe('undecided');
     store.dispatch(timelineActions.redo());
@@ -269,9 +260,9 @@ describe('C: an id-aware path reaches the member with that id, or nothing', () =
       ]),
       makeFinding('by-index', [op('set', '/stages/0/label', 'Better')]),
     ]);
-    expect(
-      await store.dispatch(decideFinding('by-index', 'fix')),
-    ).toMatchObject({ ok: false });
+    expect(await sessionOf(store).decide('by-index', 'fix')).toMatchObject({
+      ok: false,
+    });
     store.dispatch(
       actionCreators.updateProtocol({
         stages: protocolOf(store).stages.filter(
@@ -279,9 +270,9 @@ describe('C: an id-aware path reaches the member with that id, or nothing', () =
         ),
       }),
     );
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
     expect(findingOf(store, 'welcome').availability).toBe('changed');
-    expect(await store.dispatch(decideFinding('welcome', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('welcome', 'fix')).toEqual({
       ok: false,
       reason: 'changed',
     });
@@ -300,30 +291,32 @@ describe('D: the session’s newest record wins until it has been saved', () => 
 
   it('keeps an opt-out from sharing that could not be saved, and does not share', async () => {
     const id = await reviewed(store, [TITLE]);
-    await store.dispatch(setShareReviews(true));
-    await store.dispatch(decideFinding('title', 'mine'));
+    await sessionOf(store).setShareReviews(true);
+    await sessionOf(store).decide('title', 'mine');
 
     const writes = failWrites();
-    await store.dispatch(setShareReviews(false));
-    await store.dispatch(decideFinding('title', 'dismissed'));
+    await sessionOf(store).setShareReviews(false);
+    await sessionOf(store).decide('title', 'dismissed');
     writes.mockRestore();
 
     const reopened = await reload(id, protocolOf(store));
-    expect(getShareReviewsChoice(reopened.getState())).toBe(false);
+    expect(stateOf(reopened).shareReviews).toBe(false);
     expect(findingOf(reopened, 'title').status).toBe('dismissed');
 
-    reopened.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'label'],
-        locale: 'en',
-        text: 'Changed, so a new review may start',
-      }),
-    );
+    editProtocol(reopened, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: 'Changed, so a new review may start', fr: '# Bonjour' },
+        },
+      ],
+    });
     client.requestReview.mockResolvedValueOnce({
       kind: 'result',
       result: resultOf([]),
     } satisfies ReviewOutcome);
-    await reopened.dispatch(startReview());
+    await sessionOf(reopened).start();
     expect(client.requestReview).toHaveBeenLastCalledWith(
       expect.objectContaining({
         request: expect.objectContaining({ share: false }),
@@ -343,9 +336,9 @@ describe('E: a finding’s availability is checked whenever it needs it', () => 
 
   it('after a dismissed finding is restored, following a reload', async () => {
     const id = await reviewed(store, [TITLE]);
-    await store.dispatch(decideFinding('title', 'dismissed'));
+    await sessionOf(store).decide('title', 'dismissed');
     const reopened = await reload(id, protocolOf(store));
-    await reopened.dispatch(decideFinding('title', 'undecided'));
+    await sessionOf(reopened).decide('title', 'undecided');
     await vi.waitFor(() =>
       expect(findingOf(reopened, 'title').availability).toBe('available'),
     );
@@ -353,14 +346,16 @@ describe('E: a finding’s availability is checked whenever it needs it', () => 
 
   it('after the protocol changes, with nothing on screen to ask', async () => {
     await reviewed(store, [TITLE]);
-    await store.dispatch(checkFixAvailability());
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'content'],
-        locale: 'en',
-        text: 'Another content',
-      }),
-    );
+    await fixesChecked(store);
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: 'Another content', fr: '# Bonjour' },
+        },
+      ],
+    });
     expect(findingOf(store, 'title').availability).toBe('checking');
     await vi.waitFor(() =>
       expect(findingOf(store, 'title').availability).toBe('available'),
@@ -369,8 +364,8 @@ describe('E: a finding’s availability is checked whenever it needs it', () => 
 
   it('after a fix the app’s Undo took back', async () => {
     await reviewed(store, [TITLE]);
-    await store.dispatch(checkFixAvailability());
-    await store.dispatch(decideFinding('title', 'fix'));
+    await fixesChecked(store);
+    await sessionOf(store).decide('title', 'fix');
     store.dispatch(timelineActions.undo());
     await vi.waitFor(() =>
       expect(findingOf(store, 'title').availability).toBe('available'),
@@ -420,8 +415,8 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
 
   it('stays fixed while the researcher adjusts what the fix wrote', async () => {
     await reviewed(store, [TITLE]);
-    await store.dispatch(checkFixAvailability());
-    await store.dispatch(decideFinding('title', 'fix'));
+    await fixesChecked(store);
+    await sessionOf(store).decide('title', 'fix');
     setTitle(store, 'Welcome to our study, and thank you');
     expect(findingOf(store, 'title')).toMatchObject({
       status: 'fixed',
@@ -429,19 +424,20 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
     });
     // Back to exactly what the fix wrote, its Undo is offered again.
     setTitle(store, 'Welcome to our study');
-    await store.dispatch(checkFixAvailability());
-    expect(findingOf(store, 'title')).toMatchObject({
-      status: 'fixed',
-      canUndo: true,
-    });
+    await vi.waitFor(() =>
+      expect(findingOf(store, 'title')).toMatchObject({
+        status: 'fixed',
+        canUndo: true,
+      }),
+    );
   });
 
   it('is undecided once the researcher puts back what was there before the fix', async () => {
     await reviewed(store, [TITLE]);
-    await store.dispatch(checkFixAvailability());
-    await store.dispatch(decideFinding('title', 'fix'));
+    await fixesChecked(store);
+    await sessionOf(store).decide('title', 'fix');
     setTitle(store, 'Welcome');
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
     expect(findingOf(store, 'title')).toMatchObject({
       status: 'undecided',
       availability: 'available',
@@ -450,8 +446,8 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
 
   it('does not read text written after the fix was undone as an adjustment of the fix', async () => {
     await reviewed(store, [TITLE]);
-    await store.dispatch(checkFixAvailability());
-    await store.dispatch(decideFinding('title', 'fix'));
+    await fixesChecked(store);
+    await sessionOf(store).decide('title', 'fix');
     store.dispatch(timelineActions.undo());
     expect(titleOf(store)).toBe('Welcome');
     expect(findingOf(store, 'title').status).toBe('undecided');
@@ -462,8 +458,8 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
       availability: 'changed',
     });
     // The same after a reload: what was seen is kept with the review.
-    const id = store.getState().protocolReview.record?.protocolId;
-    if (id === undefined) throw new Error('No protocol open');
+    const id = getActiveProtocolId(store.getState());
+    if (id === null) throw new Error('No protocol open');
     await vi.waitFor(async () => {
       const reloaded = await reload(id, protocolOf(store));
       expect(findingOf(reloaded, 'title').status).toBe('undecided');
@@ -472,8 +468,8 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
 
   it('reads as fixed again when the app’s Redo puts an adjusted fix back', async () => {
     await reviewed(store, [TITLE]);
-    await store.dispatch(checkFixAvailability());
-    await store.dispatch(decideFinding('title', 'fix'));
+    await fixesChecked(store);
+    await sessionOf(store).decide('title', 'fix');
     setTitle(store, 'Welcome, all');
     store.dispatch(timelineActions.undo());
     store.dispatch(timelineActions.undo());
@@ -564,8 +560,8 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
         ),
       ]),
     ]);
-    await store.dispatch(checkFixAvailability());
-    expect(await store.dispatch(decideFinding('move', 'fix'))).toEqual({
+    await fixesChecked(store);
+    expect(await sessionOf(store).decide('move', 'fix')).toEqual({
       ok: true,
     });
     expect(protocolOf(store).stages.map((s) => s.id)).toEqual([
@@ -573,11 +569,11 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
       WELCOME_STAGE_ID,
       FINISH_STAGE_ID,
     ]);
-    await store.dispatch(checkFixAvailability());
-    expect(await store.dispatch(decideFinding('prompt', 'fix'))).toEqual({
+    await fixesChecked(store);
+    expect(await sessionOf(store).decide('prompt', 'fix')).toEqual({
       ok: true,
     });
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
     expect(findingOf(store, 'move')).toMatchObject({
       status: 'fixed',
       canUndo: true,
@@ -585,7 +581,7 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
     expect(findingOf(store, 'prompt').status).toBe('fixed');
 
     // Undoing the move puts the stage back with the other fix still in it.
-    expect(await store.dispatch(undoFix('move'))).toEqual({ ok: true });
+    expect(await sessionOf(store).undoFix('move')).toEqual({ ok: true });
     expect(protocolOf(store).stages.map((s) => s.id)).toEqual([
       WELCOME_STAGE_ID,
       NAMES_STAGE_ID,
@@ -612,12 +608,12 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
         ),
       }),
     );
-    await store.dispatch(checkFixAvailability());
+    await fixesChecked(store);
     expect(findingOf(store, 'move')).toMatchObject({
       status: 'undecided',
       canFix: true,
     });
-    expect(await store.dispatch(decideFinding('move', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('move', 'fix')).toEqual({
       ok: true,
     });
     const [first] = protocolOf(store).stages;

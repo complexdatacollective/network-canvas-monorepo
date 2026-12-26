@@ -6,6 +6,7 @@ import type {
   FieldValue,
 } from '@codaco/fresco-ui/form/store/types';
 import { suppliedInterfaceText } from '@codaco/interview/supplied-wording';
+import { isLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   findSiteMessageProblem,
   interfaceTextContextualValues,
@@ -15,10 +16,7 @@ import {
   sharedStageInterfaceTextUsed,
 } from '@codaco/protocol-validation';
 
-import {
-  isLocalizedString,
-  type ProtocolLocalization,
-} from '../localization/localizedText.ts';
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import type { ProtocolBuilderProtocolContext } from '../protocol-context.ts';
 import {
   SHARED_WORDING_PATH,

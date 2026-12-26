@@ -90,7 +90,7 @@ const interviewWithBadCharacters: InterviewExportInput = {
   participantIdentifier: badCaseId,
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome: 'completed',
   network: {
     nodes: [
@@ -147,7 +147,7 @@ const cleanInterview: InterviewExportInput = {
   participantIdentifier: 'P-8',
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome: 'completed',
   network: {
     nodes: [

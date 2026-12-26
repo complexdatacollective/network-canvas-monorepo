@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { TESTING_MAPBOX_TOKEN } from '../testingMapboxToken';
+import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // src/templates/__tests__ -> repo root

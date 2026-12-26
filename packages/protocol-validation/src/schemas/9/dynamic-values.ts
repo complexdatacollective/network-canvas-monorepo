@@ -399,7 +399,7 @@ export const dynamicValueUnshowableReason = (
     variable.name === undefined
       ? 'the Boolean attribute'
       : `"${variable.name}"`;
-  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different case for each answer.`;
+  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for true and a label for false to ${attribute}, or give the wording a different case for each answer.`;
 };
 
 /**

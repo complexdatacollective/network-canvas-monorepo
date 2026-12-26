@@ -13,6 +13,7 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import NameGeneratorPromptsSection from '../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
@@ -29,7 +30,6 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { createStageHistoryProbe } from '../../testing/stageHistoryProbe.tsx';
-import { testId } from '../../testing/testId.ts';
 import { useStageEditorForm } from '../stageEditorContext.ts';
 import { useStageValue } from '../stageFormHooks.ts';
 import { STAGE_HISTORY_LIMIT, TYPING_PAUSE_MS } from '../stageHistory.ts';

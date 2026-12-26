@@ -4,22 +4,6 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
-import { timelineActions } from '~/ducks/middleware/timeline';
-import {
-  setProtocolDefaultLocale,
-  setProtocolTranslation,
-  setActiveProtocol,
-} from '~/ducks/modules/activeProtocol';
-import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
-import {
-  cancelReview,
-  checkFixAvailability,
-  decideFinding,
-  getProtocolReviewFindings,
-  getProtocolReviewRun,
-  startReview,
-} from '~/ducks/modules/protocolReview';
 import {
   makeFinding,
   makeProtocol,
@@ -28,13 +12,25 @@ import {
   NAMES_STAGE_ID,
   NAMES_PROMPT_ID,
   PERSON,
-} from '~/protocolReview/__tests__/fixtures';
-import type { ReviewOutcome } from '~/protocolReview/reviewClient';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
+import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
+import { timelineActions } from '~/ducks/middleware/timeline';
+import {
+  fixesChecked,
+  makeReviewStore,
+  openProtocol,
+  type ReviewStore,
+  sessionOf,
+  stateOf,
+  stopReview,
+} from '~/ducks/modules/__tests__/protocolReviewStore';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
+import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 
 import {
   gatedOutcome,
-  makeStore,
-  openProtocol,
   pressNext,
   requestDialog,
   requestReviewFromButton,
@@ -42,7 +38,6 @@ import {
   RESULT,
   renderToolbar,
   reviewButton,
-  type TestStore,
 } from './reviewTestHarness';
 
 /** A problem whose fix is made in the codebook's Person type. */
@@ -81,24 +76,24 @@ const answerWith = (outcome: ReviewOutcome) =>
 const FUTURE = '2099-01-01T00:00:00.000Z';
 
 /** Opens a protocol and completes a review of it with `RESULT`. */
-const reviewed = async (store: TestStore, result = RESULT) => {
+const reviewed = async (store: ReviewStore, result = RESULT) => {
   await openProtocol(store);
   answerWith({ kind: 'result', result });
-  expect(await store.dispatch(startReview())).toMatchObject({
+  expect(await sessionOf(store).start()).toMatchObject({
     status: 'completed',
   });
-  await store.dispatch(checkFixAvailability());
+  await fixesChecked(store);
 };
 
-const findingOf = (store: TestStore, id: string) => {
-  const finding = getProtocolReviewFindings(store.getState()).find(
+const findingOf = (store: ReviewStore, id: string) => {
+  const finding = stateOf(store).findings.find(
     (candidate) => candidate.id === id,
   );
   if (!finding) throw new Error(`No finding ${id}`);
   return finding;
 };
 
-const promptText = (store: TestStore) => {
+const promptText = (store: ReviewStore) => {
   const stage = store.getState().activeProtocol.present?.stages[1];
   return stage && 'prompts' in stage ? stage.prompts[0]?.text : undefined;
 };
@@ -142,15 +137,15 @@ const failedWith = async (
 ) => {
   await openProtocol(store);
   answerWith({ kind: 'error', code, retryAt });
-  expect(await store.dispatch(startReview())).toMatchObject({
+  expect(await sessionOf(store).start()).toMatchObject({
     status: 'failed',
   });
 };
 
-let store: TestStore;
+let store: ReviewStore;
 
 beforeEach(() => {
-  store = makeStore();
+  store = makeReviewStore();
   localStorage.clear();
   client.requestReview.mockReset();
   client.requestReview.mockResolvedValue({
@@ -162,8 +157,15 @@ beforeEach(() => {
   client.requestProviderStatus.mockResolvedValue(null);
 });
 
-afterEach(() => {
-  store.dispatch(cancelReview());
+afterEach(async () => {
+  stopReview(store);
+  // What the service said is known for as long as the page is open, so the
+  // next test starts from every provider having budget.
+  client.requestProviderStatus.mockResolvedValue([
+    { provider: 'anthropic', available: true, retryAt: null },
+    { provider: 'openai', available: true, retryAt: null },
+  ]);
+  await sessionOf(store).refreshProviders();
   vi.restoreAllMocks();
 });
 
@@ -319,7 +321,7 @@ describe('the button', () => {
     answerWith({ kind: 'error', code: 'service_unavailable', retryAt: null });
 
     await act(async () => {
-      await store.dispatch(startReview());
+      await sessionOf(store).start();
     });
 
     expect(
@@ -344,12 +346,12 @@ describe('the button', () => {
     );
 
     await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState())).toEqual({
+      expect(stateOf(store).run).toEqual({
         status: 'idle',
       }),
     );
     expect(within(panel).getByText('Not reviewed yet')).toBeVisible();
-    expect(store.getState().protocolReview.record?.review).toBeNull();
+    expect(stateOf(store).summary).toBeNull();
 
     // Start review, here, is the way back into the dialog.
     await userEvent.click(
@@ -410,10 +412,10 @@ describe('the results', () => {
 
   it('Dismiss review removes the review and closes the panel, and the button then opens the dialog', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('prompt', 'fix'));
+    await sessionOf(store).decide('prompt', 'fix');
     renderToolbar(store);
     const fixedProtocol = store.getState().activeProtocol.present;
-    const share = store.getState().protocolReview.record?.shareReviews;
+    const share = stateOf(store).shareReviews;
 
     const panel = await openPanel();
     await userEvent.click(
@@ -425,8 +427,8 @@ describe('the results', () => {
         screen.queryByRole('dialog', { name: 'Protocol review' }),
       ).toBeNull(),
     );
-    expect(store.getState().protocolReview.record).toMatchObject({
-      review: null,
+    expect(stateOf(store)).toMatchObject({
+      summary: null,
       shareReviews: share,
     });
     // What a fix changed is the protocol's now.
@@ -442,7 +444,7 @@ describe('the results', () => {
     await reviewed(store);
     renderToolbar(store);
     const panel = await openPanel();
-    const reviewId = store.getState().protocolReview.record?.review?.reviewId;
+    const reviewId = stateOf(store).summary?.reviewId;
 
     act(() => {
       store.dispatch(setProtocolLockState('open-elsewhere'));
@@ -456,9 +458,7 @@ describe('the results', () => {
         'The review could not be dismissed, because this protocol is open for editing in another tab. Dismiss it in that tab.',
       ),
     ).toBeVisible();
-    expect(store.getState().protocolReview.record?.review?.reviewId).toBe(
-      reviewId,
-    );
+    expect(stateOf(store).summary?.reviewId).toBe(reviewId);
     expect(
       within(panel).getByRole('list', { name: 'Problems found' }),
     ).toBeVisible();
@@ -466,8 +466,8 @@ describe('the results', () => {
 
   it('offers Undo on a fix made for the researcher, which takes it back out', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('prompt', 'fix'));
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).decide('prompt', 'fix');
+    await fixesChecked(store);
     renderToolbar(store);
     expect(promptText(store)).toEqual({
       en: 'Name everyone you know',
@@ -491,8 +491,8 @@ describe('the results', () => {
 
   it('links a problem the researcher took on to its stage, and restores a dismissed one', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('prompt', 'mine'));
-    await store.dispatch(decideFinding('advice', 'dismissed'));
+    await sessionOf(store).decide('prompt', 'mine');
+    await sessionOf(store).decide('advice', 'dismissed');
     renderToolbar(store);
 
     const panel = await openPanel();
@@ -653,9 +653,8 @@ describe('notices, while there is no review', () => {
       });
       await pressNext('Start review');
       await waitFor(() =>
-        expect(store.getState().protocolReview.record?.review).toMatchObject({
+        expect(stateOf(store).summary).toMatchObject({
           reviewId: 'a3f0c4d2-1b5e-4c7a-9d8f-2e6b1a0c9d8e',
-          provider: 'openai',
         }),
       );
       expect(client.requestReview).toHaveBeenCalledTimes(1);
@@ -692,9 +691,7 @@ describe('notices, while there is no review', () => {
     // time it is pressed the answer is known and the dialog is not opened
     // for nothing.
     await waitFor(() =>
-      expect(Object.keys(store.getState().protocolReview.spent)).toHaveLength(
-        2,
-      ),
+      expect(Object.keys(stateOf(store).spent)).toHaveLength(2),
     );
 
     const panel = await openPanel();
@@ -736,9 +733,7 @@ describe('notices, while there is no review', () => {
     ]);
     renderToolbar(store);
     await waitFor(() =>
-      expect(Object.keys(store.getState().protocolReview.spent)).toHaveLength(
-        2,
-      ),
+      expect(Object.keys(stateOf(store).spent)).toHaveLength(2),
     );
 
     const panel = await openPanel();
@@ -802,7 +797,7 @@ describe('notices, while there is no review', () => {
         within(panel).getByRole('button', { name: 'Try again' }),
       );
       await waitFor(() =>
-        expect(store.getState().protocolReview.record?.review?.reviewId).toBe(
+        expect(stateOf(store).summary?.reviewId).toBe(
           'a3f0c4d2-1b5e-4c7a-9d8f-2e6b1a0c9d8e',
         ),
       );
@@ -830,7 +825,7 @@ describe('notices, while there is no review', () => {
     expect(
       within(panel).queryByText('This protocol is too large to review'),
     ).toBeNull();
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
+    expect(stateOf(store).run).toEqual({ status: 'idle' });
   });
 });
 
@@ -1116,8 +1111,8 @@ describe('one problem at a time, in the panel', () => {
 
   it('offers Next problem on a fixed problem only while another is still to decide', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('prompt', 'fix'));
-    await store.dispatch(checkFixAvailability());
+    await sessionOf(store).decide('prompt', 'fix');
+    await fixesChecked(store);
     renderToolbar(store);
 
     let dialog = await openProblemFromList('The prompt is vague');
@@ -1129,7 +1124,7 @@ describe('one problem at a time, in the panel', () => {
 
     await act(async () => {
       for (const id of ['title', 'broken', 'advice']) {
-        await store.dispatch(decideFinding(id, 'dismissed'));
+        await sessionOf(store).decide(id, 'dismissed');
       }
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
@@ -1186,7 +1181,7 @@ describe('one problem at a time, in the panel', () => {
 
   it('opens on every problem from a stage with nothing left to fix there', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('title', 'mine'));
+    await sessionOf(store).decide('title', 'mine');
     renderToolbar(store, { path: `/protocol/stage/${NAMES_STAGE_ID}` });
     await userEvent.click(reviewButton());
     const panel = await screen.findByRole('dialog', {
@@ -1216,8 +1211,8 @@ describe('one problem at a time, in the panel', () => {
       ...RESULT,
       findings: [...RESULT.findings, PERSON_FINDING],
     });
-    await store.dispatch(decideFinding('person', 'mine'));
-    await store.dispatch(decideFinding('title', 'mine'));
+    await sessionOf(store).decide('person', 'mine');
+    await sessionOf(store).decide('title', 'mine');
     renderToolbar(store, { path: '/protocol/codebook' });
     await userEvent.click(reviewButton());
     const panel = await screen.findByRole('dialog', {
@@ -1234,7 +1229,7 @@ describe('one problem at a time, in the panel', () => {
 
   it('marks a problem Done from the review, and takes it back with Not done yet', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('title', 'mine'));
+    await sessionOf(store).decide('title', 'mine');
     renderToolbar(store);
 
     let dialog = await openProblemFromList('The welcome title is unclear');
@@ -1288,13 +1283,15 @@ describe('one problem at a time, in the panel', () => {
 
   it('a fix whose target changed after the review is withdrawn, with Fix it myself offered', async () => {
     await reviewed(store);
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 1, 'prompts', 0, 'text'],
-        locale: 'en',
-        text: 'My own words',
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 1, 'prompts', 0, 'text'],
+          value: { en: 'My own words', fr: 'Nommez' },
+        },
+      ],
+    });
     renderToolbar(store);
 
     const dialog = await openProblemFromList('The prompt is vague');
@@ -1319,15 +1316,14 @@ describe('one problem at a time, in the panel', () => {
     act(() => {
       store.dispatch(setProtocolLockState('open-elsewhere'));
     });
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Fix for me' }),
-    );
+    const fix = within(dialog).getByRole('button', { name: 'Fix for me' });
+    await userEvent.click(fix);
 
-    expect(
-      await within(dialog).findByText(
-        'This protocol is open for editing in another tab, so it cannot be changed here. Make the change in that tab.',
-      ),
-    ).toBeVisible();
+    const reason =
+      'You are editing this protocol in another tab, so you can read it here but not change it.';
+    expect(await within(dialog).findByText(reason)).toBeVisible();
+    expect(fix).toHaveAttribute('aria-disabled', 'true');
+    expect(fix).toHaveAccessibleDescription(reason);
     expect(
       within(dialog).getByRole('heading', { name: 'The prompt is vague' }),
     ).toBeVisible();
@@ -1336,7 +1332,7 @@ describe('one problem at a time, in the panel', () => {
 
   it('opens a decided problem in its current state, with what can still be done', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('title', 'dismissed'));
+    await sessionOf(store).decide('title', 'dismissed');
     renderToolbar(store);
 
     const dialog = await openProblemFromList('The welcome title is unclear');
@@ -1360,19 +1356,17 @@ describe('one problem at a time, in the panel', () => {
 
   it('checks a problem restored after a reload, though nothing checked it while dismissed', async () => {
     await reviewed(store);
-    await store.dispatch(decideFinding('title', 'dismissed'));
+    await sessionOf(store).decide('title', 'dismissed');
     const id = store.getState().app.activeProtocolId;
     const protocol = store.getState().activeProtocol.present;
     if (typeof id !== 'string' || !protocol) throw new Error('setup');
 
     // A reload: a new store reads the saved review, with nothing checked.
-    const reloaded = makeStore();
+    const reloaded = makeReviewStore();
     reloaded.dispatch(setProtocolLockState('owned'));
     reloaded.dispatch(setActiveProtocolId(id));
     reloaded.dispatch(setActiveProtocol(protocol));
-    await waitFor(() =>
-      expect(reloaded.getState().protocolReview.record?.protocolId).toBe(id),
-    );
+    await waitFor(() => expect(stateOf(reloaded).recordRead).toBe(true));
     renderToolbar(reloaded);
 
     const dialog = await openProblemFromList('The welcome title is unclear');
@@ -1401,7 +1395,7 @@ describe('one problem at a time, in the panel', () => {
   it('names the language fixes change as it was when the protocol was reviewed', async () => {
     await reviewed(store);
     act(() => {
-      store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+      editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     });
     renderToolbar(store);
     const panel = await openPanel();

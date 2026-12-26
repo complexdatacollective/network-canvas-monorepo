@@ -108,6 +108,21 @@ export const PROTOCOL_FILE_ERROR_KINDS = [
  */
 export const APP_DEFECT_KINDS = ['upgradeStepFailed', 'upgradeFailed'];
 
+/** The reason that must be reported for each damaged fixture. */
+export const DAMAGED_FILE_REASONS = {
+  'missing-asset.netcanvas': 'missingNamedAsset',
+  'damaged-archive.netcanvas': 'notArchive',
+  'inflation-bomb.netcanvas': 'inflationLimit',
+};
+
+/** The reasons of the failed imports that were reported after `since`. */
+export const importFailureReasons = (events, since) =>
+  events
+    .filter(
+      (event) => event.event === 'ProtocolImportFailed' && after(event, since),
+    )
+    .map((event) => String(propertiesOf(event).reason ?? ''));
+
 const exceptionTypes = (properties) => {
   const list = Array.isArray(properties.$exception_list)
     ? properties.$exception_list
@@ -509,22 +524,15 @@ export function evaluateAnalyticsContract({
   );
 
   // --- a damaged file is an answer about the file, not a fault -------------
-  const importFailures = named('ProtocolImportFailed').filter((event) =>
-    after(event, damagedImportFrom),
-  );
   const exceptions = [...named('$exception'), ...named('$error')].filter(
     (event) => after(event, damagedImportFrom),
   );
-  const reasons = importFailures.map((event) =>
-    String(propertiesOf(event).reason ?? ''),
-  );
+  const reasons = importFailureReasons(events, damagedImportFrom);
   const unknownReasons = reasons.filter(
     (reason) => !PROTOCOL_FILE_ERROR_KINDS.includes(reason),
   );
-  const fileFaults = reasons.filter(
-    (reason) =>
-      PROTOCOL_FILE_ERROR_KINDS.includes(reason) &&
-      !APP_DEFECT_KINDS.includes(reason),
+  const unreported = Object.values(DAMAGED_FILE_REASONS).filter(
+    (reason) => !reasons.includes(reason),
   );
   const upgradeFailures = reasons.filter((reason) =>
     APP_DEFECT_KINDS.includes(reason),
@@ -532,19 +540,19 @@ export function evaluateAnalyticsContract({
   checks.push(
     check(
       'analytics-damaged-file-not-an-error',
-      fileFaults.length > 0 &&
+      unreported.length === 0 &&
         exceptions.length === 0 &&
         upgradeFailures.length === 0 &&
         unknownReasons.length === 0,
-      fileFaults.length === 0
-        ? 'no ProtocolImportFailed event naming a damaged file was captured after the damaged imports, so nothing shows how they were reported'
+      unreported.length > 0
+        ? `no ProtocolImportFailed event with the reason ${unreported.join(', ')} was captured after the damaged imports, so nothing shows how those files were reported`
         : exceptions.length > 0
           ? `${exceptions.length} exception event(s) (${[...new Set(exceptions.flatMap((event) => exceptionTypes(propertiesOf(event))))].join(', ') || 'no type'}) were reported during the damaged imports, which buries the failures that are real faults`
           : upgradeFailures.length > 0
             ? `ProtocolImportFailed named ${upgradeFailures.length} failed upgrade(s) (${[...new Set(upgradeFailures)].join(', ')}), but every protocol imported then was schema 8 or 9, which Fresco stores as it is`
             : unknownReasons.length > 0
               ? `ProtocolImportFailed carried reason(s) outside the fixed vocabulary: ${unknownReasons.join(', ')} — a free-form reason can hold the researcher's own file and resource names`
-              : `${fileFaults.length} damaged import(s) reported as ${[...new Set(fileFaults)].join(', ')}, with no exception event of their own`,
+              : `the damaged imports were reported as ${[...new Set(reasons)].join(', ')}, with no exception event of their own`,
     ),
   );
 

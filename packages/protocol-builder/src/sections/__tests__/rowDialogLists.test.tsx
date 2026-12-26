@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   fieldBlockMarkdown,
   isProtocolObjectId,
@@ -25,7 +26,6 @@ import {
   type RenderStageEditorOptions,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import NodePanelsSection from '../panels/NodePanelsSection.tsx';
 import PromptsSection from '../PromptsSection.tsx';
 import { TestPromptEditor, TestPromptPreview } from './rowFixtures.tsx';

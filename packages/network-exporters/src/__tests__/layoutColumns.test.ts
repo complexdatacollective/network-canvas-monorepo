@@ -35,7 +35,7 @@ const interview: InterviewExportInput = {
   participantIdentifier: 'case-a',
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome: 'completed',
   network: {
     nodes: [

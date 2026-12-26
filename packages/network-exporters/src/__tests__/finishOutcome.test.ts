@@ -50,7 +50,7 @@ const interview = (
   participantIdentifier: `case-${id}`,
   startTime: new Date('2025-01-01'),
   finishTime: finishOutcome ? new Date('2025-01-02') : null,
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome,
   network: {
     nodes: [],

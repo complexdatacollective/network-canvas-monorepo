@@ -23,7 +23,7 @@ function parseSchema(): {
   // Find models that have onDelete: Cascade in their relations
   // These models are automatically deleted when their parent is deleted
   const cascadeDeletedModels: string[] = [];
-  const modelBlockRegex = /^model\s+(\w+)\s*\{([^}]+)\}/gm;
+  const modelBlockRegex = /^model\s+(\w+)\s*\{(.*?)^\}/gms;
 
   while ((match = modelBlockRegex.exec(schema)) !== null) {
     const modelName = match[1];
@@ -40,6 +40,8 @@ const mockPrisma = {
   user: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   participant: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   protocol: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+  protocolDraft: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+  unreferencedFile: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   appSettings: {
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     create: vi.fn().mockResolvedValue({ key: 'initializedAt', value: '' }),

@@ -7,12 +7,13 @@ import {
   type ReactNode,
   type RefObject,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
 } from 'react';
 
-import { useSelectionManager } from '../contexts';
+import { ItemsContainControlsContext, useSelectionManager } from '../contexts';
 import { useMeasureItems } from '../hooks/useMeasureItems';
 import { useStaggerAnimation } from '../hooks/useStaggerAnimation';
 import { useVirtualization } from '../hooks/useVirtualization';
@@ -235,6 +236,8 @@ function VirtualizedRendererComponent<T>({
     animationKey,
   );
 
+  const rowRole = useContext(ItemsContainControlsContext) ? 'row' : undefined;
+
   const effectiveLayoutGroupId =
     layoutGroupId === undefined ? collectionId : (layoutGroupId ?? undefined);
 
@@ -274,7 +277,11 @@ function VirtualizedRendererComponent<T>({
                     onMeasure={reportItemSize}
                     style={itemStyle}
                   >
-                    <div data-stagger-item data-stagger-key={animationKey}>
+                    <div
+                      role={rowRole}
+                      data-stagger-item
+                      data-stagger-key={animationKey}
+                    >
                       <CollectionItem
                         node={node}
                         renderItem={renderItem}

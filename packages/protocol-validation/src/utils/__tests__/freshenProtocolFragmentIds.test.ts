@@ -113,6 +113,25 @@ describe('freshenProtocolFragmentIds and functions', () => {
     ]);
   });
 
+  it('takes each new id from the caller, when it supplies them', () => {
+    const copy = () => {
+      let created = 0;
+      return freshenProtocolFragmentIds(
+        information as unknown,
+        [information.id, INITIALS, LETTERS],
+        undefined,
+        () => testId(`copy/${String(created++)}`),
+      );
+    };
+    const { fragment, idMap } = copy();
+    expect([...idMap.values()]).toEqual([
+      testId('copy/0'),
+      testId('copy/1'),
+      testId('copy/2'),
+    ]);
+    expect(copy().fragment).toEqual(fragment);
+  });
+
   it('keeps the key of a function that is free', () => {
     const { fragment } = freshenProtocolFragmentIds(information as unknown, []);
     expect(Object.keys((fragment as Stage).functions)).toEqual([

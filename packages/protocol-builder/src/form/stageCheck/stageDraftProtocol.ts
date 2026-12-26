@@ -4,6 +4,11 @@ import {
   assembleProtocolSections,
   withPlaceholderAssetKeyEntries,
 } from '@codaco/protocol-builder-core/sections/protocol-document';
+import {
+  ASSETS_SECTION,
+  SETTINGS_SECTION,
+  STAGE_ORDER_SECTION,
+} from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   creationIndex,
@@ -11,11 +16,6 @@ import {
   withoutVersionsForRemovedOptions,
 } from '@codaco/protocol-validation';
 
-import {
-  ASSETS_SECTION,
-  SETTINGS_SECTION,
-  STAGE_ORDER_SECTION,
-} from '../../host/protocolSections.ts';
 import {
   stageDocument,
   type StageFormDraft,

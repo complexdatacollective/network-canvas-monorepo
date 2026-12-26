@@ -8,6 +8,7 @@ import { getRequestedLocales, getServerIntl } from '~/i18n/server';
 import { getAdmittedSession } from '~/lib/auth/guards';
 import { getLimitedInterviewId } from '~/lib/limitInterviewsCookie';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { lineageIdOf } from '~/lib/protocol/lineage';
 import { interviewPath, isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getAppSetting, getDisableAnalytics } from '~/queries/appSettings';
 import {
@@ -83,7 +84,7 @@ async function InterviewContent({
   // state, for participants and researchers alike.
   if (!session && limitInterviews) {
     const limitedInterviewId = await getLimitedInterviewId(
-      interview.protocol.id,
+      lineageIdOf(interview.protocol),
     );
 
     if (limitedInterviewId && limitedInterviewId !== interview.id) {

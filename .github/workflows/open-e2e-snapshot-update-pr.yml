@@ -161,6 +161,7 @@ jobs:
           architect='^apps/architect/e2e/visual-snapshots/chromium/[A-Za-z0-9._-]+\.png$'
           interview='^packages/interview/e2e/visual-snapshots/(chromium|firefox|webkit)-matrix/[A-Za-z0-9._-]+\.png$'
           interviewer='^apps/interviewer/e2e/visual-snapshots/chromium/[A-Za-z0-9._-]+\.png$'
+          fresco='^apps/fresco/e2e/visual-snapshots/chromium/[A-Za-z0-9._-]+\.png$'
           snapshot_ref="refs/remotes/origin/$SNAPSHOT_BRANCH"
 
           git fetch --no-tags origin "+refs/heads/$SNAPSHOT_BRANCH:$snapshot_ref"
@@ -173,7 +174,7 @@ jobs:
               echo "::error::unexpected pending snapshot status '$status' for $relative"
               exit 1
             fi
-            if [[ ! "$relative" =~ $architect && ! "$relative" =~ $interview && ! "$relative" =~ $interviewer ]]; then
+            if [[ ! "$relative" =~ $architect && ! "$relative" =~ $interview && ! "$relative" =~ $interviewer && ! "$relative" =~ $fresco ]]; then
               echo "::error::unexpected pending snapshot path: $relative"
               exit 1
             fi
@@ -198,6 +199,7 @@ jobs:
           architect='^apps/architect/e2e/visual-snapshots/chromium/[A-Za-z0-9._-]+\.png$'
           interview='^packages/interview/e2e/visual-snapshots/(chromium|firefox|webkit)-matrix/[A-Za-z0-9._-]+\.png$'
           interviewer='^apps/interviewer/e2e/visual-snapshots/chromium/[A-Za-z0-9._-]+\.png$'
+          fresco='^apps/fresco/e2e/visual-snapshots/chromium/[A-Za-z0-9._-]+\.png$'
 
           unsafe=$(find "$ARTIFACT_ROOT" -mindepth 1 ! -type d ! -type f -print -quit)
           if [[ -n "$unsafe" ]]; then
@@ -219,6 +221,8 @@ jobs:
             elif [[ "$relative" =~ $interview ]]; then
               :
             elif [[ "$relative" =~ $interviewer ]]; then
+              :
+            elif [[ "$relative" =~ $fresco ]]; then
               :
             else
               echo "::error::unexpected snapshot path: $relative"
@@ -254,6 +258,8 @@ jobs:
               changed_suites[interview]=1
             elif [[ "$relative" =~ $interviewer ]]; then
               changed_suites[interviewer]=1
+            elif [[ "$relative" =~ $fresco ]]; then
+              changed_suites[fresco]=1
             else
               echo "::error::unexpected workspace change: $relative"
               exit 1
@@ -308,6 +314,7 @@ jobs:
           delete-branch: true
           add-paths: |
             apps/architect/e2e/visual-snapshots/
+            apps/fresco/e2e/visual-snapshots/
             apps/interviewer/e2e/visual-snapshots/
             packages/interview/e2e/visual-snapshots/
           commit-message: 'test(e2e): update visual baselines'

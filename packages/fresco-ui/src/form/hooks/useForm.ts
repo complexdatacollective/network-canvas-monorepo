@@ -9,6 +9,11 @@ import {
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 
+import {
+  asFinalFocusTarget,
+  holdsFocus,
+  resolveFinalFocus,
+} from '../../utils/finalFocus';
 import { useFormFeedback } from '../FormFeedbackListener';
 import type { FlattenedErrors, FormConfig } from '../store/types';
 import useFormStore from './useFormStore';
@@ -119,6 +124,20 @@ export function useForm(config: FormConfig) {
     onInvalidSubmit();
   }, [errorFocusRequest, submitInvalidHandler, onInvalidSubmit]);
 
+  /**
+   * The browser takes focus from a control that is disabled during submission.
+   * After a failure focus returns there, unless an errored field took it: this
+   * effect runs after the one above.
+   */
+  const focusAfterFailureRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const control = focusAfterFailureRef.current;
+    if (isSubmitting || !control) return;
+    focusAfterFailureRef.current = null;
+    if (holdsFocus(control.ownerDocument.activeElement)) return;
+    resolveFinalFocus(control)?.focus({ preventScroll: true });
+  }, [isSubmitting]);
+
   // Register form once on mount. layout effect used to ensure it runs before fields register.
   // The handlers registered call the latest `onSubmit` and `onSubmitInvalid`,
   // so a host that submits through the store (rather than the form's own
@@ -153,6 +172,9 @@ export function useForm(config: FormConfig) {
       // and call `onSubmit` again, saving the same values twice.
       if (submissionInFlightRef.current) return;
       submissionInFlightRef.current = true;
+      const focused = asFinalFocusTarget(
+        e.currentTarget.ownerDocument.activeElement,
+      );
       setSubmitting(true);
 
       try {
@@ -182,6 +204,7 @@ export function useForm(config: FormConfig) {
           fieldErrors: result.fieldErrors ?? {},
         };
         setErrors(submissionErrors);
+        focusAfterFailureRef.current = focused;
         requestedErrorsRef.current = submissionErrors;
         requestErrorFocus();
       } catch {
@@ -189,6 +212,7 @@ export function useForm(config: FormConfig) {
           formErrors: [createMessageError(formMessages.submitFailed)],
           fieldErrors: {},
         });
+        focusAfterFailureRef.current = focused;
       } finally {
         submissionInFlightRef.current = false;
         setSubmitting(false);

@@ -70,6 +70,7 @@
     --sortable-contrast: oklch(var(--white));
     --action: oklch(var(--sea-green));
     --active: oklch(var(--sea-green));
+    --builder-highlight: var(--action);
     --fresco-purple: oklch(10% 0.4 290);
     --fresco-purple-contrast: oklch(var(--white));
   }
@@ -125,6 +126,8 @@
      * name on one line, so the fallback is a measurement rather than a guess.
      */
     --architect-stage-hero-height: 11.5rem;
+
+    --protocol-builder-page-height: var(--architect-route-height, 100dvh);
   }
   html,
   body {
@@ -166,25 +169,5 @@
   &:not(:disabled):active {
     box-shadow: unset;
     transform: translateY(0.2rem);
-  }
-}
-/* Print surface: re-bases the fluid type scale via --theme-root-size.
-   Applied to a descendant element this re-scales type only — the theme's
-   root-computed spacing base is untouched. The print block in
-   protocol-summary.css re-bases the whole document by overriding the same
-   variable on <html> itself. (Replaces the old html-level base-font-size
-   re-base trick from the pre-migration theme.) The summary keeps the theme's
-   fonts in print: a font-family here would reach only the text that no
-   typography component sets in the theme's fonts, so a plain value would
-   print in a different font from the paragraph beside it. */
-@utility protocol-summary-surface {
-  --page-size-height: 29.7cm;
-  --page-size-width: 21cm;
-  --theme-root-size: 12px;
-  font-size: var(--theme-root-size);
-
-  @media print {
-    color: #000;
-    -webkit-print-color-adjust: exact !important;
   }
 }

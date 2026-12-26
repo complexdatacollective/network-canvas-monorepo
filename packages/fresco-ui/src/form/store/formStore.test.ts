@@ -468,6 +468,29 @@ describe('FormStore', () => {
       });
     });
 
+    it('still shows the error when another field registers before the validation ends', async () => {
+      mockValidateFieldValue.mockResolvedValue({
+        success: false,
+        error: new z.core.$ZodError([
+          { code: 'custom', message: 'Invalid email', path: ['email'] },
+        ]),
+      });
+
+      void store.getState().validateField('email', { showErrors: true });
+      store.getState().registerField({ name: 'later', initialValue: '' });
+
+      await vi.waitFor(() =>
+        expect(store.getState().getFieldErrors('email')).toEqual([
+          'Invalid email',
+        ]),
+      );
+      expect(store.getState().getFieldState('email')?.meta).toMatchObject({
+        isTouched: true,
+        isBlurred: true,
+        isDirty: true,
+      });
+    });
+
     it('shows the error of a field whose validation throws when asked to', async () => {
       mockValidateFieldValue.mockRejectedValue(new Error('boom'));
 

@@ -6,16 +6,20 @@ import {
 } from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 
+import { REVIEW_OUTPUT_SCHEMA } from '@codaco/protocol-builder-core/review/findings';
+import {
+  buildReviewMessage,
+  REVIEW_SYSTEM_PROMPT,
+} from '@codaco/protocol-builder-core/review/prompt/build';
+
 import {
   createAnthropicModel,
   isConfirmedRejection,
 } from '../anthropic-model.ts';
 import { MAX_OUTPUT_TOKENS } from '../constants.ts';
-import { REVIEW_OUTPUT_SCHEMA } from '../findings.ts';
 import { utcDay } from '../limiter.ts';
 import type { ReviewModel } from '../model.ts';
 import { costMicros } from '../pricing.ts';
-import { buildReviewMessage, REVIEW_SYSTEM_PROMPT } from '../prompt/build.ts';
 import { handleRequest } from '../review.ts';
 import {
   answerWith,

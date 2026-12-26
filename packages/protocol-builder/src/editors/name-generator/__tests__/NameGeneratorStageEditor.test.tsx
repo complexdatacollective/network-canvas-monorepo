@@ -9,6 +9,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   formOf,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
@@ -39,7 +44,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { nameGeneratorStageEditor } from '../NameGeneratorStageEditor.ts';
 import { addInterviewNetworkPanel, chooseNodeType } from './addSidePanel.ts';

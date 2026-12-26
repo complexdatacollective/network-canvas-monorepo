@@ -8,6 +8,10 @@ import { dataTableFeatures } from '@codaco/fresco-ui/DataTable/features';
 import { fetchActivityFeedTableColumnDefs } from '~/app/dashboard/_components/ActivityFeed/ColumnDefinition';
 import { formatActivityType } from '~/app/dashboard/_components/ActivityFeed/messages';
 import {
+  activityTypes,
+  type ActivityType,
+} from '~/app/dashboard/_components/ActivityFeed/types';
+import {
   formatActivityDetails,
   type ActivityLocalization,
 } from '~/i18n/activityDetails';
@@ -152,6 +156,55 @@ describe('localized activity records', () => {
           },
         }),
       ).toBe(activity.message);
+    },
+  );
+
+  it.each<[ActivityType, ActivityLocalization, string, string]>([
+    [
+      'Protocol Created',
+      {
+        kind: 'protocolCreated',
+        values: { username: 'Ada', protocol: 'Friends' },
+      },
+      'Protocol Created',
+      'User Ada created protocol “Friends”.',
+    ],
+    [
+      'Protocol Published',
+      {
+        kind: 'protocolPublished',
+        values: { username: 'Ada', protocol: 'Friends', version: 3 },
+      },
+      'Protocol Published',
+      'User Ada published version 3 of protocol “Friends”.',
+    ],
+    [
+      'Protocol Version Made Live',
+      {
+        kind: 'protocolVersionMadeLive',
+        values: { username: 'Ada', protocol: 'Friends', version: 2 },
+      },
+      'Protocol Version Made Live',
+      'User Ada made version 2 of protocol “Friends” the live version.',
+    ],
+    [
+      'Protocol Draft Discarded',
+      {
+        kind: 'protocolDraftDiscarded',
+        values: { username: 'Ada', protocol: 'Friends' },
+      },
+      'Protocol Draft Discarded',
+      'User Ada discarded the draft of protocol “Friends”.',
+    ],
+  ])(
+    'describes the change to a protocol: %s',
+    (type, localization, label, details) => {
+      const intl = createAppIntl({ locale: 'en' });
+      expect(activityTypes).toContain(type);
+      expect(formatActivityType(intl, type)).toBe(label);
+      expect(
+        formatActivityDetails(intl, { message: legacy, localization }),
+      ).toBe(details);
     },
   );
 

@@ -78,7 +78,7 @@ const seed = (): CountState => ({ count: 0 });
  * The other half of the same class, and the one reference equality cannot
  * answer: a reducer that REBUILDS its state rather than mutating a draft
  * returns a new object every time, whether or not it changed anything.
- * `activeProtocol/updateProtocolName` (`{ ...state, name }`), every `codebook`
+ * `activeProtocol/updateProtocol` (`{ ...state, ...payload }`), every `codebook`
  * writer, and `stages/deleteStage` are all this shape.
  */
 const rebuildingSlice = createSlice({

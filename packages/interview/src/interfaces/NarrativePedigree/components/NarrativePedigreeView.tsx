@@ -16,6 +16,11 @@ import {
 import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  focusNeighbourInDirection,
+  zoomForKey,
+} from '@codaco/fresco-ui/canvas/CanvasViewport';
+import { usePanZoom } from '@codaco/fresco-ui/canvas/usePanZoom';
 import Node from '@codaco/fresco-ui/Node';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
 import {
@@ -66,14 +71,11 @@ import {
   pedigreeWordingOf,
   usePedigreeWordsIn,
 } from '../../FamilyPedigree/pedigreeWords';
-import { usePanZoom } from '../../FamilyPedigree/usePanZoom';
 import { pedigreeFraming } from '../../pedigree-common/framing';
 import { readParticipantsFamily } from '../../pedigree-common/membership';
 import {
-  focusNeighbourInDirection,
   PedigreeViewport,
   usePedigreeZoomButtons,
-  zoomForKey,
 } from '../../pedigree-common/PedigreeCanvas';
 import {
   notationShapesOf,

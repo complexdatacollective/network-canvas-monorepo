@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import {
   dynamicAttributeName,
@@ -20,7 +21,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
-import { testId } from '../../testing/testId.ts';
 import DynamicAttributesSection from '../DynamicAttributesSection.tsx';
 import type { CodebookEntityDraft } from '../editing.ts';
 

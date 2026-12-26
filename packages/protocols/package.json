@@ -6,6 +6,8 @@
   "license": "GPL-3.0-or-later",
   "author": "Complex Data Collective <hello@complexdatacollective.org>",
   "files": [
+    "catalogue.generated.ts",
+    "catalogue.ts",
     "manifest.json",
     "templates",
     "sample",
@@ -17,6 +19,7 @@
   ],
   "type": "module",
   "exports": {
+    "./catalogue": "./catalogue.ts",
     "./manifest.json": "./manifest.json",
     "./templates/*": "./templates/*/protocol.json",
     "./template-files/*": "./templates/*",

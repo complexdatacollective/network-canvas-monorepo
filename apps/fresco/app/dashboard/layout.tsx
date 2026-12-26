@@ -4,12 +4,15 @@ import { Suspense } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { ExportProgressProvider } from '~/components/ExportProgressProvider';
+import { LeaveGuardProvider } from '~/components/navigation/LeaveGuard';
 import NetlifyBadge from '~/components/NetlifyBadge';
 import { env } from '~/env';
 import { getServerIntl } from '~/i18n/server';
 import { getAppSetting } from '~/queries/appSettings';
 import { getStorageProvider } from '~/queries/storageProvider';
 
+import DashboardScrollArea from './_components/DashboardScrollArea';
+import DashboardRouteFocus from './_components/navigation/DashboardRouteFocus';
 import { NavigationBar } from './_components/NavigationBar';
 import UploadThingModal from './_components/UploadThingModal';
 
@@ -23,17 +26,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
-    <div
-      data-testid="dashboard-layout"
-      className="tablet-landscape:gap-16 tablet-landscape:px-6 laptop:px-12 flex h-dvh scrollbar-gutter-both flex-col gap-10 overflow-y-auto px-2 pb-10"
-    >
-      <NavigationBar />
-      <Suspense fallback={null}>
-        <UploadThingTokenGate />
-      </Suspense>
-      <ExportProgressProvider>{children}</ExportProgressProvider>
-      {env.SANDBOX_MODE && <NetlifyBadge />}
-    </div>
+    <LeaveGuardProvider>
+      <DashboardRouteFocus />
+      <DashboardScrollArea>
+        <NavigationBar />
+        <Suspense fallback={null}>
+          <UploadThingTokenGate />
+        </Suspense>
+        <ExportProgressProvider>{children}</ExportProgressProvider>
+        {env.SANDBOX_MODE && <NetlifyBadge />}
+      </DashboardScrollArea>
+    </LeaveGuardProvider>
   );
 };
 

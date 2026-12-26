@@ -73,14 +73,14 @@ test('adds a new resource via the dropzone and lists it', async ({
     .locator('input[type="file"]');
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
-  // Assets.tsx's Collection is `role="listbox" aria-label="Resource
-  // library"`; each AssetCard's name renders as an `h4` (ResourceCard.tsx).
-  const assetList = architectPage.getByRole('listbox', {
+  // ResourceList.tsx's Collection is `role="grid" aria-label="Resource
+  // library"`; each card's name renders as an `h3` (ResourceCard.tsx).
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: TEST_IMAGE_NAME,
       exact: true,
     }),
@@ -98,19 +98,19 @@ test('refuses to delete a resource that is used by a stage', async ({
   // The fixture's `geo_data` asset (displayed as "Regions") is wired as the
   // Geospatial stage's `mapOptions.dataSourceAssetId`
   // (packages/protocols/e2e/all-interfaces/protocol.json), so it's in use.
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
-    assetList.getByRole('heading', { level: 4, name: 'Regions', exact: true }),
+    assetList.getByRole('heading', { level: 3, name: 'Regions', exact: true }),
   ).toBeVisible();
 
   // Delete is offered for a resource in use too: choosing it routes through
-  // AssetBrowser's `handleDelete(id, isUsed=true)` guard rather than the
+  // ResourceLibrary's `handleDelete(id)` guard rather than the
   // destructive confirm.
   await chooseAction(architectPage, 'Regions', 'Delete resource');
 
-  // AssetBrowser.tsx's `isUsed` branch opens an `acknowledge`/info dialog
+  // ResourceLibrary.tsx's `inUse` branch opens an `acknowledge`/info dialog
   // titled "Cannot delete resource" with a single OK action (no cancel) —
   // confirmed against the real component's `openDialog` call, not assumed.
   const guardDialog = architectPage.getByRole('dialog', {
@@ -133,7 +133,7 @@ test('refuses to delete a resource that is used by a stage', async ({
   });
 
   await expect(
-    assetList.getByRole('heading', { level: 4, name: 'Regions', exact: true }),
+    assetList.getByRole('heading', { level: 3, name: 'Regions', exact: true }),
   ).toBeVisible();
   const manifest = assetManifestOf(await readProtocolJson(architectPage));
   expect(manifest.some((asset) => asset.name === 'Regions')).toBe(true);
@@ -152,12 +152,12 @@ test('deletes an unused resource and removes it from the asset manifest', async 
     .locator('input[type="file"]');
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: TEST_IMAGE_NAME,
       exact: true,
     }),
@@ -170,13 +170,13 @@ test('deletes an unused resource and removes it from the asset manifest', async 
     )
     .toBe(true);
 
-  // Unused, so Delete routes through AssetBrowser's destructive `confirm(...)`
+  // Unused, so Delete routes through ResourceLibrary's destructive `confirm(...)`
   // rather than the acknowledge guard.
   await chooseAction(architectPage, TEST_IMAGE_NAME, 'Delete resource');
 
   // `confirm(...)`'s title is "Delete Resource?" with `confirmLabel: 'Delete
   // Resource'` on the `dialog-primary` action — confirmed against
-  // AssetBrowser.tsx's real `handleDelete` call, not assumed.
+  // ResourceLibrary.tsx's real `handleDelete` call, not assumed.
   const confirmDialog = architectPage.getByRole('dialog', {
     name: 'Delete Resource?',
   });
@@ -188,7 +188,7 @@ test('deletes an unused resource and removes it from the asset manifest', async 
 
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: TEST_IMAGE_NAME,
       exact: true,
     }),
@@ -416,12 +416,12 @@ test('two resources with the same filename are told apart', async ({
   await fileInputOf(architectPage).setInputFiles(
     roster('name,age\nAda,36\nGrace,45\n'),
   );
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: 'people.csv',
       exact: true,
     }),
@@ -435,14 +435,14 @@ test('two resources with the same filename are told apart', async ({
   // heading, and the accessible name of every action on the card.
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: 'people.csv',
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: 'people (2).csv',
       exact: true,
     }),

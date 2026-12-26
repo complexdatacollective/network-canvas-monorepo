@@ -14,14 +14,13 @@ import type { CodebookDefinitionSectionProps } from './codebookDefinitionSection
 import {
   codebookWithOwner,
   ownerWithDynamicAttribute,
-  recordOf,
+  ownerWithoutDynamicAttribute,
 } from './codebookOwners.ts';
 import { dynamicAttributeEntries } from './dynamicAttributeEntries.ts';
 import { DeletionRefusal } from './dynamicAttributes/DeletionRefusal.tsx';
 import { DynamicAttributeEditor } from './dynamicAttributes/DynamicAttributeEditor.tsx';
 import { DynamicAttributeRow } from './dynamicAttributes/DynamicAttributeRow.tsx';
 import { useDynamicAttributeDeletion } from './dynamicAttributes/useDynamicAttributeDeletion.ts';
-import type { CodebookEntityDraft } from './editing.ts';
 import { useStageUnderEdit } from './useStageUnderEdit.ts';
 
 const messages = defineMessages({
@@ -78,15 +77,6 @@ const descriptionTags = {
   ),
 };
 
-/** The owner without its dynamic attribute `id`. */
-const withoutDynamicAttribute = (
-  draft: CodebookEntityDraft,
-  id: string,
-): CodebookEntityDraft => {
-  const { [id]: _removed, ...rest } = recordOf(draft.dynamicAttributes);
-  return { ...draft, dynamicAttributes: rest };
-};
-
 /** One opening of the editor of a dynamic attribute; a new one has no id. */
 type Editing = Readonly<{
   opening: number;
@@ -137,7 +127,8 @@ export default function DynamicAttributesSection({
   const { remove, refusalOf } = useDynamicAttributeDeletion(
     { codebook: edited, stages, interfaceText },
     subject,
-    (id) => onDraftChange((current) => withoutDynamicAttribute(current, id)),
+    (id) =>
+      onDraftChange((current) => ownerWithoutDynamicAttribute(current, id)),
   );
 
   return (

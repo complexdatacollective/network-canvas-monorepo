@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import {
   attributeName,
@@ -19,7 +23,6 @@ import {
   closeAttributePicker,
   openAttributePicker,
 } from '../../testing/attributePicker.ts';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   type FormAnswerScope,
   formAnswerGroups,

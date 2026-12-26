@@ -147,6 +147,25 @@ describe('the destinations on offer', () => {
     ]);
   });
 
+  it('names the stages without numbers where the host shows none', () => {
+    expect(
+      labels(
+        stageDestinationOptions(
+          stages,
+          { index: 0, isNew: false },
+          undefined,
+          undefined,
+          false,
+        ),
+      ),
+    ).toEqual([
+      'Next available stage',
+      'Middle',
+      'Untitled stage',
+      'End the interview',
+    ]);
+  });
+
   it('offers the first finish stage as ending the interview and any later one by name', () => {
     const withEndings = [
       ...stages,

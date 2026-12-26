@@ -3,11 +3,11 @@ import { createElement } from 'react';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
-} from '~/components/DefaultLanguageTextAlert';
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
 import type { AppDispatch } from '~/ducks/store';
 

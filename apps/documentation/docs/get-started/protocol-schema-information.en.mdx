@@ -9,7 +9,7 @@ date: 22nd October 2026
 
 This article will explain the concept of "protocol schemas", including what they are, why we need them, and how to work with schema version requirements within our apps.
 
-Current releases of Architect, Fresco, and Interviewer are backwards compatible. All three open protocols made for earlier schema versions without upgrading them, and Architect can also edit them. Features introduced by a newer schema version become available to a protocol only once it has been upgraded to that version, so upgrading is worthwhile when you want one of those features, but it is never required. Only Architect migrates a protocol to schema 9, and only when you choose to. Fresco and Interviewer run each protocol on the schema for which it was made, apart from schema 7 protocols, which they migrate to schema 8 automatically (see [Migrating a protocol](#migrating-a-protocol)).
+Current releases of Architect, Fresco, and Interviewer are backwards compatible. All three open protocols made for earlier schema versions without upgrading them, and Architect can also edit them without an upgrade. Features introduced by a newer schema version become available to a protocol only once it has been upgraded to that version, so upgrading is worthwhile when you want one of those features, but it is never required. Architect and Fresco can migrate a protocol to schema 9, and only when you choose to. Fresco and Interviewer run each protocol on the schema for which it was made, apart from schema 7 protocols, which they migrate to schema 8 automatically (see [Migrating a protocol](#migrating-a-protocol)).
 
 The current, latest protocol schema version is **9**. Schema 9 is supported by current releases of **Architect**, **Fresco**, and **Interviewer**. It is **not** supported by **Architect Classic** or **Interviewer Classic**, which support schema 7 and earlier, or by releases of Fresco and Interviewer made before schema 9 was introduced. See [Schema version 9](#schema-version-9) and [Schema version 8](#schema-version-8) below for details.
 
@@ -31,7 +31,7 @@ We need to "version" Network Canvas protocol schemas so that we can add or chang
 
 We also adopted schemas in an effort to ensure stability and consistency within the functioning of the software. If a protocol is valid according to its schema, it should function without issues.
 
-Our priority when implementing schema versioning has been to not burden the end user, either through creating "maintenance work" (for example by requiring older protocols to be updated manually), or by disrupting your workflow (for example by preventing existing protocols from functioning). For this reason, Fresco and Interviewer keep running schema 8 protocols exactly as they were designed, and migrate schema 7 protocols from the Classic apps to schema 8 without asking. Moving a protocol to schema 9 changes what participants see, so it happens only when you choose it in Architect.
+Our priority when implementing schema versioning has been to not burden the end user, either through creating "maintenance work" (for example by requiring older protocols to be updated manually), or by disrupting your workflow (for example by preventing existing protocols from functioning). For this reason, Fresco and Interviewer keep running schema 8 protocols exactly as they were designed, and migrate schema 7 protocols from the Classic apps to schema 8 without asking. Moving a protocol to schema 9 changes what participants see, so it happens only when you choose it in Architect or Fresco.
 
 ## What it means for you
 
@@ -81,9 +81,9 @@ If you are migrating because you are moving from the Classic apps to the current
 - **Upgrade to schema 9** creates an upgraded copy of the protocol and opens it. Your original protocol is not changed. The copy is saved to your browser library; **Download** a `.netcanvas` copy to run it in Fresco or Interviewer.
 - **Keep editing as schema 8** opens the protocol, without upgrading it to schema 9, in Architect 8, the previous version of Architect, which is built in. A schema 7 protocol is migrated to schema 8 when you do this.
 
-Architect is the only app that migrates a protocol to schema 9.
+**In Fresco**, migrating to schema 9 is also your choice. A schema 8 protocol stays schema 8, and its interviews run in the schema 8 interview built into the app, exactly as the protocol was designed. When you [edit a schema 8 protocol](/en/collect-data/fresco/editing-protocols#editing-a-schema-8-protocol), Fresco lists the changes that an upgrade would make, and then creates a draft that uses schema 9. The schema 8 version and its interviews do not change, and new interviews use the draft only after you publish it.
 
-**In Fresco and Interviewer**, a protocol is never migrated to schema 9. A schema 8 protocol stays schema 8, and its interviews run in the schema 8 interview built into the app, exactly as the protocol was designed. To use schema 9 features, upgrade the protocol in Architect and import the upgraded copy. It is a separate protocol, so interviews that you have already collected stay with the schema 8 original.
+**In Interviewer**, a protocol is never migrated to schema 9. A schema 8 protocol runs in the schema 8 interview built into the app, as it does in Fresco. To use schema 9 features, upgrade the protocol in Architect and import the upgraded copy. It is a separate protocol, so interviews that you have already collected stay with the schema 8 original.
 
 A schema 7 protocol is the one exception. Fresco and Interviewer migrate it to schema 8 automatically when you import it, and then run it as schema 8. This is how protocols made in the Classic apps move to Fresco and Interviewer: Architect Classic only makes schema 7 protocols, and earlier releases of Fresco and Interviewer migrated them the same way. The migration doesn't change the protocol file that you imported.
 
@@ -102,15 +102,15 @@ A schema 7 protocol is the one exception. Fresco and Interviewer migrate it to s
 Schema version 9 is the current, latest protocol schema version. It lets you write a protocol in more than one language, so that participants can take the interview in their own language. It also lets you name variables in any language, and use spaces and punctuation in their names, and makes encrypted attributes a standard feature.
 
 - **Architect** 9.0 and later supports schema 9. When you open a schema 7 or schema 8 protocol, it offers to upgrade it to schema 9 or to keep editing it as schema 8.
-- **Fresco** 5.0 and later and **Interviewer** 9.0 and later support schema 9. They also keep running schema 8 protocols as schema 8, and never upgrade a protocol to schema 9.
+- **Fresco** 5.0 and later and **Interviewer** 9.0 and later support schema 9. They also keep running schema 8 protocols as schema 8. Fresco upgrades a protocol to schema 9 only when you edit it, and Interviewer never does.
 - Earlier releases of **Fresco** (4.x) and **Interviewer** (8.x) support schemas 7 and 8 only, and can't open a schema 9 protocol.
 - **Architect Classic** and **Interviewer Classic** support schema 7 and earlier.
 
-Every new protocol that you create in Architect is schema 9, and so is every upgraded copy. A protocol that you keep editing as schema 8 stays schema 8.
+Every new protocol that you create in Architect or Fresco is schema 9, and so is every upgraded copy. A protocol that you keep editing as schema 8 stays schema 8.
 
 <TipBox danger>
 
-Before you run a schema 9 protocol, make sure the app in which you run it has been updated. If your team runs its own Fresco server, update it before you upload the protocol. If you use Interviewer on several devices, update it on every device. An app released before schema 9 refuses to open a schema 9 protocol, so you can't start interviews with it there.
+Before you run a schema 9 protocol, make sure the app in which you run it has been updated. If your team runs its own Fresco server, update it before you import the protocol. If you use Interviewer on several devices, update it on every device. An app released before schema 9 refuses to open a schema 9 protocol, so you can't start interviews with it there.
 
 </TipBox>
 

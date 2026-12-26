@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { stageSchema } from '@codaco/protocol-validation';
 
 import { STAGE_TYPES } from '../../stage-types.ts';
-import { testId } from '../../testing/testId.ts';
 import { getInterfaceTemplate, newStageFields } from '../templates.ts';
 
 /**

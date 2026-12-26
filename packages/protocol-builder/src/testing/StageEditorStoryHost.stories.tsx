@@ -11,6 +11,7 @@ import {
   tabOfPointedBlock,
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -28,7 +29,6 @@ import {
   loadFixtureStage,
 } from './protocolFixture.ts';
 import { StageEditorStoryHost } from './StageEditorStoryHost.tsx';
-import { testId } from './testId.ts';
 
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 
@@ -124,7 +124,7 @@ export const Spectating: Story = {
     // when the host does not say who, and this host does.
     await expect(
       await canvas.findByText(
-        'Robin is editing this stage, so you can read it but not change it.',
+        'Robin is editing this protocol, so you can read this stage but not change it.',
       ),
     ).toBeInTheDocument();
 

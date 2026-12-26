@@ -321,7 +321,7 @@ export function CaseRules({
       </div>
       <RuleCodebookProvider value={ruleCodebooks}>
         <FunctionRulesProvider value={functionRules}>
-          {session !== null && !readOnly && (
+          {session !== null && (
             <RuleEditorDialog
               key={session.key}
               open={session.open}
@@ -332,16 +332,20 @@ export function CaseRules({
                 typeof session.seed.id === 'string' &&
                 duplicateRuleIds(rules).has(session.seed.id)
               }
-              onSave={(rule) => {
-                writeRules(
-                  session.index === null
-                    ? [...rules, rule]
-                    : rules.map((each, index) =>
-                        index === session.index ? rule : each,
-                      ),
-                );
-                closeSession();
-              }}
+              onSave={
+                readOnly
+                  ? undefined
+                  : (rule) => {
+                      writeRules(
+                        session.index === null
+                          ? [...rules, rule]
+                          : rules.map((each, index) =>
+                              index === session.index ? rule : each,
+                            ),
+                      );
+                      closeSession();
+                    }
+              }
               onCancel={closeSession}
               finalFocus={() =>
                 session.index === null ? addButton() : editButton(session.index)
