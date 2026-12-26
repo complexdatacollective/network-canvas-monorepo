@@ -55,13 +55,12 @@ const usePublishedStage = ({
   elsewhere,
 }: Pick<StageEditorActionContext, 'sections' | 'problems' | 'elsewhere'>) => {
   const { identity } = useStageEditorForm();
-  const { stage, count, open, onOpenChange, openIssues, listed, finalFocus } =
-    useStageIssues({
-      sections,
-      problems,
-      elsewhere,
-      clearance: 'calc(var(--protocol-covered-top) + 1rem)',
-    });
+  const { stage, count, open, onOpenChange, finalFocus } = useStageIssues({
+    sections,
+    problems,
+    elsewhere,
+    clearance: 'calc(var(--protocol-covered-top) + 1rem)',
+  });
   usePublishedStageIssues(
     useMemo(
       () => ({
@@ -69,11 +68,9 @@ const usePublishedStage = ({
         count,
         open,
         onOpenChange,
-        openIssues,
-        listed,
         finalFocus,
       }),
-      [stage, count, open, onOpenChange, openIssues, listed, finalFocus],
+      [stage, count, open, onOpenChange, finalFocus],
     ),
   );
   const read = useStageWork(sections);
