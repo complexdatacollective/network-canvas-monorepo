@@ -6,10 +6,6 @@ import type {
   EditorPlace,
   Readable,
 } from '@codaco/protocol-builder/host/editorHost';
-import {
-  openedFromLanguagesState,
-  wasOpenedFromLanguages,
-} from '~/components/Localization/translationTableLinks';
 
 import { pathToPlace, placeToPath } from './editorPlaces.ts';
 
@@ -49,6 +45,23 @@ export const currentPlace: Readable<EditorPlace | null> = {
     return read.place;
   },
 };
+
+const OPENED_FROM_LANGUAGES_KEY = 'translationTableOpenedFromLanguages';
+
+/**
+ * History state for an entry that opens the table over the Languages page it
+ * was opened from, so closing it can return to that page's own entry instead
+ * of adding another one after it.
+ */
+const openedFromLanguagesState = {
+  [OPENED_FROM_LANGUAGES_KEY]: true,
+} as const;
+
+const wasOpenedFromLanguages = (state: unknown) =>
+  typeof state === 'object' &&
+  state !== null &&
+  OPENED_FROM_LANGUAGES_KEY in state &&
+  state[OPENED_FROM_LANGUAGES_KEY] === true;
 
 /**
  * What the browser's history keeps with the entry for `to`: that the

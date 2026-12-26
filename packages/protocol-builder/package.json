@@ -21,6 +21,7 @@
     "./display/codebookUsage": "./src/display/codebookUsage.ts",
     "./display/CopyButton": "./src/display/CopyButton.tsx",
     "./display/documentationLinks": "./src/display/documentationLinks.ts",
+    "./display/editorAddresses": "./src/display/editorAddresses.ts",
     "./display/ExternalLink": "./src/display/ExternalLink.tsx",
     "./display/useLanguageName": "./src/display/useLanguageName.ts",
     "./fields/hostBars": "./src/fields/hostBars.ts",

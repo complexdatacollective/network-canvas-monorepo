@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   chooseInterfacePath,
   comparePath,
-  newStagePath,
   parseSource,
   participantPath,
   placeAt,
@@ -75,14 +74,6 @@ describe('protocolPath', () => {
   it('encodes the id of the protocol', () => {
     expect(protocolPath('a/b?c', 'draft', { page: 'stages' })).toBe(
       '/dashboard/protocols/a%2Fb%3Fc/draft/stages',
-    );
-  });
-});
-
-describe('newStagePath', () => {
-  it('leads to a new stage of the draft', () => {
-    expect(newStagePath('lineage', { type: 'Sociogram', at: 3 })).toBe(
-      '/dashboard/protocols/lineage/draft/stages/new?type=Sociogram&at=3',
     );
   });
 });

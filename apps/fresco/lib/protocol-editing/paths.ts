@@ -4,10 +4,13 @@ import {
   codebookLinkParams,
   readCodebookLink,
 } from '@codaco/protocol-builder/display/codebookLinks';
-import type { MissingFilter } from '@codaco/protocol-builder/host/editorHost';
-import { isStageType } from '@codaco/protocol-builder/stage-types';
+import {
+  readLanguagesPlace,
+  readNewStagePlace,
+  readStagePlace,
+  translationTableParams,
+} from '@codaco/protocol-builder/display/editorAddresses';
 import { SKIP_LOGIC_PART } from '@codaco/protocol-builder/stagePage/skipLogicPart';
-import type { StageType } from '@codaco/protocol-validation';
 
 import type { FrescoPlace, ProtocolListItem, SourceId } from './viewModels';
 
@@ -29,11 +32,6 @@ const withParams = (
   return search.size === 0 ? page : `${page}?${search.toString()}`;
 };
 
-const missingParam = (missing: MissingFilter) => {
-  if (missing.kind === 'all') return undefined;
-  return missing.kind === 'any' ? 'any' : missing.locale;
-};
-
 const pagePath = (place: FrescoPlace): string => {
   switch (place.page) {
     case 'stages':
@@ -52,11 +50,7 @@ const pagePath = (place: FrescoPlace): string => {
     case 'resources':
       return withParams('resources', { resource: place.resourceId });
     case 'translations':
-      return withParams('languages', {
-        table: 'open',
-        missing: missingParam(place.missing),
-        language: place.focusedLocale,
-      });
+      return `languages?${translationTableParams(place).toString()}`;
     case 'details':
       return place.part === undefined ? 'details' : `details#${place.part}`;
     case 'languages':
@@ -135,13 +129,6 @@ export const reviewPath = (lineageId: string, source: SourceId): Route =>
 export const chooseInterfacePath = (lineageId: string, at: number): Route =>
   toRoute(`${protocolHomePath(lineageId)}/draft/stages/new?at=${at}`);
 
-/** The address that adds a stage to the draft at a position. */
-export const newStagePath = (
-  lineageId: string,
-  { type, at }: Readonly<{ type: StageType; at: number }>,
-): Route =>
-  protocolPath(lineageId, 'draft', { page: 'newStage', type, position: at });
-
 /** The address that offers to upgrade a schema 8 version, to edit it. */
 export const upgradePath = (lineageId: string, versionNumber: number): Route =>
   toRoute(
@@ -151,41 +138,6 @@ export const upgradePath = (lineageId: string, versionNumber: number): Route =>
 const readStages = (params: URLSearchParams): FrescoPlace => {
   const stageId = params.get('stage');
   return stageId === null ? { page: 'stages' } : { page: 'stages', stageId };
-};
-
-const readNewStage = (params: URLSearchParams): FrescoPlace | null => {
-  const type = params.get('type');
-  if (!isStageType(type)) return null;
-  const position = params.get('at');
-  return position !== null && /^\d+$/u.test(position)
-    ? { page: 'newStage', type, position: Number(position) }
-    : { page: 'newStage', type };
-};
-
-const readStage = (segment: string): FrescoPlace | null => {
-  try {
-    return { page: 'stage', stageId: decodeURIComponent(segment) };
-  } catch {
-    // An address that a person typed may not be encoded correctly.
-    return null;
-  }
-};
-
-const readMissing = (value: string | null): MissingFilter => {
-  if (value === null) return { kind: 'all' };
-  return value === 'any'
-    ? { kind: 'any' }
-    : { kind: 'language', locale: value };
-};
-
-const readLanguages = (params: URLSearchParams): FrescoPlace => {
-  if (params.get('table') !== 'open') return { page: 'languages' };
-  const focusedLocale = params.get('language');
-  return {
-    page: 'translations',
-    missing: readMissing(params.get('missing')),
-    ...(focusedLocale !== null && { focusedLocale }),
-  };
 };
 
 const readDetails = (part: string): FrescoPlace =>
@@ -204,8 +156,9 @@ export const placeAt = (
 ): FrescoPlace | null => {
   const params = new URLSearchParams(search);
   const [, page, part] = PROTOCOL_PATH.exec(pathname) ?? [];
-  if (page === 'stages' && part === 'new') return readNewStage(params);
-  if (page === 'stages' && part !== undefined) return readStage(part);
+  if (page === 'stages' && part === 'new')
+    return readNewStagePlace(params, 'at');
+  if (page === 'stages' && part !== undefined) return readStagePlace(part);
   if (part !== undefined) return null;
   switch (page) {
     case 'overview':
@@ -222,7 +175,7 @@ export const placeAt = (
       return resourceId === null ? { page } : { page, resourceId };
     }
     case 'languages':
-      return readLanguages(params);
+      return readLanguagesPlace(params);
     case 'details':
       return readDetails(hash.slice(1));
     case undefined:
