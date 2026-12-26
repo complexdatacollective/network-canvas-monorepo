@@ -245,7 +245,8 @@
     "./utils/finalFocus": "./src/utils/finalFocus.ts",
     "./utils/foldText": "./src/utils/foldText.ts",
     "./utils/fuzzyMatch": "./src/utils/fuzzyMatch.ts",
-    "./utils/saveBlob": "./src/utils/saveBlob.ts"
+    "./utils/saveBlob": "./src/utils/saveBlob.ts",
+    "./utils/scrollParent": "./src/utils/scrollParent.ts"
   },
   "publishConfig": {
     "exports": {
@@ -1165,6 +1166,10 @@
       "./utils/saveBlob": {
         "types": "./dist/utils/saveBlob.d.ts",
         "default": "./dist/utils/saveBlob.js"
+      },
+      "./utils/scrollParent": {
+        "types": "./dist/utils/scrollParent.d.ts",
+        "default": "./dist/utils/scrollParent.js"
       }
     },
     "access": "public"
