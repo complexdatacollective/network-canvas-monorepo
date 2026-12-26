@@ -111,6 +111,9 @@ const Content = ({
 };
 
 type ResourcePreviewDialogProps = Readonly<{
+  open: boolean;
+  /** Told that the dialog has finished closing. */
+  onExitComplete: () => void;
   id: string;
   onDownload: (id: string) => void;
   onClose: () => void;
@@ -118,6 +121,8 @@ type ResourcePreviewDialogProps = Readonly<{
 
 /** Shows the content of a resource, which can be downloaded or copied. */
 export default function ResourcePreviewDialog({
+  open,
+  onExitComplete,
   id,
   onDownload,
   onClose,
@@ -133,7 +138,8 @@ export default function ResourcePreviewDialog({
 
   return (
     <Dialog
-      open
+      open={open}
+      onExitComplete={onExitComplete}
       closeDialog={onClose}
       title={name}
       size="workspace"
