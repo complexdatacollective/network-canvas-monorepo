@@ -28,7 +28,9 @@ const REQUEST: ReviewMaterial = {
 };
 
 // Recorded from the Worker's own prompt, before it moved to this package.
-// Update it only together with an intended change of the prompt.
+// Update it only together with an intended change of the prompt. It was changed
+// afterwards only for this reason:
+// - stages are listed, and referred to, by their labels and not by numbers.
 it('is, byte for byte, the prompt that is on record', () => {
   const message = buildReviewMessage({
     locale: 'fr',
@@ -46,7 +48,7 @@ it('is, byte for byte, the prompt that is on record', () => {
     createHash('sha256')
       .update(`${REVIEW_SYSTEM_PROMPT}\n${message}`)
       .digest('hex'),
-  ).toBe('49628818032030ce89490a67128ee75b77b94bc0a3a5410e138eefc4143d0765');
+  ).toBe('35dc61f5952208041b3e8f06e1c2ba815a3e0e75fc1da04222a0c2b4df5ccd31');
 });
 
 describe('the system prompt', () => {
