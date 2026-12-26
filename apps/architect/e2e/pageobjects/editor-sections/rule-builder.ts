@@ -75,7 +75,7 @@ const ADD_RULE_BUTTONS = {
  * The radio itself is `sr-only` inside its own label, so the label is the
  * control on screen; the radio is still what reports the choice.
  */
-const entityTypeChip = (host: Locator, name: string): Locator =>
+export const entityTypeChip = (host: Locator, name: string): Locator =>
   host
     .getByRole('radio', { name, exact: true })
     .locator('xpath=ancestor::label[1]');

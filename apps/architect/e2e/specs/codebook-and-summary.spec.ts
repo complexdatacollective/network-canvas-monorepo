@@ -20,6 +20,7 @@ import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { assertBaselinesCommitted, makeCapture } from '../helpers/visual.js';
 import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
+import { entityTypeChip } from '../pageobjects/editor-sections/rule-builder.js';
 import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
@@ -978,9 +979,7 @@ test.describe('dynamic attributes', () => {
         added.getByRole('combobox').first(),
         /^Number of nodes/,
       );
-      await added
-        .getByRole('radio', { name: type, exact: true })
-        .check({ force: true });
+      await entityTypeChip(added, type).click();
     }
     await expect(
       editor.dialog.getByText(
