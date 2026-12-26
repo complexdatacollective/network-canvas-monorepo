@@ -666,6 +666,76 @@ export const entityGroups = (
 };
 
 /**
+ * The attribute list of logic whose cases depend on an answer or a number:
+ * `choices`, grouped as the Insert attribute menu groups them, so that each
+ * entity is listed once, with its attributes and then the uses of functions that are
+ * read on it. A contextual attribute that a definition cannot use says why.
+ */
+export const logicAttributeGroups = (
+  intl: IntlShape,
+  { naming, entities, codebook }: FunctionParameterSource,
+  choices: readonly DynamicValueChoice[],
+): VariablePickerGroup[] => {
+  const optionFor = (choice: DynamicValueChoice): VariablePickerOption => {
+    const reason =
+      choice.refusal === undefined
+        ? undefined
+        : contextualRefusalReason(intl, choice.refusal, 'definitions');
+    return {
+      ...choiceOption(naming, choice),
+      ...(reason !== undefined && { unavailableReason: reason }),
+    };
+  };
+  const groupsOf = (
+    id: string,
+    entity: NonNullable<VariablePickerGroup['entity']>,
+    own: readonly DynamicValueChoice[],
+  ): VariablePickerGroup[] => {
+    const ofKinds = (...kinds: DynamicValueChoice['kind'][]) =>
+      kinds.flatMap((kind) =>
+        own.filter((choice) => choice.kind === kind).map(optionFor),
+      );
+    return [
+      orderedGroup(
+        `${id}-attributes`,
+        ofKinds('attribute', 'dynamicAttribute', 'contextualAttribute'),
+        { label: intl.formatMessage(entityGroupMessages.attributes), entity },
+      ),
+      orderedGroup(`${id}-functions`, ofKinds('function'), {
+        label: intl.formatMessage(entityGroupMessages.functions),
+        entity,
+      }),
+    ];
+  };
+  return [
+    orderedGroup(
+      'contextual',
+      choices.filter(({ kind }) => kind === 'contextual').map(optionFor),
+      {
+        label: intl.formatMessage(entityGroupMessages.attributes),
+        entity: wordingHeading(intl),
+      },
+    ),
+    ...entities.flatMap(({ role, entity, type }) =>
+      groupsOf(
+        role,
+        entityHeading(
+          intl,
+          role,
+          entity === 'node' ? nodeTypeColor(codebook, type) : undefined,
+        ),
+        choices.filter((choice) => choice.role === role),
+      ),
+    ),
+    ...groupsOf(
+      'interview',
+      interviewHeading(intl),
+      choices.filter(({ role }) => role === undefined),
+    ),
+  ].filter(hasRows);
+};
+
+/**
  * What the codebook has of an entity: the owner of its attributes and dynamic
  * attributes. Undefined where its type is not known, such as an end of an edge.
  */

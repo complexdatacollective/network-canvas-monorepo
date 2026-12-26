@@ -98,34 +98,6 @@ const isFunctionOption = ({ value }: VariablePickerOption): boolean =>
   parseDynamicValueName(value)?.kind === 'function';
 
 /**
- * The same list outside a form: the attributes, then the functions. A list with
- * no functions has no groups.
- */
-export const attributesThenFunctions = (
-  options: readonly VariablePickerOption[],
-  intl: IntlShape,
-):
-  | Readonly<{ options: readonly VariablePickerOption[] }>
-  | Readonly<{ groups: VariablePickerGroup[] }> => {
-  const functions = options.filter(isFunctionOption);
-  if (functions.length === 0) return { options };
-  return {
-    groups: [
-      {
-        id: 'attributes',
-        label: intl.formatMessage(entityGroupMessages.attributes),
-        options: options.filter((option) => !isFunctionOption(option)),
-      },
-      {
-        id: 'functions',
-        label: intl.formatMessage(entityGroupMessages.functions),
-        options: functions,
-      },
-    ].filter((group) => group.options.length > 0),
-  };
-};
-
-/**
  * An attribute list for a rule of a conditional section in a form: the answers
  * on the form first, then the other attributes, which were recorded before it or
  * are dynamic, then the functions. An attribute that only a field inside the

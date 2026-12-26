@@ -154,6 +154,24 @@ export const answerChoices = (
   );
 
 /**
+ * What the attribute list of “An answer” contains: the values that can be chosen
+ * (`answerChoices`), and the node type of a node where it cannot be used, which
+ * is listed with the reason. The interview language is not listed, because it
+ * never has cases.
+ */
+export const listedAnswerChoices = (
+  choices: readonly DynamicValueChoice[],
+): DynamicValueChoice[] => [
+  ...answerChoices(choices),
+  ...choices.filter(
+    ({ kind, variableId, refusal }) =>
+      kind === 'contextualAttribute' &&
+      variableId === 'nodeType' &&
+      refusal !== undefined,
+  ),
+];
+
+/**
  * The numbers text here can choose by: number attributes and dynamic
  * attributes, the node number of a node, the uses of functions whose result is a
  * number (such as Number of nodes), and the contextual numbers of built-in wording (such as the

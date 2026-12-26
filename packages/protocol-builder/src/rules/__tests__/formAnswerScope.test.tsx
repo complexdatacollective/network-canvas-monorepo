@@ -25,7 +25,6 @@ import {
 } from '../../testing/attributePicker.ts';
 import {
   type FormAnswerScope,
-  attributesThenFunctions,
   formAnswerGroups,
   FormAnswerScopeProvider,
   formAnswerScopeOf,
@@ -190,28 +189,6 @@ describe('formAnswerGroups', () => {
       },
       { id: 'functions', label: 'Functions', options: [count] },
     ]);
-  });
-});
-
-describe('attributesThenFunctions', () => {
-  const intl = createAppIntl({ locale: 'en', messages: {} });
-  const age = { value: attributeName('node', AGE), label: 'Years' };
-  const count = {
-    value: functionName(createProtocolObjectId()),
-    label: 'Number of nodes (Person)',
-  };
-
-  it('lists the functions after the attributes, whatever their names', () => {
-    expect(attributesThenFunctions([count, age], intl)).toEqual({
-      groups: [
-        { id: 'attributes', label: 'Attributes', options: [age] },
-        { id: 'functions', label: 'Functions', options: [count] },
-      ],
-    });
-  });
-
-  it('has no groups without a function', () => {
-    expect(attributesThenFunctions([age], intl)).toEqual({ options: [age] });
   });
 });
 

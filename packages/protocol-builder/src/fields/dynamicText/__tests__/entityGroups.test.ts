@@ -22,9 +22,15 @@ import type { FunctionParameterSource } from '../editorEnvironment.ts';
 import {
   entityGroups,
   functionRowValue,
+  logicAttributeGroups,
   parseFunctionRow,
   sortFunctionOptions,
 } from '../entityGroups.ts';
+import {
+  answerChoices,
+  listedAnswerChoices,
+  numberChoices,
+} from '../logicOptions.ts';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
 import { namingFor } from '../valueNaming.ts';
 
@@ -638,6 +644,129 @@ describe('a row that chooses a function', () => {
       parseFunctionRow(functionRowValue('numberOfNodes', undefined)),
     ).toEqual({ kind: 'numberOfNodes', role: undefined });
     expect(parseFunctionRow('node_label')).toBeUndefined();
+  });
+});
+
+describe('the attribute list of cases that depend on an answer or a number', () => {
+  const COLOR = testVariableId('color');
+  const variables = {
+    ...NODE_VARIABLES,
+    [COLOR]: {
+      name: 'Color',
+      type: 'categorical',
+      options: [
+        { id: testId('option/red'), value: 'red', label: { en: 'Red' } },
+      ],
+    },
+  } as const;
+  const COUNT = testId('function/count');
+  const EDGES = testId('function/edges');
+
+  /** A Dyad Census prompt about people, with the ego's age. */
+  const ofPair = (): FunctionParameterSource => {
+    const context: DynamicValueSiteContext = {
+      ...sourceAtContext(['ego', 'dyadTarget', 'dyadSource']),
+      variablesFor: (role) =>
+        role === 'ego' ? { [AGE]: { name: 'Age', type: 'number' } } : variables,
+      nodeTypesOf: () => [PERSON],
+      functions: {
+        [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+        [EDGES]: { function: 'numberOfEdges', about: 'dyadSource' },
+      },
+    };
+    return {
+      naming: namingFor(enIntl, { context, codebook: CODEBOOK }),
+      choices: dynamicValueChoices(context),
+      entities: entitiesInContext(context),
+      codebook: CODEBOOK,
+    };
+  };
+  const listed = (groups: ReturnType<typeof logicAttributeGroups>) =>
+    groups.map(({ entity, label, options }) => [
+      entity?.label,
+      label,
+      options.map((option) => option.label),
+    ]);
+
+  it('lists each entity once, with its attributes and then its functions', () => {
+    const source = ofPair();
+    expect(
+      listed(
+        logicAttributeGroups(enIntl, source, numberChoices(source.choices)),
+      ),
+    ).toEqual([
+      [
+        'First node',
+        'Attributes',
+        ['First node: Age', 'First node: Node number'],
+      ],
+      ['First node', 'Functions', ['First node: Number of edges (any type)']],
+      [
+        'Second node',
+        'Attributes',
+        ['Second node: Age', 'Second node: Node number'],
+      ],
+      ['Ego', 'Attributes', ['Age']],
+      ['Interview', 'Functions', ['Number of nodes (Person)']],
+    ]);
+    expect(
+      listed(
+        logicAttributeGroups(
+          enIntl,
+          source,
+          listedAnswerChoices(source.choices),
+        ),
+      ),
+    ).toEqual([
+      [
+        'First node',
+        'Attributes',
+        ['First node: Color', 'First node: Node type'],
+      ],
+      [
+        'Second node',
+        'Attributes',
+        ['Second node: Color', 'Second node: Node type'],
+      ],
+    ]);
+  });
+
+  it('lists the node type with the reason where a definition cannot use it, and not the interview language', () => {
+    const context: DynamicValueSiteContext = {
+      ...sourceAtContext(['node']),
+      variablesFor: () => variables,
+      dynamicAttributesFor: () => undefined,
+      contextualAttributes: definitionContextualAttributes('node'),
+    };
+    const choices = dynamicValueChoices(context);
+    const [group, ...others] = logicAttributeGroups(
+      enIntl,
+      {
+        naming: namingFor(enIntl, { context }),
+        choices,
+        entities: entitiesInContext(context),
+        codebook: CODEBOOK,
+      },
+      listedAnswerChoices(choices),
+    );
+    expect(others).toEqual([]);
+    expect(
+      group?.options.map(({ label, unavailableReason }) => [
+        label,
+        unavailableReason,
+      ]),
+    ).toEqual([
+      ['Color', undefined],
+      ['Node type', 'It is the same for every node of this node type.'],
+    ]);
+    // It is not one that new logic can start with.
+    expect(answerChoices(choices).map(({ name }) => name)).toEqual([
+      dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: COLOR,
+      }),
+    ]);
   });
 });
 

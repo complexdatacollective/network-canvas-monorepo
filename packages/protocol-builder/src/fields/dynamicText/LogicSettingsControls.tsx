@@ -36,7 +36,6 @@ import {
 import { storedCondition } from '../../rules/conditionScope.ts';
 import {
   type FormAnswerScope,
-  attributesThenFunctions,
   formAnswerGroups,
 } from '../../rules/formAnswerScope.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
@@ -51,9 +50,10 @@ import { CaseRules } from './CaseRules.tsx';
 import { conditionalTextOf } from './conditionalTextModel.ts';
 import {
   type DynamicTextEnvironment,
+  parameterSourceOf,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
-import { choiceOption } from './entityGroups.ts';
+import { logicAttributeGroups } from './entityGroups.ts';
 import {
   caseKeysOf,
   type LogicState,
@@ -62,8 +62,8 @@ import {
   newConditionVersion,
 } from './logicModel.ts';
 import {
-  answerChoices,
   isLogicKind,
+  listedAnswerChoices,
   type LogicKind,
   logicKindChoices,
   logicMessages,
@@ -268,15 +268,6 @@ export const changeLogicKind = async (
   return change(changed.state, changed.written);
 };
 
-/** The attribute options of logic that reads an attribute's answers or number. */
-const attributeOptionsFor = (
-  { choices, naming }: DynamicTextEnvironment,
-  kind: Exclude<LogicKind, 'rules'>,
-): VariablePickerOption[] =>
-  (kind === 'answers' ? answerChoices : numberChoices)(choices).map((choice) =>
-    choiceOption(naming, choice),
-  );
-
 /** What each part of the settings of logic is given. */
 type LogicPartProps = Readonly<{
   /** Unique among the controls on screen. */
@@ -326,8 +317,16 @@ export function LogicKindRow({
   const { kind } = state;
   const variableOfChoice = (option: VariablePickerOption) =>
     choices.find((choice) => choice.name === option.value)?.variableId ?? '';
-  const attributeOptions =
-    kind === 'rules' ? [] : attributeOptionsFor(environment, kind);
+  const attributeGroups =
+    kind === 'rules'
+      ? []
+      : logicAttributeGroups(
+          intl,
+          parameterSourceOf(environment),
+          kind === 'answers'
+            ? listedAnswerChoices(choices)
+            : numberChoices(choices),
+        );
   return (
     <div className="grid gap-x-6 @max-[52rem]:[--inline-label-width:min(45%,14rem)] @min-[52rem]:grid-cols-[minmax(20rem,2fr)_minmax(20rem,3fr)]">
       <div className="min-w-0 not-last:mb-8 @min-[52rem]:not-last:mb-0">
@@ -360,16 +359,16 @@ export function LogicKindRow({
             inline
             inlineControlWidth="fill"
             component={VariablePickerField}
-            {...(formScope === undefined
-              ? attributesThenFunctions(attributeOptions, intl)
-              : {
-                  groups: formAnswerGroups(
-                    attributeOptions,
+            groups={
+              formScope === undefined
+                ? attributeGroups
+                : formAnswerGroups(
+                    attributeGroups.flatMap(({ options }) => options),
                     formScope,
                     intl,
                     variableOfChoice,
-                  ),
-                })}
+                  )
+            }
             optionPill={({ value }) => environment.naming.pillFor(value)}
             readOnly={readOnly}
             value={state.value}

@@ -21,6 +21,12 @@ import type { ProtocolLocalization } from '../../../localization/localizedText.t
 import { conditionVersionKey } from '../../../localization/messageDocument.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import {
+  attributeField,
+  attributeGroupsIn,
+  closeAttributePicker,
+  openAttributePicker,
+} from '../../../testing/attributePicker.ts';
+import {
   CONDITIONAL_TEXT_SETTINGS,
   conditionalTextSettingsAreOpen,
   findConditionalTextSettings,
@@ -1301,6 +1307,13 @@ describe('conditional text', () => {
         `{${MOOD}, select, missing {} ${HAPPY_KEY} {Hello} ${SAD_KEY} {} other {}}`,
       ),
     );
+    // The list says whose attribute each one is.
+    const popup = await openAttributePicker(
+      user,
+      attributeField('Attribute', settings),
+    );
+    expect(Object.keys(attributeGroupsIn(popup))).toEqual(['ego-attributes']);
+    await closeAttributePicker(user);
   });
 
   it('writes the conditions that it creates to a codebook owner of the text', async () => {
