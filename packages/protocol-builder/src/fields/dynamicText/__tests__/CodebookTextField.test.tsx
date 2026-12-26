@@ -16,15 +16,16 @@ import { dynamicAttributeName } from '@codaco/protocol-validation/testing';
 
 import { CodebookEditorHost } from '../../../codebook/__tests__/codebookEditorHost.tsx';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
-import { conditionalTextSettingsAreOpen } from '../../../testing/conditionalText.ts';
+import {
+  conditionalTextSettingsAreOpen,
+  insertConditionalText,
+} from '../../../testing/conditionalText.ts';
 import { EditedLabel, NAME } from '../../../testing/EditedLabel.tsx';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 
 const PERSON = testTypeId('person');
 
 const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
-/** Why logic by a number cannot be chosen. */
-const NO_NUMBER = 'No number attribute can be used here.';
 
 type EditedLabelProps = ComponentProps<typeof EditedLabel>;
 
@@ -73,11 +74,11 @@ describe('CodebookTextField', () => {
   });
 
   it.each([
-    ['reads the label', { value: label }, true],
-    ['does not read the label', { number: 1 }, false],
+    ['reads the label', { value: label }, false],
+    ['does not read the label', { number: 1 }, true],
   ])(
-    'offers logic by a number where the only function gives one that %s',
-    async (_name, value, unavailable) => {
+    'lists a function whose result %s for logic only where it can be read',
+    async (_name, value, offered) => {
       const SIZE = testId('dynamic attribute/size');
       const { user } = renderField(
         { en: 'Pal' },
@@ -97,9 +98,18 @@ describe('CodebookTextField', () => {
         },
       );
       await user.click(await screen.findByRole('textbox', { name: 'Label' }));
-      await chooseFromInsertMenu(user, /^Conditional text/);
-      const byNumber = await screen.findByRole('option', { name: /^A number/ });
-      expect(byNumber.textContent.includes(NO_NUMBER)).toBe(unavailable);
+      const settings = await insertConditionalText(user, /^A number/);
+      await user.click(
+        within(settings).getByRole('combobox', { name: /^Attribute/ }),
+      );
+      const list = await screen.findByRole('listbox');
+      // The node always has a number, whatever its functions read.
+      expect(
+        within(list).getByRole('option', { name: /^Node number/ }),
+      ).toBeInTheDocument();
+      expect(
+        within(list).queryByRole('option', { name: /^Add/ }) !== null,
+      ).toBe(offered);
     },
   );
 

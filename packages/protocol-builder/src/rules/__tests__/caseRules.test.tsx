@@ -794,7 +794,13 @@ describe('a rule that compares the result of a function', () => {
 
   it('adds only the function that the saved rule compares, however often it is changed', async () => {
     const user = userEvent.setup();
-    const dialog = await openWithFunction(user, /^Number of nodes/);
+    const dialog = await openWithFunction(user, /^Find attribute/);
+    // The first parameter takes the keyboard once the function is put in.
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('textbox', { name: /^Text to look for/ }),
+      ).toHaveFocus(),
+    );
     await user.click(
       within(dialog).getByRole('button', { name: 'Change function' }),
     );

@@ -3759,7 +3759,7 @@
     "defaultMessage": "Second node",
     "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the second of two nodes: the second node of a pair that a question asks about, or the second of the two nodes that an edge connects."
   },
-  "protocolBuilder.entityGroups.wording": {
+  "protocolBuilder.entityGroups.thisWording": {
     "defaultMessage": "This wording",
     "description": "First heading in the list of what can be inserted into built-in wording, beside headings such as “Node” and “Interview”. It is above the attributes that only this wording can use, whose values Network Canvas supplies where the wording is shown, such as the name of the stage’s node type or the minimum number of nodes. Built-in wording is text that Network Canvas supplies, such as the text of a button."
   },

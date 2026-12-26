@@ -40,8 +40,8 @@ export const attributeGroupMessages = defineMessages({
  * the groups themselves.
  */
 export const entityGroupMessages = defineMessages({
-  wording: {
-    id: 'protocolBuilder.entityGroups.wording',
+  thisWording: {
+    id: 'protocolBuilder.entityGroups.thisWording',
     defaultMessage: 'This wording',
     description:
       'First heading in the list of what can be inserted into built-in wording, beside headings such as “Node” and “Interview”. It is above the attributes that only this wording can use, whose values Network Canvas supplies where the wording is shown, such as the name of the stage’s node type or the minimum number of nodes. Built-in wording is text that Network Canvas supplies, such as the text of a button.',
@@ -152,7 +152,7 @@ export const wordingHeading = (
   intl: IntlShape,
 ): NonNullable<VariablePickerGroup['entity']> => ({
   id: 'wording',
-  label: intl.formatMessage(entityGroupMessages.wording),
+  label: intl.formatMessage(entityGroupMessages.thisWording),
 });
 
 /**
