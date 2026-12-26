@@ -2,24 +2,25 @@ import { useId, useMemo } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import DatePickerField from '@codaco/fresco-ui/form/fields/DatePicker';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import type { FunctionParameterDefinition } from '@codaco/protocol-validation';
 
-import type { FunctionParameterSource } from '../../fields/dynamicText/editorEnvironment.ts';
-import {
-  functionRowValue,
-  parseFunctionRow,
-  rowPill,
-} from '../../fields/dynamicText/entityGroups.ts';
-import { functionReading } from '../../fields/dynamicText/functionCatalog.ts';
+import { EdgeTypeGlyph } from '../EdgeTypeName.tsx';
+import { CodebookTypePickerField } from '../EntityTypePickerField.tsx';
+import VariablePickerField from '../VariablePickerField.tsx';
+import type { VariablePickerGroup } from '../VariablePickerList.tsx';
+import type { FunctionParameterSource } from './editorEnvironment.ts';
+import { functionRowValue, parseFunctionRow, rowPill } from './entityGroups.ts';
+import { functionReading } from './functionCatalog.ts';
 import {
   isAlwaysTyped,
   type LiteralKind,
   typedLiterals,
   type ValueDraft,
-} from '../../fields/dynamicText/functionDraft.ts';
+} from './functionDraft.ts';
 import {
   choiceOfRow,
   edgeTypeRows,
@@ -29,7 +30,7 @@ import {
   parameterValueGroups,
   typedGroupMessages,
   typeRow,
-} from '../../fields/dynamicText/FunctionParameterMenu.tsx';
+} from './FunctionParameterMenu.tsx';
 import {
   chosenValue,
   type SlotChoice,
@@ -37,11 +38,7 @@ import {
   slotShapeOf,
   subjectRoleOf,
   typedValue,
-} from '../../fields/dynamicText/functionPill.ts';
-import { EdgeTypeGlyph } from '../../fields/EdgeTypeName.tsx';
-import { CodebookTypePickerField } from '../../fields/EntityTypePickerField.tsx';
-import VariablePickerField from '../../fields/VariablePickerField.tsx';
-import type { VariablePickerGroup } from '../../fields/VariablePickerList.tsx';
+} from './functionPill.ts';
 
 const messages = defineMessages({
   placeholder: {
@@ -209,31 +206,32 @@ const rowOf = (
   }
 };
 
-export type ValuePickerProps = Readonly<{
-  /** The id of the list's control, for a label that names it. */
-  'id'?: string | undefined;
-  /** What the value can be: a parameter of a function, or like one. */
-  'parameter': FunctionParameterDefinition;
-  'draft': ValueDraft;
-  /**
-   * Told the next value. What is chosen from the list can take the place of a
-   * function and what was set in it; what is typed never does.
-   */
-  'onChange': (next: ValueDraft, how: 'chosen' | 'typed') => void;
-  'source': FunctionParameterSource;
-  'limits': ParameterLimits;
-  /**
-   * For “Otherwise”: the choice that there is no value, whether it is made
-   * now, and what makes it.
-   */
-  'noValue'?: Readonly<{ chosen: boolean; choose: () => void }>;
-  'invalid': boolean;
-  'disabled'?: boolean;
-  'readOnly'?: boolean;
-  /** Names the list, and the box that a value is typed in. */
-  'aria-labelledby'?: string | undefined;
-  'aria-describedby'?: string | undefined;
-}>;
+type ValuePickerFieldProps = Omit<
+  CreateFormFieldProps<
+    ValueDraft,
+    'div',
+    {
+      /** What the value can be: a parameter of a function, or like one. */
+      parameter: FunctionParameterDefinition;
+      source: FunctionParameterSource;
+      limits: ParameterLimits;
+      /**
+       * For “Otherwise”: the choice that there is no value, whether it is made
+       * now, and what makes it.
+       */
+      noValue?: Readonly<{ chosen: boolean; choose: () => void }>;
+    }
+  >,
+  'value' | 'onChange'
+> &
+  Readonly<{
+    value: ValueDraft;
+    /**
+     * Told the next value. What is chosen from the list can take the place of a
+     * function and what was set in it; what is typed never does.
+     */
+    onChange: (next: ValueDraft, how: 'chosen' | 'typed') => void;
+  }>;
 
 /**
  * Chooses one value from one list: the owner's attributes and dynamic
@@ -245,19 +243,20 @@ export type ValuePickerProps = Readonly<{
  * counts has a list of any type and the edge types. What a chosen function
  * needs is not drawn here (`FunctionParameterField`).
  */
-export function ValuePicker({
-  id: controlId,
+export function ValuePickerField({
+  'id': controlId,
   parameter,
-  draft,
+  'value': draft,
   onChange,
   source,
   limits,
   noValue,
-  invalid,
   disabled = false,
   readOnly = false,
-  ...labelled
-}: ValuePickerProps) {
+  'aria-invalid': invalid = false,
+  'aria-labelledby': labelledBy,
+  'aria-describedby': describedBy,
+}: ValuePickerFieldProps) {
   const intl = useAppIntl();
   const id = useId();
   const { role, refuses } = limits;
@@ -298,6 +297,10 @@ export function ValuePicker({
   }, [intl, source, parameter, role, refuses, offersNoValue]);
   const nodeTypes = source.codebook?.node ?? {};
   const shape = slotShapeOf(parameter, draft.value, draft);
+  const labelled = {
+    'aria-labelledby': labelledBy,
+    'aria-describedby': describedBy,
+  };
   const invalidTarget = invalid && { 'data-field-focus-target': 'invalid' };
 
   if (shape.kind === 'entityType' && shape.entity === 'edge') {
@@ -409,22 +412,12 @@ export function ValuePicker({
             id={controlId}
             name={`${id}-value`}
             groups={groups}
-            optionPill={(option) => {
-              const { value, label } = option;
-              if (value === NO_VALUE_ROW) return { name: label };
-              const typed = choiceOfRow(value);
-              return typed?.kind === 'literal'
-                ? {
-                    name: label,
-                    kind:
-                      typed.literal === 'number'
-                        ? 'number'
-                        : typed.literal === 'date'
-                          ? 'datetime'
-                          : 'text',
-                  }
-                : rowPill(source.naming, option);
-            }}
+            optionPill={(option) =>
+              option.value === NO_VALUE_ROW ||
+              choiceOfRow(option.value)?.kind === 'literal'
+                ? { name: option.label }
+                : rowPill(source.naming, option)
+            }
             wording={WORDING}
             accessibleNames={ACCESSIBLE_NAMES}
             value={row}

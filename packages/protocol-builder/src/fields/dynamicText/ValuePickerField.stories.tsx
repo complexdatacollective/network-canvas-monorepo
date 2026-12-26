@@ -13,7 +13,7 @@ import {
   parameterSourceOf,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
-import { ParameterValueField } from './ParameterValueField.tsx';
+import { ValuePickerField } from './ValuePickerField.tsx';
 
 /** A parameter that takes a date. */
 const DATE: FunctionParameterDefinition = {
@@ -42,7 +42,7 @@ function DateParameter({ problem, disabled, readOnly }: HarnessProps) {
         label="Date"
         inline
         inlineControlWidth="half"
-        component={ParameterValueField}
+        component={ValuePickerField}
         parameter={DATE}
         source={source}
         limits={{}}
@@ -72,7 +72,7 @@ function Harness({ width = 40, ...field }: HarnessProps) {
 }
 
 const meta = {
-  title: 'Protocol Builder/Fields/Dynamic text/Parameter value',
+  title: 'Protocol Builder/Fields/Dynamic text/Value picker',
   component: Harness,
   parameters: {
     docs: {

@@ -8,13 +8,11 @@ import type { LogicState } from '../../fields/dynamicText/logicModel.ts';
 import {
   LogicCaseRows,
   LogicFooter,
+  logicWithoutRules,
   writeConditionsTo,
 } from '../../fields/dynamicText/LogicSettingsControls.tsx';
 import { useDefinitionsDraft } from '../../fields/dynamicText/useDefinitionsDraft.ts';
-import {
-  conditionIn,
-  type ConditionDraft,
-} from '../../localization/conditionText.ts';
+import type { ConditionDraft } from '../../localization/conditionText.ts';
 import {
   conditionVersionKey,
   OTHERWISE_VERSION,
@@ -86,20 +84,15 @@ function CaseRows<Outcome>({
   // Read as a removal is confirmed, which can be after the cases can no longer
   // be changed.
   const isReadOnly = useLatest(!environment.changesLogic);
-  // A new attribute's first case says what it needs, and is drawn as a problem
-  // only once its rules have been changed, or Save has been refused.
-  const [isNew] = useState(() =>
-    cases.conditionVersions.every(
-      ({ conditionId }) =>
-        conditionIn(cases.conditions, conditionId).rules.length === 0,
-    ),
-  );
   const state: LogicState = {
     kind: 'rules',
     conditionVersions: cases.conditionVersions,
     value: undefined,
     answerKeys: [],
   };
+  // A new attribute's first case says what it needs, and is drawn as a problem
+  // only once its rules have been changed, or Save has been refused.
+  const [isNew] = useState(() => logicWithoutRules(state, cases.conditions));
   const apply = (
     next: LogicState,
     written: Readonly<Record<string, ConditionDraft>> = {},

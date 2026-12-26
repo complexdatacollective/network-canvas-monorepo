@@ -16,7 +16,6 @@ import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import Node from '@codaco/fresco-ui/Node';
 import type { Functions } from '@codaco/protocol-validation';
 
-import { nothingMatchesMessage } from '../codebook/dynamicAttributes/ValuePicker.tsx';
 import { DEFAULT_ITEM_LABEL } from '../form/arrayFields/arrayMessages.ts';
 import { cellIssues, requiredCell } from '../form/arrayFields/cellRules.ts';
 import { MULTI_SELECT_RULE_CLASSES } from '../form/arrayFields/MultiSelect.tsx';
@@ -40,6 +39,7 @@ import {
   listControlIn,
   useConfirmChange,
 } from './dynamicText/useConfirmChange.ts';
+import { nothingMatchesMessage } from './dynamicText/ValuePickerField.tsx';
 import {
   directionOptions,
   orderedEntries,

@@ -30,7 +30,6 @@ import {
 import { OwnerEnvironment } from '../../codebook/dynamicAttributes/OwnerEnvironment.tsx';
 import type { EditedAttribute } from '../../codebook/dynamicAttributes/ownerValues.ts';
 import { ValueCases } from '../../codebook/dynamicAttributes/ValueCases.tsx';
-import { noValueMessage } from '../../codebook/dynamicAttributes/ValuePicker.tsx';
 import { ValueRows } from '../../codebook/dynamicAttributes/ValueRows.tsx';
 import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
 import type { OptionValue } from '../../form/arrayFields/Options.tsx';
@@ -43,6 +42,7 @@ import {
 } from '../dynamicText/editorEnvironment.ts';
 import { writeConditionsTo } from '../dynamicText/LogicSettingsControls.tsx';
 import { useDefinitionsDraft } from '../dynamicText/useDefinitionsDraft.ts';
+import { noValueMessage } from '../dynamicText/ValuePickerField.tsx';
 
 const messages = defineMessages({
   chooseOption: {
@@ -216,7 +216,6 @@ export function ValueField({
         <ValueRows
           value={asValueDraft(value)}
           type={valueType}
-          edited={edited}
           onChange={(next) => onChange?.(next)}
           showsProblems={ariaInvalid}
           inline
@@ -260,7 +259,6 @@ export function CasesField({
           <ValueRows
             value={chosen}
             type={valueType}
-            edited={edited}
             onChange={choose}
             offersNoValue={otherwise}
             showsProblems={ariaInvalid}

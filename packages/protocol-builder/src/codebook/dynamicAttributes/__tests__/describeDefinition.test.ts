@@ -144,6 +144,12 @@ const ofRules = (
     },
   );
 
+/** The conditions of two cases. */
+const TWO_CONDITIONS = {
+  [CONDITION]: { about: 'node', rules: [rule(AGE, 'LESS_THAN', 18)] },
+  [OTHER_CONDITION]: { about: 'node', rules: [rule(AGE, 'EXISTS')] },
+} satisfies Record<string, Condition>;
+
 const FUNCTION_SUMMARIES: Record<
   (typeof FUNCTION_KINDS)[number],
   readonly [string | undefined, string | undefined]
@@ -304,28 +310,31 @@ describe('the summary of a dynamic attribute', () => {
       'True when age is greater than 17',
     );
     expect(
-      summary({
-        name: 'x',
-        type: 'categorical',
-        options: [
-          { id: testId('child'), label: { en: 'Child' }, value: 'child' },
-          { id: testId('adult'), label: { en: 'Adult' }, value: 'adult' },
-        ],
-        value: {
-          cases: [
-            {
-              conditionId: CONDITION,
-              when: 'met',
-              value: { option: testId('child') },
-            },
-            {
-              conditionId: OTHER_CONDITION,
-              when: 'met',
-              value: { option: testId('adult') },
-            },
+      summary(
+        {
+          name: 'x',
+          type: 'categorical',
+          options: [
+            { id: testId('child'), label: { en: 'Child' }, value: 'child' },
+            { id: testId('adult'), label: { en: 'Adult' }, value: 'adult' },
           ],
+          value: {
+            cases: [
+              {
+                conditionId: CONDITION,
+                when: 'met',
+                value: { option: testId('child') },
+              },
+              {
+                conditionId: OTHER_CONDITION,
+                when: 'met',
+                value: { option: testId('adult') },
+              },
+            ],
+          },
         },
-      }),
+        { conditions: TWO_CONDITIONS },
+      ),
     ).toBe('Child, Adult, or no value');
   });
 
@@ -450,17 +459,20 @@ describe('the summary of a dynamic attribute', () => {
       value,
     });
     expect(
-      summary({
-        name: 'x',
-        type: 'number',
-        value: {
-          cases: [
-            met({ number: 40 }, CONDITION),
-            met({ number: 20 }, OTHER_CONDITION),
-          ],
-          otherwise: { number: 40 },
+      summary(
+        {
+          name: 'x',
+          type: 'number',
+          value: {
+            cases: [
+              met({ number: 40 }, CONDITION),
+              met({ number: 20 }, OTHER_CONDITION),
+            ],
+            otherwise: { number: 40 },
+          },
         },
-      }),
+        { conditions: TWO_CONDITIONS },
+      ),
     ).toBe('40 or 20');
   });
 
@@ -540,7 +552,7 @@ describe('the summary of a dynamic attribute', () => {
     ).toBe('True when strength is not 2');
   });
 
-  it('is absent while a value is missing, or a function reads itself', () => {
+  it('is absent while a value or the rules of a case are missing, or a function reads itself', () => {
     expect(
       summary({
         name: 'x',
@@ -555,5 +567,16 @@ describe('the summary of a dynamic attribute', () => {
       }),
     ).toBeUndefined();
     expect(ofRules({ rules: [] })).toBeUndefined();
+    expect(
+      summary({
+        name: 'x',
+        type: 'number',
+        value: {
+          cases: [
+            { conditionId: CONDITION, when: 'met', value: { number: 1 } },
+          ],
+        },
+      }),
+    ).toBeUndefined();
   });
 });

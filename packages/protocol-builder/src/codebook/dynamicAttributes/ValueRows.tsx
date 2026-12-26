@@ -1,9 +1,8 @@
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 
-import { readsDynamicAttribute } from '../../fields/dynamicText/definitionReads.ts';
 import {
   parameterSourceOf,
   useDynamicTextEnvironment,
@@ -21,6 +20,7 @@ import {
   listControlIn,
   useConfirmChange,
 } from '../../fields/dynamicText/useConfirmChange.ts';
+import { ValuePickerField } from '../../fields/dynamicText/ValuePickerField.tsx';
 import {
   isNoValue,
   UNCHOSEN,
@@ -28,14 +28,11 @@ import {
   type ValueOutcome,
   type ValueType,
 } from './attributeForm.ts';
-import type { EditedAttribute } from './ownerValues.ts';
-import { ValuePicker } from './ValuePicker.tsx';
 
 type ValueRowsProps = Readonly<{
   /** The value, or what a case gives, while nothing has been chosen for it. */
   'value': ValueOutcome | undefined;
   'type': ValueType;
-  'edited': EditedAttribute;
   'onChange': (value: ValueOutcome) => void;
   /** Whether “No value” can be chosen, as it can for “Otherwise”. */
   'offersNoValue'?: boolean;
@@ -60,7 +57,6 @@ type ValueRowsProps = Readonly<{
 export function ValueRows({
   value,
   type,
-  edited,
   onChange,
   offersNoValue = false,
   showsProblems,
@@ -75,11 +71,8 @@ export function ValueRows({
   const source = parameterSourceOf(environment);
   const confirmChange = useConfirmChange();
   const rows = useRef<HTMLDivElement>(null);
-  const { codebook, owner, id } = edited;
-  const refuses = useMemo(
-    () => readsDynamicAttribute(codebook, owner, id),
-    [codebook, owner, id],
-  );
+  // A value that reads the attribute being edited.
+  const refuses = environment.conditions.scope.functionRules?.refuses;
   const parameter = VALUE_PARAMETERS[type];
   const none = isNoValue(value);
   const draft = value === undefined || none ? UNCHOSEN : (value as ValueDraft);
@@ -90,13 +83,11 @@ export function ValueRows({
       : undefined;
   return (
     <div ref={rows} className="min-w-0">
-      <ValuePicker
+      <ValuePickerField
         parameter={parameter}
-        draft={draft}
+        value={draft}
         source={source}
-        limits={{
-          refuses,
-        }}
+        limits={{ refuses }}
         {...(offersNoValue && {
           noValue: {
             chosen: none,
@@ -109,7 +100,7 @@ export function ValueRows({
               ),
           },
         })}
-        invalid={problem !== undefined}
+        aria-invalid={problem !== undefined}
         disabled={disabled}
         aria-labelledby={labelledBy}
         aria-describedby={
@@ -144,7 +135,7 @@ export function ValueRows({
           ofUse={rootId}
           data={draft}
           source={source}
-          refuses={refuses}
+          {...(refuses !== undefined && { refuses })}
           showsProblems={showsProblems}
           confirmChange={confirmChange}
           inline={inline}

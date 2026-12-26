@@ -31,7 +31,7 @@ type OwnerEnvironmentProps = Readonly<{
  * What the value and the rules of a dynamic attribute read, for the controls
  * beneath that choose them: the controls of conditional text, which read it as
  * they do in a text's editor (`DynamicTextEnvironment`), and the list of values
- * (`ValuePicker`).
+ * (`ValuePickerField`).
  */
 export function OwnerEnvironment({
   edited,

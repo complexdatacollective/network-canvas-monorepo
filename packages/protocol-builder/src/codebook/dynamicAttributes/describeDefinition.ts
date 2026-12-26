@@ -461,43 +461,6 @@ const outcomesOf = (
   };
 };
 
-/**
- * What a dynamic attribute's value is, briefly, for a list of them: “the sum
- * of age and 1”; for a Boolean, when it is true (“True when age is greater
- * than 17”); and for one whose value depends on rules, the values that it can
- * have (“Child, Adult or no value”). `DefinitionSummary` draws it, where it can
- * be drawn. Undefined while part of the value has not
- * been chosen, or names something that no longer exists.
- */
-export const definitionSummary = (
-  intl: IntlShape,
-  definition: CodebookDynamicAttribute,
-  context: DescribeDefinitionContext,
-): string | undefined => {
-  const describer = new Describer(intl, context);
-  if (definition.type === 'boolean') {
-    const rules = describer.rules(definition.conditionId);
-    return rules === undefined
-      ? undefined
-      : intl.formatMessage(definitionMessages.boolean, { rules });
-  }
-  const outcomeOf = outcomesOf(describer, definition, context);
-  const { value } = definition;
-  if (!isValueCases<DynamicAttributeValue | OptionValue>(value)) {
-    return outcomeOf(value);
-  }
-  const outcomes = [
-    ...value.cases.map((each) => outcomeOf(each.value)),
-    value.otherwise === undefined
-      ? intl.formatMessage(definitionMessages.noValue)
-      : outcomeOf(value.otherwise),
-  ];
-  const complete = outcomes.filter((outcome) => outcome !== undefined);
-  return complete.length < outcomes.length
-    ? undefined
-    : intl.formatList([...new Set(complete)], { type: 'disjunction' });
-};
-
 /** One of the values that a definition can have, and the rules that choose it. */
 type DescribedCase = Readonly<{
   when: 'met' | 'notMet';
@@ -512,16 +475,19 @@ type DescribedCase = Readonly<{
  * (`DefinitionSentence`): one value, the rules of a Boolean, or the values that
  * rules choose between.
  */
-export type DescribedValue =
+type DescribedValue =
   | Readonly<{ kind: 'one'; value: string }>
-  | Readonly<{ kind: 'boolean'; conditionId: string }>
+  | Readonly<{ kind: 'boolean'; conditionId: string; rules: string }>
   | Readonly<{
       kind: 'cases';
       cases: readonly DescribedCase[];
       otherwise: string;
     }>;
 
-/** Undefined where `definitionSummary` is. */
+/**
+ * Undefined while part of the value or of its rules has not been chosen, or
+ * names something that no longer exists.
+ */
 export const describedValue = (
   intl: IntlShape,
   definition: CodebookDynamicAttribute,
@@ -530,9 +496,10 @@ export const describedValue = (
   const describer = new Describer(intl, context);
   if (definition.type === 'boolean') {
     const { conditionId } = definition;
-    return describer.rules(conditionId) === undefined
+    const rules = describer.rules(conditionId);
+    return rules === undefined
       ? undefined
-      : { kind: 'boolean', conditionId };
+      : { kind: 'boolean', conditionId, rules };
   }
   const outcomeOf = outcomesOf(describer, definition, context);
   const { value } = definition;
@@ -566,6 +533,31 @@ export const describedValue = (
   return cases.length < value.cases.length || otherwise === undefined
     ? undefined
     : { kind: 'cases', cases, otherwise };
+};
+
+/**
+ * What a dynamic attribute's value is, briefly, for a list of them: “the sum
+ * of age and 1”; for a Boolean, when it is true (“True when age is greater
+ * than 17”); and for one whose value depends on rules, the values that it can
+ * have (“Child, Adult or no value”). `DefinitionSummary` draws it, where it can
+ * be drawn. Undefined where `describedValue` is.
+ */
+export const definitionSummary = (
+  intl: IntlShape,
+  definition: CodebookDynamicAttribute,
+  context: DescribeDefinitionContext,
+): string | undefined => {
+  const described = describedValue(intl, definition, context);
+  if (described === undefined) return undefined;
+  if (described.kind === 'one') return described.value;
+  if (described.kind === 'boolean') {
+    const { rules } = described;
+    return intl.formatMessage(definitionMessages.boolean, { rules });
+  }
+  const outcomes = described.cases.map(({ outcome }) => outcome);
+  return intl.formatList([...new Set([...outcomes, described.otherwise])], {
+    type: 'disjunction',
+  });
 };
 
 /** How a case is said, by whether its rules must match. */

@@ -45,9 +45,9 @@ import {
   parameterProblemOf,
   parameterProblemText,
 } from './functionProblems.ts';
-import { ParameterValueField } from './ParameterValueField.tsx';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
 import { listControlIn } from './useConfirmChange.ts';
+import { ValuePickerField } from './ValuePickerField.tsx';
 
 const messages = defineMessages({
   findAttributeDescription: {
@@ -369,7 +369,7 @@ function RepeatedParameterFields(props: ParameterProps) {
 
 /**
  * One parameter: a field whose control chooses its value
- * (`ParameterValueField`). A function chosen as the value has its own rows beneath it.
+ * (`ValuePickerField`). A function chosen as the value has its own rows beneath it.
  * For a parameter that is a list, it is the value at `index`, with its number
  * in its label.
  */
@@ -450,7 +450,7 @@ function FunctionParameterField({
               problem === undefined ? [] : [parameterProblemText(intl, problem)]
             }
             showErrors={problem !== undefined}
-            component={ParameterValueField}
+            component={ValuePickerField}
             parameter={parameter}
             value={draft}
             source={source}
