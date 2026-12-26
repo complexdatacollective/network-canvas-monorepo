@@ -28,6 +28,15 @@ const APP_SESSION_KEY = `${SESSION_PREFIX}app`;
 const isRow = (value: unknown): value is Row =>
   typeof value === 'object' && value !== null && 'protocol' in value;
 
+// Waits until this tab has stored which protocol is open. A page that is loaded
+// before then goes to the start screen.
+export const waitForActiveProtocol = (page: Page) =>
+  page.waitForFunction(
+    (sessionKey) =>
+      /"activeProtocolId":"/.test(sessionStorage.getItem(sessionKey) ?? ''),
+    APP_SESSION_KEY,
+  );
+
 // Read the `protocols` library row for the tab's active protocol. The id is
 // read from the `activeProtocolId` field the app stamps into its
 // `@@remember-v9-app` sessionStorage slice (redux-remember's
