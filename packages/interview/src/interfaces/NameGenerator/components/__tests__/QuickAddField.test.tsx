@@ -349,7 +349,11 @@ describe('QuickAddField', () => {
           'true',
         );
         expect(screen.getByTestId('quick-add-input')).toHaveValue('Alice');
-        expect(screen.getByTestId('quick-add-input')).toHaveFocus();
+        // The field takes focus back in an effect, which can run after the
+        // render that enables it.
+        await waitFor(() =>
+          expect(screen.getByTestId('quick-add-input')).toHaveFocus(),
+        );
       },
     );
 
