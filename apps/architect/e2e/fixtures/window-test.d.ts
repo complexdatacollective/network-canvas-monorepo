@@ -16,4 +16,8 @@ interface Window {
   // to open, so the spec can prove Architect 8's library was never opened —
   // even an open that Dexie undoes by deleting the database it created.
   __indexedDbOpens?: string[];
+  // Set by the same spec: the object stores of every transaction that the page
+  // began, joined with commas, so the spec can wait until the look for
+  // Architect 8's library has ended.
+  __indexedDbTransactions?: string[];
 }
