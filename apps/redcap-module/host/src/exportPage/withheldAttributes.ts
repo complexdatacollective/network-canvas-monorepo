@@ -328,32 +328,23 @@ export const interviewDateWithheld = ({
   (!finished &&
     (status ? status === '2' : removedFields.includes('nc_finished')));
 
-/**
- * `codebook` without the dynamic attributes that read today's date, which in
- * an export is the date of the interview, and with Labels that do not show
- * it. For an export in which REDCap withholds that date from the user: they
- * would be worked out from the stand-in date that the exporter is given.
- */
-export function withoutTodaysDate(codebook: ExportedCodebook): CodebookWithout {
-  const { codebook: without, dynamicNames } = withoutReading(
-    codebook,
-    ({ kind }) => kind === 'today',
-  );
-  return { codebook: without, withheld: dynamicNames };
-}
+/** What the exporter is given a stand-in for when REDCap withholds it. */
+export type StandIn = Extract<DefinitionRead['kind'], 'today' | 'interviewId'>;
 
 /**
- * `codebook` without the dynamic attributes that read the interview ID, and with
- * Labels that do not show it. For an export in which REDCap withholds that ID
- * from the user: they would be worked out from the ID that the page makes for
- * the files in its place.
+ * `codebook` without the dynamic attributes that read one of `kinds`, and with
+ * Labels that do not show it. For an export in which REDCap withholds from the
+ * user the date of an interview, which is what today's date is in an export, or
+ * the interview ID: they would be worked out from the stand-in date that the
+ * exporter is given, or from the ID that the page makes for the files.
  */
-export function withoutInterviewId(
+export function withoutStandIns(
   codebook: ExportedCodebook,
+  kinds: readonly StandIn[],
 ): CodebookWithout {
   const { codebook: without, dynamicNames } = withoutReading(
     codebook,
-    ({ kind }) => kind === 'interviewId',
+    ({ kind }) => kinds.some((each) => each === kind),
   );
   return { codebook: without, withheld: dynamicNames };
 }

@@ -1,25 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '~/lib/db';
-import { createVersion, day } from '~/lib/db/__tests__/database/versionFixture';
-import { type Prisma } from '~/lib/db/generated/client';
+import {
+  createInterview,
+  createVersion,
+  day,
+} from '~/lib/db/__tests__/database/versionFixture';
 
 import { getProtocolSummary, listProtocols } from '../protocolSummary';
-
-const createInterview = async (
-  protocolId: string,
-  times: Pick<
-    Prisma.InterviewUncheckedCreateInput,
-    'startTime' | 'finishTime' | 'exportTime'
-  >,
-) => {
-  const participant = await prisma.participant.create({
-    data: { identifier: crypto.randomUUID() },
-  });
-  return prisma.interview.create({
-    data: { protocolId, participantId: participant.id, network: {}, ...times },
-  });
-};
 
 beforeEach(async () => {
   await prisma.interview.deleteMany();

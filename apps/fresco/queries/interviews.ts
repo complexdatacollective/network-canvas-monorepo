@@ -15,6 +15,7 @@ import { safeCacheTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import {
+  LINEAGE_COLUMNS,
   displayNameOf,
   groupByLineage,
   versionNumberOf,
@@ -230,14 +231,8 @@ export async function getProtocolVersionOptions() {
 
   const protocols = await prisma.protocol.findMany({
     select: {
-      id: true,
-      name: true,
-      ownName: true,
+      ...LINEAGE_COLUMNS,
       schemaVersion: true,
-      lineageId: true,
-      versionNumber: true,
-      importedAt: true,
-      liveSince: true,
       _count: { select: { interviews: true } },
     },
   });

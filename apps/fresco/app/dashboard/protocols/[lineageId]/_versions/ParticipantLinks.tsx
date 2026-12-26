@@ -11,8 +11,8 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import Combobox from '@codaco/fresco-ui/form/fields/Combobox/Combobox';
 import useHasHydrated from '@codaco/fresco-ui/hooks/useHasHydrated';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import { useCopyLink } from '~/hooks/useCopyLink';
-import { useDownload } from '~/hooks/useDownload';
 import { participantPath } from '~/lib/protocol-editing/paths';
 import stringifyCSV from '~/utils/stringifyCSV';
 
@@ -138,7 +138,6 @@ const IndividualLinks = ({
 }>) => {
   const intl = useAppIntl();
   const { lineageId } = useProtocol().summary;
-  const saveFile = useDownload();
   const [chosen, setChosen] = useState<readonly (string | number)[]>([]);
 
   const download = () => {
@@ -153,9 +152,10 @@ const IndividualLinks = ({
             window.location.origin + participantPath(lineageId, identifier),
         })),
     );
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    saveFile(url, 'participant-links.csv');
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([csv], { type: 'text/csv' }),
+      'participant-links.csv',
+    );
     onClose();
   };
 

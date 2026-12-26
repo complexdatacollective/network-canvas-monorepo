@@ -1,8 +1,8 @@
-import {
-  type CurrentProtocol,
-  type ProtocolValidationIssue,
-  validateProtocol,
+import type {
+  CurrentProtocol,
+  ProtocolValidationIssue,
 } from '@codaco/protocol-validation';
+import { validateImportedProtocol } from '~/lib/protocol/validateImportedProtocol';
 import {
   type LegacyProtocol,
   validateImportedLegacyProtocol,
@@ -23,15 +23,10 @@ async function readDocument(protocol: {
     const legacy = await validateImportedLegacyProtocol(protocol);
     return legacy.success ? { document: legacy.protocol, issues: [] } : null;
   }
-  const complete = await validateProtocol(protocol);
-  const validated = complete.success
-    ? complete
-    : await validateProtocol(protocol, { draft: true });
-  if (!validated.success || validated.data.schemaVersion !== 9) return null;
-  return {
-    document: validated.data,
-    issues: complete.success ? [] : complete.error.issues,
-  };
+  const current = await validateImportedProtocol(protocol);
+  return current.success
+    ? { document: current.protocol, issues: current.issues }
+    : null;
 }
 
 /**

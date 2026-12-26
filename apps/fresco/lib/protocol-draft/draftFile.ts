@@ -5,9 +5,9 @@ import {
 } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import type { DownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
 import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning/assembledCurrentProtocol';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { prisma } from '~/lib/db';
 import { StoredManifestSchema } from '~/lib/protocol/storedManifest';
+import { withKeyValues } from '~/lib/protocol/versionDocument';
 import { findStoredFile } from '~/lib/storage/readStoredFile';
 import { hasFile } from '~/lib/storage/storedFile';
 
@@ -19,8 +19,6 @@ type DraftFile =
   | { status: 'refused'; refusals: DownloadRefusal[] }
   | { status: 'missingFiles'; names: string[] };
 
-type Manifest = NonNullable<CurrentProtocol['assetManifest']>;
-
 /**
  * The `.netcanvas` file of a draft. It contains the values of the protocol's
  * API keys, as every protocol file does.
@@ -30,29 +28,19 @@ export async function readDraftFile(lineageId: string): Promise<DraftFile> {
   if (!draft) return { status: 'missing' };
 
   const protocol = assembledCurrentProtocol(planContextOf(draft).documents);
-  const stored = new Map(
-    (
-      await prisma.asset.findMany({
-        where: { drafts: { some: { lineageId } } },
-      })
-    ).map((asset) => [asset.assetId, asset]),
-  );
-  const assetManifest: Manifest = Object.fromEntries(
-    Object.entries(
-      StoredManifestSchema.parse(protocol.assetManifest ?? {}),
-    ).map(([assetId, entry]) => [
-      assetId,
-      entry.type === 'apikey'
-        ? { ...entry, value: stored.get(assetId)?.value ?? '' }
-        : entry,
-    ]),
+  const assets = await prisma.asset.findMany({
+    where: { drafts: { some: { lineageId } } },
+  });
+  const assetManifest = withKeyValues(
+    StoredManifestSchema.parse(protocol.assetManifest ?? {}),
+    assets,
   );
 
   try {
     const file = await bundleProtocol(
       { ...protocol, assetManifest },
       async (assetId) => {
-        const asset = stored.get(assetId);
+        const asset = assets.find((each) => each.assetId === assetId);
         if (!asset || !hasFile(asset)) return null;
         const contents = await findStoredFile(asset.key);
         return contents && new Blob([contents]);

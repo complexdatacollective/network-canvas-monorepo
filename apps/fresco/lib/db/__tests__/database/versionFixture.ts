@@ -27,6 +27,18 @@ export const createVersion = (
     },
   });
 
+/** An interview of a new participant. */
+export const createInterview = (
+  protocolId: string,
+  columns: Partial<Prisma.InterviewUncheckedCreateWithoutParticipantInput> = {},
+) =>
+  prisma.participant.create({
+    data: {
+      identifier: crypto.randomUUID(),
+      interviews: { create: { protocolId, network: {}, ...columns } },
+    },
+  });
+
 /** A valid protocol with only the stage that ends an interview. */
 export const createDesign = (name = 'Fixture') =>
   CurrentProtocolSchema.parse(withInterfaceText(createEmptyProtocol({ name })));

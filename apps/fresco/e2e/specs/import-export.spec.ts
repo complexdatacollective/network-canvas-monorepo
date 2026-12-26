@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { expect, test } from '../fixtures/app';
+import { expect, interviewAddress, test } from '../fixtures/app';
 import { createDraft } from '../fixtures/db';
 import { downloadArchiveFrom, textIn } from '../fixtures/files';
-import { netcanvas, protocolWith, readProtocol } from '../fixtures/protocols';
+import { netcanvas, readProtocol, SMALL_STUDY } from '../fixtures/protocols';
 import { expectStoredFiles } from '../fixtures/storage';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { ProtocolsPage } from '../pageobjects/ProtocolsPage';
@@ -121,26 +121,19 @@ test('an export contains the file of each version only when it is asked for', as
   participantPage,
   db,
 }) => {
-  const lineageId = await createDraft(
-    db,
-    protocolWith('Small study', ['Welcome', 'Consent']),
-  );
+  const lineageId = await createDraft(db, SMALL_STUDY);
   const publish = new PublishDialog(page);
   const shell = new ProtocolShell(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   const interviewOf = async (version: number, participant: string) => {
     await publish.publish(version);
-    await participantPage.goto(
-      `/onboard/${lineageId}?participantIdentifier=${participant}`,
-    );
+    await participantPage.goto(interviewAddress(lineageId, participant));
     await expect(
       participantPage.getByRole('button', { name: 'Next Step' }),
     ).toBeVisible();
   };
   await interviewOf(1, randomUUID());
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await new StagesMap(page).deleteStage('Consent');
   await interviewOf(2, randomUUID());
 

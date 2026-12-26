@@ -1,20 +1,17 @@
-import { expect, test } from '../fixtures/app';
+import { expect, interviewAddress, test } from '../fixtures/app';
 import { createDraft } from '../fixtures/db';
 import { moveInToolbar, tabTo } from '../fixtures/keyboard';
-import { protocolWith } from '../fixtures/protocols';
+import { SMALL_STUDY } from '../fixtures/protocols';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { PublishDialog } from '../pageobjects/PublishDialog';
 import { StageEditor } from '../pageobjects/StageEditor';
 import { StagesMap } from '../pageobjects/StagesMap';
 
-const SMALL_STUDY = protocolWith('Small study', ['Welcome', 'Consent']);
-
 test('edits stages with the pointer', async ({ page, db }) => {
   const lineageId = await createDraft(db, SMALL_STUDY);
   const shell = new ProtocolShell(page);
   const map = new StagesMap(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
 
   await map.choose('Welcome', 'Insert after');
   const editor = await map.chooseInterface('Information');
@@ -66,8 +63,7 @@ test('edits and publishes with the keyboard only', async ({ page, db }) => {
   const map = new StagesMap(page);
   const editor = new StageEditor(page);
   const publish = new PublishDialog(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
 
   await tabTo(map.card('Welcome'));
   await map.chooseWithKeyboard('Insert after');
@@ -159,26 +155,22 @@ test('new interviews use version 2, and an interview in progress stays on versio
   const shell = new ProtocolShell(page);
   const map = new StagesMap(page);
   const publish = new PublishDialog(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await publish.publish(1);
 
   const interview = participantPage.getByRole('main');
   const next = participantPage.getByRole('button', { name: 'Next Step' });
-  const link = (participant: string) =>
-    `/onboard/${lineageId}?participantIdentifier=${participant}`;
-  await participantPage.goto(link('first'));
+  await participantPage.goto(interviewAddress(lineageId, 'first'));
   await expect(interview.getByText('Welcome')).toBeVisible();
   const inProgress = participantPage.url();
 
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await map.deleteStage('Welcome');
   await map.choose('Consent', 'Duplicate');
   await map.expectStages('Consent', 'Consent (copy)', 'Finish Interview');
   await publish.publish(2);
 
-  await participantPage.goto(link('second'));
+  await participantPage.goto(interviewAddress(lineageId, 'second'));
   await expect(interview.getByText('Consent')).toBeVisible();
 
   await participantPage.goto(inProgress);
@@ -202,8 +194,7 @@ test('publishing again after a lost answer creates one version', async ({
   const lineageId = await createDraft(db, SMALL_STUDY);
   const shell = new ProtocolShell(page);
   const publish = new PublishDialog(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await publish.open();
   await publish.expectReady(1);
 

@@ -39,9 +39,9 @@ import { supplementFromFile } from './supplementFromFile';
 import {
   interviewDateWithheld,
   mayLackEncryptedAnswers,
+  type StandIn,
   withoutEncryptedAnswers,
-  withoutInterviewId,
-  withoutTodaysDate,
+  withoutStandIns,
   withoutWithheldAttributes,
 } from './withheldAttributes';
 
@@ -383,12 +383,13 @@ async function run(
 
   // The date of an interview is what Today's date is in its export. The ID that
   // stands in for a withheld one names the files, and is not the interview ID.
-  for (const withoutValue of [
-    ...(todayWithheld ? [withoutTodaysDate] : []),
-    ...(interviewIdWithheld ? [withoutInterviewId] : []),
-  ]) {
+  const standIns: StandIn[] = [
+    ...(todayWithheld ? (['today'] as const) : []),
+    ...(interviewIdWithheld ? (['interviewId'] as const) : []),
+  ];
+  if (standIns.length > 0) {
     for (const [hash, input] of Object.entries(protocols)) {
-      const without = withoutValue(input.codebook);
+      const without = withoutStandIns(input.codebook, standIns);
       protocols[hash] = { ...input, codebook: without.codebook };
       for (const name of without.withheld) withheld.add(name);
     }

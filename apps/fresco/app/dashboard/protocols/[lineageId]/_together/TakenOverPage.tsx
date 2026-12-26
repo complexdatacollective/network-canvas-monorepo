@@ -5,7 +5,9 @@ import { type ReactNode, useId } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
+import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { IdentityMark } from '@codaco/fresco-ui/IdentityMark';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import {
   Table,
@@ -21,7 +23,6 @@ import {
   declaredTranslationText,
   type ProtocolLocalization,
 } from '@codaco/protocol-builder/localization/localizedText';
-import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark';
 
 import { useProtocol } from '../_shell/ProtocolContext';
 import ReasonButton from '../_shell/ReasonButton';
@@ -272,7 +273,7 @@ export default function TakenOverPage({
   const intl = useAppIntl();
   const titleId = useId();
   const headingId = useId();
-  const { openDialog } = useDialog();
+  const { confirm } = useDialog();
   const { lease } = useProtocol();
   const editAction = useEditAction();
   const isEditing = lease.status === 'editing';
@@ -301,19 +302,15 @@ export default function TakenOverPage({
     return isEditing ? messages.decide : messages.readOnly;
   };
 
-  const discard = async () => {
-    const answer = await openDialog({
-      type: 'choice',
+  const discard = () =>
+    confirm({
       intent: 'destructive',
       title: intl.formatMessage(messages.discardTitle),
       description: intl.formatMessage(messages.discardDescription),
-      actions: {
-        primary: { label: intl.formatMessage(messages.discard), value: true },
-        cancel: { label: intl.formatMessage(messages.keep), value: false },
-      },
+      confirmLabel: intl.formatMessage(messages.discard),
+      cancelLabel: intl.formatMessage(messages.keep),
+      onConfirm: onDiscard,
     });
-    if (answer === true) onDiscard();
-  };
 
   const labelOf = ({ name, label }: ChangedSetting): string => {
     if (name === STAGE_NAME) return intl.formatMessage(messages.stageName);
@@ -360,7 +357,13 @@ export default function TakenOverPage({
             <p>{intl.formatMessage(description())}</p>
             {!isEditing && rescuedFrom === null && (
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                {editor !== null && <PersonMark person={editor} />}
+                {editor !== null && (
+                  <IdentityMark
+                    id={editor.username}
+                    name={editor.username}
+                    size="sm"
+                  />
+                )}
                 {editAction !== null && (
                   // The bar has the same action in the main color.
                   <ReasonButton
@@ -455,19 +458,18 @@ export default function TakenOverPage({
             </ReasonButton>
           )}
           {copyActions}
-          <ReasonButton size="sm" unavailable={null} onClick={onDownload}>
+          <Button size="sm" onClick={onDownload}>
             {intl.formatMessage(messages.download)}
-          </ReasonButton>
-          <ReasonButton
+          </Button>
+          <Button
             size="sm"
             variant="text"
             color="destructive"
             className="ms-auto"
-            unavailable={null}
             onClick={() => void discard()}
           >
             {intl.formatMessage(messages.discard)}
-          </ReasonButton>
+          </Button>
         </div>
       </Surface>
     </div>

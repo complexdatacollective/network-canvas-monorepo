@@ -1,9 +1,7 @@
-import { Effect } from 'effect';
 import { z } from 'zod';
 
 import { requireApiAuth } from '~/lib/auth/guards';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { runWithStorage } from '~/lib/storage/runWithStorage';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 import { getStorageProvider } from '~/queries/storageProvider';
 
@@ -45,12 +43,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const storageLayer = await getStorageLayer();
-
-    const urls = await Effect.gen(function* () {
-      const assetStorage = yield* AssetStorage;
-      return yield* assetStorage.generatePresignedUploadUrls(parsed.data.files);
-    }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+    const urls = await runWithStorage((storage) =>
+      storage.generatePresignedUploadUrls(parsed.data.files),
+    );
 
     await recordUpload(urls.map(({ fileKey }) => fileKey));
 

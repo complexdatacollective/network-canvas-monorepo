@@ -23,8 +23,6 @@ import { runBatchedExport } from '~/lib/export/runBatchedExport';
 import { consumeBatchStream } from '~/lib/export/streamProtocol';
 import { LegacyPrismaInterviewRepository } from '~/lib/schema-8/export/InterviewRepository';
 import { LegacyPrismaProtocolRepository } from '~/lib/schema-8/export/ProtocolRepository';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import type { FrescoExportOptions } from '~/schemas/export';
 
 const { access, captureException, storedFiles } = vi.hoisted(() => ({
@@ -49,24 +47,16 @@ vi.mock('~/lib/posthog-server', () => ({
   captureException,
   flushPostHog: () => Promise.resolve(),
 }));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        readAsset: (key) => {
-          const file = storedFiles.get(key);
-          return file
-            ? Effect.succeed(file)
-            : Effect.fail(
-                new AssetStorageError({
-                  cause: new Error('No file'),
-                  userMessage: 'Failed',
-                }),
-              );
-        },
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({
+    readAsset: async (key) => {
+      const file = storedFiles.get(key);
+      if (!file) throw new Error('No file');
+      return file;
+    },
+  });
+});
 
 const KEY_VALUE = 'not-a-real-key-value';
 const utf8 = new TextEncoder();

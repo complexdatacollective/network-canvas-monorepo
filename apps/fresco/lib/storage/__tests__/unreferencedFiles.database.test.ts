@@ -1,9 +1,6 @@
-import { Effect, Layer } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '~/lib/db';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 import {
   claimUploads,
@@ -18,19 +15,10 @@ const { deleteFromStorage } = vi.hoisted(() => ({
 }));
 
 vi.mock('server-only', () => ({}));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        deleteAssets: (keys) =>
-          Effect.tryPromise({
-            try: () => deleteFromStorage(keys),
-            catch: (cause) =>
-              new AssetStorageError({ cause, userMessage: 'Failed' }),
-          }),
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({ deleteAssets: deleteFromStorage });
+});
 
 const HOUR = 60 * 60 * 1000;
 const fromNow = (milliseconds: number) => new Date(Date.now() + milliseconds);

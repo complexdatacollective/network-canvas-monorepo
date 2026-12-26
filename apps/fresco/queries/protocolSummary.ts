@@ -11,6 +11,7 @@ import type {
   VersionSummary,
 } from '~/lib/protocol-editing/viewModels';
 import {
+  LINEAGE_COLUMNS,
   displayNameOf,
   groupByLineage,
   lineageWhere,
@@ -121,15 +122,9 @@ async function readSummaries({
     prisma.protocol.findMany({
       where: lineageId === undefined ? {} : lineageWhere(lineageId),
       select: {
-        id: true,
-        lineageId: true,
-        versionNumber: true,
-        name: true,
-        ownName: true,
+        ...LINEAGE_COLUMNS,
         description: true,
         schemaVersion: true,
-        importedAt: true,
-        liveSince: true,
         publishedAt: true,
         publishedBy: { select: { username: true } },
         versionNote: true,

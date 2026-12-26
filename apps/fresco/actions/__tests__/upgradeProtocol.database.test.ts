@@ -1,4 +1,3 @@
-import { Effect, Layer } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -10,8 +9,6 @@ import {
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { readDraft } from '~/lib/protocol-draft/draftStore';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 const { requireApiAuth, isStorageReady, readFromStorage } = vi.hoisted(() => ({
   requireApiAuth: vi.fn(),
@@ -22,22 +19,10 @@ const { requireApiAuth, isStorageReady, readFromStorage } = vi.hoisted(() => ({
 vi.mock('server-only', () => ({}));
 vi.mock('~/lib/auth/guards', () => ({ requireApiAuth }));
 vi.mock('~/queries/storageProvider', () => ({ isStorageReady }));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        readAsset: (key) =>
-          Effect.tryPromise({
-            try: () => readFromStorage(key),
-            catch: (cause) =>
-              new AssetStorageError({
-                cause,
-                userMessage: 'The file could not be read',
-              }),
-          }),
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({ readAsset: readFromStorage });
+});
 
 const person = {
   name: 'Person',

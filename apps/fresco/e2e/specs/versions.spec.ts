@@ -1,8 +1,8 @@
 import type { Page } from 'playwright/test';
 
-import { expect, test } from '../fixtures/app';
+import { expect, interviewAddress, test } from '../fixtures/app';
 import { createDraft, type Database } from '../fixtures/db';
-import { protocolWith } from '../fixtures/protocols';
+import { SMALL_STUDY } from '../fixtures/protocols';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { ProtocolsPage } from '../pageobjects/ProtocolsPage';
 import { PublishDialog } from '../pageobjects/PublishDialog';
@@ -17,27 +17,20 @@ async function publishTwoVersions(
   participantPage: Page,
   db: Database,
 ) {
-  const lineageId = await createDraft(
-    db,
-    protocolWith('Small study', ['Welcome', 'Consent']),
-  );
+  const lineageId = await createDraft(db, SMALL_STUDY);
   const shell = new ProtocolShell(page);
   const map = new StagesMap(page);
   const publish = new PublishDialog(page);
   const interview = async (participant: string) => {
-    await participantPage.goto(
-      `/onboard/${lineageId}?participantIdentifier=${participant}`,
-    );
+    await participantPage.goto(interviewAddress(lineageId, participant));
     await expect(
       participantPage.getByRole('main').getByText('Welcome'),
     ).toBeVisible();
   };
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await publish.publish(1);
   await interview('first');
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await map.deleteStage('Consent');
   await publish.publish(2);
   await interview('second');
@@ -148,10 +141,7 @@ test('a protocol opens on its overview, and only a changed draft is shown', asyn
   page,
   db,
 }) => {
-  const lineageId = await createDraft(
-    db,
-    protocolWith('Small study', ['Welcome', 'Consent']),
-  );
+  const lineageId = await createDraft(db, SMALL_STUDY);
   const shell = new ProtocolShell(page);
   const map = new StagesMap(page);
   const protocols = new ProtocolsPage(page);
@@ -159,8 +149,7 @@ test('a protocol opens on its overview, and only a changed draft is shown', asyn
   const editors = () =>
     db.protocolEditLease.count({ where: { userId: { not: null } } });
 
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await new PublishDialog(page).publish(1);
   await expect.poll(editors).toBe(0);
 
@@ -174,8 +163,7 @@ test('a protocol opens on its overview, and only a changed draft is shown', asyn
   await expect(main.getByText(/^Draft/u)).toHaveCount(0);
   expect(await editors()).toBe(0);
 
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await map.deleteStage('Consent');
   await shell.expectSaved();
   await shell.allProtocols.click();

@@ -599,42 +599,6 @@
     "defaultMessage": "Last saved: <time></time>",
     "description": "Shown to a person who can only view the draft of a protocol. The time tag becomes the time of the last saved change, for example “2 minutes ago”."
   },
-  "fresco.HistoryControls.history": {
-    "defaultMessage": "Undo and redo",
-    "description": "Accessible name of the group with the Undo and Redo buttons."
-  },
-  "fresco.HistoryControls.redo": {
-    "defaultMessage": "Redo",
-    "description": "Accessible name of the button that makes a change again after it was undone."
-  },
-  "fresco.HistoryControls.redone": {
-    "defaultMessage": "Change redone.",
-    "description": "Said to people who use a screen reader when a change to the open stage was made again."
-  },
-  "fresco.HistoryControls.sectionRedone": {
-    "defaultMessage": "{section, select, stages {A change to the stages was made again.} codebook {A change to the codebook was made again.} resources {A change to the resources was made again.} languages {A change to the languages was made again.} details {A change to the details of the protocol was made again.} other {A change to the protocol was made again.}}",
-    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone and is now made again. section is the page of the protocol that shows the change."
-  },
-  "fresco.HistoryControls.sectionUndone": {
-    "defaultMessage": "{section, select, stages {A change to the stages was undone.} codebook {A change to the codebook was undone.} resources {A change to the resources was undone.} languages {A change to the languages was undone.} details {A change to the details of the protocol was undone.} other {A change to the protocol was undone.}}",
-    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone. section is the page of the protocol that shows the change."
-  },
-  "fresco.HistoryControls.stageRedone": {
-    "defaultMessage": "A change to the stage “{stage}” was made again.",
-    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone and is now made again. stage is the name of the stage."
-  },
-  "fresco.HistoryControls.stageUndone": {
-    "defaultMessage": "A change to the stage “{stage}” was undone.",
-    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone. stage is the name of the stage."
-  },
-  "fresco.HistoryControls.undo": {
-    "defaultMessage": "Undo",
-    "description": "Accessible name of the button that takes back the last change to the draft of a protocol, or to the open stage."
-  },
-  "fresco.HistoryControls.undone": {
-    "defaultMessage": "Change undone.",
-    "description": "Said to people who use a screen reader when the last change to the open stage was undone."
-  },
   "fresco.ImportMatchDialog.cannotBeSeparate": {
     "defaultMessage": "This is not possible, because Fresco can store a schema 8 protocol with the same content only once.",
     "description": "Explains why a protocol file cannot be imported as a separate protocol. Schema 8 is an older version of the protocol format."
@@ -2439,29 +2403,9 @@
     "defaultMessage": "Show all stages",
     "description": "Link on the page shown instead of a stage that cannot be opened. It leads to the page with all stages of the protocol."
   },
-  "fresco.StageOutline.complete": {
-    "defaultMessage": "Finished",
-    "description": "Said by screen readers after the name of a section of the open stage in which nothing is missing."
-  },
-  "fresco.StageOutline.error": {
-    "defaultMessage": "Has a problem",
-    "description": "Said by screen readers after the name of a section of the open stage that has something to correct."
-  },
-  "fresco.StageOutline.incomplete": {
-    "defaultMessage": "Not finished",
-    "description": "Said by screen readers after the name of a section of the open stage in which something is still missing."
-  },
   "fresco.StageOutline.label": {
     "defaultMessage": "Stage sections",
     "description": "Accessible name of the list of the sections of the open stage. Each entry leads to that part of the form."
-  },
-  "fresco.StageOutline.switchedOff": {
-    "defaultMessage": "Switched off",
-    "description": "Said by screen readers after the name of an optional section of the open stage that is not used."
-  },
-  "fresco.StageOutline.unavailable": {
-    "defaultMessage": "Not available yet",
-    "description": "Said by screen readers after the name of a section of the open stage that needs an earlier choice first."
   },
   "fresco.StagesPage.title": {
     "defaultMessage": "Stages",
@@ -5666,6 +5610,30 @@
   "fresco.useEditFromVersion.title": {
     "defaultMessage": "The draft has unpublished changes",
     "description": "Title of the question shown when a person wants to edit from a published version of a protocol, but the draft has changes that are not published."
+  },
+  "fresco.useHistory.redone": {
+    "defaultMessage": "Change redone.",
+    "description": "Said to people who use a screen reader when a change to the open stage was made again."
+  },
+  "fresco.useHistory.sectionRedone": {
+    "defaultMessage": "{section, select, stages {A change to the stages was made again.} codebook {A change to the codebook was made again.} resources {A change to the resources was made again.} languages {A change to the languages was made again.} details {A change to the details of the protocol was made again.} other {A change to the protocol was made again.}}",
+    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone and is now made again. section is the page of the protocol that shows the change."
+  },
+  "fresco.useHistory.sectionUndone": {
+    "defaultMessage": "{section, select, stages {A change to the stages was undone.} codebook {A change to the codebook was undone.} resources {A change to the resources was undone.} languages {A change to the languages was undone.} details {A change to the details of the protocol was undone.} other {A change to the protocol was undone.}}",
+    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone. section is the page of the protocol that shows the change."
+  },
+  "fresco.useHistory.stageRedone": {
+    "defaultMessage": "A change to the stage “{stage}” was made again.",
+    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone and is now made again. stage is the name of the stage."
+  },
+  "fresco.useHistory.stageUndone": {
+    "defaultMessage": "A change to the stage “{stage}” was undone.",
+    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone. stage is the name of the stage."
+  },
+  "fresco.useHistory.undone": {
+    "defaultMessage": "Change undone.",
+    "description": "Said to people who use a screen reader when the last change to the open stage was undone."
   },
   "fresco.useImportQuestions.introduction": {
     "defaultMessage": "This file uses schema 8. Fresco must upgrade the protocol before it can become a draft. The file itself does not change.",

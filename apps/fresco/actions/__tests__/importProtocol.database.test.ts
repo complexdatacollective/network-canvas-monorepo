@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 
-import { Effect, Layer } from 'effect';
 import { hashProtocol as hashLegacyProtocol } from 'fresco-schema-8/protocol-validation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +20,7 @@ import {
 import { addEvent } from '~/lib/activityFeed';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
+import { ada, editAs } from '~/lib/protocol-draft/__tests__/draftFixture';
 import {
   applyToDraft,
   readDraft,
@@ -36,8 +36,6 @@ import {
 import { reviewDraft } from '~/lib/protocol-draft/publish';
 import { findVersionsWithHash } from '~/lib/protocol-import/findSimilar';
 import { lockProtocolHash } from '~/lib/protocol/lineageLock';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import {
   recordUpload,
   sweepAfterResponse,
@@ -64,39 +62,26 @@ vi.mock('~/lib/activityFeed', () => ({ addEvent: vi.fn() }));
 vi.mock('~/lib/cache', () => ({ safeUpdateTag: vi.fn() }));
 vi.mock('~/queries/storageProvider', () => ({ isStorageReady }));
 vi.mock('~/lib/storage/config', () => ({ getStorageConfig: storageConfig }));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        copyAsset: (from, to) => {
-          readKeys(from);
-          const contents = files.get(from);
-          if (contents === undefined) {
-            return Effect.fail(
-              new AssetStorageError({ cause: from, userMessage: 'Failed' }),
-            );
-          }
-          files.set(to, contents);
-          return Effect.void;
-        },
-        confirmAsset: (key) =>
-          files.has(key)
-            ? Effect.void
-            : Effect.fail(
-                new AssetStorageError({ cause: key, userMessage: 'Failed' }),
-              ),
-        readAsset: (key) => {
-          readKeys(key);
-          const contents = files.get(key);
-          return contents === undefined
-            ? Effect.fail(
-                new AssetStorageError({ cause: key, userMessage: 'Failed' }),
-              )
-            : Effect.succeed(new TextEncoder().encode(contents));
-        },
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({
+    copyAsset: async (from, to) => {
+      readKeys(from);
+      const contents = files.get(from);
+      if (contents === undefined) throw new Error('No file');
+      files.set(to, contents);
+    },
+    confirmAsset: async (key) => {
+      if (!files.has(key)) throw new Error('No file');
+    },
+    readAsset: async (key) => {
+      readKeys(key);
+      const contents = files.get(key);
+      if (contents === undefined) throw new Error('No file');
+      return new TextEncoder().encode(contents);
+    },
+  });
+});
 vi.mock('~/lib/protocol-import/findSimilar', async (importOriginal) => {
   const original =
     await importOriginal<typeof import('~/lib/protocol-import/findSimilar')>();
@@ -1343,13 +1328,7 @@ describe('importing the next version', () => {
   let requests = 0;
   const edit = async (lineageId: string) => {
     expect(await openDraft(lineageId)).toEqual({ status: 'open' });
-    const lease = await acquireLease(
-      lineageId,
-      { userId: 'ada', username: 'ada', tabId: 'tab' },
-      { takeOver: false },
-    );
-    if (lease.status !== 'acquired') throw new Error(lease.status);
-    return lease.editor;
+    return editAs(lineageId, { ...ada, tabId: 'tab' });
   };
   const targetOf = (lineageId: string, { fence }: { fence: bigint }) => ({
     kind: 'nextVersion' as const,

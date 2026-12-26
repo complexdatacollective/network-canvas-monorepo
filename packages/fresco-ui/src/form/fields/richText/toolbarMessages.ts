@@ -17,12 +17,14 @@ export const toolbarMessages = defineMessages({
   undo: {
     id: 'frescoUi.richTextEditor.undo',
     defaultMessage: 'Undo',
-    description: 'Name and tooltip of the rich text editor’s Undo button.',
+    description:
+      'Name and tooltip of a button that takes back the last change, in the toolbar of the rich text editor or of an app.',
   },
   redo: {
     id: 'frescoUi.richTextEditor.redo',
     defaultMessage: 'Redo',
-    description: 'Name and tooltip of the rich text editor’s Redo button.',
+    description:
+      'Name and tooltip of a button that makes a change again after it was undone, in the toolbar of the rich text editor or of an app.',
   },
   addLink: {
     id: 'frescoUi.richTextEditor.addLink',

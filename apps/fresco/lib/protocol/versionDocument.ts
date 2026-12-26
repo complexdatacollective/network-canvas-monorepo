@@ -86,10 +86,8 @@ const manifestFromAssets = (assets: Asset[]) =>
     ]),
   );
 
-export const withKeyValues = (
-  manifest: Record<string, { type: string }>,
-  assets: Asset[],
-) => {
+/** A stored manifest with the values of its API keys, as a file has them. */
+export const withKeyValues = (manifest: StoredManifest, assets: Asset[]) => {
   const values = new Map(assets.map(({ assetId, value }) => [assetId, value]));
   return Object.fromEntries(
     Object.entries(manifest).map(([assetId, entry]) => [
@@ -149,6 +147,13 @@ export async function readVersionDocument(
     }
   }
 
+  const usedManifest = StoredManifestSchema.safeParse(
+    manifest ?? manifestFromAssets(row.assets),
+  );
+  if (!usedManifest.success) {
+    return unreadable(z.prettifyError(usedManifest.error));
+  }
+
   const document = VersionedProtocolSchema.safeParse({
     name,
     description: row.description ?? undefined,
@@ -161,10 +166,7 @@ export async function readVersionDocument(
     experiments: row.experiments ?? undefined,
     codebook: row.codebook,
     stages: row.stages,
-    assetManifest: withKeyValues(
-      manifest ?? manifestFromAssets(row.assets),
-      row.assets,
-    ),
+    assetManifest: withKeyValues(usedManifest.data, row.assets),
   });
   if (!document.success) return unreadable(z.prettifyError(document.error));
 

@@ -9,8 +9,14 @@ import { publishProtocol } from '~/actions/protocolVersions';
 import { addEvent } from '~/lib/activityFeed';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
+import {
+  ada,
+  ben,
+  clearDrafts,
+  editAs,
+} from '~/lib/protocol-draft/__tests__/draftFixture';
 import { readDraft, store, writeOnce } from '~/lib/protocol-draft/draftStore';
-import { acquireLease, readLease } from '~/lib/protocol-draft/lease';
+import { readLease } from '~/lib/protocol-draft/lease';
 import {
   createProtocol,
   writesToReplace,
@@ -34,20 +40,11 @@ vi.mock('~/lib/storage/unreferencedFiles', async (importOriginal) => ({
   sweepAfterResponse: vi.fn(),
 }));
 
-const ada = { userId: 'ada', username: 'ada', tabId: 'ada-tab' };
-const ben = { userId: 'ben', username: 'ben', tabId: 'ben-tab' };
-
 const named = (name: string) => createEmptyProtocol({ name });
-
-const leaseOf = async (lineageId: string, person = ada) => {
-  const lease = await acquireLease(lineageId, person, { takeOver: false });
-  if (lease.status !== 'acquired') throw new Error(lease.status);
-  return lease.editor;
-};
 
 /** Gives the protocol of the draft another name, which is one change. */
 const rename = async (lineageId: string, name: string) => {
-  const editor = await leaseOf(lineageId);
+  const editor = await editAs(lineageId);
   const request = { lineageId, editor, requestId: `rename to ${name}` };
   await writeOnce(request, 'replace', (tx, draft) =>
     store(tx, draft, request, {
@@ -59,7 +56,7 @@ const rename = async (lineageId: string, name: string) => {
 };
 
 const publish = async (lineageId: string) => {
-  const { fence, tabId } = await leaseOf(lineageId);
+  const { fence, tabId } = await editAs(lineageId);
   const draft = await readDraft(lineageId);
   const outcome = await publishProtocol({
     lineageId,
@@ -92,13 +89,7 @@ const draftOf = async (lineageId: string) => {
 beforeEach(async () => {
   vi.clearAllMocks();
   requireApiAuth.mockResolvedValue({ user: ada });
-  await prisma.protocolDraft.deleteMany();
-  await prisma.protocol.deleteMany();
-  await prisma.asset.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.user.createMany({
-    data: [ada, ben].map(({ userId, username }) => ({ id: userId, username })),
-  });
+  await clearDrafts();
 });
 
 describe('editing from a version', () => {
@@ -220,7 +211,7 @@ describe('editing from a version', () => {
   it('changes nothing while another person edits', async () => {
     const lineageId = await createStudy();
     await prisma.protocolEditLease.deleteMany();
-    await leaseOf(lineageId, ben);
+    await editAs(lineageId, ben);
     expect(await edit(lineageId, true)).toEqual({
       status: 'held',
       username: 'ben',
@@ -252,7 +243,7 @@ describe('editing from a version', () => {
 
 describe('discarding a draft', () => {
   const discard = async (lineageId: string) => {
-    const { tabId, fence } = await leaseOf(lineageId);
+    const { tabId, fence } = await editAs(lineageId);
     return discardProtocolDraft({
       lineageId,
       tabId,
@@ -310,7 +301,7 @@ describe('discarding a draft', () => {
 it('refuses a visitor who is not signed in', async () => {
   const lineageId = await createStudy();
   await rename(lineageId, 'Third');
-  const { tabId, fence } = await leaseOf(lineageId);
+  const { tabId, fence } = await editAs(lineageId);
   requireApiAuth.mockRejectedValue(new Error('Unauthorized'));
   const request = { lineageId, tabId, requestId: 'request' };
 

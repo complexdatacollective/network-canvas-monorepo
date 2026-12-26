@@ -2,32 +2,28 @@ import {
   codebookLinkParams,
   readCodebookLink,
 } from '@codaco/protocol-builder/display/codebookLinks';
-import type {
-  EditorPlace,
-  MissingFilter,
-} from '@codaco/protocol-builder/host/editorHost';
-import { isStageType } from '@codaco/protocol-builder/stage-types';
-import { SKIP_LOGIC_PART } from '@codaco/protocol-builder/stagePage/skipLogicPart';
 import {
-  ANY_LANGUAGE,
-  isTranslationTableOpen,
-  LANGUAGE_PARAM,
-  LANGUAGES_PATH,
-  MISSING_PARAM,
-  translationTableHref,
-} from '~/components/Localization/translationTableLinks';
+  readLanguagesPlace,
+  readNewStagePlace,
+  readStagePlace,
+  translationTableParams,
+} from '@codaco/protocol-builder/display/editorAddresses';
+import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
+import { SKIP_LOGIC_PART } from '@codaco/protocol-builder/stagePage/skipLogicPart';
 
 const STAGES_PATH = '/protocol';
 const STAGE_PREFIX = '/protocol/stage/';
 const NEW_STAGE_PATH = '/protocol/stage/new';
 const CODEBOOK_PATH = '/protocol/codebook';
 const RESOURCES_PATH = '/protocol/assets';
+const LANGUAGES_PATH = '/protocol/localization';
 const SUMMARY_PATH = '/protocol/summary';
 const EXPERIMENTS_PATH = '/protocol/experiments';
 
 const STAGE_PARAM = 'stage';
 const RESOURCE_PARAM = 'resource';
 const DETAILS_PARAM = 'details';
+const POSITION_PARAM = 'insertAtIndex';
 
 const withParams = (path: string, params: Record<string, string>) =>
   `${path}?${new URLSearchParams(params).toString()}`;
@@ -45,7 +41,7 @@ export function placeToPath(place: EditorPlace): string {
       return withParams(NEW_STAGE_PATH, {
         type: place.type,
         ...(place.position !== undefined && {
-          insertAtIndex: String(place.position),
+          [POSITION_PARAM]: String(place.position),
         }),
       });
     case 'codebook':
@@ -59,7 +55,7 @@ export function placeToPath(place: EditorPlace): string {
     case 'languages':
       return LANGUAGES_PATH;
     case 'translations':
-      return translationTableHref(place.missing, place.focusedLocale);
+      return `${LANGUAGES_PATH}?${translationTableParams(place).toString()}`;
     case 'summary':
       return SUMMARY_PATH;
     case 'details':
@@ -82,47 +78,15 @@ const readStagesPage = (params: URLSearchParams): EditorPlace => {
   return stageId === null ? { page: 'stages' } : { page: 'stages', stageId };
 };
 
-/**
- * The new stage that an address asks for, or null where it names no stage type.
- * A position that is not a number is left out.
- */
-export const readNewStage = (
-  params: URLSearchParams,
-): Extract<EditorPlace, { page: 'newStage' }> | null => {
-  const type = params.get('type');
-  if (!isStageType(type)) return null;
-  const position = params.get('insertAtIndex');
-  return position !== null && /^\d+$/u.test(position)
-    ? { page: 'newStage', type, position: Number(position) }
-    : { page: 'newStage', type };
-};
+/** The new stage that an address asks for, or null where it names no stage type. */
+export const readNewStage = (params: URLSearchParams) =>
+  readNewStagePlace(params, POSITION_PARAM);
 
 const readStage = (path: string): EditorPlace | null => {
   const segment = path.slice(STAGE_PREFIX.length);
-  if (segment === '' || segment.includes('/')) return null;
-  try {
-    return { page: 'stage', stageId: decodeURIComponent(segment) };
-  } catch {
-    // An address that a person typed may not be encoded correctly.
-    return null;
-  }
-};
-
-const readMissing = (value: string | null): MissingFilter => {
-  if (value === null) return { kind: 'all' };
-  return value === ANY_LANGUAGE
-    ? { kind: 'any' }
-    : { kind: 'language', locale: value };
-};
-
-const readLanguagesPage = (params: URLSearchParams): EditorPlace => {
-  if (!isTranslationTableOpen(params)) return { page: 'languages' };
-  const focusedLocale = params.get(LANGUAGE_PARAM);
-  return {
-    page: 'translations',
-    missing: readMissing(params.get(MISSING_PARAM)),
-    ...(focusedLocale !== null && { focusedLocale }),
-  };
+  return segment === '' || segment.includes('/')
+    ? null
+    : readStagePlace(segment);
 };
 
 /** The page of the editor at an address, or null for any other address. */
@@ -146,7 +110,7 @@ export function pathToPlace(path: string, search: string): EditorPlace | null {
         : { page: 'resources', resourceId };
     }
     case LANGUAGES_PATH:
-      return readLanguagesPage(params);
+      return readLanguagesPlace(params);
     case SUMMARY_PATH:
       return { page: 'summary' };
     case EXPERIMENTS_PATH:

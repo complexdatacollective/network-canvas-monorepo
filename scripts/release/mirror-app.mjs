@@ -246,7 +246,7 @@ const APP_MIRROR_OVERRIDES = {
     // on Netlify and Vercel alike. Tests, stories and test kits import modules
     // that the vendored packages leave out, so they stop the build.
     leaveOut: (path) =>
-      isDevelopmentOnly(path) || /(^|\/)testing(\/|$)|^e2e(\/|$)/.test(path),
+      isDevelopmentOnly(path) || /(^|\/)testing(\/|$)/.test(path),
   },
 };
 

@@ -14,8 +14,7 @@ import {
   resolveResources,
 } from '~/lib/protocol-import/resolveResources';
 import { createFileUrlBuilder } from '~/lib/storage/fileUrl';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { runWithStorage } from '~/lib/storage/runWithStorage';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
 import type { TemplateFile } from './templates';
@@ -39,13 +38,9 @@ export async function createFromTemplate(
     }),
   );
   const upload = async (assetIds: readonly string[]) => {
-    const [storageLayer, fileUrl] = await Promise.all([
-      getStorageLayer(),
-      createFileUrlBuilder(),
-    ]);
-    const uploaded = await Effect.gen(function* () {
-      const storage = yield* AssetStorage;
-      return yield* Effect.forEach(
+    const fileUrl = await createFileUrlBuilder();
+    const uploaded = await runWithStorage((storage) =>
+      Effect.forEach(
         known.filter(({ assetId }) => assetIds.includes(assetId)),
         ({ assetId, name, contents, sha256 }) =>
           Effect.gen(function* () {
@@ -54,8 +49,8 @@ export async function createFromTemplate(
             return { assetId, sha256, key, size: contents.byteLength };
           }),
         { concurrency: PARALLEL_UPLOADS },
-      );
-    }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+      ),
+    );
     return uploaded.map(
       ({ assetId, sha256, key, size }) =>
         [

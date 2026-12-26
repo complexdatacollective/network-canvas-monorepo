@@ -615,14 +615,6 @@
     "defaultMessage": "No active protocol to preview. Open or save a protocol first.",
     "description": "Preview launch refusal before opening a window."
   },
-  "architect.projectNav.historyToolbarItems.redo": {
-    "defaultMessage": "Redo",
-    "description": "Accessible name of the icon button that redoes the change to the protocol that was last undone; read only by screen readers."
-  },
-  "architect.projectNav.historyToolbarItems.undo": {
-    "defaultMessage": "Undo",
-    "description": "Accessible name of the icon button that undoes the last change to the protocol; read only by screen readers."
-  },
   "architect.projectNav.printProtocolAction.print": {
     "defaultMessage": "Print",
     "description": "Label of the toolbar button on the Summary page that prints the protocol summary or saves it as a PDF. Print is a verb."

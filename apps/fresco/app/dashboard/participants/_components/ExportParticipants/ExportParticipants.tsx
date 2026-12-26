@@ -5,8 +5,8 @@ import { useCallback } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import type { ParticipantExportRow } from '~/actions/participants';
-import { useDownload } from '~/hooks/useDownload';
 import { participantPath } from '~/lib/protocol-editing/paths';
 import type { ProtocolOption } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
@@ -39,7 +39,6 @@ const messages = defineMessages({
 });
 
 export function useExportParticipants(protocols: ProtocolOption[]) {
-  const download = useDownload();
   const { add } = useToast();
 
   return useCallback(
@@ -72,10 +71,7 @@ export function useExportParticipants(protocols: ProtocolOption[]) {
         });
 
         const csv = stringifyCSV(csvData);
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        download(url, 'participants.csv');
-        URL.revokeObjectURL(url);
+        downloadBlob(new Blob([csv], { type: 'text/csv' }), 'participants.csv');
 
         add({
           title: <AppMessage message={messages.success} />,
@@ -96,6 +92,6 @@ export function useExportParticipants(protocols: ProtocolOption[]) {
         });
       }
     },
-    [protocols, download, add],
+    [protocols, add],
   );
 }

@@ -45,6 +45,7 @@
     "./DataTable/types": "./src/DataTable/types.ts",
     "./Definition": "./src/Definition.tsx",
     "./DropdownMenu": "./src/DropdownMenu.tsx",
+    "./HistoryToolbarGroup": "./src/SegmentedToolbar/HistoryToolbarGroup.tsx",
     "./Icon": "./src/Icon.tsx",
     "./interfaceLanguage": "./src/interfaceLanguage.ts",
     "./IdentityMark": "./src/IdentityMark.tsx",
@@ -366,6 +367,10 @@
       "./DropdownMenu": {
         "types": "./dist/DropdownMenu.d.ts",
         "default": "./dist/DropdownMenu.js"
+      },
+      "./HistoryToolbarGroup": {
+        "types": "./dist/SegmentedToolbar/HistoryToolbarGroup.d.ts",
+        "default": "./dist/SegmentedToolbar/HistoryToolbarGroup.js"
       },
       "./Icon": {
         "types": "./dist/Icon.d.ts",

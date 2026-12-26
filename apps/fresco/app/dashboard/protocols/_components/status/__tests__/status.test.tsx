@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { FrescoI18nProvider } from '~/i18n/FrescoI18nProvider';
 
-import PersonMark from '../PersonMark';
 import StatusBadge from '../StatusBadge';
 import VersionChip from '../VersionChip';
 
@@ -52,23 +51,5 @@ describe('VersionChip', () => {
     expect(screen.getByRole('img', { name: 'Version 3' })).toHaveTextContent(
       'v3',
     );
-  });
-});
-
-describe('PersonMark', () => {
-  it.each([
-    ['Ana Ruiz', 'AR'],
-    ['Maria del Carmen Ortiz', 'MO'],
-    ['jm629', 'J'],
-    ['Élodie', 'É'],
-    ['', '?'],
-  ])('shows the initials of %j as %s', (username, initials) => {
-    const { container } = show(<PersonMark person={{ username }} />);
-    expect(container).toHaveTextContent(initials);
-  });
-
-  it('is hidden from screen readers, because the name is beside it', () => {
-    const { container } = show(<PersonMark person={person} />);
-    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
   });
 });

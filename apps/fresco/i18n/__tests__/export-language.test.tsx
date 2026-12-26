@@ -15,7 +15,9 @@ import { frescoCatalogSource } from '~/src/locales/catalogs';
 const { runBatchedExport } = vi.hoisted(() => ({ runBatchedExport: vi.fn() }));
 vi.mock('~/lib/export/runBatchedExport', () => ({ runBatchedExport }));
 vi.mock('~/actions/interviews', () => ({ commitInterviewExport: vi.fn() }));
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => vi.fn() }));
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({
+  downloadBlob: () => undefined,
+}));
 vi.mock('~/lib/posthog-client', () => ({ captureClientException: vi.fn() }));
 
 function StartExport() {

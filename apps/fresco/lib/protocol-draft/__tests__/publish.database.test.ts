@@ -1,4 +1,3 @@
-import { Effect, Layer } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
@@ -17,15 +16,12 @@ import { prisma } from '~/lib/db';
 import { insertVersion } from '~/lib/protocol/insertVersion';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { readVersionDocument } from '~/lib/protocol/versionDocument';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 import { applyToDraft, readDraft, undoDraft, undoState } from '../draftStore';
-import { acquireLease } from '../lease';
 import { createProtocol, openDraft } from '../openDraft';
 import { publishDraft, reviewDraft } from '../publish';
-import type { Editor, Person } from '../types';
-import { ada, ben, clearDrafts, expireLease } from './draftFixture';
+import type { Editor } from '../types';
+import { ben, clearDrafts, editAs, expireLease } from './draftFixture';
 
 vi.mock('server-only', () => ({}));
 
@@ -33,34 +29,13 @@ const { readFromStorage } = vi.hoisted(() => ({
   readFromStorage: vi.fn<(key: string) => Promise<Uint8Array>>(),
 }));
 
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        confirmAsset: (key) =>
-          Effect.tryPromise({
-            try: () => readFromStorage(key),
-            catch: (cause) =>
-              new AssetStorageError({ cause, userMessage: 'Failed' }),
-          }).pipe(Effect.asVoid),
-        readAsset: (key) =>
-          Effect.tryPromise({
-            try: () => readFromStorage(key),
-            catch: (cause) =>
-              new AssetStorageError({ cause, userMessage: 'Failed' }),
-          }),
-      }),
-    ),
-}));
-
-const edit = async (
-  lineageId: string,
-  person: Person = ada,
-): Promise<Editor> => {
-  const lease = await acquireLease(lineageId, person, { takeOver: false });
-  if (lease.status !== 'acquired') throw new Error(lease.status);
-  return lease.editor;
-};
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({
+    readAsset: readFromStorage,
+    confirmAsset: readFromStorage,
+  });
+});
 
 const sequenceOf = async (lineageId: string) => {
   const draft = await readDraft(lineageId);
@@ -119,7 +94,7 @@ const newProtocol = async () => {
   const { lineageId } = await createProtocol({
     document: createEmptyProtocol({ name: 'Study' }),
   });
-  return { lineageId, editor: await edit(lineageId) };
+  return { lineageId, editor: await editAs(lineageId) };
 };
 
 const storeVersion = (
@@ -227,7 +202,7 @@ describe('publishing', () => {
     // Also after more changes, and after somebody else started to edit.
     await describeAs(lineageId, editor, 'More');
     await expireLease(lineageId);
-    await edit(lineageId, ben);
+    await editAs(lineageId, ben);
     expect(await publishDraft(request)).toEqual(repeated);
     expect(await versionsOf(lineageId)).toHaveLength(1);
   });
@@ -282,7 +257,7 @@ describe('publishing', () => {
   it('refuses an editor who lost the lease, and a protocol without a draft', async () => {
     const { lineageId, editor } = await newProtocol();
     await expireLease(lineageId);
-    await edit(lineageId, ben);
+    await editAs(lineageId, ben);
 
     expect(await publish(lineageId, editor)).toMatchObject({
       status: 'leaseLost',
@@ -340,7 +315,7 @@ describe('publishing', () => {
   it('fills in a first version that has no version number, and leaves its interview on it', async () => {
     const lineageId = await storeOldRow();
     expect(await openDraft(lineageId)).toEqual({ status: 'open' });
-    const editor = await edit(lineageId);
+    const editor = await editAs(lineageId);
     expect(await publish(lineageId, editor, 'one')).toEqual({
       status: 'unchanged',
     });
@@ -373,7 +348,7 @@ describe('publishing', () => {
       data: { lineageId, versionNumber: 1, liveSince: future },
     });
     expect(await openDraft(lineageId)).toEqual({ status: 'open' });
-    const editor = await edit(lineageId);
+    const editor = await editAs(lineageId);
     await describeAs(lineageId, editor, 'New');
     await publish(lineageId, editor);
 
@@ -564,7 +539,7 @@ describe('the review of a draft', () => {
   it('describes the versions, their interviews and the data that would change', async () => {
     const lineageId = await storeOldRow({ node: person });
     expect(await openDraft(lineageId)).toEqual({ status: 'open' });
-    const editor = await edit(lineageId);
+    const editor = await editAs(lineageId);
     expect(await reviewDraft(lineageId)).toMatchObject({
       nextVersion: 2,
       live: { versionId: lineageId, versionNumber: 1 },

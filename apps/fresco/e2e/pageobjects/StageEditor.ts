@@ -4,7 +4,7 @@ import { ProtocolShell } from './ProtocolShell';
 
 type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 
-const boxOf = async (locator: Locator): Promise<Box> => {
+export const boxOf = async (locator: Locator): Promise<Box> => {
   const box = await locator.boundingBox();
   if (!box) throw new Error('The element is not shown');
   return box;

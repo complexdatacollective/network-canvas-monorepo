@@ -11,6 +11,17 @@ export const lineageIdOf = (row: { id: string; lineageId: string | null }) =>
 export const versionNumberOf = (row: { versionNumber: number | null }) =>
   row.versionNumber ?? 1;
 
+/** What the functions below need to know of each version. */
+export const LINEAGE_COLUMNS = {
+  id: true,
+  lineageId: true,
+  versionNumber: true,
+  liveSince: true,
+  importedAt: true,
+  name: true,
+  ownName: true,
+} satisfies Prisma.ProtocolSelect;
+
 export const lineageWhere = (lineageId: string): Prisma.ProtocolWhereInput => ({
   OR: [{ id: lineageId }, { lineageId }],
 });

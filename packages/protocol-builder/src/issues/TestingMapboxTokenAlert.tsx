@@ -54,7 +54,7 @@ const openMapboxTokenHelp = () => {
  * before the current one. The host answers from the origin of each key,
  * because it may withhold the keys themselves.
  */
-const useTestingTokenOrigin = () => {
+export const useTestingTokenOrigin = () => {
   const { apiKeyOrigins } = useEditorHost().resources;
   const origins = new Set(
     useSyncExternalStore(

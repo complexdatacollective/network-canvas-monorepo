@@ -1,7 +1,6 @@
 import { Effect } from 'effect';
 
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
+import { runWithStorage } from '~/lib/storage/runWithStorage';
 
 /** The keys of the files that storage does not have, or cannot give. */
 export async function findUnreadableFiles(
@@ -9,13 +8,11 @@ export async function findUnreadableFiles(
 ): Promise<ReadonlySet<string>> {
   if (keys.length === 0) return new Set();
 
-  const storageLayer = await getStorageLayer();
-  const unreadable = await Effect.gen(function* () {
-    const assetStorage = yield* AssetStorage;
-    return yield* Effect.forEach(
+  const unreadable = await runWithStorage((storage) =>
+    Effect.forEach(
       keys,
       (key) =>
-        assetStorage.confirmAsset(key).pipe(
+        storage.confirmAsset(key).pipe(
           Effect.as([]),
           Effect.catch((error) =>
             Effect.sync(() => {
@@ -26,7 +23,7 @@ export async function findUnreadableFiles(
           ),
         ),
       { concurrency: 10 },
-    );
-  }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+    ),
+  );
   return new Set(unreadable.flat());
 }

@@ -103,7 +103,7 @@ const buttonNames = (part: ReturnType<typeof actions>) =>
     .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 
 const historyGroup = () =>
-  screen.queryByRole('group', { name: 'Undo and redo' });
+  screen.queryByRole('group', { name: 'History controls' });
 const giveHistory = (
   client: ReturnType<typeof createFakeClient>,
   source: SourceId = 'draft',
@@ -421,7 +421,7 @@ describe('the bar at the bottom', () => {
           buttonNames(within(group)),
         ]),
     ).toEqual([
-      ['Undo and redo', ['Undo', 'Redo']],
+      ['History controls', ['Undo', 'Redo']],
       ['Close the stage', ['Cancel', 'Finished Editing']],
     ]);
   });
@@ -682,10 +682,9 @@ describe('undo', () => {
     });
     await open({ client });
     fireEvent.click(
-      within(editing().getByRole('group', { name: 'Undo and redo' })).getByRole(
-        'button',
-        { name: 'Undo' },
-      ),
+      within(
+        editing().getByRole('group', { name: 'History controls' }),
+      ).getByRole('button', { name: 'Undo' }),
     );
     expect(undo).toHaveBeenCalledOnce();
     await waitFor(() =>

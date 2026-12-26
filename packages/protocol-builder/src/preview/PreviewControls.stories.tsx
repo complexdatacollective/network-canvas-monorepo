@@ -32,7 +32,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The preview settings, for a popover beside a Preview button. The Preview button itself belongs to each app.',
+          'The preview settings, for a popover beside a Preview button. `PreviewToolbarGroup` contains both.',
       },
     },
   },

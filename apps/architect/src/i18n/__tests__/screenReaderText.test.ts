@@ -20,12 +20,6 @@ const srcDir = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const SHOWN_AS_WELL: Record<string, string> = {
   'components/Home/LibraryPanel.tsx: messages.clearAllLocallySavedProtocols':
     'the button has the same text as a visible tooltip',
-  'components/ProjectNav/PreviewToolbarGroup.tsx: previewControlMessages.previewSettings':
-    'a toolbar icon button shows its name as a tooltip',
-  'components/ProjectNav/historyToolbarItems.tsx: messages.undo':
-    'a toolbar icon button shows its name as a tooltip',
-  'components/ProjectNav/historyToolbarItems.tsx: messages.redo':
-    'a toolbar icon button shows its name as a tooltip',
 };
 
 describe('text only a screen reader reads', () => {

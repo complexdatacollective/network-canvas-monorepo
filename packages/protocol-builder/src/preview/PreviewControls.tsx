@@ -8,27 +8,6 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { EditorPreview } from '../host/editorHost.ts';
 import { startsWithNothingToShow, type PreviewStart } from './previewStart.ts';
 
-export const previewControlMessages = defineMessages({
-  preview: {
-    id: 'protocolBuilder.preview.controls.preview',
-    defaultMessage: 'Preview',
-    description:
-      'Label of the button that opens a preview of the interview in a new window. In the stage editor the preview starts at the stage being edited, and elsewhere it starts at the first stage. Preview is the action here.',
-  },
-  openingPreview: {
-    id: 'protocolBuilder.preview.controls.openingPreview',
-    defaultMessage: 'Opening preview…',
-    description:
-      'Label of the Preview button while the preview window is being opened. Replaces the label Preview for a moment.',
-  },
-  previewSettings: {
-    id: 'protocolBuilder.preview.controls.previewSettings',
-    defaultMessage: 'Preview settings',
-    description:
-      'Accessible name of the icon button next to the Preview button that opens the preview settings; read only by screen readers.',
-  },
-});
-
 const messages = defineMessages({
   startPreviewWithExampleData: {
     id: 'protocolBuilder.preview.controls.startPreviewWithExampleData',

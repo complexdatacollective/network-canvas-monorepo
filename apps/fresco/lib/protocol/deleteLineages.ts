@@ -1,5 +1,6 @@
 import type { TransactionClient } from '~/lib/db';
 import {
+  LINEAGE_COLUMNS,
   displayNameOf,
   groupByLineage,
   lineageIdOf,
@@ -20,16 +21,7 @@ export async function deleteLineages(
 ): Promise<string[]> {
   const versions = await tx.protocol.findMany({
     where: lineagesWhere(lineageIds),
-    select: {
-      id: true,
-      lineageId: true,
-      versionNumber: true,
-      liveSince: true,
-      importedAt: true,
-      name: true,
-      ownName: true,
-      originalFileKey: true,
-    },
+    select: { ...LINEAGE_COLUMNS, originalFileKey: true },
   });
   const published = new Set(versions.map(lineageIdOf));
   const drafts = await tx.protocolDraft.findMany({

@@ -3,7 +3,6 @@
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
-import { safeUpdateTag } from '~/lib/cache';
 import {
   publishDraft,
   type PublishReview,
@@ -17,14 +16,8 @@ import {
 } from '~/lib/protocol/lineage';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
+import { updateCachedVersions } from '~/lib/protocol/updateCachedVersions';
 import { sweepAfterResponse } from '~/lib/storage/unreferencedFiles';
-
-function updateCachedVersions() {
-  safeUpdateTag('getProtocols');
-  safeUpdateTag('getInterviews');
-  safeUpdateTag('summaryStatistics');
-  safeUpdateTag('activityFeed');
-}
 
 /** What a publication would do. `null` when the protocol has no draft. */
 export async function reviewPublication(

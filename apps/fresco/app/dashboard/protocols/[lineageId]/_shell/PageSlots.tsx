@@ -42,7 +42,10 @@ export type PreviewSource = Readonly<{
 }>;
 
 /** The issues of the open stage, for the list of issues in the bottom bar. */
-export type StageIssuesSlot = ReturnType<typeof useStageIssues>;
+export type StageIssuesSlot = Pick<
+  ReturnType<typeof useStageIssues>,
+  'stage' | 'count' | 'open' | 'onOpenChange' | 'finalFocus'
+>;
 
 /** The work in the open stage, as it is when `read` is called. */
 export type StageWorkSlot = Readonly<{

@@ -5,7 +5,6 @@ import { createId } from '@paralleldrive/cuid2';
 import { getServerIntl } from '~/i18n/server';
 import { addEvent } from '~/lib/activityFeed';
 import { requireApiAuth } from '~/lib/auth/guards';
-import { safeUpdateTag } from '~/lib/cache';
 import { hasDraft } from '~/lib/protocol-draft/draftStore';
 import { acquireLease, releaseLease } from '~/lib/protocol-draft/lease';
 import {
@@ -20,6 +19,7 @@ import {
   recordCreation,
   savedCopyMessages,
 } from '~/lib/protocol/recordCreation';
+import { updateCachedVersions } from '~/lib/protocol/updateCachedVersions';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { sweepAfterResponse } from '~/lib/storage/unreferencedFiles';
 import type {
@@ -73,10 +73,7 @@ export async function importProtocol(
   }
 
   sweepAfterResponse();
-  safeUpdateTag('getProtocols');
-  safeUpdateTag('getInterviews');
-  safeUpdateTag('summaryStatistics');
-  safeUpdateTag('activityFeed');
+  updateCachedVersions();
   return outcome;
 }
 

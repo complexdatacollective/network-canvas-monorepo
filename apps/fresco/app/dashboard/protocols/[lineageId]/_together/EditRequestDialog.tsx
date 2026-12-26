@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { IdentityMark } from '@codaco/fresco-ui/IdentityMark';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { focusRouteTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
-import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark';
 import type { LeaseRequest } from '~/lib/protocol-editing/viewModels';
 
 import { useStageToolbarSlot } from '../_shell/PageSlots';
@@ -168,7 +168,12 @@ export default function EditRequestDialog() {
           className="pointer-events-auto max-h-[calc(100dvh-10rem)] overflow-y-auto rounded p-5"
         >
           <div className="flex items-start gap-3">
-            <PersonMark person={request.person} className="mt-0.5" />
+            <IdentityMark
+              id={request.person.username}
+              name={request.person.username}
+              size="sm"
+              className="mt-0.5"
+            />
             <p
               id={`${id}-title`}
               dir="auto"

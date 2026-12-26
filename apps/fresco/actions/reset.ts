@@ -2,7 +2,6 @@
 
 import { env } from 'process';
 
-import { Effect } from 'effect';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
@@ -10,9 +9,8 @@ import { requireApiAuth } from '~/lib/auth/guards';
 import { CacheTags, safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { resetDatabase } from '~/lib/db/resetDatabase';
-import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { HAS_FILE } from '~/lib/storage/storedFile';
+import { deleteFromCurrentStorage } from '~/lib/storage/unreferencedFiles';
 
 export const resetAppSettings = async (): Promise<void> => {
   if (env.NODE_ENV !== 'development') {
@@ -44,11 +42,7 @@ export const resetAppSettings = async (): Promise<void> => {
 
     if (assetKeys.length > 0) {
       try {
-        const storageLayer = await getStorageLayer();
-        await Effect.gen(function* () {
-          const assetStorage = yield* AssetStorage;
-          yield* assetStorage.deleteAssets(assetKeys);
-        }).pipe(Effect.provide(storageLayer), Effect.runPromise);
+        await deleteFromCurrentStorage(assetKeys);
       } catch {
         // eslint-disable-next-line no-console
         console.log('Could not delete storage files during reset');

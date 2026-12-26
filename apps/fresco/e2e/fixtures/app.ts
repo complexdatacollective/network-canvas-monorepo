@@ -190,3 +190,7 @@ export const test = base.extend<Options & Fixtures>({
 });
 
 export { expect };
+
+/** Where a participant starts or resumes an interview on a protocol. */
+export const interviewAddress = (lineageId: string, participant: string) =>
+  `/onboard/${lineageId}?participantIdentifier=${participant}`;

@@ -40,6 +40,8 @@ export function protocolWith(
   };
 }
 
+export const SMALL_STUDY = protocolWith('Small study', ['Welcome', 'Consent']);
+
 /**
  * A protocol with a branch. "Your network" is skipped for a participant who
  * named nobody, and both paths join again at "Thank you". Its ids are fixed.
