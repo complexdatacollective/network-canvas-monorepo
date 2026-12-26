@@ -6,8 +6,10 @@ import {
   type ComponentProps,
   createContext,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
   useContext,
+  useRef,
   useState,
 } from 'react';
 
@@ -19,39 +21,19 @@ import {
 import { MenuScrollArea } from './MenuScrollArea';
 import { BaseUISharedPopoverContainer } from './Popover';
 import { useDrawnOnTopWhenOpened, usePortalContainer } from './PortalContainer';
-import {
-  asFinalFocusTarget,
-  type FinalFocusCloseType,
-  normaliseFinalFocus,
-  resolveFinalFocus,
-} from './utils/finalFocus';
+import { asFinalFocusTarget, resolveFinalFocus } from './utils/finalFocus';
 import { isRightToLeft } from './utils/horizontalOverflow';
 
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex], [contenteditable]:not([contenteditable="false"])';
 
-type PressedElement = {
-  remember: (element: HTMLElement | null) => void;
-  recall: () => HTMLElement | null;
-};
-
 /** The element that the latest press on the trigger landed on. */
-const PressedContext = createContext<PressedElement | null>(null);
-
-const createPressedElement = (): PressedElement => {
-  let pressed: HTMLElement | null = null;
-  return {
-    remember: (element) => {
-      pressed = element;
-    },
-    recall: () => pressed,
-  };
-};
+const PressedContext = createContext<RefObject<HTMLElement | null> | null>(
+  null,
+);
 
 type ContextMenuProps = {
   onOpenChange?: BaseContextMenu.Root.Props['onOpenChange'];
-  /** Leaves right clicks and long presses to the browser. */
-  disabled?: boolean;
   children: ReactNode;
 };
 
@@ -63,19 +45,14 @@ type ContextMenuProps = {
  * Speech and touch users may have no way to open a context menu, so every
  * action in one has to be available somewhere else as well.
  */
-export function ContextMenu({
-  onOpenChange,
-  disabled,
-  children,
-}: ContextMenuProps) {
+export function ContextMenu({ onOpenChange, children }: ContextMenuProps) {
   const [mounted, setMounted] = useState(false);
-  const [pressed] = useState(createPressedElement);
+  const pressedRef = useRef<HTMLElement | null>(null);
 
   return (
-    <MenuItemsContext.Provider value={{ mounted, setMounted }}>
-      <PressedContext.Provider value={pressed}>
+    <MenuItemsContext.Provider value={{ mounted }}>
+      <PressedContext.Provider value={pressedRef}>
         <BaseContextMenu.Root
-          disabled={disabled}
           onOpenChange={(next, details) => {
             setMounted(next);
             onOpenChange?.(next, details);
@@ -99,15 +76,16 @@ export function ContextMenuTrigger({
   onTouchStartCapture,
   ...props
 }: ComponentProps<typeof BaseContextMenu.Trigger>) {
-  const pressed = useContext(PressedContext);
+  const pressedRef = useContext(PressedContext);
 
   const remember = (event: SyntheticEvent<HTMLElement>) => {
     const { target, currentTarget } = event;
     const focusable =
       target instanceof Element ? target.closest(FOCUSABLE) : null;
-    pressed?.remember(
-      currentTarget.contains(focusable) ? asFinalFocusTarget(focusable) : null,
-    );
+    if (pressedRef === null) return;
+    pressedRef.current = currentTarget.contains(focusable)
+      ? asFinalFocusTarget(focusable)
+      : null;
   };
 
   return (
@@ -128,37 +106,31 @@ export function ContextMenuTrigger({
 type ContextMenuContentProps = {
   /** Names the menu. It has no button to take a name from. */
   'aria-label': string;
-  /**
-   * Where focus goes when the menu closes. Defaults to the element that was
-   * pressed, or to what had focus before when the press was on nothing that
-   * can take it.
-   */
-  'finalFocus'?: BaseContextMenu.Popup.Props['finalFocus'];
   'children': ReactNode;
 };
 
 export function ContextMenuContent({
   'aria-label': ariaLabel,
-  finalFocus,
   children,
 }: ContextMenuContentProps) {
   const { mounted } = useMenuItemsContext();
-  const pressed = useContext(PressedContext);
+  const pressedRef = useContext(PressedContext);
   const portalContainer = usePortalContainer();
   const [portalNode, setPortalNode] = useState<HTMLDivElement | null>(null);
   useDrawnOnTopWhenOpened(mounted, portalNode);
 
-  const returnFocus = (closeType: FinalFocusCloseType) => {
-    if (finalFocus !== undefined) {
-      return normaliseFinalFocus(finalFocus, closeType);
-    }
+  /**
+   * To the element that was pressed, or to what had focus before when the
+   * press was on nothing that can take it.
+   */
+  const returnFocus = () => {
     // An item may have moved focus itself, to the thing that it added or to a
     // field that it opened. Base UI would take it back for a named element.
     const active = asFinalFocusTarget(portalNode?.ownerDocument.activeElement);
     if (active !== null && active.closest('[role="menu"]') === null) {
       return false;
     }
-    return resolveFinalFocus(pressed?.recall);
+    return resolveFinalFocus(() => pressedRef?.current);
   };
 
   return (

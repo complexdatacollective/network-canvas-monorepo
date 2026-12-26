@@ -13,20 +13,15 @@ type StageBadgeProps = {
   type: string;
   /** The width of the badge in pixels, including its white ring. */
   size?: number;
-  /**
-   * Names the stage type, and exposes the badge as an image. Without it the
-   * badge is decoration, on the assumption that the stage type is written out
-   * beside it.
-   */
-  label?: string;
 };
 
 /**
  * The icon of a stage type on a disc in its colour, with a white ring that
  * keeps the disc apart from whatever it is drawn on. A stage type that this
- * build does not know gets a neutral disc.
+ * build does not know gets a neutral disc. The badge is decoration: write the
+ * stage type out beside it.
  */
-export function StageBadge({ type, size = 40, label }: StageBadgeProps) {
+export function StageBadge({ type, size = 40 }: StageBadgeProps) {
   const known = isStageType(type);
   const { color, contrast } = known ? stageTypeColorStyle(type) : UNKNOWN_STAGE;
   const icon = known ? stageTypeIcon(type) : CircleQuestionMark;
@@ -34,9 +29,7 @@ export function StageBadge({ type, size = 40, label }: StageBadgeProps) {
 
   return (
     <span
-      role={label ? 'img' : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
+      aria-hidden
       className="inline-flex shrink-0 items-center justify-center rounded-full bg-white"
       style={{ width: size, height: size }}
     >

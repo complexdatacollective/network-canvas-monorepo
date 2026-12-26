@@ -11,38 +11,25 @@ type PageHeaderProps = {
   subHeaderText: ReactNode;
   /** What can be done to the whole page, at the end of the header. */
   actions?: ReactNode;
-  /** The state of what the page is about, beside the heading. */
-  status?: ReactNode;
 } & HTMLAttributes<HTMLDivElement>;
 
 const PageHeader = ({
   headerText,
   subHeaderText,
   actions,
-  status,
   className,
   ...props
 }: PageHeaderProps) => {
-  const heading = (
-    <Heading
-      level="h1"
-      variant="page-heading"
-      margin="none"
-      {...routeFocusTargetProps}
-    >
-      {headerText}
-    </Heading>
-  );
   const text = (
     <>
-      {status ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {heading}
-          {status}
-        </div>
-      ) : (
-        heading
-      )}
+      <Heading
+        level="h1"
+        variant="page-heading"
+        margin="none"
+        {...routeFocusTargetProps}
+      >
+        {headerText}
+      </Heading>
       <Paragraph intent="lead">{subHeaderText}</Paragraph>
     </>
   );

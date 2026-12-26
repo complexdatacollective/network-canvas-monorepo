@@ -12,8 +12,8 @@ Add the parts of an editor that shows its content on a canvas:
 Changes to existing components:
 
 - `Collection` has an `itemsContainControls` property, for items that contain controls such as a menu button. The collection is then a grid for assistive technology, because an option of a list box cannot contain a control.
-- `useDragSource` has an `announcements` option, which replaces the English messages of a keyboard drag, and a `touch` option. With `touch: false`, a finger does not drag the element, and a mouse or a pen still does. Escape now also cancels a drag that was started with a pointer.
-- `PageHeader` has `actions` and `status` properties, and `subHeaderText` accepts any React node. Its heading is now the element that receives focus after a change of route.
+- `useDragSource` has a `touch` option. With `touch: false`, a finger does not drag the element, and a mouse or a pen still does. Escape now also cancels a drag that was started with a pointer.
+- `PageHeader` has an `actions` property, and `subHeaderText` accepts any React node. Its heading is now the element that receives focus after a change of route.
 - `navigation/RouteFocus` ignores headings on pages that a router keeps in the document but hides. It also exports `findRouteFocusTarget` and `isShown`.
 - `EnclosingHeadingLevel` accepts `h1`, for sections directly under the title of a page.
 - In a dialog, a long error message no longer pushes the buttons out of shape.

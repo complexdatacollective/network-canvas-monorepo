@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
-import { Badge } from '../Badge';
 import { Button } from '../Button';
 import PageHeader from './PageHeader';
 
@@ -14,14 +13,13 @@ const meta = {
   },
   argTypes: {
     actions: { control: false },
-    status: { control: false },
   },
   parameters: {
     layout: 'padded',
     docs: {
       description: {
         component:
-          'The heading of a page and one line about it. Pass `status` to show the state of what the page is about beside the heading, and `actions` for what can be done to the whole page. The actions move below the text where there is no room beside it.',
+          'The heading of a page and one line about it. Pass `actions` for what can be done to the whole page. The actions move below the text where there is no room beside it.',
       },
     },
   },
@@ -33,9 +31,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const WithActionsAndStatus: Story = {
+export const WithActions: Story = {
   args: {
-    status: <Badge>Draft</Badge>,
     actions: (
       <>
         <Button>Preview</Button>
@@ -54,7 +51,7 @@ export const WithActionsAndStatus: Story = {
 };
 
 export const Narrow: Story = {
-  args: WithActionsAndStatus.args,
+  args: WithActions.args,
   decorators: [
     (Story) => (
       <div className="w-72">
@@ -69,7 +66,6 @@ export const RightToLeft: Story = {
   args: {
     headerText: 'البروتوكولات',
     subHeaderText: 'ارفع بروتوكولات المقابلات وأدرها.',
-    status: <Badge>مسودة</Badge>,
     actions: <Button color="primary">نشر</Button>,
   },
   play: async ({ canvas }) => {

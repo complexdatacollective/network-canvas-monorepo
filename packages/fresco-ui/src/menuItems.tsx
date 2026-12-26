@@ -5,7 +5,6 @@ import * as React from 'react';
 type MenuItemsContextValue = {
   /** Whether the menu is open, or on its way in. */
   mounted: boolean;
-  setMounted: (mounted: boolean) => void;
 };
 
 /**

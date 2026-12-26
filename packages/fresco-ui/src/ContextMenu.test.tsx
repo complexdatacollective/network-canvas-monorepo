@@ -38,19 +38,14 @@ const LONG_PRESS = 500;
 function Cards({
   onOpenChange,
   onEdit,
-  disabled,
 }: {
   onOpenChange?: (open: boolean) => void;
   onEdit?: () => void;
-  disabled?: boolean;
 }) {
   return (
     <>
       <button type="button">before</button>
-      <ContextMenu
-        disabled={disabled}
-        onOpenChange={(open) => onOpenChange?.(open)}
-      >
+      <ContextMenu onOpenChange={(open) => onOpenChange?.(open)}>
         <ContextMenuTrigger data-testid="area">
           <button type="button">
             <span>Welcome</span>
@@ -111,14 +106,6 @@ describe('ContextMenu', () => {
     expect(await menu()).toBeInTheDocument();
     expect(event.defaultPrevented).toBe(true);
     expect(onOpenChange).toHaveBeenCalledWith(true);
-  });
-
-  it('leaves the browser menu alone while disabled', () => {
-    render(<Cards disabled />);
-    const event = createEvent.contextMenu(card('Welcome'));
-    fireEvent(card('Welcome'), event);
-    expect(event.defaultPrevented).toBe(false);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
   it('gives focus back to the element that was pressed', async () => {

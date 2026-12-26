@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { StageBadge } from './StageBadge';
@@ -37,14 +37,9 @@ describe('StageBadge', () => {
     expect(disc(container).style.backgroundColor).toBe('var(--color-neutral)');
   });
 
-  it('is decoration without a label, and a named image with one', () => {
-    const { container, rerender } = render(<StageBadge type="Information" />);
+  it('is decoration', () => {
+    const { container } = render(<StageBadge type="Information" />);
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-
-    rerender(<StageBadge type="Information" label="Information" />);
-    expect(screen.getByRole('img', { name: 'Information' })).toBeVisible();
-    expect(container.firstElementChild).not.toHaveAttribute('aria-hidden');
   });
 
   it('takes the size that it is given', () => {
