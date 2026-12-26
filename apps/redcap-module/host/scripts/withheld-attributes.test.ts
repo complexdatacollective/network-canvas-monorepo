@@ -31,8 +31,7 @@ import {
   interviewDateWithheld,
   mayLackEncryptedAnswers,
   withoutEncryptedAnswers,
-  withoutInterviewId,
-  withoutTodaysDate,
+  withoutStandIns,
   withoutWithheldAttributes,
 } from '../src/exportPage/withheldAttributes.ts';
 import {
@@ -387,7 +386,7 @@ test('a withheld edge type leaves out only the dynamic attributes that ask about
 });
 
 test("dynamic attributes that read today's date are left out when dates are withheld", () => {
-  const { codebook: kept, withheld } = withoutTodaysDate(codebook);
+  const { codebook: kept, withheld } = withoutStandIns(codebook, ['today']);
   assert.deepEqual(withheld, ['Person.age', 'Interview.day']);
   assert.deepEqual(namesIn(kept), {
     ...everything,
@@ -419,7 +418,7 @@ const showsPhone = shown({
 
 test("a Label shows nothing in place of a value that reads today's date when dates are withheld", () => {
   const labelWithout = (message: string) =>
-    labelIn(withoutTodaysDate(labelled(message)).codebook);
+    labelIn(withoutStandIns(labelled(message), ['today']).codebook);
   const showsAge = shown({ kind: 'function', id: id(52) });
   const showsAgeAttribute = shown({
     kind: 'dynamicAttribute',
@@ -446,7 +445,7 @@ test("a Label shows nothing in place of a value that reads today's date when dat
       },
     ],
   };
-  assert.equal(labelIn(withoutTodaysDate(from).codebook), showsName);
+  assert.equal(labelIn(withoutStandIns(from, ['today']).codebook), showsName);
 });
 
 test('what reads the interview ID is left out when the ID is withheld', () => {
@@ -481,10 +480,14 @@ test('what reads the interview ID is left out when the ID is withheld', () => {
     },
     [PILOT]: { name: 'pilot', type: 'boolean', conditionId: id(48) },
   };
-  const { codebook: kept, withheld } = withoutInterviewId(from);
+  const { codebook: kept, withheld } = withoutStandIns(from, ['interviewId']);
   assert.deepEqual(withheld, ['Interview.shown_id', 'Interview.pilot']);
   assert.deepEqual(namesIn(kept), everything);
   assert.equal(labelIn(kept), `${showsName} (, ) {protocolName}`);
+  assert.deepEqual(
+    withoutStandIns(from, ['today', 'interviewId']).withheld.toSorted(),
+    ['Interview.day', 'Interview.pilot', 'Interview.shown_id', 'Person.age'],
+  );
 });
 
 test('a Label shows nothing in place of an answer or a count that is withheld', () => {
