@@ -979,62 +979,6 @@
     "defaultMessage": "Your last changes may not be saved",
     "description": "Title of the message shown above the draft of a protocol when one or more changes got no answer from the server and cannot be sent again."
   },
-  "fresco.MapMenu.add": {
-    "defaultMessage": "Add stage here",
-    "description": "Command in the menu of the map, where there is no stage. It adds a stage at the nearest place on the path."
-  },
-  "fresco.MapMenu.addSkipLogic": {
-    "defaultMessage": "Skip this stage when…",
-    "description": "Command in the menu of a stage without skip logic. It opens the part of the stage editor in which skip logic is added."
-  },
-  "fresco.MapMenu.duplicate": {
-    "defaultMessage": "Duplicate",
-    "description": "Command in the menu of a stage on the map. It adds a copy of the stage after it."
-  },
-  "fresco.MapMenu.edit": {
-    "defaultMessage": "Edit stage",
-    "description": "Command in the menu of a stage on the map. It opens the stage so that it can be changed."
-  },
-  "fresco.MapMenu.editSkipLogic": {
-    "defaultMessage": "Edit skip logic",
-    "description": "Command in the menu of a stage with skip logic, and in the menu of the skip logic itself. It opens the part of the stage editor with the skip logic."
-  },
-  "fresco.MapMenu.insertAfter": {
-    "defaultMessage": "Insert after",
-    "description": "Command in the menu of a stage on the map. It adds a stage after this one."
-  },
-  "fresco.MapMenu.insertBefore": {
-    "defaultMessage": "Insert before",
-    "description": "Command in the menu of a stage on the map. It adds a stage before this one."
-  },
-  "fresco.MapMenu.map": {
-    "defaultMessage": "Stages",
-    "description": "Accessible name of the menu that opens on the map where there is no stage."
-  },
-  "fresco.MapMenu.move": {
-    "defaultMessage": "Move…",
-    "description": "Command in the menu of a stage on the map. The person then chooses a new place for the stage with the keyboard or the pointer."
-  },
-  "fresco.MapMenu.preview": {
-    "defaultMessage": "Preview from this stage",
-    "description": "Command in the menu of a stage on the map. It opens a preview of the interview that begins at this stage."
-  },
-  "fresco.MapMenu.remove": {
-    "defaultMessage": "Delete stage",
-    "description": "Command in the menu of a stage on the map. It asks for confirmation first."
-  },
-  "fresco.MapMenu.removeSkipLogic": {
-    "defaultMessage": "Remove skip logic",
-    "description": "Command in the menu of the skip logic of a stage on the map. The stage is then always shown."
-  },
-  "fresco.MapMenu.view": {
-    "defaultMessage": "View stage",
-    "description": "Command in the menu of a stage on the map when the protocol cannot be changed. It opens the stage."
-  },
-  "fresco.MapMenu.viewSkipLogic": {
-    "defaultMessage": "View skip logic",
-    "description": "Command in the menu of the skip logic of a stage when the protocol cannot be changed. It opens the part of the stage editor with the skip logic."
-  },
   "fresco.MigrationProblems.title": {
     "defaultMessage": "What needs to be corrected",
     "description": "Heading of the list of problems that prevent the upgrade of a protocol to the current protocol format."
@@ -1074,10 +1018,6 @@
   "fresco.MobileNavDrawer.signOut": {
     "defaultMessage": "Sign out",
     "description": "Button at the bottom of the mobile navigation menu that signs the researcher out of Fresco."
-  },
-  "fresco.MovingStage.moving": {
-    "defaultMessage": "Moving “{stage}”. Choose a place on the path.",
-    "description": "Shown above the map while a stage is moved with the keyboard. stage is the name of the stage."
   },
   "fresco.NavigationBar.dashboard": {
     "defaultMessage": "Dashboard",
@@ -2423,10 +2363,6 @@
     "defaultMessage": "You are signed out",
     "description": "Title of the message shown above a protocol when the person was signed out while the page was open."
   },
-  "fresco.SkipDecision.more": {
-    "defaultMessage": "More actions for the skip logic of “{stage}”",
-    "description": "Accessible name of the button on the map that opens a menu, to edit or remove the skip logic of a stage. stage is the name of the stage."
-  },
   "fresco.SourceSelector.all": {
     "defaultMessage": "All versions and links",
     "description": "Item at the end of the menu that opens the draft or a version of a protocol. It leads to the overview, which has all versions and the links for participants."
@@ -2454,10 +2390,6 @@
   "fresco.StageActions.standing": {
     "defaultMessage": "The protocol has problems outside this stage. Correct them before you preview this stage.",
     "description": "Reason why an open stage cannot be previewed: another part of the protocol has something to correct."
-  },
-  "fresco.StageCard.more": {
-    "defaultMessage": "More actions for “{stage}”",
-    "description": "Accessible name of the button on a stage of the map that opens a menu, for example to move or delete the stage. stage is the name of the stage."
   },
   "fresco.StageCopyActions.copy": {
     "defaultMessage": "Copy the stage",
@@ -2530,150 +2462,6 @@
   "fresco.StageOutline.unavailable": {
     "defaultMessage": "Not available yet",
     "description": "Said by screen readers after the name of a section of the open stage that needs an earlier choice first."
-  },
-  "fresco.StagesMap.add": {
-    "defaultMessage": "Add a stage after “{stage}”",
-    "description": "Accessible name of a button on a line of the map. It adds a stage there. stage is the name of the stage before it."
-  },
-  "fresco.StagesMap.addFirst": {
-    "defaultMessage": "Add a stage at the start",
-    "description": "Accessible name of a button on the first line of the map. It adds a stage before all others."
-  },
-  "fresco.StagesMap.after": {
-    "defaultMessage": "After “{previous}”",
-    "description": "A place in the order of the stages, shown while a stage is moved. previous is the name of the last stage."
-  },
-  "fresco.StagesMap.before": {
-    "defaultMessage": "Before “{next}”",
-    "description": "A place in the order of the stages, shown while a stage is moved. next is the name of the first stage."
-  },
-  "fresco.StagesMap.between": {
-    "defaultMessage": "Between “{previous}” and “{next}”",
-    "description": "A place in the order of the stages, shown while a stage is moved. previous and next are the names of the stages on each side."
-  },
-  "fresco.StagesMap.completed": {
-    "defaultMessage": "Completed",
-    "description": "Shown on the map for a stage that ends the interview: the interview is recorded as completed."
-  },
-  "fresco.StagesMap.endsWhen": {
-    "defaultMessage": "Skips to the end of the interview when {condition}.",
-    "description": "Describes a path on the map of the stages that has no stage after it. condition is one or more rules, such as “Age is less than 18”."
-  },
-  "fresco.StagesMap.finishOrder": {
-    "defaultMessage": "The stages that end the interview have to stay together after all other stages.",
-    "description": "Reason why a stage cannot be moved to a place."
-  },
-  "fresco.StagesMap.finishStage": {
-    "defaultMessage": "{name}, {type}, {outcome}",
-    "description": "Accessible name of a stage that ends the interview, on the map of the stages of a protocol. name is the name of the stage, type is the name of its interface, and outcome is how the interview is recorded: “Completed”, “Ineligible” or “Ended early”."
-  },
-  "fresco.StagesMap.help": {
-    "defaultMessage": "Use the arrow keys to go to another stage. Press Shift and F10 to open the menu of a stage.",
-    "description": "Explains to people who use a screen reader how to use the map of the stages of a protocol."
-  },
-  "fresco.StagesMap.ineligible": {
-    "defaultMessage": "Ineligible",
-    "description": "Shown on the map for a stage that ends the interview: the participant is recorded as not eligible for the study."
-  },
-  "fresco.StagesMap.map": {
-    "defaultMessage": "Map of the stages",
-    "description": "Accessible name of the region that shows the stages of a protocol as cards that are connected by lines."
-  },
-  "fresco.StagesMap.moving": {
-    "defaultMessage": "Moving “{stage}”. {place}. Use the arrow keys to choose another place, Enter to move the stage there, or Escape to cancel.",
-    "description": "Spoken by a screen reader when a person begins to move a stage with the keyboard. stage is the name of the stage. place is where it goes now, for example “Between “A” and “B””."
-  },
-  "fresco.StagesMap.noPlace": {
-    "defaultMessage": "There is no other place for “{stage}”",
-    "description": "Message shown when a person wants to move a stage that can only be where it is. stage is the name of the stage."
-  },
-  "fresco.StagesMap.notMoved": {
-    "defaultMessage": "“{stage}” was not moved.",
-    "description": "Spoken by a screen reader when a person cancels the move of a stage. stage is the name of the stage."
-  },
-  "fresco.StagesMap.notThere": {
-    "defaultMessage": "“{stage}” cannot go there",
-    "description": "Title of a message shown when a person drops a stage at a place where it cannot be. The sentence below says why. stage is the name of the stage."
-  },
-  "fresco.StagesMap.otherwise": {
-    "defaultMessage": "Otherwise",
-    "description": "Label on the map, on the path that the interview takes when the rules of the skip logic do not apply. Keep it very short."
-  },
-  "fresco.StagesMap.otherwiseContinues": {
-    "defaultMessage": "Otherwise, continues to “{stage}”.",
-    "description": "Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply. stage is the name of the next stage."
-  },
-  "fresco.StagesMap.otherwiseEnds": {
-    "defaultMessage": "Otherwise, skips to the end of the interview.",
-    "description": "Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply and there is no stage after it."
-  },
-  "fresco.StagesMap.otherwiseSkips": {
-    "defaultMessage": "Otherwise, skips to “{stage}”.",
-    "description": "Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply. stage is the name of the stage that the path leads to."
-  },
-  "fresco.StagesMap.show": {
-    "defaultMessage": "Show",
-    "description": "Label on the map, on the path that the interview takes when the rules of the skip logic apply and the stage is shown. Keep it very short."
-  },
-  "fresco.StagesMap.showWhole": {
-    "defaultMessage": "Show the whole interview",
-    "description": "Button that makes the map so small that all of the stages are visible."
-  },
-  "fresco.StagesMap.shownWhen": {
-    "defaultMessage": "Shown only when {condition}.",
-    "description": "Description of a stage with skip logic on the map of the stages, for people who use a screen reader. condition is one or more rules, such as “Age is less than 18”."
-  },
-  "fresco.StagesMap.showsWhen": {
-    "defaultMessage": "Continues to “{stage}” when {condition}.",
-    "description": "Describes a path on the map of the stages. stage is the name of the next stage. condition is one or more rules, such as “Age is less than 18”."
-  },
-  "fresco.StagesMap.skip": {
-    "defaultMessage": "Skip",
-    "description": "Label on the map, on the path that the interview takes when the rules of the skip logic apply and the stage is skipped. Keep it very short."
-  },
-  "fresco.StagesMap.skipLogic": {
-    "defaultMessage": "Skip logic",
-    "description": "Shown on the map of the stages of a protocol, at the point before a stage where the path divides because the stage has skip logic."
-  },
-  "fresco.StagesMap.skipLogicOf": {
-    "defaultMessage": "Skip logic of “{stage}”",
-    "description": "Accessible name of the point on the map of the stages where the path divides because a stage has skip logic. stage is the name of the stage."
-  },
-  "fresco.StagesMap.skipOrder": {
-    "defaultMessage": "“{destination}” has to stay after “{source}”, because “{source}” skips to it.",
-    "description": "Reason why a stage cannot be moved to a place. source is the name of a stage with skip logic, and destination is the name of the stage that the skip logic leads to."
-  },
-  "fresco.StagesMap.skippedWhen": {
-    "defaultMessage": "Skipped when {condition}.",
-    "description": "Description of a stage with skip logic on the map of the stages, for people who use a screen reader. condition is one or more rules, such as “Age is less than 18”."
-  },
-  "fresco.StagesMap.skipsWhen": {
-    "defaultMessage": "Skips to “{stage}” when {condition}.",
-    "description": "Describes a path on the map of the stages. stage is the name of the stage that the path leads to. condition is one or more rules, such as “Age is less than 18”."
-  },
-  "fresco.StagesMap.stage": {
-    "defaultMessage": "{name}, {type}",
-    "description": "Accessible name of a stage on the map of the stages of a protocol. name is the name of the stage, and type is the name of its interface, such as “Sociogram”."
-  },
-  "fresco.StagesMap.terminated": {
-    "defaultMessage": "Ended early",
-    "description": "Shown on the map for a stage that ends the interview: the interview is recorded as ended early."
-  },
-  "fresco.StagesMap.unchanged": {
-    "defaultMessage": "The stage is here now.",
-    "description": "Shown while a stage is moved, at the place that it was moved from."
-  },
-  "fresco.StagesMap.zoom": {
-    "defaultMessage": "Zoom",
-    "description": "Accessible name of the toolbar with the buttons that make the map larger or smaller."
-  },
-  "fresco.StagesMap.zoomIn": {
-    "defaultMessage": "Zoom in",
-    "description": "Button that makes the map larger."
-  },
-  "fresco.StagesMap.zoomOut": {
-    "defaultMessage": "Zoom out",
-    "description": "Button that makes the map smaller."
   },
   "fresco.StagesPage.add": {
     "defaultMessage": "Add stage",
@@ -5687,10 +5475,6 @@
     "defaultMessage": "Version {version, number}",
     "description": "Name of a published version of a protocol."
   },
-  "fresco.stageName.unnamed": {
-    "defaultMessage": "Stage without a name",
-    "description": "Shown in place of the name of a stage that has no name: in lists and on the map of the stages of a protocol, in the list of changes between two versions, and in dialogs and messages about a stage."
-  },
   "fresco.storage.s3Label": {
     "defaultMessage": "S3 / S3-Compatible",
     "description": "Label for S3 and compatible object storage providers."
@@ -6010,94 +5794,6 @@
   "fresco.useSaveCheck.title": {
     "defaultMessage": "Your last change is not saved",
     "description": "Title of the dialog shown when a person leaves the draft of a protocol and the last change could not be saved."
-  },
-  "fresco.useStageActions.blockedAsLast": {
-    "defaultMessage": "It is the only stage that ends the interview. Add another finish stage first.",
-    "description": "Reason why a stage cannot be deleted."
-  },
-  "fresco.useStageActions.blockedByPedigree": {
-    "defaultMessage": "The pedigree that is created on this stage is shown by {stages}. Change or delete those stages first.",
-    "description": "Reason why a stage cannot be deleted. stages is the name of another stage, or a list of names, each in quotation marks."
-  },
-  "fresco.useStageActions.blockedBySkips": {
-    "defaultMessage": "The skip logic of {stages} leads to this stage. Change that skip logic first.",
-    "description": "Reason why a stage cannot be deleted. stages is the name of another stage, or a list of names, each in quotation marks."
-  },
-  "fresco.useStageActions.blockedTitle": {
-    "defaultMessage": "“{stage}” cannot be deleted",
-    "description": "Title of the dialog that says why a stage cannot be deleted. stage is the name of the stage."
-  },
-  "fresco.useStageActions.changed": {
-    "defaultMessage": "The protocol has changed in the meantime. Look at the stages, and then try again.",
-    "description": "Explains why a change to the stages of a protocol was not made."
-  },
-  "fresco.useStageActions.copyName": {
-    "defaultMessage": "{stage} (copy)",
-    "description": "Name that a copy of a stage is given. stage is the name of the stage that was copied."
-  },
-  "fresco.useStageActions.deleteDescription": {
-    "defaultMessage": "You can restore it with Undo until you stop editing this protocol.",
-    "description": "Body of the dialog that asks whether to delete a stage."
-  },
-  "fresco.useStageActions.deleteStage": {
-    "defaultMessage": "Delete stage",
-    "description": "Button that deletes a stage."
-  },
-  "fresco.useStageActions.deleteTitle": {
-    "defaultMessage": "Delete “{stage}”?",
-    "description": "Title of the dialog that asks whether to delete a stage. stage is the name of the stage."
-  },
-  "fresco.useStageActions.duplicated": {
-    "defaultMessage": "A copy was added after “{stage}”.",
-    "description": "Spoken by a screen reader after a stage was copied. stage is the name of the stage that was copied."
-  },
-  "fresco.useStageActions.failed": {
-    "defaultMessage": "The change could not be saved. Try again.",
-    "description": "Explains why a change to the stages of a protocol was not made."
-  },
-  "fresco.useStageActions.moved": {
-    "defaultMessage": "“{stage}” is now after “{previous}”.",
-    "description": "Spoken by a screen reader after a stage was moved. stage is the name of the stage, and previous is the name of the stage before it."
-  },
-  "fresco.useStageActions.movedToStart": {
-    "defaultMessage": "“{stage}” is now the first stage.",
-    "description": "Spoken by a screen reader after a stage was moved. stage is the name of the stage."
-  },
-  "fresco.useStageActions.notDeleted": {
-    "defaultMessage": "The stage could not be deleted. Try again.",
-    "description": "Shown in the dialog that asks whether to delete a stage, when the stage could not be deleted."
-  },
-  "fresco.useStageActions.notDuplicated": {
-    "defaultMessage": "The stage was not duplicated",
-    "description": "Title of a message that is shown when a stage was not copied."
-  },
-  "fresco.useStageActions.notMoved": {
-    "defaultMessage": "The stage was not moved",
-    "description": "Title of a message that is shown when a stage could not be moved to another place in the order of the stages."
-  },
-  "fresco.useStageActions.quoted": {
-    "defaultMessage": "“{stage}”",
-    "description": "The name of a stage in quotation marks, as part of a list of names."
-  },
-  "fresco.useStageActions.removeSkipLogic": {
-    "defaultMessage": "Remove skip logic",
-    "description": "Button that removes the skip logic of a stage."
-  },
-  "fresco.useStageActions.removeSkipLogicDescription": {
-    "defaultMessage": "The stage is then always shown. You can restore the skip logic with Undo until you stop editing this protocol.",
-    "description": "Body of the dialog that asks whether to remove the skip logic of a stage."
-  },
-  "fresco.useStageActions.removeSkipLogicTitle": {
-    "defaultMessage": "Remove the skip logic of “{stage}”?",
-    "description": "Title of the dialog that asks whether to remove the skip logic of a stage. stage is the name of the stage."
-  },
-  "fresco.useStageActions.skipLogicNotRemoved": {
-    "defaultMessage": "The skip logic was not removed",
-    "description": "Title of a message that is shown when the skip logic of a stage could not be removed."
-  },
-  "fresco.useStageActions.skipLogicRemoved": {
-    "defaultMessage": "The skip logic of “{stage}” was removed.",
-    "description": "Spoken by a screen reader after the skip logic of a stage was removed. stage is the name of the stage."
   },
   "fresco.useVersionDetail.interviews": {
     "defaultMessage": "{count, plural, =0 {No interviews} one {# interview} other {# interviews}}",

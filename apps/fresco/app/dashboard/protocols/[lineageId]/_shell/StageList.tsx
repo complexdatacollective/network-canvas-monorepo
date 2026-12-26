@@ -8,10 +8,10 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import { StageBadge } from '@codaco/fresco-ui/stages/StageBadge';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import type { MapItem } from '@codaco/protocol-builder/stagesMap/mapItems';
+import { stageName } from '@codaco/protocol-builder/stagesMap/stageName';
 import GuardedLink from '~/components/navigation/GuardedLink';
-import type { MapItem } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
-import { stageName } from '~/lib/protocol-editing/stageName';
 
 import { useProtocol } from './ProtocolContext';
 

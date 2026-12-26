@@ -8,14 +8,17 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { mapItems } from '@codaco/protocol-builder/stagesMap/mapItems';
+import StagesMap from '@codaco/protocol-builder/stagesMap/StagesMap';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
-import { mapItems } from '~/lib/protocol-editing/map/mapItems';
-import { chooseInterfacePath } from '~/lib/protocol-editing/paths';
+import {
+  chooseInterfacePath,
+  skipLogicPath,
+} from '~/lib/protocol-editing/paths';
 
 import OlderSchemaNotice from '../_pages/OlderSchemaNotice';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ProtocolMain from '../_shell/ProtocolMain';
-import StagesMap from './StagesMap';
 
 const messages = defineMessages({
   title: {
@@ -55,7 +58,10 @@ export default function StagesPage({
 }: Readonly<{ stageId: string | undefined }>) {
   const intl = useAppIntl();
   const { push } = useGuardedRouter();
-  const { summary, protocol, readOnly } = useProtocol();
+  const { summary, source, protocol, readOnly, mapView } = useProtocol();
+  const { lineageId } = summary;
+  const addStage = (position: number) =>
+    void push(chooseInterfacePath(lineageId, position));
 
   if (protocol === null) return <OlderSchemaNotice showsStagesLink={false} />;
 
@@ -65,7 +71,15 @@ export default function StagesPage({
         {intl.formatMessage(messages.title)}
       </Heading>
       {mapItems(protocol).length > 0 ? (
-        <StagesMap protocol={protocol} startsAt={stageId} />
+        <StagesMap
+          protocol={protocol}
+          startsAt={stageId}
+          viewMemory={mapView}
+          onAddStage={addStage}
+          onOpenSkipLogic={(id) =>
+            void push(skipLogicPath(lineageId, source, id))
+          }
+        />
       ) : (
         <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center px-4 pb-16 text-center">
           <Heading level="h2">
@@ -78,13 +92,7 @@ export default function StagesPage({
               <Paragraph>
                 {intl.formatMessage(messages.addFirstDescription)}
               </Paragraph>
-              <Button
-                size="md"
-                icon={<Plus />}
-                onClick={() =>
-                  void push(chooseInterfacePath(summary.lineageId, 0))
-                }
-              >
+              <Button size="md" icon={<Plus />} onClick={() => addStage(0)}>
                 {intl.formatMessage(messages.add)}
               </Button>
             </>
