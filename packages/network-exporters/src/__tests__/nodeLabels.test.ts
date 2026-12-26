@@ -317,7 +317,6 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
 });
 
 describe("a GraphML label that shows Today's date", () => {
-  const TODAY = testObjectId('today');
   const datedCodebook: Codebook = {
     node: {
       [PERSON]: {
@@ -325,9 +324,8 @@ describe("a GraphML label that shows Today's date", () => {
           variables: { [NAME]: { name: 'name', type: 'text' } },
         }),
         label: {
-          en: `{${attributeName('node', NAME)}} (seen {${functionName(TODAY)}})`,
+          en: `{${attributeName('node', NAME)}} (seen {today})`,
         },
-        functions: { [TODAY]: { function: 'today' } },
       },
     },
   };

@@ -22,7 +22,7 @@ import {
 
 const NAME = testVariableId('name');
 const FIND = testId('find name');
-const NUMBER = testId('node number');
+const NUMBER = testId('number of people');
 
 const functions: Functions = {
   [FIND]: {
@@ -30,7 +30,7 @@ const functions: Functions = {
     about: 'node',
     search: { text: 'name' },
   },
-  [NUMBER]: { function: 'nodeNumber', about: 'node' },
+  [NUMBER]: { function: 'numberOfNodes', nodeType: 'person' },
 };
 
 const functionRule = (

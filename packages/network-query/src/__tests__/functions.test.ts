@@ -6,17 +6,11 @@ import {
   functionName,
 } from '@codaco/protocol-validation/testing';
 
-import { resolveTextParts } from '../entityText.ts';
 import { functionSubject } from '../functions.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
 import { functionReading } from './helpers.ts';
-import {
-  describedBy,
-  formattersIn,
-  testId,
-  testVariableId,
-} from './textFixtures.ts';
+import { describedBy, testId, testVariableId } from './textFixtures.ts';
 
 const FIRST_NAME = testVariableId('first name');
 const NAME = testVariableId('name');
@@ -114,28 +108,12 @@ describe('Find attribute', () => {
   });
 });
 
-describe('Node number and Number of nodes', () => {
+describe('Number of nodes', () => {
   const networkIndex = createNetworkIndex([
     { _uid: 'a', type: 'person', attributes: {} },
     { _uid: 'p', type: 'place', attributes: {} },
     { _uid: 'b', type: 'person', attributes: {} },
   ]);
-  const nodeNumber: FunctionUse = { function: 'nodeNumber', about: 'node' };
-
-  it('numbers a node by the order the nodes of its type were added', () => {
-    expect(
-      valueOf(nodeNumber, node({}, { entityIds: { node: 'b' }, networkIndex })),
-    ).toBe(2);
-    expect(
-      functionReading(nodeNumber, node({}, { networkIndex })).missing,
-    ).toBe(true);
-  });
-
-  it('takes the number the host gives a node that is not in the network yet', () => {
-    expect(
-      valueOf(nodeNumber, node({}, { nodeNumbers: { node: 7 }, networkIndex })),
-    ).toBe(7);
-  });
 
   it('counts the nodes of a type', () => {
     const count: FunctionUse = {
@@ -149,45 +127,6 @@ describe('Node number and Number of nodes', () => {
         node({}, { networkIndex }),
       ),
     ).toBe(0);
-  });
-});
-
-describe('Existing order', () => {
-  // The two types were added alternately.
-  const networkIndex = createNetworkIndex([
-    { _uid: 'ada', type: 'person', attributes: {} },
-    { _uid: 'park', type: 'place', attributes: {} },
-    { _uid: 'ben', type: 'person', attributes: {} },
-    { _uid: 'cafe', type: 'place', attributes: {} },
-  ]);
-  const positionsBy = (use: FunctionUse) =>
-    ['ada', 'park', 'ben', 'cafe'].map((id) =>
-      valueOf(use, node({}, { entityIds: { node: id }, networkIndex })),
-    );
-
-  it('numbers the nodes of every type together, where Node number numbers each type', () => {
-    expect(positionsBy({ function: 'existingOrder', about: 'node' })).toEqual([
-      1, 2, 3, 4,
-    ]);
-    expect(positionsBy({ function: 'nodeNumber', about: 'node' })).toEqual([
-      1, 1, 2, 2,
-    ]);
-  });
-
-  it('has no result for a node that is not in the network', () => {
-    const existingOrder: FunctionUse = {
-      function: 'existingOrder',
-      about: 'node',
-    };
-    expect(
-      functionReading(
-        existingOrder,
-        node({}, { entityIds: { node: 'gone' }, networkIndex }),
-      ).missing,
-    ).toBe(true);
-    expect(
-      functionReading(existingOrder, node({}, { networkIndex })).missing,
-    ).toBe(true);
   });
 });
 
@@ -413,10 +352,8 @@ describe('calculations with numbers', () => {
   });
 });
 
-describe('Today’s date and Years since', () => {
+describe('Years since', () => {
   const BORN = testVariableId('born');
-  const TODAY = testId('today');
-  const today: FunctionUse = { function: 'today' };
   const sources = (born?: string, date: string | undefined = '2026-12-24') =>
     node(
       { [BORN]: born },
@@ -424,7 +361,6 @@ describe('Today’s date and Years since', () => {
         ...describedBy({
           node: { [BORN]: { name: 'born', type: 'datetime' } },
         }),
-        functions: { [TODAY]: today },
         today: date,
       },
     );
@@ -432,23 +368,6 @@ describe('Today’s date and Years since', () => {
     function: 'yearsSince',
     date: { value: attributeName('node', BORN) },
   };
-
-  it('gives the date that the place supplies, which text writes in its language', () => {
-    expect(functionReading(today, sources())).toEqual({
-      missing: false,
-      value: '2026-12-24',
-      variable: { type: 'datetime' },
-    });
-    expect(functionReading(today, node({})).missing).toBe(true);
-    expect(
-      resolveTextParts(
-        `{${functionName(TODAY)}}`,
-        'en',
-        sources(),
-        formattersIn('en'),
-      ),
-    ).toEqual([expect.objectContaining({ text: 'December 24, 2026' })]);
-  });
 
   it('counts the years completed since a date, a month or a year', () => {
     expect(valueOf(age, sources('1990-12-24'))).toBe(36);
@@ -462,10 +381,7 @@ describe('Today’s date and Years since', () => {
       ),
     ).toBe(26);
     expect(
-      valueOf(
-        { function: 'yearsSince', date: { value: functionName(TODAY) } },
-        sources(),
-      ),
+      valueOf({ function: 'yearsSince', date: { value: 'today' } }, sources()),
     ).toBe(0);
   });
 
@@ -491,7 +407,7 @@ describe('functionSubject', () => {
 
   it('is the node or the edge that a function reads, at any depth, else the whole network', () => {
     const functions = {
-      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [NUMBER]: { function: 'numberOfEdges', about: 'node' },
       [COUNT]: { function: 'numberOfNodes', nodeType: 'person' },
       [NESTED]: sum(functionName(COUNT), functionName(NUMBER)),
       [EDGE]: sum(attributeName('edge', NAME_COUNT), functionName(COUNT)),

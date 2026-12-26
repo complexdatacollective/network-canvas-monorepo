@@ -23,8 +23,8 @@ import { logicInputsFor, readDynamicValue } from '../logicInputs.ts';
 import { networkPanelNodes } from '../panelNodes.ts';
 import getQuery from '../query.ts';
 import {
+  contextualAttributeReading,
   dynamicAttributeReading,
-  functionReading,
   type RuleSubject,
 } from '../ruleValues.ts';
 import { isStageSkipped } from '../skipLogic.ts';
@@ -396,17 +396,15 @@ describe('a filter with rules about dynamic attributes', () => {
 });
 
 describe('rules about functions', () => {
-  const NODE_NUMBER = testId('stage node number');
   const OLDER_THAN_EGO = testId('stage older than the participant');
   const NESTED = testId('stage node number doubled');
   const SINCE_NEXT = testId('stage since next');
   const STAGE_COUNT = testId('stage people');
   const EGO_YEARS = testId('stage years of the participant');
   const functions: Functions = {
-    [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
     [NESTED]: {
       function: 'multiply',
-      values: [named(functionName(NODE_NUMBER)), { number: 2 }],
+      values: [named('node_number'), { number: 2 }],
     },
     [OLDER_THAN_EGO]: {
       function: 'subtract',
@@ -435,7 +433,7 @@ describe('rules about functions', () => {
   it('keep the nodes, of any type, that a function about the node matches', () => {
     // Each type has a first node.
     expect(
-      kept([functionRule(NODE_NUMBER, 'EXACTLY', 1)], 'OR', withFunctions),
+      kept([functionRule(NESTED, 'EXACTLY', 2)], 'OR', withFunctions),
     ).toEqual({ nodes: ['ada', 'park'], edges: [] });
     expect(
       kept([functionRule(NESTED, 'EXACTLY', 4)], 'OR', withFunctions).nodes,
@@ -478,27 +476,22 @@ describe('rules about functions', () => {
   });
 
   it('give a node its place in the whole network, whatever order a filter returns the nodes in', () => {
-    const EXISTING_ORDER = testId('stage existing order');
-    const withOrder = readsOf(network, codebook, {
-      ...functions,
-      [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
-    });
     // The first rule finds the people added later, so they come first.
     const { nodes } = filter(
       {
         join: 'OR',
         rules: [
-          functionRule(NODE_NUMBER, 'GREATER_THAN', 1),
-          functionRule(NODE_NUMBER, 'EXACTLY', 1),
+          functionRule(NESTED, 'GREATER_THAN', 2),
+          functionRule(NESTED, 'EXACTLY', 2),
         ],
       },
-      withOrder,
+      withFunctions,
     )(network);
     const placeOf = (of: NcNode) => {
-      const reading = functionReading(
-        EXISTING_ORDER,
+      const reading = contextualAttributeReading(
+        'existingOrder',
         { entity: 'node', of },
-        withOrder,
+        withFunctions.interview,
       );
       return reading.missing ? undefined : reading.value;
     };
@@ -616,9 +609,12 @@ describe('a rule about text that has no value', () => {
 });
 
 describe('a side panel with rules about dynamic attributes', () => {
-  const NODE_NUMBER = testId('stage node number');
+  const NEXT_NUMBER = testId('stage node number and one');
   const panelReads = readsOf(network, codebook, {
-    [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+    [NEXT_NUMBER]: {
+      function: 'add',
+      values: [named('node_number'), { number: 1 }],
+    },
   });
   const listed = (rule: FilterRule) =>
     networkPanelNodes(
@@ -635,7 +631,7 @@ describe('a side panel with rules about dynamic attributes', () => {
   it('reads the whole interview, though it can list only some of the people', () => {
     expect(listed(interviewRule(SIZE, 'EXACTLY', 3))).toEqual(['ben', 'cat']);
     expect(listed(interviewRule(SIZE, 'EXACTLY', 2))).toEqual([]);
-    expect(listed(functionRule(NODE_NUMBER, 'EXACTLY', 2))).toEqual(['ben']);
+    expect(listed(functionRule(NEXT_NUMBER, 'EXACTLY', 3))).toEqual(['ben']);
     expect(listed(entityRule('ego', EGO_NEXT, 'EXACTLY', 31))).toEqual([
       'ben',
       'cat',

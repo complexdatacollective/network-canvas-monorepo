@@ -385,12 +385,8 @@ describe('resolveTextParts', () => {
   });
 
   it("shows today's date, and the interview's language by its name", () => {
-    const TODAY = testId('function today');
     expect(
-      resolve(`Since {${functionName(TODAY)}}`, {}, 'en', {
-        functions: { [TODAY]: { function: 'today' } },
-        today: '2026-10-13',
-      }).text,
+      resolve('Since {today}', {}, 'en', { today: '2026-10-13' }).text,
     ).toBe('Since October 13, 2026');
     const interviewValues = { interviewLanguage: 'es' };
     expect(
@@ -457,7 +453,6 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   const TIE_ID = testId('dynamic tie');
   const LOOP_ID = testId('dynamic loop');
   const INITIALS_ID = testId('function initials');
-  const NUMBER_ID = testId('function node number');
   const WHO_ID = testId('dynamic who');
   const NICKNAME_ID = testId('dynamic nickname');
   const HAS_NICKNAME = testId('condition has a nickname');
@@ -484,14 +479,13 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         shape: { default: 'circle' },
         variables: { [NICKNAME]: { name: 'nickname', type: 'text' } },
         label: {
-          en: `{${functionName(INITIALS_ID)}} {${functionName(NUMBER_ID)}}`,
+          en: `{${functionName(INITIALS_ID)}} {node_number}`,
         },
         functions: {
           [INITIALS_ID]: {
             function: 'initials',
             from: { value: attributeName('node', NICKNAME) },
           },
-          [NUMBER_ID]: { function: 'nodeNumber', about: 'node' },
         },
         conditions: {
           [HAS_NICKNAME]: {

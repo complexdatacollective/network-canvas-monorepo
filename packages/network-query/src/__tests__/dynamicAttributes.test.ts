@@ -458,17 +458,9 @@ describe('what a dynamic attribute can read', () => {
   });
 
   it('is its node’s number, whether the host or the network gives it', () => {
-    const NUMBER = testId('function number');
-    const codebook = codebookWith(
-      {
-        [RESULT]: {
-          name: 'x',
-          type: 'number',
-          value: named(functionName(NUMBER)),
-        },
-      },
-      { functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } } },
-    );
+    const codebook = codebookWith({
+      [RESULT]: { name: 'x', type: 'number', value: named('node_number') },
+    });
     const path = {
       kind: 'dynamicAttribute',
       role: 'dyadTarget',
@@ -851,17 +843,9 @@ describe('working out a value once', () => {
     expect(read(OTHER, onScreen(codebook, { [NAME]: 'Bea' }, { values }))).toBe(
       'Bea',
     );
-    const NUMBER = testId('function number');
-    const numbered = codebookWith(
-      {
-        [RESULT]: {
-          name: 'x',
-          type: 'number',
-          value: named(functionName(NUMBER)),
-        },
-      },
-      { functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } } },
-    );
+    const numbered = codebookWith({
+      [RESULT]: { name: 'x', type: 'number', value: named('node_number') },
+    });
     // Two nodes whose answers are one object, as those with none may be.
     const none = {};
     const numberOf = (node: string) =>

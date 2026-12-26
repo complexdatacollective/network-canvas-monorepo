@@ -282,7 +282,6 @@ describe('evaluateNodeLabel, with the starting Label', () => {
 describe('evaluateNodeLabel, with a researcher’s Label', () => {
   const HAS_ALIAS = testId('condition has an alias');
   const HAS_NUMBER_TWO = testId('condition node number is two');
-  const NUMBER = testId('function node number');
   const conditions = {
     [HAS_ALIAS]: {
       about: 'node',
@@ -298,21 +297,20 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
       about: 'node',
       rules: [
         {
-          type: 'function',
+          type: 'contextual',
           id: testId('rule node number is two'),
-          options: { function: NUMBER, operator: 'EXACTLY', value: 2 },
+          options: { attribute: 'node_number', operator: 'EXACTLY', value: 2 },
         },
       ],
     },
   };
-  const functions = { [NUMBER]: { function: 'nodeNumber', about: 'node' } };
 
   it('chooses its words by If…, else if… and otherwise', () => {
     const definition = customType(
       {
         en: `{${conditionName(HAS_NUMBER_TWO)}, select, true {Second} other {{${conditionName(HAS_ALIAS)}, select, true {*{${node.alias}}*} other {Someone}}}}`,
       },
-      { conditions, functions },
+      { conditions },
     );
     // Node b is the second node in the network, and node a the first.
     const first = (attributes: Record<string, unknown>) => ({
@@ -344,12 +342,9 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   });
 
   it('chooses its words by Singular or plural, of a number attribute and of Node number', () => {
-    const definition = customType(
-      {
-        en: `{${node.age}, select, missing {} other {{${node.age}, plural, one {# year} other {# years}}}} · {${functionName(NUMBER)}, plural, one {first} other {number #}}`,
-      },
-      { functions },
-    );
+    const definition = customType({
+      en: `{${node.age}, select, missing {} other {{${node.age}, plural, one {# year} other {# years}}}} · {node_number, plural, one {first} other {number #}}`,
+    });
     expect(labelOf({ [AGE]: 1 }, definition).text).toBe('1 year · number 2');
     expect(labelOf({ [AGE]: 30 }, definition, { nodeNumber: 1 }).text).toBe(
       '30 years · first',
@@ -389,9 +384,9 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   it('waits for an encrypted answer only where the words it chooses show it', () => {
     const definition = customType(
       {
-        en: `{${conditionName(HAS_ALIAS)}, select, true {{${node.alias}}} other {{${functionName(NUMBER)}}}}`,
+        en: `{${conditionName(HAS_ALIAS)}, select, true {{${node.alias}}} other {{node_number}}}`,
       },
-      { conditions, functions },
+      { conditions },
     );
     const encryptedAlias = (_role: 'node', variableId: string) =>
       variableId === ALIAS
@@ -408,9 +403,9 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     });
     const byNumber = customType(
       {
-        en: `{${conditionName(HAS_ALIAS)}, select, true {{${functionName(NUMBER)}}} other {?}}`,
+        en: `{${conditionName(HAS_ALIAS)}, select, true {{node_number}} other {?}}`,
       },
-      { conditions, functions },
+      { conditions },
     );
     expect(
       labelOf({ [ALIAS]: [1, 2] }, byNumber, { readAttribute: encryptedAlias }),
@@ -477,11 +472,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   });
 
   it('shows today’s date as it is given', () => {
-    const TODAY = testId('function today');
-    const definition = customType(
-      { en: `{${functionName(TODAY)}}` },
-      { functions: { [TODAY]: { function: 'today' } } },
-    );
+    const definition = customType({ en: '{today}' });
     expect(labelOf({}, definition, { today: '2025-01-02' }).text).toBe(
       'January 2, 2025',
     );

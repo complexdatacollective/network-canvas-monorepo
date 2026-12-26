@@ -50,16 +50,13 @@ describe('stageNetworkReads', () => {
     });
   });
 
-  it('reads the order of the nodes through a function that a dynamic attribute takes', () => {
+  it('reads the order of the nodes through a dynamic attribute that reads Node number', () => {
     const codebook = personWith({
-      functions: { [COUNT]: { function: 'nodeNumber', about: 'node' } },
       dynamicAttributes: {
         [REGARDING]: {
           name: 'Position',
           type: 'number',
-          value: {
-            value: functionName(COUNT),
-          },
+          value: { value: 'node_number' },
         },
       },
     });

@@ -79,7 +79,7 @@ const edgesOf = (about: FunctionNodeRole, edgeType?: string): FunctionUse => ({
 });
 
 const EDGES = testId('function edges');
-const NODE_NUMBER = testId('function node number');
+const NODE_COUNT = testId('function number of nodes');
 
 const edgesRule = (
   operator: FunctionRuleOperator,
@@ -285,8 +285,8 @@ describe('a rule about Number of edges', () => {
     expect(met(EDGES, {}, { node: {} })).toBe(false);
     expect(
       met(
-        NODE_NUMBER,
-        { [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' } },
+        NODE_COUNT,
+        { [NODE_COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
         { node: {} },
       ),
     ).toBe(false);

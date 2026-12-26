@@ -369,6 +369,14 @@ describe('contextualAttributeReading', () => {
         interview,
       ),
     ).toEqual({ missing: true });
+    // A node that is not in the network.
+    expect(
+      contextualAttributeReading(
+        'existingOrder',
+        { entity: 'node', of: { ...NODES[0]!, _uid: 'gone' } },
+        interview,
+      ),
+    ).toEqual({ missing: true });
   });
 });
 

@@ -168,7 +168,7 @@ const storedCodebook = {
         [attribute('friend position')]: {
           name: 'position',
           type: 'number',
-          value: functionResult(use('friend position')),
+          value: named('node_number'),
         },
         [attribute('friend people')]: {
           name: 'people',
@@ -210,7 +210,6 @@ const storedCodebook = {
           from: nodeAttribute(PHONE),
           count: { number: 3 },
         },
-        [use('friend position')]: { function: 'nodeNumber', about: 'node' },
       },
     },
     [FAMILY]: {
@@ -223,7 +222,7 @@ const storedCodebook = {
         [attribute('family position')]: {
           name: 'position',
           type: 'number',
-          value: functionResult(use('family position')),
+          value: named('node_number'),
         },
         [attribute('family people')]: {
           name: 'people',
@@ -232,9 +231,6 @@ const storedCodebook = {
         },
       },
       conditions: {},
-      functions: {
-        [use('family position')]: { function: 'nodeNumber', about: 'node' },
-      },
     },
   },
   edge: {
@@ -335,7 +331,7 @@ const storedCodebook = {
       [attribute('day')]: {
         name: 'day',
         type: 'datetime',
-        value: functionResult(use('day')),
+        value: named('today'),
       },
       [attribute('extra people')]: {
         name: 'extra_people',
@@ -360,7 +356,6 @@ const storedCodebook = {
       },
       [use('friends')]: { function: 'numberOfNodes', nodeType: FRIEND },
       [use('families')]: { function: 'numberOfNodes', nodeType: FAMILY },
-      [use('day')]: { function: 'today' },
       [use('extra people')]: {
         function: 'subtract',
         from: interviewValue(attribute('network size')),

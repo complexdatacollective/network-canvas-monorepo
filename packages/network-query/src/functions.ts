@@ -183,8 +183,6 @@ const resultOf = (
       }
       return MISSING;
     }
-    case 'nodeNumber':
-      return present(nodeNumberOf(sources, use.about));
     case 'numberOfNodes':
       return present(sources.networkIndex?.countOf(use.nodeType));
     case 'numberOfEdges':
@@ -229,16 +227,6 @@ const resultOf = (
         ? MISSING
         : present(completedYears(from, to));
     }
-    case 'today':
-      return present(sources.today);
-    case 'existingOrder': {
-      const id = sources.entityIds?.[use.about];
-      return present(
-        id === undefined
-          ? undefined
-          : sources.networkIndex?.overallPositionOf(id),
-      );
-    }
     default: {
       const unhandled: never = use;
       throw new Error('Unhandled function', { cause: unhandled });
@@ -255,7 +243,6 @@ const resultOf = (
  *   search finds (`findAttributeCandidates`), the reading of the first that
  *   has an answer; an encrypted attribute has one, even before it is
  *   decrypted;
- * - Node number: the node's number (`nodeNumberOf`);
  * - Number of nodes: how many nodes of the type the network contains;
  * - Number of edges: how many edges of the type, or of any type, the node has
  *   (`numberOfEdgesOf`);
@@ -264,10 +251,7 @@ const resultOf = (
  * - Add, Subtract, Multiply, Divide and Average: the result of the calculation
  *   (`calculated`);
  * - Years since: how many whole years are completed from the date to today,
- *   and nothing for a date after today (`completedYears`);
- * - Today's date: the date that `sources` gives;
- * - Existing order: the node's position among all the nodes of the network,
- *   whatever their type, so that no two nodes have the same one.
+ *   and nothing for a date after today (`completedYears`).
  */
 export const functionResult = (
   use: FunctionUse,
