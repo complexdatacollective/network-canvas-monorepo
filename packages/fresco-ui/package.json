@@ -182,6 +182,7 @@
     "./form/hooks/useFormState": "./src/form/hooks/useFormState.ts",
     "./form/hooks/useFormStore": "./src/form/hooks/useFormStore.tsx",
     "./form/hooks/useFormValue": "./src/form/hooks/useFormValue.ts",
+    "./form/store/fieldValueEquality": "./src/form/store/fieldValueEquality.ts",
     "./form/store/formStoreProvider": "./src/form/store/formStoreProvider.tsx",
     "./form/store/types": "./src/form/store/types.ts",
     "./form/textEntryDirection": "./src/form/textEntryDirection.ts",
@@ -913,6 +914,10 @@
       "./form/hooks/useFormValue": {
         "types": "./dist/form/hooks/useFormValue.d.ts",
         "default": "./dist/form/hooks/useFormValue.js"
+      },
+      "./form/store/fieldValueEquality": {
+        "types": "./dist/form/store/fieldValueEquality.d.ts",
+        "default": "./dist/form/store/fieldValueEquality.js"
       },
       "./form/store/formStoreProvider": {
         "types": "./dist/form/store/formStoreProvider.d.ts",

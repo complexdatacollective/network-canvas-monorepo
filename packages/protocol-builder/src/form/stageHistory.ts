@@ -1,6 +1,6 @@
 import { isEqual } from 'es-toolkit';
-import { isEqual as isEqualDeep } from 'es-toolkit/compat';
 
+import { isSameFieldValue } from '@codaco/fresco-ui/form/store/fieldValueEquality';
 import {
   type FormFieldsSnapshot,
   formValuesOf,
@@ -375,7 +375,7 @@ export class StageHistory implements StageHistoryStore {
       document !== undefined &&
       sameChoices(a.choices, b.choices) &&
       sameOutsideTheStage(a, b) &&
-      isEqualDeep(document.asSaved(draftOf(a)), document.asSaved(draftOf(b)))
+      isEqual(document.asSaved(draftOf(a)), document.asSaved(draftOf(b)))
     );
   }
 
@@ -531,21 +531,12 @@ const heldBy = ({
     ]),
   );
 
-const isBlank = (value: unknown): boolean =>
-  value === undefined ||
-  value === null ||
-  value === '' ||
-  (Array.isArray(value) && value.length === 0);
-
-const sameValue = (a: unknown, b: unknown): boolean =>
-  a === b || (isBlank(a) && isBlank(b)) || isEqual(a, b);
-
 /**
  * Whether a field that only one of two moments holds says nothing that the
  * other does not: it holds what it started with.
  */
 const isUntouched = (field: FieldState): boolean =>
-  sameValue(field.value, field.initialValue);
+  isSameFieldValue(field.value, field.initialValue);
 
 const isOutsideTheStage = (field: FieldState, name: string): boolean => {
   const root = field.path?.[0] ?? name;
@@ -579,7 +570,7 @@ function sameContent(a: Moment, b: Moment): boolean {
     const fieldB = inB.get(name);
     if (fieldA === fieldB) continue;
     if (fieldA !== undefined && fieldB !== undefined) {
-      if (sameValue(fieldA.value, fieldB.value)) continue;
+      if (isSameFieldValue(fieldA.value, fieldB.value)) continue;
       // With the document unmoved, a field's value is the stage's.
       if (sameDocument || isOutsideTheStage(fieldB, name)) return false;
       compareStages = true;
@@ -592,10 +583,7 @@ function sameContent(a: Moment, b: Moment): boolean {
   }
   return (
     !compareStages ||
-    isEqualDeep(
-      withoutMissingValues(draftOf(a)),
-      withoutMissingValues(draftOf(b)),
-    )
+    isEqual(withoutMissingValues(draftOf(a)), withoutMissingValues(draftOf(b)))
   );
 }
 
@@ -609,7 +597,7 @@ const sameOutsideTheStage = (a: Moment, b: Moment): boolean => {
     const field = fieldA ?? fieldB;
     if (field === undefined || !isOutsideTheStage(field, name)) return true;
     return fieldA !== undefined && fieldB !== undefined
-      ? sameValue(fieldA.value, fieldB.value)
+      ? isSameFieldValue(fieldA.value, fieldB.value)
       : isUntouched(field);
   });
 };

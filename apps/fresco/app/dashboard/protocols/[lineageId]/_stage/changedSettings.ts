@@ -1,5 +1,6 @@
-import { cloneDeep, get, isEqual, set, unset } from 'es-toolkit/compat';
+import { cloneDeep, get, set, unset } from 'es-toolkit/compat';
 
+import { isSameFieldValue } from '@codaco/fresco-ui/form/store/fieldValueEquality';
 import type { StageFormDraft } from '@codaco/protocol-builder/stageDocument';
 
 export type ChangedSetting = Readonly<{
@@ -20,19 +21,9 @@ export type SettingBesideDraft = ChangedSetting &
 
 type Field = Readonly<{ name: string; label: string }>;
 
-/** An empty control holds nothing, whichever way it says so. */
-const isBlank = (value: unknown) =>
-  value === undefined ||
-  value === null ||
-  value === '' ||
-  (Array.isArray(value) && value.length === 0);
-
-const isSame = (one: unknown, other: unknown) =>
-  (isBlank(one) && isBlank(other)) || isEqual(one, other);
-
 export const isSameStage = (one: StageFormDraft, other: StageFormDraft) =>
   [...new Set([...Object.keys(one), ...Object.keys(other)])].every((key) =>
-    isSame(one[key], other[key]),
+    isSameFieldValue(one[key], other[key]),
   );
 
 export const STAGE_NAME = 'label';
@@ -65,7 +56,7 @@ export function changedSettings({
       saved: get(saved, name),
       changed: get(changed, name),
     };
-    return isSame(setting.saved, setting.changed) ? [] : [setting];
+    return isSameFieldValue(setting.saved, setting.changed) ? [] : [setting];
   });
 
   const rest = cloneDeep(changed);
@@ -106,6 +97,6 @@ export const besideDraft = (
     return {
       ...change,
       inDraft,
-      isChangedTwice: !isSame(inDraft, change.saved),
+      isChangedTwice: !isSameFieldValue(inDraft, change.saved),
     };
   });

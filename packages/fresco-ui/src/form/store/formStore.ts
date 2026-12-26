@@ -19,6 +19,7 @@ import {
   parseObjectPath,
 } from '../utils/objectPath';
 import { validateFieldValue } from '../validation/helpers';
+import { isSameFieldValue } from './fieldValueEquality';
 import type {
   FieldConfig,
   FieldState,
@@ -622,24 +623,8 @@ type FormStoreState = {
   resetForm: () => void;
 };
 
-/**
- * Values that mean "nothing here". A field registered without an
- * `initialValue` holds `undefined`; typing into it and then clearing it leaves
- * `''` (or `[]`). Those are the same state to the person editing, so treating
- * them as different would report a form dirty after an edit was undone.
- */
-const isBlankFieldValue = (value: unknown): boolean =>
-  value === undefined ||
-  value === null ||
-  value === '' ||
-  (Array.isArray(value) && value.length === 0);
-
-const hasFieldChanged = (field: FieldState): boolean => {
-  if (isBlankFieldValue(field.value) && isBlankFieldValue(field.initialValue)) {
-    return false;
-  }
-  return !isEqual(field.value, field.initialValue);
-};
+const hasFieldChanged = (field: FieldState): boolean =>
+  !isSameFieldValue(field.value, field.initialValue);
 
 /**
  * Whether the form currently holds values that differ from the ones its fields

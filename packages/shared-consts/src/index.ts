@@ -1,5 +1,6 @@
 export * from './app-feedback.ts';
 export * from './asset-block.ts';
+export * from './blank-value.ts';
 export * from './bounded-cache.ts';
 export * from './canonical-text.ts';
 export * from './date-fields.ts';

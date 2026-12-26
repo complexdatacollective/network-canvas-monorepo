@@ -22,6 +22,7 @@ import {
 } from '@codaco/protocol-validation';
 import {
   datePickerWindows,
+  isBlankValue,
   relativeDatePickerWindow,
   todayYmd,
   readOwnProperty,
@@ -819,13 +820,6 @@ const describeUnusableValue = (value: unknown): MessageDescriptor => {
   return unusableValueMessages.other;
 };
 
-/** Whether this operand is one the rule has simply not been given yet. */
-const isUnenteredOperand = (value: unknown): boolean =>
-  value === undefined ||
-  value === null ||
-  value === '' ||
-  (Array.isArray(value) && value.length === 0);
-
 /**
  * Everything wrong with the option values this rule names.
  *
@@ -860,7 +854,7 @@ export const operandOptionProblems = (
 ): OperandOptionProblem[] => {
   const variableType = ruleVariableType(variables, variableId);
   if (!operandDrawsOnOptions(variableType, operator)) return [];
-  if (isUnenteredOperand(value)) return [];
+  if (isBlankValue(value)) return [];
 
   const authored = new Set<string | number>(
     (authoredOptions(variables, variableId) ?? []).map(
