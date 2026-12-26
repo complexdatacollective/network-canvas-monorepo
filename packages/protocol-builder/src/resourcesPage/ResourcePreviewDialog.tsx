@@ -1,4 +1,4 @@
-import { CopyIcon as ContentCopyIcon, DownloadIcon } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
@@ -8,6 +8,7 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { ASSET_KEY_PLACEHOLDER } from '@codaco/protocol-builder-core/sections/protocol-document';
 
+import CopyButton from '../display/CopyButton.tsx';
 import { useEditorHost } from '../host/EditorHostProvider.tsx';
 import GeoJsonTable from './GeoJsonTable.tsx';
 import NetworkTable from './NetworkTable.tsx';
@@ -158,18 +159,11 @@ export default function ResourcePreviewDialog({
             </Button>
           )}
           {apiKey !== undefined && (
-            <Button
-              onClick={() => {
-                navigator.clipboard
-                  .writeText(apiKey)
-                  .catch((error: unknown) => {
-                    reportError(error, 'copyApiKey');
-                  });
-              }}
-              icon={<ContentCopyIcon />}
-            >
-              {intl.formatMessage(messages.copyAPIKey)}
-            </Button>
+            <CopyButton
+              value={apiKey}
+              label={intl.formatMessage(messages.copyAPIKey)}
+              onCopyError={(error) => reportError(error, 'copyApiKey')}
+            />
           )}
         </>
       }

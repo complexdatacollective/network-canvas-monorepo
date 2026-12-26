@@ -11,13 +11,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.copyButton.copied',
     defaultMessage: 'Copied!',
     description:
-      'Label of a button that copies technical details, for the two seconds after they have been copied to the clipboard.',
+      'Label of a button that copies something, such as technical details or an API key, for the two seconds after it has been copied to the clipboard.',
   },
   couldNotCopy: {
     id: 'protocolBuilder.copyButton.couldNotCopy',
     defaultMessage: 'Could not copy',
     description:
-      'Label of a button that copies technical details, for the two seconds after the browser refused to copy them to the clipboard.',
+      'Label of a button that copies something, such as technical details or an API key, for the two seconds after the browser refused to copy it to the clipboard.',
   },
 });
 
