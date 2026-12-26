@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getInterfaceTypes } from '../../stageChooser/interfaceOptions.ts';
 import { GUIDES, SHARED_GUIDES } from '../guides.generated.ts';
 
+/** The text of each file from its first heading, by the name of the file. */
 const markdown = (sources: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(sources).map(([path, source]) => [
       path.slice(path.lastIndexOf('/') + 1, -'.md'.length),
-      source,
+      source.replace(/^[^]*?(?=^##? )/m, ''),
     ]),
   );
 
