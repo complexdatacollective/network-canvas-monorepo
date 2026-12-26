@@ -817,8 +817,8 @@ const personWithYearsKnown = (): SectionDoc => ({
 /**
  * A conditional section of a form that depends on a dynamic attribute. The list
  * of what it can depend on has the answers on the form first, then the
- * dynamic attributes and the functions, each under a heading of their own and
- * with the pill that they have in every other list.
+ * other attributes, dynamic ones among them, and then the functions, each with
+ * the pill that it has in every other list.
  */
 export const SectionByADynamicAttribute: Story = {
   args: {
@@ -881,7 +881,7 @@ export const SectionByADynamicAttribute: Story = {
     );
     await expect(groups.map(({ dataset }) => dataset.attributeGroup)).toEqual([
       'form-answers',
-      'dynamic-attributes',
+      'other-attributes',
       'functions',
     ]);
     await expect(groups[1]).toHaveTextContent('years known');

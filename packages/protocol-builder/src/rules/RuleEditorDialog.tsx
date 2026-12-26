@@ -28,10 +28,6 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
-import {
-  attributeGroupMessages,
-  entityGroupMessages,
-} from '../fields/attributeGroups.ts';
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { readsEditedReason } from '../fields/dynamicText/entityGroups.ts';
 import {
@@ -1398,9 +1394,9 @@ const useRuleCascade = (
 };
 
 /**
- * A rule's attribute list. Dynamic attributes have a group of their own, after
- * the other attributes; a list with none has no groups. In a conditional section of a
- * form, the answers on the form come first (`FormAnswerScopeProvider`).
+ * A rule's attribute list, dynamic attributes among the others. In a conditional
+ * section of a form, the answers on the form come first
+ * (`FormAnswerScopeProvider`).
  */
 const useAttributeList = (
   variableOptions: readonly RuleVariableOption[],
@@ -1412,22 +1408,7 @@ const useAttributeList = (
   if (scope !== undefined) {
     return { groups: formAnswerGroups(variableOptions, scope, intl) };
   }
-  const dynamic = variableOptions.filter((option) => option.dynamic === true);
-  if (dynamic.length === 0) return { options: variableOptions };
-  return {
-    groups: [
-      {
-        id: 'attributes',
-        label: intl.formatMessage(entityGroupMessages.attributes),
-        options: variableOptions.filter((option) => option.dynamic !== true),
-      },
-      {
-        id: 'dynamic-attributes',
-        label: intl.formatMessage(attributeGroupMessages.dynamic),
-        options: dynamic,
-      },
-    ].filter((group) => group.options.length > 0),
-  };
+  return { options: variableOptions };
 };
 
 /**

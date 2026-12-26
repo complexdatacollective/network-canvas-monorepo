@@ -98,7 +98,7 @@ const outline = (groups: ReturnType<typeof entityGroups>) =>
   }));
 
 describe('the groups of the Insert attribute menu', () => {
-  it('lists each entity’s label, attributes, dynamic attributes and functions, then the interview’s dynamic attributes, attributes and functions', () => {
+  it('lists each entity’s label and attributes, dynamic ones included, then the interview’s, then the functions of each', () => {
     expect(
       outline(
         entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
@@ -115,14 +115,26 @@ describe('the groups of the Insert attribute menu', () => {
         id: 'node-attributes',
         entity: 'Node',
         label: 'Attributes',
-        options: ['Name', 'Age'],
+        options: ['Name', 'Age', 'Adult', 'Nickname'],
         action: undefined,
       },
       {
-        id: 'node-dynamic',
-        entity: 'Node',
-        label: 'Dynamic attributes',
-        options: ['Adult', 'Nickname'],
+        id: 'ego-attributes',
+        entity: 'Ego',
+        label: 'Attributes',
+        options: ['Name'],
+        action: undefined,
+      },
+      {
+        id: 'interview-attributes',
+        entity: 'Interview',
+        label: 'Attributes',
+        options: [
+          'Interview ID',
+          'Protocol name',
+          'Interview language',
+          'Interview date',
+        ],
         action: undefined,
       },
       {
@@ -138,31 +150,10 @@ describe('the groups of the Insert attribute menu', () => {
         action: undefined,
       },
       {
-        id: 'ego-attributes',
-        entity: 'Ego',
-        label: 'Attributes',
-        options: ['Name'],
-        action: undefined,
-      },
-      {
         id: 'ego-functions',
         entity: 'Ego',
         label: 'Functions',
         options: ['First letters (text, how many)', 'Initials (text)'],
-        action: undefined,
-      },
-      {
-        id: 'interview-dynamic',
-        entity: 'Interview',
-        label: 'Dynamic attributes',
-        options: ['Interview date'],
-        action: undefined,
-      },
-      {
-        id: 'interview-attributes',
-        entity: 'Interview',
-        label: 'Attributes',
-        options: ['Interview ID', 'Protocol name', 'Interview language'],
         action: undefined,
       },
       {
@@ -276,7 +267,7 @@ describe('the groups of the Insert attribute menu', () => {
       functions: true,
       createDynamicAttribute: create,
     });
-    const node = groups.find((group) => group.id === 'node-dynamic');
+    const node = groups.find((group) => group.id === 'node-attributes');
     expect(node?.action).toMatchObject({
       label: 'Create dynamic attribute',
       description:
@@ -296,7 +287,9 @@ describe('the groups of the Insert attribute menu', () => {
       }),
     );
 
-    const interview = groups.find((group) => group.id === 'interview-dynamic');
+    const interview = groups.find(
+      (group) => group.id === 'interview-attributes',
+    );
     expect(interview?.action?.description).toBe(
       'The new dynamic attribute is added to the interview.',
     );
@@ -306,10 +299,8 @@ describe('the groups of the Insert attribute menu', () => {
       expect.any(Function),
     );
 
-    // The participant has no dynamic attribute yet: its group is the row.
-    const ego = groups.find((group) => group.id === 'ego-dynamic');
+    const ego = groups.find((group) => group.id === 'ego-attributes');
     expect(ego).toMatchObject({
-      options: [],
       action: {
         description: 'The new dynamic attribute is added to the ego.',
       },
@@ -324,9 +315,7 @@ describe('the groups of the Insert attribute menu', () => {
     expect(groups.map((group) => group.id)).toEqual([
       'node-label',
       'node-attributes',
-      'node-dynamic',
       'ego-attributes',
-      'interview-dynamic',
       'interview-attributes',
     ]);
   });
@@ -415,7 +404,6 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
     expect(groups.map((group) => group.id)).toEqual([
       'contextual',
       'ego-attributes',
-      'interview-dynamic',
       'interview-attributes',
     ]);
     // The groups of the old menu for built-in wording are gone.
@@ -472,7 +460,7 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
         values: true,
         functions: false,
       }).map((group) => group.id),
-    ).toEqual(['contextual', 'interview-dynamic', 'interview-attributes']);
+    ).toEqual(['contextual', 'interview-attributes']);
   });
 });
 

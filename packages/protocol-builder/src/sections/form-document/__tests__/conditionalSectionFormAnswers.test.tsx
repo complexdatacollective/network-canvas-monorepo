@@ -121,19 +121,19 @@ describe('the rules of a conditional section in a form', () => {
     );
     const groups = attributeGroupsIn(popup);
 
-    expect(Object.keys(groups)).toEqual(['form-answers', 'earlier-answers']);
+    expect(Object.keys(groups)).toEqual(['form-answers', 'other-attributes']);
     // The answer given above the block is read as it is typed; the one
     // asked inside the block is listed, and cannot be chosen.
     expect(groups['form-answers']).toEqual([
       nodeValue('contactType'),
       `${nodeValue('flagged')} (not available)`,
     ]);
-    // Everything else was recorded before the form.
-    const earlier = groups['earlier-answers'];
-    expect(earlier).toContain(nodeValue('contactFreq'));
+    // Everything else was recorded before the form, or is dynamic.
+    const others = groups['other-attributes'];
+    expect(others).toContain(nodeValue('contactFreq'));
     // Neither as one that can be chosen, nor as one that cannot.
     for (const onTheForm of ['contactType', 'flagged']) {
-      expect(earlier).not.toContainEqual(
+      expect(others).not.toContainEqual(
         expect.stringContaining(nodeValue(onTheForm)),
       );
     }
@@ -169,7 +169,7 @@ describe('the rules of a conditional section in a form', () => {
       personVariable('contactType'),
       `${personVariable('flagged')} (not available)`,
     ]);
-    expect(variableGroups['earlier-answers']).toContain(
+    expect(variableGroups['other-attributes']).toContain(
       personVariable('relationship_to_ego'),
     );
     await closeAttributePicker(harness.user);

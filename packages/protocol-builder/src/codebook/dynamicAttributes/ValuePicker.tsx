@@ -237,8 +237,8 @@ export type ValuePickerProps = Readonly<{
 
 /**
  * Chooses one value from one list: the owner's attributes and dynamic
- * attributes, the functions that give a value of the type, the interview's
- * dynamic attributes, and last a value that the researcher types, whose box is
+ * attributes, the interview's dynamic attributes, the functions that give a
+ * value of the type, and last a value that the researcher types, whose box is
  * then beside the list. A value that can only be typed (Find attribute's
  * search) has a list of the ways to type it, the node type that Number of nodes
  * counts has a list of the node types, and the edge type that Number of edges

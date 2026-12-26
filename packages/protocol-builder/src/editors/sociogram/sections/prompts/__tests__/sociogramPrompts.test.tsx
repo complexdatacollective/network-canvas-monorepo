@@ -1412,10 +1412,10 @@ describe('a sociogram that shows several node types', () => {
         .flatMap((id) => (id === null ? [] : [id]))
         .map((id) => document.getElementById(id)?.textContent),
     ).toEqual([
-      'Functions',
       'Attributes',
       'person, Attributes',
       'family member, Attributes',
+      'Functions',
     ]);
     await closeAttributePicker(harness.user);
     // The other two rules already sort by these. Each is listed where it

@@ -26,7 +26,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from Attribute in the Insert menu or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), the node’s label, its attributes, its dynamic attributes, and the functions that read it; then, under Interview, the dynamic attributes of the interview, the interview’s own attributes and the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
+          'The list of what a text can show, opened from Attribute in the Insert menu or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), the node’s label and its attributes, dynamic ones after the others; then, under Interview, the interview’s own attributes and its dynamic attributes; and last the functions, again under the entity that they read, with those that read no entity (Number of nodes, Today’s date) under Interview. Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
       },
     },
   },
@@ -54,8 +54,10 @@ export const FromTheToolbar: Story = {
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
-    await expect(menu.getByText('Ego')).toBeVisible();
-    await expect(menu.getByText('Interview')).toBeVisible();
+    // Each entity heads its attributes, and again its functions, which come
+    // after every attribute.
+    await expect(menu.getAllByText('Ego')).toHaveLength(2);
+    await expect(menu.getAllByText('Interview')).toHaveLength(2);
     await expect(
       menu.getByRole('option', { name: /Today’s date/ }),
     ).toBeVisible();
@@ -64,7 +66,9 @@ export const FromTheToolbar: Story = {
     const initials = menu.getByRole('option', { name: /^Initials/ });
     await userEvent.hover(initials);
     await waitFor(() => expect(initials).toHaveAttribute('data-highlighted'));
-    await userEvent.hover(menu.getByText('Ego'));
+    const [heading] = menu.getAllByText('Ego');
+    if (heading === undefined) throw new Error('No heading');
+    await userEvent.hover(heading);
     await awaitPassiveEffects();
     await expect(initials).toHaveAttribute('data-highlighted');
 
@@ -118,7 +122,9 @@ export const BuiltInWording: Story = {
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
     await expect(menu.getByText('Contextual attributes')).toBeVisible();
-    await expect(menu.getByText('Interview')).toBeVisible();
+    await expect(
+      menu.getByRole('group', { name: 'Interview, Attributes' }),
+    ).toBeVisible();
     await expect(menu.queryByText('Placeholders')).toBeNull();
     await expect(menu.queryByText('Choices and numbers')).toBeNull();
     const minimum = menu.getByRole('option', {

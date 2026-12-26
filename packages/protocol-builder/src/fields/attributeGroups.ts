@@ -26,17 +26,11 @@ export const attributeGroupMessages = defineMessages({
     description:
       'Heading of a group in an attribute list inside a form, above the attributes collected by the fields of that form. A rule that uses one of them reads the answer while the participant fills in the form.',
   },
-  earlierAnswers: {
-    id: 'protocolBuilder.attributeGroups.earlierAnswers',
-    defaultMessage: 'Answers from earlier stages',
+  otherAttributes: {
+    id: 'protocolBuilder.attributeGroups.otherAttributes',
+    defaultMessage: 'Other attributes',
     description:
-      'Heading of a group in an attribute list inside a form, above the attributes whose values were recorded before this form.',
-  },
-  dynamic: {
-    id: 'protocolBuilder.attributeGroups.dynamic',
-    defaultMessage: 'Dynamic attributes',
-    description:
-      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown.',
+      'Heading of a group in an attribute list inside a form, below the group “Answers on this form”. It contains the attributes whose values were recorded before this form, and the dynamic attributes. A dynamic attribute is a value that the codebook defines and that is worked out during the interview from other values.',
   },
 });
 
@@ -92,7 +86,7 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.attributes',
     defaultMessage: 'Attributes',
     description:
-      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview.',
+      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes and the dynamic attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID, and its dynamic attributes. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview. A dynamic attribute is worked out during the interview from other values.',
   },
   functions: {
     id: 'protocolBuilder.entityGroups.functions',
@@ -104,7 +98,7 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.interview',
     defaultMessage: 'Interview',
     description:
-      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its dynamic attributes, its attributes, such as the interview ID and the protocol name, and functions such as Today’s date.',
+      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, its dynamic attributes, and functions such as Today’s date.',
   },
 });
 

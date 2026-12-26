@@ -87,21 +87,15 @@ test.describe('the Attribute menu', () => {
     await page.mouse.move(0, 0);
     await page.keyboard.type(' on ');
 
-    // Typing the trigger opens the menu at the caret. It has one group for
-    // each entity that the text can show: the participant's attributes, its
-    // dynamic attributes and the functions read on it; the interview's
-    // attributes, its dynamic attributes and the functions that are about no
-    // entity. No node is in
+    // Typing the trigger opens the menu at the caret. It has the attributes of
+    // each entity that the text can show and of the interview, dynamic ones
+    // included, and then the functions. No node is in
     // context on an Information stage, so no node type's attribute is listed.
     await page.keyboard.type('{');
     await expect(attributes.menu()).toBeVisible();
     await expectNames(
       attributes.menuGroup('Ego, Attributes').getByRole('option'),
-      ['first_name', 'age', 'mood'],
-    );
-    await expectNames(
-      attributes.menuGroup('Ego, Dynamic attributes').getByRole('option'),
-      [/^Create dynamic attribute/],
+      ['first_name', 'age', 'mood', /^Create dynamic attribute/],
     );
     await expectNames(
       attributes.menuGroup('Ego, Functions').getByRole('option'),
@@ -109,11 +103,12 @@ test.describe('the Attribute menu', () => {
     );
     await expectNames(
       attributes.menuGroup('Interview, Attributes').getByRole('option'),
-      ['Interview ID', 'Protocol name', 'Interview language'],
-    );
-    await expectNames(
-      attributes.menuGroup('Interview, Dynamic attributes').getByRole('option'),
-      [/^Create dynamic attribute/],
+      [
+        'Interview ID',
+        'Protocol name',
+        'Interview language',
+        /^Create dynamic attribute/,
+      ],
     );
     await expectNames(
       attributes.menuGroup('Interview, Functions').getByRole('option'),
@@ -531,7 +526,7 @@ test.describe('a dynamic attribute', () => {
     await page.keyboard.type(', ');
     await attributes.openMenu(PAGE_TEXT);
     await attributes
-      .menuGroup('Ego, Dynamic attributes')
+      .menuGroup('Ego, Attributes')
       .getByRole('option', { name: /^Create dynamic attribute/ })
       .click();
     const editor = new DynamicAttributeEditor(page, 'the ego');

@@ -25,6 +25,7 @@ import {
 } from '../../testing/attributePicker.ts';
 import {
   type FormAnswerScope,
+  attributesThenFunctions,
   formAnswerGroups,
   FormAnswerScopeProvider,
   formAnswerScopeOf,
@@ -98,7 +99,7 @@ const renderRule = (scope: FormAnswerScope | undefined) =>
   );
 
 describe('a rule of a conditional section in a form', () => {
-  it('lists the answers on the form first, then the attributes recorded before it', async () => {
+  it('lists the answers on the form first, then the other attributes', async () => {
     const user = userEvent.setup();
     renderRule(SCOPE);
     const popup = await openAttributePicker(
@@ -108,7 +109,7 @@ describe('a rule of a conditional section in a form', () => {
 
     expect(attributeGroupsIn(popup)).toEqual({
       'form-answers': [AGE, `${FLAG} (not available)`],
-      'earlier-answers': [NOTE],
+      'other-attributes': [NOTE],
     });
     await closeAttributePicker(user);
   });
@@ -152,7 +153,7 @@ describe('formAnswerGroups', () => {
     ]);
   });
 
-  it('gives the dynamic attributes and the functions that cases can depend on groups of their own', () => {
+  it('lists the dynamic attributes that cases can depend on with the other attributes, and the functions last', () => {
     const age = {
       value: attributeName('node', AGE),
       label: 'Age',
@@ -183,17 +184,34 @@ describe('formAnswerGroups', () => {
     ).toEqual([
       { id: 'form-answers', label: 'Answers on this form', options: [age] },
       {
-        id: 'earlier-answers',
-        label: 'Answers from earlier stages',
-        options: [note],
-      },
-      {
-        id: 'dynamic-attributes',
-        label: 'Dynamic attributes',
-        options: [doubled],
+        id: 'other-attributes',
+        label: 'Other attributes',
+        options: [doubled, note],
       },
       { id: 'functions', label: 'Functions', options: [count] },
     ]);
+  });
+});
+
+describe('attributesThenFunctions', () => {
+  const intl = createAppIntl({ locale: 'en', messages: {} });
+  const age = { value: attributeName('node', AGE), label: 'Years' };
+  const count = {
+    value: functionName(createProtocolObjectId()),
+    label: 'Number of nodes (Person)',
+  };
+
+  it('lists the functions after the attributes, whatever their names', () => {
+    expect(attributesThenFunctions([count, age], intl)).toEqual({
+      groups: [
+        { id: 'attributes', label: 'Attributes', options: [age] },
+        { id: 'functions', label: 'Functions', options: [count] },
+      ],
+    });
+  });
+
+  it('has no groups without a function', () => {
+    expect(attributesThenFunctions([age], intl)).toEqual({ options: [age] });
   });
 });
 

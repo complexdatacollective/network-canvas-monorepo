@@ -391,16 +391,12 @@ describe('the Attribute menu', () => {
       name: 'Insert an attribute',
     });
     expect(within(menu).getByText('Ego')).toBeInTheDocument();
-    // The participant has no dynamic attributes to offer; the interview has.
+    // Dynamic attributes are listed with the others, in no group of their own.
     expect(
-      within(menu).queryByRole('group', {
-        name: 'Ego, Dynamic attributes',
-      }),
+      within(menu).queryByRole('group', { name: /Dynamic attributes/ }),
     ).toBeNull();
     expect(
-      within(menu).getByRole('group', {
-        name: 'Interview, Dynamic attributes',
-      }),
+      within(menu).getByRole('group', { name: 'Interview, Attributes' }),
     ).toBeInTheDocument();
 
     await user.click(within(menu).getByRole('option', { name: /^mood/ }));

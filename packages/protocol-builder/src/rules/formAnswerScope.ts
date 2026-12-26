@@ -94,11 +94,41 @@ export const formAnswerScopeOf = (
   };
 };
 
+const isFunctionOption = ({ value }: VariablePickerOption): boolean =>
+  parseDynamicValueName(value)?.kind === 'function';
+
+/**
+ * The same list outside a form: the attributes, then the functions. A list with
+ * no functions has no groups.
+ */
+export const attributesThenFunctions = (
+  options: readonly VariablePickerOption[],
+  intl: IntlShape,
+):
+  | Readonly<{ options: readonly VariablePickerOption[] }>
+  | Readonly<{ groups: VariablePickerGroup[] }> => {
+  const functions = options.filter(isFunctionOption);
+  if (functions.length === 0) return { options };
+  return {
+    groups: [
+      {
+        id: 'attributes',
+        label: intl.formatMessage(entityGroupMessages.attributes),
+        options: options.filter((option) => !isFunctionOption(option)),
+      },
+      {
+        id: 'functions',
+        label: intl.formatMessage(entityGroupMessages.functions),
+        options: functions,
+      },
+    ].filter((group) => group.options.length > 0),
+  };
+};
+
 /**
  * An attribute list for a rule of a conditional section in a form: the answers
- * on the form first, then the attributes recorded before it, then the dynamic
- * attributes (`VariablePickerOption.dynamic`), then the functions, in the order
- * of the Insert attribute menu. An attribute that only a field inside the
+ * on the form first, then the other attributes, which were recorded before it or
+ * are dynamic, then the functions. An attribute that only a field inside the
  * section, or in another case of a section that contains it, collects is
  * listed with the form's answers, with the reason that it cannot be chosen.
  * `variableOf` names the attribute that an option stands for.
@@ -111,8 +141,7 @@ export const formAnswerGroups = (
     option.value,
 ): VariablePickerGroup[] => {
   const onForm: VariablePickerOption[] = [];
-  const earlier: VariablePickerOption[] = [];
-  const dynamic: VariablePickerOption[] = [];
+  const others: VariablePickerOption[] = [];
   const functions: VariablePickerOption[] = [];
   for (const option of options) {
     const variable = variableOf(option);
@@ -131,12 +160,10 @@ export const formAnswerGroups = (
         unavailableReason:
           option.unavailableReason ?? intl.formatMessage(messages.otherCase),
       });
-    } else if (option.dynamic === true) {
-      dynamic.push(option);
-    } else if (parseDynamicValueName(option.value)?.kind === 'function') {
+    } else if (isFunctionOption(option)) {
       functions.push(option);
     } else {
-      earlier.push(option);
+      others.push(option);
     }
   }
   return [
@@ -146,14 +173,9 @@ export const formAnswerGroups = (
       options: onForm,
     },
     {
-      id: 'earlier-answers',
-      label: intl.formatMessage(attributeGroupMessages.earlierAnswers),
-      options: earlier,
-    },
-    {
-      id: 'dynamic-attributes',
-      label: intl.formatMessage(attributeGroupMessages.dynamic),
-      options: dynamic,
+      id: 'other-attributes',
+      label: intl.formatMessage(attributeGroupMessages.otherAttributes),
+      options: others,
     },
     {
       id: 'functions',

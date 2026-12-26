@@ -95,7 +95,7 @@ export type RuleVariableOption = Readonly<{
   label: string;
   /** The variable's type, or `'layout'` for a layout of the codebook. */
   type?: RuleAttributeType;
-  /** Whether it is a dynamic attribute, which is listed apart. */
+  /** Whether it is a dynamic attribute. */
   dynamic?: true;
   /**
    * Why a rule cannot be built against this attribute, or absent when it

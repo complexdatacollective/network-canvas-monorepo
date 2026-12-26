@@ -12,10 +12,7 @@ import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 
 import type { ColumnOption } from '../form/arrayFields/MultiSelect.tsx';
 import { protocolColor } from '../protocolColor.ts';
-import {
-  attributeGroupMessages,
-  entityGroupMessages,
-} from './attributeGroups.ts';
+import { entityGroupMessages } from './attributeGroups.ts';
 import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
 import {
   functionRowValue,
@@ -183,7 +180,7 @@ export type SortAttributeChoice = Readonly<{
   label: string;
   /** The type of its value. */
   type?: VariableType;
-  /** Whether it is a dynamic attribute, which is listed apart. */
+  /** Whether it is a dynamic attribute. */
   dynamic?: true;
   /** The researcher's description of a dynamic attribute that has one. */
   description?: string;
@@ -337,12 +334,33 @@ export const sortsByOrder = (rule: unknown): boolean =>
   isRecord(rule) &&
   (Array.isArray(rule.order) || rule.property === NODE_TYPE_SORT_KEY);
 
+const FUNCTIONS_GROUP = 'functions';
+
+/** `groups` with `functions` at the end of their group of functions. */
+export const withFunctions = (
+  groups: readonly SortRuleGroup[],
+  functions: readonly SortRuleOption[],
+  intl: IntlShape,
+): readonly SortRuleGroup[] => {
+  if (functions.length === 0) return groups;
+  const offered = groups.find(({ id }) => id === FUNCTIONS_GROUP);
+  return [
+    ...groups.filter((group) => group !== offered),
+    {
+      id: FUNCTIONS_GROUP,
+      label: intl.formatMessage(entityGroupMessages.functions),
+      ...offered,
+      options: [...(offered?.options ?? []), ...functions],
+    },
+  ];
+};
+
 /**
  * Every choice of a rule's “Sort by” control, in the groups of the lists of
- * attributes and functions elsewhere: the functions that a rule at `site` can
- * sort by, “Existing order” first; the node type, on a list that can sort by
- * it; then the attributes and the dynamic attributes of each node type that the
- * stage shows.
+ * attributes and functions elsewhere: the node type, on a list that can sort by
+ * it; the attributes of each node type that the stage shows, dynamic ones among
+ * them; then the functions that a rule at `site` can sort by, “Existing
+ * order” first.
  *
  * A categorical or ordinal attribute always starts a rule that orders its
  * options, in the order the codebook lists them. Ascending or descending
@@ -438,39 +456,31 @@ export const sortRuleGroups = ({
         label: nodeType.label,
         ...(color !== undefined && { color }),
       };
-      const optionsOf = (dynamic: boolean) =>
-        attributes
-          .filter((attribute) => (attribute.dynamic === true) === dynamic)
-          .map((attribute) => attributeOption(nodeType.id, attribute));
       return [
         {
           id: `${nodeType.id}-attributes`,
           label: intl.formatMessage(entityGroupMessages.attributes),
           entity,
-          options: optionsOf(false),
-        },
-        {
-          id: `${nodeType.id}-dynamic`,
-          label: intl.formatMessage(attributeGroupMessages.dynamic),
-          entity,
-          options: optionsOf(true),
+          options: attributes.map((attribute) =>
+            attributeOption(nodeType.id, attribute),
+          ),
         },
       ];
     },
   );
   const groups: SortRuleGroup[] = [
     {
-      id: 'functions',
-      label: intl.formatMessage(entityGroupMessages.functions),
-      ordered: true,
-      options: functions,
-    },
-    {
       id: 'node-type',
       label: intl.formatMessage(entityGroupMessages.attributes),
       options: nodeTypes,
     },
     ...ofNodeTypes,
+    {
+      id: FUNCTIONS_GROUP,
+      label: intl.formatMessage(entityGroupMessages.functions),
+      ordered: true,
+      options: functions,
+    },
   ];
   return groups.filter(({ options }) => options.length > 0);
 };

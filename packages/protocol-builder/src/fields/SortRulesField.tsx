@@ -53,6 +53,7 @@ import {
   sortRuleMessages,
   sortsByOrder,
   storedSortRule,
+  withFunctions,
 } from './sortRules.ts';
 import VariablePickerField, {
   type VariablePickerOption,
@@ -346,31 +347,38 @@ function SortRuleRow({
   // whose parameters can be different in each rule, as is one that nothing can
   // be sorted by.
   const pickerGroups = useMemo(() => {
+    // A function that is not offered is listed only as this rule's choice.
+    const unofferedFunctions = unoffered.filter(
+      (option) =>
+        option.isFunction === true &&
+        (option.unusable !== undefined || option.key === key),
+    );
     const used = new Set(
       rules.map((other) => sortRuleKey(other, typed, functions)),
     );
-    return groups.map((group): VariablePickerGroup => ({
-      ...group,
-      options: group.options.map((option) =>
-        pickerOption(
-          option,
-          option.unusable?.reason ??
-            (option.repeatable !== true &&
-            option.key !== key &&
-            used.has(option.key)
-              ? intl.formatMessage(sortRuleMessages.usedByAnotherRule)
-              : undefined),
+    return withFunctions(groups, unofferedFunctions, intl).map(
+      (group): VariablePickerGroup => ({
+        ...group,
+        options: group.options.map((option) =>
+          pickerOption(
+            option,
+            option.unusable?.reason ??
+              (option.repeatable !== true &&
+              option.key !== key &&
+              used.has(option.key)
+                ? intl.formatMessage(sortRuleMessages.usedByAnotherRule)
+                : undefined),
+          ),
         ),
-      ),
-    }));
-  }, [functions, groups, intl, key, rules, typed]);
+      }),
+    );
+  }, [functions, groups, intl, key, rules, typed, unoffered]);
   const pickerOptions = useMemo(
     () =>
       unoffered
-        // A function that is not offered is listed only as this rule's choice.
-        .filter((option) => option.unusable !== undefined || option.key === key)
+        .filter((option) => option.isFunction !== true)
         .map((option) => pickerOption(option, option.unusable?.reason)),
-    [key, unoffered],
+    [unoffered],
   );
 
   const choose = (next: unknown) => {

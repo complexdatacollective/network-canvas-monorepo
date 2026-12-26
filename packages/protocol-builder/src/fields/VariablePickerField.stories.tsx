@@ -477,12 +477,7 @@ export const Groups: Story = {
     const headings = [
       ...listbox.querySelectorAll('[data-attribute-group]'),
     ].map((group) => group.getAttribute('data-attribute-group'));
-    await expect(headings).toEqual([
-      'node',
-      'node-dynamic',
-      'ego',
-      'interview',
-    ]);
+    await expect(headings).toEqual(['node', 'ego', 'interview']);
     // Headed by entity, as the Insert attribute menu heads them.
     await expect(
       within(listbox).getByText('Node', { selector: '[data-entity-heading]' }),
@@ -507,12 +502,12 @@ export const Groups: Story = {
       'Select an attribute',
     );
 
-    // A dynamic attribute of the node's type is listed after the node's
-    // attributes, in the colour of its own type, with the border of one.
+    // A dynamic attribute of the node's type is listed among the
+    // node's attributes, in the colour of its own type, with the border of one.
     const nickname = within(listbox).getByRole('option', { name: 'Nickname' });
     await expect(nickname.closest('[data-attribute-group]')).toHaveAttribute(
       'data-attribute-group',
-      'node-dynamic',
+      'node',
     );
     await expect(
       nickname.querySelector(

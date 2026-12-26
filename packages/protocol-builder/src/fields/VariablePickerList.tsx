@@ -332,8 +332,7 @@ const SECTION_HEADING_CLASSES =
   'font-heading flex items-center gap-2 px-4 pt-2 pb-1 text-lg font-extrabold';
 
 /**
- * The heading of a part of a section (Attributes, Dynamic attributes,
- * Functions).
+ * The heading of a part of a section (Attributes, Functions).
  */
 const SUBSECTION_HEADING_CLASSES =
   'px-4 pb-2.5 text-xs font-semibold tracking-wide text-current/70 uppercase';

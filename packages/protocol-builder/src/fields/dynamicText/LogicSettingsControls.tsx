@@ -36,6 +36,7 @@ import {
 import { storedCondition } from '../../rules/conditionScope.ts';
 import {
   type FormAnswerScope,
+  attributesThenFunctions,
   formAnswerGroups,
 } from '../../rules/formAnswerScope.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
@@ -360,7 +361,7 @@ export function LogicKindRow({
             inlineControlWidth="fill"
             component={VariablePickerField}
             {...(formScope === undefined
-              ? { options: attributeOptions }
+              ? attributesThenFunctions(attributeOptions, intl)
               : {
                   groups: formAnswerGroups(
                     attributeOptions,

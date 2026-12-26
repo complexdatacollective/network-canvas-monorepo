@@ -1570,7 +1570,7 @@ describe('how a roster is ordered', () => {
     );
     expect(
       await offeredAttributes(harness.user, attributePickerIn(/Sort rule/)),
-    ).toEqual([functionRowValue('existingOrder', 'node'), AGE, NAME]);
+    ).toEqual([AGE, NAME, functionRowValue('existingOrder', 'node')]);
   });
 
   /**

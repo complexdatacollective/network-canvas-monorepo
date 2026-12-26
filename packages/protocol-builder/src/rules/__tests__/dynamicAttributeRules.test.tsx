@@ -329,7 +329,7 @@ const openEditor = async (
 };
 
 describe('the rule editor', () => {
-  it('lists the dynamic attributes of a node type in a group of their own', async () => {
+  it('lists the dynamic attributes of a node type among its other attributes', async () => {
     const { user, dialog } = await openEditor(nodeRule({ attribute: AGE }));
     const field = await waitFor(() => attributeField('Node attribute', dialog));
     expect(await offeredAttributes(user, field)).toEqual(
@@ -337,16 +337,15 @@ describe('the rule editor', () => {
     );
 
     const popup = await openAttributePicker(user, field);
-    const group = within(popup).getByRole('group', {
-      name: 'Dynamic attributes',
-    });
+    const rows = within(popup).getAllByRole('option');
+    // In the order of their names, whichever kind each is.
+    expect(rows.slice(0, 3).map((row) => row.dataset.attributeId)).toEqual([
+      AGE,
+      GROUP,
+      ALIAS,
+    ]);
     expect(
-      within(group)
-        .getAllByRole('option')
-        .map((row) => row.dataset.attributeId),
-    ).toEqual([GROUP, ALIAS, DOUBLE]);
-    expect(
-      within(group).getByRole('option', { name: /Double/ }),
+      within(popup).getByRole('option', { name: /Double/ }),
     ).toHaveAccessibleDescription('Dynamic attribute, type: Number');
   });
 

@@ -270,7 +270,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One ordered list of sort rules. Each rule chooses what it sorts by in its “Sort by” list: a function, the node type, or an attribute or a dynamic attribute of one node type. The list has the functions first, with Existing order at the top, and then the attributes and dynamic attributes under the name of their node type. A choice that cannot be made is dimmed, and choosing it shows the reason. A function with parameters can be chosen in several rules, and its parameters are shown below its rule. A rule that sorts by node type, or by a categorical or ordinal attribute, puts the values in order in a reorderable list. Any other rule sorts in a direction. The rules apply in the order of the list, and each rule orders the nodes that the rules before it left tied. An empty list is saved as no sort rules.',
+          'One ordered list of sort rules. Each rule chooses what it sorts by in its “Sort by” list: the node type, an attribute of one node type, which can be a dynamic one, or a function. The list has the node type first, then the attributes under the name of their node type, and then the functions, with Existing order at the top. A choice that cannot be made is dimmed, and choosing it shows the reason. A function with parameters can be chosen in several rules, and its parameters are shown below its rule. A rule that sorts by node type, or by a categorical or ordinal attribute, puts the values in order in a reorderable list. Any other rule sorts in a direction. The rules apply in the order of the list, and each rule orders the nodes that the rules before it left tied. An empty list is saved as no sort rules.',
       },
     },
   },
@@ -342,8 +342,8 @@ export const NoRules: Story = {
 
 /**
  * The “Sort by” list of a rule on a stage that shows two node types, left open.
- * The functions are listed first, with Existing order at the top, then the node
- * type, then the attributes and dynamic attributes of each node type. The node
+ * The node type is listed first, then the attributes of each node type,
+ * dynamic ones among them, then the functions, with Existing order at the top. The node
  * type is dimmed, because the first rule already sorts by it.
  */
 export const SortByListOpen: Story = {
@@ -358,6 +358,12 @@ export const SortByListOpen: Story = {
         .getAllByRole('option')
         .map((option) => option.dataset.attributeId),
     ).toEqual([
+      NODE_TYPE_SORT_KEY,
+      JSON.stringify([PERSON, AGE]),
+      JSON.stringify([PERSON, CONTACT_TYPE]),
+      JSON.stringify([PERSON, NAME]),
+      JSON.stringify([PERSON, SECRET_INITIALS]),
+      JSON.stringify([FAMILY_MEMBER, RELATIONSHIP]),
       functionRowValue('existingOrder', 'node'),
       functionRowValue('nodeNumber', 'node'),
       functionRowValue('findAttribute', 'node'),
@@ -369,12 +375,6 @@ export const SortByListOpen: Story = {
       functionRowValue('divide', undefined),
       functionRowValue('average', undefined),
       functionRowValue('yearsSince', undefined),
-      NODE_TYPE_SORT_KEY,
-      JSON.stringify([PERSON, CONTACT_TYPE]),
-      JSON.stringify([PERSON, NAME]),
-      JSON.stringify([PERSON, AGE]),
-      JSON.stringify([PERSON, SECRET_INITIALS]),
-      JSON.stringify([FAMILY_MEMBER, RELATIONSHIP]),
     ]);
     await expect(
       within(list).getByRole('option', { name: 'Existing order' }),

@@ -547,17 +547,13 @@
     "defaultMessage": "{ruleCount, plural, one {Changing the kind of answer removed a rule that does not carry over: {ruleNames}.} other {Changing the kind of answer removed rules that do not carry over: {ruleNames}.}}",
     "description": "Shown after the researcher changes the kind of answer an attribute they are inventing holds, when rules they had already written for it cannot be kept — either the new kind does not accept them, or they compare this answer with another attribute that is no longer comparable. ruleNames is the list of rule names, already translated."
   },
-  "protocolBuilder.attributeGroups.dynamic": {
-    "defaultMessage": "Dynamic attributes",
-    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the dynamic attributes of one node, of one edge, of the participant, or, under the heading “Interview”, of the interview itself. A dynamic attribute is a value that the codebook defines for one of these, such as a nickname or an age, and that is worked out during the interview from other values. It can be shown wherever an attribute can be shown."
-  },
-  "protocolBuilder.attributeGroups.earlierAnswers": {
-    "defaultMessage": "Answers from earlier stages",
-    "description": "Heading of a group in an attribute list inside a form, above the attributes whose values were recorded before this form."
-  },
   "protocolBuilder.attributeGroups.formAnswers": {
     "defaultMessage": "Answers on this form",
     "description": "Heading of a group in an attribute list inside a form, above the attributes collected by the fields of that form. A rule that uses one of them reads the answer while the participant fills in the form."
+  },
+  "protocolBuilder.attributeGroups.otherAttributes": {
+    "defaultMessage": "Other attributes",
+    "description": "Heading of a group in an attribute list inside a form, below the group “Answers on this form”. It contains the attributes whose values were recorded before this form, and the dynamic attributes. A dynamic attribute is a value that the codebook defines and that is worked out during the interview from other values."
   },
   "protocolBuilder.attributeMenu.attribute": {
     "defaultMessage": "Attribute",
@@ -3633,7 +3629,7 @@
   },
   "protocolBuilder.entityGroups.attributes": {
     "defaultMessage": "Attributes",
-    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes and the dynamic attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID, and its dynamic attributes. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview. A dynamic attribute is worked out during the interview from other values."
   },
   "protocolBuilder.entityGroups.choosesVersion": {
     "defaultMessage": "Use conditional text to show different words for each case",
@@ -3665,7 +3661,7 @@
   },
   "protocolBuilder.entityGroups.interview": {
     "defaultMessage": "Interview",
-    "description": "Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its dynamic attributes, its attributes, such as the interview ID and the protocol name, and functions such as Today’s date."
+    "description": "Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, its dynamic attributes, and functions such as Today’s date."
   },
   "protocolBuilder.entityGroups.labelDescription": {
     "defaultMessage": "Text shown on the node",

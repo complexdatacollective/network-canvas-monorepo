@@ -20,6 +20,7 @@ import {
   type SortSubjectChoice,
   storedSortRule,
   unofferedSortOptions,
+  withFunctions,
 } from '../sortRules.ts';
 
 const PERSON = testTypeId('person');
@@ -110,14 +111,15 @@ const outline = (groups: ReturnType<typeof groupsOf>) =>
   ]);
 
 describe('the groups of the “Sort by” list', () => {
-  it('are the functions, the node type, then the attributes and dynamic attributes of each node type', () => {
-    const [functions, ...others] = outline(groupsOf({}));
+  it('are the node type, the attributes of each node type, dynamic ones included, then the functions', () => {
+    const groups = outline(groupsOf({}));
+    const functions = groups.at(-1);
+    const others = groups.slice(0, -1);
     expect(functions?.slice(0, 2)).toEqual([undefined, 'Functions']);
     expect(functions?.[2]?.[0]).toBe('Existing order');
     expect(others).toEqual([
       [undefined, 'Attributes', ['Node type']],
-      ['Person', 'Attributes', ['Name', 'Closeness']],
-      ['Person', 'Dynamic attributes', ['Nickname', 'Secret']],
+      ['Person', 'Attributes', ['Name', 'Closeness', 'Nickname', 'Secret']],
       ['Place', 'Attributes', ['Address']],
     ]);
   });
@@ -129,17 +131,39 @@ describe('the groups of the “Sort by” list', () => {
       subjects: [PLACE_CHOICE],
     });
     expect(outline(groups)).toEqual([
-      [undefined, 'Functions', ['Existing order']],
       ['Place', 'Attributes', ['Address']],
+      [undefined, 'Functions', ['Existing order']],
     ]);
-    expect(groups[0]?.options[0]?.description).toBe(
+    expect(groups[1]?.options[0]?.description).toBe(
       'The order of the rows in the data file.',
     );
     // The rules of a roster do not name a node type.
-    expect(groups[1]?.options[0]).toMatchObject({
+    expect(groups[0]?.options[0]).toMatchObject({
       key: NAME,
       rule: { property: NAME },
     });
+  });
+
+  it('have a function that is no longer offered at the end, never above the attributes', () => {
+    const deleted = {
+      key: 'deleted',
+      label: 'Deleted function',
+      isFunction: true,
+      rule: {},
+    } as const;
+    const groups = groupsOf({});
+    const added = withFunctions(groups, [deleted], enIntl);
+    expect(added.slice(0, -1)).toEqual(groups.slice(0, -1));
+    expect(added.at(-1)?.options).toEqual([
+      ...(groups.at(-1)?.options ?? []),
+      deleted,
+    ]);
+    expect(
+      outline([...withFunctions(groups.slice(0, 1), [deleted], enIntl)]),
+    ).toEqual([
+      [undefined, 'Attributes', ['Node type']],
+      [undefined, 'Functions', ['Deleted function']],
+    ]);
   });
 
   it('offer the node type to a stage of one type only for a rule that it already has', () => {

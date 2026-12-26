@@ -150,20 +150,26 @@ function EntityGroupsHarness() {
       options: [
         { value: 'node_name', label: 'name', type: 'text' },
         { value: 'node_age', label: 'age', type: 'number' },
+        {
+          value: 'node_nickname',
+          label: 'Nickname',
+          type: 'text',
+          dynamic: true,
+        },
       ],
-    },
-    {
-      id: 'node-dynamic',
-      label: 'Dynamic attributes',
-      entity: node,
-      ordered: true,
-      options: [{ value: 'node_nickname', label: 'Nickname', type: 'text' }],
       action: {
         label: 'Create dynamic attribute',
         description:
           'The new dynamic attribute is added to the Person node type.',
         onAction: () => setCreated((count) => count + 1),
       },
+    },
+    {
+      id: 'interview-attributes',
+      label: 'Attributes',
+      entity: { id: 'interview', label: 'Interview' },
+      ordered: true,
+      options: [{ value: 'protocolName', label: 'Protocol name' }],
     },
     {
       id: 'node-functions',
@@ -174,13 +180,6 @@ function EntityGroupsHarness() {
         { value: 'node-number', label: 'Node number' },
         { value: 'find-attribute', label: 'Find attribute (text to look for)' },
       ],
-    },
-    {
-      id: 'interview-attributes',
-      label: 'Attributes',
-      entity: { id: 'interview', label: 'Interview' },
-      ordered: true,
-      options: [{ value: 'protocolName', label: 'Protocol name' }],
     },
   ];
   return (
@@ -206,9 +205,10 @@ function EntityGroupsHarness() {
 
 /**
  * The Insert attribute menu's groups: an entity's heading, in the colour of
- * its type, above its label and all of its groups, each group named with the entity; a
- * row that creates a dynamic attribute; and a function that has parameters,
- * which are written in its pill after it is chosen.
+ * its type, above its label and its attributes, each group named with the
+ * entity; a row that creates a dynamic attribute; and, after every attribute,
+ * the functions, under the entity's heading again. A function that has
+ * parameters is chosen at once, and they are written in its pill.
  */
 export const GroupedByEntity: Story = {
   render: () => <EntityGroupsHarness />,
@@ -217,13 +217,14 @@ export const GroupedByEntity: Story = {
     await canvas.findByRole('combobox', {
       name: 'Find an attribute or function',
     });
-    // One heading for the node, above its label and its three groups.
+    // The node's heading is above its label and its attributes, and again above
+    // its functions, which come after the attributes of the interview.
     await expect(
       canvasElement.querySelectorAll('[data-entity-heading="node"]'),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     await expect(
       canvasElement.querySelectorAll('[data-entity="node"]'),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
     // The label has no heading of its own: its group is named for the node.
     await expect(
       within(canvas.getByRole('group', { name: 'Node' })).getAllByRole(

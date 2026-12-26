@@ -31,14 +31,8 @@ const GROUPS: readonly VariablePickerGroup[] = [
     options: [
       { value: 'node-name', label: 'name', type: 'text' },
       { value: 'node-age', label: 'age', type: 'number' },
+      { value: 'node_nickname', label: 'Nickname', type: 'text' },
     ],
-  },
-  {
-    id: 'node-dynamic',
-    label: 'Dynamic attributes',
-    entity: NODE,
-    ordered: true,
-    options: [{ value: 'node_nickname', label: 'Nickname', type: 'text' }],
   },
   {
     id: 'ego-attributes',

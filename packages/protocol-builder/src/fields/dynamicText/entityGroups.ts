@@ -26,7 +26,6 @@ import type {
 } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import {
-  attributeGroupMessages,
   entityGroupMessages,
   entityHeading,
   interviewHeading,
@@ -458,6 +457,19 @@ const orderedGroup = (
 const hasRows = ({ options, action }: VariablePickerGroup): boolean =>
   options.length > 0 || action !== undefined;
 
+const FUNCTIONS_GROUP = '-functions';
+
+/**
+ * The groups with every group of functions after all the others, whichever
+ * entity it is read on. The list repeats the entity's heading above it.
+ */
+const functionsLast = (
+  groups: readonly VariablePickerGroup[],
+): VariablePickerGroup[] => [
+  ...groups.filter(({ id }) => !id.endsWith(FUNCTIONS_GROUP)),
+  ...groups.filter(({ id }) => id.endsWith(FUNCTIONS_GROUP)),
+];
+
 /** The order of the interview's attributes. */
 const INTERVIEW_ORDER: readonly string[] = [
   'interviewId',
@@ -469,10 +481,10 @@ const INTERVIEW_ORDER: readonly string[] = [
  * The groups of the Insert attribute menu (design §6, §21): for built-in
  * wording, first its contextual attributes, in the order in which its
  * binding names them; then for each entity in context, a node's Label by
- * itself, its attributes, its dynamic attributes by name with the row that
- * creates one, and the functions read on it; then the same for the interview:
- * its dynamic attributes, its attributes, and the functions that are about no
- * entity (Number of nodes, Add, Today's date). An entity that the stage offers
+ * itself, then its attributes, followed by its dynamic attributes by name and the
+ * row that creates one; then the same for the interview; and last
+ * the functions: those read on each entity, then those that are about no entity
+ * (Number of nodes, Add, Today's date). An entity that the stage offers
  * in another setting is listed in its place with its Label disabled and the
  * reason. Without `values`, the same groups with the functions alone, for the
  * rule editor. A value that cannot be shown is listed in its place and carries
@@ -582,23 +594,18 @@ export const entityGroups = (
       }),
       orderedGroup(
         `${role}-attributes`,
-        choicesOf(role, 'attribute').map(optionFor),
+        [
+          ...choicesOf(role, 'attribute'),
+          ...choicesOf(role, 'dynamicAttribute'),
+        ].map(optionFor),
         {
           label: intl.formatMessage(entityGroupMessages.attributes),
-          entity: heading,
-        },
-      ),
-      orderedGroup(
-        `${role}-dynamic`,
-        choicesOf(role, 'dynamicAttribute').map(optionFor),
-        {
-          label: intl.formatMessage(attributeGroupMessages.dynamic),
           entity: heading,
         },
         creation,
       ),
       orderedGroup(
-        `${role}-functions`,
+        `${role}${FUNCTIONS_GROUP}`,
         functionOptionsOf(entityFunctions(source, entity), role),
         {
           label: intl.formatMessage(entityGroupMessages.functions),
@@ -624,59 +631,57 @@ export const entityGroups = (
         ? groupsOf(entity)
         : [];
     });
-  if (accepts?.role !== undefined) return ofEntities.filter(hasRows);
-  return [
-    // In a function's parameter, only the contextual values of the type that
-    // it accepts (`choicesOf`): never a Boolean or categorical one.
-    orderedGroup(
-      'contextual',
-      choicesOf(undefined, 'contextual').map(optionFor),
-      { label: intl.formatMessage(entityGroupMessages.contextual) },
-    ),
-    ...ofEntities,
-    orderedGroup(
-      'interview-dynamic',
-      choicesOf(undefined, 'dynamicAttribute').map(optionFor),
-      {
-        label: intl.formatMessage(attributeGroupMessages.dynamic),
-        entity: interviewHeading(intl),
-      },
-      creationOf(
-        { entity: 'interview' },
-        intl.formatMessage(messages.addsToInterview),
-        (id) => dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
+  if (accepts?.role !== undefined) {
+    return functionsLast(ofEntities.filter(hasRows));
+  }
+  return functionsLast(
+    [
+      // In a function's parameter, only the contextual values of the type that
+      // it accepts (`choicesOf`): never a Boolean or categorical one.
+      orderedGroup(
+        'contextual',
+        choicesOf(undefined, 'contextual').map(optionFor),
+        { label: intl.formatMessage(entityGroupMessages.contextual) },
       ),
-    ),
-    orderedGroup(
-      'interview-attributes',
-      choicesOf(undefined, 'intrinsic')
-        .toSorted(
-          (a, b) =>
-            INTERVIEW_ORDER.indexOf(a.variableId) -
-            INTERVIEW_ORDER.indexOf(b.variableId),
-        )
-        .map(optionFor),
-      {
-        label: intl.formatMessage(entityGroupMessages.attributes),
-        entity: interviewHeading(intl),
-      },
-    ),
-    // Never First letters or Initials: no value of the interview that they
-    // could read is a Text (`dynamicAttributeTypesFor`).
-    orderedGroup(
-      'interview-functions',
-      functionOptionsOf(
-        CONTEXT_FREE_FUNCTIONS.filter(
-          (kind) => kind !== 'numberOfNodes' || hasTypes(source, 'node'),
+      ...ofEntities,
+      orderedGroup(
+        'interview-attributes',
+        [
+          ...choicesOf(undefined, 'intrinsic').toSorted(
+            (a, b) =>
+              INTERVIEW_ORDER.indexOf(a.variableId) -
+              INTERVIEW_ORDER.indexOf(b.variableId),
+          ),
+          ...choicesOf(undefined, 'dynamicAttribute'),
+        ].map(optionFor),
+        {
+          label: intl.formatMessage(entityGroupMessages.attributes),
+          entity: interviewHeading(intl),
+        },
+        creationOf(
+          { entity: 'interview' },
+          intl.formatMessage(messages.addsToInterview),
+          (id) =>
+            dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
         ),
-        undefined,
       ),
-      {
-        label: intl.formatMessage(entityGroupMessages.functions),
-        entity: interviewHeading(intl),
-      },
-    ),
-  ].filter(hasRows);
+      // Never First letters or Initials: no value of the interview that they
+      // could read is a Text (`dynamicAttributeTypesFor`).
+      orderedGroup(
+        `interview${FUNCTIONS_GROUP}`,
+        functionOptionsOf(
+          CONTEXT_FREE_FUNCTIONS.filter(
+            (kind) => kind !== 'numberOfNodes' || hasTypes(source, 'node'),
+          ),
+          undefined,
+        ),
+        {
+          label: intl.formatMessage(entityGroupMessages.functions),
+          entity: interviewHeading(intl),
+        },
+      ),
+    ].filter(hasRows),
+  );
 };
 
 /**

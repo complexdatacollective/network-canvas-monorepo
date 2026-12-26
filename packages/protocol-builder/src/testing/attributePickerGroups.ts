@@ -5,7 +5,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  attributeGroupMessages,
   entityGroupMessages,
   entityHeading,
   interviewHeading,
@@ -64,13 +63,6 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
           type: 'boolean',
           unavailableReason: NO_LABELS,
         },
-      ],
-    },
-    {
-      id: 'node-dynamic',
-      label: intl.formatMessage(attributeGroupMessages.dynamic),
-      entity: entityHeading(intl, 'node', undefined),
-      options: [
         { value: NICKNAME, label: 'Nickname', type: 'text' },
         { value: ADULT, label: 'Adult', type: 'boolean' },
       ],
