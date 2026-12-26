@@ -300,15 +300,17 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
             {
               // skipWaiting activation advances every already-controlled tab,
               // including an interview that deliberately did not request the
-              // update. If its old bundle later requests an old lazy chunk
-              // or sound file, the new worker can read that exact
-              // content-hashed URL from the retained precache.
+              // update. If its old bundle later requests an old lazy chunk,
+              // a sound file or, if it is older than the drawn stage pictures, a
+              // captured stage preview (.4x3), the new worker can read that
+              // exact content-hashed URL from the retained precache.
               // Stable HTML and image URLs such as index.html and PWA icons
               // stay excluded.
               urlPattern: ({ sameOrigin, url }) =>
                 sameOrigin &&
                 url.pathname.startsWith('/assets/') &&
-                /\.(?:js|css|mp3)$/i.test(url.pathname),
+                (/\.(?:js|css|mp3)$/i.test(url.pathname) ||
+                  /\.4x3\.\d+-[^/]+\.webp$/i.test(url.pathname)),
               handler: matchRetainedPwaAsset,
             },
             {

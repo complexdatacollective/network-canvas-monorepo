@@ -156,6 +156,27 @@ describe('StagePicture', () => {
     await waitFor(() => expect(drawnImages()).toEqual([dataUrl('map')]));
   });
 
+  it('draws a supplied image that was read before it was known to be missing', async () => {
+    readBlob.mockResolvedValueOnce(null);
+    const { host, missing } = createHost();
+    render(
+      <EditorHostProvider host={host}>
+        <StagePicture
+          type="Sociogram"
+          settings={settings({ assetId: 'map' })}
+        />
+      </EditorHostProvider>,
+    );
+    await waitFor(() => expect(readBlob).toHaveBeenCalledTimes(1));
+    act(() => missing.set(new Set(['map'])));
+    expect(drawnImages()).toEqual([]);
+
+    readBlob.mockResolvedValue(image('map'));
+    act(() => missing.set(new Set()));
+
+    await waitFor(() => expect(drawnImages()).toEqual([dataUrl('map')]));
+  });
+
   it('does not show one image while another is read', async () => {
     readBlob.mockResolvedValueOnce(image('first'));
     const { host } = createHost();

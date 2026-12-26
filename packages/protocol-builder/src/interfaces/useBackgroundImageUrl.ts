@@ -61,7 +61,10 @@ export function useBackgroundImageUrl(
                 throw error;
               }
             },
-      staleTime: Number.POSITIVE_INFINITY,
+      // No file can mean that it is not yet known to be missing, so it is read
+      // again once the file is supplied.
+      staleTime: ({ state }) =>
+        state.data === null ? 0 : Number.POSITIVE_INFINITY,
       retry: false,
       // Architect reads the file from the browser, so it runs offline too.
       networkMode: 'always',

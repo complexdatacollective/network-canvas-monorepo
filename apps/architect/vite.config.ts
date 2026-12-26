@@ -304,14 +304,17 @@ export default defineConfig(({ command, mode }) => {
             {
               // skipWaiting activation advances every already-controlled tab,
               // not just the fresh tab that requested it. An older app bundle
-              // can therefore ask the new worker for an old lazy chunk. These
-              // filenames are content-hashed, so an exact global cache lookup
-              // is unambiguous and lets that tab keep working offline. Never broaden this to stable HTML or
-              // image URLs such as index.html or PWA icons.
+              // can therefore ask the new worker for an old lazy chunk, or, if
+              // it is older than the drawn stage pictures, for a captured
+              // stage preview (.4x3). These filenames are content-hashed, so an exact global cache lookup
+              // is unambiguous and lets that tab keep working offline. Never
+              // broaden this to stable HTML or image URLs such as index.html
+              // or PWA icons.
               urlPattern: ({ sameOrigin, url }) =>
                 sameOrigin &&
                 url.pathname.startsWith('/assets/') &&
-                /\.(?:js|css)$/i.test(url.pathname),
+                (/\.(?:js|css)$/i.test(url.pathname) ||
+                  /\.4x3\.\d+-[^/]+\.webp$/i.test(url.pathname)),
               handler: matchRetainedPwaAsset,
             },
             {
