@@ -73,6 +73,7 @@ it('does not take the first line in a group for the start of the interview', () 
             type: 'Information',
             label: 'One',
             picture: { colors: {}, background: 'circles' },
+            hasFilter: false,
             links: [{ to: 'next' }],
           },
         ],

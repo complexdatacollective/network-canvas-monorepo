@@ -335,10 +335,7 @@ const StageEditorRoute = () => {
     [cancel, outlineHost],
   );
 
-  const renderHeader = useCallback(
-    () => <StageEditorHeader stageId={stageId} />,
-    [stageId],
-  );
+  const renderHeader = useCallback(() => <StageEditorHeader />, []);
 
   const handleSaved = useCallback(() => {
     setLocation('/protocol');

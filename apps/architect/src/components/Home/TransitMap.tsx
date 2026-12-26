@@ -37,8 +37,6 @@ const ICON_SIZE = 26;
 const LINE_STROKE = 16;
 const LABEL_W = 260;
 const LABEL_EDGE_GAP = 20;
-const INDEX_EDGE_GAP = 10;
-const INDEX_W = 36;
 // How many stations stay mounted at once. The newest sits at ANCHOR_Y and older
 // ones stack upward; anything further up has drifted into the top fade mask.
 // Keeping this bounded stops the DOM growing without limit while the timeline
@@ -201,7 +199,6 @@ export default function TransitMap({ stops, count }: TransitMapProps) {
                   sub={s.sub}
                   isNewest={isNewest}
                   labelLeft={s.absoluteIndex % 2 === 1}
-                  index={s.absoluteIndex}
                   entryDelay={entryDelay}
                 />
               );
@@ -221,7 +218,6 @@ type StationProps = {
   sub: string;
   isNewest: boolean;
   labelLeft: boolean;
-  index: number;
   entryDelay?: number;
 };
 
@@ -233,7 +229,6 @@ function Station({
   sub,
   isNewest,
   labelLeft,
-  index,
   entryDelay,
 }: StationProps) {
   // Stage colours are CSS custom properties, which SVG presentation
@@ -254,13 +249,6 @@ function Station({
     damping: 21,
     mass: 2,
     delay: 0.15 + baseDelay,
-  } as const;
-  const indexSpring = {
-    type: 'spring',
-    stiffness: 110,
-    damping: 21,
-    mass: 2,
-    delay: 0.2 + baseDelay,
   } as const;
 
   return (
@@ -346,31 +334,6 @@ function Station({
                 {sub}
               </div>
             </div>
-          </div>
-        </foreignObject>
-      </motion.g>
-
-      {/* Index marker: slide in from the opposite outer side */}
-      <motion.g
-        initial={shouldEntry ? { x: labelLeft ? 60 : -60, opacity: 0 } : false}
-        animate={{ x: 0, opacity: 1 }}
-        transition={indexSpring}
-      >
-        <foreignObject
-          x={
-            labelLeft
-              ? x + STATION_R + INDEX_EDGE_GAP
-              : x - STATION_R - INDEX_EDGE_GAP - INDEX_W
-          }
-          y={y - 10}
-          width={INDEX_W}
-          height={20}
-        >
-          <div
-            className="font-monospace text-[12px] tracking-widest text-[hsl(220_4%_44%)]"
-            style={{ textAlign: labelLeft ? 'left' : 'right' }}
-          >
-            {String(index + 1).padStart(2, '0')}
           </div>
         </foreignObject>
       </motion.g>

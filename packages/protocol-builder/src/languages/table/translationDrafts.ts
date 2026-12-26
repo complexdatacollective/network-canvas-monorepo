@@ -39,7 +39,6 @@ import { useLanguageName } from '../../display/useLanguageName.ts';
 import {
   useEditorHost,
   useEditorProtocol,
-  useStageNumbers,
 } from '../../host/EditorHostProvider.tsx';
 import { quotedAttributeList } from '../quotedAttribute.ts';
 import {
@@ -153,7 +152,6 @@ export const describeUnusableText = (intl: IntlShape, details: string) =>
 export type Words = Readonly<{
   intl: IntlShape;
   languageName: (locale: LocaleTag) => string;
-  numbersStages: boolean;
 }>;
 
 export type FormStoreApi = NonNullable<ContextType<typeof FormStoreContext>>;
@@ -514,10 +512,9 @@ const useGetProtocol = () => {
 const useWords = () => {
   const intl = useAppIntl();
   const languageName = useLanguageName();
-  const numbersStages = useStageNumbers();
-  const words = useRef<Words>({ intl, languageName, numbersStages });
+  const words = useRef<Words>({ intl, languageName });
   useLayoutEffect(() => {
-    words.current = { intl, languageName, numbersStages };
+    words.current = { intl, languageName };
   });
   return words;
 };

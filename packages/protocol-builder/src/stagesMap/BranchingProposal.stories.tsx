@@ -313,6 +313,7 @@ const toMapItems = (timeline: readonly TimelineItem[]): MapItem[] =>
             { type: entry.type },
             { codebook: sampleProtocol.codebook, stages: [] },
           ),
+          hasFilter: false,
           finish: entry.outcome,
           links: entry.outcome === undefined ? [{ to: 'next' }] : [],
         };

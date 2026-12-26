@@ -220,7 +220,7 @@ describe('the validation-error dialog', () => {
       }),
     ).toBeVisible();
     const problems = within(dialog).getByRole('list', {
-      name: 'Stage 1: Friends',
+      name: 'Stage “Friends”',
     });
     expect(problems).toHaveTextContent('Prompt 2');
     expect(problems).toHaveTextContent('This wording cannot be blank.');

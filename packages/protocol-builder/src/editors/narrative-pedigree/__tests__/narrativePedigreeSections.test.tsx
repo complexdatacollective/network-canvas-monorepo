@@ -168,17 +168,15 @@ const alsoRecording = (
 };
 
 describe('the pedigree a narrative pedigree reads', () => {
-  it('offers the pedigrees that run before it, numbered as the timeline is', async () => {
+  it('offers the pedigrees that run before it', async () => {
     openFixture();
 
     const select = await screen.findByRole('combobox', {
       name: 'Source stage',
     });
-    // The fixture's own pedigree is stage 16 of the interview, and the option
-    // says so: two Family Pedigree stages may carry the same name.
     expect(
       [...select.querySelectorAll('option')].map((option) => option.label),
-    ).toContain('Stage 16 — Family Pedigree');
+    ).toContain('Family Pedigree');
   });
 
   /**

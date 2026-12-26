@@ -6,7 +6,7 @@ import ProblemPlaces from '../ProblemPlaces.tsx';
 const places = [
   {
     key: 'stage-1',
-    name: 'Stage 1: Friends',
+    name: 'Stage “Friends”',
     problems: [
       {
         key: 'text',
@@ -36,7 +36,7 @@ describe('ProblemPlaces', () => {
     render(<ProblemPlaces places={places} />);
 
     const problems = within(
-      screen.getByRole('list', { name: 'Stage 1: Friends' }),
+      screen.getByRole('list', { name: 'Stage “Friends”' }),
     ).getAllByRole('listitem');
     expect(problems.map((problem) => problem.textContent)).toEqual([
       'PromptsPrompt 2The prompt is empty.',

@@ -12,7 +12,7 @@ import type {
   FindingSeverity,
 } from '@codaco/protocol-builder-core/review/contract';
 
-import type { EditorPlace, ProtocolEditorHost } from '../host/editorHost.ts';
+import type { EditorPlace } from '../host/editorHost.ts';
 import type { FindingLocation, FixPlace } from './describeFix.ts';
 
 /**
@@ -94,16 +94,10 @@ export const categoryMessage = (category: FindingCategory): MessageDescriptor =>
 
 const locationMessages = defineMessages({
   stage: {
-    id: 'protocolBuilder.review.location.stage',
-    defaultMessage: 'Stage {position, number} · {label}',
-    description:
-      'Where in the protocol a problem found by the automated protocol review is: one stage. {position} is the stage’s number on the Stages screen; {label} is the stage’s name as the researcher wrote it. The dot is a separator.',
-  },
-  stageWithoutNumber: {
     id: 'protocolBuilder.review.location.stageWithoutNumber',
     defaultMessage: 'Stage · {label}',
     description:
-      'Where in the protocol a problem found by the automated protocol review is: one stage, in an app that does not number the stages. {label} is the stage’s name as the researcher wrote it. The dot is a separator.',
+      'Where in the protocol a problem found by the automated protocol review is: one stage. {label} is the stage’s name as the researcher wrote it. The dot is a separator.',
   },
   codebookType: {
     id: 'protocolBuilder.review.location.codebookType',
@@ -136,16 +130,10 @@ const locationMessages = defineMessages({
       'Where in the protocol a problem found by the automated protocol review is: no one stage or type, but the protocol as a whole.',
   },
   openStage: {
-    id: 'protocolBuilder.review.location.openStage',
-    defaultMessage: 'Open stage {position, number}',
-    description:
-      'Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves. {position} is the stage’s number on the Stages screen.',
-  },
-  openStageWithoutNumber: {
     id: 'protocolBuilder.review.location.openStageWithoutNumber',
     defaultMessage: 'Open stage',
     description:
-      'Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves, in an app that does not number the stages.',
+      'Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves.',
   },
   openStages: {
     id: 'protocolBuilder.review.location.openStages',
@@ -161,19 +149,15 @@ const locationMessages = defineMessages({
   },
 });
 
-type StageNumbering = Pick<ProtocolEditorHost, 'numbersStages'>;
-
-/** Where a problem is, as one line ("Stage 10 · Who knows whom"). */
+/** Where a problem is, as one line ("Stage · Who knows whom"). */
 export const formatLocation = (
   intl: IntlShape,
   location: FindingLocation,
-  { numbersStages }: StageNumbering,
 ): string => {
   if (location.kind === 'stage') {
-    const { position, label } = location;
-    return numbersStages
-      ? intl.formatMessage(locationMessages.stage, { position, label })
-      : intl.formatMessage(locationMessages.stageWithoutNumber, { label });
+    return intl.formatMessage(locationMessages.stage, {
+      label: location.label,
+    });
   }
   if (location.kind === 'codebook') {
     if (location.typeName !== null) {
@@ -199,7 +183,6 @@ export const formatLocation = (
 export const formatLocationLink = (
   intl: IntlShape,
   location: FixPlace,
-  { numbersStages }: StageNumbering,
 ): { place: EditorPlace; label: string } | null => {
   if (location.kind === 'stages') {
     return {
@@ -210,11 +193,7 @@ export const formatLocationLink = (
   if (location.kind === 'stage') {
     return {
       place: location.place,
-      label: numbersStages
-        ? intl.formatMessage(locationMessages.openStage, {
-            position: location.position,
-          })
-        : intl.formatMessage(locationMessages.openStageWithoutNumber),
+      label: intl.formatMessage(locationMessages.openStage),
     };
   }
   if (location.kind === 'codebook') {

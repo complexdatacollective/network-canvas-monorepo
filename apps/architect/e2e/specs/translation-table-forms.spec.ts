@@ -112,7 +112,7 @@ test.describe('the translation table, for text that differs between languages', 
   }) => {
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
-    const form = stageRows(table, /^Stage 1 · About you/);
+    const form = stageRows(table, /^Stage · About you/);
 
     const age = row(form, 'Form Configuration › age › Question');
     await expect(age.getByRole('cell').last()).toHaveText(NOT_USED);
@@ -145,7 +145,7 @@ test.describe('the translation table, for text that differs between languages', 
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
     const text = row(
-      stageRows(table, /^Stage 1 · About you/),
+      stageRows(table, /^Stage · About you/),
       'Form Configuration',
     );
     const [english, spanish] = [
@@ -177,7 +177,7 @@ test.describe('the translation table, for text that differs between languages', 
   }) => {
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
-    const form = stageRows(table, /^Stage 1 · About you/);
+    const form = stageRows(table, /^Stage · About you/);
     const text = row(form, 'Form Configuration');
 
     await text
@@ -261,7 +261,7 @@ test.describe('the translation table, for text that differs between languages', 
       await seed(protocolWithSpanishForm());
       const table = await openTable(page);
       const text = row(
-        stageRows(table, /^Stage 1 · About you/),
+        stageRows(table, /^Stage · About you/),
         'Form Configuration',
       );
       const cell = text.getByRole('cell').nth(1);
@@ -320,7 +320,7 @@ test.describe('the translation table, for text that differs between languages', 
     await seed(protocolWithFormLogic());
     const table = await openTable(page);
     const text = row(
-      stageRows(table, /^Stage 1 · About you/),
+      stageRows(table, /^Stage · About you/),
       'Form Configuration',
     );
 
@@ -366,7 +366,7 @@ test.describe('the translation table, for text that differs between languages', 
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
     const text = row(
-      stageRows(table, /^Stage 1 · About you/),
+      stageRows(table, /^Stage · About you/),
       'Form Configuration',
     );
     await text
@@ -423,7 +423,7 @@ test.describe('the translation table, for text that differs between languages', 
     await seed(protocolWithSpanishForm());
     const table = await openTable(page);
     const text = row(
-      stageRows(table, /^Stage 1 · About you/),
+      stageRows(table, /^Stage · About you/),
       'Form Configuration',
     );
     await text

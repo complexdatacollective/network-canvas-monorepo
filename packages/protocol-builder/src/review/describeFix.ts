@@ -397,8 +397,6 @@ export type FindingLocation =
   | {
       kind: 'stage';
       stageId: string;
-      /** 1-based, as the Stages screen numbers stages. */
-      position: number;
       label: string;
       /** The stage editor. */
       place: EditorPlace;
@@ -423,15 +421,11 @@ export const resolveFindingLocation = (
   finding: Pick<Finding, 'stageId' | 'codebookEntity' | 'codebookTypeId'>,
 ): FindingLocation => {
   if (finding.stageId !== null) {
-    const index = protocol.stages.findIndex(
-      (stage) => stage.id === finding.stageId,
-    );
-    const stage = protocol.stages[index];
+    const stage = protocol.stages.find(({ id }) => id === finding.stageId);
     if (stage) {
       return {
         kind: 'stage',
         stageId: stage.id,
-        position: index + 1,
         label: stage.label,
         place: { page: 'stage', stageId: stage.id },
       };

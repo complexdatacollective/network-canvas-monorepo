@@ -932,15 +932,14 @@ describe('choosing where the interview continues', () => {
       sections: skipLogicOnly,
     });
 
-    // The fourteen stages before this one are not among them, and each of the
-    // five that are is numbered where the researcher will find it.
+    // The fourteen stages before this one are not among them.
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      'Stage 16 — Family Pedigree',
-      'Stage 17 — Narrative Pedigree',
-      'Stage 18 — Network Composer',
-      'Stage 19 — Geospatial',
-      'Stage 20 — Language Chooser',
+      'Family Pedigree',
+      'Narrative Pedigree',
+      'Network Composer',
+      'Geospatial',
+      'Language Chooser',
       'End the interview',
     ]);
   });
@@ -948,8 +947,7 @@ describe('choosing where the interview continues', () => {
   /**
    * A stage the interview does not contain yet is not in the stage order, so
    * only the host knows where it is about to be inserted — and that is what
-   * decides which stages count as later than it, and what they will be
-   * numbered once it exists.
+   * decides which stages count as later than it.
    */
   it('offers a stage being created the stages it will be inserted before', () => {
     renderStageEditor({
@@ -964,11 +962,10 @@ describe('choosing where the interview continues', () => {
 
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      // The stage this one displaces comes after it, and it and the stages
-      // beyond it are all numbered one higher than they are today.
-      'Stage 19 — Network Composer',
-      'Stage 20 — Geospatial',
-      'Stage 21 — Language Chooser',
+      // The stage this one displaces comes after it.
+      'Network Composer',
+      'Geospatial',
+      'Language Chooser',
       'End the interview',
     ]);
   });

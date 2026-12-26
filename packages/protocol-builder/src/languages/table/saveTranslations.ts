@@ -73,14 +73,14 @@ const messages = defineMessages({
     defaultMessage:
       'Saving these translations would leave a problem in {place}, so nothing was saved. Details: {details}',
     description:
-      'Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names that place, such as “Stage 3” or “Node type”. details is the technical description of the problem, in English, kept for support.',
+      'Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names that place, such as “Stage” or “Node type”. details is the technical description of the problem, in English, kept for support.',
   },
   problemInNamedPlace: {
     id: 'protocolBuilder.languages.translationTable.problemInNamedPlace',
     defaultMessage:
       'Saving these translations would leave a problem in {place}, “{name}”, so nothing was saved. Details: {details}',
     description:
-      'Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names the kind of place, such as “Stage 3” or “Node type”, and name is its name, such as the stage’s name. details is the technical description of the problem, in English, kept for support.',
+      'Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names the kind of place, such as “Stage” or “Node type”, and name is its name, such as the stage’s name. details is the technical description of the problem, in English, kept for support.',
   },
 });
 
@@ -190,7 +190,6 @@ const placeIssue = (
     intl,
     after,
     locateTranslation(after, issue.path).place,
-    words,
   );
   return {
     kind: 'elsewhere',

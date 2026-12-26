@@ -122,24 +122,6 @@ describe('what the host adds to the title', () => {
       screen.getByRole('button', { name: 'Guide' }).parentElement,
     ).toContainElement(screen.getByRole('link', { name: 'Documentation' }));
   });
-
-  it('says where the stage is only when the host tells it', () => {
-    const { unmount } = renderStageEditor({
-      stageId: 'information-1',
-      sections: <></>,
-      header: () => (
-        <StageTitle
-          heightVariable={HEIGHT_VARIABLE}
-          position={{ index: 2, total: 9 }}
-        />
-      ),
-    });
-    expect(screen.getByText('Stage 2 of 9')).toBeVisible();
-    unmount();
-
-    openTitle('information-1');
-    expect(screen.queryByText(/^Stage \d/)).toBeNull();
-  });
 });
 
 describe('where the researcher starts', () => {

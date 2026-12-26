@@ -67,7 +67,7 @@ describe('Protocol Summary skip logic', () => {
   it('includes the resolved destination stage', () => {
     renderSkipLogic({ type: 'stage', stageId: DEBRIEF_STAGE_ID });
 
-    expect(destinationRow()).toHaveTextContent('Stage 2 — Debrief');
+    expect(destinationRow()).toHaveTextContent(/Destination\s*Debrief$/);
   });
 
   it('names the destination stage by its name, whatever the default language is', () => {
@@ -76,7 +76,7 @@ describe('Protocol Summary skip logic', () => {
       { defaultLocale: 'fr', locales: ['en', 'fr'] },
     );
 
-    expect(destinationRow()).toHaveTextContent('Stage 2 — Debrief');
+    expect(destinationRow()).toHaveTextContent(/Destination\s*Debrief$/);
     // A stage's name is one plain string, in no particular language, and is
     // read in its own direction.
     expect(screen.getByText('Debrief').tagName).toBe('BDI');

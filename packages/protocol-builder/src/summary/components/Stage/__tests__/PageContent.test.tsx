@@ -51,7 +51,6 @@ const renderStage = (
       <Stage
         id="stage"
         label="A stage"
-        stageNumber={1}
         type={type}
         configuration={{ content }}
       />

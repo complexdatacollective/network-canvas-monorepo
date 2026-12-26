@@ -312,7 +312,7 @@ describe('moving between the cells of the translation table', () => {
 
     const content = await openCell(
       user,
-      /Stage 2 .*Configure content Spanish$/,
+      /Stage · Thanks .*Configure content Spanish$/,
     );
     // Emptied, so that the caret is at the start of the content.
     await user.clear(content);
@@ -827,7 +827,7 @@ describe('a form whose attribute is named in Arabic, in an English interface', (
     );
     await waitFor(() =>
       expect(rowNames()).toEqual([
-        'Stage 1 · About you · Ego Form',
+        'Stage · About you · Ego Form',
         `Form Configuration › ${FSI}${ARABIC_AGE}${PDI} › Question`,
       ]),
     );

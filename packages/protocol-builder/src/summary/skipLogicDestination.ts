@@ -27,12 +27,6 @@ const localeMessages = defineMessages({
     description:
       'Display of a skip-logic destination, preserving the authored stage label.',
   },
-  stage: {
-    id: 'protocolBuilder.skipDestination.stage',
-    defaultMessage: 'Stage {position, number} — {label}',
-    description:
-      'Display of a skip-logic destination, preserving the authored stage label.',
-  },
   untitled: {
     id: 'protocolBuilder.skipDestination.untitled',
     defaultMessage: 'Untitled stage',
@@ -50,7 +44,6 @@ export const getSkipLogicDestinationLabel = (
   stages: StageReference[],
   destination?: SkipLogicDestination,
   intl: IntlShape = defaultIntl,
-  stageNumbers = true,
 ) => {
   if (!destination) {
     return intl.formatMessage(localeMessages.next);
@@ -60,20 +53,11 @@ export const getSkipLogicDestinationLabel = (
     return intl.formatMessage(localeMessages.finish);
   }
 
-  const targetIndex = stages.findIndex(
-    (stage) => stage.id === destination.stageId,
-  );
-  const target = stages[targetIndex];
+  const target = stages.find((stage) => stage.id === destination.stageId);
 
   if (!target) {
     return intl.formatMessage(localeMessages.unknown);
   }
 
-  const label = target.label || intl.formatMessage(localeMessages.untitled);
-  return stageNumbers
-    ? intl.formatMessage(localeMessages.stage, {
-        position: targetIndex + 1,
-        label,
-      })
-    : label;
+  return target.label || intl.formatMessage(localeMessages.untitled);
 };

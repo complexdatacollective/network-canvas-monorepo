@@ -141,25 +141,6 @@ describe('the destinations on offer', () => {
       labels(stageDestinationOptions(stages, { index: 0, isNew: false })),
     ).toEqual([
       'Next available stage',
-      'Stage 2 — Middle',
-      'Stage 3 — Untitled stage',
-      'End the interview',
-    ]);
-  });
-
-  it('names the stages without numbers where the host shows none', () => {
-    expect(
-      labels(
-        stageDestinationOptions(
-          stages,
-          { index: 0, isNew: false },
-          undefined,
-          undefined,
-          false,
-        ),
-      ),
-    ).toEqual([
-      'Next available stage',
       'Middle',
       'Untitled stage',
       'End the interview',
@@ -181,8 +162,8 @@ describe('the destinations on offer', () => {
       ),
     ).toEqual([
       'Next available stage',
-      'Stage 3 — Untitled stage',
-      'Stage 5 — Not eligible',
+      'Untitled stage',
+      'Not eligible',
       'End the interview',
     ]);
   });
@@ -206,19 +187,19 @@ describe('the destinations on offer', () => {
       options.find((option) => option.value === 'route:stage:finish-2'),
     ).toEqual({
       value: 'route:stage:finish-2',
-      label: 'Stage 4 — Not eligible',
+      label: 'Not eligible',
     });
     expect(options.some((option) => option.disabled)).toBe(false);
   });
 
-  it('numbers stages a new one is about to displace by where they will end up', () => {
-    // Inserted at index 1, the stage currently second becomes the third.
+  it('offers the stages that a new one is about to displace', () => {
+    // Inserted at index 1, before the stage that is now the second.
     expect(
       labels(stageDestinationOptions(stages, { index: 1, isNew: true })),
     ).toEqual([
       'Next available stage',
-      'Stage 3 — Middle',
-      'Stage 4 — Untitled stage',
+      'Middle',
+      'Untitled stage',
       'End the interview',
     ]);
   });

@@ -96,7 +96,7 @@ const checkFor = (
   };
 };
 
-const header = () => <StageEditorHeader stageId={STAGE_ID} />;
+const header = () => <StageEditorHeader />;
 
 const mount = (freeze = false) => {
   const frozen: { snapshot?: StageCheckSnapshot; freeze: boolean } = {

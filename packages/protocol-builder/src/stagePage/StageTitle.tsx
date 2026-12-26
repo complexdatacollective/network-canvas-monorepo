@@ -5,7 +5,6 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import StageNameField from '../fields/StageNameField.tsx';
@@ -16,12 +15,6 @@ import { useStageName } from '../naming/useStageName.ts';
 import { usePublishedBlockHeight } from './usePublishedBlockHeight.ts';
 
 const messages = defineMessages({
-  position: {
-    id: 'protocolBuilder.stageTitle.position',
-    defaultMessage: 'Stage {index, number} of {total, number}',
-    description:
-      'Where the stage being edited sits in the interview, shown above its name. index is one-based. A stage is one step of an interview.',
-  },
   stageType: {
     id: 'protocolBuilder.stageTitle.stageType',
     defaultMessage: 'Stage type',
@@ -37,19 +30,16 @@ const messages = defineMessages({
 });
 
 /**
- * The stage being edited, at the top of its page: what kind of stage it is,
- * where it sits in the interview, and what the researcher calls it.
+ * The stage being edited, at the top of its page: what the researcher calls it
+ * and what kind of stage it is.
  *
  * Rendered from the editor's HEADER slot: inside the stage form's provider,
  * because the name is a field of it, and above the form's own fields.
  */
 export default function StageTitle({
-  position,
   walkthrough,
   heightVariable,
 }: Readonly<{
-  /** Where this stage sits in the interview, on a host that shows it. */
-  position?: Readonly<{ index: number; total: number }>;
   /** The button that opens the guide to this type of stage. */
   walkthrough?: ReactNode;
   /**
@@ -113,21 +103,6 @@ export default function StageTitle({
         <h2 id={headingId} className="sr-only">
           {label}
         </h2>
-        {position && (
-          <Paragraph
-            emphasis="muted"
-            className={headingVariants({
-              level: 'label',
-              variant: 'all-caps',
-              margin: 'none',
-            })}
-          >
-            {intl.formatMessage(messages.position, {
-              index: position.index,
-              total: position.total,
-            })}
-          </Paragraph>
-        )}
         <StageNameField proposeName />
         {/*
           What the stage's type is, and the two guides to that type, which is

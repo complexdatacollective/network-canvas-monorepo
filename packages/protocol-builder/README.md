@@ -24,8 +24,6 @@ the host. For example:
   of one stage.
 - `protocol` contains the current protocol and the access of the researcher. An
   editor shows its content read only unless the access is `editing`.
-- `numbersStages` says whether the app shows the number of a stage. Architect
-  does, and Fresco does not. Text that names a stage must follow it.
 
 The two hosts are `apps/architect/src/protocolBuilder/architectEditorHost.ts`
 and the client in `apps/fresco/lib/protocol-editing`. When you add something to

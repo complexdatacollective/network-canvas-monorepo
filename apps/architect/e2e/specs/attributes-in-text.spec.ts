@@ -243,7 +243,7 @@ test.describe('text that names a value that does not exist', () => {
     const table = dialog.getByRole('table', {
       name: /^Everything participants see/,
     });
-    const cellName = /^Stage 2 .*\bConfigure content English$/;
+    const cellName = /^Stage · Welcome .*\bConfigure content English$/;
 
     // Read: the cell shows the name the text recorded.
     const cell = table.getByRole('button', { name: cellName });
@@ -263,7 +263,9 @@ test.describe('text that names a value that does not exist', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' there');
     await table
-      .getByRole('button', { name: /^Stage 3 .*Configure content English$/ })
+      .getByRole('button', {
+        name: /^Stage · Your answers .*Configure content English$/,
+      })
       .click();
     await expect(table.getByRole('button', { name: cellName })).toHaveAttribute(
       'aria-invalid',

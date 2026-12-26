@@ -19,27 +19,13 @@ describe('getSkipLogicDestinationLabel', () => {
     );
   });
 
-  it('resolves a target label and absolute stage number', () => {
+  it('resolves the name of the target', () => {
     expect(
       getSkipLogicDestinationLabel(stages, {
         type: 'stage',
         stageId: 'debrief',
       }),
-    ).toBe('Stage 2 — Debrief');
-  });
-
-  it.each([
-    ['debrief', 'Debrief'],
-    ['untitled', 'Untitled stage'],
-  ])('leaves out the number of %s where the host shows none', (id, name) => {
-    expect(
-      getSkipLogicDestinationLabel(
-        stages,
-        { type: 'stage', stageId: id },
-        undefined,
-        false,
-      ),
-    ).toBe(name);
+    ).toBe('Debrief');
   });
 
   it('uses an explicit label for untitled and missing targets', () => {
@@ -48,7 +34,7 @@ describe('getSkipLogicDestinationLabel', () => {
         type: 'stage',
         stageId: 'untitled',
       }),
-    ).toBe('Stage 3 — Untitled stage');
+    ).toBe('Untitled stage');
     expect(
       getSkipLogicDestinationLabel(stages, {
         type: 'stage',

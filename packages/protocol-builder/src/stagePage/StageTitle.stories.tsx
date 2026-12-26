@@ -32,10 +32,8 @@ const STAGE: SectionDoc = {
  * is answered about and nothing else would notice.
  */
 function StageTitleInTheRoute({
-  position,
   creating = false,
 }: Readonly<{
-  position?: Readonly<{ index: number; total: number }>;
   /** Opens a stage the interview does not contain yet, as the create flow does. */
   creating?: boolean;
 }>) {
@@ -57,13 +55,8 @@ function StageTitleInTheRoute({
   // Above the form element and inside its provider, which is the pair a stage
   // title needs.
   const renderHeader = useCallback(
-    () => (
-      <StageTitle
-        {...(position === undefined ? {} : { position })}
-        heightVariable="--stage-title-height"
-      />
-    ),
-    [position],
+    () => <StageTitle heightVariable="--stage-title-height" />,
+    [],
   );
 
   return (
@@ -114,11 +107,10 @@ const meta = {
     docs: {
       description: {
         component:
-          'The stage being edited, at the top of its page: a picture of the interface, where the stage sits in the interview, its name at hero size, what kind of stage it is and where that interface is documented. It is drawn in the editor’s header slot, above the form and inside the form’s own provider, because the name is a field of that form.',
+          'The stage being edited, at the top of its page: a picture of the interface, its name at hero size, what kind of stage it is and where that interface is documented. It is drawn in the editor’s header slot, above the form and inside the form’s own provider, because the name is a field of that form.',
       },
     },
   },
-  args: { position: { index: 3, total: 19 } },
   tags: ['autodocs'],
 } satisfies Meta<typeof StageTitleInTheRoute>;
 
@@ -134,7 +126,6 @@ export const Editing: Story = {
     await awaitPassiveEffects();
     const name = await canvas.findByRole('textbox', { name: 'Stage name' });
     await expect(name).toHaveValue('Welcome to the study');
-    await expect(canvas.getByText('Stage 3 of 19')).toBeInTheDocument();
     await expect(canvas.getByText('Information')).toBeInTheDocument();
     await expect(
       canvas.getByRole('link', { name: 'Documentation' }),
@@ -223,13 +214,12 @@ export const Editing: Story = {
 };
 
 /**
- * A stage being created: no place in the interview to report yet, and a name
- * proposed from what it collects rather than typed by anybody — so there is
- * nothing for the researcher to be dropped into, and the title claims no
+ * A stage being created: its name is proposed from what it collects rather
+ * than typed by anybody, so there is nothing for the researcher to be dropped into, and the title claims no
  * focus.
  */
 export const BeingCreated: Story = {
-  args: { position: undefined, creating: true },
+  args: { creating: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
@@ -243,7 +233,5 @@ export const BeingCreated: Story = {
     // And the cursor is NOT in it: the stage arrives named, so this is an
     // ordinary route arrival and the route's own heading keeps the focus.
     await expect(name).not.toHaveFocus();
-    // Nothing to say about where it sits: the interview does not contain it.
-    await expect(canvas.queryByText(/^Stage \d+ of \d+$/)).toBeNull();
   },
 };
