@@ -226,6 +226,20 @@ describe('a review from the researcher’s own model', () => {
     });
   });
 
+  it('leaves out every part of an answer that is reasoning', () => {
+    expect(
+      extractAnswerJson(
+        `<think>{1}</think>Then<THINK>{2} <think> {3}</THINK>${ANSWER}</think>`,
+      ),
+    ).toBe(ANSWER);
+  });
+
+  it('reads an answer that repeats an unclosed tag without slowing down', () => {
+    const started = performance.now();
+    extractAnswerJson('<think>'.repeat(200_000));
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it('reads the answer of an endpoint that does not stream', async () => {
     const { fetchImpl } = endpoint(
       new Response(
