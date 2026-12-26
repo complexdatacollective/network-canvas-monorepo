@@ -389,7 +389,7 @@ describe('dynamic values in stage text', () => {
       ).toEqual([
         expect.objectContaining({
           message:
-            'This wording chooses between cases by the "Flag" attribute of the node this stage is about, but one of its cases is neither for yes nor for no.',
+            'This wording chooses between cases by the "Flag" attribute of the node this stage is about, but one of its cases is neither for true nor for false.',
         }),
       ]);
     });

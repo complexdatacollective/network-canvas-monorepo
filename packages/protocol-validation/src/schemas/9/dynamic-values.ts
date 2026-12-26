@@ -937,7 +937,7 @@ const typedValueStatus = (
   const cases = givenCases(caseKeysOfVariable(value), caseKeys);
   if ('wrong' in cases) {
     if (value.type === 'boolean') {
-      return wrongCaseProblem(description, 'neither for yes nor for no');
+      return wrongCaseProblem(description, 'neither for true nor for false');
     }
     if (CASED_VARIABLE_TYPES.has(value.type)) {
       return wrongCaseProblem(
