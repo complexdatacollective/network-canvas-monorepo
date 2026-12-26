@@ -10,6 +10,7 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import Section from '@codaco/fresco-ui/Section';
 import {
   assetIndexOf,
@@ -130,7 +131,12 @@ export default function ResourceLibrary({
   const readOnly = useEditorReadOnly();
   const unavailable = useImportUnavailable();
   const handleDownload = useResourceDownload();
-  const [previewedId, setPreviewedId] = useState<string | null>(null);
+  const {
+    session: preview,
+    openSession: openPreview,
+    closeSession: closePreview,
+    onSessionExited: onPreviewExited,
+  } = useDialogSession<{ id: string }>();
   const [followedId, setFollowedId] = useState<string>();
   const linkedExists = useEditorProtocol(
     ({ assetManifest = {} }) =>
@@ -138,7 +144,7 @@ export default function ResourceLibrary({
   );
   if (linkedId !== followedId) {
     setFollowedId(linkedId);
-    if (linkedId !== undefined && linkedExists) setPreviewedId(linkedId);
+    if (linkedId !== undefined && linkedExists) openPreview({ id: linkedId });
   }
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -278,7 +284,7 @@ export default function ResourceLibrary({
       >
         <ResourceList
           rootRef={listRef}
-          onPreview={setPreviewedId}
+          onPreview={(id) => openPreview({ id })}
           onDownload={handleDownload}
           onDelete={handleDelete}
           onReplace={handleReplace}
@@ -303,13 +309,15 @@ export default function ResourceLibrary({
           void handleReplaceFileChosen(file);
         }}
       />
-      {previewedId !== null && (
+      {preview !== null && (
         <ResourcePreviewDialog
-          id={previewedId}
+          open={preview.open}
+          id={preview.id}
+          onExitComplete={onPreviewExited}
           onDownload={handleDownload}
           onClose={() => {
-            setPreviewedId(null);
-            if (previewedId === linkedId) onLinkClosed?.();
+            closePreview();
+            if (preview.id === linkedId) onLinkClosed?.();
           }}
         />
       )}
