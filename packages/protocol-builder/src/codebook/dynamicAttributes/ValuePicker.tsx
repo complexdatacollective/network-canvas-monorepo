@@ -354,6 +354,7 @@ export function ValuePicker({
         {...field}
         entityType="node"
         codebook={source.codebook ?? {}}
+        isPartOfField
       />
     );
   }

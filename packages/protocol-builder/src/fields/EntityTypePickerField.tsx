@@ -1163,6 +1163,12 @@ type EntityTypeChoicesProps = Pick<
     onSelect: (typeId: string) => void;
     /** Drawn under the types. */
     children?: ReactNode;
+    /**
+     * Whether this is one of several controls of a field. When it has a problem,
+     * it then asks for the focus of a refused save, which would otherwise go to
+     * the field's first control.
+     */
+    isPartOfField?: boolean;
   }>;
 
 /**
@@ -1190,6 +1196,7 @@ function EntityTypeChoices({
   'aria-invalid': ariaInvalid,
   'aria-labelledby': ariaLabelledBy,
   'aria-required': ariaRequired,
+  isPartOfField = false,
   children,
 }: EntityTypeChoicesProps) {
   const intl = useAppIntl();
@@ -1230,7 +1237,7 @@ function EntityTypeChoices({
   const canTakeFocus = ({ value: typeId }: RuleEntityTypeOption) =>
     !disabled && !(isMissing && typeId === value);
   const errorFocus =
-    ariaInvalid === true
+    isPartOfField && ariaInvalid === true
       ? (options.find(
           (option) => option.value === value && canTakeFocus(option),
         ) ?? options.find(canTakeFocus))
@@ -1543,6 +1550,12 @@ export type CodebookTypePickerFieldProps = CreateFormFieldProps<
      * not have may only not have arrived yet.
      */
     stillReading?: boolean;
+    /**
+     * Whether this is one of several controls of a field. When it has a problem,
+     * it then asks for the focus of a refused save, which would otherwise go to
+     * the field's first control.
+     */
+    isPartOfField?: boolean;
   }
 >;
 
