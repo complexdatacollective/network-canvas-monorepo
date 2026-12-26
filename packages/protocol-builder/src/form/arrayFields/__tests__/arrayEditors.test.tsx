@@ -39,8 +39,8 @@ const OPTIONS_CAPABILITY = {
 };
 
 const SORT_PROPERTIES: PropertyField[] = [
-  { fieldName: 'property', control: 'input', label: 'Property' },
-  { fieldName: 'direction', control: 'input', label: 'Direction' },
+  { fieldName: 'property', control: 'localizedInput', label: 'Property' },
+  { fieldName: 'direction', control: 'localizedInput', label: 'Direction' },
 ];
 
 type ListUser = ReturnType<typeof renderStageEditor>['user'];
@@ -743,7 +743,7 @@ describe('MultiSelect', () => {
   it('refuses a save while a row is missing a column', async () => {
     const { harness } = renderSortRules({
       ...SAVEABLE_STAGE,
-      sortOrder: [{ property: 'name' }],
+      sortOrder: [{ property: { 'en-US': 'name' } }],
     });
 
     expect(await harness.submit()).toBeNull();
@@ -759,14 +759,14 @@ describe('MultiSelect', () => {
       id: harness.seeded.id,
       type: 'Information',
       ...SAVEABLE_STAGE,
-      sortOrder: [{ property: 'name' }],
+      sortOrder: [{ property: { 'en-US': 'name' } }],
     });
   });
 
   it('adds a sort rule to a key an import left holding something else', async () => {
     const { user, draft } = renderSortRules({
       ...SAVEABLE_STAGE,
-      sortOrder: { property: 'name' },
+      sortOrder: { property: { 'en-US': 'name' } },
     });
 
     await user.click(
@@ -791,8 +791,8 @@ describe('a row removal confirm the list stops accepting', () => {
     const { user, draft, stopAcceptingChanges } = renderSortRules({
       ...SAVEABLE_STAGE,
       sortOrder: [
-        { property: 'name', direction: 'asc' },
-        { property: 'age', direction: 'desc' },
+        { property: { 'en-US': 'name' }, direction: { 'en-US': 'asc' } },
+        { property: { 'en-US': 'age' }, direction: { 'en-US': 'desc' } },
       ],
     });
 
@@ -814,8 +814,8 @@ describe('a row removal confirm the list stops accepting', () => {
       ),
     ).toBeInTheDocument();
     expect(draft().sortOrder).toEqual([
-      { property: 'name', direction: 'asc' },
-      { property: 'age', direction: 'desc' },
+      { property: { 'en-US': 'name' }, direction: { 'en-US': 'asc' } },
+      { property: { 'en-US': 'age' }, direction: { 'en-US': 'desc' } },
     ]);
   });
 });
@@ -839,9 +839,21 @@ describe('a list holding rows the researcher cannot tell apart', () => {
     const { user, draft } = renderSortRules({
       ...SAVEABLE_STAGE,
       sortOrder: [
-        { id: first, property: 'name', direction: 'asc' },
-        { id: second, property: 'age', direction: 'desc' },
-        { id: third, property: 'name', direction: 'asc' },
+        {
+          id: first,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
+        {
+          id: second,
+          property: { 'en-US': 'age' },
+          direction: { 'en-US': 'desc' },
+        },
+        {
+          id: third,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
       ],
     });
 
@@ -863,9 +875,21 @@ describe('a list holding rows the researcher cannot tell apart', () => {
 
     await waitFor(() =>
       expect(draft().sortOrder).toEqual([
-        { id: first, property: 'name', direction: 'asc' },
-        { id: third, property: 'name', direction: 'asc' },
-        { id: second, property: 'age', direction: 'desc' },
+        {
+          id: first,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
+        {
+          id: third,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
+        {
+          id: second,
+          property: { 'en-US': 'age' },
+          direction: { 'en-US': 'desc' },
+        },
         { id: expect.any(String) },
       ]),
     );
@@ -882,8 +906,16 @@ describe('a list holding rows the researcher cannot tell apart', () => {
     const { user, draft } = renderSortRules({
       ...SAVEABLE_STAGE,
       sortOrder: [
-        { id: first, property: 'name', direction: 'asc' },
-        { id: second, property: 'name', direction: 'asc' },
+        {
+          id: first,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
+        {
+          id: second,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
       ],
     });
 
@@ -904,9 +936,17 @@ describe('a list holding rows the researcher cannot tell apart', () => {
 
     await waitFor(() =>
       expect(draft().sortOrder).toEqual([
-        { id: first, property: 'name', direction: 'asc' },
+        {
+          id: first,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
         { id: expect.any(String) },
-        { id: second, property: 'name', direction: 'asc' },
+        {
+          id: second,
+          property: { 'en-US': 'name' },
+          direction: { 'en-US': 'asc' },
+        },
       ]),
     );
     await waitFor(() =>

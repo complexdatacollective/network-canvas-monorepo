@@ -12,6 +12,10 @@ import { EntitySubjectPickerField } from '../../fields/EntityTypePickerField.tsx
 import MultiSelect from '../../form/arrayFields/MultiSelect.tsx';
 import { SectionHeaderActionContext } from '../../form/sectionHeaderAction.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
+import {
+  attributeField,
+  chooseAttribute,
+} from '../../testing/attributePicker.ts';
 import { fixtureMessage } from '../../testing/i18n.ts';
 import {
   fixtureStageId,
@@ -133,7 +137,7 @@ const CARDS: SectionCapability = {
 };
 
 const CARD_COLUMNS = [
-  { fieldName: 'variable', label: 'Attribute' },
+  { fieldName: 'variable', control: 'attribute' as const, label: 'Attribute' },
   { fieldName: 'label', control: 'localizedInput' as const, label: 'Label' },
 ];
 
@@ -427,9 +431,8 @@ describe('a capability the researcher switches off', () => {
       await screen.findByRole('button', { name: 'Add new display property' }),
     );
 
-    const attributes = screen.getAllByRole('combobox', { name: 'Attribute' });
-    expect(attributes).toHaveLength(1);
-    await harness.user.selectOptions(attributes[0]!, 'name');
+    // Finds one row only: a second would have a second label.
+    await chooseAttribute(harness.user, attributeField('Attribute'), 'name');
     await harness.user.type(
       screen.getByRole('textbox', { name: 'Label' }),
       'Name',

@@ -275,7 +275,7 @@ export function useColumnSectionShell(
 
 /**
  * The mapped attributes as a list field's options: each offered once, and one
- * already chosen disabled rather than removed, so the list still reads as
+ * already chosen unavailable rather than removed, so the list still reads as
  * every attribute that the roster's people carry.
  *
  * Shared by the two roster sections that pick attributes in rows — card
@@ -284,7 +284,7 @@ export function useColumnSectionShell(
  *
  * `orphans` are appended rather than mixed in: they are not mapped
  * attributes, they are ids the rows still hold (see `useOrphanedColumns`), and
- * they arrive already disabled so nothing here can make one choosable.
+ * they arrive with a reason that they cannot be chosen.
  *
  * Attributes that are not known yet and a mapping that maps nothing are
  * offered the same way here — as nothing to choose — because a control cannot
@@ -307,7 +307,7 @@ export function useColumnOptionGetter(
       return [
         ...(attributes ?? NO_ATTRIBUTES).map((attribute) =>
           used.has(attribute.value)
-            ? { ...attribute, disabled: true, unavailableReason: usedReason }
+            ? { ...attribute, unavailableReason: usedReason }
             : attribute,
         ),
         ...orphans,
@@ -499,7 +499,6 @@ export function useOrphanedColumns(
         : values.map((value) => ({
             value,
             label: attributeOf(value).name,
-            disabled: true,
             unavailableReason: intl.formatMessage(
               messages.unmappedAttributeReason,
             ),
@@ -560,7 +559,7 @@ function useFocusAfterVanishing(path: string, values: readonly string[]): void {
  * Two things differ from `useOrphanedColumns`, and both follow from the control
  * rather than from the rule.
  *
- * The orphan is offered ENABLED. A row's orphan option is permanently disabled
+ * The orphan can be unchecked. A row's orphan option cannot be chosen at all,
  * because the row can still be repointed or deleted, so nothing is lost by
  * making the stale id unchoosable; a checkbox has neither way out, and
  * unchecking is a click on the control itself. Disabled, the refusal below

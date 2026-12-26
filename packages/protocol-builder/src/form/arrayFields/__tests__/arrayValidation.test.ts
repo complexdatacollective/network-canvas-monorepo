@@ -201,8 +201,8 @@ describe('optionsValidationFor', () => {
 
 describe('makeMultiSelectValidation', () => {
   const { custom } = makeMultiSelectValidation([
-    { fieldName: 'property', label: 'Property' },
-    { fieldName: 'direction', label: 'Direction' },
+    { fieldName: 'property', control: 'attribute', label: 'Property' },
+    { fieldName: 'direction', control: 'attribute', label: 'Direction' },
   ]);
 
   it('passes the unconfigured state', async () => {
@@ -239,8 +239,8 @@ describe('makeMultiSelectValidation', () => {
 
     const { custom: withDangling } = makeMultiSelectValidation(
       [
-        { fieldName: 'property', label: 'Property' },
-        { fieldName: 'direction', label: 'Direction' },
+        { fieldName: 'property', control: 'attribute', label: 'Property' },
+        { fieldName: 'direction', control: 'attribute', label: 'Direction' },
       ],
       [{ fieldName: 'property', values: [NICKNAME], message: MISSING }],
     );
