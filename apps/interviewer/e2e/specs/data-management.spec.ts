@@ -78,7 +78,6 @@ async function writeProtocolWithDynamicAttributes(
   if (person === undefined) throw new Error('the fixture has no node type');
   const [personType, definition] = person;
   const countId = 'b7d0f0c2-1f43-4f0e-9a55-0d6f5d2c1a01';
-  const positionId = 'b7d0f0c2-1f43-4f0e-9a55-0d6f5d2c1a02';
   protocol.codebook.interview = {
     dynamicAttributes: {
       'b7d0f0c2-1f43-4f0e-9a55-0d6f5d2c1a03': {
@@ -99,14 +98,8 @@ async function writeProtocolWithDynamicAttributes(
       'b7d0f0c2-1f43-4f0e-9a55-0d6f5d2c1a04': {
         name: 'position',
         type: 'number',
-        value: {
-          value: dynamicValueNameFor({ kind: 'function', id: positionId }),
-        },
+        value: { value: 'node_number' },
       },
-    },
-    functions: {
-      ...definition.functions,
-      [positionId]: { function: 'nodeNumber', about: 'node' },
     },
   } as (typeof protocol.codebook.node)[string];
   archive.file('protocol.json', JSON.stringify(protocol));

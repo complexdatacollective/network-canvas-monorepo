@@ -129,7 +129,11 @@ const codebook = {
           conditionId: id(42),
         },
         [PERSON_AGE]: { name: 'age', type: 'number', value: result(id(52)) },
-        [POSITION]: { name: 'position', type: 'number', value: result(id(53)) },
+        [POSITION]: {
+          name: 'position',
+          type: 'number',
+          value: { value: 'node_number' },
+        },
         [KNOWS_SOMEONE]: {
           name: 'knows_someone',
           type: 'boolean',
@@ -173,7 +177,6 @@ const codebook = {
           search: { text: 'phone' },
         },
         [id(52)]: { function: 'yearsSince', date: nodeAttribute(BORN) },
-        [id(53)]: { function: 'nodeNumber', about: 'node' },
         [id(57)]: { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
       },
     },
@@ -213,12 +216,11 @@ const codebook = {
     dynamicAttributes: {
       [PEOPLE]: { name: 'people', type: 'number', value: result(id(54)) },
       [PLACES]: { name: 'places', type: 'number', value: result(id(55)) },
-      [DAY]: { name: 'day', type: 'datetime', value: result(id(56)) },
+      [DAY]: { name: 'day', type: 'datetime', value: { value: 'today' } },
     },
     functions: {
       [id(54)]: { function: 'numberOfNodes', nodeType: PERSON },
       [id(55)]: { function: 'numberOfNodes', nodeType: PLACE },
-      [id(56)]: { function: 'today' },
     },
   },
 } as unknown as Codebook;
@@ -425,9 +427,9 @@ test("a Label shows nothing in place of a value that reads today's date when dat
   const showsDay = shown({ kind: 'interviewDynamicAttribute', id: DAY });
   assert.equal(
     labelWithout(
-      `${showsName} (${showsAge}, ${showsAgeAttribute}, ${showsDay})`,
+      `${showsName} (${showsAge}, ${showsAgeAttribute}, ${showsDay}, {today})`,
     ),
-    `${showsName} (, , )`,
+    `${showsName} (, , , )`,
   );
   // Conditional text that a withheld value would choose shows none of its cases.
   const from = labelled(`${showsName}${cases(id(45), ' adult', ' child')}`);

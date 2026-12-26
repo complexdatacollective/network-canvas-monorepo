@@ -53,9 +53,8 @@ export class TextAttributes {
   }
 
   /**
-   * One group of the menu, such as "Ego, Functions": an entity's
-   * attributes, dynamic attributes or functions, the interview's attributes,
-   * or the functions that are about no entity.
+   * One group of the menu, such as "Ego, Functions": the
+   * attributes of an entity or its functions.
    */
   menuGroup(name: string | RegExp): Locator {
     return this.menu().getByRole('group', { name, exact: true });

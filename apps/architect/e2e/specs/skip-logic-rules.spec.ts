@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { CurrentProtocolSchema } from '@codaco/protocol-validation';
 
@@ -199,6 +199,18 @@ const expectNodeRulesWithoutParticipant = async (rule: Locator) => {
   );
 };
 
+/**
+ * Closes the menu of the first parameter of a function, which opens as soon as
+ * the function is chosen. A menu takes the keyboard a moment after it is
+ * drawn, and Escape before then goes to the rule.
+ */
+const closeParameterMenu = async (page: Page) => {
+  const menu = page.getByRole('dialog', { name: 'Choose a value' });
+  await expect(menu.getByRole('combobox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+};
+
 test('rules in a node type’s label compare a function and never ask whether the node is the participant, and the label’s conditions store them', async ({
   architectPage: page,
   seed,
@@ -229,13 +241,8 @@ test('rules in a node type’s label compare a function and never ask whether th
   await expectNodeRulesWithoutParticipant(rule);
 
   // A function's result, compared.
-  await chooseFunction(rule, /^Number of edges/);
-  // The menu of its edge type opens at once. A menu takes the keyboard a
-  // moment after it is drawn, and Escape before then goes to the rule.
-  const edgeTypes = page.getByRole('dialog', { name: 'Choose a value' });
-  await expect(edgeTypes.getByRole('combobox')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(edgeTypes).toBeHidden();
+  await chooseFunction(rule, /^Number of nodes/);
+  await closeParameterMenu(page);
 
   // Another function is chosen from a popover. Escape closes the popover, and
   // not the rule or the function that it already compares.
@@ -249,16 +256,16 @@ test('rules in a node type’s label compare a function and never ask whether th
   await expect(functions).toBeHidden();
   await expect(change).toBeFocused();
   await expect(
-    rule.getByRole('button', { name: /^Edge type, Number of edges/ }),
+    rule.getByRole('button', { name: /^Node type, Number of nodes/ }),
   ).toBeVisible();
   await change.click();
-  await functions.getByRole('option', { name: /^Node number/ }).click();
+  await functions.getByRole('option', { name: /^Number of edges/ }).click();
   await expect(functions).toBeHidden();
-  await expect(change).toBeFocused();
+  await closeParameterMenu(page);
   await finishNumberRule(rule, 'is greater than', 1);
   await expect(
     logic.getByRole('button', {
-      name: 'Edit rule: Node number (function) is greater than 1',
+      name: 'Edit rule: Number of edges (any type) (function) is greater than 1',
     }),
   ).toBeVisible();
 
@@ -287,7 +294,7 @@ test('rules in a node type’s label compare a function and never ask whether th
   const functionId =
     functionRule?.type === 'function' ? functionRule.options.function : '';
   expect(person?.functions?.[functionId]).toEqual({
-    function: 'nodeNumber',
+    function: 'numberOfEdges',
     about: 'node',
   });
 });
@@ -308,7 +315,7 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
     .getByRole('button', { name: 'Create dynamic attribute' })
     .click();
   const editor = new DynamicAttributeEditor(page, 'Person nodes');
-  await editor.describe('Is second', 'Boolean');
+  await editor.describe('Is a couple', 'Boolean');
 
   // Codebook text has no stage, so it never knows whether its node is the
   // participant: only the fields of a Family Pedigree stage’s person form
@@ -319,7 +326,8 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   await expectNodeRulesWithoutParticipant(rule);
 
   // The Boolean is true when its rule matches, here on a function's result.
-  await chooseFunction(rule, 'Node number');
+  await chooseFunction(rule, /^Number of edges/);
+  await closeParameterMenu(page);
   await finishNumberRule(rule, 'is exactly', 2);
   await editor.save();
   await dialog.getByRole('button', { name: 'Save entity' }).click();
@@ -334,14 +342,14 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   const [attribute, ...others] = Object.values(person?.dynamicAttributes ?? {});
   expect(others).toEqual([]);
   if (attribute?.type !== 'boolean') throw new Error('no Boolean attribute');
-  expect(attribute.name).toBe('Is second');
+  expect(attribute.name).toBe('Is a couple');
   const [asked, ...rules] =
     person?.conditions?.[attribute.conditionId]?.rules ?? [];
   expect(rules).toEqual([]);
   if (asked?.type !== 'function') throw new Error('no rule on a function');
   expect(asked.options).toMatchObject({ operator: 'EXACTLY', value: 2 });
   expect(person?.functions?.[asked.options.function]).toEqual({
-    function: 'nodeNumber',
+    function: 'numberOfEdges',
     about: 'node',
   });
 });

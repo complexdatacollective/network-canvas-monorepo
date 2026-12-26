@@ -852,7 +852,7 @@ test.describe('the label of a node type', () => {
       Object.values(saved?.functions ?? {})
         .map((use) => use.function)
         .toSorted(),
-    ).toEqual(['findAttribute', 'findAttribute', 'nodeNumber']);
+    ).toEqual(['findAttribute', 'findAttribute']);
   });
 });
 

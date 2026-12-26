@@ -47,7 +47,7 @@ const FIRST_NAME = attributeName('ego', EGO_FIRST_NAME_ID);
 
 /** What the stage editor and the translation table say about `{ghost}`. */
 const GHOST_PROBLEM =
-  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute\./;
+  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or a contextual attribute\./;
 
 type Stage = CurrentProtocol['stages'][number];
 
@@ -107,6 +107,7 @@ test.describe('the Attribute menu', () => {
         'Interview ID',
         'Protocol name',
         'Interview language',
+        'Today’s date',
         /^Create dynamic attribute/,
       ],
     );
@@ -120,7 +121,6 @@ test.describe('the Attribute menu', () => {
         'Divide (value to divide, divide by)',
         'Average (value, value)',
         'Years since (date)',
-        'Today’s date',
       ],
     );
     await expect(attributes.menuOptions()).toHaveCount(18);
@@ -149,17 +149,11 @@ test.describe('the Attribute menu', () => {
       JSON.stringify(saved).includes(FIRST_NAME),
     );
     const content = contentIn(stage, 'en');
-    // Today's date is a function, which the stage defines beside its text.
-    const [today, ...others] = Object.entries(stage.functions ?? {});
-    expect(others).toEqual([]);
-    if (today === undefined) throw new Error('the stage has no function');
-    const [todayId, definition] = today;
-    expect(definition).toEqual({ function: 'today' });
-    const todayName = dynamicValueNameFor({ kind: 'function', id: todayId });
+    // Today's date is a contextual attribute: the text names it, and the stage
+    // defines nothing beside its text.
+    expect(stage).not.toHaveProperty('functions');
     // A value with no answer shows nothing: the text chooses nothing itself.
-    expect(content).toBe(
-      `Welcome to the study on {${todayName}} for {${FIRST_NAME}}`,
-    );
+    expect(content).toBe(`Welcome to the study on {today} for {${FIRST_NAME}}`);
     expect(switchesIn(content)).toEqual([]);
   });
 
