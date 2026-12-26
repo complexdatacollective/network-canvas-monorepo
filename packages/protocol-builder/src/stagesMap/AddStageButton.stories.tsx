@@ -53,7 +53,7 @@ const Example = ({ isShown, onAdd, zoom }: ExampleProps) => {
             <AddStageButton
               key={spot.edgeId}
               spot={spot}
-              label={LABELS[spot.position] ?? ''}
+              ariaLabel={LABELS[spot.position] ?? ''}
               isTabStop
               isShown={isShown}
               onAdd={onAdd}

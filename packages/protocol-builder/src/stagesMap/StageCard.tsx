@@ -201,7 +201,7 @@ function StageCard({
       )}
       {!isMoving && (
         <MoreButton
-          label={`More actions for “${text.nameOf(stage)}”`}
+          ariaLabel={`More actions for “${text.nameOf(stage)}”`}
           isTabStop={isTabStop}
           isShown={isMenuOpen}
           onOpen={() => handlers.openMenu(id)}

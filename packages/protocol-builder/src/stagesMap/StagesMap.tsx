@@ -43,12 +43,12 @@ type CanvasStagesMapProps = StagesMapProps &
 export default function StagesMap({
   startsAt,
   viewMemory,
-  ...stages
+  ...rest
 }: CanvasStagesMapProps) {
   const intl = useAppIntl();
   const viewportRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const model = useMapModel({ ...stages, viewportRef });
+  const model = useMapModel({ ...rest, viewportRef });
   const { size, items, drawing, isMenuOpen } = model;
   const { panZoom, limits, showWhole, view } = useMapView({
     viewportRef,
@@ -60,15 +60,16 @@ export default function StagesMap({
     startsAt,
     isMenuOpen,
   });
+  const zoomLabels = {
+    zoomOut: { name: intl.formatMessage(messages.zoomOut) },
+    zoomIn: { name: intl.formatMessage(messages.zoomIn) },
+    showWhole: { name: intl.formatMessage(messages.showWhole) },
+  };
   const zoomButtons = useCanvasZoomButtons({
     panZoom,
     limits,
     onShowWhole: showWhole,
-    labels: {
-      zoomOut: { name: intl.formatMessage(messages.zoomOut) },
-      zoomIn: { name: intl.formatMessage(messages.zoomIn) },
-      showWhole: { name: intl.formatMessage(messages.showWhole) },
-    },
+    labels: zoomLabels,
   });
 
   return (

@@ -20,12 +20,12 @@ export default function PageStagesMap({
   coveredTop,
   coveredBottom,
   revealAfter,
-  ...stages
+  ...rest
 }: PageStagesMapProps) {
   const frameRef = useRef<HTMLElement>(null);
   const drawingRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLSpanElement>(null);
-  const model = useMapModel({ ...stages, viewportRef: frameRef });
+  const model = useMapModel({ ...rest, viewportRef: frameRef });
   const { drawing, hasFonts, size } = model;
   const { view, left } = usePageView({
     frameRef,

@@ -367,7 +367,7 @@ export default function MapContents({
     return (
       <AddStageButton
         spot={spot}
-        label={
+        ariaLabel={
           spot.from === undefined
             ? 'Add a stage at the start'
             : `Add a stage after “${text.nameOfStage(spot.from)}”`
@@ -500,8 +500,9 @@ export default function MapContents({
                 onBlur={() => setFocused(null)}
               >
                 <p className="sr-only" lang="en">
-                  Use the arrow keys to go to another stage. Press Shift and F10
-                  to open the menu of a stage.
+                  {
+                    'Use the arrow keys to go to another stage. Press Shift and F10 to open the menu of a stage.'
+                  }
                 </p>
                 {hasFonts && (
                   <MapLines

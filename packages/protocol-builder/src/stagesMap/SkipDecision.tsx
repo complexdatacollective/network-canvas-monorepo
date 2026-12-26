@@ -168,7 +168,7 @@ function SkipDecision({
       </span>
       {!isMoving && decision.guards !== undefined && (
         <MoreButton
-          label={`More actions for the skip logic of “${text.nameOfStage(decision.guards)}”`}
+          ariaLabel={`More actions for the skip logic of “${text.nameOfStage(decision.guards)}”`}
           isTabStop={isTabStop}
           isShown={isMenuOpen}
           onOpen={() => handlers.openMenu(id)}

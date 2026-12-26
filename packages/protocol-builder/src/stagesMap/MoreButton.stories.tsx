@@ -9,7 +9,7 @@ const meta = {
   title: 'Stages map/MoreButton',
   component: MoreButton,
   args: {
-    label: LABEL,
+    ariaLabel: LABEL,
     isTabStop: true,
     isShown: true,
     onOpen: fn(),
@@ -41,8 +41,10 @@ type Story = StoryObj<typeof meta>;
 
 /** Point at the card to see how the button appears while it is hidden. */
 export const Default: Story = {
-  play: async ({ canvasElement, args: { label, onOpen } }) => {
-    const button = within(canvasElement).getByRole('button', { name: label });
+  play: async ({ canvasElement, args: { ariaLabel, onOpen } }) => {
+    const button = within(canvasElement).getByRole('button', {
+      name: ariaLabel,
+    });
     await userEvent.click(button);
     await expect(onOpen).toHaveBeenCalledOnce();
     await expect(button).toBeVisible();
