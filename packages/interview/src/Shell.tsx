@@ -14,13 +14,13 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { Provider, useSelector } from 'react-redux';
 
 import { AppMessage } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import useHasHydrated from '@codaco/fresco-ui/hooks/useHasHydrated';
 import { ThemedRegion } from '@codaco/fresco-ui/ThemedRegion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
@@ -760,9 +760,6 @@ type ShellProps = {
   storedStep?: number;
 };
 
-/** For a store that never changes: only whether this is a hydration does. */
-const subscribeToNothing = () => () => {};
-
 const Shell = ({
   requestedLocales,
   statedLocale,
@@ -911,11 +908,7 @@ const Shell = ({
 
   // Whether this is past the hydration of a server render, which could not read
   // the choice that this tab keeps.
-  const hydrated = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
+  const hydrated = useHasHydrated();
   const stageAtStep =
     currentStep === undefined
       ? undefined
