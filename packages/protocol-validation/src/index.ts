@@ -358,6 +358,7 @@ export {
   CONTEXTUAL_ATTRIBUTES,
   type ContextualAttribute,
   contextualAttributeDefinition,
+  nodeContextualAttributeNamed,
   type ContextualAttributeDefinition,
   type ContextualAttributeRefusal,
   definitionContextualAttributes,

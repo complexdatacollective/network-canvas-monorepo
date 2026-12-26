@@ -34,10 +34,10 @@ export type ContextualAttributeDefinition = Readonly<{
  * and nothing can be recorded in it.
  * - `nodeType`: the codebook node type of a node, by its id. It is exactly one
  *   value, never a list;
- * - `nodeNumber`: the position of a node among the nodes of its type, in the
- *   order in which they were added (1, 2, 3…);
  * - `existingOrder`: the position of a node among all the nodes of the network,
  *   in the order in which they were added, or of a row in its data file;
+ * - `nodeNumber`: the position of a node among the nodes of its type, in the
+ *   order in which they were added (1, 2, 3…);
  * - `interviewId`, `protocolName`: the interview's ID and the protocol's name;
  * - `interviewLanguage`: the language of the interview, by its locale tag. It is
  *   exactly one value. It can change during the interview, and is not saved with
@@ -57,15 +57,6 @@ export const CONTEXTUAL_ATTRIBUTES = {
     recorded: true,
     nameWord: 'type',
   },
-  nodeNumber: {
-    name: 'Node number',
-    description: 'the node number',
-    about: 'node',
-    type: 'number',
-    optional: false,
-    recorded: true,
-    nameWord: 'number',
-  },
   existingOrder: {
     name: 'Existing order',
     description: 'the existing order',
@@ -75,6 +66,15 @@ export const CONTEXTUAL_ATTRIBUTES = {
     recorded: true,
     sortOnly: true,
     inDataFile: true,
+  },
+  nodeNumber: {
+    name: 'Node number',
+    description: 'the node number',
+    about: 'node',
+    type: 'number',
+    optional: false,
+    recorded: true,
+    nameWord: 'number',
   },
   interviewId: {
     name: 'Interview ID',
@@ -128,7 +128,7 @@ export type NodeContextualAttribute = {
     : never;
 }[ContextualAttribute];
 
-/** Every contextual attribute, in the order of the table. */
+/** Every contextual attribute, in the order in which lists show them. */
 export const CONTEXTUAL_ATTRIBUTE_KEYS: readonly ContextualAttribute[] =
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the keys of a const object are exactly ContextualAttribute, which is defined as keyof it
   Object.keys(CONTEXTUAL_ATTRIBUTES) as ContextualAttribute[];
