@@ -124,7 +124,6 @@ function ShellWithSounds({ on }: { on?: boolean }) {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics
-      hideNavigation
       flags={{ isE2E: true }}
       interactionSounds={on}
     />

@@ -34,11 +34,7 @@ import { useStageNavigationAnalytics } from './analytics/useStageNavigationAnaly
 import { GeospatialOfflineIndicator } from './components/GeospatialOfflineIndicator';
 import Navigation, { TEXT_SCALE_OPTIONS } from './components/Navigation';
 import RefusedWriteDialog from './components/RefusedWriteDialog';
-import {
-  StageChromeBottomRow,
-  StageChromeProvider,
-  stageFade,
-} from './components/StageChrome';
+import { StageChromeProvider, stageFade } from './components/StageChrome';
 import StageErrorBoundary from './components/StageErrorBoundary';
 import { CurrentStepProvider } from './contexts/CurrentStepContext';
 import {
@@ -131,7 +127,6 @@ function snapTextScale(scale: number | undefined): number {
 
 type InterviewProps = {
   onExit?: () => void;
-  hideNavigation?: boolean;
   allowStageNavigation?: boolean;
   allowUserScaling?: boolean;
   initialTextScale?: number;
@@ -291,7 +286,6 @@ function CompletedShell({
 
 function ActiveInterview({
   onExit,
-  hideNavigation = false,
   allowStageNavigation,
   allowUserScaling,
   textScale,
@@ -357,17 +351,13 @@ function ActiveInterview({
   const [bottomRowHeight, setBottomRowHeight] = useState(0);
   const chromeStyle: ChromeStyle = {
     '--interview-text-scale': textScale,
-    '--interview-top-row': hideNavigation ? '0px' : `${topRowHeight}px`,
+    '--interview-top-row': `${topRowHeight}px`,
     '--interview-top-start':
-      hideNavigation || sessionControlsWidth === 0
+      sessionControlsWidth === 0
         ? '0px'
         : `calc(${sessionControlsWidth}px + var(--spacing) * 8)`,
-    '--interview-bottom-row': hideNavigation
-      ? '0px'
-      : `calc(${clusterHeight}px + var(--spacing-base) * 4 + var(--interview-bottom-gap))`,
-    '--interview-bottom-row-full': hideNavigation
-      ? '0px'
-      : `${bottomRowHeight}px`,
+    '--interview-bottom-row': `calc(${clusterHeight}px + var(--spacing-base) * 4 + var(--interview-bottom-gap))`,
+    '--interview-bottom-row-full': `${bottomRowHeight}px`,
     '--interview-bottom-gap':
       'calc(var(--spacing-base) * 4 + env(safe-area-inset-bottom))',
   };
@@ -424,12 +414,7 @@ function ActiveInterview({
                         // (status bar/notch) so stage content never slides under
                         // it in an installed PWA; env() is 0 everywhere else.
                         // Below that sits the navigation's progress strip.
-                        className={cx(
-                          'flex min-h-0 min-w-0 flex-1',
-                          hideNavigation
-                            ? 'pt-[env(safe-area-inset-top)]'
-                            : 'pt-[calc(env(safe-area-inset-top)+--spacing(1.5))]',
-                        )}
+                        className="flex min-h-0 min-w-0 flex-1 pt-[calc(env(safe-area-inset-top)+--spacing(1.5))]"
                         initial="initial"
                         animate="animate"
                         exit="exit"
@@ -463,38 +448,31 @@ function ActiveInterview({
                     )}
                   </AnimatePresence>
                 </StageMetadataProvider>
-                {hideNavigation ? (
-                  // Without the navigation, the stage's own controls still
-                  // float in their places.
-                  // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-                  <StageChromeBottomRow aria-label="Screen controls" />
-                ) : (
-                  <Navigation
-                    moveBackward={moveBackward}
-                    moveForward={moveForward}
-                    goToStage={goToStage}
-                    allowStageNavigation={allowStageNavigation}
-                    disableMoveForward={disableMoveForward}
-                    disableMoveBackward={disableMoveBackward}
-                    pulseNext={pulseNext}
-                    screenId={`${displayedStep}:${promptIndex}`}
-                    progress={progress}
-                    onExit={onExit}
-                    reviewMode={reviewMode}
-                    allowUserScaling={allowUserScaling}
-                    // The Language Chooser offers the same choice on screen.
-                    showLanguageSwitcher={
-                      localeOptions.length > 1 &&
-                      stage?.type !== 'LanguageChooser'
-                    }
-                    textScale={textScale}
-                    onTextScaleChange={onTextScaleChange}
-                    onTopRowHeightChange={setTopRowHeight}
-                    onSessionControlsWidthChange={setSessionControlsWidth}
-                    onClusterHeightChange={setClusterHeight}
-                    onBottomRowHeightChange={setBottomRowHeight}
-                  />
-                )}
+                <Navigation
+                  moveBackward={moveBackward}
+                  moveForward={moveForward}
+                  goToStage={goToStage}
+                  allowStageNavigation={allowStageNavigation}
+                  disableMoveForward={disableMoveForward}
+                  disableMoveBackward={disableMoveBackward}
+                  pulseNext={pulseNext}
+                  screenId={`${displayedStep}:${promptIndex}`}
+                  progress={progress}
+                  onExit={onExit}
+                  reviewMode={reviewMode}
+                  allowUserScaling={allowUserScaling}
+                  // The Language Chooser offers the same choice on screen.
+                  showLanguageSwitcher={
+                    localeOptions.length > 1 &&
+                    stage?.type !== 'LanguageChooser'
+                  }
+                  textScale={textScale}
+                  onTextScaleChange={onTextScaleChange}
+                  onTopRowHeightChange={setTopRowHeight}
+                  onSessionControlsWidthChange={setSessionControlsWidth}
+                  onClusterHeightChange={setClusterHeight}
+                  onBottomRowHeightChange={setBottomRowHeight}
+                />
               </StageChromeProvider>
             </InterviewToastProvider>
             {/*
@@ -698,11 +676,6 @@ type ShellProps = {
    * and finish handlers.
    */
   reviewMode?: boolean;
-  /**
-   * Render the interview without the navigation so the stage fills
-   * the viewport. Not intended for production interviews.
-   */
-  hideNavigation?: boolean;
   allowStageNavigation?: boolean;
   /**
    * Let the participant adjust the interview's text size from a settings menu
@@ -779,7 +752,6 @@ const Shell = ({
   completedActions,
   openFinishedAsActive = false,
   reviewMode,
-  hideNavigation,
   allowStageNavigation,
   allowUserScaling,
   initialTextScale,
@@ -1088,7 +1060,6 @@ const Shell = ({
                         >
                           <Interview
                             onExit={onExit}
-                            hideNavigation={hideNavigation}
                             allowStageNavigation={
                               allowStageNavigation &&
                               (currentStep === undefined ||
