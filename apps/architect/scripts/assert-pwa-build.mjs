@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Post-build assertion: a production PWA build must emit the SW + manifest +
 // icons, and every emitted JS chunk must be precached. A missing critical asset
-// breaks the offline boot. Architect precaches all of its own JS (its `globIgnores` leaves out only the bundled Architect 8 under v8/),
+// breaks the offline boot. Architect precaches all of its own JS (its
+// `globIgnores` leaves out only the bundled Architect 8 under v8/),
 // so any excluded chunk is a real regression. Nothing of the dev-only
 // Development protocol may be in the build at all. (Sibling of
 // apps/interviewer/scripts/assert-pwa-build.mjs, which instead checks named
@@ -382,12 +383,16 @@ if (
 if (
   !/\/assets\//.test(assetHandoffRouteSource) ||
   !/js\|css/.test(assetHandoffRouteSource) ||
+  !/4x3/.test(assetHandoffRouteSource) ||
+  !/webp/.test(assetHandoffRouteSource) ||
   !/caches\.match|Reflect\.get\(globalThis,"caches"\)/.test(
     assetHandoffRouteSource,
   ) ||
   !/fetch\(/.test(assetHandoffRouteSource)
 ) {
-  fail('old-bundle JS/CSS cannot fall back to retained precaches');
+  fail(
+    'old-bundle JS/CSS and stage-preview WebPs cannot fall back to retained precaches',
+  );
 }
 if (/index\.html/.test(assetHandoffRouteSource)) {
   fail('exact-hash asset handoff must not search retained HTML shells');
@@ -403,5 +408,5 @@ if (excluded.length > 0) {
 }
 
 console.log(
-  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyArchitectV8.bundled ? `Architect ${legacyArchitectV8.pin.version} bundled at /v8/ outside the precache` : `no Architect 8 bundled (${legacyArchitectV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS handoff; no client claim; lease-gated old-precache cleanup; entry ${entry} + all ${jsAssets.length} JS chunks and ${fontAssets.length} font faces precached`,
+  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyArchitectV8.bundled ? `Architect ${legacyArchitectV8.pin.version} bundled at /v8/ outside the precache` : `no Architect 8 bundled (${legacyArchitectV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS and stage-preview handoff; no client claim; lease-gated old-precache cleanup; entry ${entry} + all ${jsAssets.length} JS chunks and ${fontAssets.length} font faces precached`,
 );

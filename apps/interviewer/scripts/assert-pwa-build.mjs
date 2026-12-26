@@ -610,13 +610,15 @@ if (
   !/\/assets\//.test(assetHandoffRouteSource) ||
   !/js\|css/.test(assetHandoffRouteSource) ||
   !/mp3/.test(assetHandoffRouteSource) ||
+  !/4x3/.test(assetHandoffRouteSource) ||
+  !/webp/.test(assetHandoffRouteSource) ||
   !/caches\.match|Reflect\.get\(globalThis,"caches"\)/.test(
     assetHandoffRouteSource,
   ) ||
   !/fetch\(/.test(assetHandoffRouteSource)
 ) {
   fail(
-    'old-bundle JS/CSS and sound files cannot fall back to retained precaches',
+    'old-bundle JS/CSS, sound files and stage-preview WebPs cannot fall back to retained precaches',
   );
 }
 if (/index\.html/.test(assetHandoffRouteSource)) {
@@ -624,5 +626,5 @@ if (/index\.html/.test(assetHandoffRouteSource)) {
 }
 
 console.log(
-  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyInterviewerV8.bundled ? `Interviewer ${legacyInterviewerV8.pin.version} bundled at /v8/ outside the precache` : `no Interviewer 8 bundled (${legacyInterviewerV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS and sound file handoff; no client claim; lease-gated old-precache cleanup; ${critical.length} critical chunk(s), ${localeChunks.length} lazily loaded locale chunk(s), ${fontAssets.length} font face(s) and ${soundFiles.length} sound file(s) precached; ${deferredChunks.length} on-demand chunk(s) and faker outside the ${initialLoad.size}-chunk initial load`,
+  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyInterviewerV8.bundled ? `Interviewer ${legacyInterviewerV8.pin.version} bundled at /v8/ outside the precache` : `no Interviewer 8 bundled (${legacyInterviewerV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS, sound file and stage-preview handoff; no client claim; lease-gated old-precache cleanup; ${critical.length} critical chunk(s), ${localeChunks.length} lazily loaded locale chunk(s), ${fontAssets.length} font face(s) and ${soundFiles.length} sound file(s) precached; ${deferredChunks.length} on-demand chunk(s) and faker outside the ${initialLoad.size}-chunk initial load`,
 );
