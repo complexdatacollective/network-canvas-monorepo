@@ -234,12 +234,20 @@ step.
 Today's date is read at the same moments. In a finished interview it is the
 date on which the interview finished.
 
-`getLastAvailableAuthoredStageIndex(protocol, network, today)`, and
-`buildStageAvailabilityMap(protocol, network, today)` from
+The language of the interview is known before the first stage is checked. This
+includes a language that the participant chose earlier in the same tab, or that
+the host states.
+
+`getLastAvailableAuthoredStageIndex(protocol, network, today, interviewValues)`,
+and `buildStageAvailabilityMap(protocol, network, today, interviewValues)` from
 `@codaco/interview/stage-availability`, give a host the same route for an
 interview that it has stored. `interviewDate(finishTime)`, which both entry
 points export, gives `today`: pass the interview's finish time, or `null` for
-one that has not finished.
+one that has not finished. `interviewValues` contains the interview's ID, the
+name of the protocol and the language of the interview. Use
+`interviewLanguageAtOpening({ interviewId, localization, requestedLocales, statedLocale })`
+for the language, so that it is the one in which `Shell` opens the interview in
+the same tab.
 
 ### Shell props
 

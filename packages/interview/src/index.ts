@@ -33,6 +33,7 @@ export {
   protocolFieldLayout,
 } from './forms/ProtocolField';
 export { InterfaceTextOverlay } from './localization/InterfaceTextOverlay';
+export { interviewLanguageAtOpening } from './localization/openingLanguage';
 export {
   ProtocolLocalizationProvider,
   useContentLocale,

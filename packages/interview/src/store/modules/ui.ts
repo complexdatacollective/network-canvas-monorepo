@@ -102,8 +102,8 @@ const uiSlice = createSlice({
       state.localePreference === action.payload
         ? state
         : { ...state, localePreference: action.payload },
-    // What the tab's sessionStorage held for this interview when it mounted,
-    // or `null` when it held nothing the protocol still declares.
+    // The preference that the interview opens with (`openingLocalePreference`),
+    // or `null` when there is none that the protocol declares.
     localePreferenceRestored: (
       state,
       action: PayloadAction<LocaleTag | null>,
