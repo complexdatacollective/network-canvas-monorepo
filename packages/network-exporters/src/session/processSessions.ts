@@ -14,6 +14,7 @@ import type { ExportOptions } from '../options';
 import type { ExportFailure } from '../output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
 import { exportedInterviewDate } from '../utils/exportedInterviewDate';
+import { exportedInterviewValues } from '../utils/exportedInterviewValues';
 import { addDynamicAttributeValues } from './addDynamicAttributeValues';
 import { collectProtocolKeys } from './collectProtocolKeys';
 import groupByProtocolKey from './groupByProtocolKey';
@@ -73,6 +74,7 @@ export const processSessions = (
               session,
               protocol,
               exportedInterviewDate(session.sessionVariables),
+              exportedInterviewValues(session.sessionVariables),
             ),
           };
         }),

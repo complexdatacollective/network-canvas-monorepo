@@ -5,6 +5,7 @@ import type {
 import {
   createInterviewReads,
   evaluateNodeLabel,
+  type InterviewValues,
 } from '@codaco/network-query/label-reading';
 import type {
   LocaleTag,
@@ -160,6 +161,8 @@ export const nodeLabeller = (
     ego: NcEgo;
     /** What Today's date is in a Label (`exportedInterviewDate`). */
     date: string | undefined;
+    /** The interview's ID and the protocol's name (`exportedInterviewValues`). */
+    interviewValues: InterviewValues;
   }>,
 ): ((node: NcNode) => string | undefined) => {
   const localization = protocol.localization ?? ENGLISH_ONLY;
@@ -174,6 +177,7 @@ export const nodeLabeller = (
     },
     codebook,
     today: network.date,
+    interviewValues: network.interviewValues,
   });
 
   return (node) => {
@@ -190,6 +194,7 @@ export const nodeLabeller = (
       networkIndex,
       connectivity,
       today,
+      interviewValues: network.interviewValues,
       values,
       readAttribute: (_role, variableId) =>
         isEncryptedAttribute(

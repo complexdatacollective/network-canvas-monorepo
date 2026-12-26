@@ -93,6 +93,7 @@ const labelsOf = async (
         [entityAttributesProperty]: {},
       },
       date: undefined,
+      interviewValues: {},
     }),
   )(nodes);
   return Array.from(fragment.children).map((nodeElement) => {

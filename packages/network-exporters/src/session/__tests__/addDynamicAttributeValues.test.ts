@@ -13,6 +13,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../__tests__/testIds';
+import { exportedInterviewValues } from '../../utils/exportedInterviewValues';
 import { addDynamicAttributeValues } from '../addDynamicAttributeValues';
 
 const PERSON = testTypeId('person');
@@ -84,6 +85,7 @@ describe('addDynamicAttributeValues', () => {
       given,
       { ...protocol, ...currentProtocolLanguages },
       '2025-01-02',
+      {},
     );
     expect(added.nodes.map(({ attributes }) => attributes)).toEqual([
       { [NAME]: 'Ada', [SHOWN]: 'Ada' },
@@ -94,6 +96,36 @@ describe('addDynamicAttributeValues', () => {
     expect(given).toEqual(network());
   });
 
+  it('gives a dynamic attribute of the interview its ID and the name of its protocol', () => {
+    const identified: Codebook = {
+      interview: {
+        dynamicAttributes: {
+          [SHOWN]: {
+            name: 'interview',
+            type: 'text',
+            value: { value: 'interviewId' },
+          },
+          [COUNT]: {
+            name: 'protocol',
+            type: 'text',
+            value: { value: 'protocolName' },
+          },
+        },
+      },
+    };
+    expect(
+      addDynamicAttributeValues(
+        network(),
+        { ...protocol, codebook: identified, ...currentProtocolLanguages },
+        '2025-01-02',
+        exportedInterviewValues({
+          sessionId: 'interview-1',
+          protocolName: 'Study',
+        }),
+      ).ego.attributes,
+    ).toEqual({ [SHOWN]: 'interview-1', [COUNT]: 'Study' });
+  });
+
   it('adds nothing for a schema 8 protocol', () => {
     const given = network();
     expect(
@@ -101,6 +133,7 @@ describe('addDynamicAttributeValues', () => {
         given,
         { ...protocol, schemaVersion: 8 },
         '2025-01-02',
+        {},
       ),
     ).toBe(given);
   });

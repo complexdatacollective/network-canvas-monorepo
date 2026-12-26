@@ -11,6 +11,7 @@ import type { ExportWarning } from '../../output';
 import type { ExportFileNetwork } from '../../session/exportFile';
 import { columnCodebook } from '../../utils/columnCodebook';
 import { exportedInterviewDate } from '../../utils/exportedInterviewDate';
+import { exportedInterviewValues } from '../../utils/exportedInterviewValues';
 import getDataElementGenerator from './generateDataElements';
 import getKeyElementGenerator from './generateKeyElements';
 import { caseIdAttribute, setUpXml } from './helpers';
@@ -84,6 +85,7 @@ async function graphMLGenerator(
       edges: network.edges,
       ego: network.ego,
       date: exportedInterviewDate(network.sessionVariables),
+      interviewValues: exportedInterviewValues(network.sessionVariables),
     }),
   );
   graphElement.appendChild(generateDataElements(network.ego));

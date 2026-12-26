@@ -2,6 +2,7 @@ import {
   createInterviewReads,
   dynamicAttributeReading,
   type InterviewReads,
+  type InterviewValues,
   type RuleSubject,
 } from '@codaco/network-query/label-reading';
 import {
@@ -61,17 +62,24 @@ const withValues = <Entity extends NcEntity>(
  * interview. `network` must be the whole network as the interview recorded
  * it, before an export numbers its nodes and divides it into files: the
  * definitions count nodes and ask about edges. `date` is what Today's date is
- * (`exportedInterviewDate`). The network that is given is not changed. A
+ * (`exportedInterviewDate`), and `interviewValues` the interview's ID and the
+ * protocol's name (`exportedInterviewValues`). The network that is given is not changed. A
  * schema 8 protocol has no dynamic attributes.
  */
 export const addDynamicAttributeValues = (
   network: NcNetwork,
   protocol: ProtocolExportInput,
   date: string | undefined,
+  interviewValues: InterviewValues,
 ): NcNetwork => {
   if (protocol.schemaVersion === 8) return network;
   const { codebook } = protocol;
-  const interview = createInterviewReads({ network, codebook, today: date });
+  const interview = createInterviewReads({
+    network,
+    codebook,
+    today: date,
+    interviewValues,
+  });
   return {
     nodes: network.nodes.map((node) =>
       withValues(
