@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -8,7 +8,6 @@ import {
   defaultLanguageTextProblemOf,
   fallbackLanguageMissingOf,
   labelCollisionsOf,
-  lacksLanguageChooser,
   unreachableLayoutReadsOf,
   unusedAssetsOf,
   variableRoleConflictsOf,
@@ -16,8 +15,10 @@ import {
 import { localizationCoverageOf } from '@codaco/protocol-builder-core/derived/translationRows';
 import { isBuiltInWordingSummary } from '@codaco/protocol-builder-core/download/defaultLanguageText';
 import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
-import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { labelCollisionPlace } from '@codaco/protocol-builder/issues/labelCollisionPlace';
+import { useLanguageChooserAlertShown } from '@codaco/protocol-builder/issues/LanguageChooserAlert';
+import { useLocalizationAlertShown } from '@codaco/protocol-builder/issues/LocalizationAlert';
+import { useTestingTokenOrigin } from '@codaco/protocol-builder/issues/TestingMapboxTokenAlert';
 import type { Issue } from '~/lib/protocol-editing/viewModels';
 
 import { useProtocol } from '../_shell/ProtocolContext';
@@ -110,25 +111,9 @@ const none: readonly Issue[] = [];
 export function useIssues(): readonly Issue[] {
   const intl = useAppIntl();
   const { protocol, source } = useProtocol();
-  const { preferences, resources } = useEditorHost();
-  const { dismissedMissingTranslations, languageChooserNoteDismissed } =
-    preferences;
-  const dismissedAt = useSyncExternalStore(
-    dismissedMissingTranslations.subscribe,
-    dismissedMissingTranslations.getSnapshot,
-    dismissedMissingTranslations.getSnapshot,
-  );
-  const isChooserDismissed = useSyncExternalStore(
-    languageChooserNoteDismissed.subscribe,
-    languageChooserNoteDismissed.getSnapshot,
-    languageChooserNoteDismissed.getSnapshot,
-  );
-  const { apiKeyOrigins } = resources;
-  const origins = useSyncExternalStore(
-    apiKeyOrigins.subscribe,
-    apiKeyOrigins.getSnapshot,
-    apiKeyOrigins.getSnapshot,
-  );
+  const showsTranslations = useLocalizationAlertShown();
+  const showsLanguageChooser = useLanguageChooserAlertShown();
+  const tokenOrigin = useTestingTokenOrigin();
 
   return useMemo((): readonly Issue[] => {
     if (source !== 'draft' || protocol === null) return none;
@@ -178,13 +163,12 @@ export function useIssues(): readonly Issue[] {
       );
     }
 
-    const keys = [...origins.values()];
-    if (keys.includes('retired') || keys.includes('testing')) {
+    if (tokenOrigin !== null) {
       add(
         'mapboxKey',
         'advice',
         intl.formatMessage(
-          keys.includes('retired')
+          tokenOrigin === 'retired'
             ? messages.retiredToken
             : messages.testingToken,
         ),
@@ -225,16 +209,17 @@ export function useIssues(): readonly Issue[] {
       );
     }
 
-    const missing = localizationCoverageOf(protocol).warnings.length;
-    if (missing > (dismissedAt ?? 0)) {
+    if (showsTranslations) {
       add(
         'missingTranslations',
         'advice',
-        intl.formatMessage(messages.translations, { count: missing }),
+        intl.formatMessage(messages.translations, {
+          count: localizationCoverageOf(protocol).warnings.length,
+        }),
         { page: 'translations', missing: { kind: 'any' } },
       );
     }
-    if (lacksLanguageChooser(protocol) && !isChooserDismissed) {
+    if (showsLanguageChooser) {
       add(
         'languageChooser',
         'advice',
@@ -243,5 +228,12 @@ export function useIssues(): readonly Issue[] {
       );
     }
     return found;
-  }, [dismissedAt, intl, isChooserDismissed, origins, protocol, source]);
+  }, [
+    intl,
+    protocol,
+    showsLanguageChooser,
+    showsTranslations,
+    source,
+    tokenOrigin,
+  ]);
 }
