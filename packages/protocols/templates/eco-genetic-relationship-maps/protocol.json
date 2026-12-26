@@ -236,18 +236,11 @@
             "component": "LikertScale",
             "options": [
               {
-                "id": "fe75d89a-c4fb-5b4b-9d9d-ec445ed5f869",
+                "id": "4db36bbc-e9ce-5ebe-9fef-8a903c9b4a6d",
                 "label": {
-                  "en": "Not close"
+                  "en": "Very close"
                 },
-                "value": 1
-              },
-              {
-                "id": "5428552b-b376-5eac-817a-103787b7bbbb",
-                "label": {
-                  "en": "A little close"
-                },
-                "value": 2
+                "value": 4
               },
               {
                 "id": "40bb0c77-a8ca-5e6c-bee7-63d515271d2d",
@@ -257,11 +250,18 @@
                 "value": 3
               },
               {
-                "id": "4db36bbc-e9ce-5ebe-9fef-8a903c9b4a6d",
+                "id": "5428552b-b376-5eac-817a-103787b7bbbb",
                 "label": {
-                  "en": "Very close"
+                  "en": "A little close"
                 },
-                "value": 4
+                "value": 2
+              },
+              {
+                "id": "fe75d89a-c4fb-5b4b-9d9d-ec445ed5f869",
+                "label": {
+                  "en": "Not close"
+                },
+                "value": 1
               }
             ]
           },
@@ -271,32 +271,11 @@
             "component": "LikertScale",
             "options": [
               {
-                "id": "89dff09e-a3d4-5815-9317-35858e68ac90",
+                "id": "3b92394c-da1b-5cc9-a085-e069500ce19a",
                 "label": {
-                  "en": "No contact"
+                  "en": "Daily or almost daily"
                 },
-                "value": 1
-              },
-              {
-                "id": "f3a99356-3aff-50ce-a6fb-0efd9a40981a",
-                "label": {
-                  "en": "Less than once a year"
-                },
-                "value": 2
-              },
-              {
-                "id": "04d4fdc4-0bdb-57a7-a188-e22b75ca4a50",
-                "label": {
-                  "en": "A few times a year"
-                },
-                "value": 3
-              },
-              {
-                "id": "dfc02750-158d-59cf-b2a7-98c62eb91c5f",
-                "label": {
-                  "en": "Monthly"
-                },
-                "value": 4
+                "value": 6
               },
               {
                 "id": "dec526bb-69ea-5e15-9963-7093dd108e12",
@@ -306,11 +285,32 @@
                 "value": 5
               },
               {
-                "id": "3b92394c-da1b-5cc9-a085-e069500ce19a",
+                "id": "dfc02750-158d-59cf-b2a7-98c62eb91c5f",
                 "label": {
-                  "en": "Daily or almost daily"
+                  "en": "Monthly"
                 },
-                "value": 6
+                "value": 4
+              },
+              {
+                "id": "04d4fdc4-0bdb-57a7-a188-e22b75ca4a50",
+                "label": {
+                  "en": "A few times a year"
+                },
+                "value": 3
+              },
+              {
+                "id": "f3a99356-3aff-50ce-a6fb-0efd9a40981a",
+                "label": {
+                  "en": "Less than once a year"
+                },
+                "value": 2
+              },
+              {
+                "id": "89dff09e-a3d4-5815-9317-35858e68ac90",
+                "label": {
+                  "en": "No contact"
+                },
+                "value": 1
               }
             ]
           },

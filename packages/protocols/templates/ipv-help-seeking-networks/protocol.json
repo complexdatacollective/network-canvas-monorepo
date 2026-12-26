@@ -164,11 +164,11 @@
             "component": "RadioGroup",
             "options": [
               {
-                "id": "a626eee5-b56c-5289-9c71-95ed092aa3e3",
+                "id": "15278724-8659-5d52-a9d0-c9a2cde44e56",
                 "label": {
-                  "en": "Not at all safe"
+                  "en": "Completely safe"
                 },
-                "value": 1
+                "value": 3
               },
               {
                 "id": "dd30645d-0377-59e1-85d7-b03d365219b3",
@@ -178,11 +178,11 @@
                 "value": 2
               },
               {
-                "id": "15278724-8659-5d52-a9d0-c9a2cde44e56",
+                "id": "a626eee5-b56c-5289-9c71-95ed092aa3e3",
                 "label": {
-                  "en": "Completely safe"
+                  "en": "Not at all safe"
                 },
-                "value": 3
+                "value": 1
               }
             ]
           },

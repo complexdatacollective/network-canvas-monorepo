@@ -573,31 +573,13 @@
             "component": "LikertScale",
             "options": [
               {
-                "id": "17257e6d-dbe1-5ac5-900e-0a358c686ac4",
+                "id": "ecd934a0-2e43-54ef-8ed6-d5ee588eab6c",
                 "label": {
-                  "en": "Not close",
-                  "es": "No cercana",
-                  "hu": "Nem áll közel"
+                  "en": "Especially close",
+                  "es": "Especialmente cercana",
+                  "hu": "Rendkívül közel áll"
                 },
-                "value": 1
-              },
-              {
-                "id": "655e2169-fee6-5b8d-9823-63a72d027bb6",
-                "label": {
-                  "en": "Somewhat close",
-                  "es": "Algo cercana",
-                  "hu": "Valamennyire közel áll"
-                },
-                "value": 2
-              },
-              {
-                "id": "2c109b74-7728-5df2-848e-e411dc756106",
-                "label": {
-                  "en": "Close",
-                  "es": "Cercana",
-                  "hu": "Közel áll"
-                },
-                "value": 3
+                "value": 5
               },
               {
                 "id": "1d94fb81-41d6-5d3f-8f04-c81cdd43ff59",
@@ -609,13 +591,31 @@
                 "value": 4
               },
               {
-                "id": "ecd934a0-2e43-54ef-8ed6-d5ee588eab6c",
+                "id": "2c109b74-7728-5df2-848e-e411dc756106",
                 "label": {
-                  "en": "Especially close",
-                  "es": "Especialmente cercana",
-                  "hu": "Rendkívül közel áll"
+                  "en": "Close",
+                  "es": "Cercana",
+                  "hu": "Közel áll"
                 },
-                "value": 5
+                "value": 3
+              },
+              {
+                "id": "655e2169-fee6-5b8d-9823-63a72d027bb6",
+                "label": {
+                  "en": "Somewhat close",
+                  "es": "Algo cercana",
+                  "hu": "Valamennyire közel áll"
+                },
+                "value": 2
+              },
+              {
+                "id": "17257e6d-dbe1-5ac5-900e-0a358c686ac4",
+                "label": {
+                  "en": "Not close",
+                  "es": "No cercana",
+                  "hu": "Nem áll közel"
+                },
+                "value": 1
               }
             ]
           },
