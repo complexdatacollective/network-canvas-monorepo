@@ -963,18 +963,11 @@
             "component": "LikertScale",
             "options": [
               {
-                "id": "9c202bee-086e-5db3-8c92-00eb967fca38",
+                "id": "7b7bb423-e58b-5cb0-9516-9f7adc6d7e4f",
                 "label": {
-                  "en": "Not close"
+                  "en": "Very close"
                 },
-                "value": 1
-              },
-              {
-                "id": "f56c9cdc-777d-5039-8748-fd14edfd5a09",
-                "label": {
-                  "en": "Somewhat close"
-                },
-                "value": 2
+                "value": 4
               },
               {
                 "id": "e28f6e85-30b2-585c-9460-2632a907b7f5",
@@ -984,11 +977,18 @@
                 "value": 3
               },
               {
-                "id": "7b7bb423-e58b-5cb0-9516-9f7adc6d7e4f",
+                "id": "f56c9cdc-777d-5039-8748-fd14edfd5a09",
                 "label": {
-                  "en": "Very close"
+                  "en": "Somewhat close"
                 },
-                "value": 4
+                "value": 2
+              },
+              {
+                "id": "9c202bee-086e-5db3-8c92-00eb967fca38",
+                "label": {
+                  "en": "Not close"
+                },
+                "value": 1
               }
             ]
           }
@@ -1146,7 +1146,7 @@
         {
           "id": "6322db56-1879-58c0-9fb8-24e5378c1052",
           "text": {
-            "en": "For each person, tap the band that best describes how close you feel to them, from **not close** to **very close**."
+            "en": "For each person, tap the band that best describes how close you feel to them, from **very close** to **not close**."
           },
           "variable": "99588212-bd4c-502f-af82-e3135ddee321",
           "color": "ord-color-seq-1"

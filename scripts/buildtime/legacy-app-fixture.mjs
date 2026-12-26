@@ -75,23 +75,43 @@ export const writeFiles = (directory, files) => {
   }
 };
 
+const gnuTar = /GNU tar/.test(
+  spawnSync('tar', ['--version'], { encoding: 'utf8' }).stdout ?? '',
+);
+
 /**
- * Pack `directory` as the release lane does; returns the tarball's sha256.
+ * Pack `directory` in the layout of the release lane; returns the tarball's
+ * sha256. The lane needs GNU tar, because its bytes must match a pin. A test
+ * only needs a valid archive, so this also works with the bsdtar of macOS.
  *
  * @param {string} directory
  * @param {string} out
- * @param {string[]} [extraTarArgs]
+ * @param {{ from: string, to: string }} [rename] store the entry `from`
+ *   under the name `to`, which may point outside the archive root
  */
-export const packTarball = (directory, out, extraTarArgs = []) => {
+export const packTarball = (directory, out, rename) => {
+  const renameArgs = [];
+  if (rename) {
+    const pattern = `,^${rename.from.replace(/[.\\/]/g, '\\$&')}$,${rename.to},`;
+    renameArgs.push(
+      ...(gnuTar
+        ? ['--absolute-names', `--transform=s${pattern}`]
+        : ['-P', '-s', pattern]),
+    );
+  }
   const packed = spawnSync(
     'bash',
     [
       '-c',
-      'set -euo pipefail; dir="$1"; out="$2"; shift 2; tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner "$@" -C "$dir" -cf - . | gzip -n > "$out"',
+      'set -euo pipefail; dir="$1"; out="$2"; shift 2; tar "$@" -C "$dir" -cf - . | gzip -n > "$out"',
       'pack',
       directory,
       out,
-      ...extraTarArgs,
+      ...(gnuTar
+        ? ['--sort=name', '--mtime=@0', '--owner=0', '--group=0']
+        : ['--uid', '0', '--gid', '0']),
+      '--numeric-owner',
+      ...renameArgs,
     ],
     { encoding: 'utf8' },
   );
