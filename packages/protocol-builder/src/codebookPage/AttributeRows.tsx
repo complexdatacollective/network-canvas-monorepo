@@ -445,6 +445,23 @@ export const RowDetails = ({
   </TableRow>
 );
 
+/** The row of an open section that has nothing to list. */
+export const EmptySectionRow = ({
+  columnCount,
+  children,
+}: Readonly<{ columnCount: number; children: ReactNode }>) => (
+  <TableRow className="h-auto transition-none hover:bg-transparent!">
+    <TableCell
+      colSpan={columnCount}
+      className="w-auto px-4 py-4 text-sm whitespace-normal"
+    >
+      <Paragraph emphasis="muted" margin="none">
+        {children}
+      </Paragraph>
+    </TableCell>
+  </TableRow>
+);
+
 const Detail = ({
   heading,
   children,

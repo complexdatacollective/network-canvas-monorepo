@@ -1,19 +1,9 @@
 import { type RefObject, useLayoutEffect } from 'react';
 
+import { scrollParent } from '@codaco/fresco-ui/utils/scrollParent';
+
 /** How far the shadow of the table's card reaches beside it. */
 const SHADOW = 12;
-
-/** The element that `element` scrolls in. */
-export const scrollerOf = (element: HTMLElement): HTMLElement | null => {
-  let ancestor = element.parentElement;
-  while (
-    ancestor !== null &&
-    !/auto|scroll/.test(getComputedStyle(ancestor).overflowY)
-  ) {
-    ancestor = ancestor.parentElement;
-  }
-  return ancestor;
-};
 
 /**
  * Everything of the page except what is above the column headings in the width
@@ -57,8 +47,11 @@ export const useCutAboveHeadings = (
     const card = tableRef.current
       ?.querySelector('table')
       ?.closest<HTMLElement>('.publish-colors');
-    const scroller = tableRef.current && scrollerOf(tableRef.current);
-    if (!card || !scroller) return undefined;
+    const scroller = scrollParent(tableRef.current);
+    // Not where the whole window scrolls: only an element inside it is clipped.
+    if (!card || !scroller || scroller === document.documentElement) {
+      return undefined;
+    }
 
     let frame = 0;
     const update = () => {

@@ -6,8 +6,7 @@ import {
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { TableBody } from '@codaco/fresco-ui/Table';
 
 import type { CodebookVariableInlineEditorHandle } from '../codebook/components/CodebookVariableInlineEditor.tsx';
 import type { EntityRef } from '../display/codebookLinks.ts';
@@ -17,6 +16,7 @@ import ReadOnlyAddButton from '../host/ReadOnlyAddButton.tsx';
 import {
   AttributeRow,
   DynamicAttributeRow,
+  EmptySectionRow,
   LabelRow,
 } from './AttributeRows.tsx';
 import {
@@ -386,22 +386,15 @@ const TypeSectionRows = ({
             />
           ))}
           {count === 0 && (
-            <TableRow className="h-auto transition-none hover:bg-transparent!">
-              <TableCell
-                colSpan={columns.length}
-                className="w-auto px-4 py-4 text-sm whitespace-normal"
-              >
-                <Paragraph emphasis="muted" margin="none">
-                  {intl.formatMessage(
-                    filtered
-                      ? messages.noMatchingAttributes
-                      : isInterview
-                        ? messages.noDynamicAttributes
-                        : messages.noAttributes,
-                  )}
-                </Paragraph>
-              </TableCell>
-            </TableRow>
+            <EmptySectionRow columnCount={columns.length}>
+              {intl.formatMessage(
+                filtered
+                  ? messages.noMatchingAttributes
+                  : isInterview
+                    ? messages.noDynamicAttributes
+                    : messages.noAttributes,
+              )}
+            </EmptySectionRow>
           )}
         </>
       )}

@@ -154,5 +154,13 @@ export const Toolbar: Story = {
       expect(top).toBeGreaterThanOrEqual(heading.bottom);
       expect(top).toBeLessThan(heading.bottom + 60);
     });
+    // The rows are scrolled clear of the name line of the section being read.
+    await waitFor(() => {
+      const nameLine = section.closest('td')?.getBoundingClientRect().height;
+      const published = section
+        .closest('table')
+        ?.style.getPropertyValue('--codebook-name-line-height');
+      expect(Number.parseFloat(published ?? '')).toBeCloseTo(nameLine ?? 0, 0);
+    });
   },
 };

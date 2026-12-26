@@ -1,5 +1,5 @@
 import { ChevronDown, Plus } from 'lucide-react';
-import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { Fragment, type ReactNode, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -18,6 +18,7 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { hostBarsStyle } from '../fields/hostBars.ts';
 import ReadOnlyAddButton from '../host/ReadOnlyAddButton.tsx';
 import { useReadOnlyReason } from '../host/ReadOnlyReason.tsx';
+import { usePublishedBlockHeight } from '../stagePage/usePublishedBlockHeight.ts';
 import CodebookFilters from './CodebookFilters.tsx';
 import type { CodebookSidebarProps } from './CodebookSidebar.tsx';
 import SectionEntry from './SectionEntry.tsx';
@@ -38,6 +39,9 @@ const messages = defineMessages({
   },
 });
 
+/** The bar and the table under it, which are placed by the bar's height. */
+const parentOf = (bar: HTMLDivElement) => bar.parentElement;
+
 /**
  * The Codebook page's filters, a menu that moves to a section of the table, and
  * a menu that creates a type, in a bar joined to the top of the table
@@ -56,21 +60,11 @@ const CodebookToolbar = ({
 }: CodebookSidebarProps & Readonly<{ children: ReactNode }>) => {
   const intl = useAppIntl();
   const readOnly = useReadOnlyReason();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const bar = barRef.current;
-    if (!root || !bar) return undefined;
-    const observer = new ResizeObserver(() => {
-      root.style.setProperty(
-        '--codebook-toolbar-height',
-        `${bar.offsetHeight}px`,
-      );
-    });
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, []);
+  const barRef = usePublishedBlockHeight<HTMLDivElement>(
+    '--codebook-toolbar-height',
+    undefined,
+    parentOf,
+  );
   // Whether the open menu closes because of a choice, which moves the focus to
   // a section or into a dialog. Otherwise it goes back to the button.
   const chose = useRef(false);
@@ -87,10 +81,7 @@ const CodebookToolbar = ({
   return (
     // The host's bars are read under other names, because an element cannot add
     // to a custom property that it inherits.
-    <div
-      ref={rootRef}
-      className="[--codebook-host-bottom:var(--protocol-builder-covered-bottom,0px)] [--codebook-host-top:var(--protocol-builder-covered-top,0px)] [--codebook-toolbar-covers:0px] [@media(min-height:38rem)_and_(min-width:40rem)]:[--codebook-toolbar-covers:calc(var(--codebook-toolbar-height,1px)-1px)]"
-    >
+    <div className="[--codebook-host-bottom:var(--protocol-builder-covered-bottom,0px)] [--codebook-host-top:var(--protocol-builder-covered-top,0px)] [--codebook-toolbar-covers:0px] [@media(min-height:38rem)_and_(min-width:40rem)]:[--codebook-toolbar-covers:calc(var(--codebook-toolbar-height,1px)-1px)]">
       <div
         ref={barRef}
         // `before`: covers the rows that pass above the bar, around the bars

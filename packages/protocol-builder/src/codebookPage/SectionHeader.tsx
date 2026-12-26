@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { TableCell, TableRow } from '@codaco/fresco-ui/Table';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
+import { usePublishedBlockHeight } from '../stagePage/usePublishedBlockHeight.ts';
 import type { CodebookSection } from './codebookSections.ts';
 import { useSectionElementIds } from './sectionElements.ts';
 import { SectionIcon } from './SectionIcon.tsx';
@@ -33,6 +34,9 @@ type SectionHeaderProps = Readonly<{
 
 const SEPARATOR = ' · ';
 
+const tableOf = (cell: HTMLTableCellElement) => cell.closest('table');
+const nowhere = () => null;
+
 /**
  * The heading of a section of the codebook, which stays in view while its rows
  * scroll. A cell is sticky, because a row of the table cannot be.
@@ -56,20 +60,11 @@ const SectionHeader = ({
     'bg-[color-mix(in_oklab,var(--selected)_35%,var(--surface))]';
 
   // How tall the name line is, for the rows that are scrolled clear of it.
-  const nameLine = useRef<HTMLTableCellElement>(null);
-  useLayoutEffect(() => {
-    const cell = nameLine.current;
-    const table = cell?.closest('table');
-    if (!pinned || !cell || !table) return undefined;
-    const observer = new ResizeObserver(() => {
-      table.style.setProperty(
-        '--codebook-name-line-height',
-        `${cell.offsetHeight}px`,
-      );
-    });
-    observer.observe(cell);
-    return () => observer.disconnect();
-  }, [pinned]);
+  const nameLine = usePublishedBlockHeight<HTMLTableCellElement>(
+    '--codebook-name-line-height',
+    undefined,
+    pinned ? tableOf : nowhere,
+  );
 
   return (
     <TableRow className="h-auto border-t border-b-0 transition-none">
