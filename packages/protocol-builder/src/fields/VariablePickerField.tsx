@@ -41,7 +41,6 @@ import VariablePickerList, {
   type PickerListWording,
   typeDescriptionFor,
   VARIABLE_PICKER_POPUP_MARKER,
-  type VariablePickerGroup,
   type VariablePickerListProps,
 } from './VariablePickerList.tsx';
 import { VariablePill } from './VariablePill.tsx';
@@ -92,14 +91,6 @@ export type VariablePickerOption = Readonly<{
    * attribute.
    */
   description?: string;
-  /**
-   * The heading that the option is listed under in `VariablePickerField`, for
-   * a list whose attributes belong to several node types and can share a
-   * name. Options without a group are listed first; each group is listed
-   * under its own heading in the order in which it first appears, before the
-   * field's `groups`.
-   */
-  group?: Readonly<{ id: string; label: string }>;
 }>;
 
 export type VariablePickerFieldProps = CreateFormFieldProps<
@@ -267,40 +258,6 @@ export type PickerWording = Partial<
   Record<keyof typeof messages, MessageDescriptor>
 > &
   PickerListWording;
-
-/**
- * The options that name a group, gathered under their groups' headings, in
- * the order in which each group first appears, before the caller's own
- * groups; the rest stay ungrouped.
- */
-const splitOptionGroups = (
-  options: readonly VariablePickerOption[],
-  groups: readonly VariablePickerGroup[] | undefined,
-): Readonly<{
-  options: readonly VariablePickerOption[];
-  groups: readonly VariablePickerGroup[] | undefined;
-}> => {
-  if (options.every((option) => option.group === undefined)) {
-    return { options, groups };
-  }
-  const grouped = new Map<
-    string,
-    { id: string; label: string; options: VariablePickerOption[] }
-  >();
-  for (const option of options) {
-    if (option.group === undefined) continue;
-    const group = grouped.get(option.group.id) ?? {
-      ...option.group,
-      options: [],
-    };
-    group.options.push(option);
-    grouped.set(option.group.id, group);
-  }
-  return {
-    options: options.filter((option) => option.group === undefined),
-    groups: [...grouped.values(), ...(groups ?? [])],
-  };
-};
 
 /**
  * What became of a create the researcher asked for.
@@ -497,10 +454,6 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
   const words = useMemo(
     () => (wording === undefined ? messages : { ...messages, ...wording }),
     [wording],
-  );
-  const listed = useMemo(
-    () => splitOptionGroups(options, groups),
-    [groups, options],
   );
   const scopeId = useId();
   const valueId = `${scopeId}-value`;
@@ -807,8 +760,8 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             open={open}
             onOpenChange={handleOpenChange}
             finalFocus={backToTrigger}
-            options={listed.options}
-            {...(listed.groups === undefined ? {} : { groups: listed.groups })}
+            options={options}
+            {...(groups === undefined ? {} : { groups })}
             {...(actions === undefined ? {} : { actions })}
             {...(optionPill === undefined ? {} : { optionPill })}
             {...(value === undefined ? {} : { value })}

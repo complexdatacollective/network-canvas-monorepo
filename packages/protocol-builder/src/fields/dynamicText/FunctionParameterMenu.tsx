@@ -6,7 +6,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@codaco/fresco-ui/DropdownMenu';
-import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+import { Popover } from '@codaco/fresco-ui/Popover';
 import {
   type DynamicValueRole,
   type FunctionKind,
@@ -15,8 +15,8 @@ import {
 
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import EdgeTypeName from '../EdgeTypeName.tsx';
+import { ListPopoverContent } from '../ListPopoverContent.tsx';
 import NodeTypeName from '../NodeTypeName.tsx';
-import { DROPDOWN_COLLISIONS } from '../popupCollisions.ts';
 import VariablePickerList, {
   type VariablePickerGroup,
 } from '../VariablePickerList.tsx';
@@ -383,15 +383,9 @@ export function FunctionParameterMenu({
         if (!next) onDismiss();
       }}
     >
-      <PopoverContent
+      <ListPopoverContent
         anchor={anchor}
-        side="bottom"
-        align="start"
-        collisionAvoidance={DROPDOWN_COLLISIONS}
-        spacing="none"
         aria-label={MENU_LABEL}
-        className="flex max-h-[min(32rem,var(--available-height))] w-max max-w-[min(32rem,var(--available-width))] min-w-72 flex-col"
-        keepsFocus
         // The slot or field takes the keyboard back itself.
         finalFocus={false}
         data-function-parameter-menu={`${kind}.${parameter.key}`}
@@ -426,7 +420,7 @@ export function FunctionParameterMenu({
             if (!next) onDismiss();
           }}
         />
-      </PopoverContent>
+      </ListPopoverContent>
     </Popover>
   );
 }

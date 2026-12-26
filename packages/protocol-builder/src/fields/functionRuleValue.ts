@@ -1,9 +1,5 @@
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
-import {
-  dynamicValueNameFor,
-  type Functions,
-  type FunctionUse,
-} from '@codaco/protocol-validation';
+import { type Functions, type FunctionUse } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
 import {
@@ -51,10 +47,6 @@ export const storedFunctionRuleValue = (
 export const functionRuleUses = (
   value: FunctionRuleValue,
 ): Functions | undefined => pillUses(value.id, { uses: value.uses });
-
-/** The name of the pill of `value`, as the text of an editor names it. */
-export const functionRulePillName = (value: FunctionRuleValue): string =>
-  dynamicValueNameFor({ kind: 'function', id: value.id });
 
 /**
  * Refuses a function with a parameter that is missing or refused, saying what

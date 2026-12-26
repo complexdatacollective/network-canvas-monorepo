@@ -5,11 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import InlineValueControl from '@codaco/fresco-ui/form/fields/InlineValueControl';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@codaco/fresco-ui/Popover';
+import { Popover, PopoverTrigger } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import { readOwnProperty } from '@codaco/shared-consts';
 
@@ -19,17 +15,17 @@ import {
   functionDescription,
   functionParameters,
 } from './dynamicText/functionCatalog.ts';
-import { functionPillDataOf } from './dynamicText/functionDraft.ts';
+import {
+  functionPillDataOf,
+  functionValueName,
+} from './dynamicText/functionDraft.ts';
 import { newPill } from './dynamicText/functionPill.ts';
 import {
   functionPillOf,
   useFunctionSlots,
 } from './dynamicText/useFunctionSlots.tsx';
-import {
-  functionRulePillName,
-  type FunctionRuleValue,
-} from './functionRuleValue.ts';
-import { DROPDOWN_COLLISIONS } from './popupCollisions.ts';
+import { type FunctionRuleValue } from './functionRuleValue.ts';
+import { ListPopoverContent } from './ListPopoverContent.tsx';
 import VariablePickerList from './VariablePickerList.tsx';
 import { VariablePill, VariablePillDescription } from './VariablePill.tsx';
 
@@ -147,7 +143,7 @@ export default function FunctionRuleField({
   );
 
   if (value !== undefined && use !== undefined) {
-    const name = functionRulePillName(value);
+    const name = functionValueName(value.id);
     const data = { uses: value.uses };
     const hasSlots = editable && functionParameters(use.function).length > 0;
     return (
@@ -204,19 +200,13 @@ export default function FunctionRuleField({
                   {intl.formatMessage(messages.change)}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent
-                side="bottom"
-                align="start"
-                collisionAvoidance={DROPDOWN_COLLISIONS}
-                spacing="none"
+              <ListPopoverContent
                 aria-label={LIST_LABEL}
-                className="flex max-h-[min(32rem,var(--available-height))] w-max max-w-[min(32rem,var(--available-width))] min-w-72 flex-col"
-                keepsFocus
                 // The first slot of a new function takes the keyboard itself.
                 finalFocus={() => !entersSlot.current}
               >
                 {list(true)}
-              </PopoverContent>
+              </ListPopoverContent>
             </Popover>
           )}
         </div>

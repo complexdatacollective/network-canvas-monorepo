@@ -1,9 +1,9 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import type { RichTextInsertState } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+import { Popover } from '@codaco/fresco-ui/Popover';
 
-import { DROPDOWN_COLLISIONS } from '../popupCollisions.ts';
+import { ListPopoverContent } from '../ListPopoverContent.tsx';
 
 /**
  * The accessible name of the list inside an Attribute menu: screen-reader
@@ -40,24 +40,15 @@ export function AttributeMenuPopover({
         if (!next) list?.dismiss();
       }}
     >
-      <PopoverContent
+      <ListPopoverContent
         anchor={anchor}
-        side="bottom"
-        align="start"
-        // A dropdown: above or below, never beside, and as tall as the room
-        // on that side allows (the list scrolls).
-        collisionAvoidance={DROPDOWN_COLLISIONS}
-        spacing="none"
         aria-label={ATTRIBUTE_MENU_LABEL}
-        // As wide and as tall as its content, within the room on screen; the
-        // list scrolls within what is left under the search box.
-        className="flex max-h-[min(40rem,var(--available-height))] w-max max-w-[min(36rem,var(--available-width))] min-w-80 flex-col"
-        keepsFocus
+        className="max-h-[min(40rem,var(--available-height))] max-w-[min(36rem,var(--available-width))] min-w-80"
         // The caret goes back where it was in the text, not to its start.
         finalFocus={() => (openNow.current ? false : commands.returnFocus())}
       >
         {children}
-      </PopoverContent>
+      </ListPopoverContent>
     </Popover>
   );
 }
