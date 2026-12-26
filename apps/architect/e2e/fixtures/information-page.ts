@@ -3,7 +3,7 @@ import {
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
 
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 import { test as base, gotoProtocol } from './architect-test.js';
 import { emptyProtocol, type SeedAsset } from './seed.js';
 
@@ -112,7 +112,7 @@ export const test = base.extend<InformationPageFixtures>({
     await use(async (protocol, files) => {
       await seed(protocol, { assets: files });
       await gotoProtocol(architectPage);
-      await new Timeline(architectPage).openStage(INFORMATION_STAGE_NAME);
+      await new StagesMap(architectPage).openStage(INFORMATION_STAGE_NAME);
     });
   },
 });

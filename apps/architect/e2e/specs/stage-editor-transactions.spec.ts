@@ -11,7 +11,7 @@ import {
   openFieldSettings,
 } from '../pageobjects/editor-sections/forms.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 /**
  * What a stage edit owns.
@@ -86,7 +86,7 @@ async function seedStageWithVariable(
   return editor;
 }
 
-// Re-opens the committed stage. The timeline links to it by id, which the
+// Re-opens the committed stage. The Stages page links to it by id, which the
 // seeded protocol only knows after the first save.
 async function reopenStage(
   architectPage: Parameters<typeof readProtocolJson>[0],
@@ -294,10 +294,10 @@ test('leaving a stage editor does not swallow later codebook edits', async ({
 
   await seedStageWithVariable(architectPage);
 
-  // Entered through the timeline so the editor is a client-side pushState:
+  // Entered through the Stages page so the editor is a client-side pushState:
   // Back is then a popstate the app handles in place, with no reload — the
   // realistic path, and the only one that leaves the store intact.
-  await new Timeline(architectPage).openStage('About You');
+  await new StagesMap(architectPage).openStage('About You');
   await architectPage.goBack();
   await architectPage.waitForURL(/\/protocol$/);
 

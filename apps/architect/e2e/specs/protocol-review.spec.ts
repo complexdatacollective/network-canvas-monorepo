@@ -27,6 +27,7 @@ import {
   SAVED_SYNOPSIS,
 } from '../fixtures/protocol-review.js';
 import { readProtocolJson } from '../helpers/read-store.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
 // The Automated Protocol Review experiment, end to end, against the production
@@ -329,9 +330,7 @@ test.describe('turning the experiment on and off', () => {
   }) => {
     await seed(reviewProtocol());
     await gotoProtocol(page);
-    await expect(
-      page.getByRole('list', { name: 'Protocol stages' }),
-    ).toBeVisible();
+    await expect(new StagesMap(page).region).toBeVisible();
     await expect(reviewButton(page)).toHaveCount(0);
   });
 
@@ -365,9 +364,9 @@ test.describe('turning the experiment on and off', () => {
         hasText: 'This protocol is open in another tab',
       }),
     ).toBeVisible();
-    await expect(
-      secondTab.getByRole('button', { name: /^View stage 1:/ }),
-    ).toBeVisible();
+    const map = new StagesMap(secondTab);
+    await expect(map.region).toBeVisible();
+    await expect(map.addButtons()).toHaveCount(0);
     await expect(reviewButton(secondTab)).toHaveCount(0);
   });
 });

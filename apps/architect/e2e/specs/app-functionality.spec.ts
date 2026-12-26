@@ -9,10 +9,10 @@ import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
-test('keeps actions apart from navigation, and returns project subpages to the timeline', async ({
+test('keeps actions apart from navigation, and returns project subpages to the Stages page', async ({
   architectPage,
   seed,
 }) => {
@@ -109,7 +109,7 @@ test('keeps the steps of an open stage editor out of the history of the protocol
   await gotoProtocol(architectPage);
 
   const editor = new StageEditor(architectPage);
-  await new Timeline(architectPage).openStage('A page to rename');
+  await new StagesMap(architectPage).openStage('A page to rename');
 
   const navigation = architectPage.getByRole('toolbar', {
     name: 'Navigation',
@@ -133,17 +133,17 @@ test('keeps the steps of an open stage editor out of the history of the protocol
 
   await editor.save();
 
-  // …and the save IS one step: the timeline now offers an undo that takes the
+  // …and the save IS one step: the Stages page now offers an undo that takes the
   // whole stage back out.
   await expect(undo).toBeVisible();
   await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
   await expect(redo).toHaveAttribute('aria-disabled', 'true');
 
-  const timeline = new Timeline(architectPage);
-  await expect(timeline.stageCard('Shared History Toolbar')).toBeVisible();
+  const map = new StagesMap(architectPage);
+  await expect(map.card('Shared History Toolbar')).toBeVisible();
   await undo.click();
-  await expect(timeline.stageCard('Shared History Toolbar')).toHaveCount(0);
-  await expect(timeline.stageCard('A page to rename')).toBeVisible();
+  await expect(map.card('Shared History Toolbar')).toHaveCount(0);
+  await expect(map.card('A page to rename')).toBeVisible();
   // That was the only step, though the name was typed in two.
   await expect(undo).toHaveAttribute('aria-disabled', 'true');
 });
@@ -211,7 +211,7 @@ test('discards an invalid stage draft before returning to the start screen', asy
 
   await seed(protocol, { name: 'Discard Invalid Draft', assets });
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(informationStage.label);
+  await new StagesMap(architectPage).openStage(informationStage.label);
 
   // Clearing Information's required page content makes the in-progress stage
   // invalid. The stage editor keeps this in its separate draft until the user

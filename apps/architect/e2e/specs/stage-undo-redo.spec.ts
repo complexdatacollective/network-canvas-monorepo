@@ -14,7 +14,7 @@ import {
 import { addSociogramPrompt } from '../pageobjects/editor-sections/sociogram-prompts.js';
 import { chooseFromInsertMenu } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
 /**
@@ -45,7 +45,7 @@ test('Undo takes back every change made since the stage was opened, and Redo mak
   const opened = sociogramOf(protocol);
   await seed(protocol, { name: 'Stage Undo', assets });
   await gotoProtocol(page);
-  await new Timeline(page).openStage(opened.label);
+  await new StagesMap(page).openStage(opened.label);
 
   const editor = new StageEditor(page);
   const toolbar = new Toolbar(page);
@@ -151,7 +151,7 @@ test('a stage taken back to how it was opened is left without a question', async
   await seed(protocol, { name: 'Stage Undo Leave', assets });
   await gotoProtocol(page);
   const before = await readProtocolJson(page);
-  await new Timeline(page).openStage('Information');
+  await new StagesMap(page).openStage('Information');
 
   const editor = new StageEditor(page);
   const toolbar = new Toolbar(page);
@@ -184,7 +184,7 @@ test('a form field put in and left with no attribute is no change to undo', asyn
   const { protocol, assets } = loadAllInterfacesFixture();
   await seed(protocol, { name: 'Stage Undo Field', assets });
   await gotoProtocol(page);
-  await new Timeline(page).openStage('Ego Form');
+  await new StagesMap(page).openStage('Ego Form');
 
   const editor = new StageEditor(page);
   const toolbar = new Toolbar(page);
@@ -260,7 +260,7 @@ test('conditional text put into a text and left with nothing chosen is no change
   const { protocol, assets } = loadAllInterfacesFixture();
   await seed(protocol, { name: 'Stage Undo Logic', assets });
   await gotoProtocol(page);
-  await new Timeline(page).openStage('Information');
+  await new StagesMap(page).openStage('Information');
 
   const editor = new StageEditor(page);
   const toolbar = new Toolbar(page);

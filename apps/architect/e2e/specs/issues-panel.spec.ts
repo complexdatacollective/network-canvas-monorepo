@@ -5,7 +5,7 @@ import { selectOrCreateNodeType } from '../pageobjects/editor-sections/entity-ty
 import { addPrompt } from '../pageobjects/editor-sections/prompts.js';
 import { createAttribute } from '../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 /**
  * The Issues panel names each field by harvesting its label out of the DOM
@@ -28,7 +28,7 @@ test('names the offending field on the first open of the issues panel', async ({
 
   await seed(protocol, { name: 'Issues Panel', assets });
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(informationStage.label);
+  await new StagesMap(architectPage).openStage(informationStage.label);
 
   // Clearing Information's required page content is the smallest way to make
   // the stage fail its own validation.
@@ -71,7 +71,7 @@ test('sends focus to the control an issue row names', async ({
 
   await seed(protocol, { name: 'Issues Focus', assets });
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(informationStage.label);
+  await new StagesMap(architectPage).openStage(informationStage.label);
 
   const heading = new StageEditor(architectPage).richText();
   await heading.fill('');

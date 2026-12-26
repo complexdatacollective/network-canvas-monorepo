@@ -18,6 +18,7 @@ import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { StagePreview } from '../pageobjects/preview.js';
 import { writeHeadingAndText } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 test.use({ locale: 'es-MX' });
 
@@ -176,17 +177,11 @@ test('authors an Information stage in Spanish and previews it in the protocol’
   });
   const beforeSwitch = await readProtocolJson(page);
   await selectLanguage(page, 'en-GB');
-  await expect(
-    page.getByRole('list', { name: 'Protocol stages' }),
-  ).toBeVisible();
+  await expect(new StagesMap(page).card('Stage_Research_1')).toBeVisible();
   await selectLanguage(page, 'es');
-  await expect(
-    page.getByRole('list', { name: 'Protocol stages' }),
-  ).toBeVisible();
+  await expect(new StagesMap(page).card('Stage_Research_1')).toBeVisible();
   expect(await readProtocolJson(page)).toEqual(beforeSwitch);
-  await page
-    .getByRole('heading', { name: 'Stage_Research_1', exact: true })
-    .click();
+  await new StagesMap(page).openStage('Stage_Research_1');
   const preview = await new StagePreview(page, {
     launch: 'Vista previa',
     settings: 'Ajustes de vista previa',
