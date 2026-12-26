@@ -1,11 +1,13 @@
 'use client';
 
-import { Archive, History, Lock, PencilLine, Radio } from 'lucide-react';
+import { Archive, History, Lock, Radio } from 'lucide-react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import type { Person } from '~/lib/protocol-editing/viewModels';
+
+import DraftBadge from './DraftBadge';
 
 const messages = defineMessages({
   live: {
@@ -57,16 +59,7 @@ export default function StatusBadge(props: StatusBadgeProps) {
         </Badge>
       );
     case 'draft':
-      return (
-        <Badge
-          tone="warning"
-          appearance="outline"
-          className="border-dashed"
-          icon={<Icon of={PencilLine} />}
-        >
-          {intl.formatMessage(messages.draft)}
-        </Badge>
-      );
+      return <DraftBadge>{intl.formatMessage(messages.draft)}</DraftBadge>;
     case 'older-schema':
       return (
         <Badge tone="neutral" appearance="outline" icon={<Icon of={Archive} />}>

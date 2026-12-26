@@ -350,6 +350,25 @@ export const CreateLinks: Story = {
     await expect(
       dialog.getByRole('button', { name: 'Download links' }),
     ).toHaveAttribute('aria-disabled', 'true');
+    const field = dialog.getByRole('combobox', { name: 'Participants' });
+    await userEvent.click(field);
+    const option = await screen.findByRole('option', {
+      name: 'P-002 (Second interview)',
+    });
+    await waitFor(() => expect(option).toBeVisible());
+    // The list is in front of the dialog, and can be used there.
+    const { left, top, width, height } = option.getBoundingClientRect();
+    await expect(
+      option.contains(
+        document.elementFromPoint(left + width / 2, top + height / 2),
+      ),
+    ).toBe(true);
+    await userEvent.click(option);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(option).not.toBeInTheDocument());
+    await expect(
+      await dialog.findByRole('button', { name: 'Download 1 link' }),
+    ).toBeEnabled();
   },
 };
 

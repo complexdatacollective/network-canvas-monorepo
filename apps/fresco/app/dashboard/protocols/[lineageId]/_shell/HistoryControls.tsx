@@ -1,21 +1,22 @@
 'use client';
 
-import { Check, Redo2, Undo2, X } from 'lucide-react';
-import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { Redo2, Undo2 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useSyncExternalStore,
+} from 'react';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
-import { floatingBarPresence } from '@codaco/fresco-ui/motion';
-import { focusRouteTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
 import {
-  SegmentedToolbar,
-  ToolbarButton,
+  defineToolbarChild,
+  ToolbarGroup,
+  type ToolbarGroupProps,
   ToolbarIconButton,
-  ToolbarRow,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import type { EditorPlace } from '@codaco/protocol-builder/host/editorHost';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
@@ -26,103 +27,90 @@ import {
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
-import { type StageToolbarSlot, useStageToolbarSlot } from './PageSlots';
+import { type StageToolbarSlot } from './PageSlots';
 import { useProtocol } from './ProtocolContext';
 import { placeOf, sectionOf } from './sections';
 
 const messages = defineMessages({
   history: {
-    id: 'fresco.FloatingToolbars.history',
+    id: 'fresco.HistoryControls.history',
     defaultMessage: 'Undo and redo',
-    description:
-      'Accessible name of the toolbar with the Undo and Redo buttons.',
+    description: 'Accessible name of the group with the Undo and Redo buttons.',
   },
   undo: {
-    id: 'fresco.FloatingToolbars.undo',
+    id: 'fresco.HistoryControls.undo',
     defaultMessage: 'Undo',
     description:
       'Accessible name of the button that takes back the last change to the draft of a protocol, or to the open stage.',
   },
   redo: {
-    id: 'fresco.FloatingToolbars.redo',
+    id: 'fresco.HistoryControls.redo',
     defaultMessage: 'Redo',
     description:
       'Accessible name of the button that makes a change again after it was undone.',
   },
   undone: {
-    id: 'fresco.FloatingToolbars.undone',
+    id: 'fresco.HistoryControls.undone',
     defaultMessage: 'Change undone.',
     description:
       'Said to people who use a screen reader when the last change to the open stage was undone.',
   },
   redone: {
-    id: 'fresco.FloatingToolbars.redone',
+    id: 'fresco.HistoryControls.redone',
     defaultMessage: 'Change redone.',
     description:
       'Said to people who use a screen reader when a change to the open stage was made again.',
   },
   stageUndone: {
-    id: 'fresco.FloatingToolbars.stageUndone',
+    id: 'fresco.HistoryControls.stageUndone',
     defaultMessage: 'A change to the stage “{stage}” was undone.',
     description:
       'Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone. stage is the name of the stage.',
   },
   stageRedone: {
-    id: 'fresco.FloatingToolbars.stageRedone',
+    id: 'fresco.HistoryControls.stageRedone',
     defaultMessage: 'A change to the stage “{stage}” was made again.',
     description:
       'Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone and is now made again. stage is the name of the stage.',
   },
   sectionUndone: {
-    id: 'fresco.FloatingToolbars.sectionUndone',
+    id: 'fresco.HistoryControls.sectionUndone',
     defaultMessage:
       '{section, select, stages {A change to the stages was undone.} codebook {A change to the codebook was undone.} resources {A change to the resources was undone.} languages {A change to the languages was undone.} details {A change to the details of the protocol was undone.} other {A change to the protocol was undone.}}',
     description:
       'Said to people who use a screen reader when a change to the draft of a protocol was undone. section is the page of the protocol that shows the change.',
   },
   sectionRedone: {
-    id: 'fresco.FloatingToolbars.sectionRedone',
+    id: 'fresco.HistoryControls.sectionRedone',
     defaultMessage:
       '{section, select, stages {A change to the stages was made again.} codebook {A change to the codebook was made again.} resources {A change to the resources was made again.} languages {A change to the languages was made again.} details {A change to the details of the protocol was made again.} other {A change to the protocol was made again.}}',
     description:
       'Said to people who use a screen reader when a change to the draft of a protocol was undone and is now made again. section is the page of the protocol that shows the change.',
   },
-  close: {
-    id: 'fresco.FloatingToolbars.close',
-    defaultMessage: 'Close the stage',
-    description:
-      'Accessible name of the toolbar with the buttons that close the open stage. Also the label of the only button in it when the stage can only be read.',
-  },
-  finish: {
-    id: 'fresco.FloatingToolbars.finish',
-    defaultMessage: 'Finished Editing',
-    description: 'Button that saves the open stage and closes it.',
-  },
-  unchanged: {
-    id: 'fresco.FloatingToolbars.unchanged',
-    defaultMessage: 'You have not changed anything in this stage.',
-    description:
-      'Reason why the Finished Editing button is unavailable: there is nothing to save.',
-  },
-  saving: {
-    id: 'fresco.FloatingToolbars.saving',
-    defaultMessage: 'The stage is being saved.',
-    description:
-      'Reason why the Finished Editing button is unavailable for a moment after it was pressed.',
-  },
 });
 
 type Step = 'undo' | 'redo';
 
-/** Steps through the open stage, or through the draft when no stage is open. */
-const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
+type History = Readonly<{
+  canUndo: boolean;
+  canRedo: boolean;
+  step: (direction: Step) => Promise<void>;
+}>;
+
+/**
+ * Steps through the open stage, or through the draft when no stage is open.
+ * `region` is the element whose document says what was undone.
+ */
+export const useHistory = (
+  slot: StageToolbarSlot | null,
+  region: RefObject<HTMLElement | null>,
+): History => {
   const intl = useAppIntl();
   const { push } = useGuardedRouter();
   const { summary, source } = useProtocol();
   const { announce } = useAccessibilityAnnouncements();
   const { history, protocol: stored } = useEditorHost();
   const pathname = usePathname();
-  const toolbarRef = useRef<HTMLDivElement>(null);
   // Until the editor of a stage has loaded, the history is that of the whole
   // protocol, which a person on this page does not expect to change.
   const isLoading = slot === null && placeOf(pathname).isStageOpen;
@@ -134,7 +122,7 @@ const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
   );
 
   const say = (message: string) =>
-    announce(message, toolbarRef.current ?? undefined);
+    announce(message, region.current ?? undefined);
 
   /** Names what changed by the place that shows it, or by the open page. */
   const describe = (direction: Step, movedTo: EditorPlace | null) => {
@@ -197,106 +185,42 @@ const HistoryToolbar = ({ slot }: { slot: StageToolbarSlot | null }) => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [hasKeys]);
 
+  return {
+    canUndo: canUndo && !isLoading,
+    canRedo: canRedo && !isLoading,
+    step,
+  };
+};
+
+/**
+ * Both buttons stay while either has something to do, so that they keep their
+ * places as a person steps back and forward.
+ */
+function HistoryControls({
+  canUndo,
+  canRedo,
+  step,
+  ref,
+}: History & { ref?: ToolbarGroupProps['ref'] }) {
+  const intl = useAppIntl();
   return (
-    <SegmentedToolbar
-      ref={toolbarRef}
-      aria-label={intl.formatMessage(messages.history)}
-      size="sm"
-      className="pointer-events-auto"
-    >
+    <ToolbarGroup ref={ref} aria-label={intl.formatMessage(messages.history)}>
       <ToolbarIconButton
         key="undo"
         aria-label={intl.formatMessage(messages.undo)}
         icon={<Undo2 className="rtl:-scale-x-100" />}
-        disabled={isLoading || !canUndo}
+        disabled={!canUndo}
         onClick={() => void step('undo')}
       />
       <ToolbarIconButton
         key="redo"
         aria-label={intl.formatMessage(messages.redo)}
         icon={<Redo2 className="rtl:-scale-x-100" />}
-        disabled={isLoading || !canRedo}
+        disabled={!canRedo}
         onClick={() => void step('redo')}
       />
-    </SegmentedToolbar>
-  );
-};
-
-const CloseToolbar = ({ slot }: { slot: StageToolbarSlot }) => {
-  const intl = useAppIntl();
-  const { finish, onCancel } = slot;
-  const name = intl.formatMessage(messages.close);
-  const isPresent = useIsPresent();
-
-  // The button that closed the stage has the focus, and the page can change
-  // before the button goes away. The focus would then be lost with it.
-  useEffect(() => {
-    if (!isPresent) focusRouteTarget();
-  }, [isPresent]);
-
-  const reason = () => {
-    if (finish?.pending) return intl.formatMessage(messages.saving);
-    return finish?.disabled
-      ? intl.formatMessage(messages.unchanged)
-      : undefined;
-  };
-  return (
-    <motion.div
-      variants={floatingBarPresence}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      inert={!isPresent}
-      className="ms-auto flex min-w-0"
-    >
-      <SegmentedToolbar
-        aria-label={name}
-        size="sm"
-        restAt="end"
-        className="pointer-events-auto"
-      >
-        <ToolbarButton
-          key="cancel"
-          collapsible={finish !== null}
-          icon={<X />}
-          onClick={onCancel}
-        >
-          {finish === null ? name : intl.formatMessage(commonMessages.cancel)}
-        </ToolbarButton>
-        {finish !== null && (
-          <ToolbarButton
-            key="finish"
-            form={finish.formId}
-            type="submit"
-            size="md"
-            variant="default"
-            color="primary"
-            collapsible="last"
-            icon={<Check />}
-            disabled={finish.disabled || finish.pending}
-            aria-busy={finish.pending}
-            tooltip={reason()}
-          >
-            {intl.formatMessage(messages.finish)}
-          </ToolbarButton>
-        )}
-      </SegmentedToolbar>
-    </motion.div>
-  );
-};
-
-/** At the bottom of the page: the history, and the ways to close a stage. */
-export default function FloatingToolbars() {
-  const { readOnly } = useProtocol();
-  const slot = useStageToolbarSlot();
-  return (
-    <div className="tablet-portrait:inset-e-8 tablet-landscape:inset-s-[calc(1.5rem+var(--menu-start)+var(--menu))] pointer-events-none fixed inset-s-4 inset-e-4 bottom-4 z-30 print:hidden">
-      <ToolbarRow className="gap-2">
-        {!readOnly && slot?.finish !== null && <HistoryToolbar slot={slot} />}
-        <AnimatePresence>
-          {slot !== null && <CloseToolbar key="close" slot={slot} />}
-        </AnimatePresence>
-      </ToolbarRow>
-    </div>
+    </ToolbarGroup>
   );
 }
+
+export default defineToolbarChild(HistoryControls);

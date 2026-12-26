@@ -371,7 +371,7 @@ function StageWorkspace({
       {outlineHost !== null &&
         createPortal(<StageOutline sections={sections} />, outlineHost)}
       <StageWalkthrough
-        coveredTop="var(--protocol-covered-top)"
+        coveredTop="calc(var(--protocol-covered-top) - var(--protocol-below-page))"
         coveredStart="var(--protocol-covered-start)"
       />
       {isKept &&
@@ -428,7 +428,7 @@ function StageWorkspace({
         <div ref={setNoticeHost} />
         <div className="grid grid-cols-1 gap-6 @min-[52rem]:grid-cols-[minmax(0,1fr)_12rem] @min-[52rem]:gap-8">
           <div className="min-w-0 @min-[52rem]:order-last @min-[52rem]:pt-27">
-            <div className="flex flex-col gap-5 @min-[52rem]:sticky @min-[52rem]:top-[calc(var(--protocol-covered-top)+1.5rem)] @min-[52rem]:max-h-[calc(100dvh-var(--protocol-covered-top)-var(--protocol-covered-bottom)-1.5rem)] @min-[52rem]:overflow-y-auto">
+            <div className="flex flex-col gap-5 @min-[52rem]:sticky @min-[52rem]:top-[calc(var(--protocol-covered-top)+1.5rem)] @min-[52rem]:max-h-[calc(var(--protocol-builder-page-height)-var(--protocol-covered-top)-var(--protocol-covered-bottom)-1.5rem)] @min-[52rem]:overflow-y-auto">
               <div className="@max-[52rem]:hidden">
                 <StageTypeImage
                   type={stage.type}

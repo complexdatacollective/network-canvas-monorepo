@@ -92,8 +92,7 @@ test('the guide fits on a phone', async ({ page, db }) => {
   const editor = await openStage(page, lineageId, 'Welcome');
   await page.setViewportSize({ width: 390, height: 800 });
   await editor.walkthrough.click();
-  // The Preview button is in the menu, which is closed.
-  const steps = stepsOf(editor, new ProtocolShell(page)).slice(0, -1);
+  const steps = stepsOf(editor, new ProtocolShell(page));
   for (const [index, [title, target]] of steps.entries()) {
     if (index > 0) await editor.guideNext();
     await editor.expectGuideAt(title, target);

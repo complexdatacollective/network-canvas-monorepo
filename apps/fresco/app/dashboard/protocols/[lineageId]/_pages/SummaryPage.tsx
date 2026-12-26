@@ -1,13 +1,9 @@
 'use client';
 
-import { Printer } from 'lucide-react';
-
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import ProtocolSummaryPage from '@codaco/protocol-builder/summary/ProtocolSummaryPage';
-import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
 import Link from '~/components/Link';
 import { reviewPath } from '~/lib/protocol-editing/paths';
 
@@ -28,12 +24,6 @@ const messages = defineMessages({
     defaultMessage: 'The whole protocol, which you can print or save as a PDF.',
     description: 'Introduction below the title of the Summary page.',
   },
-  print: {
-    id: 'fresco.SummaryPage.print',
-    defaultMessage: 'Print',
-    description:
-      'Button that prints the summary of a protocol or saves it as a PDF. Print is a verb.',
-  },
   review: {
     id: 'fresco.SummaryPage.review',
     defaultMessage: 'Review protocol',
@@ -45,7 +35,6 @@ const messages = defineMessages({
 export default function SummaryPage() {
   const intl = useAppIntl();
   const { summary, source, protocol } = useProtocol();
-  const { print } = usePrintProtocol();
   usePageLeaveCheck();
 
   if (protocol === null) return <OlderSchemaNotice />;
@@ -56,19 +45,14 @@ export default function SummaryPage() {
         headerText={intl.formatMessage(messages.title)}
         subHeaderText={intl.formatMessage(messages.description)}
         actions={
-          <>
-            {protocol.experiments?.protocolReview !== undefined && (
-              <Link
-                href={reviewPath(summary.lineageId, source)}
-                className="me-2 [--link-underline-rest:100%_1px]"
-              >
-                {intl.formatMessage(messages.review)}
-              </Link>
-            )}
-            <Button size="md" icon={<Printer />} onClick={print}>
-              {intl.formatMessage(messages.print)}
-            </Button>
-          </>
+          protocol.experiments?.protocolReview !== undefined && (
+            <Link
+              href={reviewPath(summary.lineageId, source)}
+              className="[--link-underline-rest:100%_1px]"
+            >
+              {intl.formatMessage(messages.review)}
+            </Link>
+          )
         }
       />
       {/* The sheets keep the width of the paper, so a narrow window scrolls

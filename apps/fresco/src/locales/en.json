@@ -183,6 +183,38 @@
     "defaultMessage": "View interviews: {name}",
     "description": "Accessible name of the link “View interviews” on the dashboard. name is the name of a protocol."
   },
+  "fresco.BottomBar.actions": {
+    "defaultMessage": "Protocol actions",
+    "description": "Accessible name of the toolbar at the start of the bar below a page of a protocol. It contains buttons such as Preview, Publish, Print and the list of issues."
+  },
+  "fresco.BottomBar.close": {
+    "defaultMessage": "Close the stage",
+    "description": "Accessible name of the group with the buttons that close the open stage. Also the label of the only button in it when the stage can only be read."
+  },
+  "fresco.BottomBar.editing": {
+    "defaultMessage": "Editing",
+    "description": "Accessible name of the toolbar at the end of the bar below a page of a protocol. It contains the Undo and Redo buttons, the buttons that close an open stage, and the button that starts editing."
+  },
+  "fresco.BottomBar.finish": {
+    "defaultMessage": "Finished Editing",
+    "description": "Button that saves the open stage and closes it."
+  },
+  "fresco.BottomBar.print": {
+    "defaultMessage": "Print",
+    "description": "Button that prints the summary of a protocol or saves it as a PDF. Print is a verb."
+  },
+  "fresco.BottomBar.publish": {
+    "defaultMessage": "Publish",
+    "description": "Button on the Stages page that starts to publish the draft of a protocol as a new version."
+  },
+  "fresco.BottomBar.review": {
+    "defaultMessage": "Review protocol",
+    "description": "Button on the Stages page that opens the page where a model of the researcher reviews the protocol."
+  },
+  "fresco.BottomBar.saving": {
+    "defaultMessage": "The stage is being saved.",
+    "description": "Reason why the Finished Editing button is unavailable for a moment after it was pressed."
+  },
   "fresco.ChangeList.added": {
     "defaultMessage": "Added",
     "description": "Badge in a list of changes to a protocol: the item is only in the later version."
@@ -559,58 +591,6 @@
     "defaultMessage": "Use the sample protocol",
     "description": "Button that opens the dialog to create a protocol that is a copy of the sample protocol."
   },
-  "fresco.FloatingToolbars.close": {
-    "defaultMessage": "Close the stage",
-    "description": "Accessible name of the toolbar with the buttons that close the open stage. Also the label of the only button in it when the stage can only be read."
-  },
-  "fresco.FloatingToolbars.finish": {
-    "defaultMessage": "Finished Editing",
-    "description": "Button that saves the open stage and closes it."
-  },
-  "fresco.FloatingToolbars.history": {
-    "defaultMessage": "Undo and redo",
-    "description": "Accessible name of the toolbar with the Undo and Redo buttons."
-  },
-  "fresco.FloatingToolbars.redo": {
-    "defaultMessage": "Redo",
-    "description": "Accessible name of the button that makes a change again after it was undone."
-  },
-  "fresco.FloatingToolbars.redone": {
-    "defaultMessage": "Change redone.",
-    "description": "Said to people who use a screen reader when a change to the open stage was made again."
-  },
-  "fresco.FloatingToolbars.saving": {
-    "defaultMessage": "The stage is being saved.",
-    "description": "Reason why the Finished Editing button is unavailable for a moment after it was pressed."
-  },
-  "fresco.FloatingToolbars.sectionRedone": {
-    "defaultMessage": "{section, select, stages {A change to the stages was made again.} codebook {A change to the codebook was made again.} resources {A change to the resources was made again.} languages {A change to the languages was made again.} details {A change to the details of the protocol was made again.} other {A change to the protocol was made again.}}",
-    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone and is now made again. section is the page of the protocol that shows the change."
-  },
-  "fresco.FloatingToolbars.sectionUndone": {
-    "defaultMessage": "{section, select, stages {A change to the stages was undone.} codebook {A change to the codebook was undone.} resources {A change to the resources was undone.} languages {A change to the languages was undone.} details {A change to the details of the protocol was undone.} other {A change to the protocol was undone.}}",
-    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone. section is the page of the protocol that shows the change."
-  },
-  "fresco.FloatingToolbars.stageRedone": {
-    "defaultMessage": "A change to the stage “{stage}” was made again.",
-    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone and is now made again. stage is the name of the stage."
-  },
-  "fresco.FloatingToolbars.stageUndone": {
-    "defaultMessage": "A change to the stage “{stage}” was undone.",
-    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone. stage is the name of the stage."
-  },
-  "fresco.FloatingToolbars.unchanged": {
-    "defaultMessage": "You have not changed anything in this stage.",
-    "description": "Reason why the Finished Editing button is unavailable: there is nothing to save."
-  },
-  "fresco.FloatingToolbars.undo": {
-    "defaultMessage": "Undo",
-    "description": "Accessible name of the button that takes back the last change to the draft of a protocol, or to the open stage."
-  },
-  "fresco.FloatingToolbars.undone": {
-    "defaultMessage": "Change undone.",
-    "description": "Said to people who use a screen reader when the last change to the open stage was undone."
-  },
   "fresco.FollowerNote.openStage": {
     "defaultMessage": "The stage “{stage}” is open.",
     "description": "Shown to a person who can only view the draft of a protocol, below the sentence that says who is editing it. stage is the name of the stage that the person who is editing has open. That person’s changes to the stage are not visible until the stage is saved."
@@ -618,6 +598,42 @@
   "fresco.FollowerNote.saved": {
     "defaultMessage": "Last saved: <time></time>",
     "description": "Shown to a person who can only view the draft of a protocol. The time tag becomes the time of the last saved change, for example “2 minutes ago”."
+  },
+  "fresco.HistoryControls.history": {
+    "defaultMessage": "Undo and redo",
+    "description": "Accessible name of the group with the Undo and Redo buttons."
+  },
+  "fresco.HistoryControls.redo": {
+    "defaultMessage": "Redo",
+    "description": "Accessible name of the button that makes a change again after it was undone."
+  },
+  "fresco.HistoryControls.redone": {
+    "defaultMessage": "Change redone.",
+    "description": "Said to people who use a screen reader when a change to the open stage was made again."
+  },
+  "fresco.HistoryControls.sectionRedone": {
+    "defaultMessage": "{section, select, stages {A change to the stages was made again.} codebook {A change to the codebook was made again.} resources {A change to the resources was made again.} languages {A change to the languages was made again.} details {A change to the details of the protocol was made again.} other {A change to the protocol was made again.}}",
+    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone and is now made again. section is the page of the protocol that shows the change."
+  },
+  "fresco.HistoryControls.sectionUndone": {
+    "defaultMessage": "{section, select, stages {A change to the stages was undone.} codebook {A change to the codebook was undone.} resources {A change to the resources was undone.} languages {A change to the languages was undone.} details {A change to the details of the protocol was undone.} other {A change to the protocol was undone.}}",
+    "description": "Said to people who use a screen reader when a change to the draft of a protocol was undone. section is the page of the protocol that shows the change."
+  },
+  "fresco.HistoryControls.stageRedone": {
+    "defaultMessage": "A change to the stage “{stage}” was made again.",
+    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone and is now made again. stage is the name of the stage."
+  },
+  "fresco.HistoryControls.stageUndone": {
+    "defaultMessage": "A change to the stage “{stage}” was undone.",
+    "description": "Said to people who use a screen reader when a change to one stage of the draft of a protocol was undone. stage is the name of the stage."
+  },
+  "fresco.HistoryControls.undo": {
+    "defaultMessage": "Undo",
+    "description": "Accessible name of the button that takes back the last change to the draft of a protocol, or to the open stage."
+  },
+  "fresco.HistoryControls.undone": {
+    "defaultMessage": "Change undone.",
+    "description": "Said to people who use a screen reader when the last change to the open stage was undone."
   },
   "fresco.ImportMatchDialog.cannotBeSeparate": {
     "defaultMessage": "This is not possible, because Fresco can store a schema 8 protocol with the same content only once.",
@@ -1451,17 +1467,13 @@
     "defaultMessage": "Participants",
     "description": "Accessible name of the table listing participants, announced by screen readers when it is reached."
   },
-  "fresco.PreviewButton.noStages": {
+  "fresco.PreviewControls.noStages": {
     "defaultMessage": "Add a stage to the protocol before you preview it.",
     "description": "Reason why the Preview button is unavailable for a protocol that has no stages."
   },
-  "fresco.PreviewButton.olderSchema": {
+  "fresco.PreviewControls.olderSchema": {
     "defaultMessage": "This version uses schema {schema, number}. A preview is only available for schema {current, number}.",
     "description": "Reason why the Preview button is unavailable for a version of a protocol that is stored in an older protocol format."
-  },
-  "fresco.PreviewButton.opening": {
-    "defaultMessage": "The preview is being opened.",
-    "description": "Reason why the Preview button is unavailable for a moment after it was pressed."
   },
   "fresco.PreviewHeader.close": {
     "defaultMessage": "Close preview",
@@ -1491,46 +1503,6 @@
     "defaultMessage": "This preview has ended",
     "description": "Heading of the preview window when the page that opened it was closed, so that the preview cannot continue."
   },
-  "fresco.PrimaryAction.ask": {
-    "defaultMessage": "Ask to edit",
-    "description": "Button that asks the person who is editing a protocol to let you edit it."
-  },
-  "fresco.PrimaryAction.asked": {
-    "defaultMessage": "You have asked {username} to let you edit. Please wait for an answer.",
-    "description": "Reason why the “Ask to edit” button is unavailable. username is the full user name of the person who is editing the protocol."
-  },
-  "fresco.PrimaryAction.busy": {
-    "defaultMessage": "Please wait a moment.",
-    "description": "Reason why a button is unavailable while the action that it started is running."
-  },
-  "fresco.PrimaryAction.draftExists": {
-    "defaultMessage": "You cannot edit from this version, because it uses an older schema and the protocol already has a draft.",
-    "description": "Reason why the button “Edit from this version” is unavailable. A schema is the format in which a protocol is stored. A version with an older schema can only be upgraded when the protocol has no draft."
-  },
-  "fresco.PrimaryAction.editVersion": {
-    "defaultMessage": "Edit from this version",
-    "description": "Button that makes a new draft of a protocol from the published version that is shown."
-  },
-  "fresco.PrimaryAction.failed": {
-    "defaultMessage": "You cannot edit the draft now",
-    "description": "Title of the dialog shown when a request to edit a protocol did not succeed. The body says why."
-  },
-  "fresco.PrimaryAction.publish": {
-    "defaultMessage": "Publish",
-    "description": "Button that starts to publish the draft of a protocol as a new version."
-  },
-  "fresco.PrimaryAction.start": {
-    "defaultMessage": "Start editing",
-    "description": "Button that lets a person edit the draft of a protocol that nobody else is editing at the moment."
-  },
-  "fresco.PrimaryAction.startHere": {
-    "defaultMessage": "Edit here instead",
-    "description": "Button that lets a person edit the draft of a protocol in this tab of the browser. The same person was editing it in another tab, which can then only show it."
-  },
-  "fresco.PrimaryAction.unreachable": {
-    "defaultMessage": "Fresco could not reach the server. Check your internet connection, and then try again.",
-    "description": "Body of the dialog shown when a request to edit a protocol got no answer from the server."
-  },
   "fresco.ProtocolContext.connecting": {
     "defaultMessage": "The draft is still opening.",
     "description": "Reason why the draft of a protocol cannot be edited yet: the page has just opened and Fresco is checking whether another person is editing."
@@ -1549,7 +1521,7 @@
   },
   "fresco.ProtocolContext.free": {
     "defaultMessage": "Nobody is editing the draft. Start editing to change it.",
-    "description": "Reason why the draft of a protocol cannot be edited: the person has stopped editing, for example after a long time without activity. A button named “Start editing” is below this sentence."
+    "description": "Reason why the draft of a protocol cannot be edited: the person has stopped editing, for example after a long time without activity. A button named “Start editing” is at the bottom of the page."
   },
   "fresco.ProtocolContext.otherTab": {
     "defaultMessage": "You are editing in another tab or window, so you can only view the draft here.",
@@ -1758,6 +1730,14 @@
   "fresco.ProtocolRowMenu.viewDraft": {
     "defaultMessage": "View draft",
     "description": "Menu item that opens the draft of a protocol while another person is editing it."
+  },
+  "fresco.ProtocolSidebar.collapse": {
+    "defaultMessage": "Collapse menu",
+    "description": "Button at the bottom of the menu beside a protocol. It makes the menu narrow, so that only its icons are visible."
+  },
+  "fresco.ProtocolSidebar.expand": {
+    "defaultMessage": "Expand menu",
+    "description": "Button at the bottom of the narrow menu beside a protocol. It makes the menu wide again, so that its text is visible."
   },
   "fresco.ProtocolVersionFilter.buttonName": {
     "defaultMessage": "Protocol and version: {selection}",
@@ -2245,15 +2225,15 @@
   },
   "fresco.SaveStatus.failed": {
     "defaultMessage": "Not saved",
-    "description": "Shown below the name of the draft of a protocol when the last change could not be saved. A button named “Try again” is beside it."
+    "description": "Shown in the bar below the editor of a protocol when the last change could not be saved. A button named “Try again” is beside it."
   },
   "fresco.SaveStatus.saved": {
     "defaultMessage": "Saved",
-    "description": "Shown below the name of the draft of a protocol when all changes are saved."
+    "description": "Shown in the bar below the editor of a protocol when all changes are saved."
   },
   "fresco.SaveStatus.saving": {
     "defaultMessage": "Saving…",
-    "description": "Shown below the name of the draft of a protocol while a change is being saved."
+    "description": "Shown in the bar below the editor of a protocol while a change is being saved."
   },
   "fresco.SignInForm.0123456789abcdef0123": {
     "defaultMessage": "0123456789abcdef0123",
@@ -2750,10 +2730,6 @@
   "fresco.SummaryPage.description": {
     "defaultMessage": "The whole protocol, which you can print or save as a PDF.",
     "description": "Introduction below the title of the Summary page."
-  },
-  "fresco.SummaryPage.print": {
-    "defaultMessage": "Print",
-    "description": "Button that prints the summary of a protocol or saves it as a PDF. Print is a verb."
   },
   "fresco.SummaryPage.review": {
     "defaultMessage": "Review protocol",
@@ -5870,6 +5846,42 @@
   "fresco.useDownloadFile.title": {
     "defaultMessage": "The protocol was not downloaded",
     "description": "Title of the dialog shown when the file of a protocol could not be downloaded. The body says why."
+  },
+  "fresco.useEditAction.ask": {
+    "defaultMessage": "Ask to edit",
+    "description": "Button that asks the person who is editing a protocol to let you edit it."
+  },
+  "fresco.useEditAction.asked": {
+    "defaultMessage": "You have asked {username} to let you edit. Please wait for an answer.",
+    "description": "Reason why the “Ask to edit” button is unavailable. username is the full user name of the person who is editing the protocol."
+  },
+  "fresco.useEditAction.busy": {
+    "defaultMessage": "Please wait a moment.",
+    "description": "Reason why a button is unavailable while the action that it started is running."
+  },
+  "fresco.useEditAction.draftExists": {
+    "defaultMessage": "You cannot edit from this version, because it uses an older schema and the protocol already has a draft.",
+    "description": "Reason why the button “Edit from this version” is unavailable. A schema is the format in which a protocol is stored. A version with an older schema can only be upgraded when the protocol has no draft."
+  },
+  "fresco.useEditAction.editVersion": {
+    "defaultMessage": "Edit from this version",
+    "description": "Button that makes a new draft of a protocol from the published version that is shown."
+  },
+  "fresco.useEditAction.failed": {
+    "defaultMessage": "You cannot edit the draft now",
+    "description": "Title of the dialog shown when a request to edit a protocol did not succeed. The body says why."
+  },
+  "fresco.useEditAction.start": {
+    "defaultMessage": "Start editing",
+    "description": "Button that lets a person edit the draft of a protocol that nobody else is editing at the moment."
+  },
+  "fresco.useEditAction.startHere": {
+    "defaultMessage": "Edit here instead",
+    "description": "Button that lets a person edit the draft of a protocol in this tab of the browser. The same person was editing it in another tab, which can then only show it."
+  },
+  "fresco.useEditAction.unreachable": {
+    "defaultMessage": "Fresco could not reach the server. Check your internet connection, and then try again.",
+    "description": "Body of the dialog shown when a request to edit a protocol got no answer from the server."
   },
   "fresco.useEditFromVersion.confirm": {
     "defaultMessage": "Keep a copy and continue",

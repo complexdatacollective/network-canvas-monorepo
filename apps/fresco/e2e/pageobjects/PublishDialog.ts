@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from 'playwright/test';
 
+import { ProtocolShell } from './ProtocolShell';
+
 /** The dialog that publishes the draft. */
 export class PublishDialog {
   readonly note: Locator;
@@ -11,9 +13,7 @@ export class PublishDialog {
   }
 
   async open() {
-    await this.#page
-      .getByRole('button', { name: 'Publish', exact: true })
-      .click();
+    await new ProtocolShell(this.#page).publish.click();
   }
 
   async expectReady(version: number) {

@@ -165,8 +165,10 @@ const title = (canvasElement: HTMLElement, name: string) =>
 
 /** Only parts of the page, such as a table, may scroll sideways. */
 const expectNoSidewaysScroll = async (canvasElement: HTMLElement) => {
-  const layout = within(canvasElement).getByTestId('dashboard-layout');
-  await expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
+  for (const id of ['dashboard-layout', 'protocol-page']) {
+    const area = within(canvasElement).getByTestId(id);
+    await expect(area.scrollWidth).toBeLessThanOrEqual(area.clientWidth);
+  }
 };
 
 /** The bars above the page can be used while the table is scrolled. */
@@ -174,8 +176,14 @@ const expectBarsAboveTheTable = async (
   canvasElement: HTMLElement,
   bars: readonly HTMLElement[],
 ) => {
-  const layout = within(canvasElement).getByTestId('dashboard-layout');
-  layout.scrollTop = 900;
+  // The page scrolls inside its frame, or on a phone with the whole dashboard.
+  const scrollers = ['dashboard-layout', 'protocol-page'].map((id) =>
+    within(canvasElement).getByTestId(id),
+  );
+  for (const scroller of scrollers) scroller.scrollTop = 900;
+  await expect(scrollers.filter(({ scrollTop }) => scrollTop > 0)).toHaveLength(
+    1,
+  );
   // The codebook follows a scroll in the next frame.
   await new Promise((resolve) => {
     setTimeout(resolve, 300);
@@ -375,7 +383,8 @@ export const Languages: Story = {
       expect(missingTranslations(canvasElement)).toHaveLength(1),
     );
 
-    const undo = canvas.getByRole('button', { name: 'Undo' });
+    const editing = await canvas.findByRole('toolbar', { name: 'Editing' });
+    const undo = await within(editing).findByRole('button', { name: 'Undo' });
     await waitFor(() => expect(undo).not.toHaveAttribute('aria-disabled'));
     await userEvent.click(undo);
     // Undo leads to the place of the change, which is the table.
@@ -521,7 +530,10 @@ export const Summary: Story = {
   play: async ({ canvasElement }) => {
     await title(canvasElement, 'Summary');
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Print' })).toBeEnabled();
+    const actions = canvas.getByRole('toolbar', { name: 'Protocol actions' });
+    await expect(
+      within(actions).getByRole('button', { name: 'Print' }),
+    ).toBeEnabled();
     await expect(
       canvas.getByRole('link', { name: 'Review protocol' }),
     ).toHaveAttribute('href', '/dashboard/protocols/study/draft/review');

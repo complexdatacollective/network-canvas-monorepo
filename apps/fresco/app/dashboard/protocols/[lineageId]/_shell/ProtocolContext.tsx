@@ -58,7 +58,7 @@ const messages = defineMessages({
     id: 'fresco.ProtocolContext.free',
     defaultMessage: 'Nobody is editing the draft. Start editing to change it.',
     description:
-      'Reason why the draft of a protocol cannot be edited: the person has stopped editing, for example after a long time without activity. A button named “Start editing” is below this sentence.',
+      'Reason why the draft of a protocol cannot be edited: the person has stopped editing, for example after a long time without activity. A button named “Start editing” is at the bottom of the page.',
   },
   deleted: {
     id: 'fresco.ProtocolContext.deleted',

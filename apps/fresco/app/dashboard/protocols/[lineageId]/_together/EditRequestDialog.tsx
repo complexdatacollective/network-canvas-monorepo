@@ -134,7 +134,7 @@ export default function EditRequestDialog() {
   return (
     <div
       aria-live="assertive"
-      className="pointer-events-none fixed inset-e-4 bottom-20 z-40 w-[min(27rem,calc(100vw-2rem))] print:hidden"
+      className="tablet-landscape:bottom-24 pointer-events-none fixed inset-e-4 bottom-20 z-40 w-[min(27rem,calc(100vw-2rem))] print:hidden"
     >
       {request !== null && (
         <Surface

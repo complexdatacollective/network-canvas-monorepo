@@ -125,6 +125,9 @@ const renameStage = async (host: MemoryEditorHost, label: string) => {
 const shellNotice = /so you can read this stage/;
 const nameField = () =>
   screen.findByRole('textbox', { name: 'Stage name' }, { timeout: 10_000 });
+/** The buttons at the end of the bar below the page. */
+const editingBar = async () =>
+  within(await screen.findByRole('toolbar', { name: 'Editing' }));
 const destinations = () =>
   [...router.push.mock.calls, ...router.replace.mock.calls].map(([to]) =>
     String(to),
@@ -178,12 +181,23 @@ describe('an open stage', () => {
 
   it('saves once with Finished Editing, and returns to the stages', async () => {
     const client = open({ stageId });
-    const finish = await screen.findByRole('button', {
-      name: 'Finished Editing',
-    });
-    expect(finish).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
-    await waitFor(() => expect(finish).not.toHaveAttribute('aria-disabled'));
+    const name = await nameField();
+    const bar = await editingBar();
+    expect(await bar.findByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(
+      bar.queryByRole('button', { name: 'Finished Editing' }),
+    ).not.toBeInTheDocument();
+    // The browser submits a form without a submit button when Enter is pressed
+    // in its only text field, and does nothing when the button is disabled.
+    const submits = () =>
+      [...document.forms]
+        .flatMap((form) => [...form.elements])
+        .filter((element) => element.matches('button[type="submit"]'));
+    expect(submits()).toHaveLength(1);
+    expect(submits()[0]).toBeDisabled();
+    fireEvent.change(name, { target: { value: 'Welcome back' } });
+    const finish = await bar.findByRole('button', { name: 'Finished Editing' });
+    expect(finish).not.toHaveAttribute('aria-disabled');
 
     const revisions = new Set([
       client.host('draft').protocol.getSnapshot().revision,
@@ -234,9 +248,13 @@ describe('an open stage', () => {
     await waitFor(async () =>
       expect(await nameField()).toHaveValue('Saved since'),
     );
-    expect(
-      screen.getByRole('button', { name: 'Finished Editing' }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    const bar = await editingBar();
+    expect(await bar.findByRole('button', { name: 'Cancel' })).toBeVisible();
+    await waitFor(() =>
+      expect(
+        bar.queryByRole('button', { name: 'Finished Editing' }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('asks before changes are lost', async () => {
@@ -281,13 +299,15 @@ describe('an open stage', () => {
   it('undoes a change with the keyboard, but not from a text field', async () => {
     open({ stageId });
     const name = await nameField();
+    const bar = await editingBar();
     fireEvent.keyDown(name, { key: '!' });
     fireEvent.change(name, { target: { value: `${savedName}!` } });
     await waitFor(() =>
       expect(
-        within(
-          screen.getByRole('toolbar', { name: 'Undo and redo' }),
-        ).getByRole('button', { name: 'Undo' }),
+        within(bar.getByRole('group', { name: 'Undo and redo' })).getByRole(
+          'button',
+          { name: 'Undo' },
+        ),
       ).not.toHaveAttribute('aria-disabled', 'true'),
     );
     fireEvent.keyDown(name, { key: 'z', metaKey: true });
@@ -514,14 +534,15 @@ describe('a stage that cannot be edited', () => {
       },
     );
     await nameField();
+    const bar = await editingBar();
     expect(
-      await screen.findByRole('button', { name: 'Close the stage' }),
+      await bar.findByRole('button', { name: 'Close the stage' }),
     ).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: 'Finished Editing' }),
+      bar.queryByRole('button', { name: 'Finished Editing' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('toolbar', { name: 'Undo and redo' }),
+      bar.queryByRole('group', { name: 'Undo and redo' }),
     ).not.toBeInTheDocument();
   });
 
@@ -570,17 +591,26 @@ describe('a stage that cannot be edited', () => {
 
   it('keeps what was typed when another person takes over', async () => {
     const client = open({ stageId });
-    fireEvent.change(await nameField(), { target: { value: 'Welcome back' } });
+    const name = await nameField();
+    fireEvent.keyDown(name, { key: 'k' });
+    fireEvent.change(name, { target: { value: 'Welcome back' } });
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Finished Editing' }),
       ).not.toHaveAttribute('aria-disabled'),
     );
+    const history = { name: 'Undo and redo' };
+    expect(
+      await (await editingBar()).findByRole('group', history),
+    ).toBeVisible();
     act(() => client.setLease(following));
     await waitFor(() =>
       expect(
         screen.queryByRole('button', { name: 'Finished Editing' }),
       ).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('group', history)).not.toBeInTheDocument(),
     );
     expect(await nameField()).toHaveValue('Welcome back');
     expect(await nameField()).toBeDisabled();

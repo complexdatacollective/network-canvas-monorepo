@@ -50,7 +50,7 @@ for (const [width, height] of [
           'Thank you',
           'Finish Interview',
         );
-        await expect(new ProtocolShell(page).undo).toBeVisible();
+        await new ProtocolShell(page).expectEditing();
         const decision = map.decision('Your network');
         await expect(decision).toBeInViewport({ ratio: 1 });
         await expect(decision).toHaveAccessibleDescription(
@@ -62,11 +62,6 @@ for (const [width, height] of [
       await map.openStage('Welcome');
       await expectPicture(page, `stage-${width}`);
       await open();
-      if (width < 1024) {
-        await page
-          .getByRole('button', { name: 'Open the menu of Small study' })
-          .click();
-      }
       await new PublishDialog(page).open();
       await expect(
         page.getByRole('dialog', { name: /^Publish/u }),

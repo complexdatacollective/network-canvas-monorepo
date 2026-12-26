@@ -21,12 +21,11 @@ import {
   declaredTranslationText,
   type ProtocolLocalization,
 } from '@codaco/protocol-builder/localization/localizedText';
-import { useWideLayout } from '@codaco/protocol-builder/stagePage/useWideLayout';
 import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark';
 
-import PrimaryAction from '../_shell/PrimaryAction';
 import { useProtocol } from '../_shell/ProtocolContext';
 import ReasonButton from '../_shell/ReasonButton';
+import { useEditAction } from '../_shell/useEditAction';
 import {
   type ChangedSetting,
   type SettingBesideDraft,
@@ -275,7 +274,7 @@ export default function TakenOverPage({
   const headingId = useId();
   const { openDialog } = useDialog();
   const { lease } = useProtocol();
-  const isWide = useWideLayout();
+  const editAction = useEditAction();
   const isEditing = lease.status === 'editing';
   const editor =
     lease.status === 'following' && lease.tab === 'other-user'
@@ -362,9 +361,19 @@ export default function TakenOverPage({
             {!isEditing && rescuedFrom === null && (
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {editor !== null && <PersonMark person={editor} />}
-                <div className="flex">
-                  <PrimaryAction color={isWide ? 'default' : 'primary'} />
-                </div>
+                {editAction !== null && (
+                  // The bar has the same action in the main color.
+                  <ReasonButton
+                    wrap
+                    size="md"
+                    className="px-4"
+                    icon={editAction.icon}
+                    unavailable={editAction.unavailable}
+                    onClick={editAction.onClick}
+                  >
+                    {editAction.label}
+                  </ReasonButton>
+                )}
               </div>
             )}
           </AlertDescription>

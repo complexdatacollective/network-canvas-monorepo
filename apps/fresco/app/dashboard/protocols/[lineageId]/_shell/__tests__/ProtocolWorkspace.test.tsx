@@ -79,12 +79,39 @@ const open = async ({
   return {
     client,
     menu: within(menu),
+    unmount: view.unmount,
     show: (next: ReactNode) => view.show(<main>{next}</main>),
   };
 };
 
-const undoToolbar = () =>
-  screen.queryByRole('toolbar', { name: 'Undo and redo' });
+/** The start of the bar at the bottom: what is done with the whole protocol. */
+const actions = () =>
+  within(screen.getByRole('toolbar', { name: 'Protocol actions' }));
+/** The end of it: the history, and what starts and ends the editing. */
+const editing = () => within(screen.getByRole('toolbar', { name: 'Editing' }));
+/** All of it. It has no role, and it follows the row of the menu and the page. */
+const bottomBar = () => {
+  const bar =
+    screen.getByTestId('protocol-page').parentElement?.nextElementSibling;
+  if (!(bar instanceof HTMLElement)) throw new Error('There is no bottom bar');
+  return within(bar);
+};
+
+const buttonNames = (part: ReturnType<typeof actions>) =>
+  part
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+
+const historyGroup = () =>
+  screen.queryByRole('group', { name: 'Undo and redo' });
+const giveHistory = (
+  client: ReturnType<typeof createFakeClient>,
+  source: SourceId = 'draft',
+) => {
+  const { history } = client.host(source);
+  vi.spyOn(history.state, 'getSnapshot').mockReturnValue(state);
+  return history;
+};
 
 const sociogramName =
   fixtureProtocol().stages.find(
@@ -102,14 +129,20 @@ const stageHistory: StageHistoryStore = {
 const onCancel = vi.fn();
 const save = vi.fn(() => Promise.resolve(true));
 
-const OpenStage = ({ changed }: { changed: boolean }) => {
+const OpenStage = ({
+  changed,
+  pending = false,
+}: {
+  changed: boolean;
+  pending?: boolean;
+}) => {
   const slot = useMemo(
     () => ({
       history: stageHistory,
-      finish: { disabled: !changed, pending: false, formId: 'stage', save },
+      finish: { disabled: !changed, pending, formId: 'stage', save },
       onCancel,
     }),
-    [changed],
+    [changed, pending],
   );
   useStageToolbar(slot);
   return null;
@@ -117,6 +150,7 @@ const OpenStage = ({ changed }: { changed: boolean }) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   readDraftSummary.mockReset().mockResolvedValue(studySummary.draft);
 });
 
@@ -165,8 +199,8 @@ describe('the menu of a protocol', () => {
     expect(
       menu.getByRole('button', { name: /^Draft of version 4/ }),
     ).toBeVisible();
-    expect(menu.getByText('Saved')).toBeVisible();
-    expect(menu.getByRole('button', { name: 'Publish' })).toBeVisible();
+    expect(bottomBar().getByText('Saved')).toBeVisible();
+    expect(actions().getByRole('button', { name: 'Publish' })).toBeVisible();
   });
 
   it('opens another version at the same section', async () => {
@@ -288,44 +322,6 @@ describe('the bar on a narrow screen', () => {
     expect(router.push).toHaveBeenCalledWith('/dashboard/protocols');
   });
 
-  it('shows and announces whether the draft is saved', async () => {
-    const retry = vi.fn();
-    const { client } = await open();
-    const status = bar().getByText('Saved').closest('[role="status"]');
-    expect(status).toBeVisible();
-    act(() => client.setSaves('saving'));
-    expect(status).toHaveTextContent('Saving…');
-    act(() => client.setSaves({ failed: true, retry }));
-    expect(bar().getByRole('alert')).toHaveTextContent('Not saved');
-    fireEvent.click(bar().getByRole('button', { name: 'Try again' }));
-    expect(retry).toHaveBeenCalledOnce();
-  });
-
-  it('has the button that opens the issues, while there are any', async () => {
-    vi.stubGlobal('matchMedia', (query: string) =>
-      Object.assign(new EventTarget(), { matches: false, media: query }),
-    );
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
-    const clean = cleanProtocol();
-    const { client } = await open({
-      client: createFakeClient({
-        protocol: cleanProtocol({ assetManifest: unusedImage }),
-      }),
-    });
-    fireEvent.click(bar().getByRole('button', { name: '1 issue' }));
-    expect(
-      await screen.findByRole('dialog', { name: '1 issue' }),
-    ).toBeInTheDocument();
-    act(() => client.setProtocol(clean));
-    await waitFor(() =>
-      expect(
-        bar().queryByRole('button', { name: /issue/ }),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
   it('shows and announces that another person took over', async () => {
     const { client } = await open();
     const empty = screen
@@ -344,6 +340,166 @@ describe('the bar on a narrow screen', () => {
   });
 });
 
+describe('the bar at the bottom', () => {
+  it('shows and announces whether the draft is saved', async () => {
+    const retry = vi.fn();
+    const { client } = await open();
+    const status = bottomBar().getByText('Saved').closest('[role="status"]');
+    expect(status).toBeVisible();
+    act(() => client.setSaves('saving'));
+    expect(status).toHaveTextContent('Saving…');
+    act(() => client.setSaves({ failed: true, retry }));
+    expect(bottomBar().getByRole('alert')).toHaveTextContent('Not saved');
+    fireEvent.click(bottomBar().getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('has the button that opens the issues on a narrow screen, while there are any', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), { matches: false, media: query }),
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const clean = cleanProtocol();
+    const { client } = await open({
+      client: createFakeClient({
+        protocol: cleanProtocol({ assetManifest: unusedImage }),
+      }),
+    });
+    fireEvent.click(actions().getByRole('button', { name: '1 issue' }));
+    expect(
+      await screen.findByRole('dialog', { name: '1 issue' }),
+    ).toBeInTheDocument();
+    act(() => client.setProtocol(clean));
+    await waitFor(() =>
+      expect(
+        bottomBar().queryByRole('button', { name: /issue/ }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('has the actions at the start, the state of saving, and the editing at the end', async () => {
+    const client = createFakeClient({
+      protocol: cleanProtocol({ assetManifest: unusedImage }),
+    });
+    giveHistory(client);
+    await open({ client });
+    expect(buttonNames(actions())).toEqual([
+      'Preview',
+      'Preview settings',
+      'Publish',
+      '1 issue',
+    ]);
+    expect(buttonNames(editing())).toEqual(['Undo', 'Redo']);
+
+    const saved = bottomBar().getByRole('status');
+    expect(saved).toHaveTextContent('Saved');
+    const [start, end] = bottomBar().getAllByRole('toolbar');
+    expect(start).toHaveAccessibleName('Protocol actions');
+    expect(end).toHaveAccessibleName('Editing');
+    expect(start?.compareDocumentPosition(saved)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(end?.compareDocumentPosition(saved)).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    );
+  });
+
+  it('has the buttons that close a stage at the end, after the history', async () => {
+    await open({
+      client: createFakeClient({ protocol: cleanProtocol() }),
+      page: `stages/${fixtureStageId('sociogram-1')}`,
+      children: <OpenStage changed />,
+    });
+    expect(buttonNames(actions())).toEqual(['Preview', 'Preview settings']);
+    expect(
+      editing()
+        .getAllByRole('group')
+        .map((group) => [
+          group.getAttribute('aria-label'),
+          buttonNames(within(group)),
+        ]),
+    ).toEqual([
+      ['Undo and redo', ['Undo', 'Redo']],
+      ['Close the stage', ['Cancel', 'Finished Editing']],
+    ]);
+  });
+
+  it('has Print at the start and Edit from this version at the end', async () => {
+    await open({ source: 'v2', page: 'summary' });
+    expect(buttonNames(actions())).toEqual(['Print']);
+    expect(editing().getAllByRole('button')).toEqual([
+      editing().getByRole('button', { name: 'Edit from this version' }),
+    ]);
+  });
+});
+
+describe('the menu beside the page', () => {
+  it('collapses to icons and expands again, and keeps the focus on its button', async () => {
+    const { menu } = await open({ page: 'codebook' });
+    const sectionLinks = () =>
+      within(menu.getByRole('navigation', { name: 'Sections' })).getAllByRole(
+        'link',
+      );
+    const names = sectionLinks().map((link) => link.textContent);
+    const toggle = menu.getByRole('button', { name: 'Collapse menu' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const versions = menu.getByRole('button', { name: /^Draft of version 4/ });
+    const controlled = document.getElementById(
+      toggle.getAttribute('aria-controls') ?? '',
+    );
+    expect(controlled).toContainElement(versions);
+
+    act(() => toggle.focus());
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAccessibleName('Expand menu');
+    expect(toggle).toHaveFocus();
+    await waitFor(() => expect(versions).not.toBeInTheDocument());
+    expect(sectionLinks().map((link) => link.textContent)).toEqual(names);
+    expect(menu.getByRole('link', { name: /^Codebook/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(menu.getByRole('link', { name: 'All protocols' })).toHaveAttribute(
+      'href',
+      '/dashboard/protocols',
+    );
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAccessibleName('Collapse menu');
+    expect(toggle).toHaveFocus();
+    expect(
+      await menu.findByRole('button', { name: /^Draft of version 4/ }),
+    ).toBeVisible();
+  });
+
+  it('announces who took over while it is collapsed', async () => {
+    const { client, menu } = await open({ page: 'codebook' });
+    fireEvent.click(menu.getByRole('button', { name: 'Collapse menu' }));
+    const region = menu.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+    act(() => client.setLease(following));
+    expect(region).toBeInTheDocument();
+    expect(region).toHaveTextContent(
+      'Ana Ruiz Ortega is editing, so you can only view the draft.',
+    );
+  });
+
+  it('is still collapsed when the protocol opens again', async () => {
+    const client = createFakeClient({ protocol: fixtureProtocol() });
+    const { menu, unmount } = await open({ client });
+    fireEvent.click(menu.getByRole('button', { name: 'Collapse menu' }));
+    unmount();
+    const again = await open({ client });
+    expect(
+      again.menu.getByRole('button', { name: 'Expand menu' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
 describe('a request to edit', () => {
   it('that gets no answer is explained, and can be repeated', async () => {
     const client = createFakeClient({
@@ -351,8 +507,8 @@ describe('a request to edit', () => {
       lease: following,
     });
     vi.spyOn(client.lease, 'request').mockRejectedValue(new Error('offline'));
-    const { menu } = await open({ client });
-    const ask = menu.getByRole('button', { name: 'Ask to edit' });
+    await open({ client });
+    const ask = editing().getByRole('button', { name: 'Ask to edit' });
     fireEvent.click(ask);
     const dialog = await screen.findByRole('dialog', {
       name: 'You cannot edit the draft now',
@@ -365,33 +521,32 @@ describe('a request to edit', () => {
 
 describe('a published version', () => {
   it('can only be read', async () => {
-    const { menu } = await open({
-      source: 'v2',
-      client: createFakeClient({
-        protocol: cleanProtocol({ assetManifest: unusedImage }),
-      }),
+    const client = createFakeClient({
+      protocol: cleanProtocol({ assetManifest: unusedImage }),
     });
+    giveHistory(client, 'v2');
+    const { menu } = await open({ source: 'v2', client });
     expect(menu.getByRole('button', { name: /^Version 2/ })).toHaveTextContent(
       'Read only',
     );
     expect(
-      menu.getByRole('button', { name: 'Edit from this version' }),
+      editing().getByRole('button', { name: 'Edit from this version' }),
     ).toBeVisible();
-    expect(undoToolbar()).not.toBeInTheDocument();
+    expect(historyGroup()).not.toBeInTheDocument();
     expect(
-      menu.queryByRole('button', { name: /issue/ }),
+      screen.queryByRole('button', { name: /issue/ }),
     ).not.toBeInTheDocument();
-    expect(menu.queryByText('Saved')).not.toBeInTheDocument();
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
 
   it('says why a version with an older schema has no preview', async () => {
-    const { menu } = await open({ source: 'v1' });
-    expect(menu.getByRole('button', { name: 'Preview' })).toHaveAttribute(
+    await open({ source: 'v1' });
+    expect(actions().getByRole('button', { name: 'Preview' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
     expect(
-      menu.getByRole('button', { name: 'Preview' }),
+      actions().getByRole('button', { name: 'Preview' }),
     ).toHaveAccessibleDescription(/schema 8/);
   });
 });
@@ -430,8 +585,11 @@ describe('the lease', () => {
     });
     pathname.current = '/dashboard/protocols/study/draft/overview';
     renderInWorkspace(null, { client, search: '?dialog=publish' });
-    await screen.findByRole('button', { name: 'Publish' });
+    await screen.findByRole('complementary');
     expect(client.lease.getSnapshot().status).toBe('editing');
+    expect(
+      screen.queryByRole('button', { name: 'Start editing' }),
+    ).not.toBeInTheDocument();
   });
 
   it('stays when the person goes from a page that they edited to the overview', async () => {
@@ -452,8 +610,8 @@ describe('the lease', () => {
       protocol: fixtureProtocol(),
       lease: { status: 'free' },
     });
-    const { menu } = await open({ client, page: 'overview' });
-    fireEvent.click(menu.getByRole('button', { name: 'Start editing' }));
+    await open({ client, page: 'overview' });
+    fireEvent.click(editing().getByRole('button', { name: 'Start editing' }));
     await waitFor(() =>
       expect(router.push.mock.calls[0]?.[0]).toBe(
         '/dashboard/protocols/study/draft/stages',
@@ -475,16 +633,17 @@ describe('the lease', () => {
       protocol: fixtureProtocol(),
       lease: following,
     });
+    giveHistory(client);
     const { menu } = await open({ client });
     expect(
       menu.getByText(
         'Ana Ruiz Ortega is editing, so you can only view the draft.',
       ),
     ).toBeVisible();
-    expect(undoToolbar()).not.toBeInTheDocument();
-    expect(menu.queryByText('Saved')).not.toBeInTheDocument();
+    expect(historyGroup()).not.toBeInTheDocument();
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
 
-    const ask = menu.getByRole('button', { name: 'Ask to edit' });
+    const ask = editing().getByRole('button', { name: 'Ask to edit' });
     ask.focus();
     fireEvent.click(ask);
     await waitFor(() => expect(ask).toHaveAttribute('aria-disabled', 'true'));
@@ -523,9 +682,10 @@ describe('undo', () => {
     });
     await open({ client });
     fireEvent.click(
-      within(
-        await screen.findByRole('toolbar', { name: 'Undo and redo' }),
-      ).getByRole('button', { name: 'Undo' }),
+      within(editing().getByRole('group', { name: 'Undo and redo' })).getByRole(
+        'button',
+        { name: 'Undo' },
+      ),
     );
     expect(undo).toHaveBeenCalledOnce();
     await waitFor(() =>
@@ -569,7 +729,7 @@ describe('undo', () => {
         canRedo: true,
       });
       await open({ client, page });
-      fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+      fireEvent.click(editing().getByRole('button', { name: 'Redo' }));
       expect(await screen.findByText(announced)).toBeInTheDocument();
     },
   );
@@ -580,46 +740,42 @@ describe('undo', () => {
       children: <OpenStage changed />,
     });
     const undo = vi.spyOn(client.host('draft').history, 'undo');
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(editing().getByRole('button', { name: 'Undo' }));
     expect(steps.undo).toHaveBeenCalledOnce();
     expect(undo).not.toHaveBeenCalled();
   });
 });
 
 describe('an open stage', () => {
-  it('does nothing with Undo until its editor has loaded', async () => {
+  it('offers no Undo until its editor has loaded', async () => {
     const client = createFakeClient({ protocol: fixtureProtocol() });
-    const { history } = client.host('draft');
-    const undo = vi.spyOn(history, 'undo');
-    vi.spyOn(history.state, 'getSnapshot').mockReturnValue({
-      canUndo: true,
-      canRedo: true,
-    });
+    const undo = vi.spyOn(giveHistory(client), 'undo');
     const { show } = await open({ client, page: stagePage });
     for (const name of ['Undo', 'Redo']) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      fireEvent.click(button);
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
     expect(undo).not.toHaveBeenCalled();
 
     show(<OpenStage changed />);
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(editing().getByRole('button', { name: 'Undo' }));
     expect(steps.undo).toHaveBeenCalledOnce();
   });
 
   const stagePage = `stages/${fixtureStageId('sociogram-1')}`;
 
   it('replaces Publish by the ways to leave it', async () => {
-    const { menu } = await open({
-      page: stagePage,
-      children: <OpenStage changed />,
-    });
-    expect(
-      menu.queryByRole('button', { name: 'Publish' }),
-    ).not.toBeInTheDocument();
+    const { show } = await open();
+    expect(actions().getByRole('button', { name: 'Publish' })).toBeVisible();
+    pathname.current = `/dashboard/protocols/study/draft/${stagePage}`;
+    show(<OpenStage changed />);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Publish' }),
+      ).not.toBeInTheDocument(),
+    );
     const leave = within(
-      screen.getByRole('toolbar', { name: 'Close the stage' }),
+      editing().getByRole('group', { name: 'Close the stage' }),
     );
     expect(
       leave.getByRole('button', { name: 'Finished Editing' }),
@@ -628,13 +784,33 @@ describe('an open stage', () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
-  it('keeps Finished Editing in place when nothing changed, and says why', async () => {
-    await open({ page: stagePage, children: <OpenStage changed={false} /> });
-    const finish = screen.getByRole('button', { name: 'Finished Editing' });
+  it('has Finished Editing only when something changed', async () => {
+    const { show } = await open({
+      page: stagePage,
+      children: <OpenStage changed={false} />,
+    });
+    expect(editing().getByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Finished Editing' }),
+    ).not.toBeInTheDocument();
+    show(<OpenStage changed />);
+    expect(
+      editing().getByRole('button', { name: 'Finished Editing' }),
+    ).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('keeps Finished Editing in place while the stage is being saved, and says why', async () => {
+    const { show } = await open({
+      page: stagePage,
+      children: <OpenStage changed />,
+    });
+    const finish = editing().getByRole('button', { name: 'Finished Editing' });
+    act(() => finish.focus());
+    show(<OpenStage changed={false} pending />);
+    expect(finish).toBeInTheDocument();
+    expect(finish).toHaveFocus();
     expect(finish).toHaveAttribute('aria-disabled', 'true');
-    expect(finish).toHaveAccessibleDescription(
-      'You have not changed anything in this stage.',
-    );
+    expect(finish).toHaveAccessibleDescription('The stage is being saved.');
   });
 
   it('moves the focus to the heading of the page when the buttons go away', async () => {
@@ -648,7 +824,7 @@ describe('an open stage', () => {
       page: stagePage,
       children: pageWith(true),
     });
-    screen.getByRole('button', { name: 'Finished Editing' }).focus();
+    editing().getByRole('button', { name: 'Finished Editing' }).focus();
     show(pageWith(false));
     await waitFor(() =>
       expect(
@@ -692,10 +868,10 @@ describe('issues', () => {
 
   it('says that the number changed, but not the number at the start', async () => {
     const one = cleanProtocol({ assetManifest: unusedImage });
-    const { menu, client } = await open({
+    const { client } = await open({
       client: createFakeClient({ protocol: one }),
     });
-    expect(menu.getByRole('button', { name: '1 issue' })).toBeVisible();
+    expect(actions().getByRole('button', { name: '1 issue' })).toBeVisible();
     expect(screen.queryByText(/The draft now has/)).not.toBeInTheDocument();
 
     await act(() => change(client, { ...one, localization: twoLanguages }));
@@ -710,16 +886,16 @@ describe('issues', () => {
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(
-        menu.queryByRole('button', { name: /issue/ }),
+        screen.queryByRole('button', { name: /issue/ }),
       ).not.toBeInTheDocument(),
     );
   });
 
   it('has no button in a protocol without issues', async () => {
-    const { menu } = await open({
+    await open({
       client: createFakeClient({ protocol: cleanProtocol() }),
     });
-    expect(menu.getByRole('button', { name: 'Preview' })).toBeVisible();
+    expect(actions().getByRole('button', { name: 'Preview' })).toBeVisible();
     expect(
       screen.queryByRole('button', { name: /issue/ }),
     ).not.toBeInTheDocument();
@@ -740,7 +916,7 @@ describe('issues', () => {
   });
 
   it('leaves out an issue that was dismissed', async () => {
-    const { menu } = await open({
+    await open({
       client: createFakeClient({
         protocol: cleanProtocol({
           assetManifest: unusedImage,
@@ -748,7 +924,7 @@ describe('issues', () => {
         }),
       }),
     });
-    fireEvent.click(menu.getByRole('button', { name: '3 issues' }));
+    fireEvent.click(actions().getByRole('button', { name: '3 issues' }));
     const list = within(
       await screen.findByRole('dialog', { name: '3 issues' }),
     );
@@ -761,17 +937,21 @@ describe('issues', () => {
         expect(list.queryByRole('button', { name })).not.toBeInTheDocument(),
       );
     }
-    expect(await menu.findByRole('button', { name: '1 issue' })).toBeVisible();
+    expect(
+      await within(
+        screen.getByRole('toolbar', { name: 'Protocol actions' }),
+      ).findByRole('button', { name: '1 issue' }),
+    ).toBeVisible();
   });
 
   it('opens the page of an issue after the question about unsaved work', async () => {
-    const { client, menu } = await open({
+    const { client } = await open({
       client: createFakeClient({
         protocol: cleanProtocol({ assetManifest: unusedImage }),
       }),
     });
     act(() => client.setSaves({ failed: true, retry: vi.fn() }));
-    fireEvent.click(menu.getByRole('button', { name: '1 issue' }));
+    fireEvent.click(actions().getByRole('button', { name: '1 issue' }));
     const list = await screen.findByRole('dialog', { name: '1 issue' });
     fireEvent.click(
       within(list).getByRole('link', { name: 'Go to the Resource Library' }),
@@ -912,23 +1092,23 @@ describe('two people', () => {
       menu.getByText(`The stage “${sociogramName}” is open.`),
     ).toBeVisible();
     expect(menu.getByText(/^Last saved:/)).toBeVisible();
-    expect(menu.getByRole('button', { name: 'Preview' })).not.toHaveAttribute(
-      'aria-disabled',
-    );
+    expect(
+      actions().getByRole('button', { name: 'Preview' }),
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('lets a follower start when the editor is idle', async () => {
-    const { client, menu } = await open({
+    const { client } = await open({
       client: createFakeClient({
         protocol: fixtureProtocol(),
         lease: following,
       }),
     });
     expect(
-      menu.queryByRole('button', { name: 'Start editing' }),
+      screen.queryByRole('button', { name: 'Start editing' }),
     ).not.toBeInTheDocument();
     act(() => client.setLease({ ...following, canStartNow: true }));
-    fireEvent.click(menu.getByRole('button', { name: 'Start editing' }));
+    fireEvent.click(editing().getByRole('button', { name: 'Start editing' }));
     await waitFor(() =>
       expect(client.lease.getSnapshot().status).toBe('editing'),
     );
@@ -942,7 +1122,9 @@ describe('two people', () => {
       }),
     });
     expect(menu.getByText(/You are editing in another tab/)).toBeVisible();
-    fireEvent.click(menu.getByRole('button', { name: 'Edit here instead' }));
+    fireEvent.click(
+      editing().getByRole('button', { name: 'Edit here instead' }),
+    );
     await waitFor(() =>
       expect(client.lease.getSnapshot().status).toBe('editing'),
     );
@@ -1023,12 +1205,12 @@ describe('a draft that somebody discards while no other draft remains', () => {
 describe('saving', () => {
   it('shows a change that was not saved, and saves it again', async () => {
     const retry = vi.fn();
-    const { client, menu } = await open();
+    const { client } = await open();
     act(() => client.setSaves('saving'));
-    expect(menu.getByText('Saving…')).toBeVisible();
+    expect(bottomBar().getByText('Saving…')).toBeVisible();
     act(() => client.setSaves({ failed: true, retry }));
-    expect(menu.getByText('Not saved')).toBeVisible();
-    fireEvent.click(menu.getByRole('button', { name: 'Try again' }));
+    expect(bottomBar().getByText('Not saved')).toBeVisible();
+    fireEvent.click(bottomBar().getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
   });
 
@@ -1104,14 +1286,16 @@ describe('a change that is lost while the page is left', () => {
 
 describe('preview', () => {
   it('opens at the first stage with the settings', async () => {
-    const { client, menu } = await open();
+    const { client } = await open();
     const { preview } = client.host('draft');
     const openPreview = vi.spyOn(preview, 'open');
-    fireEvent.click(menu.getByRole('button', { name: 'Preview settings' }));
+    fireEvent.click(
+      actions().getByRole('button', { name: 'Preview settings' }),
+    );
     fireEvent.click(
       await screen.findByRole('switch', { name: 'Respect skip logic' }),
     );
-    fireEvent.click(menu.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(actions().getByRole('button', { name: 'Preview' }));
     await waitFor(() => expect(openPreview).toHaveBeenCalledOnce());
     expect(openPreview.mock.calls[0]?.[0]).toMatchObject({
       startStage: 0,
@@ -1120,14 +1304,14 @@ describe('preview', () => {
   });
 
   it('keeps the focus on the button while it opens', async () => {
-    const { client, menu } = await open();
+    const { client } = await open();
     let opened: () => void = () => undefined;
     vi.spyOn(client.host('draft').preview, 'open').mockReturnValue(
       new Promise((resolve) => {
         opened = () => resolve({ kind: 'delivered' });
       }),
     );
-    const button = menu.getByRole('button', { name: 'Preview' });
+    const button = actions().getByRole('button', { name: 'Preview' });
     button.focus();
     fireEvent.click(button);
     await waitFor(() =>
@@ -1140,11 +1324,11 @@ describe('preview', () => {
   });
 
   it('says how to continue when the browser blocked the window', async () => {
-    const { client, menu } = await open();
+    const { client } = await open();
     vi.spyOn(client.host('draft').preview, 'open').mockResolvedValue({
       kind: 'popup-blocked',
     });
-    fireEvent.click(menu.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(actions().getByRole('button', { name: 'Preview' }));
     expect(
       await screen.findByRole('dialog', {
         name: 'Preview popup blocked',
@@ -1153,11 +1337,11 @@ describe('preview', () => {
   });
 
   it('shows no raw error when the window could not be opened', async () => {
-    const { client, menu } = await open();
+    const { client } = await open();
     vi.spyOn(client.host('draft').preview, 'open').mockRejectedValue(
       new Error('postMessage could not be cloned'),
     );
-    fireEvent.click(menu.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(actions().getByRole('button', { name: 'Preview' }));
     expect(
       await screen.findByRole('dialog', { name: 'Preview Failed' }),
     ).toHaveTextContent('Failed to open preview');

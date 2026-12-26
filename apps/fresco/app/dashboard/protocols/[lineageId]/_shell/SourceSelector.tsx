@@ -116,9 +116,7 @@ export default function SourceSelector({
       <DropdownMenuTrigger
         className={cx(
           'focusable flex w-full cursor-pointer items-center gap-2 rounded-sm border-2 px-3 py-2 text-start text-sm font-bold [@media(max-height:800px)]:py-1.5',
-          source === 'draft'
-            ? 'border-warning border-dashed'
-            : 'border-outline',
+          source === 'draft' ? 'border-draft border-dashed' : 'border-outline',
           open && 'bg-primary/10 text-primary',
         )}
       >

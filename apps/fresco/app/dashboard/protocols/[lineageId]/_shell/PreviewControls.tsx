@@ -1,16 +1,18 @@
 'use client';
 
-import { Eye, Settings2 } from 'lucide-react';
+import { Eye, Loader2, Settings } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { IconButton } from '@codaco/fresco-ui/Button';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@codaco/fresco-ui/Popover';
+  defineToolbarChild,
+  ToolbarButton,
+  ToolbarGroup,
+  type ToolbarGroupProps,
+  ToolbarIconButton,
+  ToolbarPopover,
+} from '@codaco/fresco-ui/SegmentedToolbar';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import {
   previewControlMessages,
@@ -22,32 +24,25 @@ import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 
 import { usePreviewSourceSlot } from './PageSlots';
 import { useProtocol } from './ProtocolContext';
-import ReasonButton from './ReasonButton';
 
 const messages = defineMessages({
   olderSchema: {
-    id: 'fresco.PreviewButton.olderSchema',
+    id: 'fresco.PreviewControls.olderSchema',
     defaultMessage:
       'This version uses schema {schema, number}. A preview is only available for schema {current, number}.',
     description:
       'Reason why the Preview button is unavailable for a version of a protocol that is stored in an older protocol format.',
   },
   noStages: {
-    id: 'fresco.PreviewButton.noStages',
+    id: 'fresco.PreviewControls.noStages',
     defaultMessage: 'Add a stage to the protocol before you preview it.',
     description:
       'Reason why the Preview button is unavailable for a protocol that has no stages.',
   },
-  opening: {
-    id: 'fresco.PreviewButton.opening',
-    defaultMessage: 'The preview is being opened.',
-    description:
-      'Reason why the Preview button is unavailable for a moment after it was pressed.',
-  },
 });
 
 /** Opens the protocol as an interview, from the open stage when there is one. */
-export default function PreviewButton() {
+function PreviewControls({ ref }: { ref?: ToolbarGroupProps['ref'] }) {
   const intl = useAppIntl();
   const { preview } = useEditorHost();
   const { protocol, version } = useProtocol();
@@ -73,51 +68,53 @@ export default function PreviewButton() {
     if (pageSource === null && protocol.stages.length === 0) {
       return intl.formatMessage(messages.noStages);
     }
-    if (isOpening) return intl.formatMessage(messages.opening);
-    return startsEmptyReason ?? null;
+    return startsEmptyReason ?? undefined;
   };
+  const settings = intl.formatMessage(previewControlMessages.previewSettings);
 
   return (
-    <div
-      role="group"
+    <ToolbarGroup
+      ref={ref}
       aria-label={intl.formatMessage(previewControlMessages.preview)}
-      className="flex"
+      joined
     >
-      <ReasonButton
-        size="sm"
-        icon={<Eye />}
+      <ToolbarButton
+        key="preview"
+        variant="default"
+        color="secondary"
+        collapsible
         // The walkthrough of a stage points at this button.
         data-walkthrough-control="preview"
-        aria-label={pageSource?.label}
-        unavailable={unavailable()}
+        aria-label={isOpening ? undefined : pageSource?.label}
+        disabled={isOpening || unavailable() !== undefined}
+        tooltip={isOpening ? undefined : unavailable()}
+        icon={
+          isOpening ? <Loader2 className="motion-safe:animate-spin" /> : <Eye />
+        }
         onClick={() => void openPreview()}
-        className="h-10 min-w-0 flex-1 rounded-e-none [@media(max-height:800px)]:h-9"
       >
-        {intl.formatMessage(previewControlMessages.preview)}
-      </ReasonButton>
-      <Popover>
-        <PopoverTrigger
-          render={
-            <IconButton
-              size="sm"
-              icon={<Settings2 />}
-              aria-label={intl.formatMessage(
-                previewControlMessages.previewSettings,
-              )}
-              className="border-surface size-10 shrink-0 rounded-s-none border-s-2 [@media(max-height:800px)]:size-9"
-            />
-          }
-        />
-        <PopoverContent
-          aria-label={intl.formatMessage(
-            previewControlMessages.previewSettings,
-          )}
-          align="end"
-          className="max-w-sm"
-        >
-          <PreviewSettings preview={preview} start={start} switchesAtEnd />
-        </PopoverContent>
-      </Popover>
-    </div>
+        {intl.formatMessage(
+          isOpening
+            ? previewControlMessages.openingPreview
+            : previewControlMessages.preview,
+        )}
+      </ToolbarButton>
+      <ToolbarPopover
+        key="settings"
+        contentProps={{ side: 'top', align: 'start', className: 'max-w-sm' }}
+        trigger={
+          <ToolbarIconButton
+            aria-label={settings}
+            variant="default"
+            color="secondary"
+            icon={<Settings />}
+          />
+        }
+      >
+        <PreviewSettings preview={preview} start={start} switchesAtEnd />
+      </ToolbarPopover>
+    </ToolbarGroup>
   );
 }
+
+export default defineToolbarChild(PreviewControls);

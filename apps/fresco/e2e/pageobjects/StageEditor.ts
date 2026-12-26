@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from 'playwright/test';
 
+import { ProtocolShell } from './ProtocolShell';
+
 type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 
 const boxOf = async (locator: Locator): Promise<Box> => {
@@ -22,6 +24,7 @@ export class StageEditor {
   readonly name: Locator;
   /** The text of an Information stage. */
   readonly content: Locator;
+  /** Not in the bar while there is nothing to save. */
   readonly finish: Locator;
   readonly cancel: Locator;
   /** The question about changes that are not saved. */
@@ -38,10 +41,9 @@ export class StageEditor {
     this.content = page.getByRole('textbox', {
       name: 'Create or edit content',
     });
-    this.finish = page.getByRole('button', { name: 'Finished Editing' });
-    this.cancel = page
-      .getByRole('toolbar')
-      .getByRole('button', { name: 'Cancel' });
+    const { editing } = new ProtocolShell(page);
+    this.finish = editing.getByRole('button', { name: 'Finished Editing' });
+    this.cancel = editing.getByRole('button', { name: 'Cancel' });
     this.question = page.getByRole('dialog', {
       name: 'Discard unsaved stage changes?',
     });

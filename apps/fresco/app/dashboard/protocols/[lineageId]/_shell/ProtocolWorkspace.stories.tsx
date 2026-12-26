@@ -21,6 +21,7 @@ import {
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
 import { withFrescoLocale } from '~/i18n/withFrescoLocale';
+import { readStored, writeStored } from '~/lib/protocol-editing/browserStore';
 import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
 import type {
   LeaseView,
@@ -155,17 +156,50 @@ type Story = StoryObj<typeof meta>;
 const menuOf = (canvasElement: HTMLElement) =>
   within(canvasElement).findByRole('complementary', {}, { timeout: 10_000 });
 
-/** The whole foot of the menu is in the window, whatever the sections need. */
-const expectFootInView = async (canvasElement: HTMLElement) => {
-  const menu = within(await menuOf(canvasElement));
-  await expect(menu.getByRole('link', { name: 'All protocols' })).toBeVisible();
-  const preview = menu.getByRole('button', { name: /^Preview( this stage)?$/ });
-  await waitFor(() =>
-    expect(preview.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      window.innerHeight,
+/** One of the two toolbars in the bar below the page. */
+const toolbarOf = async (
+  canvasElement: HTMLElement,
+  name: 'Protocol actions' | 'Editing',
+) =>
+  within(
+    await within(canvasElement).findByRole(
+      'toolbar',
+      { name },
+      { timeout: 10_000 },
     ),
   );
-  return menu;
+
+/**
+ * The whole menu is above the bottom bar, and the bar is in the window,
+ * whatever the sections need.
+ */
+const expectFrameInView = async (canvasElement: HTMLElement) => {
+  const menu = within(await menuOf(canvasElement));
+  await expect(menu.getByRole('link', { name: 'All protocols' })).toBeVisible();
+  const foot = menu.getByRole('button', { name: 'Collapse menu' });
+  await expect(foot).toBeVisible();
+  const actions = await toolbarOf(canvasElement, 'Protocol actions');
+  const preview = actions.getByRole('button', {
+    name: /^Preview( this stage)?$/,
+  });
+  await expect(preview).toBeVisible();
+  await waitFor(async () => {
+    const box = preview.getBoundingClientRect();
+    await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    await expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      box.top,
+    );
+  });
+  return { menu, actions };
+};
+
+/** Text that is too wide is clipped, so each part of the menu is checked. */
+const expectNothingCutOff = async (menu: HTMLElement) => {
+  // The border of the menu covers one pixel of its content.
+  await expect(menu.scrollWidth).toBeLessThanOrEqual(menu.offsetWidth);
+  for (const part of [...menu.children, within(menu).getAllByRole('list')[0]]) {
+    await expect(part?.scrollWidth).toBeLessThanOrEqual(part?.clientWidth ?? 0);
+  }
 };
 
 const nameField = (canvasElement: HTMLElement) =>
@@ -184,14 +218,17 @@ const marked = (outline: HTMLElement) =>
 
 export const Draft: Story = {
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
-    await expect(menu.getByRole('button', { name: 'Publish' })).toBeVisible();
+    const { actions } = await expectFrameInView(canvasElement);
+    await expect(
+      actions.getByRole('button', { name: 'Publish' }),
+    ).toBeVisible();
+    await expect(within(canvasElement).getByText('Saved')).toBeVisible();
     within(canvasElement)
       .getByRole('link', { name: 'Skip to the protocol menu' })
       .focus();
     await userEvent.keyboard('{Enter}');
     await expect(await menuOf(canvasElement)).toHaveFocus();
-    const button = menu.getByRole('button', { name: /issue/ });
+    const button = actions.getByRole('button', { name: /issue/ });
     await userEvent.click(button);
     await screen.findByRole('dialog');
     await userEvent.keyboard('{Escape}');
@@ -202,9 +239,9 @@ export const Draft: Story = {
 export const NoIssues: Story = {
   args: { protocol: withoutIssues },
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
+    const { actions } = await expectFrameInView(canvasElement);
     await expect(
-      menu.queryByRole('button', { name: /issue/i }),
+      actions.queryByRole('button', { name: /issue/i }),
     ).not.toBeInTheDocument();
   },
 };
@@ -212,8 +249,18 @@ export const NoIssues: Story = {
 export const Follower: Story = {
   args: { lease: following },
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
+    const { menu, actions } = await expectFrameInView(canvasElement);
     await expect(menu.getByText(/Ana Ruiz Ortega is editing/)).toBeVisible();
+    const editing = await toolbarOf(canvasElement, 'Editing');
+    await expect(
+      editing.getByRole('button', { name: 'Ask to edit' }),
+    ).toBeEnabled();
+    await expect(
+      actions.queryByRole('button', { name: 'Publish' }),
+    ).not.toBeInTheDocument();
+    await expect(
+      within(canvasElement).queryByText('Saved'),
+    ).not.toBeInTheDocument();
   },
 };
 
@@ -221,9 +268,10 @@ export const Version: Story = {
   args: { source: 'v3' },
   parameters: at('v3/stages'),
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
+    await expectFrameInView(canvasElement);
+    const editing = await toolbarOf(canvasElement, 'Editing');
     await expect(
-      menu.getByRole('button', { name: 'Edit from this version' }),
+      editing.getByRole('button', { name: 'Edit from this version' }),
     ).toBeVisible();
   },
 };
@@ -232,9 +280,59 @@ export const LongNames: Story = {
   args: { name: longName },
   globals: { viewport: { value: 'short' } },
   play: async ({ canvasElement }) => {
-    await expectFootInView(canvasElement);
-    const menu = await menuOf(canvasElement);
-    await expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
+    await expectFrameInView(canvasElement);
+    await expectNothingCutOff(await menuOf(canvasElement));
+  },
+};
+
+const MENU_COLLAPSED = 'fresco:protocol-menu-collapsed';
+
+/** The browser remembers that the menu is reduced to its icons. */
+export const CollapsedMenu: Story = {
+  beforeEach: () => {
+    const before = readStored(MENU_COLLAPSED);
+    writeStored(MENU_COLLAPSED, true);
+    return () => writeStored(MENU_COLLAPSED, before);
+  },
+  play: async ({ canvasElement }) => {
+    const aside = await menuOf(canvasElement);
+    const menu = within(aside);
+    const page = within(canvasElement).getByTestId('protocol-page');
+    const versions = { name: /^Draft/ };
+    const expectCollapsed = async () => {
+      await waitFor(() =>
+        expect(aside.getBoundingClientRect().width).toBeLessThan(80),
+      );
+      await waitFor(() =>
+        expect(menu.queryByRole('button', versions)).not.toBeInTheDocument(),
+      );
+      // The icons still have the names of what they lead to.
+      for (const name of ['All protocols', /^Overview/, /^Stages/]) {
+        await expect(menu.getByRole('link', { name })).toBeVisible();
+      }
+      await expect(aside.scrollWidth).toBeLessThanOrEqual(aside.clientWidth);
+    };
+
+    await expectCollapsed();
+    const pageWidth = page.getBoundingClientRect().width;
+    const toggle = menu.getByRole('button', { name: 'Expand menu' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAccessibleName('Collapse menu');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() =>
+      expect(menu.getByRole('button', versions)).toBeVisible(),
+    );
+    await waitFor(() =>
+      expect(page.getBoundingClientRect().width).toBeLessThan(pageWidth - 150),
+    );
+    await expect(readStored(MENU_COLLAPSED)).toBe(false);
+
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAccessibleName('Expand menu');
+    await expect(readStored(MENU_COLLAPSED)).toBe(true);
+    await expectCollapsed();
   },
 };
 
@@ -244,24 +342,29 @@ export const StageOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await nameField(canvasElement);
-    const menu = await expectFootInView(canvasElement);
+    const { actions } = await expectFrameInView(canvasElement);
     await expect(
-      menu.queryByRole('button', { name: 'Publish' }),
+      actions.queryByRole('button', { name: 'Publish' }),
     ).not.toBeInTheDocument();
 
     const outline = canvas.getByRole('navigation', { name: 'Stage sections' });
     const form = canvasElement.querySelector('main form');
     if (form === null) throw new Error('The stage has no form');
     await expect(form.getBoundingClientRect().width).toBeGreaterThan(600);
+    // Nothing has changed, so there is nothing to finish or to undo.
+    const editing = await toolbarOf(canvasElement, 'Editing');
     await expect(
-      canvas.getByRole('button', { name: 'Finished Editing' }).offsetHeight,
-    ).toBe(48);
-    await expect(
-      canvas.getByRole('button', { name: 'Cancel' }).offsetHeight,
+      editing.getByRole('button', { name: 'Cancel' }).offsetHeight,
     ).toBe(40);
+    await expect(
+      editing.queryByRole('button', { name: 'Finished Editing' }),
+    ).not.toBeInTheDocument();
+    await expect(
+      editing.queryByRole('button', { name: 'Undo' }),
+    ).not.toBeInTheDocument();
     await expect(outline.getBoundingClientRect().top).toBeLessThan(500);
 
-    // A section is brought clear of the bar and of the toolbars.
+    // A section is brought clear of the navigation bar and of the bottom bar.
     await waitFor(() =>
       expect(marked(outline)).toEqual([
         [within(outline).getAllByRole('button')[0], 'location'],
@@ -272,18 +375,53 @@ export const StageOpen: Story = {
     await userEvent.click(last);
     await waitFor(() =>
       expect(
-        canvasElement.querySelector('[data-testid="dashboard-layout"]')
-          ?.scrollTop,
+        canvasElement.querySelector('[data-testid="protocol-page"]')?.scrollTop,
       ).toBeGreaterThan(0),
     );
-    await waitFor(() => {
+    const cancel = editing.getByRole('button', { name: 'Cancel' });
+    await waitFor(async () => {
       const focused = document.activeElement?.getBoundingClientRect();
       const bar = canvas
         .getByRole('navigation', { name: 'Fresco' })
         .getBoundingClientRect();
-      return expect(focused?.top).toBeGreaterThanOrEqual(bar.bottom);
+      await expect(focused?.top).toBeGreaterThanOrEqual(bar.bottom);
+      await expect(focused?.top).toBeLessThan(
+        cancel.getBoundingClientRect().top,
+      );
     });
     await waitFor(() => expect(marked(outline)).toEqual([[last, 'location']]));
+  },
+};
+
+/** The bar has a way to finish and to undo while the stage has changes. */
+export const StageWithChanges: Story = {
+  args: { address: { stageId: sociogram } },
+  parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
+  play: async ({ canvasElement }) => {
+    const editing = await toolbarOf(canvasElement, 'Editing');
+    const field = await nameField(canvasElement);
+    await waitFor(() => expect(field).toBeEnabled());
+    await userEvent.type(field, ' again');
+    const finish = await editing.findByRole('button', {
+      name: 'Finished Editing',
+    });
+    const cancel = editing.getByRole('button', { name: 'Cancel' });
+    await expect(finish.offsetHeight).toBe(cancel.offsetHeight);
+    const changed = `${protocol.stages.find(({ id }) => id === sociogram)?.label} again`;
+    await expect(field).toHaveValue(changed);
+
+    const undo = await editing.findByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).not.toHaveAttribute('aria-disabled'));
+    await userEvent.click(undo);
+    await waitFor(() => expect(field).not.toHaveValue(changed));
+    await waitFor(() => expect(finish).not.toBeInTheDocument());
+    await expect(undo).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(editing.getByRole('button', { name: 'Redo' }));
+    await waitFor(() => expect(field).toHaveValue(changed));
+    await expect(
+      await editing.findByRole('button', { name: 'Finished Editing' }),
+    ).toBeVisible();
   },
 };
 
@@ -292,21 +430,23 @@ export const StageOpenForAFollower: Story = {
   parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
   play: async ({ canvasElement }) => {
     await nameField(canvasElement);
+    const editing = await toolbarOf(canvasElement, 'Editing');
     await expect(
-      await within(canvasElement).findByRole('button', {
-        name: 'Close the stage',
-      }),
+      await editing.findByRole('button', { name: 'Close the stage' }),
     ).toBeVisible();
+    await expect(
+      editing.queryByRole('button', { name: 'Finished Editing' }),
+    ).not.toBeInTheDocument();
   },
 };
 
-/** The list of stages scrolls to the open one, and the foot stays in view. */
+/** The list of stages scrolls to the open one, and the bar stays in view. */
 export const SixtyStages: Story = {
   args: { protocol: sixtyStages(), address: { stageId: lastStage } },
   parameters: at(`draft/stages/${encodeURIComponent(lastStage)}`),
   globals: { viewport: { value: 'short' } },
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
+    const { menu } = await expectFrameInView(canvasElement);
     const current = menu
       .getAllByRole('link')
       .find((link) => link.getAttribute('aria-current') === 'page');
@@ -363,7 +503,7 @@ export const StageOpenOnAPhone: Story = {
   parameters: at(`draft/stages/${encodeURIComponent(sociogram)}`),
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
-    await nameField(canvasElement);
+    await typeName(canvasElement, 'Your network');
     const scroller = within(canvasElement).getByTestId('dashboard-layout');
     await expect(scroller.scrollWidth).toBeLessThanOrEqual(
       scroller.clientWidth,
@@ -371,7 +511,8 @@ export const StageOpenOnAPhone: Story = {
     // The row of sections scrolls by itself, with all that is in it.
     const { scrollWidth, clientWidth } = document.documentElement;
     await expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-    const finish = await within(canvasElement).findByRole('button', {
+    const editing = await toolbarOf(canvasElement, 'Editing');
+    const finish = await editing.findByRole('button', {
       name: 'Finished Editing',
     });
     await waitFor(() =>
@@ -433,6 +574,9 @@ export const WalkthroughOpen: Story = {
       name: 'Fresco',
     });
     const menu = within(canvasElement).getByRole('complementary');
+    const bottomBar = within(canvasElement).getByRole('toolbar', {
+      name: 'Protocol actions',
+    });
     await waitFor(async () => {
       const box = guide.getBoundingClientRect();
       await expect(box.height).toBeGreaterThan(200);
@@ -442,7 +586,9 @@ export const WalkthroughOpen: Story = {
       await expect(box.top).toBeGreaterThanOrEqual(
         bar.getBoundingClientRect().bottom,
       );
-      await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+      await expect(box.bottom).toBeLessThanOrEqual(
+        bottomBar.getBoundingClientRect().top,
+      );
       await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
     });
   },
@@ -578,7 +724,7 @@ const asked = (person: Person): LeaseView => ({
   status: 'editing',
   request: { person, requestedAt: '2026-04-01T09:00:00.000Z' },
 });
-const editing: LeaseView = { status: 'editing', request: null };
+const editingLease: LeaseView = { status: 'editing', request: null };
 const information = fixtureStageId('information-1');
 const atInformation = at(`draft/stages/${encodeURIComponent(information)}`);
 
@@ -592,11 +738,12 @@ const changesTable = () =>
   );
 const typeName = async (canvasElement: HTMLElement, value: string) => {
   const field = await nameField(canvasElement);
+  const editing = await toolbarOf(canvasElement, 'Editing');
   field.focus();
   fireEvent.change(field, { target: { value } });
   await waitFor(() =>
     expect(
-      screen.getByRole('button', { name: 'Finished Editing' }),
+      editing.getByRole('button', { name: 'Finished Editing' }),
     ).not.toHaveAttribute('aria-disabled'),
   );
   return field;
@@ -705,7 +852,7 @@ export const ChangedByBoth: Story = {
     server().setLease(following);
     await changesTable();
     saveStageAsAnotherPerson('Introduction');
-    server().setLease(editing);
+    server().setLease(editingLease);
     const table = within(await changesTable());
     await expect(
       await table.findByText('Also changed by another person'),
@@ -789,30 +936,37 @@ export const FollowerWhoAsked: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
+    const { menu } = await expectFrameInView(canvasElement);
+    const editing = await toolbarOf(canvasElement, 'Editing');
+    await expect(
+      editing.getByRole('button', { name: 'Ask to edit' }),
+    ).toHaveAttribute('aria-disabled', 'true');
     await expect(menu.getByText(/is open\.$/)).toBeVisible();
-    const aside = await menuOf(canvasElement);
-    await expect(aside.scrollWidth).toBeLessThanOrEqual(aside.clientWidth);
+    await expectNothingCutOff(await menuOf(canvasElement));
   },
 };
 
 export const FollowerWhoCanStart: Story = {
   args: { lease: { ...following, canStartNow: true } },
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
-    await userEvent.click(menu.getByRole('button', { name: 'Start editing' }));
+    const { actions } = await expectFrameInView(canvasElement);
+    const editing = await toolbarOf(canvasElement, 'Editing');
+    await userEvent.click(
+      editing.getByRole('button', { name: 'Start editing' }),
+    );
     await expect(
-      await menu.findByRole('button', { name: 'Publish' }),
+      await actions.findByRole('button', { name: 'Publish' }),
     ).toBeVisible();
   },
 };
 
 export const NobodyEdits: Story = {
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
+    await expectFrameInView(canvasElement);
     server().setLease({ status: 'free' });
+    const editing = await toolbarOf(canvasElement, 'Editing');
     await expect(
-      await menu.findByRole('button', { name: 'Start editing' }),
+      await editing.findByRole('button', { name: 'Start editing' }),
     ).toBeVisible();
   },
 };
@@ -820,9 +974,10 @@ export const NobodyEdits: Story = {
 export const OwnOtherTab: Story = {
   args: { lease: { ...following, tab: 'own-other-tab' } },
   play: async ({ canvasElement }) => {
-    const menu = await expectFootInView(canvasElement);
+    await expectFrameInView(canvasElement);
+    const editing = await toolbarOf(canvasElement, 'Editing');
     await expect(
-      menu.getByRole('button', { name: 'Edit here instead' }),
+      editing.getByRole('button', { name: 'Edit here instead' }),
     ).toBeVisible();
   },
 };
@@ -883,11 +1038,8 @@ export const DiscardedOnAPhone: Story = {
 export const IssuesOnAPhone: Story = {
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
-    const button = await within(canvasElement).findByRole(
-      'button',
-      { name: /issue/ },
-      { timeout: 10_000 },
-    );
+    const actions = await toolbarOf(canvasElement, 'Protocol actions');
+    const button = await actions.findByRole('button', { name: /issue/ });
     await userEvent.click(button);
     const list = await screen.findByRole('dialog', { name: /issue/ });
     await waitFor(() => expect(list).toBeVisible());

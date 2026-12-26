@@ -51,7 +51,7 @@ test('a protocol can be edited in Arabic, with the menu on the right', async ({
   await expect(name).toHaveValue('Welcome');
   await expectMirrored(name);
   await name.fill('مرحبا');
-  await page.getByRole('toolbar').getByRole('button').last().click();
+  await page.getByRole('toolbar').locator('button[type="submit"]').click();
   await expect(name).toBeHidden();
   await expect
     .poll(() => stageNames(db, lineageId))

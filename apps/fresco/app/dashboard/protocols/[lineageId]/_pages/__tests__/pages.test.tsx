@@ -470,7 +470,10 @@ describe('the Summary page', () => {
     expect(
       main.getByRole('heading', { level: 1, name: 'Summary' }),
     ).toBeInTheDocument();
-    fireEvent.click(main.getByRole('button', { name: 'Print' }));
+    const actions = within(
+      await screen.findByRole('toolbar', { name: 'Protocol actions' }),
+    );
+    fireEvent.click(actions.getByRole('button', { name: 'Print' }));
     expect(print).toHaveBeenCalledTimes(1);
   });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Lock, PencilLine, RotateCcw, X } from 'lucide-react';
+import { Eye, Lock, RotateCcw, X } from 'lucide-react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -9,6 +9,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { sourceMessages } from '~/app/dashboard/protocols/[lineageId]/_shell/useSourceName';
+import DraftBadge from '~/app/dashboard/protocols/_components/status/DraftBadge';
 
 import type { FrescoPreviewPayload } from './frescoPreviewPayload';
 
@@ -58,6 +59,10 @@ export default function PreviewHeader({
 }: PreviewHeaderProps) {
   const intl = useAppIntl();
   const isDraft = launch.source === 'draft';
+  const sourceName = intl.formatMessage(
+    sourceMessages[isDraft ? 'draft' : 'version'],
+    { version: launch.version },
+  );
   const hasExampleData =
     launch.useSyntheticData ||
     (launch.earlierStageData && launch.startStage > 0);
@@ -66,7 +71,7 @@ export default function PreviewHeader({
     <header
       className={cx(
         'bg-surface text-text tablet-portrait:px-6 z-10 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b-2 px-4 py-3',
-        isDraft ? 'border-warning border-dashed' : 'border-outline',
+        isDraft ? 'border-draft border-dashed' : 'border-outline',
       )}
     >
       <Heading
@@ -77,22 +82,17 @@ export default function PreviewHeader({
         <Eye aria-hidden className="text-primary size-5 shrink-0" />
         {intl.formatMessage(messages.title)}
       </Heading>
-      <Badge
-        tone={isDraft ? 'warning' : 'neutral'}
-        appearance="outline"
-        className={isDraft ? 'border-dashed' : undefined}
-        icon={
-          isDraft ? (
-            <PencilLine aria-hidden className="size-3.5 shrink-0" />
-          ) : (
-            <Lock aria-hidden className="size-3.5 shrink-0" />
-          )
-        }
-      >
-        {intl.formatMessage(sourceMessages[isDraft ? 'draft' : 'version'], {
-          version: launch.version,
-        })}
-      </Badge>
+      {isDraft ? (
+        <DraftBadge>{sourceName}</DraftBadge>
+      ) : (
+        <Badge
+          tone="neutral"
+          appearance="outline"
+          icon={<Lock aria-hidden className="size-3.5 shrink-0" />}
+        >
+          {sourceName}
+        </Badge>
+      )}
       <div className="min-w-0 flex-1 basis-64 text-sm">
         <p dir="auto" className="text-match-parent font-bold wrap-anywhere">
           {launch.protocol.name}

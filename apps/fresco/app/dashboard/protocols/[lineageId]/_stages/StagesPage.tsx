@@ -60,7 +60,7 @@ export default function StagesPage({
   if (protocol === null) return <OlderSchemaNotice showsStagesLink={false} />;
 
   return (
-    <ProtocolMain className="tablet-landscape:p-0 h-[calc(100dvh-var(--protocol-covered-top))] p-0">
+    <ProtocolMain className="tablet-landscape:h-full tablet-landscape:p-0 max-tablet-landscape:flex-none h-[calc(100dvh-var(--protocol-covered-top)-var(--protocol-bar-height))] p-0">
       <Heading level="h1" className="sr-only" {...routeFocusTargetProps}>
         {intl.formatMessage(messages.title)}
       </Heading>

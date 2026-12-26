@@ -71,6 +71,19 @@ const openMap = async (canvasElement: HTMLElement) => {
   await waitFor(() => expect(itemsOf(map)[0]).toBeVisible());
   return map;
 };
+/** Undo is in the bottom bar, but only after there was something to undo. */
+const undoOf = (canvasElement: HTMLElement) => {
+  const editing = within(canvasElement).queryByRole('toolbar', {
+    name: 'Editing',
+  });
+  return editing && within(editing).queryByRole('button', { name: 'Undo' });
+};
+const expectUndo = (canvasElement: HTMLElement) =>
+  waitFor(async () => {
+    const undo = undoOf(canvasElement);
+    await expect(undo).toBeVisible();
+    await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
+  });
 const cardOf = (map: HTMLElement, name: string) =>
   within(map).getByRole('button', { name: new RegExp(`^${name}, `, 'u') });
 const order = (map: HTMLElement) =>
@@ -222,7 +235,6 @@ export const Dragging: Story = {
   },
   play: async ({ canvasElement }) => {
     const map = await openMap(canvasElement);
-    const undo = within(canvasElement).getByRole('button', { name: 'Undo' });
     const before = order(map);
 
     // Let go where it started, a card stays there and nothing is written.
@@ -238,7 +250,7 @@ export const Dragging: Story = {
       expect(screen.queryByText('The stage is here now.')).toBeNull(),
     );
     await expect(order(map)).toEqual(before);
-    await expect(undo).toHaveAttribute('aria-disabled', 'true');
+    await expect(undoOf(canvasElement)).toBeNull();
 
     await pickUp(card);
     const place = await within(map).findByRole('button', {
@@ -249,7 +261,7 @@ export const Dragging: Story = {
     await waitFor(() =>
       expect(order(map).slice(1, 3)).toEqual([before[2], before[1]]),
     );
-    await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
+    await expectUndo(canvasElement);
 
     // A place that is refused says why, and the stage stays where it was.
     const moved = cardOf(map, LANGUAGE);
@@ -348,7 +360,6 @@ export const TouchScreen: Story = {
   globals: { viewport: { value: 'phone' } },
   play: async ({ canvasElement }) => {
     const map = await openMap(canvasElement);
-    const undo = within(canvasElement).getByRole('button', { name: 'Undo' });
     const before = order(map);
     const card = cardOf(map, CONSENT);
 
@@ -361,7 +372,7 @@ export const TouchScreen: Story = {
         ).toBeGreaterThan(0.8),
       );
       await expect(order(map)).toEqual(before);
-      await expect(undo).toHaveAttribute('aria-disabled', 'true');
+      await expect(undoOf(canvasElement)).toBeNull();
     }
 
     // A still press opens the menu, and the map stays where it is under it.
@@ -401,6 +412,6 @@ export const TouchScreen: Story = {
         cards.indexOf(cardOf(map, LANGUAGE)) - 1,
       );
     });
-    await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
+    await expectUndo(canvasElement);
   },
 };

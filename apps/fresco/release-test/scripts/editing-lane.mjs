@@ -136,17 +136,23 @@ async function participant() {
 
 const menuOf = (page) => page.getByRole('complementary');
 
+/** The toolbars at the start and at the end of the bar below the page. */
+const actionsOf = (page) =>
+  page.getByRole('toolbar', { name: 'Protocol actions', exact: true });
+const editingOf = (page) =>
+  page.getByRole('toolbar', { name: 'Editing', exact: true });
+
 /** The lineage whose draft the browser is on, once it can be edited. */
 async function draftOnScreen(page) {
   await page.waitForURL(/\/dashboard\/protocols\/[^/]+\/draft\//, {
     timeout: 60_000,
   });
-  await menuOf(page).getByRole('button', { name: 'Publish' }).waitFor();
+  await actionsOf(page).getByRole('button', { name: 'Publish' }).waitFor();
   return /\/protocols\/([^/]+)\/draft/.exec(page.url())[1];
 }
 
 const saved = (page) =>
-  menuOf(page).getByText('Saved', { exact: true }).waitFor();
+  page.getByRole('status').getByText('Saved', { exact: true }).waitFor();
 
 async function writeContent(page, words) {
   await page.getByRole('textbox', { name: 'Create or edit content' }).click();
@@ -155,7 +161,9 @@ async function writeContent(page, words) {
 }
 
 async function finishStage(page) {
-  await page.getByRole('button', { name: 'Finished Editing' }).click();
+  await editingOf(page)
+    .getByRole('button', { name: 'Finished Editing' })
+    .click();
   await page
     .getByRole('region', { name: 'Map of the stages' })
     .getByRole('button', { name: `${MADE.stage}, Information` })
@@ -178,7 +186,11 @@ async function addFirstStage(page, words) {
 }
 
 async function publish(page, version) {
-  await menuOf(page).getByRole('button', { name: 'Publish' }).click();
+  // Only the Stages page has the button.
+  await menuOf(page)
+    .getByRole('link', { name: /^Stages/ })
+    .click();
+  await actionsOf(page).getByRole('button', { name: 'Publish' }).click();
   const dialog = page.getByRole('dialog', {
     name: `Publish version ${version}`,
   });
@@ -404,7 +416,9 @@ async function freshPhase() {
       await page.goto(`${protocolsUrl}/${lineageId}/v1/stages`, {
         waitUntil: 'networkidle',
       });
-      await menuOf(page).getByRole('button', { name: 'Edit' }).click();
+      await editingOf(page)
+        .getByRole('button', { name: 'Edit from this version' })
+        .click();
       await draftOnScreen(page);
       await page
         .getByRole('region', { name: 'Map of the stages' })

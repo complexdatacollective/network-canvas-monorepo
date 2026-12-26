@@ -15,7 +15,7 @@ test('changes can be undone and made again after a reload', async ({
   const map = new StagesMap(page);
   await shell.open(await createDraft(db, SMALL_STUDY));
   await shell.expectEditing();
-  await expect(shell.undo).toBeDisabled();
+  await expect(shell.undo).toBeHidden();
 
   const editor = await map.openStage('Welcome');
   await editor.rename('Introduction');
@@ -56,7 +56,7 @@ test('nobody can undo a change that was made before a handover', async ({
   await new EditRequest(page, 'ben').handOver();
   await ben.expectEditing();
   await bensMap.expectStages('Welcome', 'Finish Interview');
-  await expect(ben.undo).toBeDisabled();
+  await expect(ben.undo).toBeHidden();
   await bensMap.choose('Welcome', 'Duplicate');
   await expect(ben.undo).toBeEnabled();
 
@@ -64,5 +64,5 @@ test('nobody can undo a change that was made before a handover', async ({
   await new EditRequest(secondPage, 'ada').handOver();
   await ada.expectEditing();
   await adasMap.expectStages('Welcome', 'Welcome (copy)', 'Finish Interview');
-  await expect(ada.undo).toBeDisabled();
+  await expect(ada.undo).toBeHidden();
 });

@@ -41,7 +41,7 @@ export type PreviewSource = Readonly<{
   read: () => Promise<PreviewTarget>;
 }>;
 
-/** The issues of the open stage, for the list of issues in the menu. */
+/** The issues of the open stage, for the list of issues in the bottom bar. */
 export type StageIssuesSlot = ReturnType<typeof useStageIssues>;
 
 /** The work in the open stage, as it is when `read` is called. */

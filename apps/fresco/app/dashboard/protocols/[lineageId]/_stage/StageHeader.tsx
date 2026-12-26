@@ -43,7 +43,10 @@ export default function StageHeader() {
         </Paragraph>
       </div>
       <div className="flex flex-wrap gap-3">
-        <WalkthroughButton />
+        {/* Blue is for information here, and this is an action. */}
+        <span className="contents [--info:var(--accent)]">
+          <WalkthroughButton />
+        </span>
         <Button asChild size="sm" icon={<BookOpenText aria-hidden />}>
           <a href={documentationUrl} target="_blank" rel="noopener noreferrer">
             {intl.formatMessage(messages.documentation)}

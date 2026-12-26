@@ -141,12 +141,15 @@ export const TwoColumns: Story = {
     await expect(formBox.top).toBeLessThan(listBox.bottom);
     await expect(formBox.width).toBeGreaterThan(800);
 
-    // Declared in the stylesheet of the editor, which also makes its classes.
-    await expect(
-      getComputedStyle(document.documentElement).getPropertyValue(
-        '--protocol-builder-page-height',
-      ),
-    ).toBe('100dvh');
+    // Declared in the stylesheet of Fresco. A page is as high as the window
+    // without the navigation bar (5rem), the space below it (0.5rem), the
+    // bottom bar (4rem) and the space below that (1rem).
+    const page = document.createElement('div');
+    page.style.height = 'var(--protocol-builder-page-height)';
+    document.body.append(page);
+    const { height } = page.getBoundingClientRect();
+    page.remove();
+    await expect(height).toBe(window.innerHeight - 10.5 * 16);
 
     // Only the printable summary of the editor has a class with this width.
     const rules = Array.from(document.styleSheets).flatMap(({ cssRules }) =>

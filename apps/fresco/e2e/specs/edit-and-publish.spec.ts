@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/app';
 import { createDraft } from '../fixtures/db';
-import { tabTo } from '../fixtures/keyboard';
+import { moveInToolbar, tabTo } from '../fixtures/keyboard';
 import { protocolWith } from '../fixtures/protocols';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { PublishDialog } from '../pageobjects/PublishDialog';
@@ -82,7 +82,7 @@ test('edits and publishes with the keyboard only', async ({ page, db }) => {
   await page.keyboard.type('Instructions');
   await tabTo(editor.content);
   await page.keyboard.type('Please read this.');
-  await tabTo(editor.cancel);
+  await moveInToolbar(shell.editing, editor.cancel);
   await page.keyboard.press('ArrowRight');
   await expect(editor.finish).toBeFocused();
   await page.keyboard.press('Enter');
@@ -136,7 +136,7 @@ test('edits and publishes with the keyboard only', async ({ page, db }) => {
     'Finish Interview',
   );
 
-  await tabTo(shell.publish);
+  await moveInToolbar(shell.actions, shell.publish);
   await page.keyboard.press('Enter');
   await tabTo(publish.note);
   await page.keyboard.type('Ready');

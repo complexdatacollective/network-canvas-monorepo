@@ -172,7 +172,7 @@ const Row = ({
   <li
     className={cx(
       'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-4 py-5 ps-6 pe-4 @min-[48rem]:flex',
-      isDraft && 'bg-warning/5',
+      isDraft && 'bg-draft/5',
     )}
   >
     <span className="mt-0.5 flex min-w-9 justify-center self-start">
@@ -279,7 +279,7 @@ export function DraftRow({
       chip={
         <span
           aria-hidden
-          className="border-warning font-heading flex h-7 min-w-9 items-center justify-center rounded-xs border-2 border-dashed px-1 text-sm font-bold"
+          className="border-draft font-heading flex h-7 min-w-9 items-center justify-center rounded-xs border-2 border-dashed px-1 text-sm font-bold"
         >
           {intl.formatMessage(messages.chip, { version: next })}
         </span>

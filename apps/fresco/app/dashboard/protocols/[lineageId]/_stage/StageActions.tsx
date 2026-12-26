@@ -48,7 +48,7 @@ const messages = defineMessages({
   },
 });
 
-/** Gives the menu the issues of the stage, and the page around it its work. */
+/** Gives the bottom bar the issues of the stage, and the page its work. */
 const usePublishedStage = ({
   sections,
   problems,

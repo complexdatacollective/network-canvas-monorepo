@@ -32,6 +32,8 @@ export const sectionOf = ({ page }: FrescoPlace): Section => {
 };
 
 type CurrentPlace = Readonly<{
+  /** The page in the address, which is not always a section of the menu. */
+  page: string | undefined;
   section: Section | null;
   /** The open stage, or null on any other page and for a new stage. */
   stageId: string | null;
@@ -51,6 +53,7 @@ export const placeOf = (pathname: string): CurrentPlace => {
     parentSections.get(page) ?? sections.find((name) => name === page) ?? null;
   const isStageOpen = section === 'stages' && stage !== undefined;
   return {
+    page,
     section,
     isStageOpen,
     stageId: isStageOpen && stage !== 'new' ? decodeURIComponent(stage) : null,

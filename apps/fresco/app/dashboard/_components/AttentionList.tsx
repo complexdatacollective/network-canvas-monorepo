@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, type LucideIcon, PencilLine } from 'lucide-react';
+import { Download, PencilLine } from 'lucide-react';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 
@@ -90,7 +90,9 @@ export default function AttentionList({
       {unexported.map(({ protocol, count, versions }) => (
         <Item
           key={protocol.lineageId}
-          icon={Download}
+          icon={
+            <Download aria-hidden className="text-warning size-5 shrink-0" />
+          }
           title={intl.formatMessage(messages.notExported, { count })}
           href={`/dashboard/interviews?iv_protocol=${encodeURIComponent(protocol.lineageId)}&iv_progress=100..100&iv_exported=false`}
           linkText={intl.formatMessage(messages.viewInterviews)}
@@ -106,7 +108,9 @@ export default function AttentionList({
       {unpublished.map(({ lineageId, name }) => (
         <Item
           key={lineageId}
-          icon={PencilLine}
+          icon={
+            <PencilLine aria-hidden className="text-draft size-5 shrink-0" />
+          }
           title={intl.formatMessage(messages.notPublished, { name })}
           href={protocolPath(lineageId, 'draft', { page: 'stages' })}
           linkText={intl.formatMessage(messages.openDraft)}
@@ -120,14 +124,14 @@ export default function AttentionList({
 }
 
 const Item = ({
-  icon: Icon,
+  icon,
   title,
   href,
   linkText,
   linkName,
   children,
 }: Readonly<{
-  icon: LucideIcon;
+  icon: ReactNode;
   title: string;
   href: Route;
   linkText: string;
@@ -135,7 +139,7 @@ const Item = ({
   children: ReactNode;
 }>) => (
   <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
-    <Icon aria-hidden className="text-warning size-5 shrink-0" />
+    {icon}
     <div className="min-w-0 flex-[1_1_14rem]">
       <p className="font-semibold wrap-anywhere">{title}</p>
       <p className="text-text/75 text-sm wrap-anywhere">{children}</p>

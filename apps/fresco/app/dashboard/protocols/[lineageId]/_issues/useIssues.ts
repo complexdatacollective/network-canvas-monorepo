@@ -104,8 +104,8 @@ const none: readonly Issue[] = [];
 
 /**
  * The issues of the draft as short sentences, each with its place. The list
- * that opens from the menu explains the same issues at length. A published
- * version has none, because nobody can correct it.
+ * that opens from the bottom bar explains the same issues at length. A
+ * published version has none, because nobody can correct it.
  */
 export function useIssues(): readonly Issue[] {
   const intl = useAppIntl();
