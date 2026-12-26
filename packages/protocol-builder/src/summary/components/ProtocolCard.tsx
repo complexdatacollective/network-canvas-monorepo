@@ -64,13 +64,13 @@ const ProtocolCard = ({
     >
       <div className="relative z-10 flex min-h-34 flex-col gap-5 p-7">
         {/* Reserve space above the heading so the dark title clears the
-          gradient's dark top, mirroring the timeline card's controls row. */}
+          gradient's dark top, mirroring the details card's controls row. */}
         <div className="min-h-14" aria-hidden />
 
         {/* break-words so a long name with no spaces (or an over-long word)
           wraps instead of overflowing the overflow-hidden card and being
           clipped; hyphens-auto adds nicer breaks where the browser supports
-          it. The timeline card sidesteps this via a soft-wrapping textarea.
+          it. The details card sidesteps this via a soft-wrapping textarea.
 
           Wrapping rules are not a bound, though: this heading measured 549px
           for a 400-character unbroken token inside a 720px viewport — and this

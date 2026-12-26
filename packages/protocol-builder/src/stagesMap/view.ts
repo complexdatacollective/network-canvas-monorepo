@@ -1,4 +1,5 @@
 import { clamp } from 'es-toolkit';
+import type { MotionValue } from 'motion/react';
 
 import type { MapDrawing } from './layout.ts';
 
@@ -7,7 +8,35 @@ export type MapSize = Readonly<{ width: number; height: number }>;
 /** Where the drawing is on the screen: its top left corner and its scale. */
 export type MapView = Readonly<{ x: number; y: number; scale: number }>;
 
-type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
+export type Box = Readonly<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}>;
+
+/** Where the drawing is on the screen, and how it is moved there. */
+export type MapViewport = Readonly<{
+  scale: MotionValue<number>;
+  /** Moves the drawing only as far as needed to show a part of it, with this
+   * much room above and below. */
+  show: (box: Box, room?: number) => void;
+  /** From a place in the window to the place in the drawing. */
+  toDrawing: (
+    clientX: number,
+    clientY: number,
+  ) => Readonly<{ x: number; y: number }>;
+  panBy: (dx: number, dy: number) => void;
+  /** The part of the window that the drawing is seen in. */
+  bounds: () => Readonly<{
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  }> | null;
+  /** Whether the cards have their far view, with larger names. */
+  isFar: () => boolean;
+}>;
 
 /** Space at each side of the map, in pixels on the screen. */
 export type MapMargin = Readonly<{

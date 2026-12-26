@@ -54,7 +54,7 @@ const meta = {
     isLit: {
       control: 'boolean',
       description:
-        'Whether the path starts or ends at the item that has the focus or the pointer',
+        'Whether the line of the path has the pointer, or its button that adds a stage has the focus',
     },
     handlers: { control: false },
   },

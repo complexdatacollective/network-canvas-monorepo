@@ -125,8 +125,8 @@ const messages = defineMessages({
  * graphemes (the overwhelming majority) keep the untouched `page-heading` size.
  *
  * Three lines rather than four because the bound is what decides whether the
- * timeline stays on screen: at 1280x720 a four-line bound put the timeline's
- * first row at y=726, six pixels below the fold. At three it lands at y=676.
+ * first stage stays on screen: at 1280x720 a four-line bound put the first
+ * stage at y=726, six pixels below the fold. At three it lands at y=676.
  *
  * THE LIMIT OF THAT GUARANTEE, stated precisely because the tier table above
  * is measured on proportional scripts. It holds for Latin and for Arabic. It
@@ -434,9 +434,9 @@ export default function ProtocolDetailsCard({
               `max-h-[3lh]` is the load-bearing bound. Under `field-sizing:
               content` the control's height is a pure function of the stored
               value's wrapped line count, so without a max-height ANY value can
-              grow the card past the viewport and push the stage timeline below
+              grow the card past the viewport and push the first stage below
               the fold — a 342-character name measured 703px tall inside a 720px
-              viewport, with the timeline's first row at y=1189. The bound is in
+              viewport, with the first stage at y=1189. The bound is in
               `lh` so it is exactly three lines at every width and in every size
               tier, and it applies to values the cap never saw (imported or
               pre-cap names), which is what makes legacy protocols safe on load.

@@ -27,7 +27,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.stageChooser.selectAnInterfaceType',
     defaultMessage: 'Select an Interface Type',
     description:
-      'Title of the full-screen dialog, opened by adding a stage to the timeline, in which the researcher picks the interface type (the kind of screen) for the new stage.',
+      'Title of the full-screen dialog, opened by adding a stage to the protocol, in which the researcher picks the interface type (the kind of screen) for the new stage.',
   },
   searchInterfacesByNameOrKeyword: {
     id: 'protocolBuilder.stageChooser.searchInterfacesByNameOrKeyword',

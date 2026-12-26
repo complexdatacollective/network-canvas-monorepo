@@ -43,17 +43,14 @@ const Example = ({ paths, isLit, zoom }: ExampleProps) => {
   const { drawing, hasFonts } = useMapParts(PROTOCOLS[paths]);
   if (!hasFonts) return null;
   const { nodes, edges, width, height } = drawing;
-  const item = nodes.find((node) => node.item.kind === 'decision') ?? nodes[1];
-  const lit = edges.filter(
-    ({ from, to }) => isLit && (from === item?.id || to === item?.id),
-  );
   return (
     <div className="p-10">
       <MapPiece width={width} height={height} scale={zoom}>
         <MapLines
           drawing={drawing}
-          lit={new Set(lit.map(({ id }) => id))}
+          lit={isLit ? (edges[1]?.id ?? null) : null}
           open={NO_LINES}
+          delays={null}
         />
         {nodes.map((node) => (
           <div
@@ -81,7 +78,7 @@ const meta = {
     isLit: {
       control: 'boolean',
       description:
-        'Whether the first skip logic, or the second stage if there is none, has the focus or the pointer. The lines to it and from it are then highlighted.',
+        'Whether the second line has the pointer, or its button that adds a stage has the focus',
     },
     zoom: zoomControl,
   },

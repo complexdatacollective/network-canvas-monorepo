@@ -137,9 +137,9 @@ const messages = defineMessages({
   blockedByPedigree: {
     id: 'protocolBuilder.stageActions.blockedByPedigree',
     defaultMessage:
-      'The pedigree that is created on this stage is shown by {stages}. Change or delete those stages first.',
+      '{count, plural, one {The pedigree that is created on this stage is shown by {stages}. Change or delete that stage first.} other {The pedigree that is created on this stage is shown by {stages}. Change or delete those stages first.}}',
     description:
-      'Reason why a stage cannot be deleted. stages is the name of another stage, or a list of names, each in quotation marks.',
+      'Reason why a stage cannot be deleted. count is the number of other stages that show the pedigree. stages is their names, each in quotation marks.',
   },
 });
 
@@ -286,7 +286,7 @@ export const useStageActions = ({
       block.kind === 'pedigree'
         ? messages.blockedByPedigree
         : messages.blockedBySkips,
-      { stages: intl.formatList(names) },
+      { count: names.length, stages: intl.formatList(names) },
     );
   };
 
@@ -315,6 +315,7 @@ export const useStageActions = ({
           protocolId: store.getSnapshot().protocolId,
           sectionId: sectionId({ kind: 'stage', stageId }),
         });
+        announce(`“${stage}” was deleted.`);
       },
       finalFocus: () => itemButton(stageId) ?? itemButton(neighbour?.id ?? ''),
     });

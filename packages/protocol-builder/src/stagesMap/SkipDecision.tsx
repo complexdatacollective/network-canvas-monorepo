@@ -203,8 +203,8 @@ export const PathLabel = memo(function PathLabel({
   const look = () => {
     if (isLit) return 'bg-primary text-primary-contrast ring-primary ring-2';
     return isOtherwise(decision, link)
-      ? 'bg-surface text-text ring-text/35 ring-1'
-      : 'bg-surface text-text ring-accent ring-2';
+      ? 'bg-surface text-text ring-text/35 ring-1 hover:ring-text/70'
+      : 'bg-surface text-text ring-accent ring-2 hover:ring-4';
   };
   return (
     <Tooltip>

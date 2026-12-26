@@ -42,7 +42,12 @@ const Example = ({ isShown, onAdd, zoom }: ExampleProps) => {
     <DndStoreProvider>
       <div className="p-10">
         <MapPiece width={drawing.width} height={drawing.height} scale={zoom}>
-          <MapLines drawing={drawing} lit={NO_LINES} open={NO_LINES} />
+          <MapLines
+            drawing={drawing}
+            lit={null}
+            delays={null}
+            open={NO_LINES}
+          />
           <MapItems parts={parts} handlers={handlers} />
           {insertSpots(drawing, protocol).map((spot) => (
             <AddStageButton

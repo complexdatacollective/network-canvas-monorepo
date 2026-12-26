@@ -90,9 +90,9 @@ export default function StageTitle({
     >
       <div className="flex items-center justify-center">
         {/*
-          Decorative timeline rail behind the illustration: `h-56` is the
+          Decorative line behind the illustration: `h-56` is the
           `h-28` picture plus 3.5rem of bleed each end, `-top-13` centres it on
-          the picture, and `border-s-10` matches the badge timeline accent.
+          the picture, and `border-s-10` matches the lines on the map of the stages.
         */}
         <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-56 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)]">
           {/* Decorative: the panel below names the interface. */}

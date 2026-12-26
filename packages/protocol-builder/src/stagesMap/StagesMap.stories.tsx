@@ -16,12 +16,15 @@ import {
 } from '@codaco/protocol-validation';
 import transnational from '@codaco/protocols/templates/transnational-networks';
 
-import type { EditorAccess, EditorPlace } from '../host/editorHost.ts';
+import type { EditorPlace } from '../host/editorHost.ts';
 import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
 import {
+  isRevealed,
   MapStoryHost,
   mapViewports,
+  READ_ONLY_ACCESS,
   sampleProtocol,
+  SEE_THROUGH_A11Y,
 } from '../testing/mapStories.tsx';
 import {
   createMemoryEditorHost,
@@ -36,10 +39,6 @@ const PROTOCOLS = {
   'one skip': oneSkip,
   'several skips': sampleProtocol,
   '200 stages': longProtocol,
-};
-const READ_ONLY: EditorAccess = {
-  state: 'readOnly',
-  reason: { kind: 'publishedVersion', versionNumber: 2 },
 };
 
 type ExampleProps = Readonly<{
@@ -89,7 +88,7 @@ const HostedMap = ({
   const [host] = useState(() => {
     const memory = createMemoryEditorHost({
       protocol: PROTOCOLS[example],
-      access: isReadOnly ? READ_ONLY : undefined,
+      access: isReadOnly ? READ_ONLY_ACCESS : undefined,
     });
     return {
       ...memory,
@@ -169,7 +168,7 @@ const openMap = async (canvasElement: HTMLElement) => {
     { name: 'Map of the stages' },
     { timeout: 15_000 },
   );
-  await waitFor(() => expect(itemsOf(map)[0]).toBeVisible());
+  await waitFor(() => expect(isRevealed(map)).toBe(true));
   return map;
 };
 const cardOf = (map: HTMLElement, name: string) =>
@@ -225,6 +224,7 @@ const LANGUAGE = 'Language';
 const CONSENT = 'Welcome and consent';
 const BACKGROUND = 'Your background and migration history';
 const LAST = 'Not Taking Part';
+const LOWEST = 'Finish Interview';
 const idOf = (name: string) =>
   oneSkip.stages.find(({ label }) => label === name)?.id;
 
@@ -234,6 +234,7 @@ export const Default: Story = {};
 /** What a person does on the map with a mouse. The story ends during a drag. */
 export const Pointer: Story = {
   globals: { viewport: { value: 'wide' } },
+  parameters: { a11y: SEE_THROUGH_A11Y },
   // Without its release, the click that ends a drag would be waited for, and
   // the first click of the next story ignored.
   beforeEach: () => () => {
@@ -293,13 +294,13 @@ export const Pointer: Story = {
     const language = cardOf(map, LANGUAGE);
     const pressed = await pickUp(language);
     await waitFor(() =>
-      expect(screen.getByText('The stage is here now.')).toBeInTheDocument(),
+      expect(map.querySelector('[data-map-place]')).toBeInTheDocument(),
     );
     // The map would move with the pointer if what was pressed had gone.
     await expect(pressed).toBeInTheDocument();
     await letGo(language, language);
     await waitFor(() =>
-      expect(screen.queryByText('The stage is here now.')).toBeNull(),
+      expect(map.querySelector('[data-map-place]')).toBeNull(),
     );
     await expect(order(map)).toEqual(before);
     await expect(args.onEdit).not.toHaveBeenCalled();
@@ -321,23 +322,30 @@ export const Pointer: Story = {
     await pickUp(moved);
     await carryTo(moved, last);
     const end = middleOf(last);
-    await fireEvent.pointerMove(moved, {
-      ...pointer,
-      clientX: end.clientX,
-      clientY: end.clientY + 90,
-    });
+    const belowLast = { clientX: end.clientX, clientY: end.clientY + 90 };
+    await fireEvent.pointerMove(moved, { ...pointer, ...belowLast });
     await waitFor(() =>
-      expect(
-        screen.getByText(/have to stay together after all other stages/u),
-      ).toBeInTheDocument(),
+      expect(map.querySelector('[data-map-place]')).toBeInTheDocument(),
+    );
+    await fireEvent.pointerUp(moved, { ...pointer, buttons: 0, ...belowLast });
+    const refused = await screen.findByText(
+      /have to stay together after all other stages/u,
+    );
+    await expect(args.onEdit).toHaveBeenCalledOnce();
+    // Until it has the focus, a toast is hidden from assistive technology.
+    await userEvent.click(screen.getByLabelText('Close'));
+    await waitFor(() => expect(refused).not.toBeInTheDocument());
+
+    // Escape ends a move too.
+    await pickUp(moved);
+    await waitFor(() =>
+      expect(map.querySelector('[data-map-place]')).toBeInTheDocument(),
     );
     await fireEvent.keyDown(document.body, { key: 'Escape' });
     await waitFor(() =>
-      expect(
-        screen.queryByText(/have to stay together after all other stages/u),
-      ).toBeNull(),
+      expect(map.querySelector('[data-map-place]')).toBeNull(),
     );
-    await letGo(moved, last);
+    await letGo(moved, moved);
 
     // It is left in the hand of the person, as the picture of this story.
     await pickUp(moved);
@@ -364,9 +372,10 @@ export const Keyboard: Story = {
     });
     await expect(map).toHaveFocus();
     await userEvent.keyboard('{End}');
-    await expect(cardOf(map, LAST)).toHaveFocus();
+    await expect(cardOf(map, LOWEST)).toHaveFocus();
 
     // Skip logic leads to this stage, so the map says why it stays.
+    cardOf(map, LAST).focus();
     await userEvent.keyboard('{Delete}');
     await expect(
       await screen.findByText(`“${LAST}” cannot be deleted`),

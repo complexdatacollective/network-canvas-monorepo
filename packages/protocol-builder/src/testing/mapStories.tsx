@@ -11,7 +11,7 @@ import {
 } from '@codaco/protocol-validation';
 import sample from '@codaco/protocols/sample';
 
-import type { ProtocolEditorHost } from '../host/editorHost.ts';
+import type { EditorAccess, ProtocolEditorHost } from '../host/editorHost.ts';
 import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import type { ItemHandlers } from '../stagesMap/itemHandlers.ts';
 import { layOut } from '../stagesMap/layout.ts';
@@ -28,6 +28,25 @@ import StageGroup from '../stagesMap/StageGroup.tsx';
 import { useMapText } from '../stagesMap/useMapText.ts';
 
 export const sampleProtocol = CurrentProtocolSchema.parse(sample);
+
+/** Whether all items of a map have appeared, and are at their full size. */
+export const isRevealed = (map: HTMLElement) => {
+  const items = [...map.querySelectorAll<HTMLElement>('li')];
+  return (
+    items.length > 0 &&
+    items.every(
+      ({ style }) =>
+        ['', '1'].includes(style.opacity) &&
+        ['', 'none'].includes(style.transform),
+    )
+  );
+};
+
+/** The access of a person who is looking at a published version. */
+export const READ_ONLY_ACCESS: EditorAccess = {
+  state: 'readOnly',
+  reason: { kind: 'publishedVersion', versionNumber: 2 },
+};
 
 /** The sample protocol with only these stages. */
 export const protocolOf = (...names: readonly string[]): CurrentProtocol => ({
@@ -232,5 +251,20 @@ export const mapViewports = {
   options: {
     wide: { name: 'Wide', styles: { width: '1440px', height: '900px' } },
     phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
+  },
+};
+
+/** For a story with a stage that is being dragged. The card is see-through, to
+ * show the places under it, and is solid again when it is let go. */
+export const SEE_THROUGH_A11Y = {
+  config: {
+    rules: [
+      // As every story has (`.storybook/preview.tsx`).
+      {
+        id: 'aria-hidden-focus',
+        selector: '[aria-hidden="true"]:not([data-base-ui-focus-guard])',
+      },
+      { id: 'color-contrast', enabled: false },
+    ],
   },
 };
