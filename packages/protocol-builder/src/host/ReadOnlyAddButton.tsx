@@ -15,7 +15,7 @@ type ReadOnlyAddButtonProps = Readonly<{
   onClick: () => void;
   ref?: Ref<HTMLButtonElement>;
 }> &
-  Pick<ButtonProps, 'variant' | 'size'>;
+  Pick<ButtonProps, 'variant'>;
 
 /**
  * A button that adds something to the protocol. While the protocol can only be
@@ -26,7 +26,6 @@ const ReadOnlyAddButton = ({
   onClick,
   ref,
   variant = 'text',
-  size = 'sm',
 }: ReadOnlyAddButtonProps) => {
   const readOnly = useReadOnlyReason();
   return (
@@ -36,7 +35,7 @@ const ReadOnlyAddButton = ({
           <Button
             ref={ref}
             variant={variant}
-            size={size}
+            size="sm"
             icon={<Plus aria-hidden />}
             aria-disabled={readOnly !== undefined || undefined}
             aria-describedby={readOnly?.id}

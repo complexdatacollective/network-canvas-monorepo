@@ -10,7 +10,7 @@ import {
   isDirectedEdgeType,
 } from '@codaco/protocol-validation/edge-type-rules';
 
-import { resolveProtocolColor } from './resolveProtocolColor.ts';
+import { protocolColor } from '../protocolColor.ts';
 
 const messages = defineMessages({
   directedType: {
@@ -94,7 +94,7 @@ const NodeTypeBadge = ({
           <span
             aria-hidden
             className="size-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: resolveProtocolColor(nodeType.color) }}
+            style={{ backgroundColor: protocolColor(nodeType.color) }}
           />
         )
       }

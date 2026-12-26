@@ -21,6 +21,7 @@ import {
   type LocaleTag,
   type ProtocolValidationIssue,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import { useLanguageName } from '../display/useLanguageName.ts';
 import { placeAt, placeName } from '../form/stageCheck/classifyProblem.ts';
@@ -45,14 +46,11 @@ export type DescribedPlace = Readonly<{
   problems: readonly DescribedProblem[];
 }>;
 
-const isEntry = (value: unknown): value is Entry =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const QUOTED_UUID = new RegExp(`"(${UUID})"`, 'gi');
 
 const nameOf = (value: unknown): string | undefined => {
-  if (!isEntry(value)) return undefined;
+  if (!isRecord(value)) return undefined;
   const name = value.name ?? value.label;
   return typeof name === 'string' && name.trim() !== '' ? name : undefined;
 };
@@ -61,15 +59,15 @@ const nameOf = (value: unknown): string | undefined => {
 const namesById = (protocol: Entry): ReadonlyMap<string, string> => {
   const names = new Map<string, string>();
   const add = (record: unknown) => {
-    if (!isEntry(record)) return;
+    if (!isRecord(record)) return;
     for (const [id, value] of Object.entries(record)) {
       const name = nameOf(value);
       if (name !== undefined) names.set(id, name);
     }
   };
-  const codebook = isEntry(protocol.codebook) ? protocol.codebook : {};
+  const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
   for (const definition of codebookOptionOwners(codebook)) {
-    if (!isEntry(definition)) continue;
+    if (!isRecord(definition)) continue;
     add(definition.variables);
     add(definition.dynamicAttributes);
     add(definition.functions);
@@ -523,7 +521,7 @@ const readPath = (path: Path, protocol: Entry, intl: IntlShape) => {
 
 const languagesOf = (protocol: Entry): readonly LocaleTag[] => {
   const localization = protocol.localization;
-  const locales = isEntry(localization) ? localization.locales : undefined;
+  const locales = isRecord(localization) ? localization.locales : undefined;
   return Array.isArray(locales)
     ? locales.filter(
         (locale): locale is LocaleTag => typeof locale === 'string',
@@ -626,7 +624,7 @@ export function describeProtocolProblems(
   languageName: (locale: LocaleTag) => string,
   appName: string,
 ): DescribedPlace[] {
-  const source = isEntry(protocol) ? protocol : {};
+  const source = isRecord(protocol) ? protocol : {};
   const names = namesById(source);
   const languages = languagesOf(source);
   const places = new Map<

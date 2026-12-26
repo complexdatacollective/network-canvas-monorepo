@@ -1,5 +1,7 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
 
+import { remPixels } from '../display/remPixels.ts';
+
 export type CodebookColumn = 'attribute' | 'validation' | 'usedIn';
 
 const ALL: readonly CodebookColumn[] = ['attribute', 'validation', 'usedIn'];
@@ -7,9 +9,6 @@ const NARROW: readonly CodebookColumn[] = ['attribute', 'usedIn'];
 
 /** The narrowest table, in rem, with room for every column. */
 const ALL_FROM = 40;
-
-const remInPixels = () =>
-  Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 /**
  * The columns that the table has room for. The validation rules are left out
@@ -26,9 +25,7 @@ export const useCodebookColumns = (
     const measure = () => {
       const { width } = element.getBoundingClientRect();
       // Nothing is laid out yet where there is no width.
-      setColumns(
-        width === 0 || width / remInPixels() >= ALL_FROM ? ALL : NARROW,
-      );
+      setColumns(width === 0 || width / remPixels() >= ALL_FROM ? ALL : NARROW);
     };
     measure();
     const observer = new ResizeObserver(measure);
