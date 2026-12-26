@@ -109,7 +109,7 @@ const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
   // names an attribute or a dynamic attribute), what they read
   // in turn (`textReads`, which takes the names in a definition from
   // `definition-names.ts` and the owners of definitions from
-  // `codebook/owners.ts`), and the default Label (`nodeLabelDefinition`,
+  // `codebook/owners.ts`), and the default Label (`nodeLabelText`,
   // `isDefaultNodeLabel`).
   'packages/protocol-validation/src/schemas/9/codebook/owners.ts',
   'packages/protocol-validation/src/schemas/9/conditions.ts',

@@ -100,7 +100,7 @@ const nodeSources = ({
 
 /**
  * The node's Label, in `locale`: its type's Label (`codebook.node[type]
- * .label`, read by `nodeLabelDefinition`), which is the type's own text; a
+ * .label`, read by `nodeLabelText`), which is the type's own text; a
  * type without a Label shows nothing. Its conditional text is resolved on the
  * node, as any text's is. The Label is one line of plain text, its spaces
  * closed up; one that comes out blank shows nothing, so `text` is empty.

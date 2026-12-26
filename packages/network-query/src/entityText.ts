@@ -13,7 +13,7 @@ import {
   dynamicValueNameFor,
   inlineMarkdownText,
   isSameOptionValue,
-  nodeLabelDefinition,
+  nodeLabelText,
 } from '@codaco/protocol-validation/label-reading';
 import { boundedCache } from '@codaco/shared-consts';
 
@@ -269,7 +269,7 @@ type LabelDefinition = Readonly<{
 
 /**
  * The Label of the node in `role`, as its type's Label is
- * (`nodeLabelDefinition`), which reads what every definition of the node type
+ * (`nodeLabelText`), which reads what every definition of the node type
  * can (`sourcesOfOwner`). Undefined for a role that is not a node, where the
  * sources say nothing of the node's type, and where the host has already read the
  * Label (`labelOverrides`), which text reads as logic does.
@@ -282,7 +282,7 @@ const labelDefinition = (
   const owner = ownerInRole(role, sources);
   if (owner?.self !== 'node') return undefined;
   return {
-    text: nodeLabelDefinition(owner.definition).text,
+    text: nodeLabelText(owner.definition),
     sources: sourcesOfOwner(owner, role, sources),
   };
 };

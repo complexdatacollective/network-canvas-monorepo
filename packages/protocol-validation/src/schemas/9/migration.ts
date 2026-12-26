@@ -24,7 +24,7 @@ import {
   collectLocalizedStringSites,
   type LocalizedStringSite,
 } from '../../utils/collectLocalizedStrings.ts';
-import { codebookOwnersIn } from '../../utils/textOwners.ts';
+import { codebookOwnersIn, variableRecordsIn } from '../../utils/textOwners.ts';
 import {
   type DataFileColumns,
   mapDataFileColumns,
@@ -218,25 +218,6 @@ const moveAnonymisationTitlesIntoText = (
   }
 };
 
-/** Every attribute record in a codebook: each node type's, each edge type's and the ego's. */
-const variableRecordsOf = (codebook: unknown): Record<string, unknown>[] => {
-  if (!isRecord(codebook)) return [];
-  const records: Record<string, unknown>[] = [];
-  for (const entity of ['node', 'edge'] as const) {
-    const types = codebook[entity];
-    if (!isRecord(types)) continue;
-    for (const type of Object.values(types)) {
-      if (isRecord(type) && isRecord(type.variables)) {
-        records.push(type.variables);
-      }
-    }
-  }
-  if (isRecord(codebook.ego) && isRecord(codebook.ego.variables)) {
-    records.push(codebook.ego.variables);
-  }
-  return records;
-};
-
 /**
  * Removes the validation rules that contradict each other once an attribute
  * has lost options, as the 7 to 8 migration does for every attribute. Only a
@@ -284,7 +265,7 @@ const removeContradictionsOf = (
  * rewrites them to it.
  */
 const removeDuplicateOptionValues = (codebook: unknown) => {
-  for (const variables of variableRecordsOf(codebook)) {
+  for (const { variables } of variableRecordsIn(codebook)) {
     const changed = new Set<string>();
     for (const [id, variable] of Object.entries(variables)) {
       if (!isRecord(variable) || !Array.isArray(variable.options)) continue;
@@ -1350,7 +1331,7 @@ const repairOptionLabels = (
   codebook: unknown,
   written: TextsWrittenAsStandard,
 ) => {
-  for (const variables of variableRecordsOf(codebook)) {
+  for (const { variables } of variableRecordsIn(codebook)) {
     for (const variable of Object.values(variables)) {
       if (!isRecord(variable) || !Array.isArray(variable.options)) continue;
       if (

@@ -132,11 +132,8 @@ export const encryptionBlockersOf = (
     ownerRules: owners.flatMap(({ owner, count }) =>
       count === 0 ? [] : [{ owner, count }],
     ),
-    dynamicAttributes: reading.flatMap(({ owner, id, name }) =>
-      ownerDefinitionOf(codebook, owner)?.dynamicAttributes?.[id]?.type ===
-      'text'
-        ? []
-        : [name],
+    dynamicAttributes: reading.flatMap(({ definition }) =>
+      definition.type === 'text' ? [] : [definition.name],
     ),
   };
 };

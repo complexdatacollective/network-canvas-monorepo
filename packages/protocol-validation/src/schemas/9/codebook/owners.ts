@@ -56,6 +56,14 @@ export const definitionOwnersOf = (
   ),
 ];
 
+/** Every dynamic attribute of the codebook, in the order of its owners. */
+export const dynamicAttributesOf = (codebook: ValuesCodebook | undefined) =>
+  definitionOwnersOf(codebook).flatMap((owner) =>
+    Object.entries(
+      ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
+    ).map(([id, definition]) => ({ owner, id, definition })),
+  );
+
 /**
  * The owner of what a rule names. Undefined for a rule about a function, whose
  * owner is that of the rule itself, for one about a contextual attribute, which

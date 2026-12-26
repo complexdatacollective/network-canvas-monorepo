@@ -11,7 +11,7 @@ import {
   defaultNodeLabelText,
   defaultNodeLabelWording,
   englishNodeLabelWording,
-  nodeLabelDefinition,
+  nodeLabelText,
   withDefaultNodeLabel,
 } from '../default-node-label.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
@@ -180,34 +180,21 @@ describe('defaultNodeLabelWording', () => {
   });
 });
 
-describe('nodeLabelDefinition', () => {
-  it('reads the label with the node type’s conditions and functions', () => {
-    const functions = {
-      [OWN_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
-    } as const;
-    expect(
-      nodeLabelDefinition({ label: { en: 'Someone' }, functions }),
-    ).toEqual({
-      text: { en: 'Someone' },
-      conditions: {},
-      functions,
+describe('nodeLabelText', () => {
+  it('reads the label in each language', () => {
+    expect(nodeLabelText({ label: { en: 'Someone' } })).toEqual({
+      en: 'Someone',
     });
   });
 
-  it('reads the starting label with its fixed definitions', () => {
-    expect(nodeLabelDefinition(withDefaultNodeLabel(PERSON_TYPE))).toEqual({
-      text: { en: defaultNodeLabelText(DEFAULT_WORDING) },
-      conditions: DEFAULT_NODE_LABEL.conditions,
-      functions: DEFAULT_NODE_LABEL.functions,
+  it('reads the starting label', () => {
+    expect(nodeLabelText(withDefaultNodeLabel(PERSON_TYPE))).toEqual({
+      en: defaultNodeLabelText(DEFAULT_WORDING),
     });
   });
 
   it('reads a node type without a label as having no text', () => {
-    expect(nodeLabelDefinition({})).toEqual({
-      text: {},
-      conditions: {},
-      functions: {},
-    });
+    expect(nodeLabelText({})).toEqual({});
   });
 });
 

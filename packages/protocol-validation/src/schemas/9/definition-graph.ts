@@ -2,7 +2,7 @@ import { readOwnProperty } from '@codaco/shared-consts';
 
 import {
   type DefinitionOwner,
-  definitionOwnersOf,
+  dynamicAttributesOf,
   ownerDefinitionOf,
   ownerPath,
   ruleOwnerOf,
@@ -409,14 +409,6 @@ export const definitionMayRead = (
 ): boolean =>
   refKey(from) !== refKey(to) && !reachesDefinition(codebook, to, from);
 
-/** Every dynamic attribute, in the order of the codebook's owners. */
-const dynamicAttributesOf = (codebook: ValuesCodebook) =>
-  definitionOwnersOf(codebook).flatMap((owner) =>
-    Object.entries(
-      ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
-    ).map(([id, { name }]) => ({ owner, id, name })),
-  );
-
 /**
  * The dynamic attributes that make a read for which `reads` is true, directly
  * or through others.
@@ -424,7 +416,7 @@ const dynamicAttributesOf = (codebook: ValuesCodebook) =>
 export const dynamicAttributesReading = (
   codebook: ValuesCodebook,
   reads: (read: DefinitionRead) => boolean,
-): readonly Readonly<{ owner: DefinitionOwner; id: string; name: string }>[] =>
+) =>
   dynamicAttributesOf(codebook).filter(({ owner, id }) =>
     readsOf(codebook, { owner, kind: 'dynamicAttribute', id }).some(reads),
   );

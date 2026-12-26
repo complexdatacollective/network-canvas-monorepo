@@ -19,7 +19,7 @@ export {
   definitionContextualAttributes,
   isContextualAttribute,
 } from './schemas/9/contextual-attributes.ts';
-export { nodeLabelDefinition } from './schemas/9/default-node-label.ts';
+export { nodeLabelText } from './schemas/9/default-node-label.ts';
 export { isValueCases } from './schemas/9/dynamic-attributes.ts';
 export {
   dynamicValueNameFor,

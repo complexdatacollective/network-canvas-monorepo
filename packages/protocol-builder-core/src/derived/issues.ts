@@ -1,4 +1,5 @@
 import {
+  dynamicAttributesOf,
   findLabelCollisions,
   findUnreachableLayoutReads,
   findVariableRoleConflicts,
@@ -12,10 +13,7 @@ import {
   getMapboxTokenId,
   RETIRED_MAPBOX_TOKEN_IDS,
 } from '../resources/mapboxTokens.ts';
-import {
-  dynamicAttributeNames,
-  dynamicAttributeUsesOf,
-} from './dynamicAttributes.ts';
+import { dynamicAttributeUsesOf } from './dynamicAttributes.ts';
 import { assetIndexOf, buildSearch } from './indexes.ts';
 import { memoizeByProtocol } from './memoizeByProtocol.ts';
 import {
@@ -79,9 +77,9 @@ export const unusedVariablesOf = (
     ...Object.entries(getAllVariablesByUUID(protocol.codebook))
       .filter(([id]) => !isUsed[id])
       .map(([id, variable]) => variable.name ?? id),
-    ...dynamicAttributeNames(protocol.codebook)
+    ...dynamicAttributesOf(protocol.codebook)
       .filter(({ id }) => !dynamicAttributeUses.has(id))
-      .map(({ name }) => name),
+      .map(({ definition }) => definition.name),
   ];
   return { count: names.length, names };
 };
