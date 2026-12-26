@@ -38,14 +38,14 @@ const HistoryToolbarGroup = defineToolbarChild(function HistoryToolbarGroup({
       <ToolbarIconButton
         key="undo"
         aria-label={intl.formatMessage(toolbarMessages.undo)}
-        icon={<Undo />}
+        icon={<Undo className="rtl:-scale-x-100" />}
         disabled={!canUndo}
         onClick={onUndo}
       />
       <ToolbarIconButton
         key="redo"
         aria-label={intl.formatMessage(toolbarMessages.redo)}
-        icon={<Redo />}
+        icon={<Redo className="rtl:-scale-x-100" />}
         disabled={!canRedo}
         onClick={onRedo}
       />

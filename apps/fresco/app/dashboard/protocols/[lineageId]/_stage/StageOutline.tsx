@@ -44,7 +44,10 @@ export default function StageOutline({
     <nav aria-label={intl.formatMessage(messages.label)} className="min-w-0">
       <ul className="border-outline flex gap-2 overflow-x-auto p-1 @min-[52rem]:flex-col @min-[52rem]:gap-0.5 @min-[52rem]:overflow-visible @min-[52rem]:border-s-2 @min-[52rem]:py-0 @min-[52rem]:ps-2">
         {entries.map((section) => (
-          <li key={section.id} className="shrink-0">
+          <li
+            key={section.id}
+            className="@max-[52rem]:bg-surface shrink-0 rounded-sm"
+          >
             <StageSectionOutlineItem
               section={section}
               current={section.id === currentId ? how : undefined}
