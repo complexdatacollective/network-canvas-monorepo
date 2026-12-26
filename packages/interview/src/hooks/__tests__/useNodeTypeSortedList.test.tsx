@@ -37,8 +37,6 @@ const RANK = testVariableId('rank');
 const TITLE = testVariableId('title');
 const NEXT_AGE = testId('dynamic next age');
 const AGE_PLUS_ONE = testId('function age plus one');
-const EXISTING_ORDER = testId('function existing order');
-const NODE_NUMBER = testId('function node number');
 
 const option = (value: string | number) => ({
   id: testId(`option ${value}`),
@@ -116,10 +114,6 @@ const payloadWith = (nodes: NcNode[]): InterviewPayload => ({
         type: 'Information',
         label: 'Information',
         content: { en: 'Hello' },
-        functions: {
-          [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
-          [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
-        },
       },
     ],
   },
@@ -159,16 +153,16 @@ const valueOrderRule = (
 
 const nodeTypeRule = (order: string[]): NodeTypeSortRule => ({
   id: testId('sort by node type'),
-  property: '@type',
+  contextual: 'nodeType',
   order,
 });
 
-const functionRule = (
-  id: string,
+const contextualRule = (
+  contextual: 'nodeNumber' | 'existingOrder',
   direction: 'asc' | 'desc',
 ): NodeTypeSortRule => ({
-  id: testId(`sort by ${id}`),
-  function: id,
+  id: testId(`sort by ${contextual}`),
+  contextual,
   direction,
 });
 
@@ -202,55 +196,6 @@ const sorted = (
     }).result.current,
   );
 };
-
-describe('useNodeTypeSortedList by a contextual attribute', () => {
-  const by = (
-    contextual: 'nodeNumber' | 'existingOrder',
-    direction: 'asc' | 'desc',
-  ): NodeTypeSortRule => ({
-    id: testId(`sort by ${contextual}`),
-    contextual,
-    direction,
-  });
-
-  it('puts the node types in the order that the rule gives', () => {
-    expect(
-      sorted([
-        {
-          id: testId('sort by contextual node type'),
-          contextual: 'nodeType',
-          order: [PERSON, PLACE],
-        },
-        rule(PERSON, NAME),
-        rule(PLACE, TITLE),
-      ]),
-    ).toEqual(['amir', 'zoe', 'cafe', 'park']);
-  });
-
-  it('compares the nodes of every type by Existing order and by Node number', () => {
-    const shown = nodes.toReversed();
-    expect(sorted([by('existingOrder', 'asc')], shown, nodes)).toEqual([
-      'park',
-      'zoe',
-      'cafe',
-      'amir',
-    ]);
-    expect(sorted([by('existingOrder', 'desc')], shown, nodes)).toEqual([
-      'amir',
-      'cafe',
-      'zoe',
-      'park',
-    ]);
-    // Each node is numbered within its own type.
-    expect(
-      sorted(
-        [by('nodeNumber', 'desc'), by('existingOrder', 'asc')],
-        shown,
-        nodes,
-      ),
-    ).toEqual(['cafe', 'amir', 'park', 'zoe']);
-  });
-});
 
 describe('useNodeTypeSortedList', () => {
   it('applies the rules in list order, each breaking the ties the earlier ones leave', () => {
@@ -295,22 +240,19 @@ describe('useNodeTypeSortedList', () => {
   it('sorts every node by the existing order, whatever its type and its place in the list', () => {
     const list = nodes.toSorted((a, b) => a.type.localeCompare(b.type));
     expect(ids(list)).not.toEqual(ids(nodes));
-    expect(sorted([functionRule(EXISTING_ORDER, 'desc')], list, nodes)).toEqual(
-      ['amir', 'cafe', 'zoe', 'park'],
-    );
-    expect(sorted([functionRule(EXISTING_ORDER, 'asc')], list, nodes)).toEqual([
-      'park',
-      'zoe',
-      'cafe',
-      'amir',
-    ]);
+    expect(
+      sorted([contextualRule('existingOrder', 'desc')], list, nodes),
+    ).toEqual(['amir', 'cafe', 'zoe', 'park']);
+    expect(
+      sorted([contextualRule('existingOrder', 'asc')], list, nodes),
+    ).toEqual(['park', 'zoe', 'cafe', 'amir']);
   });
 
-  it('sorts the nodes of every type by a function, and leaves its ties to the next rule', () => {
+  it('sorts the nodes of every type by Node number, and leaves its ties to the next rule', () => {
     // Each type has a first and a second node.
     expect(
       sorted([
-        functionRule(NODE_NUMBER, 'desc'),
+        contextualRule('nodeNumber', 'desc'),
         nodeTypeRule([PLACE, PERSON]),
       ]),
     ).toEqual(['cafe', 'amir', 'park', 'zoe']);

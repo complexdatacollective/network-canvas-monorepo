@@ -479,15 +479,18 @@ describe('generateNetwork with rules about edges', () => {
 });
 
 describe('generateNetwork with rules about functions of the stage', () => {
-  const NODE_NUMBER = testId('function/node-number');
+  const TWICE_NUMBER = testId('function/twice-node-number');
   const YEARS = testId('function/years');
   const firstTwo = rule('function', {
-    function: NODE_NUMBER,
+    function: TWICE_NUMBER,
     operator: 'LESS_THAN',
-    value: 3,
+    value: 6,
   });
   const functions = {
-    [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+    [TWICE_NUMBER]: {
+      function: 'multiply',
+      values: [{ value: 'node_number' }, { number: 2 }],
+    },
   };
 
   it('reads them in a stage filter', () => {

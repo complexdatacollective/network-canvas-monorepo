@@ -60,7 +60,7 @@ const processNodeTypeSortRule = (
   if ('function' in rule) {
     return processProtocolSortRule(undefined, { functions })(rule);
   }
-  if ('contextual' in rule && rule.contextual !== 'nodeType') {
+  if (rule.contextual !== 'nodeType') {
     return processProtocolSortRule(undefined)(rule);
   }
   return { property: 'type', type: 'order', hierarchy: rule.order };

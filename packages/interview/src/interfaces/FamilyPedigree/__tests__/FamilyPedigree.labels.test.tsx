@@ -549,13 +549,7 @@ describe('the Label on the Family Pedigree', () => {
 
   it('gives the person being added the Node number they will have', async () => {
     await renderFamily({
-      label: ({ si, personType, nameValue }) => {
-        const number = si.addFunction(
-          { entity: 'node', type: personType },
-          { function: 'nodeNumber', about: 'node' },
-        );
-        return `${nameValue} {${functionName(number.id)}}`;
-      },
+      label: ({ nameValue }) => `${nameValue} {node_number}`,
       question: true,
     });
     expect(shownOn('dad')).toBe('Tom 3');

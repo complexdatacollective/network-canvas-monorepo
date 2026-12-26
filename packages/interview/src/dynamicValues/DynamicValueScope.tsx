@@ -191,8 +191,8 @@ export function StageDynamicValues({
   /**
    * Undefined around everything that is shown outside a stage: the interface
    * text that the protocol rewords (`InterfaceTextOverlay`), and the messages
-   * around the stages. The text there has only the interview attributes and the
-   * interview's dynamic attributes, and a stage inside replaces them with its
+   * around the stages. The text there has only the contextual and dynamic
+   * attributes of the interview, and a stage inside replaces them with its
    * own values.
    */
   stage: Stage | undefined;

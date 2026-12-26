@@ -12,7 +12,6 @@ import type {
   FunctionRuleOperator,
   LocaleTag,
   LocalizedString,
-  NODE_TYPE_SORT_KEY,
   NodeColorReference,
   FramingSetting,
   Functions,
@@ -252,7 +251,7 @@ type DirectionSortRule = {
 };
 
 // A sort rule by the result of a function: the id of one of the stage's
-// `functions`, such as a use of Existing order.
+// `functions`, such as a use of Number of edges.
 type FunctionSortRule = {
   function: string;
   direction: 'asc' | 'desc';
@@ -279,12 +278,10 @@ export type NodeTypeSortRuleEntry =
   | (PropertySortRule & { type: string })
   | FunctionSortRule
   | ContextualSortRule
-  | { contextual: 'nodeType'; order: string[] }
-  | { property: typeof NODE_TYPE_SORT_KEY; order: string[] };
+  | { contextual: 'nodeType'; order: string[] };
 
 // A rule that names no node type sorts the stage's first node type, unless it
-// sorts by a function, by a contextual attribute or by node type
-// (`NODE_TYPE_SORT_KEY`), which apply to every node.
+// sorts by a function or by a contextual attribute, which apply to every node.
 export type NodeTypeSortRuleInput =
   | (PropertySortRule & { type?: string })
   | FunctionSortRule

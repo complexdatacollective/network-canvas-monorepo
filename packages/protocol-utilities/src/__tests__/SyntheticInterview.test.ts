@@ -46,10 +46,10 @@ import { ENGLISH_FORMS } from './englishForms.ts';
 
 const anObjectId = expect.toSatisfy(isProtocolObjectId);
 
-/** The id of a use of Existing order, as a stage's `functions` stores it. */
-const EXISTING_ORDER = '0d4f7a6e-2b1c-4c3d-8e5f-9a0b1c2d3e4f';
-const existingOrder = {
-  [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
+/** The id of a use of Number of edges, as a stage's `functions` stores it. */
+const NUMBER_OF_EDGES = '0d4f7a6e-2b1c-4c3d-8e5f-9a0b1c2d3e4f';
+const numberOfEdges = {
+  [NUMBER_OF_EDGES]: { function: 'numberOfEdges', about: 'node' },
 } as const;
 
 /**
@@ -2466,13 +2466,14 @@ describe('e2e-matrix builder extensions', () => {
     const soc = synth.addStage('Sociogram', {
       subject: { entity: 'node', types: [person.id, place.id] },
       initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
-      functions: existingOrder,
+      functions: numberOfEdges,
     });
     soc.addPrompt({
       sortOrder: [
-        { property: '@type', order: [place.id, person.id] },
+        { contextual: 'nodeType', order: [place.id, person.id] },
         { type: place.id, property: 'name', direction: 'desc' },
-        { function: EXISTING_ORDER, direction: 'asc' },
+        { function: NUMBER_OF_EDGES, direction: 'desc' },
+        { contextual: 'existingOrder', direction: 'asc' },
       ],
     });
     // The rules by node type and by a function name no node type.
@@ -2480,9 +2481,10 @@ describe('e2e-matrix builder extensions', () => {
       prompts: { sortOrder?: unknown }[];
     };
     expect(stage.prompts[0]?.sortOrder).toEqual([
-      { id: anObjectId, property: '@type', order: [place.id, person.id] },
+      { id: anObjectId, contextual: 'nodeType', order: [place.id, person.id] },
       { id: anObjectId, type: place.id, property: 'name', direction: 'desc' },
-      { id: anObjectId, function: EXISTING_ORDER, direction: 'asc' },
+      { id: anObjectId, function: NUMBER_OF_EDGES, direction: 'desc' },
+      { id: anObjectId, contextual: 'existingOrder', direction: 'asc' },
     ]);
     expect(synth.getNetwork().nodes.map(({ type }) => type)).toEqual([
       person.id,
@@ -2507,7 +2509,7 @@ describe('e2e-matrix builder extensions', () => {
       focalRole: 'target',
       bucketSortOrder: [{ property: 'name', direction: 'asc' }],
       binSortOrder: [
-        { property: '@type', order: [person.id, place.id] },
+        { contextual: 'nodeType', order: [person.id, place.id] },
         { type: person.id, property: 'name', direction: 'desc' },
       ],
     });
@@ -2527,7 +2529,11 @@ describe('e2e-matrix builder extensions', () => {
             },
           ],
           binSortOrder: [
-            { id: anObjectId, property: '@type', order: [person.id, place.id] },
+            {
+              id: anObjectId,
+              contextual: 'nodeType',
+              order: [person.id, place.id],
+            },
             {
               id: anObjectId,
               type: person.id,
@@ -2541,14 +2547,14 @@ describe('e2e-matrix builder extensions', () => {
     expectValid(synth);
   });
 
-  it('sorts bins and a roster by a function of the stage', async () => {
+  it('sorts bins and a roster by Existing order', async () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const sortOrder = [
-      { function: EXISTING_ORDER, direction: 'desc' as const },
+      { contextual: 'existingOrder' as const, direction: 'desc' as const },
     ];
     const subject = { entity: 'node' as const, types: [person.id] };
-    const options = { subject, functions: existingOrder };
+    const options = { subject };
     synth.addStage('OrdinalBin', options).addPrompt({
       bucketSortOrder: sortOrder,
     });
@@ -2564,12 +2570,9 @@ describe('e2e-matrix builder extensions', () => {
 
     const written = [{ id: anObjectId, ...sortOrder[0] }];
     expect(synth.getProtocol().stages).toMatchObject([
-      {
-        functions: existingOrder,
-        prompts: [{ bucketSortOrder: written }],
-      },
-      { functions: existingOrder, prompts: [{ binSortOrder: written }] },
-      { functions: existingOrder, sortOptions: { sortOrder: written } },
+      { prompts: [{ bucketSortOrder: written }] },
+      { prompts: [{ binSortOrder: written }] },
+      { sortOptions: { sortOrder: written } },
       { type: 'FinishSession' },
     ]);
     // The roster's data file is only a name here, and is reported as missing.
@@ -5210,7 +5213,7 @@ describe('SyntheticInterview dynamic attributes', () => {
     const type = codebook.node?.[person.id];
     expect(Object.keys(type?.dynamicAttributes ?? {})).toEqual([ofNode.id]);
     expect(Object.keys(type?.conditions ?? {})).toHaveLength(3);
-    expect(Object.keys(type?.functions ?? {})).toHaveLength(3);
+    expect(Object.keys(type?.functions ?? {})).toHaveLength(2);
     expect(
       Object.keys(codebook.edge?.[knows.id]?.dynamicAttributes ?? {}),
     ).toEqual([ofEdge.id]);
@@ -5223,7 +5226,7 @@ describe('SyntheticInterview dynamic attributes', () => {
     const { synth, person, ofNode } = build();
     const read = synth.addFunction(
       { entity: 'node', type: person.id },
-      { function: 'today' },
+      { function: 'yearsSince', date: { date: '2000-01-01' } },
     );
     person.setLabel({
       text: 'Someone',
@@ -5241,7 +5244,7 @@ describe('SyntheticInterview dynamic attributes', () => {
       },
       functions: {
         '6b7c8d9e-0f1a-4b2c-9d4e-5f6a7b8c9d0e': {
-          function: 'nodeNumber',
+          function: 'numberOfEdges',
           about: 'node',
         },
       },
@@ -5254,9 +5257,9 @@ describe('SyntheticInterview dynamic attributes', () => {
     const { conditions } = type as { conditions: Record<string, unknown> };
     expect(Object.keys(conditions)).toHaveLength(2);
     expect(type).toHaveProperty('functions', {
-      [read.id]: { function: 'today' },
+      [read.id]: { function: 'yearsSince', date: { date: '2000-01-01' } },
       '6b7c8d9e-0f1a-4b2c-9d4e-5f6a7b8c9d0e': {
-        function: 'nodeNumber',
+        function: 'numberOfEdges',
         about: 'node',
       },
     });
@@ -5264,10 +5267,15 @@ describe('SyntheticInterview dynamic attributes', () => {
 
   it('writes those of a participant who has no attributes', () => {
     const synth = new SyntheticInterview();
-    const { id } = synth.addFunction({ entity: 'ego' }, { function: 'today' });
+    const { id } = synth.addFunction(
+      { entity: 'ego' },
+      { function: 'yearsSince', date: { date: '2000-01-01' } },
+    );
     expect(synth.getProtocol().codebook.ego).toEqual({
       variables: {},
-      functions: { [id]: { function: 'today' } },
+      functions: {
+        [id]: { function: 'yearsSince', date: { date: '2000-01-01' } },
+      },
     });
   });
 
@@ -5282,13 +5290,13 @@ describe('SyntheticInterview dynamic attributes', () => {
     expect(() =>
       new SyntheticInterview().addFunction(
         { entity: 'node', type: 'missing' },
-        { function: 'today' },
+        { function: 'yearsSince', date: { date: '2000-01-01' } },
       ),
     ).toThrow('Node type "missing" not found');
     expect(() =>
       new SyntheticInterview().addFunction(
         { entity: 'edge', type: 'missing' },
-        { function: 'today' },
+        { function: 'yearsSince', date: { date: '2000-01-01' } },
       ),
     ).toThrow('Edge type "missing" not found');
   });

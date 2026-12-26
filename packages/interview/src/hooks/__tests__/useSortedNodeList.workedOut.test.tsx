@@ -46,7 +46,6 @@ const IS_ADULT = testId('condition adult');
 const GROWN = testId('option grown');
 const YOUNG = testId('option young');
 
-const EXISTING_ORDER = testId('function existing order');
 const INITIALS = testId('function initials');
 const WEIGHTED = testId('function weighted age');
 const EDGES = testId('function edges');
@@ -116,7 +115,6 @@ const personType: Partial<NodeDefinition> = {
 };
 
 const functions: Functions = {
-  [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
   [INITIALS]: {
     function: 'initials',
     from: { value: attributeName('node', NAME) },
@@ -197,6 +195,11 @@ const by = (
   ...how,
 });
 
+const byContextual = (
+  contextual: 'nodeNumber' | 'existingOrder',
+  direction: 'asc' | 'desc',
+): SortRule => ({ id: testId(`sort by ${contextual}`), contextual, direction });
+
 const byFunction = (id: string, direction: 'asc' | 'desc') => ({
   id: testId(`sort by ${id}`),
   function: id,
@@ -225,24 +228,45 @@ describe('useSortedNodeList by a contextual attribute', () => {
   it.each(['nodeNumber', 'existingOrder'] as const)(
     'sorts by %s, counted in the whole network',
     (contextual) => {
-      const byContextual = (direction: 'asc' | 'desc'): SortRule => ({
-        id: testId(`sort by ${contextual}`),
-        contextual,
-        direction,
-      });
       const shown = [amir, unknown, al];
-      expect(sorted([byContextual('asc')], shown)).toEqual([
+      expect(sorted([byContextual(contextual, 'asc')], shown)).toEqual([
         'unknown',
         'al',
         'amir',
       ]);
-      expect(sorted([byContextual('desc')], shown)).toEqual([
+      expect(sorted([byContextual(contextual, 'desc')], shown)).toEqual([
         'amir',
         'al',
         'unknown',
       ]);
     },
   );
+
+  it('puts a list that a filter returned out of order into the existing order', () => {
+    const store = storeWith();
+    const ageIs = (value: number) => ({
+      id: testId(`rule age ${value}`),
+      type: 'node' as const,
+      options: {
+        type: NODE_TYPE,
+        attribute: asEntityAttributeReference(AGE),
+        operator: 'EXACTLY' as const,
+        value,
+      },
+    });
+    const { nodes } = filter(
+      { join: 'OR', rules: [ageIs(20), ageIs(40), ageIs(9)] },
+      getStageRuleReads(store.getState(), 0),
+    )(store.getState().session.network);
+    expect(ids(nodes)).toEqual(['amir', 'al', 'zoe']);
+
+    expect(
+      sorted([byContextual('existingOrder', 'asc')], nodes, store),
+    ).toEqual(['zoe', 'al', 'amir']);
+    expect(
+      sorted([byContextual('existingOrder', 'desc')], nodes, store),
+    ).toEqual(['amir', 'al', 'zoe']);
+  });
 });
 
 describe('useSortedNodeList by a dynamic attribute', () => {
@@ -309,36 +333,6 @@ describe('useSortedNodeList by a function', () => {
       'al',
       'zoe',
       'unknown',
-    ]);
-  });
-
-  it('puts a list that a filter returned out of order into the existing order', () => {
-    const store = storeWith();
-    const ageIs = (value: number) => ({
-      id: testId(`rule age ${value}`),
-      type: 'node' as const,
-      options: {
-        type: NODE_TYPE,
-        attribute: asEntityAttributeReference(AGE),
-        operator: 'EXACTLY' as const,
-        value,
-      },
-    });
-    const { nodes } = filter(
-      { join: 'OR', rules: [ageIs(20), ageIs(40), ageIs(9)] },
-      getStageRuleReads(store.getState(), 0),
-    )(store.getState().session.network);
-    expect(ids(nodes)).toEqual(['amir', 'al', 'zoe']);
-
-    expect(sorted([byFunction(EXISTING_ORDER, 'asc')], nodes, store)).toEqual([
-      'zoe',
-      'al',
-      'amir',
-    ]);
-    expect(sorted([byFunction(EXISTING_ORDER, 'desc')], nodes, store)).toEqual([
-      'amir',
-      'al',
-      'zoe',
     ]);
   });
 

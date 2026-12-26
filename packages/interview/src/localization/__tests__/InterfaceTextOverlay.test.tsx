@@ -207,9 +207,9 @@ describe('InterfaceTextOverlay', () => {
     expect(screen.getByText('Más que antes.')).toBeDefined();
   });
 
-  // Interface text shows the interview attributes as well as the values the
+  // Interface text shows the attributes of the interview as well as the values the
   // message is given, as the Shell shows it (`StageDynamicValues`).
-  it('shows the interview attributes and the values the message is given', () => {
+  it('shows the attributes of the interview and the values the message is given', () => {
     const reduxStore = configureStore({
       reducer: { session, protocol, ui },
       preloadedState: {

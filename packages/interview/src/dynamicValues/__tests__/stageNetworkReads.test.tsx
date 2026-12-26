@@ -36,7 +36,6 @@ const placeInList = dynamicValueNameFor({
   role: 'node',
   id: PLACE_IN_LIST,
 });
-const NODE_NUMBER = testId('function node number');
 const PEOPLE = testId('dynamic attribute people');
 const people = dynamicValueNameFor({
   kind: 'interviewDynamicAttribute',
@@ -44,7 +43,6 @@ const people = dynamicValueNameFor({
 });
 const NUMBER_OF_PEOPLE = testId('function number of people');
 const INTERVIEW_DAY = testId('dynamic attribute interview day');
-const TODAY = testId('function today');
 const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
 
 const NODE: NcNode = {
@@ -66,16 +64,11 @@ function Text({ value }: { value: LocalizedString }) {
 function renderOnNode(text: string) {
   const store = createEncryptionStore([NODE], alterFormStages, VARIABLES, {
     personType: {
-      functions: {
-        [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
-      },
       dynamicAttributes: {
         [PLACE_IN_LIST]: {
           name: 'place in list',
           type: 'number',
-          value: {
-            value: dynamicValueNameFor({ kind: 'function', id: NODE_NUMBER }),
-          },
+          value: { value: 'node_number' },
         },
       },
     },
@@ -256,14 +249,11 @@ describe('the network that text outside a stage is given', () => {
       vi.setSystemTime(new Date('2026-12-24T12:00:00'));
       const store = createEncryptionStore([], alterFormStages, VARIABLES, {
         interview: {
-          functions: { [TODAY]: { function: 'today' } },
           dynamicAttributes: {
             [INTERVIEW_DAY]: {
               name: 'interview_day',
               type: 'datetime',
-              value: {
-                value: dynamicValueNameFor({ kind: 'function', id: TODAY }),
-              },
+              value: { value: 'today' },
             },
           },
         },

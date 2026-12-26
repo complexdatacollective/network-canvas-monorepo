@@ -1,30 +1,30 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Stage, StructuralCodebook } from '@codaco/protocol-validation';
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { testId } from '../../../__tests__/testId.ts';
 import { reachableStagesForFeasibility } from '../reachableStages.ts';
 
 const NICKNAME = testId('nickname');
-const TODAY = testId('function/today');
+const YEARS = testId('function/years');
 const EGO_TODAY = testId('dynamic/ego-today');
 const INTERVIEW_TODAY = testId('dynamic/interview-today');
 
 const today = {
   name: 'today',
   type: 'datetime',
-  value: { value: dynamicValueNameFor({ kind: 'function', id: TODAY }) },
+  value: { value: 'today' },
 } as const;
-const functions = { [TODAY]: { function: 'today' } } as const;
+const functions = {
+  [YEARS]: { function: 'yearsSince', date: { date: '2000-01-01' } },
+} as const;
 
 const codebook: StructuralCodebook = {
   ego: {
     variables: { [NICKNAME]: { name: 'nickname', type: 'text' } },
-    functions,
     dynamicAttributes: { [EGO_TODAY]: today },
   },
-  interview: { functions, dynamicAttributes: { [INTERVIEW_TODAY]: today } },
+  interview: { dynamicAttributes: { [INTERVIEW_TODAY]: today } },
 };
 
 /** A stage that is shown only when the value that its rule names exists. */
@@ -68,7 +68,7 @@ describe('reachableStagesForFeasibility', () => {
     expect(
       isReachable(shownWhenExists('interview', { attribute: INTERVIEW_TODAY })),
     ).toBe(true);
-    expect(isReachable(shownWhenExists('function', { function: TODAY }))).toBe(
+    expect(isReachable(shownWhenExists('function', { function: YEARS }))).toBe(
       true,
     );
   });

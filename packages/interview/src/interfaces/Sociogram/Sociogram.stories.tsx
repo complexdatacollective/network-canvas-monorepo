@@ -947,7 +947,7 @@ const buildSeveralNodeTypes = () => {
   stage.addPrompt({
     text: 'Place the people you know and the places you go.',
     sortOrder: [
-      { property: '@type', order: [place.id, person.id] },
+      { contextual: 'nodeType', order: [place.id, person.id] },
       { type: person.id, property: personName!, direction: 'asc' },
     ],
   });

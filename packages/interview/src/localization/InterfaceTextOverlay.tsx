@@ -73,8 +73,8 @@ const plainValues = (
  * holds them, and as Network Canvas words them where it does not. A message
  * with no text in any of the protocol's languages keeps its catalog wording.
  *
- * The protocol's wording shows the interview attributes (the interview's
- * dynamic values outside a stage, `StageDynamicValues`) and the values
+ * The protocol's wording shows the attributes of the interview (its values
+ * outside a stage, `StageDynamicValues`) and the values
  * the interface gives the message, as its contextual values.
 
  *

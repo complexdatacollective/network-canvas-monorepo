@@ -551,7 +551,7 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
             binSortOrder: [
               {
                 id: testId('sort-by-type'),
-                property: '@type',
+                contextual: 'nodeType',
                 order: [VENUE, PERSON],
               },
             ],

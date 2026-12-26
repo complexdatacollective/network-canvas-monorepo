@@ -522,11 +522,10 @@ describe('useProtocolForm dynamic values on an edge form', () => {
     ).toHaveTextContent(/^How did Ada.* meet the place Harbour\?$/);
   });
 
-  it('reads the functions of the nodes that the edge joins', () => {
+  it('reads a function and the Node number of the nodes that the edge joins', () => {
     const FIND_NAME = testId('function find name of first node');
-    const SECOND_NUMBER = testId('function number of second node');
     renderEdgeForm(
-      `First: {${dynamicValueNameFor({ kind: 'function', id: FIND_NAME })}}, second: {${dynamicValueNameFor({ kind: 'function', id: SECOND_NUMBER })}}`,
+      `First: {${dynamicValueNameFor({ kind: 'function', id: FIND_NAME })}}, second: {edgeTo_number}`,
       {},
       'e1',
       {
@@ -535,7 +534,6 @@ describe('useProtocolForm dynamic values on an edge form', () => {
           about: 'edgeFrom',
           search: { text: 'name' },
         },
-        [SECOND_NUMBER]: { function: 'nodeNumber', about: 'edgeTo' },
       },
     );
 
@@ -838,17 +836,15 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
   // it shows them, so the two always agree.
   describe('for a question shown only while the node has a Node number', () => {
     const NUMBERED = testId('numbered');
-    const NODE_NUMBER = testId('node number');
     const stageLogic = {
-      functions: { [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' } },
       conditions: {
         [NUMBERED]: {
           rules: [
             {
-              type: 'function',
+              type: 'contextual',
               id: testId('numbered rule'),
               options: {
-                function: NODE_NUMBER,
+                attribute: 'node_number',
                 operator: 'GREATER_THAN',
                 value: 0,
               },

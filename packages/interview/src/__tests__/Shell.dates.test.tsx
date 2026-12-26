@@ -4,11 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
-import {
-  dynamicValueNameFor,
-  getLocaleMetadata,
-  type Stage,
-} from '@codaco/protocol-validation';
+import { getLocaleMetadata, type Stage } from '@codaco/protocol-validation';
 import { adultsOnly } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
@@ -26,16 +22,12 @@ vi.mock('../interfaces', async () => {
   return { default: () => Information };
 });
 
-const TODAY = testId('function today');
-const today = dynamicValueNameFor({ kind: 'function', id: TODAY });
-
 /** A stage whose heading shows `name` and today's date. */
 const dated = (name: string) => ({
   id: testId(name),
   type: 'Information',
   label: name,
-  functions: { [TODAY]: { function: 'today' } },
-  content: { en: `# ${name}: {${today}}` },
+  content: { en: `# ${name}: {today}` },
 });
 
 const payload: InterviewPayload = {

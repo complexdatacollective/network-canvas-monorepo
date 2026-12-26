@@ -37,7 +37,7 @@ export const networkSignature = ({
 }: Readonly<{
   node: NcNode;
   codebook: Codebook | undefined;
-  /** Today's date, which a condition can read through a function. */
+  /** Today's date, which the Label and its conditions can read. */
   today: string;
   /** The interview's ID and the protocol's name, which a condition can read. */
   interviewValues: InterviewValues;

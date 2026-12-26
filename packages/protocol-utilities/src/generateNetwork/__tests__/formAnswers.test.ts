@@ -539,20 +539,16 @@ describe('generateNetwork gives a form’s logic what the interview always knows
   });
 
   it('reads today’s date as known on an Ego Form', () => {
-    const TODAY = testId('function/today');
-    const stage: Stage = {
-      ...egoForm(
-        [
-          whenKnown(
-            { kind: 'function', id: TODAY },
-            [field(AGE)],
-            [field(NEVER_SHOWN)],
-          ),
-        ],
-        [AGE, NEVER_SHOWN],
-      ),
-      functions: { [TODAY]: { function: 'today' } },
-    };
+    const stage = egoForm(
+      [
+        whenKnown(
+          { kind: 'contextualAttribute', attribute: 'today' },
+          [field(AGE)],
+          [field(NEVER_SHOWN)],
+        ),
+      ],
+      [AGE, NEVER_SHOWN],
+    );
 
     for (const seed of SEEDS) {
       const attributes = egoAttributesOf(run([stage], seed));
@@ -710,7 +706,14 @@ describe('generateNetwork gives a form’s logic the stage’s functions and the
         [field(NAME), whenResult([field(HOW_OFTEN)])],
         [NAME, HOW_OFTEN],
       ),
-      comparing({ function: 'nodeNumber', about: 'node' }, 'GREATER_THAN', 3),
+      comparing(
+        {
+          function: 'multiply',
+          values: [{ value: 'node_number' }, { number: 2 }],
+        },
+        'GREATER_THAN',
+        6,
+      ),
     );
 
     for (const seed of SEEDS.slice(0, 10)) {
@@ -732,7 +735,14 @@ describe('generateNetwork gives a form’s logic the stage’s functions and the
       alterForm(en(printContentDocument([whenResult([field(HOW_OFTEN)])])), [
         HOW_OFTEN,
       ]),
-      comparing({ function: 'nodeNumber', about: 'node' }, 'GREATER_THAN', 3),
+      comparing(
+        {
+          function: 'multiply',
+          values: [{ value: 'node_number' }, { number: 2 }],
+        },
+        'GREATER_THAN',
+        6,
+      ),
     );
 
     for (const seed of SEEDS.slice(0, 10)) {

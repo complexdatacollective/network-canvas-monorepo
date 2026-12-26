@@ -6,10 +6,6 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 import { AnonymisationFixture } from '../fixtures/anonymisation-fixture.js';
 import { expect } from '../fixtures/matrix-test.js';
 import { NameGeneratorRosterFixture } from '../fixtures/name-generator-roster-fixture.js';
-import {
-  EXISTING_ORDER,
-  EXISTING_ORDER_FUNCTIONS,
-} from '../helpers/existing-order.js';
 import { DEV_PROTOCOL_ASSETS_DIR } from '../helpers/protocol-paths.js';
 import type { SyntheticAssetSpec } from '../helpers/synthetic-payload.js';
 import type { InterfaceScenarios } from './types.js';
@@ -450,9 +446,8 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
             label: 'Insertion descending',
             subject: { entity: 'node', types: [personType.id] },
             dataSource: 'jsonRoster',
-            functions: EXISTING_ORDER_FUNCTIONS,
             sortOptions: {
-              sortOrder: [{ function: EXISTING_ORDER, direction: 'desc' }],
+              sortOrder: [{ contextual: 'existingOrder', direction: 'desc' }],
             },
           })
           .addPrompt({ text: 'Please add anyone you recognise.' });

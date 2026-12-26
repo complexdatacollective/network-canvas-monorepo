@@ -147,7 +147,7 @@ const rule = (type: string, property: string): NodeTypeSortRule => ({
 // Places first, though the subject lists people first.
 const placesFirst: NodeTypeSortRule = {
   id: testId('sort by node type'),
-  property: '@type',
+  contextual: 'nodeType',
   order: [PLACE, PERSON],
 };
 

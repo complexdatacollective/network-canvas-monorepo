@@ -650,14 +650,10 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
         const stage = synth.addStage('DyadCensus');
-        // Node number on each node of the pair, and how many people the
-        // network has: uses of functions that the stage's text shows.
-        const firstNumber = createFunctionId();
-        const secondNumber = createFunctionId();
+        // How many people the network has: a use of a function that the
+        // stage's text shows, beside the Node number of each node of the pair.
         const people = createFunctionId();
         stage.stageEntry.functions = {
-          [firstNumber]: { function: 'nodeNumber', about: 'dyadSource' },
-          [secondNumber]: { function: 'nodeNumber', about: 'dyadTarget' },
           [people]: { function: 'numberOfNodes', nodeType: nodeType.id },
         };
         const name = (
@@ -665,7 +661,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         ): string => `{${dynamicValueNameFor(spec)}}`;
         stage.addPrompt({
           text: {
-            'en-US': `Do ${name({ kind: 'label', role: 'dyadSource' })} and ${name({ kind: 'label', role: 'dyadTarget' })} know each other? Person ${name({ kind: 'function', id: firstNumber })} and person ${name({ kind: 'function', id: secondNumber })} of ${name({ kind: 'function', id: people })}.`,
+            'en-US': `Do ${name({ kind: 'label', role: 'dyadSource' })} and ${name({ kind: 'label', role: 'dyadTarget' })} know each other? Person {dyadSource_number} and person {dyadTarget_number} of ${name({ kind: 'function', id: people })}.`,
           },
           nodeTypes: [nodeType.id],
         });

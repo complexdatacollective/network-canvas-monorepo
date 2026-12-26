@@ -74,13 +74,11 @@ describe('buildRosterSortConfig', () => {
   });
 
   it("sorts by the order of the data file's rows where a rule names Existing order", () => {
-    const existingOrder = testId('existing order');
     const result = buildRosterSortConfig(
       {
         sortOrder: [
           { property: lastNameVariableId, direction: 'asc' },
-          { function: existingOrder, direction: 'desc' },
-          { contextual: 'existingOrder', direction: 'asc' },
+          { contextual: 'existingOrder', direction: 'desc' },
         ],
       },
       nodeVariables,
@@ -88,7 +86,6 @@ describe('buildRosterSortConfig', () => {
     expect(result.initialSortRules).toEqual([
       { property: path(lastNameVariableId), direction: 'asc', type: 'string' },
       { property: '*', direction: 'desc', type: 'number' },
-      { property: '*', direction: 'asc', type: 'number' },
     ]);
   });
 

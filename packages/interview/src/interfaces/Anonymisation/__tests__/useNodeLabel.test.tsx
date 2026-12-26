@@ -194,15 +194,12 @@ describe('useNodeLabel with a Label whose function reads another function', () =
 });
 
 describe('useNodeLabel with a Label that shows today’s date', () => {
-  const TODAY = testId('function today');
-  const label: Label = {
-    en: `Added {${dynamicValueNameFor({ kind: 'function', id: TODAY })}}`,
-  };
+  const label: Label = { en: 'Added {today}' };
   const node = person('a', {});
   const storeOn = (date: string) => {
     vi.setSystemTime(new Date(`${date}T12:00:00`));
     return createEncryptionStore([node], undefined, plainVariables, {
-      personType: { label, functions: { [TODAY]: { function: 'today' } } },
+      personType: { label },
     });
   };
 

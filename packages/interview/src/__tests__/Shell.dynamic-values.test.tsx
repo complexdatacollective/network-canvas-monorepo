@@ -659,7 +659,7 @@ describe('dynamic values in a stage’s text', () => {
     expect(heading).toHaveTextContent('Favourite: Deep red');
   });
 
-  it('shows the interview attributes: the protocol’s name, the interview language and the interview’s id', async () => {
+  it('shows the contextual attributes of the interview: the protocol’s name, the interview language and the interview’s id', async () => {
     const payload = makePayload({});
     payload.protocol.stages = [
       {

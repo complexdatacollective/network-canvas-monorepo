@@ -5,10 +5,6 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { expect } from '../fixtures/matrix-test.js';
 import { titledDialog } from '../helpers/dialogs.js';
-import {
-  EXISTING_ORDER,
-  EXISTING_ORDER_FUNCTIONS,
-} from '../helpers/existing-order.js';
 import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
 
 const LONG_CATEGORY_LABEL =
@@ -780,7 +776,6 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           label: 'Categorise',
           subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
-          functions: EXISTING_ORDER_FUNCTIONS,
         });
         // Two prompts on the SAME variable: prompt 1 sorts the drawer by name
         // ascending; prompt 2 by Existing order, descending.
@@ -790,7 +785,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
         });
         stage.addPrompt({
           variable: categoryVar.id,
-          bucketSortOrder: [{ function: EXISTING_ORDER, direction: 'desc' }],
+          bucketSortOrder: [{ contextual: 'existingOrder', direction: 'desc' }],
         });
 
         // Creation order: Carol(0), Alice(1), Bob(2).

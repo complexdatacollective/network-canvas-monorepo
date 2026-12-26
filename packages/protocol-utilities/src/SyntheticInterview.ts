@@ -33,7 +33,6 @@ import {
   englishNodeLabelWording,
   isVariableId,
   messageText,
-  NODE_TYPE_SORT_KEY,
   type ProtocolObjectId,
   stageWithoutUnshownWording,
   suppliedStageSettingPaths,
@@ -590,9 +589,6 @@ const typedSortRules = (
 ): NodeTypeSortRuleEntry[] =>
   rules.map((rule): NodeTypeSortRuleEntry => {
     if ('function' in rule || 'contextual' in rule) return rule;
-    if (rule.property === NODE_TYPE_SORT_KEY && 'order' in rule) {
-      return { property: NODE_TYPE_SORT_KEY, order: rule.order.map(String) };
-    }
     return { ...rule, type: rule.type ?? nodeType };
   });
 
