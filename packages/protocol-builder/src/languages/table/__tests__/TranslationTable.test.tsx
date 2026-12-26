@@ -728,6 +728,8 @@ describe('TranslationTable', () => {
   });
 
   it('says that a string is not translated in Architect’s language and direction, in a column of another', async () => {
+    // The name of the stage is kept apart from the English words around it.
+    const label = '\u2068مرحبا\u2069';
     const { user } = renderTable({
       ...trilingual,
       localization: { defaultLocale: 'ar', locales: ['ar', 'en'] },
@@ -742,11 +744,11 @@ describe('TranslationTable', () => {
     });
 
     await user.clear(
-      await openCell(user, cellName('مرحبا', 'Configure content', 'Arabic')),
+      await openCell(user, cellName(label, 'Configure content', 'Arabic')),
     );
     await user.keyboard('{Escape}{Escape}');
     const arabic = await closedCellOnceLeft(
-      cellName('مرحبا', 'Configure content', 'Arabic'),
+      cellName(label, 'Configure content', 'Arabic'),
     );
     const cell = tableCellOf(arabic);
     expect(cell).toHaveAttribute('dir', 'rtl');

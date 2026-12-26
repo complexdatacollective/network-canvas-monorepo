@@ -50,7 +50,7 @@ const protocol: CurrentProtocol = {
 };
 
 const cell = (stage: string, language: string) =>
-  new RegExp(`^Stage ${stage} .*\\bConfigure content ${language}$`);
+  new RegExp(`^Stage · ${stage} · .*\\bConfigure content ${language}$`);
 
 const contentOf = (host: MemoryEditorHost, index: number) => {
   const stage = host.protocol.getSnapshot().protocol.stages[index];
@@ -83,8 +83,8 @@ describe('saving the translation table over a server', () => {
     const { host, onSaved, user } = renderOverServer(
       () => () => Promise.resolve({ status: 'failed', retryable: true }),
     );
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
-    await user.type(await openCell(user, cell('2', 'Spanish')), 'Adiós');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('Thanks', 'Spanish')), 'Adiós');
 
     await user.click(saveButton());
 
@@ -92,10 +92,10 @@ describe('saving the translation table over a server', () => {
     expect(onSaved).not.toHaveBeenCalled();
     expect(host.protocol.getSnapshot().protocol).toBe(protocol);
     expect(
-      await closedCellOnceLeft(cell('1', 'French')),
+      await closedCellOnceLeft(cell('Welcome', 'French')),
     ).toHaveAccessibleDescription('Bonjour');
     expect(
-      await closedCellOnceLeft(cell('2', 'Spanish')),
+      await closedCellOnceLeft(cell('Thanks', 'Spanish')),
     ).toHaveAccessibleDescription('Adiós');
 
     await user.click(saveButton());
@@ -112,13 +112,13 @@ describe('saving the translation table over a server', () => {
       () => () =>
         Promise.resolve({ status: 'failed', retryable: true, withdraw }),
     );
-    const editor = await openCell(user, cell('1', 'French'));
+    const editor = await openCell(user, cell('Welcome', 'French'));
     await user.type(editor, 'Bonjour');
     await user.click(saveButton());
     expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
     expect(withdraw).not.toHaveBeenCalled();
 
-    await pressUndo(user, await openCell(user, cell('1', 'French')));
+    await pressUndo(user, await openCell(user, cell('Welcome', 'French')));
     await user.click(saveButton());
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(edit).toHaveBeenCalledOnce();
@@ -131,7 +131,7 @@ describe('saving the translation table over a server', () => {
       () => () =>
         Promise.resolve({ status: 'failed', retryable: true, withdraw }),
     );
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
     await user.click(saveButton());
     expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
     cleanup();
@@ -157,7 +157,7 @@ describe('saving the translation table over a server', () => {
         };
       },
     );
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
 
     await user.click(saveButton());
 
@@ -178,12 +178,15 @@ describe('saving the translation table over a server', () => {
           finish = () => resolve(save(operation));
         }),
     );
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
     await user.click(saveButton());
     await waitFor(() => expect(saveButton()).toBeDisabled());
     expect(onSaved).not.toHaveBeenCalled();
 
-    await user.type(await openCell(user, cell('2', 'French')), 'Au revoir');
+    await user.type(
+      await openCell(user, cell('Thanks', 'French')),
+      'Au revoir',
+    );
     await act(async () => {
       finish();
       await Promise.resolve();
@@ -256,7 +259,7 @@ describe('saving the translation table over a server', () => {
   const renderChangedElsewhere = async () => {
     const rendered = renderUntilAccessIsLost();
     const { user, setAccess, editElsewhere } = rendered;
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
     setAccess(byPerson);
     await editElsewhere(writeFrench(0, 'Salut de Ben'));
     setAccess({
@@ -289,7 +292,10 @@ describe('saving the translation table over a server', () => {
     'refuses to save what was typed before the protocol could only be read, naming %s',
     async (_, access, sentence) => {
       const { host, setAccess, onSaved, user } = renderUntilAccessIsLost();
-      await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+      await user.type(
+        await openCell(user, cell('Welcome', 'French')),
+        'Bonjour',
+      );
 
       setAccess(access);
       await user.click(saveButton());
@@ -298,14 +304,14 @@ describe('saving the translation table over a server', () => {
       expect(onSaved).not.toHaveBeenCalled();
       expect(host.operations).toEqual([]);
       expect(
-        await closedCellOnceLeft(cell('1', 'French')),
+        await closedCellOnceLeft(cell('Welcome', 'French')),
       ).toHaveAccessibleDescription(/^Bonjour/);
     },
   );
 
   it('offers to start editing again when nobody is editing, and then saves what was typed', async () => {
     const { host, setAccess, onSaved, user } = renderUntilAccessIsLost();
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
     const startEditing = vi.fn(() => setAccess({ state: 'editing' }));
 
     setAccess({
@@ -354,7 +360,7 @@ describe('saving the translation table over a server', () => {
 
   it('keeps another person’s change when the person takes back their own', async () => {
     const { host, onSaved, user } = await renderChangedElsewhere();
-    const editor = await openCell(user, cell('1', 'French'));
+    const editor = await openCell(user, cell('Welcome', 'French'));
     await pressUndo(user, editor);
     expect(editor).toHaveTextContent('Salut de Ben');
     await user.click(saveButton());
@@ -365,8 +371,11 @@ describe('saving the translation table over a server', () => {
 
   it('does not ask when another person wrote the same translation or changed another cell', async () => {
     const { editElsewhere, host, onSaved, user } = renderUntilAccessIsLost();
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
-    await user.type(await openCell(user, cell('2', 'French')), 'Au revoir');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
+    await user.type(
+      await openCell(user, cell('Thanks', 'French')),
+      'Au revoir',
+    );
     await editElsewhere(writeFrench(0, 'Bonjour'));
     await editElsewhere({
       type: 'setLocalizedStrings',
@@ -392,7 +401,7 @@ describe('saving the translation table over a server', () => {
   it('says that a translation was removed by another person before it is written again', async () => {
     const { editElsewhere, host, onSaved, user } = renderUntilAccessIsLost();
     await editElsewhere(writeFrench(0, 'Bonjour'));
-    await user.type(await openCell(user, cell('1', 'French')), ' à tous');
+    await user.type(await openCell(user, cell('Welcome', 'French')), ' à tous');
     await editElsewhere({
       type: 'setLocalizedStrings',
       updates: [{ path: ['stages', 0, 'content'], value: { en: 'Hello' } }],
@@ -410,7 +419,7 @@ describe('saving the translation table over a server', () => {
 
   it('does not write a translation to another stage without asking after the stages have moved', async () => {
     const { editElsewhere, host, onSaved, user } = renderUntilAccessIsLost();
-    await user.type(await openCell(user, cell('1', 'French')), 'Bonjour');
+    await user.type(await openCell(user, cell('Welcome', 'French')), 'Bonjour');
     await editElsewhere({
       type: 'moveStage',
       stageId: WELCOME_ID,
@@ -435,7 +444,7 @@ describe('saving the translation table over a server', () => {
 
   it('keeps what was typed when the protocol can no longer be changed, and opens no other cell', async () => {
     const { host, setAccess, user } = renderUntilAccessIsLost();
-    const editor = await openCell(user, cell('1', 'French'));
+    const editor = await openCell(user, cell('Welcome', 'French'));
     await user.type(editor, 'Bonjour');
 
     setAccess(byPerson);
@@ -446,9 +455,9 @@ describe('saving the translation table over a server', () => {
         selector: '[role=status] *',
       }),
     ).toBeInTheDocument();
-    await user.click(closedCell(cell('2', 'French')));
+    await user.click(closedCell(cell('Thanks', 'French')));
     expect(
-      await closedCellOnceLeft(cell('1', 'French')),
+      await closedCellOnceLeft(cell('Welcome', 'French')),
     ).toHaveAccessibleDescription(/^Bonjour .*Example Person is editing/);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(host.operations).toEqual([]);
@@ -463,7 +472,10 @@ describe('saving the translation table over a server', () => {
         selector: '[role=status] *',
       }),
     ).toBeInTheDocument();
-    for (const control of [saveButton(), closedCell(cell('1', 'French'))]) {
+    for (const control of [
+      saveButton(),
+      closedCell(cell('Welcome', 'French')),
+    ]) {
       expect(control).toHaveAttribute('aria-disabled', 'true');
       expect(control).toHaveAccessibleDescription(
         /Example Person is editing this protocol/,

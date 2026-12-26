@@ -142,8 +142,11 @@ const drawnRows = () =>
     .getAllByRole('rowheader')
     .filter((header) => header.getAttribute('scope') === 'row');
 
+/** The start of every name that begins with stage `number` (counted from 1). */
+const stageName = (number: number) => `^Stage · Section ${number - 1} ·`;
+
 const stageHeading = (number: number) =>
-  screen.queryByRole('rowheader', { name: new RegExp(`^Stage ${number} ·`) });
+  screen.queryByRole('rowheader', { name: new RegExp(stageName(number)) });
 
 const rowNumbers = () =>
   Array.from(document.querySelectorAll('[data-row]'), (element) =>
@@ -152,7 +155,7 @@ const rowNumbers = () =>
 
 /** The name of the cell of stage `stage`'s page content in `language`. */
 const contentName = (stage: number, language: string) =>
-  new RegExp(`^Stage ${stage} .*Configure content ${language}$`);
+  new RegExp(`${stageName(stage)} .*Configure content ${language}$`);
 
 /** The same cell, closed, where its row is drawn. */
 const contentCell = (stage: number, language: string) =>
