@@ -31,14 +31,15 @@ import { useToast } from '@codaco/fresco-ui/Toast';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { useEditorReadOnly } from '../host/EditorHostProvider.tsx';
-import AddStageButton, { addKey } from './AddStageButton.tsx';
+import AddStageButton from './AddStageButton.tsx';
 import type { ItemHandlers } from './itemHandlers.ts';
 import { layOut, type MapEdge, type MapNode } from './layout.ts';
-import { itemButton, keyOfItem } from './mapElements.ts';
+import { addKey, itemButton, keyOfItem } from './mapElements.ts';
 import { allItems } from './mapItems.ts';
 import MapLines from './MapLines.tsx';
 import MapMenu, { type MenuTarget } from './MapMenu.tsx';
 import { useCardMetrics } from './mapMetrics.ts';
+import { mapPaths } from './mapPaths.ts';
 import type { MapViewMemory } from './mapViewMemory.ts';
 import { CarriedStage, MoveNotice, MovePlaces } from './MovingStage.tsx';
 import type { MapPlace } from './places.ts';
@@ -185,6 +186,7 @@ export default function StagesMap({
       ]),
     [stops, spots],
   );
+  const paths = useMemo(() => mapPaths(drawing, spots), [drawing, spots]);
   const decisions = useMemo(
     () =>
       new Set(
@@ -332,6 +334,7 @@ export default function StagesMap({
   };
   const onMapKey = useMapKeys({
     points,
+    paths,
     ends: {
       first: stops[0]?.id ?? '',
       last: stops.at(-1)?.id ?? '',

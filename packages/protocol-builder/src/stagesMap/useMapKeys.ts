@@ -7,43 +7,13 @@ import {
 import {
   ARROW_DIRECTIONS,
   type Direction,
-  nearestInDirection,
   type Point,
 } from '@codaco/fresco-ui/canvas/spatialNavigation';
 
 import { keyOfItem } from './mapElements.ts';
+import { type MapPaths, neighbour, stopInDirection } from './mapPaths.ts';
 import type { MapPlace } from './places.ts';
 import type { PlaceSpot } from './spots.ts';
-
-const isInDirection = (from: Point, to: Point, direction: Direction) => {
-  switch (direction) {
-    case 'up':
-      return to.y < from.y - 1;
-    case 'down':
-      return to.y > from.y + 1;
-    case 'left':
-      return to.x < from.x - 1;
-    case 'right':
-    default:
-      return to.x > from.x + 1;
-  }
-};
-
-/** The nearest point in the direction of an arrow key. Where nothing is
- * straight ahead, it is the nearest point on that side. */
-const neighbour = <T extends string>(
-  from: Point,
-  points: ReadonlyMap<T, Point>,
-  direction: Direction,
-): T | undefined => {
-  const straight = nearestInDirection(from, points, direction);
-  if (straight !== undefined) return straight;
-  const distance = ({ x, y }: Point) => Math.hypot(x - from.x, y - from.y);
-  const [nearest] = Array.from(points)
-    .filter(([, point]) => isInDirection(from, point, direction))
-    .toSorted(([, a], [, b]) => distance(a) - distance(b));
-  return nearest?.[0];
-};
 
 export type MapKeyActions = Readonly<{
   focus: (key: string) => void;
@@ -58,11 +28,13 @@ export type MapKeyActions = Readonly<{
 /** The keys of the map, apart from + and −, which every canvas has. */
 export const useMapKeys = ({
   points,
+  paths,
   ends,
   actions,
 }: Readonly<{
   /** The middle of each item and of each button that adds a stage. */
   points: ReadonlyMap<string, Point>;
+  paths: MapPaths;
   ends: Readonly<{ first: string; last: string }>;
   actions: MapKeyActions;
 }>) => {
@@ -80,9 +52,7 @@ export const useMapKeys = ({
     const direction = ARROW_DIRECTIONS[pressed];
     if (direction !== undefined) {
       return () => {
-        const from = points.get(key);
-        if (from === undefined) return;
-        const to = neighbour(from, points, direction);
+        const to = stopInDirection(key, direction, points, paths);
         if (to !== undefined) actions.focus(to);
       };
     }

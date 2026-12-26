@@ -1,3 +1,6 @@
+/** The key of the button that adds a stage on a line. */
+export const addKey = (edgeId: string) => `add:${edgeId}`;
+
 /** The item, button or line of the map that an element belongs to. */
 export const keyOfItem = (target: EventTarget | null): string | null =>
   target instanceof Element
