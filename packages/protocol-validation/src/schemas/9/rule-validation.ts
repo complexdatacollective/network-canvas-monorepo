@@ -14,6 +14,7 @@ import {
   dynamicValueNameFor,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
+import { stageTextPlace } from './dynamic-value-validation.ts';
 import { stageRoleName, VALUE_TYPE_NAMES } from './dynamic-values.ts';
 import {
   type ContextualRule,
@@ -43,7 +44,7 @@ import {
   type RuleSite,
   ruleSiteAllowsFunction,
 } from './rule-sites.ts';
-import { getStageNodeTypes, stageTextPlace } from './stage-capabilities.ts';
+import { getStageNodeTypes } from './stage-capabilities.ts';
 import type { Stage } from './stages/index.ts';
 import { encryptedAnswerReadBy, type TextReadPlace } from './text-reads.ts';
 import { attributeOfType } from './variables/attribute-type-phrase.ts';

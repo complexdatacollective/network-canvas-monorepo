@@ -226,16 +226,29 @@ describe('findDynamicValueProblem', () => {
     ok('Hi {name}');
     ok('{name, select, missing {Hi} other {Hi {name}}}');
     ok('Hi {name, select, missing {there} other {{name}}}!');
-    ok('{name, select, other {Hi {name}}}');
     ok('{name, select, missing {Hi {name}} other {Hi}}');
-    ok(
+  });
+
+  it('needs a version for when a value that can be missing is missing, unless a version around the choice proves that it is present', () => {
+    const MISSING = 'so it also needs a case for when it is not known';
+    refused('{name, select, other {Hi {name}}}', MISSING);
+    refused('{count, plural, one {#} other {#}}', MISSING);
+    // The first choice proves nothing about one beside it.
+    refused(
       '{name, select, missing {none} other {Hi}} {name, select, other {{name}}}',
+      MISSING,
     );
+    refused(
+      '{count, select, missing {{count, plural, one {#} other {#}}} other {x}}',
+      MISSING,
+    );
+    ok('{name, select, missing {} other {{name, select, other {{name}}}}}');
+    ok('{id, select, other {Interview {id}}}');
   });
 
   it('treats a case version as one where the value is present', () => {
     ok(
-      '{kind, select, friend {Your {kind}} other {{kind, select, missing {Them} other {{kind}}}}}',
+      '{kind, select, missing {} friend {Your {kind}} other {{kind, select, missing {Them} other {{kind}}}}}',
     );
     refused(
       '{kind, select, colleague {x} other {y}}',
@@ -272,7 +285,6 @@ describe('findDynamicValueProblem', () => {
     ok(
       '{count, select, missing {Some} other {{count, plural, one {# year} other {# years}}}}',
     );
-    ok('{count, plural, one {#} other {#}}');
     refused(
       '{name, select, missing {x} other {{name, plural, one {#} other {#}}}}',
       'not a number',

@@ -447,9 +447,18 @@ export type DynamicValueLookup = (
 const atSentenceStart = (description: string): string =>
   description.charAt(0).toUpperCase() + description.slice(1);
 
+const missingCaseProblem = (value: DynamicValueArgument): string =>
+  `This wording chooses its case by ${value.description}, which may not be known here, so it also needs a case for when it is not known.`;
+
+/**
+ * The first misuse of a value in `elements` (see `findDynamicValueProblem`).
+ * `present` names the values that the versions around `elements` prove are not
+ * missing, so a choice by one of them needs no version for when it is.
+ */
 const findElementsProblem = (
   elements: readonly MessageFormatElement[],
   argumentOf: DynamicValueLookup,
+  present: ReadonlySet<string> = new Set(),
 ): string | undefined => {
   for (const element of elements) {
     switch (element.type) {
@@ -469,6 +478,7 @@ const findElementsProblem = (
         const name = element.value;
         const value = argumentOf(name);
         if (typeof value === 'string') return value;
+        const chosen = new Set([...present, name]);
         for (const [key, option] of Object.entries(element.options)) {
           if (
             key !== 'other' &&
@@ -477,8 +487,19 @@ const findElementsProblem = (
           ) {
             return `This wording has a case that ${value.description} can never choose.`;
           }
-          const problem = findElementsProblem(option.value, argumentOf);
+          const problem = findElementsProblem(
+            option.value,
+            argumentOf,
+            key === MISSING_CASE ? present : chosen,
+          );
           if (problem !== undefined) return problem;
+        }
+        if (
+          value.optional &&
+          !present.has(name) &&
+          !Object.hasOwn(element.options, MISSING_CASE)
+        ) {
+          return missingCaseProblem(value);
         }
         break;
       }
@@ -492,11 +513,18 @@ const findElementsProblem = (
         if (element.offset !== 0) {
           return `The singular and plural cases for ${value.description} cannot use an offset.`;
         }
+        if (value.optional && !present.has(name)) {
+          return missingCaseProblem(value);
+        }
         for (const [key, option] of Object.entries(element.options)) {
           if (!PLURAL_CATEGORIES.has(key)) {
             return `"${key}" is not a plural category. Use "zero", "one", "two", "few", "many" or "other".`;
           }
-          const problem = findElementsProblem(option.value, argumentOf);
+          const problem = findElementsProblem(
+            option.value,
+            argumentOf,
+            present,
+          );
           if (problem !== undefined) return problem;
         }
         break;
@@ -519,7 +547,8 @@ const findElementsProblem = (
  * reports the problem `argumentOf` gives for the first one that it cannot),
  * and chooses versions only by a value's presence (`missing`), its cases or,
  * for a number, its plural category. A value that is missing shows nothing,
- * so a value that can be missing may be shown anywhere. Then it checks that
+ * so a value that can be missing may be shown anywhere, but a choice by it
+ * needs a version for when it is missing. Then it checks that
  * some version the values can reach shows something: only a value that can
  * be missing reads `missing`, only the value's cases are chosen, and only the
  * plural categories `locale` gives some number.

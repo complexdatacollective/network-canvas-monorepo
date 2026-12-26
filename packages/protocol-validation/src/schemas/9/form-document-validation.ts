@@ -11,7 +11,7 @@ import { logicReads, logicVersions } from '../../localization/logic.ts';
 import { textPlaceOf } from '../../utils/textPlace.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import { dynamicValueNameFor } from './dynamic-value-names.ts';
-import { stageTextPlace } from './stage-capabilities.ts';
+import { stageTextPlace } from './dynamic-value-validation.ts';
 import type { Stage } from './stages/index.ts';
 import { attributesReadBy, type TextReadPlace } from './text-reads.ts';
 

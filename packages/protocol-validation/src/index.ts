@@ -555,6 +555,7 @@ export {
   findDynamicValueProblems,
   findSiteMessageProblem,
   stageDynamicValueContext,
+  stageTextPlace,
 } from './schemas/9/dynamic-value-validation.ts';
 // The contextual values that the Family Pedigree's wording may show, for an
 // editor of them and for the interview, which supplies them.
@@ -806,7 +807,6 @@ export {
   getSingleStageNodeType,
   getStageNodeTypes,
   nodeTypeCapabilityOf,
-  stageTextPlace,
 } from './schemas/9/stage-capabilities.ts';
 export {
   type ResolvedSubject,

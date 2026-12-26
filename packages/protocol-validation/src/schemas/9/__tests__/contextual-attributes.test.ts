@@ -236,6 +236,53 @@ describe('a contextual attribute in text', () => {
     ).toEqual([]);
   });
 
+  // Once every node has been placed, a bin stage in select mode has no node.
+  describe.each([
+    ['nodeType', `select, ${optionCaseKey(PERSON)} {a} other {b}`],
+    ['nodeNumber', 'plural, one {a} other {b}'],
+  ] as const)('a choice by %s', (attribute, versions) => {
+    const name = NAMES[attribute];
+    const choosing = `{${name}, ${versions}}`;
+    const bin = (text: string, interactionMode: string) => ({
+      id: testId('bin'),
+      type: 'OrdinalBin',
+      label: 'Bin',
+      subject: { entity: 'node', types: ['person'] },
+      behaviours: { interactionMode },
+      prompts: [
+        {
+          id: testId('prompt'),
+          text: localized(text),
+          variable: 'strength',
+          color: 'ord-color-seq-1',
+        },
+      ],
+    });
+
+    it('needs a case for when it is not known where the node can be absent', () => {
+      expect(problemsWithStage(bin(choosing, 'select'))).toEqual([
+        {
+          path: 'stages.0.prompts.0.text.en',
+          message: expect.stringContaining(
+            'which may not be known here, so it also needs a case for when it is not known',
+          ),
+        },
+      ]);
+    });
+
+    it('is accepted there with that case, also around another choice by it', () => {
+      const missing =
+        attribute === 'nodeType'
+          ? choosing.replace('select,', 'select, missing {c}')
+          : `{${name}, select, missing {c} other {${choosing}}}`;
+      expect(problemsWithStage(bin(missing, 'select'))).toEqual([]);
+    });
+
+    it('needs no such case where the node is always on screen', () => {
+      expect(problemsWithStage(alterForm(choosing))).toEqual([]);
+    });
+  });
+
   it('gives no choice by each interview language', () => {
     expect(
       problemsWithStage(
@@ -279,6 +326,38 @@ describe('a rule about a contextual attribute in the condition of text', () => {
         information(conditional, conditionOf(exactly('today'))),
       ),
     ).toEqual([]);
+  });
+
+  describe('about the type of the focal node of a One-to-Many Dyad Census', () => {
+    const census = (type: string): Fields => ({
+      id: testId('census'),
+      type: 'OneToManyDyadCensus',
+      label: 'Census',
+      ...conditionOf(ruleOf(typeOf('focal'), 'EXACTLY', type)),
+      prompts: [
+        {
+          id: testId('prompt'),
+          text: localized(conditional),
+          createEdge: 'knows',
+          focalTypes: ['person'],
+          listedTypes: ['colleague'],
+        },
+      ],
+    });
+
+    it('accepts a type that the focal node can have', () => {
+      expect(problemsWithStage(census(PERSON))).toEqual([]);
+    });
+
+    it('refuses a type that only the listed nodes have', () => {
+      expect(problemsWithStage(census(COLLEAGUE))).toEqual([
+        {
+          path: `stages.0.conditions.${CONDITION}.rules.0.options.value`,
+          message:
+            'This rule compares the node type with one that the node cannot have.',
+        },
+      ]);
+    });
   });
 
   const OPERATORS: Readonly<Record<Named, readonly string[]>> = {
