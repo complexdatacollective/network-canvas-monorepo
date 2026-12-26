@@ -1,15 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-// Mirrors StageTypeImage's real output closely enough for name computation:
-// an `<img>`, whose empty `alt` makes it presentational exactly as the browser
-// treats it. A `role="img"` stand-in with `aria-label=""` would not — an empty
-// label leaves the image in the tree, so a regression that put the title back
-// in the alt would still pass.
-vi.mock('@codaco/protocol-builder/interfaces/StageTypeImage', () => ({
-  default: ({ alt }: { alt: string }) => <img alt={alt} />,
-}));
-
 beforeAll(() => {
   // jsdom does not implement scrollIntoView, which the highlight effect calls.
   Element.prototype.scrollIntoView = vi.fn();
@@ -36,10 +27,9 @@ describe('new-stage interface option', () => {
     render(<Interface type="NameGenerator" onClick={vi.fn()} />);
 
     // Exactly the title: a button with no explicit label takes its name from
-    // everything inside it, which here was the title twice (the screenshot's
-    // alt, then the heading), the whole description sentence and every tag —
-    // so a researcher moving through this dialog's buttons heard one
-    // paragraph per card and the title of the next one only after it.
+    // everything inside it: the title, the whole description sentence and
+    // every tag. A researcher moving through this dialog's buttons would hear
+    // one paragraph per card, and the title of the next one only after it.
     const option = screen.getByRole('button');
     expect(option).toHaveAccessibleName('Name Generator (using forms)');
 

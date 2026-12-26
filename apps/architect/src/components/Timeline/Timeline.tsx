@@ -30,7 +30,11 @@ import {
 } from '~/ducks/modules/protocol/stages';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { useRunOnce } from '~/hooks/useRunOnce';
-import { getProtocol, getStageList } from '~/selectors/protocol';
+import {
+  getProtocol,
+  getStageIllustrationSettings,
+  getStageList,
+} from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 
 import NewStageScreen from '../Screens/NewStageScreen';
@@ -150,6 +154,7 @@ const warningDialogText = (warning: {
 const Timeline = () => {
   const intl = useAppIntl();
   const stages = useSelector(getStageList);
+  const illustrationSettings = useSelector(getStageIllustrationSettings);
   // `getStageList` maps each stage down to `{id, type, label, hasFilter,
   // hasSkipLogic, skipLogic: {destination}}` for cheap render diffing — the
   // skip destination is on it because the reorder and delete guards below read
@@ -552,6 +557,7 @@ const Timeline = () => {
               />
               <TimelineStageRow
                 stage={stage}
+                illustrationSettings={illustrationSettings.get(stage.id)}
                 deleteBlockedReason={deleteBlockedReason(stage.id)}
                 index={index}
                 stageCount={orderedStages.length}

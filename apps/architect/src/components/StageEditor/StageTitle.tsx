@@ -8,9 +8,10 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
-import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
+import { useStageIllustrationSettings } from '@codaco/protocol-builder/form/useStageIllustrationSettings';
 import { useStageTypeInfo } from '@codaco/protocol-builder/interfaces/useStageTypeInfo';
 import { useStageName } from '@codaco/protocol-builder/naming/useStageName';
+import StagePicture from '~/components/StagePicture';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
@@ -64,6 +65,7 @@ export default function StageTitle({
   const intl = useAppIntl();
   const headingId = useId();
   const { stageType, interfaceName, documentationUrl } = useStageTypeInfo();
+  const illustrationSettings = useStageIllustrationSettings();
   const { label } = useStageName();
   // Published for the route, which starts the section list in the column
   // beside this one below this block rather than level with it.
@@ -94,17 +96,15 @@ export default function StageTitle({
     >
       <div className="flex items-center justify-center">
         {/*
-          Decorative timeline rail behind the thumbnail: `h-56` is the `h-28`
-          image plus 3.5rem of bleed each end, `-top-13` centres it on the
-          image, and `border-s-10` matches the badge timeline accent.
+          Decorative timeline rail behind the illustration: `h-56` is the
+          `h-28` picture plus 3.5rem of bleed each end, `-top-13` centres it on
+          the picture, and `border-s-10` matches the badge timeline accent.
         */}
         <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-56 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)]">
           {/* Decorative: the panel below names the interface. */}
-          <StageTypeImage
+          <StagePicture
             type={stageType}
-            ratio="4:3"
-            sizes="10rem"
-            alt=""
+            settings={illustrationSettings}
             className="border-navy-taupe relative h-28 w-auto rounded-sm border-2"
           />
         </div>

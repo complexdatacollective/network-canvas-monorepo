@@ -58,6 +58,7 @@
     "./form/textEntry": "./src/form/textEntry.ts",
     "./form/stageEditorContext": "./src/form/stageEditorContext.ts",
     "./form/stageSections": "./src/form/stageSections.ts",
+    "./form/useStageIllustrationSettings": "./src/form/useStageIllustrationSettings.ts",
     "./interfaces/StageTypeImage": "./src/interfaces/StageTypeImage.tsx",
     "./interfaces/documentation": "./src/interfaces/documentation.ts",
     "./interfaces/interfaceNames": "./src/interfaces/interfaceNames.ts",

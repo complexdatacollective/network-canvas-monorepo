@@ -65,8 +65,8 @@ const InterfaceThumbnail = ({
 
   return (
     // Without the label/description split, this button takes its name from its
-    // whole subtree: the screenshot's alt, then the heading, then the sentence
-    // and every tag — one unbroken string per card, and the same title twice.
+    // whole subtree: the heading, then the sentence and every tag — one
+    // unbroken string per card.
     // A researcher listing this dialog's buttons hears the title alone, and
     // the rest only on the card they stop at.
     <motion.button
@@ -86,9 +86,6 @@ const InterfaceThumbnail = ({
           <div className="shrink-0">
             <StageTypeImage
               type={interfaceType}
-              ratio="4:3"
-              sizes="10rem"
-              alt=""
               className="h-auto w-32 rounded-sm @md:w-40"
             />
           </div>

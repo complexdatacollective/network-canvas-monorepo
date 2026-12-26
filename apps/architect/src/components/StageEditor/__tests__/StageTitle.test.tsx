@@ -30,29 +30,38 @@ const openTitle = (stageId: string) =>
 
 describe('the stage title', () => {
   /**
-   * Which of twenty interfaces is open, at a glance. The screenshot has to
-   * be the one captured from THIS interface: a title that had stopped reading
-   * the stage's type would show one real screenshot on all twenty.
+   * Which of twenty interfaces is open, at a glance. The illustration has to
+   * be the one of THIS interface: a title that had stopped reading the stage's
+   * type would show one illustration on all twenty.
    */
   it.each(fixtureStageIds())(
-    'shows the interface screenshot for %s',
+    'shows the illustration of the interface for %s',
     (stageId) => {
       const { type } = loadFixtureStage(stageId);
       const { container } = openTitle(stageId);
 
-      const image = container.querySelector('img');
-      expect(image, stageId).not.toBeNull();
-
-      // `@codaco/interface-images` names every file after the interface it was
-      // captured from (`Sociogram.4x3.960.webp`), so the name is the evidence.
-      const file = image?.getAttribute('src')?.split('/').pop() ?? '';
-      expect(file, stageId).toMatch(new RegExp(`^${type}\\.`));
+      expect(
+        container
+          .querySelector('svg[data-interface]')
+          ?.getAttribute('data-interface'),
+        stageId,
+      ).toBe(type);
 
       // Decorative: the panel beside it names the interface.
-      expect(image?.getAttribute('alt'), stageId).toBe('');
       expect(screen.queryAllByRole('img')).toEqual([]);
     },
   );
+
+  it('draws the illustration in the colors of the stage', () => {
+    // Its node type is the one in the fixture without the default color.
+    const { container } = openTitle('family-pedigree-1');
+
+    expect(
+      container
+        .querySelector<SVGElement>('svg[data-interface] [style]')
+        ?.style.getPropertyValue('--illustration-node-0'),
+    ).toBe('var(--node-2)');
+  });
 
   // Text, not a control: it sits beside two buttons, and cannot be pressed.
   it('names the type of the stage, as text', () => {

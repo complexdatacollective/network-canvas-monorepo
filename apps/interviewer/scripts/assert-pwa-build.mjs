@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Post-build assertion: a production PWA build must emit the SW + manifest +
 // icons, every critical chunk (the interview engine, the entry), every
-// lazily loaded locale chunk, every responsive stage-preview image and every
-// interview sound file must be precached. A missing critical asset breaks
-// either the offline boot, an offline language switch, the first offline
-// opening of the menu, or sounds first turned on offline.
+// lazily loaded locale chunk and every interview sound file must be precached.
+// A missing critical asset breaks either the offline boot, an offline language
+// switch, or sounds first turned on offline.
 // Chunks loaded on demand (each UI language, the bundled sample protocol, the
 // synthetic data generator and its faker dependency) must stay out of the
 // initial load. The Development protocol, offered only in `vite dev`, must not
@@ -193,14 +192,6 @@ try {
   fail('missing dist/assets');
 }
 const jsAssets = assetFiles.filter((f) => f.endsWith('.js'));
-const stagePreviewAssets = assetFiles.filter((f) =>
-  /\.4x3\.\d+-.*\.webp$/.test(f),
-);
-
-if (stagePreviewAssets.length === 0) {
-  fail('no 4:3 stage-preview assets found');
-}
-
 // The bundled font faces and the hashed header mark (Home's and onboarding's)
 // are precached: the installing page is not controlled by the worker, so a
 // runtime cache never sees them before the first offline launch, and a face
@@ -267,15 +258,6 @@ const missingSoundFiles = soundFiles.filter((url) => !manifestUrls.has(url));
 if (missingSoundFiles.length > 0) {
   fail(
     `sound file(s) excluded from precache, so interaction sounds turned on offline stay silent: ${missingSoundFiles.join(', ')}`,
-  );
-}
-
-const missingStagePreviewAssets = stagePreviewAssets.filter(
-  (f) => !precached.has(`assets/${f}`),
-);
-if (missingStagePreviewAssets.length > 0) {
-  fail(
-    `stage-preview asset(s) excluded from precache: ${missingStagePreviewAssets.join(', ')}`,
   );
 }
 
@@ -628,15 +610,13 @@ if (
   !/\/assets\//.test(assetHandoffRouteSource) ||
   !/js\|css/.test(assetHandoffRouteSource) ||
   !/mp3/.test(assetHandoffRouteSource) ||
-  !/4x3/.test(assetHandoffRouteSource) ||
-  !/webp/.test(assetHandoffRouteSource) ||
   !/caches\.match|Reflect\.get\(globalThis,"caches"\)/.test(
     assetHandoffRouteSource,
   ) ||
   !/fetch\(/.test(assetHandoffRouteSource)
 ) {
   fail(
-    'old-bundle JS/CSS, sound files and stage-preview WebPs cannot fall back to retained precaches',
+    'old-bundle JS/CSS and sound files cannot fall back to retained precaches',
   );
 }
 if (/index\.html/.test(assetHandoffRouteSource)) {
@@ -644,5 +624,5 @@ if (/index\.html/.test(assetHandoffRouteSource)) {
 }
 
 console.log(
-  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyInterviewerV8.bundled ? `Interviewer ${legacyInterviewerV8.pin.version} bundled at /v8/ outside the precache` : `no Interviewer 8 bundled (${legacyInterviewerV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS and stage-preview handoff; no client claim; lease-gated old-precache cleanup; ${critical.length} critical chunk(s), ${localeChunks.length} lazily loaded locale chunk(s), ${stagePreviewAssets.length} stage-preview asset(s), ${fontAssets.length} font face(s) and ${soundFiles.length} sound file(s) precached; ${deferredChunks.length} on-demand chunk(s) and faker outside the ${initialLoad.size}-chunk initial load`,
+  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyInterviewerV8.bundled ? `Interviewer ${legacyInterviewerV8.pin.version} bundled at /v8/ outside the precache` : `no Interviewer 8 bundled (${legacyInterviewerV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS and sound file handoff; no client claim; lease-gated old-precache cleanup; ${critical.length} critical chunk(s), ${localeChunks.length} lazily loaded locale chunk(s), ${fontAssets.length} font face(s) and ${soundFiles.length} sound file(s) precached; ${deferredChunks.length} on-demand chunk(s) and faker outside the ${initialLoad.size}-chunk initial load`,
 );

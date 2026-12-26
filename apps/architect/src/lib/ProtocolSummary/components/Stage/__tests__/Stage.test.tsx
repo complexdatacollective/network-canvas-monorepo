@@ -79,6 +79,40 @@ const passphraseRow = () =>
   screen.queryByRole('row', { name: /Minimum passphrase length/ });
 
 describe('Protocol Summary stage', () => {
+  it('draws the illustration in the color of the stage’s node type', () => {
+    const withPerson = {
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        node: {
+          [PERSON]: nodeTypeFixture({
+            name: 'Person',
+            color: 'node-color-seq-4',
+          }),
+        },
+      },
+    } satisfies CurrentProtocol;
+    const { container } = render(
+      <SummaryContext.Provider
+        value={{ protocol: withPerson, protocolName: '', index: [] }}
+      >
+        <Stage
+          id="stage"
+          label="A stage"
+          stageNumber={1}
+          type="NameGenerator"
+          configuration={{ subject: { entity: 'node', types: [PERSON] } }}
+        />
+      </SummaryContext.Provider>,
+    );
+
+    expect(
+      container
+        .querySelector<SVGElement>('svg[data-interface] [style]')
+        ?.style.getPropertyValue('--illustration-node-0'),
+    ).toBe('var(--node-4)');
+  });
+
   it('states the passphrase rules on an Anonymisation stage', () => {
     renderStage('Anonymisation');
 

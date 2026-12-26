@@ -3,10 +3,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@codaco/protocol-builder/interfaces/StageTypeImage', () => ({
-  default: ({ alt }: { alt: string }) => <img alt={alt} />,
-}));
-
 vi.mock('wouter', async () => {
   const actual = await vi.importActual<typeof import('wouter')>('wouter');
   return { ...actual, useLocation: () => ['/protocol', vi.fn()] };

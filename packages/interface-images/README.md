@@ -1,110 +1,118 @@
 # @codaco/interface-images
 
-Generated screenshots of every Network Canvas interview interface, shipped
-with a React component for responsive display. Internal and unversioned —
-not published. Consumed by `architect` (stage thumbnails) and the
-`documentation` site (the hero image on each interface-documentation page).
+A drawing of every interview interface, as a React component. Each drawing is
+an SVG that is written by hand, and it can use the colours and the background
+of a particular stage. The package is private: it is versioned with the other
+packages, but it is not published to npm.
 
-## Consuming
+It is used by:
+
+- Architect, in the timeline, the stage editor, the list of new stage types and
+  the printable summary
+- `@codaco/interview`, in the stages menu
+- the documentation site, on the page of each interface
+- networkcanvas.com, on the page about the summer update
+
+## Showing an illustration
 
 ```tsx
-import InterfacePicture from '@codaco/interface-images/InterfacePicture';
+import InterfaceIllustration from '@codaco/interface-images/InterfaceIllustration';
 
-<InterfacePicture
+<InterfaceIllustration
   type="Sociogram"
-  ratio="4:3"
-  sizes="(min-width: 64rem) 50vw, 100vw"
-  alt="The Sociogram interface"
+  label="The Sociogram interface"
+  className="w-full rounded"
 />;
 ```
 
-`InterfacePicture` renders a `<picture>` element with a WebP `srcset` of
-width variants for the chosen aspect ratio (`1:1`, `4:3`, `16:9`), and an
-`<img>` fallback carrying explicit `width`/`height` so space is reserved
-before the image loads (no layout shift). Pass `artDirection` to serve
-different ratios at different breakpoints. The raw manifest (per-interface
-URLs and dimensions) is available from `@codaco/interface-images/manifest`.
+| Prop         | Purpose                                                                                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`       | The stage type to show.                                                                                                                                   |
+| `label`      | The accessible name of the picture. Leave it out where the picture is decorative, and the picture is then hidden from assistive technology.               |
+| `colors`     | The colours to use, as references such as `node-color-seq-3`. Each one that is left out has a default.                                                    |
+| `background` | What the canvas of a Sociogram, Narrative or Network Composer is drawn on: `'circles'` (the default), `'blank'` or `{ imageUrl }`. Other types ignore it. |
+| `className`  | Classes for the `<svg>` element.                                                                                                                          |
 
-The package ships untranspiled TSX. Vite apps consume it directly; Next.js
-apps must add it to `transpilePackages`. Asset URLs use
-`new URL(..., import.meta.url)` so both bundlers resolve them to strings.
+The picture is four units wide for every three units high. Set its width, and
+its height follows.
 
-## How images are generated
+The colours come from the interview theme, which the component applies to the
+drawing itself with `data-theme-interview`. The page must load the theme
+stylesheets of `@codaco/tailwind-config`.
 
-Each interface has a hand-tuned capture story in `@codaco/interview`
-(`src/interfaces/<Name>/<Name>.capture.stories.tsx`, tagged `capture`, with
-a `parameters.capture` block). The `generate` task builds the interview
-storybook, screenshots each story with Playwright at one live viewport per
-aspect ratio (so each ratio is a true responsive re-layout, not a crop),
-then derives WebP width variants with sharp into `src/generated/assets/`.
+TypeScript refuses a `type` that is not a stage type of the current schema. For
+a type that is read from a document, check it first with
+`isIllustratedInterface`, which is exported from the same module, and show no
+picture if there is no illustration.
 
-Both `src/generated/assets/` (the WebP variants) and `src/generated/manifest.ts`
-(a small file mapping each interface and ratio to its variant URLs and
-dimensions) are **committed**. Consumers (`@codaco/architect`,
-`@codaco/documentation`) build directly against the committed assets, and no
-CI build regenerates them. `manifest.ts` only changes when interfaces are
-added/removed or the ratio config changes.
+The package contains untranspiled TypeScript. Vite apps use it directly. A
+Next.js app must list it in `transpilePackages`.
 
-To change how an interface is pictured, edit its capture story. To add an
-interface, add a capture story; to remove one, delete the story. Then
-regenerate the images and commit the result (see below).
+## Showing a stage as it is configured
 
-## When images regenerate
+`getIllustrationSettings` finds the colours and the background of a stage:
 
-Generation is **manual only**. Capturing each interface requires building the
-interview storybook and screenshotting it with Playwright and Chromium, which is
-too slow and unreliable to run on every CI build. The committed assets are the
-source of truth, and they are refreshed deliberately rather than automatically.
-You can regenerate them on your own computer or in GitHub Actions (see below).
+```tsx
+import { getIllustrationSettings } from '@codaco/interface-images/illustrationSettings';
+import InterfaceIllustration from '@codaco/interface-images/InterfaceIllustration';
 
-Between regenerations the committed images can lag the code. `@codaco/interview`'s
-Chromatic build snapshots the `capture` stories, so a rendering change shows up
-there as a visual diff. Treat that diff as the signal that the images need to be
-regenerated, then regenerate them and commit the updated `assets/` and
-`manifest.ts`.
+const { colors, background } = getIllustrationSettings(stage, {
+  codebook,
+  stages,
+});
 
-## Regenerating
-
-### In GitHub Actions
-
-The **Regenerate Interface Images** workflow
-(`.github/workflows/regenerate-interface-images.yml`) runs the same command on
-a GitHub runner. It sets `STORYBOOK_MAPBOX_TOKEN` to the sandbox testing token
-(`TESTING_MAPBOX_TOKEN` in `@codaco/shared-consts`), so the Geospatial images
-include map tiles. The token is restricted to a few domains, including
-`localhost`, which is where the capture serves the storybook. The run stops
-before it captures anything if Mapbox does not accept the token.
-
-Start the workflow in one of two ways:
-
-- Dispatch it from the Actions tab, choosing the branch to capture.
-- Push the commit to a branch whose name starts with `interface-images/`, for
-  example `git push origin HEAD:refs/heads/interface-images/<name>`. This also
-  works before the workflow file reaches `main`. Delete the branch after the
-  run.
-
-The run uploads an artifact named `interface-images`, which contains
-`packages/interface-images/src/generated/` at its repository path. Download it,
-copy the files that you intend to change into your checkout, and commit them.
-
-### On your own computer
-
-```sh
-pnpm generate:interface-images   # from the repo root; builds storybook + captures
+<InterfaceIllustration
+  type={stage.type}
+  colors={colors}
+  background={
+    typeof background === 'object'
+      ? { imageUrl: urlOf(background.assetId) }
+      : background
+  }
+/>;
 ```
 
-This runs on the host, without Docker. It needs a Chromium browser
-(`pnpm exec playwright install chromium`). The Geospatial map also needs
-`STORYBOOK_MAPBOX_TOKEN` to be set, because the token is included in the
-storybook when it is built. Without the token, the Geospatial capture shows no
-map tiles. You can use the same sandbox testing token as the CI run. From the
-repository root, run:
+- `colors` contains the colours of the node and edge types that the stage uses,
+  and those of an Ordinal Bin's scale, a Narrative Pedigree's first condition
+  and a Geospatial stage's areas.
+- `background` is `'circles'`, `'blank'` or `{ assetId }`. The app that shows
+  the picture finds the address of the asset. In the example above, `urlOf`
+  stands for the function that does so.
+- `stages` is every stage of the protocol, because a Narrative Pedigree takes
+  its types from its source stage.
 
-```sh
-STORYBOOK_MAPBOX_TOKEN="$(node --input-type=module -e \
-  "import { TESTING_MAPBOX_TOKEN } from './packages/shared-consts/src/mapbox.ts'; process.stdout.write(TESTING_MAPBOX_TOKEN)")" \
-  pnpm generate:interface-images
-```
+The stage may be one that is still being edited. Anything that is missing or
+not valid is left out, and the illustration then uses its default.
 
-Commit the regenerated `src/generated/assets/` and
-`src/generated/manifest.ts` together.
+## Drawing an illustration for a new interface
+
+1. Create `src/illustrations/<Name>.tsx`, which exports a component named after
+   the stage type. Build it from the shapes in `src/illustrations/kit.tsx`, such
+   as `Node`, `Edge`, `Prompt`, `Panel` and `Control`.
+2. Add the component to `ILLUSTRATIONS` in `src/InterfaceIllustration.tsx`.
+   TypeScript refuses to compile while a stage type has no illustration.
+3. If the stage names its node or edge types in a new place, or has another
+   colour that the drawing shows, read it in `src/illustrationSettings.ts`.
+4. Add the stage type to `src/__tests__/illustrationSettings.test.ts`, which
+   also refuses to compile without it.
+
+Follow these rules:
+
+- Draw on a canvas of 400 × 300 units. The visible area, `FRAME`, adds a margin
+  around the canvas so that rounded corners never cut into the drawing. Only a
+  backdrop that covers the whole picture, such as a map, is drawn in the margin.
+- The picture is often about 160 pixels wide. Make every shape at least 8 units
+  across and every line at least 3 units thick, or they disappear.
+- Use the theme colours in `color`, or `edgeFill`, `ordinalFill`,
+  `conditionFill` and `areaFill`. For a node, set the `slot` property of `Node`.
+  Never write a colour value.
+- Give each node and edge a colour slot, from 0 to 7. The colours of the stage
+  repeat over the slots, so use low slots first: a stage with two node types
+  shows both of them only if the drawing uses slots 0 and 1.
+- Never use an `id`, and therefore no gradients, masks, clip paths or markers.
+  The same drawing appears many times on one page, and every reference to an id
+  would find the first copy.
+- Draw no words. Use `Bar` for a line of writing, so that nothing needs to be
+  translated.
+- If the interface has a canvas, draw `CanvasBackground` first and pass the
+  `background` prop to it.

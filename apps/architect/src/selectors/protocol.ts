@@ -1,6 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit';
 import { find, findIndex } from 'es-toolkit/compat';
 
+import { getIllustrationSettings } from '@codaco/interface-images/illustrationSettings';
 import { withSuppliedWording } from '@codaco/interview/supplied-wording';
 import { type Asset } from '@codaco/protocol-validation';
 import type { StudyContext } from '@codaco/shared-consts';
@@ -144,6 +145,18 @@ export const getStageList = createSelector([getProtocol], (protocol) => {
       : undefined,
   }));
 });
+
+/** How the illustration of each stage should look, by the stage's id. */
+export const getStageIllustrationSettings = createSelector(
+  [getProtocol],
+  (protocol) =>
+    new Map(
+      protocol?.stages.map((stage) => [
+        stage.id,
+        getIllustrationSettings(stage, protocol),
+      ]),
+    ),
+);
 
 export const getStage = (state: RootState, id: string) => {
   const protocol = getProtocol(state);

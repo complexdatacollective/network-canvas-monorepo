@@ -19,10 +19,6 @@ intended baseline changes. Keep generation separate from normal verification.
   ARIA, or other quality checks to this workflow.
 - Treat the capture cases themselves as the image generator: they include only
   the setup and interactions needed to reach each captured state.
-- Do not use `pnpm generate:interface-images`. That separate
-  `@codaco/interface-images` pipeline creates cached WebP stage thumbnails for
-  Architect and the documentation site; it does not create committed E2E
-  baselines.
 - Do not update Interview ARIA snapshots here. Regenerate those locally with a
   targeted `*-matrix` Playwright project after verifying the DOM change.
 - Never commit Playwright report `actual`, `diff`, or failure screenshots as

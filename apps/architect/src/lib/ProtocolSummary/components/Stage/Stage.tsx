@@ -4,7 +4,7 @@ import React, { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
+import { getIllustrationSettings } from '@codaco/interface-images/illustrationSettings';
 import {
   type FamilyPedigreeNominationPrompt,
   type FinishMode,
@@ -18,6 +18,7 @@ import {
   suppliedStageSettingApplies,
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
+import StagePicture from '~/components/StagePicture';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from '../DualLink';
@@ -236,7 +237,7 @@ const StageContent = ({
   type,
 }: StageProps) => {
   const intl = useAppIntl();
-  const { index } = useContext(SummaryContext);
+  const { index, protocol } = useContext(SummaryContext);
   const multilingual = useMultilingualSummary();
   const stageVariables = variablesOnStage(index)(id).toSorted((a, b) =>
     a[1].localeCompare(b[1], intl.locale),
@@ -394,17 +395,11 @@ const StageContent = ({
           )}
         </div>
         <div className="relative flex flex-[0_0_4.25cm] items-center">
-          <div className="flex-1 [&_img]:w-full [&_img]:rounded-sm">
-            {/* eager: the summary is rendered for print, where lazy
-            images may never load before the print snapshot. */}
-            <StageTypeImage
-              type={type}
-              ratio="4:3"
-              sizes="4.25cm"
-              loading="eager"
-              alt=""
-            />
-          </div>
+          <StagePicture
+            type={type}
+            settings={getIllustrationSettings(stage, protocol)}
+            className="w-full rounded-sm"
+          />
         </div>
       </div>
       {filter && (

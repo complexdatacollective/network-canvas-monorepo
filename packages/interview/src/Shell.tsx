@@ -673,8 +673,7 @@ type ShellProps = {
   reviewMode?: boolean;
   /**
    * Render the interview without the navigation so the stage fills
-   * the viewport. Used by screenshot-capture stories; not intended for
-   * production interviews.
+   * the viewport. Not intended for production interviews.
    */
   hideNavigation?: boolean;
   allowStageNavigation?: boolean;
