@@ -1,3 +1,4 @@
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type { Readable } from '@codaco/protocol-builder/host/editorHost';
 import {
   createReviewSession,
@@ -67,9 +68,8 @@ const sessions = new WeakMap<ArchitectStore, Readable<ReviewSession | null>>();
 const followActiveProtocol = (
   store: ArchitectStore,
 ): Readable<ReviewSession | null> => {
-  const listeners = new Set<() => void>();
+  const session = createValue<ReviewSession | null>(null);
   let sessionId: string | null = null;
-  let session: ReviewSession | null = null;
   const follow = () => {
     const state = store.getState();
     const id = getActiveProtocolId(state);
@@ -78,21 +78,12 @@ const followActiveProtocol = (
       return;
     }
     sessionId = id;
-    session?.dispose();
-    session = id === null ? null : createSession(store);
-    for (const listener of Array.from(listeners)) listener();
+    session.readable.getSnapshot()?.dispose();
+    session.set(id === null ? null : createSession(store));
   };
   follow();
   store.subscribe(follow);
-  return {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    getSnapshot: () => session,
-  };
+  return session.readable;
 };
 
 /**

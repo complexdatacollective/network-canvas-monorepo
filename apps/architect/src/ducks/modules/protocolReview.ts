@@ -3,6 +3,7 @@ import {
   REVIEW_PROVIDERS,
   type ReviewQuota,
 } from '@codaco/protocol-builder-core/review/contract';
+import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   EditorReview,
   EditorReviewStorage,
@@ -56,16 +57,11 @@ const storage: EditorReviewStorage = {
   },
 };
 
-let quota: ReviewQuota | null = null;
-const quotaListeners = new Set<() => void>();
+const quota = createValue<ReviewQuota | null>(null);
 
-const showQuota = (next: ReviewQuota | null) => {
-  quota = next;
-  for (const listener of Array.from(quotaListeners)) listener();
-};
 const saveQuota = (next: ReviewQuota) => {
   writeStoredQuota(next);
-  showQuota(next);
+  quota.set(next);
 };
 
 /**
@@ -114,7 +110,9 @@ const hosted: HostedReviewService = {
     if (outcome.kind === 'result') saveQuota(outcome.result.quota);
     if (outcome.kind === 'error' && outcome.code === 'hourly_limit') {
       saveQuota({
-        limit: quota?.limit ?? REVIEW_LIMITS.perInstallationPerHour,
+        limit:
+          quota.readable.getSnapshot()?.limit ??
+          REVIEW_LIMITS.perInstallationPerHour,
         remaining: 0,
         resetsAt:
           outcome.retryAt ??
@@ -128,13 +126,10 @@ const hosted: HostedReviewService = {
     // Another tab may have asked for a review since a protocol was last opened
     // here, so each new listener starts from what the browser has stored.
     subscribe: (listener) => {
-      showQuota(readStoredQuota());
-      quotaListeners.add(listener);
-      return () => {
-        quotaListeners.delete(listener);
-      };
+      quota.set(readStoredQuota());
+      return quota.readable.subscribe(listener);
     },
-    getSnapshot: () => quota,
+    getSnapshot: quota.readable.getSnapshot,
   },
 };
 
