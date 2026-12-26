@@ -409,7 +409,9 @@ export default function RuleList({
               'transition-colors duration-300 ease-in-out',
               hasError &&
                 (!namesRules || isBroken(asRule(item))) &&
-                'border-destructive',
+                // Red alone is hard to see on a row's color, so a line in the
+                // color that errors have on the row is drawn inside it.
+                'border-destructive inset-ring-2 inset-ring-(--destructive-ink)',
             )
           }
           sortable

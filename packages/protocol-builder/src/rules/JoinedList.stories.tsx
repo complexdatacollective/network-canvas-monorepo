@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { createContext, useContext, useState } from 'react';
 import { expect, within } from 'storybook/test';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import {
   ArrayFieldDragHandle,
@@ -57,6 +59,18 @@ const under18 = ruleItem('age', {
 const employed = ruleItem('employed', RULE_EXAMPLES['A Boolean value']);
 const hobbies = ruleItem('hobbies', RULE_EXAMPLES['Several values']);
 
+/** Whether the study has controls that add rules and groups. */
+const EditableContext = createContext(false);
+
+const EXAMPLES = [personExists, under18, employed, hobbies, consentIsFalse];
+let added = 0;
+/** The next example rule, as the study has no dialog in which to write one. */
+const nextRule = (): RuleOrGroup => {
+  added += 1;
+  const example = EXAMPLES[added % EXAMPLES.length]!;
+  return { ...example, id: `added-${added}` };
+};
+
 function ItemRow({
   item: { rule, group },
   index,
@@ -66,6 +80,7 @@ function ItemRow({
   onDelete,
 }: ArrayFieldItemProps<RuleOrGroup>) {
   const intl = useAppIntl();
+  const isEditable = useContext(EditableContext);
   const reading = exampleReading(intl);
   const codebook = {
     ...reading.codebook,
@@ -86,6 +101,15 @@ function ItemRow({
       <div className="flex w-full min-w-0 items-start gap-2 py-1">
         {handle}
         <Group {...group} />
+        {isEditable && (
+          <IconButton
+            icon={<Trash2 />}
+            aria-label="Delete group"
+            color="destructive"
+            size="sm"
+            onClick={onDelete}
+          />
+        )}
       </div>
     );
   }
@@ -106,7 +130,8 @@ function ItemRow({
 function Group({ join: initialJoin, items: initialItems }: RuleGroup) {
   const [join, setJoin] = useState(initialJoin);
   const [items, setItems] = useState(initialItems);
-  return (
+  const isEditable = useContext(EditableContext);
+  const list = (
     <JoinedList<RuleOrGroup>
       join={join}
       onJoinChange={setJoin}
@@ -115,26 +140,57 @@ function Group({ join: initialJoin, items: initialItems }: RuleGroup) {
       getId={({ id }) => id}
       itemComponent={ItemRow}
       sortable
-      // The study is of how groups are drawn, so nothing can be added.
+      // The study adds items with controls of its own, or not at all.
       maxItems={0}
     />
   );
+  if (!isEditable) return list;
+  return (
+    <div className="w-full min-w-0">
+      {list}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          color="primary"
+          icon={<Plus />}
+          onClick={() => setItems([...items, nextRule()])}
+        >
+          Add rule
+        </Button>
+        <Button
+          size="sm"
+          icon={<Plus />}
+          onClick={() => {
+            const rules = [nextRule(), nextRule()];
+            // A new group combines its rules in the other way, as a group that
+            // combines them in the same way as its parent changes nothing.
+            const groupJoin = join === 'AND' ? 'OR' : 'AND';
+            setItems([...items, groupItem(`group-${added}`, groupJoin, rules)]);
+          }}
+        >
+          Add group
+        </Button>
+      </div>
+    </div>
+  );
 }
 
-type StudyProps = RuleGroup & Readonly<{ width: number }>;
+type StudyProps = RuleGroup & Readonly<{ width: number; editable?: boolean }>;
 
-function Study({ width, ...group }: StudyProps) {
+function Study({ width, editable = false, ...group }: StudyProps) {
   return (
     <DialogProvider>
-      <div className="p-6">
-        <Surface
-          noContainer
-          className="max-w-full"
-          style={{ width: `${width}rem` }}
-        >
-          <Group {...group} />
-        </Surface>
-      </div>
+      <EditableContext value={editable}>
+        <div className="p-6">
+          <Surface
+            noContainer
+            className="max-w-full"
+            style={{ width: `${width}rem` }}
+          >
+            <Group {...group} />
+          </Surface>
+        </div>
+      </EditableContext>
     </DialogProvider>
   );
 }
@@ -219,4 +275,9 @@ export const ThreeLevels: Story = {
 /** The deepest of them where there is little room. */
 export const ThreeLevelsWhereNarrow: Story = {
   args: { ...ThreeLevels.args, width: 32 },
+};
+
+/** Rules and groups can be added to any list, and deleted from it. */
+export const AddingRulesAndGroups: Story = {
+  args: { ...AllGroupInAnyGroup.args, editable: true },
 };

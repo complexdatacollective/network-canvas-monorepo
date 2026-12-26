@@ -69,7 +69,7 @@ For example, suppose that a protocol has the node types Friend and Family member
 
 ## The join operator
 
-Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the skip logic configuration section using the **Rule Matching** options **All rules must match** and **Any rule can match** respectively. The joining operators govern how multiple rules are evaluated together to determine the overall boolean value that the query returns.
+Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the skip logic configuration section using the options **All rules must match** and **Any rule can match** respectively. These options are shown when there is more than one rule. The joining operators govern how multiple rules are evaluated together to determine the overall boolean value that the query returns.
 
 If rules are joined by `AND` statements, and all individual rules evaluate to `true`, so will the top level constraint (for example: `true && true === true`). Conversely, if any individual rules evaluate to false, so too will the top level constraint (`true && false === false`). If rules are joined by `OR` statements, any individual rule evaluating truthfully will cause the top level constraint to also evaluate as true (`true || false || false === true`).
 
