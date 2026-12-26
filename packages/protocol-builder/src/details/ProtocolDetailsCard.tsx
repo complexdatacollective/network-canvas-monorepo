@@ -203,8 +203,6 @@ const EditFailure = ({ error }: { error: string | null }) =>
     </p>
   );
 
-const wholeProtocol = <T,>(protocol: T): T => protocol;
-
 type ProtocolDetailsCardProps = Readonly<{
   /** Artwork behind the card's upper part. */
   background: ReactNode;
@@ -222,7 +220,7 @@ export default function ProtocolDetailsCard({
 }: ProtocolDetailsCardProps) {
   const intl = useAppIntl();
   const readOnly = useEditorReadOnly();
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const { name } = protocol;
   const description = protocol.description ?? '';
   const shouldReduceMotion = usePrefersReducedMotion();
@@ -622,7 +620,7 @@ export default function ProtocolDetailsCard({
 export function ProtocolDetailsFields() {
   const intl = useAppIntl();
   const readOnly = useEditorReadOnly();
-  const { name, description = '' } = useEditorProtocol(wholeProtocol);
+  const { name, description = '' } = useEditorProtocol();
   const { register, onDiscardAll } = useNestedDraftRegistry();
 
   const [localName, setLocalName] = useState(name);

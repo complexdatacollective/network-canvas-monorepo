@@ -164,8 +164,6 @@ export const headingsNameLanguage = (
   textEdits: readonly FixTextEdit[],
 ): boolean => new Set(textEdits.map((edit) => edit.locale)).size > 1;
 
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
-
 /**
  * What each of a fix's edits is, by its path: where the editor shows a text
  * (with its language when the fix changes several), or a number's setting
@@ -175,7 +173,7 @@ export const useFixEditContexts = (
   textEdits: readonly FixTextEdit[],
 ): Readonly<Record<string, string | null>> => {
   const intl = useAppIntl();
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const languageName = useLanguageName();
   const severalLanguages = headingsNameLanguage(textEdits);
   return Object.fromEntries(

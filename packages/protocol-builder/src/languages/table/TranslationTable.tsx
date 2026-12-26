@@ -334,8 +334,6 @@ const codebookRowRank = (row: TranslationRow): number => {
   return first === 'dynamicAttributes' ? 2 : 1;
 };
 
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
-
 /**
  * `missing`, or every string when it names a language that the protocol does
  * not have, as an old address can.
@@ -613,7 +611,7 @@ const TranslationTableForm = ({
   const startEditing =
     access.state === 'readOnly' ? access.startEditing : undefined;
   const saveButtonRef = useRef<HTMLButtonElement>(null);
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const groups = useEditorProtocol(translationGroupsOf);
   const coverage = useEditorProtocol(localizationCoverageOf);
   const missingVersions = useEditorProtocol(missingVersionsIn);

@@ -69,14 +69,22 @@ export const useOptionalEditorHost = (): ProtocolEditorHost | undefined =>
   useContext(EditorHostContext);
 
 /**
- * `select` must return the same value for the same protocol: a member of the
- * protocol, or a value derived with `memoizeByProtocol`.
+ * The open protocol, or the part of it that `select` returns, which must be
+ * the same value for the same protocol: a member of the protocol, or a value
+ * derived with `memoizeByProtocol`.
  */
+export function useEditorProtocol(): CurrentProtocol;
 export function useEditorProtocol<T>(
   select: (protocol: CurrentProtocol) => T,
-): T {
+): T;
+export function useEditorProtocol(
+  select?: (protocol: CurrentProtocol) => unknown,
+): unknown {
   const { protocol } = useEditorHost();
-  const read = () => select(protocol.getSnapshot().protocol);
+  const read = () => {
+    const current = protocol.getSnapshot().protocol;
+    return select === undefined ? current : select(current);
+  };
   return useSyncExternalStore(protocol.subscribe, read, read);
 }
 

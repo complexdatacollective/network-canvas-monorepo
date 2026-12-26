@@ -11,7 +11,6 @@ import { mapItems } from '@codaco/protocol-builder/stagesMap/mapItems';
 import NoStages from '@codaco/protocol-builder/stagesMap/NoStages';
 import PageStagesMap from '@codaco/protocol-builder/stagesMap/PageStagesMap';
 import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { useRunOnce } from '~/hooks/useRunOnce';
 import { placeToPath, skipLogicPath } from '~/protocolBuilder/editorPlaces';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
@@ -20,11 +19,9 @@ import { NAV_BAR_REACH_VARIABLE } from '~/utils/navHeight';
 /** The seconds in which the card of the protocol appears above the stages. */
 const CARD_ENTRANCE = 0.6;
 
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
-
 /** The stages of the open protocol, and the choice of a type for a new one. */
 export default function ProtocolStages() {
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const readOnly = useEditorReadOnly();
   const [, setLocation] = useLocation();
   const isFirstMount = useRunOnce('stages-entrance');

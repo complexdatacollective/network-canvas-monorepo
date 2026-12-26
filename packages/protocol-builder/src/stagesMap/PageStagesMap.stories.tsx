@@ -2,10 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
-import {
-  type CurrentProtocol,
-  CurrentProtocolSchema,
-} from '@codaco/protocol-validation';
+import { CurrentProtocolSchema } from '@codaco/protocol-validation';
 import transnational from '@codaco/protocols/templates/transnational-networks';
 
 import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
@@ -33,13 +30,11 @@ type ExampleProps = Readonly<{
   onOpenSkipLogic: (stageId: string) => void;
 }>;
 
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
-
 const StoredMap = (
   actions: Pick<ExampleProps, 'onAddStage' | 'onOpenSkipLogic'>,
 ) => (
   <PageStagesMap
-    protocol={useEditorProtocol(wholeProtocol)}
+    protocol={useEditorProtocol()}
     coveredTop="4rem"
     coveredBottom="4rem"
     revealAfter={0}

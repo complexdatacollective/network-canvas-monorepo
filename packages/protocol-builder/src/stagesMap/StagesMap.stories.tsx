@@ -10,10 +10,7 @@ import {
   within,
 } from 'storybook/test';
 
-import {
-  type CurrentProtocol,
-  CurrentProtocolSchema,
-} from '@codaco/protocol-validation';
+import { CurrentProtocolSchema } from '@codaco/protocol-validation';
 import transnational from '@codaco/protocols/templates/transnational-networks';
 
 import type { EditorPlace } from '../host/editorHost.ts';
@@ -53,14 +50,12 @@ type ExampleProps = Readonly<{
   onOpenSkipLogic: (stageId: string) => void;
 }>;
 
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
-
 const StoredMap = ({
   startsAt,
   onAddStage,
   onOpenSkipLogic,
 }: Pick<ExampleProps, 'startsAt' | 'onAddStage' | 'onOpenSkipLogic'>) => {
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const [viewMemory] = useState(createMapViewMemory);
   const { length } = protocol.stages;
   const index = { none: -1, middle: Math.floor(length / 2), last: length - 1 };
