@@ -91,44 +91,6 @@ const PointerItem = ({ item }: ArrayFieldItemProps<Item>) => (
 );
 
 describe('ArrayField pointer reordering', () => {
-  it('lifts a dragged row out of a block, and leaves what is between the rows', () => {
-    const { container } = render(
-      <DialogProvider>
-        <ArrayField<Item>
-          value={['one', 'two', 'three'].map((id) => ({ id, label: id }))}
-          sortable
-          density="compact"
-          joined
-          separator="and"
-          getId={(item) => item.id}
-          itemComponent={PointerItem}
-        />
-      </DialogProvider>,
-    );
-    const drawn = () =>
-      Array.from(
-        container.querySelectorAll('ul > li'),
-        ({ textContent }) => textContent,
-      );
-    const lifted = () =>
-      screen
-        .getAllByRole('listitem')
-        .filter((row) => row.classList.contains('shadow-lg'))
-        .map(({ textContent }) => textContent);
-    expect(lifted()).toEqual([]);
-
-    fireEvent.dragStart(document.querySelector('[data-item-id="one"]')!);
-    expect(lifted()).toEqual(['one']);
-    const [one, two, three] = reorderHarness.values;
-    act(() => reorderHarness.reorder?.([two, one, three]));
-    expect(lifted()).toEqual(['one']);
-    expect(drawn()).toEqual(['two', 'and', 'one', 'and', 'three']);
-
-    fireEvent.dragEnd(document.querySelector('[data-item-id="one"]')!);
-    expect(lifted()).toEqual([]);
-    expect(drawn()).toEqual(['two', 'and', 'one', 'and', 'three']);
-  });
-
   it('previews repeated pointer moves locally and commits one final move', () => {
     const onOperation = vi.fn();
     render(

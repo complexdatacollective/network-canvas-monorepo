@@ -306,49 +306,18 @@ describe('ArrayField', () => {
     );
   });
 
-  it('draws the rows of a list in the series that it is given', () => {
-    render(
-      <Surface series="accent">
-        <ArrayField<Item>
-          density="compact"
-          rowSeries="default"
-          value={[{ id: 'a', label: 'Alpha' }]}
-          onChange={vi.fn()}
-          getId={(item) => item.id}
-          itemComponent={TestItem}
-        />
-      </Surface>,
-      { wrapper: DialogProvider },
-    );
-
-    expect(screen.getByTestId('item-Alpha').closest('li')).toHaveClass(
-      'bg-surface',
-    );
-  });
-
-  it('draws the separator between each two rows, and not as an item', () => {
-    const { container } = renderField({
-      density: 'compact',
-      separator: 'and',
-      value: ['Alpha', 'Beta', 'Gamma'].map((label) => ({ id: label, label })),
-    });
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(
-      Array.from(container.querySelectorAll('ul > li'), (row) =>
-        row.getAttribute('aria-hidden') === 'true' ? row.textContent : 'row',
-      ),
-    ).toEqual(['row', 'and', 'row', 'and', 'row']);
-  });
-
-  it('draws no separator for one row', () => {
+  it('draws plain rows and their add button as text, on no surface of their own', () => {
     renderField({
       density: 'compact',
-      separator: 'and',
+      plainRows: true,
       value: [{ id: 'a', label: 'Alpha' }],
     });
 
-    expect(screen.queryByText('and')).toBeNull();
+    const row = screen.getByTestId('item-Alpha').closest('li');
+    expect(row?.className).not.toMatch(/bg-surface/);
+    const add = screen.getByRole('button', { name: 'Add Item' });
+    expect(add).toHaveClass('text-current');
+    expect(add).not.toHaveClass('bg-(--component-text)');
   });
 
   it('keeps draft additions out of onChange until they are saved', async () => {

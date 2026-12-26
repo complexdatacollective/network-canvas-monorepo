@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { useArgs } from 'storybook/preview-api';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -1119,36 +1119,18 @@ export const Compact: Story = {
   },
 };
 
-/** The four corners of a row, clockwise from the top left. */
-const cornersOf = (row: Element) => {
-  const style = getComputedStyle(row);
-  return [
-    style.borderTopLeftRadius,
-    style.borderTopRightRadius,
-    style.borderBottomRightRadius,
-    style.borderBottomLeftRadius,
-  ].map((radius) => Number.parseFloat(radius) > 0);
-};
-const FIRST = [true, true, false, false];
-const MIDDLE = [false, false, false, false];
-const LAST = [false, false, true, true];
-
 /**
- * The rows of a compact list can be one block, with something of the host's own
- * between each two of them. What is between them stays in its place while a row
- * is dragged. The row that is dragged is lifted out of the block as a card, and
- * the corners follow the new order when it is dropped.
+ * The rows and the add button are lines of text, for a list that is part of a
+ * text, such as the rules under a sentence.
  */
-export const Joined: Story = {
+export const PlainRows: Story = {
   render: function Render() {
     const [items, setItems] = useState(orderedValues);
     return (
       <ArrayField<SimpleItemType>
         sortable
         density="compact"
-        joined
-        separator={<div className="h-px bg-current/30" />}
-        maxItems={items.length}
+        plainRows
         confirmDelete={false}
         aria-label="Order of values"
         value={items}
@@ -1157,25 +1139,6 @@ export const Joined: Story = {
         itemComponent={OrderedValueItem}
       />
     );
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const handle = await canvas.findByRole('button', {
-      name: 'Move Family Member',
-    });
-    const rows = () => canvas.getAllByRole('listitem');
-    await waitFor(() =>
-      expect(rows().map(cornersOf)).toEqual([FIRST, MIDDLE, MIDDLE, LAST]),
-    );
-
-    // The keyboard moves a row, whose corners are those of its new place.
-    handle.focus();
-    await userEvent.keyboard('{ArrowDown}');
-    await waitFor(() => expect(rows()[1]).toContainElement(handle));
-    await waitFor(() =>
-      expect(rows().map(cornersOf)).toEqual([FIRST, MIDDLE, MIDDLE, LAST]),
-    );
-    await waitFor(() => expect(handle).toHaveFocus());
   },
 };
 
