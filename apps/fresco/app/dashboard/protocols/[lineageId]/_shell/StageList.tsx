@@ -84,9 +84,13 @@ export default function StageList({
                     className="text-accent size-4 rotate-90 rtl:-rotate-90"
                   />
                 </Mark>
-                {item.kind === 'group'
-                  ? item.label
-                  : intl.formatMessage(messages.skipLogic)}
+                {item.kind === 'decision' && item.guards !== undefined ? (
+                  intl.formatMessage(messages.skipLogic)
+                ) : (
+                  <span dir="auto" className="text-match-parent">
+                    {item.label}
+                  </span>
+                )}
               </li>
             );
           }
