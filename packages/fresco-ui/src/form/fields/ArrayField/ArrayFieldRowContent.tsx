@@ -4,35 +4,16 @@ import { Component, type ReactNode, type RefObject, useRef } from 'react';
 
 import { useShouldSkipAnimations } from '../../../hooks/useSafeAnimate';
 import useSmoothHeight from '../../../hooks/useSmoothHeight';
+import { pictureOf } from '../../../utils/pictureOf';
 
 const FADE_IN_MS = 200;
 const FADE_OUT_MS = 130;
 
-/**
- * A copy of what a row shows, to look at only. What identifies its elements
- * goes, so that the copy is not found in place of the row, and its radio
- * buttons are not in a group with the row's.
- */
-const pictureOf = (content: HTMLElement): HTMLElement | null => {
-  const picture = content.cloneNode(true);
-  if (!(picture instanceof HTMLElement)) return null;
-  for (const element of [picture, ...picture.querySelectorAll('*')]) {
-    for (const name of ['id', 'name', 'for']) element.removeAttribute(name);
-  }
-  // A copy of a select shows its first choice.
-  const copies = picture.querySelectorAll('select');
-  for (const [index, select] of content.querySelectorAll('select').entries()) {
-    const copy = copies[index];
-    if (copy) copy.selectedIndex = select.selectedIndex;
-  }
+const crossFade = (content: HTMLElement, picture: Node) => {
+  const row = content.parentElement;
+  if (row === null || !(picture instanceof HTMLElement)) return;
   picture.setAttribute('aria-hidden', 'true');
   picture.inert = true;
-  return picture;
-};
-
-const crossFade = (content: HTMLElement, picture: HTMLElement) => {
-  const row = content.parentElement;
-  if (row === null) return;
   Object.assign(picture.style, {
     position: 'absolute',
     top: `${content.offsetTop}px`,
@@ -91,7 +72,7 @@ class CrossFade extends Component<CrossFadeProps> {
   override componentDidUpdate(
     _props: CrossFadeProps,
     _state: unknown,
-    picture: HTMLElement | null,
+    picture: Node | null,
   ) {
     const content = this.props.contentRef.current;
     if (picture !== null && content !== null) crossFade(content, picture);
