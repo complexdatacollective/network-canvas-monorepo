@@ -6,12 +6,10 @@ import {
 } from '@codaco/protocol-builder/display/codebookLinks';
 import type { MissingFilter } from '@codaco/protocol-builder/host/editorHost';
 import { isStageType } from '@codaco/protocol-builder/stage-types';
+import { SKIP_LOGIC_PART } from '@codaco/protocol-builder/stagePage/skipLogicPart';
 import type { StageType } from '@codaco/protocol-validation';
 
 import type { FrescoPlace, ProtocolListItem, SourceId } from './viewModels';
-
-/** What an address has after `#` when it leads to the skip logic of a stage. */
-export const SKIP_LOGIC_PART = 'skip-logic';
 
 const isSource = (value: string): value is SourceId =>
   value === 'draft' || /^v[1-9]\d*$/u.test(value);

@@ -2463,22 +2463,6 @@
     "defaultMessage": "Not available yet",
     "description": "Said by screen readers after the name of a section of the open stage that needs an earlier choice first."
   },
-  "fresco.StagesPage.add": {
-    "defaultMessage": "Add stage",
-    "description": "Button that adds the first stage of a protocol."
-  },
-  "fresco.StagesPage.addFirst": {
-    "defaultMessage": "Add the first stage",
-    "description": "Title of the page with the stages of a protocol when there are none yet."
-  },
-  "fresco.StagesPage.addFirstDescription": {
-    "defaultMessage": "Each stage is one screen of the interview. A finish stage is added after the first stage, because every path must end at one.",
-    "description": "Explains what a stage is, on the page with the stages of a protocol when there are none yet."
-  },
-  "fresco.StagesPage.noStages": {
-    "defaultMessage": "This protocol has no stages",
-    "description": "Title of the page with the stages of a protocol when there are none and the protocol cannot be changed."
-  },
   "fresco.StagesPage.title": {
     "defaultMessage": "Stages",
     "description": "Title of the page with all stages of a protocol."

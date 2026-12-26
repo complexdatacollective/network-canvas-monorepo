@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MotionGlobalConfig } from 'motion/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type CurrentProtocol,
@@ -115,8 +116,14 @@ const removal = () =>
   });
 const drawn = () => act(() => vi.dynamicImportSettled());
 
+afterEach(() => {
+  MotionGlobalConfig.skipAnimations = false;
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // The stages appear one after another when the map opens.
+  MotionGlobalConfig.skipAnimations = true;
   Object.defineProperties(HTMLElement.prototype, {
     clientWidth: { configurable: true, get: () => 1000 },
     clientHeight: { configurable: true, get: () => 700 },
