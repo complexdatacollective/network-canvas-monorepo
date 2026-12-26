@@ -196,7 +196,7 @@ const fieldsOf = (protocol: CurrentProtocol, stageId: string) => {
  * Carries what changed between two readings of the protocol into the open
  * stage, when the change touched what that stage holds. Both protocols are as
  * the editor holds a stage: with the wording Network Canvas supplies written
- * out (`protocolAsReviewed`).
+ * out (`protocolAsShown`).
  *
  * Nothing is carried for a stage that either reading does not hold: a stage
  * the change removed has no draft left to keep in step.

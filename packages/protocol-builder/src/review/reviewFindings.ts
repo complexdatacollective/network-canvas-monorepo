@@ -1,3 +1,4 @@
+import { protocolAsShown } from '@codaco/protocol-builder-core/derived/translationRows';
 import type {
   FindingCategory,
   FindingSeverity,
@@ -9,10 +10,7 @@ import {
   writtenHolds,
   writtenStands,
 } from '@codaco/protocol-builder-core/review/fixEngine';
-import {
-  fixStaysInBounds,
-  protocolAsReviewed,
-} from '@codaco/protocol-builder-core/review/protocolFix';
+import { fixStaysInBounds } from '@codaco/protocol-builder-core/review/protocolFix';
 import type {
   FindingDecision,
   StoredFinding,
@@ -113,7 +111,7 @@ export type ReviewFindingView = {
 export const fixHolds = (stored: StoredFinding, protocol: CurrentProtocol) =>
   stored.decision === 'fix' &&
   !!stored.written &&
-  writtenHolds(protocolAsReviewed(protocol), stored.written);
+  writtenHolds(protocolAsShown(protocol), stored.written);
 
 const UNRATED: Pick<FindingFeedback, 'rating' | 'reason'> = {
   rating: null,
@@ -130,9 +128,9 @@ export const ratingOf = (stored: StoredFinding) => stored.rating ?? UNRATED;
 export const fixStands = (stored: StoredFinding, protocol: CurrentProtocol) =>
   stored.decision === 'fix' &&
   !!stored.written &&
-  (writtenHolds(protocolAsReviewed(protocol), stored.written) ||
+  (writtenHolds(protocolAsShown(protocol), stored.written) ||
     (stored.takenOut !== true &&
-      writtenStands(protocolAsReviewed(protocol), stored.written)));
+      writtenStands(protocolAsShown(protocol), stored.written)));
 
 export const statusOf = (
   stored: StoredFinding,
@@ -150,7 +148,7 @@ export const statusOf = (
   if (
     stored.targets !== null &&
     fixInEffect(
-      protocolAsReviewed(protocol),
+      protocolAsShown(protocol),
       stored.operations,
       stored.expected ?? null,
     )
@@ -181,9 +179,7 @@ export const availabilityOf = (
   if (stored.targets === null) return 'invalid';
   if (!fixStaysInBounds(stored.operations)) return 'invalid';
   if (!placeholdersReplaceable(protocol, stored.operations)) return 'invalid';
-  if (
-    !fixFits(protocolAsReviewed(protocol), stored.operations, stored.targets)
-  ) {
+  if (!fixFits(protocolAsShown(protocol), stored.operations, stored.targets)) {
     return 'changed';
   }
   const valid = checkResult(checks, stored.finding.id, protocol, 'fix');
@@ -194,7 +190,7 @@ export const availabilityOf = (
 const undoApplies = (stored: StoredFinding, protocol: CurrentProtocol) =>
   fixHolds(stored, protocol) &&
   stored.inverse !== null &&
-  applyOperations(protocolAsReviewed(protocol), stored.inverse).ok;
+  applyOperations(protocolAsShown(protocol), stored.inverse).ok;
 
 /**
  * Every finding of a review of `protocol`, as the screen shows it, in the
@@ -208,7 +204,7 @@ export const describeFindings = (
 ): ReviewFindingView[] => {
   const { stageIds } = review;
   const current = (text: string) => withoutStageNumbers(text, stageIds);
-  const reviewed = protocolAsReviewed(protocol);
+  const reviewed = protocolAsShown(protocol);
   return review.findings.map((stored) => {
     const { finding } = stored;
     const location = resolveFindingLocation(reviewed, finding);
@@ -224,7 +220,7 @@ export const describeFindings = (
       fixSummary: current(finding.fix.summary),
       fixChanges: finding.fix.changes.map(current),
       textEdits: describeFixTextEdits(
-        protocolAsReviewed(protocol),
+        protocolAsShown(protocol),
         stored.operations,
       ),
       decision: stored.decision,

@@ -7,6 +7,7 @@ import {
   validateProtocol,
 } from '@codaco/protocol-validation';
 
+import { protocolAsShown } from '../derived/translationRows.ts';
 import { withPlaceholderAssetKeyEntries } from '../sections/protocolDocument.ts';
 import type { FixOperation } from './contract.ts';
 import { applyOperations, markMoves, planFix } from './fixEngine.ts';
@@ -22,30 +23,13 @@ import type {
  * terms for its translations, recorded against the protocol that was
  * reviewed, and checked before anything reaches the store.
  *
- * The review reads the protocol AS REVIEWED (`protocolAsReviewed`): with the
+ * The review reads the protocol AS REVIEWED (`protocolAsShown`): with the
  * wording Network Canvas supplies written out, which is what a participant is
  * shown. The store holds less: of that wording, only what the researcher
  * changed. So everything a fix says about the protocol (its paths, what it
  * expects to find, what it wrote, what undoes it) is about the protocol as
  * reviewed, and only the protocol handed back to the store is as stored.
  */
-
-const reviewedForms = new WeakMap<CurrentProtocol, CurrentProtocol>();
-
-/**
- * `protocol`, as the store holds it, with the wording a participant is shown
- * written out (`withSuppliedWording`): what is sent for review, and what
- * every fix is read against. The same object for the same stored protocol.
- */
-export const protocolAsReviewed = (
-  protocol: CurrentProtocol,
-): CurrentProtocol => {
-  const known = reviewedForms.get(protocol);
-  if (known) return known;
-  const reviewed = withSuppliedWording(protocol);
-  reviewedForms.set(protocol, reviewed);
-  return reviewed;
-};
 
 /**
  * Whether `value` is one of the protocol's localized strings: an object of
@@ -567,7 +551,7 @@ export type RecordedFix = {
 
 /**
  * Records a fix against the protocol that was SENT for review
- * (`protocolAsReviewed`): its edits in the protocol's own terms, with the
+ * (`protocolAsShown`): its edits in the protocol's own terms, with the
  * members it only moves marked as moved (`markMoves`).
  */
 export const recordFix = (
@@ -654,7 +638,7 @@ export const editProtocol = async (
   operations: readonly StoredOperation[],
 ): Promise<ProtocolEdit> => {
   const plan = planFix(
-    protocolAsReviewed(protocol),
+    protocolAsShown(protocol),
     operations,
     normalizeProtocol,
   );

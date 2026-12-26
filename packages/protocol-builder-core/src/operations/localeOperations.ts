@@ -790,11 +790,7 @@ const withoutUnusedDefinitions = (
   if (pruned.length === 0) return protocol;
   return produce(protocol, (draft) => {
     for (const { owner, kept } of pruned) {
-      const parent = valueAtPath(draft, owner.slice(0, -1));
-      const key = owner.at(-1);
-      if (typeof parent === 'object' && parent !== null && key !== undefined) {
-        Reflect.set(parent, key, kept);
-      }
+      setAtPath(draft, owner, kept);
     }
   });
 };
