@@ -214,7 +214,7 @@ You can change this later. What you have written stays with the cases, and Archi
 
 The first case is **If**, followed by its rules. To show it when the rules are not met, change **If** to **If not**. **Add case** adds another case with rules of its own, called **Else if** or **Else if not**. The last case, **Otherwise**, is shown when no other case applies.
 
-To add the first rule of a case, choose **Add a rule**. Choose a rule to change it. During the interview, the cases are tested from the top, and the first case that applies is shown. The button marked with a cross removes a case together with its rules.
+To add the first rule of a case, choose **Add a rule**. To change a rule, choose the button with a pencil beside it. During the interview, the cases are tested from the top, and the first case that applies is shown. The button marked with a cross removes a case together with its rules.
 
 The rules are tested again whenever the answers, edges or network that they test are changed, so the case that is shown stays up to date throughout the interview.
 
@@ -232,6 +232,8 @@ Rules are set in the same rule builder that [filters and skip logic](/en/design-
 
 A translatable string that refers to no node or edge, such as an Information stage's text or a Name Generator's prompt, can use only rules about the ego, about the interview, and about functions that do not apply to a node, such as **Number of nodes**. See [Where piped text can be used](#where-piped-text-can-be-used) for what each string refers to. The rules in a node type's Label can test only the node, its edges, the interview and functions.
 
+The rule builder shows every node type and edge type of the protocol. A type that the rules cannot be about is faded and cannot be chosen. For example, when a string refers to a person, a rule about the node can name only the type of that person. To see the reason, point at the type, or move the keyboard focus to it.
+
 Where the translatable string refers to two nodes, as with a pair on a Dyad Census, the rules have a **Check rules against** setting, which offers **The first node of the pair** and **The second node of the pair**. Node rules and edge rules are checked against the node that is chosen in that setting. The setting does not affect a rule about a function. A function that applies to a node, such as **Number of edges**, is listed separately under **First node** and **Second node**, so you choose its node when you choose the function.
 
 When there is more than one rule, **Rule Matching** sets whether **All rules must match** or **Any rule can match**.
@@ -244,18 +246,18 @@ The rules belong to the stage, or to the node type in a Label, and are not part 
 
 When the cases depend on **An answer**, there is a case for each answer to a categorical, ordinal or Boolean attribute or dynamic attribute, or for each case of a Boolean or categorical [contextual attribute](#contextual-attributes). This allows a question to adapt its framing to an earlier response. Choose the attribute in the **Attribute** control. The cases are:
 
-- One case for each answer, named after the option's label. A Boolean attribute without labels of its own has **Yes** and **No**. Remove the case of an answer that needs no wording or content of its own. **Add case** lists the answers that have no case.
+- One case for each answer, named after the option's label. The cases of a Boolean attribute are named **true** and **false**, whatever labels its answers have. Remove the case of an answer that needs no wording or content of its own. **Add case** lists the answers that have no case.
 - **Any other answer**, used for an answer that has no case of its own.
 - **Not known**, used when there is no answer.
 
 For example, a Per Alter Form could contain a conditional section whose cases depend on a "Lives with you" attribute:
 
-| Case             | Content                                      |
-| ---------------- | -------------------------------------------- |
-| Yes              | How do you share household tasks with them?  |
-| No               | How often do you visit them at home?         |
-| Any other answer | (empty, because yes and no cover every case) |
-| Not known        | How often do you see them at home?           |
+| Case             | Content                                     |
+| ---------------- | ------------------------------------------- |
+| true             | How do you share household tasks with them? |
+| false            | How often do you visit them at home?        |
+| Any other answer | (empty, because there is no other answer)   |
+| Not known        | How often do you see them at home?          |
 
 A categorical answer can include several options. The string then uses the case of the first of those options that has one, in the order in which the attribute's options are listed in the codebook, or **Any other answer** if none has one. Reordering the options in the codebook can therefore change which case is used.
 
