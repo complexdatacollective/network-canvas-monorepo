@@ -1,12 +1,15 @@
 import {
   CURRENT_SCHEMA_VERSION,
   type CurrentProtocol,
+  type ProtocolValidationIssue,
   validateProtocol,
 } from '@codaco/protocol-validation';
 
 type ProtocolValidationSuccess = {
   success: true;
   protocol: CurrentProtocol;
+  /** What must be corrected before the protocol can be published. */
+  issues: ProtocolValidationIssue[];
 };
 
 export type ProtocolValidationError =
@@ -68,5 +71,9 @@ export async function validateImportedProtocol(
     };
   }
 
-  return { success: true, protocol: validationResult.data };
+  return {
+    success: true,
+    protocol: validationResult.data,
+    issues: complete.success ? [] : complete.error.issues,
+  };
 }
