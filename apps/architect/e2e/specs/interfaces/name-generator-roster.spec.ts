@@ -14,6 +14,7 @@ import {
   attributeTrigger,
   offeredAttributeRows,
   openAttributeWindow,
+  unavailableAttributeRows,
 } from '../../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
 
@@ -42,14 +43,24 @@ const ROSTER_DATA = JSON.stringify({
   ],
 });
 
-/** Chooses an attribute from a picker that must list exactly `listed`. */
+/**
+ * Chooses an attribute from a picker that must list exactly `listed`, of which
+ * exactly `unavailable` cannot be chosen.
+ */
 async function chooseListedAttribute(
   field: Locator,
   listed: readonly RegExp[],
   name: string,
+  unavailable: readonly string[] = [],
 ): Promise<void> {
   const window = await openAttributeWindow(field);
   await expect(attributeRows(window)).toHaveText(listed);
+  await expect(unavailableAttributeRows(window)).toHaveCount(
+    unavailable.length,
+  );
+  for (const each of unavailable) {
+    await expect(unavailableAttributeRows(window, each)).toBeVisible();
+  }
   await offeredAttributeRows(window, name).click();
   await expect(attributeTrigger(field).locator('data[value]')).toHaveAttribute(
     'value',
@@ -132,17 +143,18 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   );
   await card.getByRole('textbox', { name: 'Label' }).fill('Age');
 
-  // The sort rule offers the order of the rows in the data file ("Existing
-  // order"), then the mapped attributes; the sortable properties offer the mapped
-  // attributes.
+  // The sort rule lists the contextual attributes, of which a data file has only
+  // the order of its rows ("Existing order"), then the mapped attributes; the
+  // sortable properties offer the mapped attributes.
   const sorting = architectPage.getByRole('region', { name: 'Sort behavior' });
   await sorting.getByRole('switch', { name: 'Sort behavior' }).click();
   const sortRule = editor.field('sortOptions.sortOrder');
   await sortRule.getByRole('button', { name: 'Add new sort rule' }).click();
   await chooseListedAttribute(
     sortRule.locator('[data-field-name$=".property"]'),
-    [/^Existing order/, /^age/, /^name/],
+    [/^Node type/, /^Existing order/, /^Node number/, /^age/, /^name/],
     'name',
+    ['Node type', 'Node number'],
   );
   await sortRule
     .getByRole('combobox', { name: 'Direction' })
