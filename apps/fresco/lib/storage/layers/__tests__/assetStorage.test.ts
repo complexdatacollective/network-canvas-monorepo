@@ -107,9 +107,10 @@ describe('telling a missing file from a failure of storage', () => {
       vi.fn((address: string | URL) =>
         Promise.resolve(
           new Response('no', {
-            status: String(address).startsWith('https://signed.test')
-              ? current
-              : earlier,
+            status:
+              new URL(address).origin === 'https://signed.test'
+                ? current
+                : earlier,
           }),
         ),
       ),
@@ -187,7 +188,7 @@ describe('a file that was uploaded with an earlier UploadThing token', () => {
     fetchFile.mockReset();
     fetchFile.mockImplementation((address: string | URL) =>
       Promise.resolve(
-        String(address).startsWith('https://signed.test')
+        new URL(address).origin === 'https://signed.test'
           ? new Response('no', { status: 404 })
           : new Response(bytes),
       ),

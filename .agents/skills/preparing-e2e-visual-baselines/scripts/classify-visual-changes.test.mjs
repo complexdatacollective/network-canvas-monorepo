@@ -46,6 +46,7 @@ test('ignores known nonvisual changes', () => {
     interview: [],
     interviewer: [],
     architect: [],
+    fresco: [],
   });
   assert.deepEqual(
     report.ignored,

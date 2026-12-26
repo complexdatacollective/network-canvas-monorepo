@@ -89,6 +89,16 @@ const openFilter = async (canvasElement: HTMLElement) => {
   return within(popup);
 };
 
+/** The table is faded while a filter is applied, too faint to be checked. */
+const tableIsUpdated = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const table = within(canvasElement)
+      .getByPlaceholderText('Filter by identifier...')
+      .closest('[aria-busy]');
+    void expect(table).toHaveAttribute('aria-busy', 'false');
+    void expect(table).toHaveStyle({ opacity: '1' });
+  });
+
 /** The filter, with some versions of one protocol. */
 export const FilterByVersion: Story = {
   play: async ({ canvasElement }) => {
@@ -104,6 +114,7 @@ export const FilterByVersion: Story = {
         hidden: true,
       }),
     ).toBeInTheDocument();
+    await tableIsUpdated(canvasElement);
   },
 };
 
@@ -116,6 +127,7 @@ export const FilterOnPhone: Story = {
     await expect(
       await filter.findByRole('button', { name: 'Clear filter' }),
     ).toBeVisible();
+    await tableIsUpdated(canvasElement);
   },
 };
 
