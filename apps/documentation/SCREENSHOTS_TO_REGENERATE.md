@@ -54,7 +54,6 @@ gained a Language Chooser interface. These images predate that work:
 
 | Image                                      | Page                                                | What changed                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `architect/overview-screen.png`            | `design-protocols/getting-started.en.mdx`           | The protocol navigation has a **Languages** tab between **Codebook** and **Summary**.                                                                                                                                                                                                                            |
 | `key-concepts/interfaces/utilities.png`    | `design-protocols/key-concepts/interfaces.en.mdx`   | The utility interfaces now include **Language Chooser**, between Information and Anonymisation.                                                                                                                                                                                                                  |
 | `interviewer-guide/interview-settings.png` | `collect-data/interviewer/using-interviewer.en.mdx` | The Display options panel shows **Text size** and **Language** as labelled fields, not under headings, and the **Exit interview** and **Display options** buttons have the same border as the navigation toolbar. Retake it once the interview controls are final. The alt text already describes the new panel. |
 
@@ -224,7 +223,7 @@ screenshot in the article.
 | `add-a-stage.png`                       | ✅ Recaptured for 8.3.0                                 |
 | `information-interface.png`             | 🔄 Recapture (see above)                                |
 | `edit-item.png`                         | 🔄 Recapture (see above)                                |
-| `completed-stage.png`                   | ✅ Recaptured for 8.3.0                                 |
+| `completed-stage.png`                   | ✅ Recaptured for the map of the stages                 |
 | `node-type.png`                         | ✅ Recaptured for 8.3.0                                 |
 | `node-type-shape.png` (Web-only)        | ✅ Recaptured for 8.3.0                                 |
 | `edit-prompt.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |

@@ -30,10 +30,6 @@ const stageNameInput = (): HTMLInputElement =>
  * an empty required field, which reads as an error before the researcher has
  * done anything. The proposal is the interface's own name, refined by what the
  * stage collects, so an editor that stopped reading the draft could not pass.
- *
- * Where the stage SITS in the interview is not asked here: `StageTitle` draws
- * that line, and its own tests ask about it and about its absence for a stage
- * being created.
  */
 export async function expectOpenedAsANewStage(
   interfaceName: string,

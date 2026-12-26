@@ -350,14 +350,3 @@ export const ReadOnly: Story = {
 };
 
 /** The choices about a problem say why they do nothing. */
-/** An app that shows no numbers on its stages uses only their names. */
-export const WithoutStageNumbers: Story = {
-  args: {
-    numbersStages: false,
-    review: { ...ownModelOnly, record: recordOf(protocol, FINDINGS) },
-  },
-  play: async ({ canvasElement }) => {
-    const page = await openPanel(canvasElement);
-    await expect(page.queryByText(/Stage \d/)).toBeNull();
-  },
-};

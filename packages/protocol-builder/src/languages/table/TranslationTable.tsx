@@ -73,11 +73,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { useLanguageName } from '../../display/useLanguageName.ts';
-import type {
-  EditorPlace,
-  MissingFilter,
-  ProtocolEditorHost,
-} from '../../host/editorHost.ts';
+import type { EditorPlace, MissingFilter } from '../../host/editorHost.ts';
 import {
   useEditorAccess,
   useEditorHost,
@@ -252,7 +248,7 @@ const messages = defineMessages({
     defaultMessage:
       '<muted>{place}</muted> · <title>{name}</title> · <muted>{detail}</muted>',
     description:
-      'Heading of a group of rows in the translation table, naming the stage or codebook entry that contains their localized strings. For a stage, place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. For a codebook entry, place is “Codebook”; name is the name of the node type or edge type, which links to it; detail is “node type” or “edge type”. Keep the tags around the same parts.',
+      'Heading of a group of rows in the translation table, naming the stage or codebook entry that contains their localized strings. For a stage, place is “Stage”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. For a codebook entry, place is “Codebook”; name is the name of the node type or edge type, which links to it; detail is “node type” or “edge type”. Keep the tags around the same parts.',
   },
   keyboardHelp: {
     id: 'protocolBuilder.languages.translationTable.keyboardHelp',
@@ -360,10 +356,9 @@ const describeGroups = (
   intl: ReturnType<typeof useAppIntl>,
   protocol: CurrentProtocol,
   groups: readonly TranslationGroup[],
-  numbering: Pick<ProtocolEditorHost, 'numbersStages'>,
 ): readonly ShownGroup[] =>
   groups.map((group) => {
-    const details = describePlace(intl, protocol, group.place, numbering);
+    const details = describePlace(intl, protocol, group.place);
     const { heading } = details;
     const rows =
       group.place.kind === 'codebook' || group.place.kind === 'ego'
@@ -609,12 +604,7 @@ const TranslationTableForm = ({
   const intl = useAppIntl();
   const byAction = useButtonSizeByAction();
   const languageName = useLanguageName();
-  const {
-    edit: send,
-    links,
-    numbersStages,
-    protocol: liveProtocol,
-  } = useEditorHost();
+  const { edit: send, links, protocol: liveProtocol } = useEditorHost();
   const { edit, abandon } = useWithdrawableEdit(send);
   // Nothing typed is left on the screen once the table is closed.
   useEffect(() => abandon, [abandon]);
@@ -706,7 +696,7 @@ const TranslationTableForm = ({
         formStore,
         getProtocol: () => liveProtocol.getSnapshot().protocol,
         edit: async (operation) => (await edit(operation)).outcome,
-        getWords: () => ({ intl, languageName, numbersStages }),
+        getWords: () => ({ intl, languageName }),
       });
       if (result.success) {
         const allSaved = settleSavedCells(
@@ -737,8 +727,8 @@ const TranslationTableForm = ({
     [place.missing, locales],
   );
   const described = useMemo(
-    () => describeGroups(intl, protocol, groups, { numbersStages }),
-    [intl, protocol, groups, numbersStages],
+    () => describeGroups(intl, protocol, groups),
+    [intl, protocol, groups],
   );
   const total = described.reduce((sum, group) => sum + group.rows.length, 0);
 

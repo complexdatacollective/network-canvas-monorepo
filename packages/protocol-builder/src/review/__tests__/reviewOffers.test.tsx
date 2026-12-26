@@ -48,7 +48,7 @@ const open = async (
   {
     edit,
     ...options
-  }: Pick<MemoryEditorHostOptions, 'access' | 'numbersStages'> &
+  }: Pick<MemoryEditorHostOptions, 'access'> &
     Partial<Pick<ProtocolEditorHost, 'edit'>> = {},
 ) => {
   const memoryHost = createMemoryEditorHost({ protocol, review, ...options });
@@ -217,22 +217,16 @@ describe('what a host without feedback leaves out', () => {
   );
 });
 
-describe('the name of the stage that a problem is in', () => {
-  const record = recordOf(protocol, FINDINGS);
-
-  it('has a number, unless the host shows none', async () => {
-    await openPanel({ settings: ownModel, record });
-    expect(screen.getAllByText(/Stage \d · /)).toHaveLength(2);
+it('names the stage that a problem is in without a number', async () => {
+  await openPanel({
+    settings: ownModel,
+    record: recordOf(protocol, FINDINGS),
   });
-
-  it('is used alone where the host shows no numbers', async () => {
-    await openPanel({ settings: ownModel, record }, { numbersStages: false });
-    const [first] = protocol.stages;
-    expect(
-      screen.getByText(new RegExp(`${first?.label}$`)),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Stage \d/)).toBeNull();
-  });
+  const [first] = protocol.stages;
+  expect(
+    screen.getByText(new RegExp(`Stage · ${first?.label}$`)),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Stage \d/)).toBeNull();
 });
 
 describe('a problem that a person who only reads opens', () => {

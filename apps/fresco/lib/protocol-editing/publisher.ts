@@ -121,7 +121,6 @@ const describeInvalid = (
       intl,
       languageName,
       'Fresco',
-      false,
     ).flatMap(({ name, problems }) =>
       problems.map(({ steps, sentence, inEnglish }): Issue => ({
         id: `${issue.code}:${issue.path.join('.')}`,

@@ -47,7 +47,7 @@ This article covers the steps for building a protocol, from adding your first st
 
 You will begin by configuring an Information interface.
 
-Click the **add new stage** button. A screen appears showing a menu of all available Interfaces within the app. Interfaces are grouped together by type, with the example below showing all available name generators.
+<AppOnly app="current">On the **Stages** page, point to the line above the "Finish Interview" stage, and click the button with a plus sign that appears on the line.</AppOnly><AppOnly app="classic">Click the **add new stage** button.</AppOnly> A screen appears showing a menu of all available Interfaces within the app. Interfaces are grouped together by type, with the example below showing all available name generators.
 
 <Screenshot axis="architect" name="add-a-stage"></Screenshot>
 
@@ -59,7 +59,7 @@ Selecting an Interface will open the stage editor, which is where the configurat
 
 ### Setting the stage name
 
-All stages have a name, which appears next to the stage icon in the timeline and helps you quickly differentiate between stages of the same type. Enter "Welcome" under **Stage Name**. When creating your own protocols, use a consistent system for naming your stages.
+All stages have a name, which appears <AppOnly app="current">on the map of the stages</AppOnly><AppOnly app="classic">next to the stage icon in the timeline</AppOnly> and helps you quickly differentiate between stages of the same type. Enter "Welcome" under **Stage Name**. When creating your own protocols, use a consistent system for naming your stages.
 
 <AppOnly app="current">
 
@@ -93,7 +93,7 @@ This tutorial will not cover the configuration of each Information interface inc
 
 <AppOnly app="current">
 
-Once you have added all resources for this stage, click **Finished Editing**. This saves your stage and returns you to the timeline view where your newly configured stage is now visible.
+Once you have added all resources for this stage, click **Finished Editing**. This saves your stage and returns you to the **Stages** page, where the map now shows your new stage.
 
 </AppOnly>
 
@@ -107,11 +107,11 @@ Once you have added all resources for this stage, click the **Save and Return** 
 
 ## Creating name generators
 
-You will now create three separate name generator stages, which appear as stages 4, 6, and 8 in the sample protocol. The first one uses a Quick Add Name Generator, followed by one that utilizes a side panel, and finally a name generator that uses forms.
+You will now create three separate name generator stages. The first one uses a Quick Add Name Generator, followed by one that utilizes a side panel, and finally a name generator that uses forms.
 
 ## Name Generator using Quick Add
 
-First, within the timeline view, click the **add a stage** button. From the interface menu, select the **Name Generator (using Quick Add)** interface. When the new stage opens, define a stage name as you did for the previous stage.
+First, <AppOnly app="current">point to the line below the "Welcome" stage, and click the button with a plus sign</AppOnly><AppOnly app="classic">within the timeline view, click the **add a stage** button</AppOnly>. From the interface menu, select the **Name Generator (using Quick Add)** interface. When the new stage opens, define a stage name as you did for the previous stage.
 
 ### Creating a new node type
 
@@ -202,7 +202,7 @@ Click <AppOnly app="current">**Create new prompt**</AppOnly><AppOnly app="classi
 
 Your first prompt will ask the participant to name the people to whom they have felt close, or with whom they have discussed important matters. Enter the text "Within the past 6 months, who have you felt close to, or discussed important personal matters with?" and click <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">**Save and Close**</AppOnly>.
 
-Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> on the stage editor to return to the timeline view with your new stage visible.
+Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> on the stage editor to return to the <AppOnly app="current">**Stages** page</AppOnly><AppOnly app="classic">timeline view</AppOnly> with your new stage visible.
 
 ## Quick Add with a side panel
 
@@ -457,7 +457,7 @@ Next, we will create the following fields with associated variables, question pr
 
 To demonstrate the range of input control options, this example implements far more fields than would typically be best practice for a form within an interview. For more information, see the [input controls guide](/en/design-protocols/key-concepts/input-controls).
 
-Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> to go back to the timeline view and implement the next stage.
+Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> to go back to the <AppOnly app="current">**Stages** page</AppOnly><AppOnly app="classic">timeline view</AppOnly> and implement the next stage.
 
 ## Creating a Per-Alter Form
 
@@ -629,7 +629,7 @@ We also choose edge creation as the task for the stage, but create a new edge ty
 
 By now you should have a feel for the process of configuring a stage within Architect. We will continue by adding a Dyad Census Interface stage to our interview, which builds on many of the concepts we have already covered.
 
-From the timeline overview, click the "Add New Stage" button, and select the Dyad Census interface.
+<AppOnly app="current">On the **Stages** page, add a stage after the stage that you have just finished</AppOnly><AppOnly app="classic">From the timeline overview, click the "Add New Stage" button</AppOnly>, and select the Dyad Census interface.
 
 <AppOnly app="classic">
 
@@ -734,7 +734,7 @@ Simply navigate to a stage that creates nodes from within preview mode, create s
 
 ## Creating an ordinal bin
 
-You now want to create an Ordinal Bin interface to quickly and efficiently ask your participant about the frequency of contact that they have with each alter. From the timeline overview, add a new stage using the Ordinal Bin interface.
+You now want to create an Ordinal Bin interface to quickly and efficiently ask your participant about the frequency of contact that they have with each alter. Add a new stage using the Ordinal Bin interface.
 
 <KeyConcept title="Key Concept: 'Bins' and 'Buckets'">
 
@@ -785,7 +785,7 @@ Create a variable named "communication_freq" with the following possible options
   </tr>
 </table>
 
-In the case of our prompt, we will use the default node bin and bucket sort options. Click <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">"Save and Close"</AppOnly> to finish editing this prompt, and then click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">"Save and Return"</AppOnly> to return to the timeline view.
+In the case of our prompt, we will use the default node bin and bucket sort options. Click <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">"Save and Close"</AppOnly> to finish editing this prompt, and then click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">"Save and Return"</AppOnly> to return to the <AppOnly app="current">**Stages** page</AppOnly><AppOnly app="classic">timeline view</AppOnly>.
 
 ## Creating a Categorical Bin
 
@@ -879,7 +879,7 @@ Free-draw is a function on this interface that allows a participant to annotate 
 
 Repositioning on the Narrative Interface enables a participant to drag their alters to new positions, keeping the displayed edges intact.
 
-<AppOnly app="current">Click **Finished Editing**</AppOnly><AppOnly app="classic">Click "Save and Return"</AppOnly>. The configured Narrative stage is now shown on the timeline.
+<AppOnly app="current">Click **Finished Editing**</AppOnly><AppOnly app="classic">Click "Save and Return"</AppOnly>. The configured Narrative stage is now shown on the <AppOnly app="current">map of the stages</AppOnly><AppOnly app="classic">timeline</AppOnly>.
 
 ## Offering the protocol in more than one language
 
@@ -897,7 +897,7 @@ Spanish now appears beside American English, with a **Missing translations** bad
 
 ### Translating the Welcome stage
 
-Return to the stage list, where a note now reports that some wording is not yet translated into Spanish, and open the **Welcome** stage. Because the protocol has two languages, each text field in the stage editor has a language menu. Choose **Spanish** from the menu beside **Create or edit content**. Every field in the editor switches to Spanish together. The page's text is empty, and a note beneath it explains that participants using Spanish will see the American English wording.
+Return to the **Stages** page. The issues button at the bottom of the page now shows the number of issues, and the list that it opens has a note that some wording is not yet translated into Spanish. Open the **Welcome** stage. Because the protocol has two languages, each text field in the stage editor has a language menu. Choose **Spanish** from the menu beside **Create or edit content**. Every field in the editor switches to Spanish together. The page's text is empty, and a note beneath it explains that participants using Spanish will see the American English wording.
 
 ![The Welcome stage's Rich Text field with Spanish chosen for editing, before it has been translated.](/assets/img/architect/localization/editor-missing-translation.png)
 
@@ -911,7 +911,7 @@ A protocol with missing translations can still be saved, previewed and fielded, 
 
 ### Letting participants choose their language
 
-By default, an interview opens in the language that best matches the participant's browser or device settings. The stage list notes this, with the message **Participants can't choose a language**. To let participants choose for themselves, select **Add stage here** above the first stage, and choose the **Language Chooser** interface from the **Utilities** section.
+By default, an interview opens in the language that best matches the participant's browser or device settings. The list that the issues button opens has a note about this, **Participants can't choose a language**. To let participants choose for themselves, point to the line above the first stage, click the button with a plus sign, and choose the **Language Chooser** interface from the **Utilities** section.
 
 The Language Chooser's heading, "Choose a language", is wording supplied by Network Canvas, and it is already translated into Spanish. Its editor also lists the protocol's languages, which can be managed there as on the **Languages** page. Click **Finished Editing**, and the Language Chooser becomes the first stage of the protocol.
 

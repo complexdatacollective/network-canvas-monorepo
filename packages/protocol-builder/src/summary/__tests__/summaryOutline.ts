@@ -7,7 +7,6 @@ const RECORDED_ATTRIBUTES = [
   'value',
   'aria-hidden',
   'data-attribute-type',
-  'data-number',
   'data-rule-part',
 ];
 

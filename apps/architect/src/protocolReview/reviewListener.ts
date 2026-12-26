@@ -47,7 +47,6 @@ const createSession = (store: ArchitectStore) => {
   const { protocol, edit } = createProtocolEditing(store);
   return createReviewSession(
     {
-      numbersStages: true,
       protocol,
       edit,
       review: protocolReview,

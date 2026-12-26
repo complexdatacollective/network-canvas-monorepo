@@ -108,7 +108,9 @@ describe('ProtocolValidationDialogReporter', () => {
     renderReporter();
     const dialog = await openRecoveryDialog();
 
-    const problems = within(dialog).getByRole('list', { name: 'Stage 1' });
+    const problems = within(dialog).getByRole('list', {
+      name: 'A stage without a name',
+    });
     expect(problems).toHaveTextContent('Name');
     expect(problems).toHaveTextContent('A required value is missing.');
     expect(dialog).not.toHaveTextContent('Too small');

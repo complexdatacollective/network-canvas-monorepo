@@ -37,7 +37,6 @@ import {
   setActiveProtocolId,
   setProtocolLockState,
 } from '~/ducks/modules/app';
-import { test as stagesTest } from '~/ducks/modules/protocol/stages';
 import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 import { openStage } from '~/protocolBuilder/editorDrafts';
 import { reviewSessionOf } from '~/protocolReview/reviewListener';
@@ -1001,165 +1000,12 @@ describe('decisions', () => {
     });
   });
 
-  it('numbers the stages a problem names as the protocol stands now', async () => {
-    await openProtocol(store);
-    vi.stubGlobal(
-      'fetch',
-      answering({
-        ...RESULT,
-        findings: [
-          makeFinding(
-            'dropWelcome',
-            [op('remove', `/stages/${WELCOME_STAGE_ID}`)],
-            {
-              stageId: WELCOME_STAGE_ID,
-              category: 'structure',
-            },
-          ),
-          makeFinding(
-            'finishCopy',
-            [op('set', `/stages/${FINISH_STAGE_ID}/content/en`, 'All done.')],
-            {
-              stageId: FINISH_STAGE_ID,
-              title: 'Stage 3 · Finish is abrupt.',
-              explanation:
-                'Stage 1 · Welcome promises more than Stage 3 · Finish.',
-              fix: {
-                summary: 'Reword Stage 3 · Finish.',
-                changes: ['Stage 3 · Finish: say the interview is over.'],
-                operations: [
-                  op(
-                    'set',
-                    `/stages/${FINISH_STAGE_ID}/content/en`,
-                    'All done.',
-                  ),
-                ],
-              },
-            },
-          ),
-        ],
-      }).fetchImpl,
-    );
-    await sessionOf(store).start();
-    await fixesChecked(store);
-    expect(findingOf(store, 'finishCopy')).toMatchObject({
-      title: 'Stage 3 · Finish is abrupt.',
-      location: { kind: 'stage', position: 3 },
-    });
-
-    await sessionOf(store).decide('dropWelcome', 'fix');
-    expect(findingOf(store, 'finishCopy')).toMatchObject({
-      title: 'Stage 2 · Finish is abrupt.',
-      explanation: 'Stage Welcome promises more than Stage 2 · Finish.',
-      fixSummary: 'Reword Stage 2 · Finish.',
-      fixChanges: ['Stage 2 · Finish: say the interview is over.'],
-      location: { kind: 'stage', position: 2 },
-    });
-  });
-
   it('refuses to re-decide a fix that holds; Undo is the way back', async () => {
     await reviewed(store);
     await sessionOf(store).decide('title', 'fix');
     expect(await sessionOf(store).decide('title', 'dismissed')).toEqual({
       ok: false,
       reason: 'fixed',
-    });
-  });
-});
-
-describe('stage numbers in the review’s text', () => {
-  const NUMBERED = makeFinding(
-    'numbered',
-    [
-      op(
-        'set',
-        `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text/en`,
-        'Name everyone you know',
-      ),
-    ],
-    {
-      stageId: NAMES_STAGE_ID,
-      title: 'Stage 2 · Names asks too little',
-      explanation: 'Stage 2 · Names comes after Stage 1 · Welcome.',
-      fix: {
-        summary: 'Reword Stage 2 · Names.',
-        changes: ['Stage 2 · Names: reword the first prompt'],
-        operations: [
-          op(
-            'set',
-            `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text/en`,
-            'Name everyone',
-          ),
-        ],
-      },
-    },
-  );
-  const REMOVES_WELCOME = makeFinding(
-    'remove-welcome',
-    [op('remove', `/stages/${WELCOME_STAGE_ID}`)],
-    { stageId: WELCOME_STAGE_ID, category: 'structure' },
-  );
-
-  const texts = () => {
-    const finding = findingOf(store, 'numbered');
-    return {
-      title: finding.title,
-      explanation: finding.explanation,
-      summary: finding.fixSummary,
-      changes: finding.fixChanges,
-      position:
-        finding.location.kind === 'stage' ? finding.location.position : null,
-    };
-  };
-
-  const reviewedWith = async (findings: Finding[]) => {
-    await openProtocol(store);
-    vi.stubGlobal('fetch', answering({ ...RESULT, findings }).fetchImpl);
-    await sessionOf(store).start();
-    await fixesChecked(store);
-  };
-
-  it('follow a stage the researcher deleted', async () => {
-    await reviewedWith([NUMBERED]);
-    store.dispatch(stagesTest.deleteStage(WELCOME_STAGE_ID));
-
-    expect(texts()).toEqual({
-      title: 'Stage 1 · Names asks too little',
-      explanation: 'Stage 1 · Names comes after Stage Welcome.',
-      summary: 'Reword Stage 1 · Names.',
-      changes: ['Stage 1 · Names: reword the first prompt'],
-      position: 1,
-    });
-  });
-
-  it('follow stages the researcher reordered', async () => {
-    await reviewedWith([NUMBERED]);
-    store.dispatch(stagesTest.moveStage(1, 0));
-
-    expect(texts()).toMatchObject({
-      title: 'Stage 1 · Names asks too little',
-      explanation: 'Stage 1 · Names comes after Stage 2 · Welcome.',
-      position: 1,
-    });
-  });
-
-  it('follow a stage another fix removed, and its Undo', async () => {
-    await reviewedWith([NUMBERED, REMOVES_WELCOME]);
-    expect(await sessionOf(store).decide('remove-welcome', 'fix')).toEqual({
-      ok: true,
-    });
-
-    expect(texts()).toMatchObject({
-      title: 'Stage 1 · Names asks too little',
-      changes: ['Stage 1 · Names: reword the first prompt'],
-      position: 1,
-    });
-
-    store.dispatch(timelineActions.undo());
-    expect(texts()).toMatchObject({
-      title: 'Stage 2 · Names asks too little',
-      changes: ['Stage 2 · Names: reword the first prompt'],
-      position: 2,
     });
   });
 });

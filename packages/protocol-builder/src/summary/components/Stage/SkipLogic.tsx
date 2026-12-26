@@ -3,7 +3,6 @@ import { useContext } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { SkipLogicDestination } from '@codaco/protocol-validation';
 
-import { useStageNumbers } from '../../../host/EditorHostProvider.tsx';
 import { getSkipLogicDestinationLabel } from '../../skipLogicDestination.ts';
 import { summaryMessages } from '../../summaryMessages.ts';
 import MiniTable from '../MiniTable.tsx';
@@ -21,7 +20,6 @@ type SkipLogicProps = {
 
 const SkipLogic = ({ skipLogic }: SkipLogicProps) => {
   const intl = useAppIntl();
-  const stageNumbers = useStageNumbers();
   const { protocol } = useContext(SummaryContext);
 
   if (!skipLogic) {
@@ -49,7 +47,6 @@ const SkipLogic = ({ skipLogic }: SkipLogicProps) => {
             })),
             destination,
             intl,
-            stageNumbers,
           ),
         ],
         [

@@ -152,13 +152,13 @@ const stageMessages = defineMessages({
     id: 'protocolBuilder.schemaProblem.elsewhereNothingThere',
     defaultMessage: 'A required setting has no value.',
     description:
-      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage leave a required setting there without a value. A stage is one step of an interview.',
+      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example Stage “Categorical Bin”), when the unsaved changes to the open stage leave a required setting there without a value. A stage is one step of an interview.',
   },
   elsewhereUnusable: {
     id: 'protocolBuilder.schemaProblem.elsewhereUnusable',
     defaultMessage: 'A setting has a value that is not allowed.',
     description:
-      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage make a setting there invalid. A stage is one step of an interview.',
+      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example Stage “Categorical Bin”), when the unsaved changes to the open stage make a setting there invalid. A stage is one step of an interview.',
   },
   unrecognised: {
     id: 'protocolBuilder.schemaProblem.unrecognised',

@@ -43,8 +43,6 @@ export type StageCheckInput = StageDraftParts &
     localization: LocalizationDeclaration | undefined;
     /** The name of a language, for a problem in the wording of one language. */
     languageName?: ((locale: LocaleTag) => string) | undefined;
-    /** Whether another stage is named with its number. */
-    stageNumbers?: boolean;
   }>;
 
 /** The one answer that Preview, the list of problems and Save all read. */
@@ -130,7 +128,7 @@ export async function checkStageDraft(
   } catch {
     return { ...UNCHECKED, uncheckedReason: UNCHECKED_MESSAGE };
   }
-  const { protocol, stageIndex, inserted } = candidate;
+  const { protocol, stageIndex } = candidate;
   const result = await validate(protocol);
   const issues: readonly ProtocolValidationIssue[] = result.success
     ? []
@@ -167,7 +165,6 @@ export async function checkStageDraft(
     const anchor = anchorOf(issue.path, {
       protocol,
       stageIndex,
-      inserted,
       wording: wordingKeys,
     });
     switch (anchor.kind) {
@@ -215,7 +212,7 @@ export async function checkStageDraft(
         elsewhere.push({
           key,
           place: anchor.place,
-          placeName: placeName(anchor.place, input.stageNumbers),
+          placeName: placeName(anchor.place),
           problem: elsewhereProblemSentence({
             code: issue.code,
             message: issue.message,

@@ -55,13 +55,7 @@ const renderStage = (type: string) =>
     <SummaryContext.Provider
       value={{ protocol, protocolName: protocol.name, index: [] }}
     >
-      <Stage
-        id="stage"
-        label="A stage"
-        stageNumber={1}
-        type={type}
-        configuration={{}}
-      />
+      <Stage id="stage" label="A stage" type={type} configuration={{}} />
     </SummaryContext.Provider>,
   );
 
@@ -89,7 +83,6 @@ describe('Protocol Summary stage', () => {
         <Stage
           id="stage"
           label="A stage"
-          stageNumber={1}
           type="NameGenerator"
           configuration={{ subject: { entity: 'node', types: [PERSON] } }}
         />
@@ -126,7 +119,6 @@ describe('Protocol Summary stage', () => {
         <Stage
           id="finish"
           label="End of the interview"
-          stageNumber={2}
           type="FinishSession"
           configuration={{
             mode: 'confirmation',
@@ -171,7 +163,6 @@ describe('Protocol Summary stage', () => {
         <Stage
           id="finish"
           label="End of the interview"
-          stageNumber={2}
           type="FinishSession"
           configuration={{
             mode: 'automatic',
@@ -202,7 +193,6 @@ describe('Protocol Summary stage', () => {
         <Stage
           id="languages"
           label="Languages"
-          stageNumber={1}
           type="LanguageChooser"
           configuration={{ title: { en: 'Choose a language' } }}
         />
@@ -223,7 +213,6 @@ describe('Protocol Summary stage', () => {
         <Stage
           id="roster"
           label="Classmates"
-          stageNumber={3}
           type="NameGeneratorRoster"
           configuration={{ panelTitle: { en: 'Your classmates' } }}
         />
@@ -270,7 +259,6 @@ describe('Protocol Summary rules that compare the result of a function', () => {
           <Stage
             id="stage"
             label="A stage"
-            stageNumber={1}
             type="Sociogram"
             configuration={{
               functions: {
@@ -343,7 +331,6 @@ describe('Protocol Summary rules about the number of edges of a node', () => {
           <Stage
             id="stage"
             label="A stage"
-            stageNumber={1}
             type="Sociogram"
             configuration={{
               functions: {
@@ -393,7 +380,6 @@ describe('Protocol Summary edge labels participants see', () => {
         <Stage
           id="stage"
           label="A stage"
-          stageNumber={1}
           type={type}
           configuration={configuration}
         />
@@ -472,7 +458,6 @@ describe('Protocol Summary edge labels participants see', () => {
           <Stage
             id="stage"
             label="A stage"
-            stageNumber={1}
             type="Narrative"
             configuration={{
               subject: { entity: 'node', types },
@@ -646,7 +631,6 @@ describe('Protocol Summary node types a Network Composer adds', () => {
         <Stage
           id="stage"
           label="A stage"
-          stageNumber={1}
           type="NetworkComposer"
           configuration={{
             nodes: [
@@ -704,7 +688,6 @@ describe('Protocol Summary stage wording that the interview fills in', () => {
         <Stage
           id="generator"
           label="Friends"
-          stageNumber={4}
           type="NameGenerator"
           configuration={{
             minNodesNotice: {
@@ -755,7 +738,6 @@ describe('Protocol Summary form text that shows values', () => {
         <Stage
           id="alter-form"
           label="About each person"
-          stageNumber={5}
           type="AlterForm"
           configuration={{
             subject: { entity: 'node', types: [PERSON] },
@@ -823,7 +805,6 @@ describe('Protocol Summary form text', () => {
         <Stage
           id="ego-form"
           label="Your situation"
-          stageNumber={2}
           type="EgoForm"
           configuration={{
             form: {
@@ -899,7 +880,6 @@ describe('Protocol Summary form text', () => {
         <Stage
           id="ego-form"
           label="وضعك"
-          stageNumber={2}
           type="EgoForm"
           configuration={{
             form: {
@@ -957,7 +937,6 @@ describe('Protocol Summary text that reads by a number answer', () => {
         <Stage
           id="hours"
           label="Hodiny"
-          stageNumber={6}
           type="Information"
           configuration={{
             content: {
@@ -1010,7 +989,6 @@ describe('Protocol Summary layouts', () => {
         <Stage
           id="stage"
           label="A stage"
-          stageNumber={1}
           type={type}
           configuration={configuration}
         />
@@ -1107,7 +1085,6 @@ describe('Protocol Summary layouts', () => {
           <Stage
             id="stage"
             label="A stage"
-            stageNumber={1}
             type={type}
             configuration={configuration}
           />
@@ -1183,7 +1160,6 @@ describe('Protocol Summary layouts', () => {
             <Stage
               id="stage"
               label="A stage"
-              stageNumber={1}
               type="NameGenerator"
               configuration={{}}
             />
@@ -1234,7 +1210,6 @@ describe('Protocol Summary layouts', () => {
             <Stage
               id="stage"
               label="A stage"
-              stageNumber={1}
               type="NameGenerator"
               configuration={{}}
             />

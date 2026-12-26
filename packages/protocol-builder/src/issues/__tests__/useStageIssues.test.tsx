@@ -814,9 +814,9 @@ describe('<Issues /> problems elsewhere', () => {
   const CATEGORICAL_BIN = createMessageError(
     {
       id: 'issuesTest.placeStage',
-      defaultMessage: 'Stage {position, number}: {stageName}',
+      defaultMessage: 'Stage “{stageName}”',
     },
-    { position: 12, stageName: 'Categorical Bin' },
+    { stageName: 'Categorical Bin' },
   );
 
   const elsewhereStore = (
@@ -832,7 +832,7 @@ describe('<Issues /> problems elsewhere', () => {
     place: {
       kind: 'stage',
       stageId: 'categorical-bin',
-      position: 12,
+      index: 11,
       label: 'Categorical Bin',
     },
     placeName: CATEGORICAL_BIN,
@@ -864,7 +864,7 @@ describe('<Issues /> problems elsewhere', () => {
     ).toBeVisible();
     const [row] = screen.getAllByTestId('issue-elsewhere');
     expect(row).toHaveTextContent(
-      'Stage 12: Categorical Bin - A Categorical Bin can show at most 10 bins.',
+      'Stage “Categorical Bin” - A Categorical Bin can show at most 10 bins.',
     );
     // Going to the other stage would leave this one, and lose the change that
     // causes the problem with it: the row leads nowhere.

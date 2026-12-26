@@ -382,13 +382,11 @@ const requestFromOwnModel = async (
     protocol,
     onProgress,
   }: Omit<ReviewRequestInput, 'provider'>,
-  stageNumbers: boolean,
   signal: AbortSignal,
 ): Promise<RunOutcome> => {
   const answer = await requestOwnModelReview({
     settings: ownModel,
     request: { locale: written, studyContext, protocol },
-    stageNumbers,
     signal,
     onProgress,
   });
@@ -426,7 +424,7 @@ const wasAccepted = (sending: Promise<FeedbackSendOutcome>) =>
 export function createReviewSession(
   host: Pick<
     ProtocolEditorHost,
-    'protocol' | 'edit' | 'review' | 'reportError' | 'numbersStages'
+    'protocol' | 'edit' | 'review' | 'reportError'
   >,
   { locale, openStage, onEvent }: ReviewSessionOptions,
 ): ReviewSession {
@@ -494,9 +492,7 @@ export function createReviewSession(
       described.review !== review ||
       described.checks !== checks
     ) {
-      const findings = review
-        ? describeFindings(protocol, review, checks, host.numbersStages)
-        : [];
+      const findings = review ? describeFindings(protocol, review, checks) : [];
       described = {
         protocol,
         review,
@@ -929,8 +925,7 @@ export function createReviewSession(
     if (target.provider === OWN_MODEL) {
       const { settings: ownModel } = target;
       if (ownModel === null) return refuse('missing_own_model');
-      request = (input, signal) =>
-        requestFromOwnModel(ownModel, input, host.numbersStages, signal);
+      request = (input, signal) => requestFromOwnModel(ownModel, input, signal);
     } else {
       request = (input, signal) => requestFrom(target.provider, input, signal);
     }

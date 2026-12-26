@@ -148,7 +148,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.review.popover.meta',
     defaultMessage: '{severity} · {location}',
     description:
-      'A problem’s severity and where it is, under its title in the list. {severity} is a word such as "Serious"; {location} is a place such as "Stage 10 · Who knows whom". The dot is a separator.',
+      'A problem’s severity and where it is, under its title in the list. {severity} is a word such as "Serious"; {location} is a place such as "Stage · Who knows whom". The dot is a separator.',
   },
   fixed: {
     id: 'protocolBuilder.review.popover.fixed',
@@ -485,7 +485,7 @@ const ReviewPopoverContent = ({
   place = null,
 }: ReviewPopoverContentProps) => {
   const intl = useAppIntl();
-  const { appName, numbersStages, review } = useEditorHost();
+  const { appName, review } = useEditorHost();
   const canChoose = !useEditorReadOnly();
   const { run, summary, findings, counts } = useReviewSessionState(session);
   // Opened where the researcher is fixing problems themselves, the list
@@ -626,7 +626,7 @@ const ReviewPopoverContent = ({
     const status = finding.status === 'undecided' ? null : finding.status;
     const link =
       finding.status === 'mine' || finding.status === 'done'
-        ? formatLocationLink(intl, finding.fixPlace, { numbersStages })
+        ? formatLocationLink(intl, finding.fixPlace)
         : null;
     return (
       <li
@@ -651,9 +651,7 @@ const ReviewPopoverContent = ({
             <span className="text-sm text-current/70">
               {intl.formatMessage(messages.meta, {
                 severity: intl.formatMessage(severityMessage(finding.severity)),
-                location: formatLocation(intl, finding.location, {
-                  numbersStages,
-                }),
+                location: formatLocation(intl, finding.location),
               })}
             </span>
           </span>

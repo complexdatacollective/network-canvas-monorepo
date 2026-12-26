@@ -4,7 +4,6 @@ import React, { useContext, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { cx } from '@codaco/fresco-ui/utils/cva';
 import { getIllustrationSettings } from '@codaco/interface-images/illustrationSettings';
 import {
   type FamilyPedigreeNominationPrompt,
@@ -20,7 +19,6 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
-import { useStageNumbers } from '../../../host/EditorHostProvider.tsx';
 import StagePicture from '../../../interfaces/StagePicture.tsx';
 import { summaryMessages } from '../../summaryMessages.ts';
 import DualLink from '../DualLink.tsx';
@@ -228,18 +226,10 @@ type StageProps = {
   configuration: StageConfiguration;
   id: string;
   label: string;
-  stageNumber: number;
   type: string;
 };
-const StageContent = ({
-  configuration,
-  id,
-  label,
-  stageNumber,
-  type,
-}: StageProps) => {
+const StageContent = ({ configuration, id, label, type }: StageProps) => {
   const intl = useAppIntl();
-  const showsNumber = useStageNumbers();
   const { index, protocol } = useContext(SummaryContext);
   const multilingual = useMultilingualSummary();
   const stageVariables = variablesOnStage(index)(id).toSorted((a, b) =>
@@ -323,16 +313,7 @@ const StageContent = ({
     <PrintedPage id={`stage-${id}`}>
       <div className="flex items-center">
         <div className="me-5 flex-1">
-          <div
-            className={cx(
-              'flex items-center text-2xl font-bold',
-              showsNumber &&
-                'before:bg-cyber-grape before:me-5 before:flex before:size-19 before:flex-none before:items-center before:justify-center before:rounded-full before:[font-family:var(--heading-font)] before:text-white before:content-[attr(data-number)]',
-            )}
-            data-number={
-              showsNumber ? intl.formatNumber(stageNumber) : undefined
-            }
-          >
+          <div className="flex items-center text-2xl font-bold">
             {/* A stage name may be one long word; it breaks rather than
                 widening the page. */}
             <Heading level="h1" className="min-w-0 wrap-anywhere">

@@ -61,6 +61,39 @@ describe('mapItems', () => {
     expect(items[3]).toMatchObject({ finish: 'ineligible', links: [] });
   });
 
+  it('says which stages have a filter', () => {
+    const narrative = {
+      type: 'Narrative' as const,
+      label: 'Map',
+      subject: { entity: 'node' as const, types: [] },
+      background: {},
+    };
+    const preset = { id: testId('preset'), label: { en: 'All' } };
+    const stages = [
+      information('page'),
+      {
+        id: testId('census'),
+        type: 'DyadCensus',
+        label: 'Census',
+        subject: { entity: 'node', type: testTypeId('person') },
+        prompts: [],
+        filter,
+      },
+      { ...narrative, id: testId('all'), presets: [preset] },
+      {
+        ...narrative,
+        id: testId('some'),
+        presets: [preset, { ...preset, id: testId('other'), filter }],
+      },
+    ] as unknown as CurrentProtocol['stages'];
+
+    expect(
+      stagesOf(mapItems({ stages, codebook: {} })).map(
+        ({ hasFilter }) => hasFilter,
+      ),
+    ).toEqual([false, true, false, true]);
+  });
+
   it('gives a stage the colors of its own types and its background', () => {
     const person = testTypeId('person');
     const [stage] = stagesOf(
@@ -177,6 +210,7 @@ describe('targetOf', () => {
     type: 'Information',
     label: id,
     picture: { colors: {}, background: 'circles' },
+    hasFilter: false,
     links: [{ to: 'next' }],
   });
   const items = [stage('one'), stage('two'), stage('three')];

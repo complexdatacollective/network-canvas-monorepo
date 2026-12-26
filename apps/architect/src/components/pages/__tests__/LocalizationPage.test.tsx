@@ -73,7 +73,7 @@ const tableButton = (name: string) =>
     { name },
   );
 
-const FRENCH_CONTENT = /^Stage 1 .*\bConfigure content French$/;
+const FRENCH_CONTENT = /^Stage · Welcome .*\bConfigure content French$/;
 
 const closedCell = (name: RegExp) => screen.getByRole('button', { name });
 

@@ -316,8 +316,6 @@ const readAnswer = (
 type RequestOwnModelReviewOptions = {
   settings: OwnModelSettings;
   request: ReviewMaterial;
-  /** Whether the researcher's app shows numbers on its stages. */
-  stageNumbers?: boolean;
   signal: AbortSignal;
   /**
    * Characters received so far of the model's answer (`received`) and of its
@@ -336,7 +334,6 @@ type RequestOwnModelReviewOptions = {
 export const requestOwnModelReview = async ({
   settings,
   request,
-  stageNumbers,
   signal,
   onProgress,
   fetchImpl = fetch,
@@ -369,7 +366,7 @@ export const requestOwnModelReview = async ({
     { role: 'system', content: REVIEW_SYSTEM_PROMPT },
     {
       role: 'user',
-      content: `${buildReviewMessage(request, stageNumbers)}
+      content: `${buildReviewMessage(request)}
 
 Answer with one JSON object and nothing else: no text before or after it, and no code fence. It must match this JSON Schema:
 ${JSON.stringify(REVIEW_OUTPUT_SCHEMA)}`,

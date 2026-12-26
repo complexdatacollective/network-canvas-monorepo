@@ -100,7 +100,7 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
       </>
     );
   };
-  const header = () => <StageEditorHeader stageId={stageId} />;
+  const header = () => <StageEditorHeader />;
   function Editor() {
     const { adapter } = useEditorHost();
     return (
@@ -300,7 +300,7 @@ describe('a save refused for problems in the stage and elsewhere', () => {
       within(elsewhere)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual([expect.stringMatching(/^Stage \d+: Categorical Bin/)]);
+    ).toEqual([expect.stringMatching(/^Stage “Categorical Bin”/)]);
     expect(getProtocol(store.getState())).toBe(before);
   });
 });

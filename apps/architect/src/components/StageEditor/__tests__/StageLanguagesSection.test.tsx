@@ -2,7 +2,6 @@ import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useMemo } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -116,17 +115,13 @@ const chrome = ({
   />
 );
 
-const headerFor = (stageId: string | null) => () => (
-  <StageEditorHeader stageId={stageId} />
-);
+const header = () => <StageEditorHeader />;
 
 /** The editor on the saved language chooser, or on `target` when given. */
 function Editor({
   target = savedTarget,
 }: Readonly<{ target?: StageEditTarget }>) {
   const { adapter } = useEditorHost();
-  const stageId = 'sectionId' in target ? STAGE_ID : null;
-  const header = useMemo(() => headerFor(stageId), [stageId]);
   return (
     <ProtocolBuilder adapter={adapter} protocolId={PROTOCOL_ID}>
       <StageEditor

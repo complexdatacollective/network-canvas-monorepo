@@ -244,7 +244,11 @@ const shows =
 
 /** An edit left one setting with an attribute that no longer exists. */
 export const WhileEditingOneError: Story = {
-  play: shows(/^Stage 30/, /^Prompt 1$/, /not in the codebook/),
+  play: shows(
+    /^Stage “Contact Frequency”$/,
+    /^Prompt 1$/,
+    /not in the codebook/,
+  ),
 };
 
 /** One missing node type causes a problem in every place that uses it. */
@@ -252,7 +256,7 @@ export const WhileEditingManyErrors: Story = {
   args: { problem: 'a node type missing' },
   play: async (context) => {
     await shows(
-      /^Stage 7/,
+      /^Stage “Quick Add Name Generator”$/,
       /^Quick add$/,
       /^Edge type “visits” in the codebook$/,
     )?.(context);

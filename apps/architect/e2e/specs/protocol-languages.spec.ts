@@ -430,10 +430,9 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(table.locator('th[scope="row"]')).toHaveText(
     rowHeaders(WELCOME_TEXT_ROWS, 'tagged'),
   );
-  // A stage is headed by its position, its name and
-  // its interface, and its name links to it.
+  // A stage is headed by its name and its interface, and its name links to it.
   await expect(
-    table.getByRole('rowheader', { name: 'Stage 1 · Welcome · Information' }),
+    table.getByRole('rowheader', { name: 'Stage · Welcome · Information' }),
   ).toBeVisible();
   await expect(
     table.getByRole('link', { name: STAGE_NAME, exact: true }),
@@ -870,7 +869,9 @@ for (const withValues of [false, true]) {
         .getByRole('cell')
         .filter({
           has: page.getByRole('button', {
-            name: new RegExp(`^Stage 1 .*Configure content ${language}$`),
+            name: new RegExp(
+              `^Stage · Welcome .*Configure content ${language}$`,
+            ),
           }),
         });
       await expect(cell).toHaveCount(1);

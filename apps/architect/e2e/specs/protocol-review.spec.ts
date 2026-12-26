@@ -928,9 +928,9 @@ test.describe('results', () => {
     const rows = problemList(popover).getByRole('listitem');
     await expect(rows).toHaveCount(4);
     await expect(rows).toHaveText([
-      /The first prompt is vague\s*Serious · Stage 2 · Names/,
-      /The second prompt has no limit on how many to name\s*Worth fixing · Stage 2 · Names/,
-      /The closing stage repeats the welcome\s*Worth fixing · Stage 3 · Finish/,
+      /The first prompt is vague\s*Serious · Stage · Names/,
+      /The second prompt has no limit on how many to name\s*Worth fixing · Stage · Names/,
+      /The closing stage repeats the welcome\s*Worth fixing · Stage · Finish/,
       /Nothing answers the research question\s*Suggestion · Whole protocol/,
     ]);
     await expect(
@@ -1095,7 +1095,7 @@ test.describe('results', () => {
 
     const view = await openProblem(page, popover, title);
     await expect(
-      view.getByText('Stage 2 · Names: require at least two names'),
+      view.getByText('Stage Names: require at least two names'),
     ).toBeVisible();
     await fixForMe(view).click();
 

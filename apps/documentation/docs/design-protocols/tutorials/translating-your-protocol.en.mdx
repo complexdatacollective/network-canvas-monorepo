@@ -121,7 +121,7 @@ When a regional variant of one of these languages is added, or a protocol is cre
 
 #### When the default language has no supplied wording
 
-Before the protocol can be downloaded, every translatable string that is shown during the interview must have wording in the default language. Network Canvas's wording for that language counts. When the default language is one for which Network Canvas supplies no wording, such as Mexican Spanish or Japanese, the protocol can still be edited and saved, but a notice on the stage list explains that it can't be downloaded yet. Architect refuses to download it until one of the following is done:
+Before the protocol can be downloaded, every translatable string that is shown during the interview must have wording in the default language. Network Canvas's wording for that language counts. When the default language is one for which Network Canvas supplies no wording, such as Mexican Spanish or Japanese, the protocol can still be edited and saved, but a notice explains that it can't be downloaded yet. To read the notice, click the issues button at the bottom of the **Stages** page. Architect refuses to download it until one of the following is done:
 
 - The supplied wording is translated into the default language. The notice's **Show the wording to translate** link opens the translation table showing the translatable strings that have no translation in that language.
 - A language for which Network Canvas supplies wording, such as Spanish, is made the default.
@@ -138,7 +138,7 @@ A supplied translation can be edited like any other translation.
 
 A protocol whose default language has no supplied wording needs a **fallback language**. An update to Network Canvas can add text to the interview, such as a new message. A protocol written before the update has no translation of the new wording, so participants see the wording supplied by Network Canvas. To choose the language, the languages are tried in the order described in [The default language and which translation participants see](#the-default-language-and-which-translation-participants-see), up to and including the default language: the participant's own language, a closely related language, another language that their browser lists, and then the default language. The wording is shown in the first of these languages for which Network Canvas supplies wording. When there is none, participants see the wording in the fallback language, and not in another language of the protocol.
 
-The fallback language is chosen from the **Fallback language** list on the **Languages** page. The list appears only while the default language has no supplied wording. It offers every language for which Network Canvas supplies wording, whether or not it is one of the protocol's languages. The protocol can't be downloaded until a fallback language is chosen. While supplied wording is still to be translated into the default language, the notice on the stage list asks for that translation; after that, it asks for the fallback language. Making a language for which Network Canvas supplies wording the default removes the fallback language, because participants then see that wording in the default language.
+The fallback language is chosen from the **Fallback language** list on the **Languages** page. The list appears only while the default language has no supplied wording. It offers every language for which Network Canvas supplies wording, whether or not it is one of the protocol's languages. The protocol can't be downloaded until a fallback language is chosen. While supplied wording is still to be translated into the default language, the notice asks for that translation; after that, it asks for the fallback language. Making a language for which Network Canvas supplies wording the default removes the fallback language, because participants then see that wording in the default language.
 
 ### The default language and which translation participants see
 
@@ -195,12 +195,12 @@ A language can only be changed into one that the protocol does not already have,
 Although missing translations do not prevent a protocol from being used, they should be completed before data collection begins. Architect indicates them in three places:
 
 - The **Languages** link in the navigation bar carries a warning symbol.
-- The stage list shows a note naming the languages with missing translations. Its **Show missing translations** link opens the translation table showing every translatable string that lacks a translation.
+- On the **Stages** page, the issues button opens a list with a note that names the languages with missing translations. Its **Show missing translations** link opens the translation table showing every translatable string that lacks a translation.
 - On the **Languages** page, each language with missing translations has a **Missing translations** badge. The translatable strings that are missing from a language can be listed by opening the translation table and choosing, for example, **Missing Spanish** under **Translations to show**.
 
-When a protocol has more than one language but no Language Chooser stage, the stage list shows a second note, **Participants can't choose a language**. Omitting a Language Chooser is a legitimate design choice, so this note can be dismissed for the protocol.
+When a protocol has more than one language but no Language Chooser stage, the same list has a second note, **Participants can't choose a language**. Omitting a Language Chooser is a legitimate design choice, so this note can be dismissed for the protocol.
 
-![The two notes at the top of the stage list: one reports that some wording is not yet translated into Spanish, and the other that participants cannot choose a language.](/assets/img/architect/localization/stage-list-notes.png)
+![The list that the issues button opens, with two notes: one reports that some wording is not yet translated into Spanish, and the other that participants cannot choose a language.](/assets/img/architect/localization/stage-list-notes.png)
 
 ## The translation table
 

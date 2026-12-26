@@ -153,10 +153,10 @@ const TOO_MANY_BINS: readonly ElsewhereProblem[] = [
     place: {
       kind: 'stage',
       stageId: 'categorical-bin',
-      position: 12,
+      index: 11,
       label: 'Categorical Bin',
     },
-    placeName: 'Stage 12: How often do you see each of these people?',
+    placeName: 'Stage “How often do you see each of these people?”',
     problem: 'A Categorical Bin can show at most 10 bins.',
   },
 ];

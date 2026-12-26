@@ -5453,11 +5453,7 @@
   },
   "protocolBuilder.languages.textPlaces.stage": {
     "defaultMessage": "Stage",
-    "description": "As stagePosition, in an app that does not number the stages: begins the heading of a group of rows in the translation table, before the stage’s name, as in “Stage · Welcome · Information”, and names the stage in the message shown when saving the translations is refused."
-  },
-  "protocolBuilder.languages.textPlaces.stagePosition": {
-    "defaultMessage": "Stage {position, number}",
-    "description": "Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage 4 · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused. position is the stage’s place in the protocol, counting from 1."
+    "description": "Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused."
   },
   "protocolBuilder.languages.textPlaces.unnamed": {
     "defaultMessage": "Untitled",
@@ -5537,7 +5533,7 @@
   },
   "protocolBuilder.languages.translationTable.groupHeadingDetail": {
     "defaultMessage": "<muted>{place}</muted> · <title>{name}</title> · <muted>{detail}</muted>",
-    "description": "Heading of a group of rows in the translation table, naming the stage or codebook entry that contains their localized strings. For a stage, place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. For a codebook entry, place is “Codebook”; name is the name of the node type or edge type, which links to it; detail is “node type” or “edge type”. Keep the tags around the same parts."
+    "description": "Heading of a group of rows in the translation table, naming the stage or codebook entry that contains their localized strings. For a stage, place is “Stage”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. For a codebook entry, place is “Codebook”; name is the name of the node type or edge type, which links to it; detail is “node type” or “edge type”. Keep the tags around the same parts."
   },
   "protocolBuilder.languages.translationTable.interfaceTextWithoutDefaultLanguage": {
     "defaultMessage": "This string must be written in {language}, the protocol’s default language.",
@@ -5601,11 +5597,11 @@
   },
   "protocolBuilder.languages.translationTable.problemInNamedPlace": {
     "defaultMessage": "Saving these translations would leave a problem in {place}, “{name}”, so nothing was saved. Details: {details}",
-    "description": "Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names the kind of place, such as “Stage 3” or “Node type”, and name is its name, such as the stage’s name. details is the technical description of the problem, in English, kept for support."
+    "description": "Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names the kind of place, such as “Stage” or “Node type”, and name is its name, such as the stage’s name. details is the technical description of the problem, in English, kept for support."
   },
   "protocolBuilder.languages.translationTable.problemInPlace": {
     "defaultMessage": "Saving these translations would leave a problem in {place}, so nothing was saved. Details: {details}",
-    "description": "Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names that place, such as “Stage 3” or “Node type”. details is the technical description of the problem, in English, kept for support."
+    "description": "Shown above the translation table when saving is refused because the translations would break a rule of the protocol in a place that is not one of the table’s cells. place names that place, such as “Stage” or “Node type”. details is the technical description of the problem, in English, kept for support."
   },
   "protocolBuilder.languages.translationTable.progressCount": {
     "defaultMessage": "{translated, number} of {total, number}",
@@ -6766,10 +6762,6 @@
   "protocolBuilder.narrativePedigree.sourceProblemTitle": {
     "defaultMessage": "This stage has no family to show",
     "description": "Heading of the warning shown when the stage this one was pointed at can no longer be used. The sentence under it says which of the three things went wrong."
-  },
-  "protocolBuilder.narrativePedigree.sourceStageOption": {
-    "defaultMessage": "Stage {position, number} — {stageLabel}",
-    "description": "One Family Pedigree stage offered as the one this stage draws its family from. position is where that stage will sit in the finished interview, counting from one; stageLabel is the researcher’s own name for it and is not translated. The number is shown because two stages may carry the same name."
   },
   "protocolBuilder.narrativePedigree.sourceTitle": {
     "defaultMessage": "Pedigree source",
@@ -9511,10 +9503,6 @@
     "defaultMessage": "Answer that two twins are identical.",
     "description": "Hint under the setting holding the identical answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
   },
-  "protocolBuilder.presentation.numberedStage": {
-    "defaultMessage": "{position, number}. {label}",
-    "description": "Complete presentation message. Preserve authored values; the translator controls spacing and punctuation."
-  },
   "protocolBuilder.presentation.sortOrder": {
     "defaultMessage": "<property></property> <direction>({directionLabel})</direction>",
     "description": "Complete presentation message. Preserve authored values; the translator controls spacing and punctuation."
@@ -10635,13 +10623,9 @@
     "defaultMessage": "Open codebook",
     "description": "Link from a problem found by the automated protocol review to the Codebook page, where the researcher will fix it themselves."
   },
-  "protocolBuilder.review.location.openStage": {
-    "defaultMessage": "Open stage {position, number}",
-    "description": "Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves. {position} is the stage’s number on the Stages screen."
-  },
   "protocolBuilder.review.location.openStageWithoutNumber": {
     "defaultMessage": "Open stage",
-    "description": "Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves, in an app that does not number the stages."
+    "description": "Link from a problem found by the automated protocol review to the stage it is about, which the researcher will fix themselves."
   },
   "protocolBuilder.review.location.openStages": {
     "defaultMessage": "Open stages",
@@ -10651,13 +10635,9 @@
     "defaultMessage": "Whole protocol",
     "description": "Where in the protocol a problem found by the automated protocol review is: no one stage or type, but the protocol as a whole."
   },
-  "protocolBuilder.review.location.stage": {
-    "defaultMessage": "Stage {position, number} · {label}",
-    "description": "Where in the protocol a problem found by the automated protocol review is: one stage. {position} is the stage’s number on the Stages screen; {label} is the stage’s name as the researcher wrote it. The dot is a separator."
-  },
   "protocolBuilder.review.location.stageWithoutNumber": {
     "defaultMessage": "Stage · {label}",
-    "description": "Where in the protocol a problem found by the automated protocol review is: one stage, in an app that does not number the stages. {label} is the stage’s name as the researcher wrote it. The dot is a separator."
+    "description": "Where in the protocol a problem found by the automated protocol review is: one stage. {label} is the stage’s name as the researcher wrote it. The dot is a separator."
   },
   "protocolBuilder.review.notice.allSpentBody": {
     "defaultMessage": "This is a free experimental service with a fixed budget for each provider, shared by everyone who uses it. Every provider’s budget has been spent.",
@@ -10897,7 +10877,7 @@
   },
   "protocolBuilder.review.popover.meta": {
     "defaultMessage": "{severity} · {location}",
-    "description": "A problem’s severity and where it is, under its title in the list. {severity} is a word such as \"Serious\"; {location} is a place such as \"Stage 10 · Who knows whom\". The dot is a separator."
+    "description": "A problem’s severity and where it is, under its title in the list. {severity} is a word such as \"Serious\"; {location} is a place such as \"Stage · Who knows whom\". The dot is a separator."
   },
   "protocolBuilder.review.popover.mine": {
     "defaultMessage": "For you to fix",
@@ -12277,11 +12257,11 @@
   },
   "protocolBuilder.schemaProblem.elsewhereNothingThere": {
     "defaultMessage": "A required setting has no value.",
-    "description": "Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage leave a required setting there without a value. A stage is one step of an interview."
+    "description": "Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example Stage “Categorical Bin”), when the unsaved changes to the open stage leave a required setting there without a value. A stage is one step of an interview."
   },
   "protocolBuilder.schemaProblem.elsewhereUnusable": {
     "defaultMessage": "A setting has a value that is not allowed.",
-    "description": "Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage make a setting there invalid. A stage is one step of an interview."
+    "description": "Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example Stage “Categorical Bin”), when the unsaved changes to the open stage make a setting there invalid. A stage is one step of an interview."
   },
   "protocolBuilder.schemaProblem.invalidElement": {
     "defaultMessage": "{fieldLabel} holds an entry this stage cannot use.",
@@ -12441,7 +12421,7 @@
   },
   "protocolBuilder.shell.elsewhereProblem": {
     "defaultMessage": "{place} — {problem}",
-    "description": "Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example “Stage 12: Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon."
+    "description": "Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example Stage “Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon."
   },
   "protocolBuilder.shell.formUnavailableRefusal": {
     "defaultMessage": "This stage could not be saved because its form is no longer available. Reopen the stage and try again.",
@@ -12587,10 +12567,6 @@
     "defaultMessage": "Next available stage",
     "description": "Display of a skip-logic destination, preserving the authored stage label."
   },
-  "protocolBuilder.skipDestination.stage": {
-    "defaultMessage": "Stage {position, number} — {label}",
-    "description": "Display of a skip-logic destination, preserving the authored stage label."
-  },
   "protocolBuilder.skipDestination.unknown": {
     "defaultMessage": "Unknown stage",
     "description": "Display of a skip-logic destination, preserving the authored stage label."
@@ -12679,10 +12655,6 @@
     "defaultMessage": "Next available stage",
     "description": "The default destination offered when a researcher says where an interview continues after a stage is skipped: whichever stage comes next and is not itself skipped. A stage is one step of an interview."
   },
-  "protocolBuilder.skipLogicDestination.stageOption": {
-    "defaultMessage": "Stage {position, number} — {stageLabel}",
-    "description": "One stage offered as the destination an interview continues at. position is where that stage will sit in the finished interview, counting from one; stageLabel is the researcher’s own name for it and is not translated."
-  },
   "protocolBuilder.skipLogicDestination.unavailableOption": {
     "defaultMessage": "A destination that is no longer available",
     "description": "Shown as the current, unselectable choice when the stage’s stored destination is one this control can no longer offer and cannot describe more precisely than this."
@@ -12697,11 +12669,7 @@
   },
   "protocolBuilder.skipLogicDestination.untitledStage": {
     "defaultMessage": "Untitled stage",
-    "description": "As untitledStageOption, in an app that shows no numbers on its stages."
-  },
-  "protocolBuilder.skipLogicDestination.untitledStageOption": {
-    "defaultMessage": "Stage {position, number} — Untitled stage",
-    "description": "The same offered destination as stageOption, for a stage the researcher has not named yet, so there is no name to show. position is where that stage will sit in the finished interview, counting from one."
+    "description": "A stage offered as the destination an interview continues at, where the researcher has not named the stage yet, so there is no name to show."
   },
   "protocolBuilder.slotVariable.draftBoundElsewhereRefusal": {
     "defaultMessage": "\"{attributeName}\" already records another of this stage’s answers, so it cannot record this one as well. Choose another attribute.",
@@ -13007,21 +12975,13 @@
     "defaultMessage": "The protocol’s settings",
     "description": "Names the protocol’s own settings (its languages and shared wording, for example) in a list of problems that the open stage’s unsaved changes cause."
   },
-  "protocolBuilder.stageCheck.placeStage": {
-    "defaultMessage": "Stage {position, number}: {stageName}",
-    "description": "Names another stage of the interview in a list of problems that the open stage’s unsaved changes cause. position is the stage’s place in the interview, counted from 1; stageName is its name in the language being edited. A stage is one step of an interview."
-  },
   "protocolBuilder.stageCheck.placeStageByName": {
     "defaultMessage": "Stage “{stageName}”",
-    "description": "As placeStage, in an app that shows no numbers on its stages. stageName is the stage’s name."
+    "description": "Names another stage of the interview in a list of problems that the open stage’s unsaved changes cause. stageName is the stage’s name. A stage is one step of an interview."
   },
   "protocolBuilder.stageCheck.placeStageOrder": {
     "defaultMessage": "The order of the stages",
     "description": "Names the order of the interview’s stages in a list of problems that the open stage’s unsaved changes cause."
-  },
-  "protocolBuilder.stageCheck.placeStageUnnamed": {
-    "defaultMessage": "Stage {position, number}",
-    "description": "As placeStage, for a stage that has no name. position is the stage’s place in the interview, counted from 1."
   },
   "protocolBuilder.stageCheck.placeStageWithoutName": {
     "defaultMessage": "A stage without a name",
@@ -13267,10 +13227,6 @@
     "defaultMessage": "Documentation",
     "description": "Link beside the name of the stage being edited, to the documentation for this type of interview interface."
   },
-  "protocolBuilder.stageTitle.position": {
-    "defaultMessage": "Stage {index, number} of {total, number}",
-    "description": "Where the stage being edited sits in the interview, shown above its name. index is one-based. A stage is one step of an interview."
-  },
   "protocolBuilder.stageTitle.stageType": {
     "defaultMessage": "Stage type",
     "description": "Small label below the name of the stage being edited, above the name of its type, such as “Ego Form” or “Sociogram”. A stage is one step of an interview. The Walkthrough and Documentation buttons, which are about this type of stage, follow it."
@@ -13342,6 +13298,10 @@
   "protocolBuilder.stagesMap.finishOrder": {
     "defaultMessage": "The stages that end the interview have to stay together after all other stages.",
     "description": "Reason why a stage cannot be moved to a place."
+  },
+  "protocolBuilder.stagesMap.hasFilter": {
+    "defaultMessage": "Has filter",
+    "description": "Tooltip of a small icon on a stage on the map of the stages, shown when the stage has a filter, so that it shows only a part of the network."
   },
   "protocolBuilder.stagesMap.ineligible": {
     "defaultMessage": "Ineligible",

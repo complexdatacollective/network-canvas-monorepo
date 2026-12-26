@@ -9,24 +9,17 @@ const english = createAppIntl({ locale: 'en' });
 const STAGE = {
   kind: 'stage',
   stageId: 'friends',
-  position: 4,
   label: 'Close friends',
   place: { page: 'stage', stageId: 'friends' },
 } as const;
 
 describe('the place of a problem', () => {
-  it.each([
-    [true, 'Stage 4 · Close friends', 'Open stage 4'],
-    [false, 'Stage · Close friends', 'Open stage'],
-  ])(
-    'names a stage as the app does, with numbers: %s',
-    (numbersStages, location, link) => {
-      expect(formatLocation(english, STAGE, { numbersStages })).toBe(location);
-      expect(
-        formatLocationLink(english, STAGE, { numbersStages }),
-      ).toMatchObject({ label: link });
-    },
-  );
+  it('names a stage by its name', () => {
+    expect(formatLocation(english, STAGE)).toBe('Stage · Close friends');
+    expect(formatLocationLink(english, STAGE)).toMatchObject({
+      label: 'Open stage',
+    });
+  });
 
   it.each([
     ['ego', 'Codebook · Ego'],
@@ -37,17 +30,13 @@ describe('the place of a problem', () => {
     'names the part of the codebook that a problem is in: %s',
     (entity, expected) => {
       expect(
-        formatLocation(
-          english,
-          {
-            kind: 'codebook',
-            entity,
-            typeId: null,
-            typeName: null,
-            place: { page: 'codebook' },
-          },
-          { numbersStages: true },
-        ),
+        formatLocation(english, {
+          kind: 'codebook',
+          entity,
+          typeId: null,
+          typeName: null,
+          place: { page: 'codebook' },
+        }),
       ).toBe(expected);
     },
   );

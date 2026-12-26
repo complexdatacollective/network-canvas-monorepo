@@ -103,7 +103,7 @@ const FindingFixSchema = z.strictObject({
   summary: z.string(),
   /**
    * Each change the fix makes, in words a researcher reads before agreeing to
-   * it ("Stage 10 · Who knows whom: add a filter so it shows only…").
+   * it ("Who knows whom: add a filter so it shows only…").
    */
   changes: z.array(z.string()),
   /**

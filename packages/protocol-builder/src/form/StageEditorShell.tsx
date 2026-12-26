@@ -52,7 +52,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import { EditorOwnerContext } from '../fields/dynamicText/editorEnvironment.ts';
-import { useStageNumbers } from '../host/EditorHostProvider.tsx';
 import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
 import {
   useEditingLanguage,
@@ -357,7 +356,6 @@ function StageEditorFormBody({
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
   const { name: languageName } = useLanguageNaming();
-  const stageNumbers = useStageNumbers();
   const goToProblem = useGoToProblem();
   const protocol = useProtocolContext();
   // What the editor's check of the draft starts from: the protocol as the
@@ -510,7 +508,6 @@ function StageEditorFormBody({
   const latestLocalization = useLatest(localization);
   const latestIdentity = useLatest(identity);
   const latestLanguageName = useLatest(languageName);
-  const latestStageNumbers = useLatest(stageNumbers);
   const latestResources = useLatest(stagedResources);
 
   /** The problems the draft causes outside the open stage, for a host to list. */
@@ -589,7 +586,6 @@ function StageEditorFormBody({
                 fieldVerdicts,
                 localization: latestLocalization(),
                 languageName: latestLanguageName(),
-                stageNumbers: latestStageNumbers(),
               },
               validate,
             );
@@ -1336,7 +1332,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.shell.elsewhereProblem',
     defaultMessage: '{place} — {problem}',
     description:
-      'Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example “Stage 12: Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon.',
+      'Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example Stage “Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon.',
   },
   stageUnavailable: {
     id: 'protocolBuilder.shell.stageUnavailable',

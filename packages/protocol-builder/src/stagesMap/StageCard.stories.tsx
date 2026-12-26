@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useMemo } from 'react';
 import { expect, fireEvent, fn, userEvent, within } from 'storybook/test';
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
@@ -13,10 +13,11 @@ import {
   phoneControl,
   sampleProtocol,
   SKIP_LOGIC_STAGES,
-  useMapParts,
+  useItemParts,
   zoomControl,
 } from '../testing/mapStories.tsx';
 import { fixtureProtocol } from '../testing/protocolFixture.ts';
+import { mapItems } from './mapItems.ts';
 import StageCard, { StageFace } from './StageCard.tsx';
 
 type Stage = CurrentProtocol['stages'][number];
@@ -27,6 +28,7 @@ type ExampleProps = Readonly<{
   name: string;
   outcome: FinishStage['outcome'];
   skipLogic: 'none' | keyof typeof SKIP_LOGIC_STAGES;
+  hasFilter: boolean;
   state: 'normal' | 'menu open' | 'moving' | 'carried';
   zoom: number;
   isPhone: boolean;
@@ -72,9 +74,22 @@ const protocolWith = ({
 };
 
 const Example = (props: ExampleProps) => {
-  const { state, zoom, isPhone, handlers } = props;
+  const { state, zoom, isPhone, handlers, hasFilter } = props;
   const { protocol, stageId } = protocolWith(props);
-  const { drawing, text, metrics, hasFonts } = useMapParts(protocol, isPhone);
+  const items = useMemo(
+    () =>
+      mapItems(protocol).map((item) =>
+        item.kind === 'stage' && item.id === stageId
+          ? { ...item, hasFilter }
+          : item,
+      ),
+    [protocol, stageId, hasFilter],
+  );
+  const { drawing, text, metrics, hasFonts } = useItemParts(
+    protocol,
+    items,
+    isPhone,
+  );
   const node = drawing.nodes.find(({ id }) => id === stageId);
   if (!hasFonts || node?.item.kind !== 'stage') return null;
   return (
@@ -114,6 +129,7 @@ const meta = {
     name: 'People you know',
     outcome: 'completed',
     skipLogic: 'none',
+    hasFilter: false,
     state: 'normal',
     zoom: 1,
     isPhone: false,
@@ -143,6 +159,11 @@ const meta = {
       description:
         'The skip logic of the stage. The card looks the same, and screen readers are told when the stage is skipped or shown.',
       if: { arg: 'interfaceType', neq: 'FinishSession' },
+    },
+    hasFilter: {
+      control: 'boolean',
+      description:
+        'Whether the stage has a filter, which is shown by an icon below the name',
     },
     state: {
       control: 'inline-radio',
