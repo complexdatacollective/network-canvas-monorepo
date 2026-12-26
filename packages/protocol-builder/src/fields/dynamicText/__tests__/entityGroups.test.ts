@@ -583,38 +583,30 @@ describe('Number of edges', () => {
     expect(labelsOf(sourceAt()).flat(2)).not.toContain(NUMBER_OF_EDGES);
   });
 
-  it('can be sorted by, in several rules, each for its own edge type', () => {
+  it('can be sorted by', () => {
     const sorted = (source: FunctionParameterSource) =>
-      sortFunctionOptions(enIntl, source, 'nodes').map(
-        ({ option, repeatable }) => [option.label, repeatable],
-      );
-    expect(sorted(withEdges())).toContainEqual([NUMBER_OF_EDGES, true]);
-    expect(sorted(sourceAt())).not.toContainEqual([NUMBER_OF_EDGES, true]);
-    expect(
-      sortFunctionOptions(enIntl, withEdges(), 'dataFile').map(
-        ({ option }) => option.label,
-      ),
-    ).toEqual([]);
+      sortFunctionOptions(enIntl, source, 'nodes').map(({ label }) => label);
+    expect(sorted(withEdges())).toContain(NUMBER_OF_EDGES);
+    expect(sorted(sourceAt())).not.toContain(NUMBER_OF_EDGES);
+    expect(sortFunctionOptions(enIntl, withEdges(), 'dataFile')).toEqual([]);
   });
 });
 
 describe('the functions that a sort rule can sort by', () => {
   const offeredTo = (site: 'nodes' | 'dataFile') =>
-    sortFunctionOptions(enIntl, sourceAt(), site).map(
-      ({ option, repeatable }) => [option.label, repeatable],
-    );
+    sortFunctionOptions(enIntl, sourceAt(), site).map(({ label }) => label);
 
-  it('are those that can read the node, each with whether several rules can use it', () => {
+  it('are those that can read the node', () => {
     expect(offeredTo('nodes')).toEqual([
-      ['Find attribute (text to look for)', true],
-      ['First letters (text, how many)', true],
-      ['Initials (text)', true],
-      ['Add (value, value)', true],
-      ['Subtract (subtract from, value to subtract)', true],
-      ['Multiply (value, value)', true],
-      ['Divide (value to divide, divide by)', true],
-      ['Average (value, value)', true],
-      ['Years since (date)', true],
+      'Find attribute (text to look for)',
+      'First letters (text, how many)',
+      'Initials (text)',
+      'Add (value, value)',
+      'Subtract (subtract from, value to subtract)',
+      'Multiply (value, value)',
+      'Divide (value to divide, divide by)',
+      'Average (value, value)',
+      'Years since (date)',
     ]);
   });
 

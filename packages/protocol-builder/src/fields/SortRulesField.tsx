@@ -365,7 +365,7 @@ function SortRuleRow({
           pickerOption(
             option,
             option.unusable?.reason ??
-              (option.repeatable !== true &&
+              (option.isFunction !== true &&
               option.key !== key &&
               used.has(option.key)
                 ? intl.formatMessage(sortRuleMessages.usedByAnotherRule)

@@ -225,13 +225,7 @@ export function useSortRules({
       const id = sortFunctionIdOf(rule);
       const use = readOwnProperty(current, id);
       if (id === undefined || use === undefined) return undefined;
-      if (
-        !sortSiteAllowsFunction(
-          site,
-          use.function,
-          functionRolesRead(id, current),
-        )
-      ) {
+      if (!sortSiteAllowsFunction(site, functionRolesRead(id, current))) {
         return createMessageError(sortRuleMessages.functionWithoutNode);
       }
       const missing = missingReferenceOf(id, current, codebook);

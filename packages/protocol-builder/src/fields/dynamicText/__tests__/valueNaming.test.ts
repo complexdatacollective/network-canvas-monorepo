@@ -127,7 +127,7 @@ describe('the names of the uses of functions', () => {
   const LETTERS = testId('function/letters');
   const FIND = testId('function/find');
   const functions = {
-    [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+    [NUMBER]: { function: 'numberOfEdges', about: 'dyadSource' },
     [LETTERS]: {
       function: 'firstLetters',
       from: {
@@ -146,7 +146,7 @@ describe('the names of the uses of functions', () => {
   });
 
   it.each([
-    [NUMBER, 'First node: Node number'],
+    [NUMBER, 'First node: Number of edges (any type)'],
     [LETTERS, 'First letters (Second node: Nickname, 2)'],
     [FIND, 'Find attribute (name)'],
   ])('names %s with its settings, as “%s”', (id, shown) => {
@@ -164,21 +164,6 @@ describe('the names of the uses of functions', () => {
     expect(naming.pillFor(functionName(NUMBER))).toMatchObject({
       kind: 'function',
       missing: true,
-    });
-  });
-
-  it('draws the function Today’s date as a function, and Protocol name as text', () => {
-    const TODAY = testId('function/today');
-    const withToday = namingFor(enIntl, {
-      context: { ...context, functions: { [TODAY]: { function: 'today' } } },
-    });
-    expect(withToday.pillFor(functionName(TODAY))).toMatchObject({
-      name: 'Today’s date',
-      kind: 'function',
-    });
-    expect(naming.pillFor('protocolName')).toMatchObject({
-      name: 'Protocol name',
-      kind: 'text',
     });
   });
 });

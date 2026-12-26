@@ -227,7 +227,7 @@ describe('dynamicValueChoices', () => {
     const context: DynamicValueSiteContext = {
       ...contextFor('DyadCensus', 'prompt'),
       functions: {
-        [NUMBER]: { function: 'nodeNumber', about: 'dyadTarget' },
+        [NUMBER]: { function: 'numberOfEdges', about: 'dyadTarget' },
         [LETTERS]: {
           function: 'firstLetters',
           from: {

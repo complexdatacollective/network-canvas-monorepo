@@ -431,7 +431,7 @@ describe('the side panels a name generator shows', () => {
 
   it('drops the rules on a dynamic attribute, the interview and a function with it, and keeps the rest', async () => {
     const DYNAMIC = testId('dynamic attribute');
-    const NODE_NUMBER = testId('function');
+    const NUMBER_OF_EDGES = testId('function');
     const stored = (id: string, type: string, options: SectionDoc) => ({
       id: testId(id),
       type,
@@ -449,7 +449,7 @@ describe('the side panels a name generator shows', () => {
             onName,
             stored('dynamic', 'node', { type: PERSON, attribute: DYNAMIC }),
             stored('interview', 'interview', { attribute: DYNAMIC }),
-            stored('function', 'function', { function: NODE_NUMBER }),
+            stored('function', 'function', { function: NUMBER_OF_EDGES }),
           ],
         },
       },
@@ -460,7 +460,7 @@ describe('the side panels a name generator shows', () => {
         fields: {
           ...fields,
           functions: {
-            [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+            [NUMBER_OF_EDGES]: { function: 'numberOfEdges', about: 'node' },
           },
         },
       },

@@ -3530,7 +3530,7 @@ Find attribute (label)
 <span aria-hidden="true">
 /
 Node
-<data value="Node number" data-attribute-type="function">
+<data value="Node number" data-attribute-type="number">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Node number
@@ -3900,7 +3900,7 @@ Find attribute (label)
 <span aria-hidden="true">
 /
 Node
-<data value="Node number" data-attribute-type="function">
+<data value="Node number" data-attribute-type="number">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Node number
@@ -4019,7 +4019,7 @@ Find attribute (label)
 <span aria-hidden="true">
 /
 Node
-<data value="Node number" data-attribute-type="function">
+<data value="Node number" data-attribute-type="number">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Node number
@@ -4213,7 +4213,7 @@ Find attribute (label)
 <span aria-hidden="true">
 /
 Node
-<data value="Node number" data-attribute-type="function">
+<data value="Node number" data-attribute-type="number">
 <span aria-hidden="true">
 <span lang="en" dir="ltr">
 Node number

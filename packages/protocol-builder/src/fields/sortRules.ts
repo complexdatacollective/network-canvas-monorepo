@@ -256,14 +256,13 @@ export type SortRuleOption = Readonly<{
   type?: VariableType;
   dynamic?: true;
   contextual?: true;
-  /** Whether it is a function, whose use is created when it is chosen. */
+  /**
+   * Whether it is a function, whose use is created when it is chosen. Several
+   * rules in one list can choose the same function, because its parameters can
+   * be different in each of them.
+   */
   isFunction?: true;
   description?: string;
-  /**
-   * Whether several rules in one list can make this choice: a function whose
-   * parameters can be different in each of them.
-   */
-  repeatable?: true;
   /** Why nothing can be sorted by it, where that is so. */
   unusable?: UnusableSortChoice;
   /** The rule this choice starts, without its id. Empty for a function. */
@@ -401,11 +400,10 @@ export const sortRuleGroups = ({
 }>): SortRuleGroup[] => {
   const functions = (
     source === undefined ? [] : sortFunctionOptions(intl, source, site)
-  ).map(({ option, repeatable }): SortRuleOption => ({
+  ).map((option): SortRuleOption => ({
     key: option.value,
     label: option.label,
     isFunction: true,
-    ...(repeatable && { repeatable }),
     description: option.description,
     rule: {},
   }));

@@ -803,7 +803,7 @@ describe('a node type’s label', () => {
       },
     },
     functions: {
-      [UNUSED_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+      [UNUSED_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
     },
   };
 

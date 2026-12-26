@@ -46,7 +46,7 @@ it('is, byte for byte, the prompt that is on record', () => {
     createHash('sha256')
       .update(`${REVIEW_SYSTEM_PROMPT}\n${message}`)
       .digest('hex'),
-  ).toBe('49628818032030ce89490a67128ee75b77b94bc0a3a5410e138eefc4143d0765');
+  ).toBe('4c560868bf99fc865206c4d293cc92e49f245394f49ec9782c48c831269ebbd2');
 });
 
 describe('the system prompt', () => {
@@ -109,7 +109,8 @@ describe('the protocol reference', () => {
       '"interview"?: { "dynamicAttributes"?, "conditions"?, "functions"? }',
     );
     expect(PROTOCOL_REFERENCE).toContain('{interview_dynamic_<id>}');
-    // Today's date is a function: the `now` placeholder is refused.
+    // Today's date is a contextual attribute: the `now` placeholder is refused.
+    expect(PROTOCOL_REFERENCE).toContain('{today}');
     expect(PROTOCOL_REFERENCE).not.toContain('{now}');
   });
 
@@ -131,17 +132,35 @@ describe('the protocol reference', () => {
   });
 
   // packages/protocol-validation/src/schemas/9/filters/sort.ts: the order in
-  // which the nodes were added is the function "Existing order", which a sort
-  // rule names by its id in the stage's functions, and `"*"` is refused.
-  it('describes a sort rule by a function, and no longer the property "*"', () => {
+  // which the nodes were added is the contextual attribute "Existing order", and
+  // `"*"` is refused.
+  it('describes a sort rule by a function and by a contextual attribute, and no longer the property "*"', () => {
     expect(PROTOCOL_REFERENCE).not.toContain('"property": "*"');
     expect(PROTOCOL_REFERENCE).not.toContain('nomination order');
     expect(PROTOCOL_REFERENCE).toContain(
       '{ "id", "function": <id in the stage\'s "functions">, "direction" }',
     );
     expect(PROTOCOL_REFERENCE).toContain(
-      '{ "function": "existingOrder", "about": "node" }',
+      '{ "id", "contextual": "existingOrder" | "nodeNumber", "direction" }',
     );
+    expect(PROTOCOL_REFERENCE).not.toMatch(
+      /"function": "(?:existingOrder|nodeNumber|today)"/u,
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/contextual-attributes.ts
+  it('names every contextual attribute, in text and in rules', () => {
+    for (const name of [
+      '{<role>_type}',
+      '{<role>_number}',
+      '{today}',
+      '{interviewId}',
+      '{protocolName}',
+      '{interviewLanguage}',
+      '{ "id", "type": "contextual", "options": { "attribute": "today" | "interviewId" | "protocolName" | "interviewLanguage" | "node_number"',
+    ]) {
+      expect(PROTOCOL_REFERENCE).toContain(name);
+    }
   });
 
   // packages/protocol-validation/src/schemas/9/filters/filter.ts: `MOST` and
@@ -186,7 +205,7 @@ describe('the protocol reference', () => {
       '"highlight": [{ "id", "type": <nodeTypeId>',
     );
     expect(PROTOCOL_REFERENCE).toContain(
-      '{ "id", "property": "@type", "order": [stage node types',
+      '{ "id", "contextual": "nodeType", "order": [stage node types',
     );
     expect(PROTOCOL_REFERENCE).not.toMatch(/NodeTypeOrder|nodeTypeOrder/u);
     expect(PROTOCOL_REFERENCE).not.toMatch(/allowHighlighting/u);
@@ -353,9 +372,9 @@ describe('the protocol reference', () => {
     );
   });
 
-  it('is version 14', () => {
+  it('is version 15', () => {
     expect(PROTOCOL_REFERENCE).toMatch(
-      /^# Protocol reference \(schema 9\), v14\n/u,
+      /^# Protocol reference \(schema 9\), v15\n/u,
     );
   });
 });

@@ -1132,12 +1132,16 @@ describe('a rule that compares the result of a function', () => {
   const functions: FunctionRuleReading = {
     label: (id) =>
       id === NUMBER
-        ? 'Node number'
+        ? 'Number of nodes (Person)'
         : id === EDGES
           ? 'Number of edges (Friend)'
           : undefined,
     kind: (id) =>
-      id === NUMBER ? 'nodeNumber' : id === EDGES ? 'numberOfEdges' : undefined,
+      id === NUMBER
+        ? 'numberOfNodes'
+        : id === EDGES
+          ? 'numberOfEdges'
+          : undefined,
   };
   const rule = (options: Record<string, unknown>) => ({
     id: testId('rule/function'),
@@ -1151,7 +1155,7 @@ describe('a rule that compares the result of a function', () => {
       codebook,
       functions,
     });
-    expect(description.text).toBe('Node number is greater than 2');
+    expect(description.text).toBe('Number of nodes (Person) is greater than 2');
     expect(description.problems).toEqual([]);
   });
 
@@ -1162,14 +1166,14 @@ describe('a rule that compares the result of a function', () => {
         codebook,
         functions,
       }).text,
-    ).toBe('Node number has an answer');
+    ).toBe('Number of nodes (Person) has an answer');
     expect(
       describeRule({
         rule: rule({ function: NUMBER, operator: 'NOT_EXISTS' }),
         codebook,
         functions,
       }).text,
-    ).toBe('Node number has no answer');
+    ).toBe('Number of nodes (Person) has no answer');
   });
 
   it('refuses a comparison that the type of the result does not allow', () => {
@@ -1250,7 +1254,7 @@ describe('a rule that compares the result of a function', () => {
             }),
           },
         },
-        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+        [NUMBER]: { function: 'numberOfNodes', nodeType: KEPT_SECRET },
       },
       // Not read: the rules below are described by `label`.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub that the readings asked of here never call

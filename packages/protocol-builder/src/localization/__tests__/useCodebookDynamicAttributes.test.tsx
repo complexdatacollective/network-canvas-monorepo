@@ -41,7 +41,7 @@ const DEFINITIONS = {
         }),
       },
     },
-    [UNUSED]: { function: 'nodeNumber', about: 'node' },
+    [UNUSED]: { function: 'numberOfEdges', about: 'node' },
   },
 };
 

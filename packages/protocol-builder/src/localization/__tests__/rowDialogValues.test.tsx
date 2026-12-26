@@ -45,7 +45,7 @@ const FIRST_CONTACT_FREQ = dynamicValueNameFor({
 const NUMBER = testId('function/number');
 const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
 
-const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
+const USES_NUMBER = `Are these {${NUMBER_NAME}} people friends?`;
 
 /** The name of the list that Attribute in the Insert menu opens. */
 const ATTRIBUTE_MENU = 'Insert an attribute';
@@ -174,7 +174,7 @@ describe('conditions and functions edited in a row dialog', () => {
       [CONDITION]: { about: 'dyadTarget', rules: RULES },
       [ADDED_CONDITION]: { about: 'dyadSource', rules: RULES },
     },
-    functions: { [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' } },
+    functions: { [NUMBER]: { function: 'numberOfEdges', about: 'dyadSource' } },
   };
 
   /**
@@ -272,7 +272,7 @@ describe('a deleted row', () => {
         fields: {
           ...fields,
           functions: {
-            [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+            [NUMBER]: { function: 'numberOfEdges', about: 'dyadSource' },
           },
           prompts: [
             {

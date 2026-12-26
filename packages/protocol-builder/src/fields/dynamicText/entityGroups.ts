@@ -364,17 +364,13 @@ const canBeCompared = (
  * The functions that a sort rule at `site` can sort by, in one group: those
  * read on the node that is sorted, and those that a parameter can make read it
  * (Add). Never one whose result is the same for every node (Number of nodes). What the
- * chosen parameters read is checked with the rule. One with parameters is
- * `repeatable`: each rule can give it others.
+ * chosen parameters read is checked with the rule.
  */
 export const sortFunctionOptions = (
   intl: IntlShape,
   source: FunctionParameterSource,
   site: SortSite,
-): readonly Readonly<{
-  option: VariablePickerOption;
-  repeatable: boolean;
-}>[] => {
+): readonly VariablePickerOption[] => {
   const node = source.entities.find(({ role }) => role === 'node');
   if (node === undefined) return [];
   return [...entityFunctions(source, node), ...CONTEXT_FREE_FUNCTIONS].flatMap(
@@ -383,13 +379,8 @@ export const sortFunctionOptions = (
       const reads: ReadonlySet<DynamicValueRole> = new Set(
         role !== undefined || canReadValues(kind) ? [node.role] : [],
       );
-      return sortSiteAllowsFunction(site, kind, reads)
-        ? [
-            {
-              option: functionOption(intl, kind, role),
-              repeatable: functionParameters(kind).length > 0,
-            },
-          ]
+      return sortSiteAllowsFunction(site, reads)
+        ? [functionOption(intl, kind, role)]
         : [];
     },
   );
@@ -418,7 +409,7 @@ export type ParameterAccepts = Readonly<{
 export type EntityGroupsOptions = Readonly<{
   /**
    * Whether the groups list the values that text shows (attributes, dynamic
-   * attributes, interview attributes) as well as the functions. Off for the
+   * attributes, contextual attributes) as well as the functions. Off for the
    * rule editor, which chooses a function to compare.
    */
   values: boolean;

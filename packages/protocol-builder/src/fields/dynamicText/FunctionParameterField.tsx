@@ -10,6 +10,7 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   findAttributeCandidates,
+  type FunctionKind,
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
@@ -55,26 +56,6 @@ const messages = defineMessages({
       'The answer to the first of the node’s Text attributes that has an answer and whose name contains the text to look for. When the text to look for is a regular expression, the attribute’s name must match the regular expression instead. Attributes whose whole name is the text to look for, or whose whole name matches the regular expression, are tried first. The other attributes are tried after them. Within each of these two groups, attributes are tried in the order in which the codebook lists them.',
     description:
       'Explains the function Find attribute above its parameters. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation. A regular expression is a pattern of text written in a standard notation. The codebook is where the protocol defines its node types and their attributes.',
-  },
-  nodeNumberDescription: {
-    id: 'protocolBuilder.functions.nodeNumberDescription',
-    defaultMessage:
-      'The node’s position among the {nodeType} nodes, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.',
-    description:
-      'Explains the function Node number above its parameters. nodeType is the name of the node type, such as “Person”.',
-  },
-  nodeNumberAnyTypeDescription: {
-    id: 'protocolBuilder.functions.nodeNumberAnyTypeDescription',
-    defaultMessage:
-      'The node’s position among the nodes of its type, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.',
-    description:
-      'Explains the function Node number above its parameters, for a node that can be of any type (one end of an edge).',
-  },
-  noParameters: {
-    id: 'protocolBuilder.functions.noParameters',
-    defaultMessage: 'This function has no parameters.',
-    description:
-      'Shown in the popover of a function that has no parameters to choose, such as Node number or Today’s date. A parameter is a value that a function is given, such as the text that Find attribute looks for.',
   },
   languagesNote: {
     id: 'protocolBuilder.functions.languagesNote',
@@ -173,7 +154,6 @@ export function FunctionParameters({
   const use = data.uses[rootId];
   if (use === undefined) return null;
   const kind = use.function;
-  const parameters = functionParameters(kind);
   const multilingual = (localization?.locales.length ?? 0) > 1;
   return (
     // Each field is spaced by its own margin.
@@ -184,13 +164,8 @@ export function FunctionParameters({
         </Heading>
       </PillPopoverHeading>
       <Paragraph intent="smallText" emphasis="muted">
-        {descriptionOf(intl, use, source)}
+        {descriptionOf(intl, kind)}
       </Paragraph>
-      {parameters.length === 0 && (
-        <Paragraph intent="smallText" emphasis="muted">
-          {intl.formatMessage(messages.noParameters)}
-        </Paragraph>
-      )}
       <div className="mb-4">
         <UseParameters
           rootId={rootId}
@@ -212,7 +187,7 @@ export function FunctionParameters({
           })}
         </Paragraph>
       )}
-      {parameters.length > 0 && multilingual && (
+      {multilingual && (
         <Paragraph intent="smallText" emphasis="muted" margin="none">
           {intl.formatMessage(messages.languagesNote)}
         </Paragraph>
@@ -222,40 +197,10 @@ export function FunctionParameters({
 }
 
 /** What a function does, as its parameters' heading says it. */
-const descriptionOf = (
-  intl: IntlShape,
-  use: FunctionUseDraft,
-  source: FunctionParameterSource,
-): string => {
-  switch (use.function) {
-    case 'findAttribute':
-      return intl.formatMessage(messages.findAttributeDescription);
-    case 'nodeNumber': {
-      const type = source.entities.find(
-        (each) => each.role === use.about,
-      )?.type;
-      return type === undefined || source.codebook?.node?.[type] === undefined
-        ? intl.formatMessage(messages.nodeNumberAnyTypeDescription)
-        : intl.formatMessage(messages.nodeNumberDescription, {
-            nodeType: source.naming.nodeTypeName(type),
-          });
-    }
-    case 'numberOfNodes':
-    case 'numberOfEdges':
-    case 'firstLetters':
-    case 'initials':
-    case 'add':
-    case 'subtract':
-    case 'multiply':
-    case 'divide':
-    case 'average':
-    case 'yearsSince':
-    case 'today':
-    case 'existingOrder':
-    default:
-      return functionDescription(intl, use.function);
-  }
-};
+const descriptionOf = (intl: IntlShape, kind: FunctionKind): string =>
+  kind === 'findAttribute'
+    ? intl.formatMessage(messages.findAttributeDescription)
+    : functionDescription(intl, kind);
 
 /** What First letters or Initials makes of an example name. */
 const exampleOf = (

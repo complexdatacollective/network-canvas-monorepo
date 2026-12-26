@@ -32,7 +32,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.attributeMenu.searchPlaceholder',
     defaultMessage: 'Find an attribute or function…',
     description:
-      'Placeholder in the search box at the top of the list of what can be inserted into text (attributes, dynamic attributes, interview attributes and functions), and of the list of what a sort rule can sort by (attributes, dynamic attributes and functions).',
+      'Placeholder in the search box at the top of the list of what can be inserted into text (attributes, dynamic attributes, contextual attributes and functions), and of the list of what a sort rule can sort by, which contains the same kinds.',
   },
 });
 

@@ -32,12 +32,12 @@ import {
  * What a function is read on, which decides where the Insert attribute menu
  * lists it, derived from its definition (`FUNCTION_DEFINITIONS`):
  * - `node`: a node in context, which the use names as its `about` (Find
- *   attribute, Node number, Number of edges, Existing order), listed in that node's group;
+ *   attribute, Number of edges), listed in that node's group;
  * - `value`: a value of an entity in context, which its `subject` parameter
  *   has to read, because it takes no literal (First letters, Initials), listed
  *   in that entity's group;
  * - `none`: nothing in context, or values that may all be literals (Number of
- *   nodes, Add, Years since, Today's date), listed in the Functions group.
+ *   nodes, Add, Years since), listed in the Functions group.
  */
 export type FunctionReading = 'node' | 'value' | 'none';
 
@@ -98,13 +98,6 @@ export const CONTEXT_FREE_FUNCTIONS: readonly FunctionKind[] = [
 ];
 
 const functionDescriptionMessages = defineMessages({
-  nodeNumber: {
-    id: 'protocolBuilder.functions.nodeNumberPosition',
-    defaultMessage:
-      'The node’s position in the order in which the nodes of its type were added.',
-    description:
-      'Says what the function Node number gives, under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes. The first node that was added is 1, the second is 2, and so on.',
-  },
   findAttribute: {
     id: 'protocolBuilder.functions.findAttributeAnswer',
     defaultMessage:
@@ -176,18 +169,6 @@ const functionDescriptionMessages = defineMessages({
     description:
       'Explains the function Years since above its parameters, and under its name in lists of attributes and functions.',
   },
-  today: {
-    id: 'protocolBuilder.functions.todayDate',
-    defaultMessage: 'The date on which the interview takes place.',
-    description:
-      'Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes.',
-  },
-  existingOrder: {
-    id: 'protocolBuilder.functions.existingOrderDescription',
-    defaultMessage: 'The order in which the nodes were added to the interview.',
-    description:
-      'Says what the function Existing order gives, under its name in the list of what a sort rule can sort by. Only a sort rule can use this function. The nodes of every type are counted together.',
-  },
 }) satisfies Record<FunctionKind, unknown>;
 
 /** What a function does, in a sentence or two: the line under its pill. */
@@ -224,8 +205,7 @@ const MARKED = /\uE000(\d+)\uE001/u;
  * words and the places of the parameters, in order: each place is its
  * index. `parameterWords` are the words that each parameter shows (its value
  * or its placeholder), by which a language chooses the words that join them
- * (Spanish writes "nombre e Isabel"). A function with no parameters is its
- * name alone.
+ * (Spanish writes "nombre e Isabel").
  */
 export const functionPieces = (
   intl: IntlShape,
@@ -233,7 +213,6 @@ export const functionPieces = (
   parameterWords: readonly string[],
 ): readonly (string | number)[] => {
   const name = functionName(intl, kind);
-  if (parameterWords.length === 0) return [name];
   const text = intl.formatMessage(functionWithParametersMessage, {
     function: name,
     // Each place is isolated as the words that it shows would be, not as
@@ -276,8 +255,7 @@ const joinPieces = (
 
 /**
  * How the Insert attribute menu lists a function: with the placeholders of
- * its parameters in brackets ("First letters (text, how many)"), or
- * its name alone where it has none. A parameter that is a list of values is
+ * its parameters in brackets ("First letters (text, how many)"). A parameter that is a list of values is
  * listed as many times as it has to have values ("Add (value, value)").
  */
 export const functionMenuLabel = (

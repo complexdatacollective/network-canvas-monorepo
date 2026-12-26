@@ -565,7 +565,7 @@
   },
   "protocolBuilder.attributeMenu.searchPlaceholder": {
     "defaultMessage": "Find an attribute or function…",
-    "description": "Placeholder in the search box at the top of the list of what can be inserted into text (attributes, dynamic attributes, interview attributes and functions), and of the list of what a sort rule can sort by (attributes, dynamic attributes and functions)."
+    "description": "Placeholder in the search box at the top of the list of what can be inserted into text (attributes, dynamic attributes, contextual attributes and functions), and of the list of what a sort rule can sort by, which contains the same kinds."
   },
   "protocolBuilder.attributeMenu.switchHasNoLabels": {
     "defaultMessage": "A Toggle has no labels for its answers. Use conditional text to show different words for each answer instead.",
@@ -3537,11 +3537,11 @@
   },
   "protocolBuilder.dynamicText.interviewId": {
     "defaultMessage": "Interview ID",
-    "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the ID that identifies the interview."
+    "description": "Name of a contextual attribute of the interview, which is a value that Network Canvas supplies: the ID that identifies the interview. Shown in lists of attributes, in text that a participant reads and in rules."
   },
   "protocolBuilder.dynamicText.interviewLanguage": {
     "defaultMessage": "Interview language",
-    "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the language that the interview is shown in."
+    "description": "Name of a contextual attribute of the interview, which is a value that Network Canvas supplies: the language that the interview is shown in. Shown in lists of attributes, in text that a participant reads and in rules."
   },
   "protocolBuilder.dynamicText.label": {
     "defaultMessage": "label",
@@ -3585,7 +3585,7 @@
   },
   "protocolBuilder.dynamicText.protocolName": {
     "defaultMessage": "Protocol name",
-    "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking."
+    "description": "Name of a contextual attribute of the interview, which is a value that Network Canvas supplies: the name of the protocol (the study’s interview) that the participant is taking. Shown in lists of attributes, in text that a participant reads and in rules."
   },
   "protocolBuilder.dynamicText.today": {
     "defaultMessage": "Today’s date",
@@ -4511,10 +4511,6 @@
     "defaultMessage": "Alice",
     "description": "A first name used in an example of what the function First letters does, such as “Alice becomes A”. Use a common first name in your language."
   },
-  "protocolBuilder.functions.existingOrderDescription": {
-    "defaultMessage": "The order in which the nodes were added to the interview.",
-    "description": "Says what the function Existing order gives, under its name in the list of what a sort rule can sort by. Only a sort rule can use this function. The nodes of every type are counted together."
-  },
   "protocolBuilder.functions.findAttributeAnswer": {
     "defaultMessage": "The answer to a Text attribute of the node, which is found by its name.",
     "description": "Says what the function Find attribute gives, under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes. It is the attribute that is found by its name. The function looks for an attribute whose name contains certain text, such as “name”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation."
@@ -4571,25 +4567,9 @@
     "defaultMessage": "{search, select, pattern {No Text attribute of {nodeType} nodes has a name that matches the regular expression in “Text to look for”.} other {No Text attribute of {nodeType} nodes has a name that contains the text in “Text to look for”.}}",
     "description": "Shown under the parameter of the function Find attribute when none of the Text attributes of the node type has a name that contains the text, or matches the regular expression, that the researcher typed in that parameter. “Text to look for” is the label of that parameter, and must match its own translation. search is “pattern” when the function looks for a regular expression, and “text” when it looks for text. nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation."
   },
-  "protocolBuilder.functions.noParameters": {
-    "defaultMessage": "This function has no parameters.",
-    "description": "Shown in the popover of a function that has no parameters to choose, such as Node number or Today’s date. A parameter is a value that a function is given, such as the text that Find attribute looks for."
-  },
   "protocolBuilder.functions.noValues": {
     "defaultMessage": "There is no value of the right type to choose here.",
     "description": "Shown in place of the list of values for a parameter of a function, when nothing in context has the type of value that the parameter takes."
-  },
-  "protocolBuilder.functions.nodeNumberAnyTypeDescription": {
-    "defaultMessage": "The node’s position among the nodes of its type, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.",
-    "description": "Explains the function Node number above its parameters, for a node that can be of any type (one end of an edge)."
-  },
-  "protocolBuilder.functions.nodeNumberDescription": {
-    "defaultMessage": "The node’s position among the {nodeType} nodes, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.",
-    "description": "Explains the function Node number above its parameters. nodeType is the name of the node type, such as “Person”."
-  },
-  "protocolBuilder.functions.nodeNumberPosition": {
-    "defaultMessage": "The node’s position in the order in which the nodes of its type were added.",
-    "description": "Says what the function Node number gives, under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes. The first node that was added is 1, the second is 2, and so on."
   },
   "protocolBuilder.functions.nodeTypeRequired": {
     "defaultMessage": "Choose a node type.",
@@ -4646,10 +4626,6 @@
   "protocolBuilder.functions.subtractDescription": {
     "defaultMessage": "Subtracts one number from another.",
     "description": "Explains the function Subtract above its parameters, and under its name in lists of attributes and functions."
-  },
-  "protocolBuilder.functions.todayDate": {
-    "defaultMessage": "The date on which the interview takes place.",
-    "description": "Explains the function Today’s date in the popover that its pill opens, and under its name in lists of attributes and functions, which are used for text, rules, the parameters of functions and the values of dynamic attributes."
   },
   "protocolBuilder.functions.valueRequired": {
     "defaultMessage": "Choose a value.",

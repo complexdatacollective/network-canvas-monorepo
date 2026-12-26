@@ -170,7 +170,7 @@ function EntityGroupsHarness() {
       entity: node,
       ordered: true,
       options: [
-        { value: 'node-number', label: 'Node number' },
+        { value: 'number-of-edges', label: 'Number of edges (edge type)' },
         { value: 'find-attribute', label: 'Find attribute (text to look for)' },
       ],
     },
@@ -277,9 +277,11 @@ export const GroupedByEntity: Story = {
     await expect(canvas.getByTestId('close-requests')).toHaveTextContent('2');
 
     // So does any other choice.
-    await userEvent.click(canvas.getByRole('option', { name: /Node number/ }));
+    await userEvent.click(
+      canvas.getByRole('option', { name: /Number of edges/ }),
+    );
     await waitFor(() =>
-      expect(canvas.getByTestId('chosen')).toHaveTextContent('node-number'),
+      expect(canvas.getByTestId('chosen')).toHaveTextContent('number-of-edges'),
     );
     await expect(canvas.getByTestId('close-requests')).toHaveTextContent('3');
   },

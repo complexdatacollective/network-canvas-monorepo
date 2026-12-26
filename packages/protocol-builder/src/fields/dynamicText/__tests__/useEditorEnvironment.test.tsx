@@ -144,26 +144,26 @@ describe('the owner of the text', () => {
   it('is the one above the editor, whose conditions and functions it reads and writes', () => {
     const { result, definitions } = renderOwned({
       conditions: { [IS_CLOSE]: { about: 'node', rules: [] } },
-      functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [NUMBER]: { function: 'numberOfEdges', about: 'node' } },
     });
     const { environment } = result.current;
     expect(environment.owner).toEqual({ kind: 'stage' });
     expect(Object.keys(environment.conditions.values)).toEqual([IS_CLOSE]);
     expect(environment.conditions.scope.functionRules?.functions).toEqual({
-      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [NUMBER]: { function: 'numberOfEdges', about: 'node' },
     });
 
     act(() => environment.conditions.set?.({}));
     expect(definitions()).toEqual({
       conditions: {},
-      functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [NUMBER]: { function: 'numberOfEdges', about: 'node' } },
     });
   });
 
   it('adds the uses of a function under the ids that a rule gives them', () => {
     const { result, definitions } = renderOwned({
       conditions: {},
-      functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [NUMBER]: { function: 'numberOfEdges', about: 'node' } },
     });
     const add = result.current.environment.conditions.scope.functionRules?.add;
     expect(add).toBeDefined();
@@ -187,7 +187,7 @@ describe('the owner of the text', () => {
       });
     });
     expect(definitions().functions).toEqual({
-      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [NUMBER]: { function: 'numberOfEdges', about: 'node' },
       [added]: {
         function: 'firstLetters',
         from: { value: `function_${nested}` },

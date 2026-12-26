@@ -593,15 +593,13 @@ describe("a name generator prompt's preview", () => {
   it('shows conditional text as the pill of its versions', async () => {
     const { type, fields } = loadFixtureStage('name-generator-1');
     const named = testId('condition/named');
-    const today = testId('function/today');
     const sentence = (people: string) =>
-      `Who did you see **{${dynamicValueNameFor({ kind: 'function', id: today })}}**? Name the ${people} you saw.`;
+      `Who did you see **{today}**? Name the ${people} you saw.`;
     renderStageEditor({
       stage: {
         type,
         fields: {
           ...fields,
-          functions: { [today]: { function: 'today' } },
           conditions: {
             [named]: {
               rules: [
@@ -634,8 +632,6 @@ describe("a name generator prompt's preview", () => {
     });
     expect(logic).toHaveTextContent(/Name the friends you saw\./);
     expect(logic).toHaveTextContent(/Name the people you saw\./);
-    expect(
-      screen.queryByText(/\{(function_|condition_)/),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/\{(today|condition_)/)).not.toBeInTheDocument();
   });
 });

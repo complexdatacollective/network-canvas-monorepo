@@ -37,7 +37,6 @@ import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const PERSON = testTypeId('person');
 const FIND = testId('function/find');
-const TODAY = testId('function/today');
 const NODE_VARIABLES = {
   [testVariableId('first-name')]: { name: 'First name', type: 'text' },
   [testVariableId('name')]: { name: 'Name', type: 'text' },
@@ -147,7 +146,6 @@ function PopoverHarness({ valueName }: Readonly<{ valueName: string }>) {
         about: 'node',
         search: { text: 'name' },
       },
-      [TODAY]: { function: 'today' },
     },
   });
   const owner: EditorOwner = {
@@ -182,7 +180,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the pill of a function opens in text: the function’s name, what it does, and its parameters, which change the pill as they are chosen, and so are undone with the text. The editor writes them to the stage once they are valid. Find attribute lists the attributes that it would find now. Today’s date has no parameters. “Remove from this wording” takes the pill out of the text.',
+          'What the pill of a function opens in text: the function’s name, what it does, and its parameters, which change the pill as they are chosen, and so are undone with the text. The editor writes them to the stage once they are valid. Find attribute lists the attributes that it would find now. “Remove from this wording” takes the pill out of the text.',
       },
     },
   },
@@ -298,30 +296,5 @@ export const ReopenedAfterRefusedEdit: Story = {
     await expect(
       reopened.queryByText('Enter the text to look for.'),
     ).not.toBeInTheDocument();
-  },
-};
-
-/** Today's date: what it shows, and no parameters. */
-export const TodaysDate: Story = {
-  args: { valueName: functionValueName(TODAY) },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Today’s date' }),
-    );
-    const popover = within(
-      await body.findByRole('dialog', { name: 'Today’s date' }),
-    );
-    // Once the popover has finished opening.
-    await waitFor(() =>
-      expect(
-        popover.getByText(/^The date on which the interview takes place/),
-      ).toBeVisible(),
-    );
-    await expect(
-      popover.getByText('This function has no parameters.'),
-    ).toBeInTheDocument();
-    await expect(popover.queryByRole('textbox')).toBeNull();
   },
 };

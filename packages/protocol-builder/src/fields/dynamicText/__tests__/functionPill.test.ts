@@ -102,8 +102,8 @@ describe('a new function’s pill', () => {
   });
 
   it('is a new use each time it is put in', () => {
-    expect(newPill('nodeNumber', 'node', []).id).not.toBe(
-      newPill('nodeNumber', 'node', []).id,
+    expect(newPill('numberOfEdges', 'node', []).id).not.toBe(
+      newPill('numberOfEdges', 'node', []).id,
     );
   });
 });
@@ -358,7 +358,7 @@ describe('a function that replaces another', () => {
     },
     value: { value: functionValueName(FIND) },
   };
-  const become = (kind: 'average' | 'today' | 'numberOfNodes') =>
+  const become = (kind: 'average' | 'numberOfNodes') =>
     chosenValue(
       NUMBER,
       sum,

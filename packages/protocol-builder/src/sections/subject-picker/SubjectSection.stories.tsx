@@ -166,7 +166,7 @@ export const RemovingATypeThePromptsDescribe: Story = {
     await expect(committed(canvasElement)).not.toHaveTextContent(
       familySort.property,
     );
-    await expect(committed(canvasElement)).not.toHaveTextContent('@type');
+    await expect(committed(canvasElement)).not.toHaveTextContent('nodeType');
   },
 };
 

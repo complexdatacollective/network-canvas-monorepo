@@ -137,8 +137,8 @@ type DynamicTextFieldProps = CreateFormFieldProps<
  *
  * Built-in wording can also show the contextual values of its binding
  * (`contextualValues`). Interface text (the `interfaceText` site) belongs to
- * no stage: it shows only those and the interview attributes, and its logic
- * chooses by them alone, so it writes no conditions or functions.
+ * no stage: it shows only those and the attributes of the interview, and its
+ * logic chooses by them alone, so it writes no conditions or functions.
  */
 export default function DynamicTextField({
   id,

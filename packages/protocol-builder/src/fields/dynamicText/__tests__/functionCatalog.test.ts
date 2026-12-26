@@ -50,15 +50,18 @@ describe('what a function gives', () => {
 
 describe('a use of a function', () => {
   const NUMBER = testId('function/number');
-  const nodeNumber: FunctionUse = { function: 'nodeNumber', about: 'node' };
+  const numberOfEdges: FunctionUse = {
+    function: 'numberOfEdges',
+    about: 'node',
+  };
 
   it('is read leniently: an invalid one is left out', () => {
     expect(
       functionsOf({
-        [NUMBER]: nodeNumber,
+        [NUMBER]: numberOfEdges,
         broken: { function: 'firstLetters', count: { number: 0 } },
       }),
-    ).toEqual({ [NUMBER]: nodeNumber });
+    ).toEqual({ [NUMBER]: numberOfEdges });
     expect(functionsOf('not a record')).toEqual({});
   });
 
@@ -134,9 +137,6 @@ describe('a use of a function', () => {
         names,
       ),
     ).toBe('Number of edges (any type)');
-    expect(functionUseText(enIntl, draftOfUse(nodeNumber), names)).toBe(
-      'Node number',
-    );
   });
 
   // Spanish writes "e" for "y" before an /i/ sound: the words that join the
@@ -166,8 +166,6 @@ describe('a use of a function', () => {
     expect(functionMenuLabel(enIntl, 'firstLetters')).toBe(
       'First letters (text, how many)',
     );
-    expect(functionMenuLabel(enIntl, 'nodeNumber')).toBe('Node number');
-    expect(functionMenuLabel(enIntl, 'today')).toBe('Today’s date');
     // A list of values has two of them before the researcher adds more.
     expect(functionMenuLabel(enIntl, 'add')).toBe('Add (value, value)');
     expect(functionMenuLabel(enIntl, 'yearsSince')).toBe('Years since (date)');
@@ -201,14 +199,13 @@ describe('a use of a function', () => {
 
 describe('the functions', () => {
   it('are each in one group of the menu, by what they are read on', () => {
-    // These are contextual attributes, and no list offers them as functions.
-    const contextual = ['nodeNumber', 'existingOrder', 'today'];
-    const inMenu = FUNCTION_KINDS.filter((kind) => !contextual.includes(kind));
     expect([...ENTITY_FUNCTIONS, ...CONTEXT_FREE_FUNCTIONS].toSorted()).toEqual(
-      inMenu.toSorted(),
+      FUNCTION_KINDS.toSorted(),
     );
     expect(
-      inMenu.filter((kind) => functionReading(kind) === 'none').toSorted(),
+      FUNCTION_KINDS.filter(
+        (kind) => functionReading(kind) === 'none',
+      ).toSorted(),
     ).toEqual([...CONTEXT_FREE_FUNCTIONS].toSorted());
   });
 

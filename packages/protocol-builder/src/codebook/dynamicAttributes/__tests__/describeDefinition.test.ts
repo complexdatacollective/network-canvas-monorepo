@@ -189,10 +189,6 @@ const FUNCTION_SUMMARIES: Record<
     ofFunction({ function: 'yearsSince', date: attributeValue('node', BORN) }),
     'the number of whole years since born',
   ],
-  today: [
-    ofFunction({ function: 'today' }, 'datetime'),
-    'the date of the interview',
-  ],
   numberOfNodes: [
     ofFunction({ function: 'numberOfNodes', nodeType: PERSON }),
     'the number of Person nodes',
@@ -204,10 +200,6 @@ const FUNCTION_SUMMARIES: Record<
       edgeType: FRIENDS,
     }),
     'the node’s number of Friends edges',
-  ],
-  nodeNumber: [
-    ofFunction({ function: 'nodeNumber', about: 'node' }),
-    'the position of the node among the nodes of its type, in the order in which they were added',
   ],
   firstLetters: [
     ofFunction(
@@ -233,11 +225,6 @@ const FUNCTION_SUMMARIES: Record<
       'text',
     ),
     'the answer to the Text attribute with “name” in its name',
-  ],
-  // Only a sort rule can use it, so a dynamic attribute never does.
-  existingOrder: [
-    ofFunction({ function: 'existingOrder', about: 'node' }),
-    undefined,
   ],
 };
 

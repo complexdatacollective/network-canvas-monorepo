@@ -113,14 +113,16 @@ const TOTAL = dynamicValueNameFor({
   id: TOTAL_ID,
 });
 
-/** The stage's use of Today's date. */
-const TODAY_ID = testId('function/today');
-const TODAY = dynamicValueNameFor({ kind: 'function', id: TODAY_ID });
-const TODAY_USE = { [TODAY_ID]: { function: 'today' } } as const;
-/** Text that shows Today's date, on the stage that declares it. */
-const SHOWS_TODAY = {
+/** The stage's use of Years since. */
+const YEARS_ID = testId('function/years');
+const YEARS = dynamicValueNameFor({ kind: 'function', id: YEARS_ID });
+const YEARS_USE = {
+  [YEARS_ID]: { function: 'yearsSince', date: { date: '2000-01-01' } },
+} as const;
+/** Text that shows Years since, on the stage that declares it. */
+const SHOWS_YEARS = {
   owner: { kind: 'stage' },
-  functions: TODAY_USE,
+  functions: YEARS_USE,
 } as const;
 
 type Held = {
@@ -339,14 +341,14 @@ describe('the values of a text', () => {
   });
 
   it('reads a value named in the interface’s words in the interface’s language, and an attribute’s name in its own', async () => {
-    renderHost({ message: `On {${TODAY}}, {${MOOD}}`, ...SHOWS_TODAY });
+    renderHost({ message: `On {today}, {${MOOD}}` });
     const editor = await screen.findByRole('textbox');
     const nameOf = (value: string) =>
       pillIn(editor, value)?.querySelector('data [dir]') ?? null;
     await waitFor(() =>
-      expect(nameOf(TODAY)).toHaveTextContent('Today’s date'),
+      expect(nameOf('today')).toHaveTextContent('Today’s date'),
     );
-    expect(nameOf(TODAY)).toHaveAttribute('lang', 'en');
+    expect(nameOf('today')).toHaveAttribute('lang', 'en');
     expect(nameOf(MOOD)).toHaveTextContent('mood');
     expect(nameOf(MOOD)).not.toHaveAttribute('lang');
     expect(nameOf(MOOD)).toHaveAttribute('dir', 'auto');
@@ -1603,41 +1605,41 @@ describe('conditional text', () => {
   });
 });
 
-/** Today's date in the text, and in both versions of its conditional text. */
-const TODAY_TWICE = `Hi {${TODAY}} {${CONDITION}, select, true {On {${TODAY}}} other {Off {${TODAY}}}}`;
+/** Years since in the text, and in both versions of its conditional text. */
+const YEARS_TWICE = `Hi {${YEARS}} {${CONDITION}, select, true {On {${YEARS}}} other {Off {${YEARS}}}}`;
 
 describe('a pill that opens settings of its own', () => {
   it('opens the parameters of a function', async () => {
     const { user } = renderHost({
-      message: `On {${TODAY}}`,
-      ...SHOWS_TODAY,
+      message: `{${YEARS}} years ago`,
+      ...SHOWS_YEARS,
     });
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'text' });
     const pill = await waitFor(() => {
-      const found = pillIn(editor, TODAY);
+      const found = pillIn(editor, YEARS);
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
     await clickPill(user, pill);
     expect(
-      await screen.findByRole('dialog', { name: 'Today’s date' }),
+      await screen.findByRole('dialog', { name: 'Years since' }),
     ).toBeInTheDocument();
   });
 
   it('removes a value whose pill is in the text from the text only, not from its conditional text', async () => {
     const { user, held } = renderHost({
-      message: TODAY_TWICE,
-      ...SHOWS_TODAY,
+      message: YEARS_TWICE,
+      ...SHOWS_YEARS,
       allowEgoRules: true,
     });
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'text' });
     const pill = await waitFor(() => {
-      const found = pillIn(editor, TODAY);
+      const found = pillIn(editor, YEARS);
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
     await clickPill(user, pill);
-    const popover = await screen.findByRole('dialog', { name: 'Today’s date' });
+    const popover = await screen.findByRole('dialog', { name: 'Years since' });
     const remove = within(popover).getByRole('button', {
       name: 'Remove from this wording',
     });
@@ -1648,42 +1650,42 @@ describe('a pill that opens settings of its own', () => {
     await user.click(remove);
     await waitFor(() =>
       expect(held.current.message).toBe(
-        `Hi  {${CONDITION}, select, true {On {${TODAY}}} other {Off {${TODAY}}}}`,
+        `Hi  {${CONDITION}, select, true {On {${YEARS}}} other {Off {${YEARS}}}}`,
       ),
     );
   });
 
   it('removes a value whose pill is in a Show field from that version only', async () => {
     const { user, held } = renderHost({
-      message: TODAY_TWICE,
-      ...SHOWS_TODAY,
+      message: YEARS_TWICE,
+      ...SHOWS_YEARS,
       allowEgoRules: true,
     });
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'text' });
     await user.click(await logicPill(editor));
     const settings = await findConditionalTextSettings();
     const show = within(settings).getByRole('textbox', { name: 'Show: If' });
     const pill = await waitFor(() => {
-      const found = pillIn(show, TODAY);
+      const found = pillIn(show, YEARS);
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
     await clickPill(user, pill);
-    const popover = await screen.findByRole('dialog', { name: 'Today’s date' });
+    const popover = await screen.findByRole('dialog', { name: 'Years since' });
     await user.click(
       within(popover).getByRole('button', { name: 'Remove from this wording' }),
     );
     // The text's own use and the other version's stay.
     await waitFor(() =>
       expect(held.current.message).toBe(
-        `Hi {${TODAY}} {${CONDITION}, select, true {On } other {Off {${TODAY}}}}`,
+        `Hi {${YEARS}} {${CONDITION}, select, true {On } other {Off {${YEARS}}}}`,
       ),
     );
     // Found again: the field may have been drawn anew since it was opened.
     const open = screen.getByRole('group', CONDITIONAL_TEXT_SETTINGS);
     await waitFor(() =>
       expect(
-        pillIn(within(open).getByRole('textbox', { name: 'Show: If' }), TODAY),
+        pillIn(within(open).getByRole('textbox', { name: 'Show: If' }), YEARS),
       ).toBeNull(),
     );
   });
@@ -1741,7 +1743,7 @@ describe('a pill that opens settings of its own', () => {
     const { user } = renderHost({
       message: `Hello {${NICKNAME}}, {${TOTAL}}`,
       egoDynamicAttributes: true,
-      ...SHOWS_TODAY,
+      ...SHOWS_YEARS,
       wrap: (editor) => (
         <WordingSlot
           source={source}

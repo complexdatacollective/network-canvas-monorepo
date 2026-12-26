@@ -135,7 +135,7 @@ describe('codebookDefinitionProblems', () => {
             },
           },
         },
-        functions: { [FUNCTION]: { function: 'today' } },
+        functions: { [FUNCTION]: { function: 'numberOfEdges', about: 'node' } },
       },
       'It uses a value of the wrong type.',
     ],

@@ -444,7 +444,7 @@ export type SummaryWordingSite = Readonly<{
  * Built-in wording: what a stage shows, which can show the stage's values
  * and its contextual attributes, or interface text (`interfaceText`), which
  * belongs to no stage and shows only its contextual attributes and the
- * interview attributes.
+ * attributes of the interview.
  */
 export const SummaryWording = ({
   value,

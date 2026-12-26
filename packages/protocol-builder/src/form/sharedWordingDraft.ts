@@ -208,8 +208,8 @@ export function pendingSharedWording(
  * Why a shared word cannot be saved as it reads, or undefined when it can:
  * every one needs words in the protocol's default language, and each
  * translation may show only what interface text can show (its own
- * contextual attributes, the interview attributes and the interview's dynamic
- * attributes, which are read from `codebook`), and must show the
+ * contextual attributes, and the contextual and dynamic attributes of the
+ * interview, which are read from `codebook`), and must show the
  * contextual attributes that its wording requires (`findSiteMessageProblem`).
  * The rule every shared word a stage save writes is held to.
  */

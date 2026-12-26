@@ -228,8 +228,8 @@ export const CategoricalValueOrder: Story = {
 };
 
 /**
- * A rule by Existing order. The prompt stores which function the rule sorts by,
- * and the stage has the function.
+ * A rule by Existing order. The prompt stores the name of the contextual
+ * attribute, and the stage stores nothing.
  */
 export const ExistingOrder: Story = {
   args: { stage: stageWithRules([]) },

@@ -261,7 +261,7 @@ describe('what keeps an attribute from being encrypted', () => {
           { function: FUNCTION },
           {
             functions: {
-              [FUNCTION]: { function: 'existingOrder', about: 'node' },
+              [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
             },
           },
         ),

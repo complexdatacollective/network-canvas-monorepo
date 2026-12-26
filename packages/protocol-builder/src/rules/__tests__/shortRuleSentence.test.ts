@@ -177,15 +177,16 @@ describe('shortConditionSentence', () => {
   // The words of `describeRule`, which a short sentence falls back on: the
   // short comparisons have no Arabic translation yet.
   it('can join a function rule, as the rule list writes it, from right to left in an Arabic sentence', async () => {
-    const NODE_NUMBER = testId('function/nodeNumber');
+    const NUMBER_OF_EDGES = testId('function/numberOfEdges');
     const arabicIntl = createAppIntl({
       locale: 'ar',
       messages: await loadCatalog('ar', protocolBuilderCatalogLoaders),
     });
     const functions = {
-      label: (id: string) => (id === NODE_NUMBER ? 'رقم العقدة' : undefined),
+      label: (id: string) =>
+        id === NUMBER_OF_EDGES ? 'عدد الروابط' : undefined,
       kind: (id: string) =>
-        id === NODE_NUMBER ? ('nodeNumber' as const) : undefined,
+        id === NUMBER_OF_EDGES ? ('numberOfEdges' as const) : undefined,
     };
     const existsRule = {
       id: testId('rule/person'),
@@ -208,9 +209,13 @@ describe('shortConditionSentence', () => {
 
     const sentence = sentenceOf([
       {
-        id: testId('rule/nodeNumber'),
+        id: testId('rule/numberOfEdges'),
         type: 'function',
-        options: { function: NODE_NUMBER, operator: 'GREATER_THAN', value: 3 },
+        options: {
+          function: NUMBER_OF_EDGES,
+          operator: 'GREATER_THAN',
+          value: 3,
+        },
       },
       existsRule,
     ]);
@@ -222,7 +227,7 @@ describe('shortConditionSentence', () => {
     // who reads from the right. Each part, and the whole rule, is isolated
     // right to left instead.
     const comparison = operatorLabel('GREATER_THAN', arabicIntl);
-    const functionRule = `${isolated('رقم العقدة')} ${isolated(comparison)} ${RLI}3${PDI}`;
+    const functionRule = `${isolated('عدد الروابط')} ${isolated(comparison)} ${RLI}3${PDI}`;
     expect(sentence).toBe(
       `${RLI}${functionRule}${PDI} و${sentenceOf([existsRule])}`,
     );

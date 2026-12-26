@@ -33,19 +33,19 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.protocolName',
     defaultMessage: 'Protocol name',
     description:
-      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking.',
+      'Name of a contextual attribute of the interview, which is a value that Network Canvas supplies: the name of the protocol (the study’s interview) that the participant is taking. Shown in lists of attributes, in text that a participant reads and in rules.',
   },
   interviewLanguage: {
     id: 'protocolBuilder.dynamicText.interviewLanguage',
     defaultMessage: 'Interview language',
     description:
-      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the language that the interview is shown in.',
+      'Name of a contextual attribute of the interview, which is a value that Network Canvas supplies: the language that the interview is shown in. Shown in lists of attributes, in text that a participant reads and in rules.',
   },
   interviewId: {
     id: 'protocolBuilder.dynamicText.interviewId',
     defaultMessage: 'Interview ID',
     description:
-      'Name of an interview attribute that a researcher can insert into text that a participant reads: the ID that identifies the interview.',
+      'Name of a contextual attribute of the interview, which is a value that Network Canvas supplies: the ID that identifies the interview. Shown in lists of attributes, in text that a participant reads and in rules.',
   },
   today: {
     id: 'protocolBuilder.dynamicText.today',

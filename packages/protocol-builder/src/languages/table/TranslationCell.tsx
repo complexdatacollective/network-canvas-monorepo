@@ -1228,8 +1228,8 @@ const conditionSubjectOf = (stage: Stage): ConditionSubject => {
  *
  * Built-in wording can also show its contextual attributes (`contextual`),
  * some of which it must show. Interface text belongs to no stage: it shows
- * only those, the interview attributes and the interview's dynamic attributes,
- * and has no owner.
+ * only those and the contextual and dynamic attributes of the interview, and
+ * has no owner.
  */
 const useDynamicSite = (
   path: TranslationRow['path'],

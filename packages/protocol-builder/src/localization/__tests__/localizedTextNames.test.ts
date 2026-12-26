@@ -183,7 +183,15 @@ const withCategorical = (
         },
       },
     ],
-    [[...owner, 'functions'], { [functionId]: { function: 'today' } }],
+    [
+      [...owner, 'functions'],
+      {
+        [functionId]: {
+          function: 'yearsSince',
+          date: { date: '2000-01-01' },
+        },
+      },
+    ],
   ];
 };
 

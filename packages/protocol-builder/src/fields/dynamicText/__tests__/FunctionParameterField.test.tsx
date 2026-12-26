@@ -509,31 +509,4 @@ describe('the parameters of a function', () => {
       [id]: { function: 'numberOfEdges', about: 'node' },
     });
   });
-
-  it('say that a function with none has no parameters', () => {
-    render(<Parameters kind="nodeNumber" />);
-    expect(screen.getByText('This function has no parameters.')).toBeVisible();
-  });
-
-  // The schema accepts an empty name, which would leave a gap in the sentence.
-  it.each([
-    ['its name', { [PERSON]: nodeTypeFixture({ name: 'Person' }) }, 'Person'],
-    [
-      'its id where it has no name',
-      { [PERSON]: nodeTypeFixture({ name: '' }) },
-      PERSON,
-    ],
-  ])('describe Node number with the node type by %s', (_, node, nodeType) => {
-    render(<Parameters kind="nodeNumber" from={sourceWith({ node })} />);
-    expect(
-      screen.getByText(`among the ${nodeType} nodes`, { exact: false }),
-    ).toBeVisible();
-  });
-
-  it('describe Node number without a node type where the codebook has none of it', () => {
-    render(<Parameters kind="nodeNumber" from={sourceWith({ node: {} })} />);
-    expect(
-      screen.getByText('among the nodes of its type', { exact: false }),
-    ).toBeVisible();
-  });
 });

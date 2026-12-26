@@ -290,14 +290,3 @@ export const AnEdgeType: Story = {
     );
   },
 };
-
-/** Node number has no parameters, and says so. */
-export const NoParameters: Story = {
-  args: { kind: 'nodeNumber' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText('This function has no parameters.'),
-    ).toBeVisible();
-  },
-};

@@ -33,8 +33,8 @@ const TEAM = dynamicValueNameFor({
   variableId: TEAM_ID,
 });
 
-const TODAY_ID = testId('function/today');
-const TODAY = dynamicValueNameFor({ kind: 'function', id: TODAY_ID });
+const YEARS_ID = testId('function/years');
+const YEARS = dynamicValueNameFor({ kind: 'function', id: YEARS_ID });
 
 const CONDITION = dynamicValueNameFor({
   kind: 'condition',
@@ -191,7 +191,7 @@ describe('DynamicMessageSummary pills', () => {
       <ProtocolLocalizationProvider localization={ENGLISH}>
         <div data-testid="summary">
           <DynamicMessageSummary
-            message={`{${TEAM}} {${TODAY}}`}
+            message={`{${TEAM}} {${YEARS}}`}
             markdown={false}
             multiline={false}
             locale={LOCALE}
@@ -202,7 +202,12 @@ describe('DynamicMessageSummary pills', () => {
                   role === 'ego'
                     ? { [TEAM_ID]: { name: 'team-b!', type: 'text' } }
                     : undefined,
-                functions: { [TODAY_ID]: { function: 'today' } },
+                functions: {
+                  [YEARS_ID]: {
+                    function: 'yearsSince',
+                    date: { date: '2000-01-01' },
+                  },
+                },
               },
             }}
           />
@@ -219,7 +224,7 @@ describe('DynamicMessageSummary pills', () => {
       'team-b!',
     );
 
-    // Today’s date, a function of the stage.
+    // Years since, a function of the stage.
     expect(
       summary.querySelector('data[data-attribute-type="function"]'),
     ).toBeInTheDocument();

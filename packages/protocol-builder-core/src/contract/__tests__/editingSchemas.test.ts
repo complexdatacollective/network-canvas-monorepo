@@ -64,7 +64,7 @@ const conditions = ConditionsSchema.parse({
   },
 });
 const functions: Functions = {
-  [testId('function')]: { function: 'nodeNumber', about: 'node' },
+  [testId('function')]: { function: 'numberOfEdges', about: 'node' },
 };
 
 const operations: {
@@ -293,7 +293,10 @@ describe('the editing group', () => {
             owner: ['stages', 0],
             key: 'functions',
             value: {
-              [testId('function')]: { function: 'nodeNumber', about: 'edge' },
+              [testId('function')]: {
+                function: 'numberOfEdges',
+                about: 'edge',
+              },
             },
           },
         ],

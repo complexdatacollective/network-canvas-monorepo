@@ -416,13 +416,6 @@ class Describer {
           ? undefined
           : intl.formatMessage(definitionMessages.edgesOfType, { type });
       }
-      case 'nodeNumber':
-        return intl.formatMessage(definitionMessages.nodeNumber);
-      case 'today':
-        return intl.formatMessage(definitionMessages.today);
-      // Only a sort rule can use it, so no value of the codebook reads it.
-      case 'existingOrder':
-        return undefined;
     }
     return use satisfies never;
   }
