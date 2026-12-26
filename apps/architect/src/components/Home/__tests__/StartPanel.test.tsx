@@ -16,7 +16,7 @@ import { UnresolvedAssetsError } from '~/utils/bundleProtocol';
 import { whenCriticalOperationsSettle } from '~/utils/criticalOperation';
 import type { LegacyStoredProtocolRow } from '~/utils/legacyProtocolLibrary';
 
-import LibraryPanel from '../LibraryPanel';
+import StartPanel from '../StartPanel';
 
 const downloadProtocolAsNetcanvasMock = vi.fn();
 const downloadLegacyProtocolAsNetcanvasMock = vi.fn();
@@ -90,19 +90,27 @@ const wrap = ({ children }: { children: ReactNode }) => (
   <Provider store={store}>{children}</Provider>
 );
 
+const callbacks = {
+  onCreate: vi.fn(),
+  onOpenFile: vi.fn(),
+  onOpenSample: vi.fn(),
+  onOpenDevProtocol: vi.fn(),
+  onOpenProtocol: vi.fn(),
+  onOpenLegacyProtocol: vi.fn(),
+  onUpgradeLegacyProtocol: vi.fn(),
+  onOpenInLegacyArchitect: vi.fn(),
+};
+
 const renderPanel = () =>
-  render(
-    <LibraryPanel
-      onOpenProtocol={vi.fn()}
-      onOpenLegacyProtocol={vi.fn()}
-      onUpgradeLegacyProtocol={vi.fn()}
-      onOpenInLegacyArchitect={vi.fn()}
-      onOpenSample={vi.fn()}
-      onOpenDevProtocol={vi.fn()}
-      templates={[]}
-      onOpenTemplate={vi.fn()}
-    />,
-    { wrapper: wrap },
+  render(<StartPanel {...callbacks} />, { wrapper: wrap });
+
+const makeRows = (count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    makeProtocolRow({
+      id: `protocol-${index}`,
+      name: `Study ${index}`,
+      updatedAt: Date.now() - index * 60_000,
+    }),
   );
 
 const openMenuItem = async (name: RegExp) => {
@@ -124,7 +132,7 @@ const dialogCallWithTitle = (title: string): DialogConfig | undefined =>
     .map(([config]) => config as DialogConfig)
     .find((config) => renderQueuedMessage(config.title) === title);
 
-describe('<LibraryPanel /> download', () => {
+describe('<StartPanel /> download', () => {
   beforeEach(() => {
     downloadProtocolAsNetcanvasMock.mockReset();
     openDialogMock.mockClear();
@@ -184,7 +192,7 @@ describe('<LibraryPanel /> download', () => {
   });
 });
 
-describe('<LibraryPanel /> row action focus', () => {
+describe('<StartPanel /> row action focus', () => {
   beforeEach(() => {
     downloadProtocolAsNetcanvasMock.mockReset();
     openDialogMock.mockClear();
@@ -210,42 +218,48 @@ describe('<LibraryPanel /> row action focus', () => {
     expect(resolved).toBe(screen.getByRole('button', { name: /actions for/i }));
   });
 
-  it('falls through to the enclosing list when the confirmed delete removes the row', async () => {
+  const resolveFocusAfterDeleting = async (remaining: StoredProtocolRow[]) => {
     openDialogMock.mockResolvedValue(false);
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: [makeProtocolRow(), ...remaining],
+      isLoaded: true,
+    });
     const { rerender } = renderPanel();
-    await openMenuItem(/delete/i);
-
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for My Protocol' }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: /delete/i }));
     await waitFor(() => {
       expect(dialogCallWithTitle('Delete protocol?')).toBeDefined();
     });
     const resolveFocus = dialogCallWithTitle('Delete protocol?')!.finalFocus!;
-    const listbox = screen.getByRole('listbox', { name: 'Recent protocols' });
 
     // The confirm branch: the action removes the row, and the Actions trigger
     // that opened the dialog goes with it. Naming that trigger would resolve to
     // a detached node and drop focus onto <body>.
-    useProtocolLibraryMock.mockReturnValue({ protocols: [], isLoaded: true });
-    rerender(
-      <LibraryPanel
-        onOpenProtocol={vi.fn()}
-        onOpenLegacyProtocol={vi.fn()}
-        onUpgradeLegacyProtocol={vi.fn()}
-        onOpenInLegacyArchitect={vi.fn()}
-        onOpenSample={vi.fn()}
-        onOpenDevProtocol={vi.fn()}
-        templates={[]}
-        onOpenTemplate={vi.fn()}
-      />,
-    );
-
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: remaining,
+      isLoaded: true,
+    });
+    rerender(<StartPanel {...callbacks} />);
     await waitFor(() => {
       expect(
-        screen.queryByRole('button', { name: /actions for/i }),
+        screen.queryByRole('button', { name: 'Actions for My Protocol' }),
       ).not.toBeInTheDocument();
     });
-    const resolved = resolveFocus();
-    expect(resolved).toBe(listbox);
-    expect(resolved?.isConnected).toBe(true);
+    return resolveFocus();
+  };
+
+  it('falls through to the enclosing list when the confirmed delete removes the row', async () => {
+    const resolved = await resolveFocusAfterDeleting(makeRows(1));
+    expect(resolved).toBe(
+      screen.getByRole('listbox', { name: 'Your protocols' }),
+    );
+  });
+
+  it('falls through to the page heading when the last protocol is deleted', async () => {
+    const resolved = await resolveFocusAfterDeleting([]);
+    expect(resolved).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
   it('sends focus back to the row Actions trigger after a failed download is acknowledged', async () => {
@@ -292,7 +306,7 @@ describe('<LibraryPanel /> row action focus', () => {
 // full value on `title`. The clamp is measured in e2e/specs/responsive.spec.ts;
 // this pins the full value and `dir="auto"`, which the row was missing, so an
 // RTL name's clamp truncates from its own end.
-describe('<LibraryPanel /> protocol row name', () => {
+describe('<StartPanel /> protocol row name', () => {
   const longRtlName = 'مشروع بحث الشبكات الاجتماعية الحضرية والريفية'.repeat(8);
 
   // Its own setup rather than a shared one: the focus block above needs a
@@ -314,144 +328,155 @@ describe('<LibraryPanel /> protocol row name', () => {
   });
 });
 
-describe('<LibraryPanel /> gallery card', () => {
-  beforeEach(() => {
-    localStorage.clear();
+describe('<StartPanel /> visits', () => {
+  const titles = () =>
+    screen.queryAllByRole('heading', { level: 1 }).map((h) => h.textContent);
+  const withRows = (count: number, isLoaded = true) =>
     useProtocolLibraryMock.mockReturnValue({
-      protocols: [],
-      isLoaded: true,
+      protocols: makeRows(count),
+      isLoaded,
     });
+
+  beforeEach(() => {
+    for (const callback of Object.values(callbacks)) callback.mockReset();
   });
 
-  // Regression: the gallery card is rendered inside a Collection with
-  // selectionMode="none", so the Collection's built-in onClick is a no-op —
-  // it has no row-level action of its own (only the nested Dismiss button
-  // and gallery link do anything). It used to inherit the Collection's
-  // default `role="option"`, announcing itself to assistive technology as a
-  // selectable, actionable option wired to nothing.
-  it('does not announce itself as an inert selectable option', async () => {
+  it('introduces Architect when there are no saved protocols', () => {
+    withRows(0);
     renderPanel();
-    await screen.findByRole('tab', { name: 'Templates' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Templates' }));
 
-    const card = await screen.findByRole('group', { name: 'Protocol gallery' });
+    expect(titles()).toEqual(['Design your network interview']);
     expect(
-      screen.queryByRole('option', { name: 'Protocol gallery' }),
-    ).not.toBeInTheDocument();
-
-    // Its own controls remain independently functional.
-    expect(
-      within(card).getByRole('button', { name: 'Dismiss' }),
+      screen.getByText('Start with a template or a blank protocol.'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your protocols')).not.toBeInTheDocument();
+  });
+
+  it('welcomes a researcher who has saved protocols', () => {
+    withRows(1);
+    renderPanel();
+
+    expect(titles()).toEqual(['Welcome back']);
     expect(
-      within(card).getByRole('link', { name: 'Protocol Gallery' }),
+      screen.getByRole('listbox', { name: 'Your protocols' }),
     ).toBeInTheDocument();
   });
 
-  it('dismisses via its own Dismiss button, not the (withheld) card click', async () => {
-    renderPanel();
-    fireEvent.click(screen.getByRole('tab', { name: 'Templates' }));
+  it('shows neither title until the library has loaded', () => {
+    withRows(0, false);
+    const { rerender } = renderPanel();
+    expect(titles()).toEqual([]);
+    expect(screen.queryAllByRole('button')).toEqual([]);
 
-    const card = await screen.findByRole('group', { name: 'Protocol gallery' });
-    fireEvent.click(card);
-    expect(
-      screen.getByRole('group', { name: 'Protocol gallery' }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(within(card).getByRole('button', { name: 'Dismiss' }));
-    expect(
-      screen.queryByRole('group', { name: 'Protocol gallery' }),
-    ).not.toBeInTheDocument();
+    withRows(1);
+    rerender(<StartPanel {...callbacks} />);
+    expect(titles()).toEqual(['Welcome back']);
   });
 
-  it('hands focus to the owning tab before unmounting itself', async () => {
-    // Dismissing takes the focused Dismiss button out of the document. Without
-    // somewhere to send focus first, it lands on <body>, from which the next
-    // Tab restarts at the page header — the one true body-focus loss on Home.
+  it('creates, opens a file and opens the Sample Protocol', () => {
+    withRows(0);
     renderPanel();
-    fireEvent.click(screen.getByRole('tab', { name: 'Templates' }));
 
-    const card = await screen.findByRole('group', { name: 'Protocol gallery' });
-    const dismiss = within(card).getByRole('button', { name: 'Dismiss' });
-    dismiss.focus();
-    expect(document.activeElement).toBe(dismiss);
-
-    fireEvent.click(dismiss);
-
-    expect(document.activeElement).toBe(
-      screen.getByRole('tab', { name: 'Templates' }),
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create a blank protocol' }),
     );
-    expect(document.activeElement).not.toBe(document.body);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open a protocol file' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Sample Protocol/ }));
+    expect(callbacks.onCreate).toHaveBeenCalledOnce();
+    expect(callbacks.onOpenFile).toHaveBeenCalledOnce();
+    expect(callbacks.onOpenSample).toHaveBeenCalledOnce();
+    expect(callbacks.onOpenDevProtocol).not.toHaveBeenCalled();
+  });
+
+  it('links to the Protocol Gallery', () => {
+    withRows(0);
+    renderPanel();
+    expect(
+      screen.getByRole('link', { name: 'Protocol Gallery' }),
+    ).toHaveAttribute('href', 'https://protocolgallery.networkcanvas.com/');
   });
 });
 
-describe('<LibraryPanel /> opening tab', () => {
-  const rerenderPanel = (rerender: (ui: ReactNode) => void) =>
-    rerender(
-      <LibraryPanel
-        onOpenProtocol={vi.fn()}
-        onOpenLegacyProtocol={vi.fn()}
-        onUpgradeLegacyProtocol={vi.fn()}
-        onOpenInLegacyArchitect={vi.fn()}
-        onOpenSample={vi.fn()}
-        onOpenDevProtocol={vi.fn()}
-        templates={[]}
-        onOpenTemplate={vi.fn()}
-      />,
-    );
+describe('<StartPanel /> complete list', () => {
+  const names = (container: HTMLElement) =>
+    within(container)
+      .getAllByRole('option')
+      .map((option) => option.querySelector('[title]')?.textContent);
 
-  it('opens on Templates when there are no recent protocols', () => {
-    useProtocolLibraryMock.mockReturnValue({ protocols: [], isLoaded: true });
-    renderPanel();
-
-    expect(screen.getByRole('tab', { name: 'Templates' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+  beforeEach(() => {
+    openDialogMock.mockReset();
+    for (const callback of Object.values(callbacks)) callback.mockReset();
   });
 
-  it('opens on Recent when there are saved protocols', () => {
+  it('lists the four protocols that were edited most recently, and all of them in the dialog', async () => {
     useProtocolLibraryMock.mockReturnValue({
-      protocols: [makeProtocolRow()],
+      protocols: makeRows(6).toReversed(),
       isLoaded: true,
     });
     renderPanel();
 
-    expect(screen.getByRole('tab', { name: 'Recent' })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    const firstFour = ['Study 0', 'Study 1', 'Study 2', 'Study 3'];
+    expect(names(screen.getByRole('listbox'))).toEqual(firstFour);
+    expect(
+      screen.queryByRole('button', { name: 'Manage protocols' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'See all 6 protocols' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Your protocols',
+    });
+    expect(names(dialog)).toEqual([...firstFour, 'Study 4', 'Study 5']);
+
+    // The rows of the dialog open protocols as the rows of the panel do.
+    fireEvent.click(within(dialog).getByRole('option', { name: /Study 5/ }));
+    expect(callbacks.onOpenProtocol).toHaveBeenCalledExactlyOnceWith(
+      'protocol-5',
     );
   });
 
-  it('waits for the library to load before choosing', () => {
-    useProtocolLibraryMock.mockReturnValue({ protocols: [], isLoaded: false });
-    const { rerender } = renderPanel();
-
+  it('says where protocols are stored, and clears them, when all of them are already listed', async () => {
+    openDialogMock.mockResolvedValue(false);
     useProtocolLibraryMock.mockReturnValue({
-      protocols: [makeProtocolRow()],
+      protocols: makeRows(4),
       isLoaded: true,
     });
-    rerenderPanel(rerender);
+    renderPanel();
 
-    expect(screen.getByRole('tab', { name: 'Recent' })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    fireEvent.click(screen.getByRole('button', { name: 'Manage protocols' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Your protocols',
+    });
+    expect(dialog).toHaveTextContent(/saved only on this device/);
+    expect(dialogCallWithTitle('Remove all data?')).toBeUndefined();
+
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Clear all locally saved protocols',
+      }),
+    );
+    await waitFor(() =>
+      expect(dialogCallWithTitle('Remove all data?')).toBeDefined(),
     );
   });
 
-  it('stays on Recent when the last protocol is removed', () => {
+  it('closes when the last protocol goes', async () => {
     useProtocolLibraryMock.mockReturnValue({
-      protocols: [makeProtocolRow()],
+      protocols: makeRows(1),
       isLoaded: true,
     });
     const { rerender } = renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage protocols' }));
+    await screen.findByRole('dialog');
 
     useProtocolLibraryMock.mockReturnValue({ protocols: [], isLoaded: true });
-    rerenderPanel(rerender);
-
-    expect(screen.getByRole('tab', { name: 'Recent' })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    rerender(<StartPanel {...callbacks} />);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
   });
 });
@@ -474,26 +499,7 @@ const makeLegacyRow = (
     ...overrides,
   }) as LegacyStoredProtocolRow;
 
-describe('<LibraryPanel /> Architect 8 protocols', () => {
-  const callbacks = {
-    onOpenProtocol: vi.fn(),
-    onOpenLegacyProtocol: vi.fn(),
-    onUpgradeLegacyProtocol: vi.fn(),
-    onOpenInLegacyArchitect: vi.fn(),
-  };
-
-  const renderWithCallbacks = () =>
-    render(
-      <LibraryPanel
-        {...callbacks}
-        onOpenSample={vi.fn()}
-        onOpenDevProtocol={vi.fn()}
-        templates={[]}
-        onOpenTemplate={vi.fn()}
-      />,
-      { wrapper: wrap },
-    );
-
+describe('<StartPanel /> Architect 8 protocols', () => {
   const withLibrary = ({
     protocols = [],
     legacyProtocols = [makeLegacyRow()],
@@ -523,20 +529,19 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
     for (const callback of Object.values(callbacks)) callback.mockReset();
   });
 
-  it('lists them on the Recent tab, marked with their schema version', () => {
+  it('lists them with their schema version and number of stages', () => {
     withLibrary({
       legacyProtocols: [makeLegacyRow({ schemaVersion: 7 })],
     });
-    renderWithCallbacks();
+    renderPanel();
 
-    // Only Architect 8 protocols: still Recent, not Templates.
-    expect(screen.getByRole('tab', { name: 'Recent' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    // Only Architect 8 protocols: still a returning researcher.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Welcome back' }),
+    ).toBeInTheDocument();
     const row = screen.getByRole('option', { name: /Schema 8 Study/ });
     expect(within(row).getByText('Schema 7')).toBeInTheDocument();
-    expect(screen.getByText('1 protocol')).toBeInTheDocument();
+    expect(within(row).getByText(/, 2 stages$/)).toBeInTheDocument();
   });
 
   it('merges both libraries, most recently edited first', () => {
@@ -547,7 +552,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
       ],
       legacyProtocols: [makeLegacyRow({ updatedAt: 2_000 })],
     });
-    renderWithCallbacks();
+    renderPanel();
 
     expect(
       screen
@@ -558,7 +563,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
 
   it('opens through the choice, with a focus fallback, when the row is clicked', () => {
     withLibrary();
-    renderWithCallbacks();
+    renderPanel();
 
     const row = screen.getByRole('option', { name: /Schema 8 Study/ });
     fireEvent.click(row);
@@ -575,7 +580,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
 
   it('offers Upgrade, Download and info, but never Delete or Architect 8 when it is not bundled', async () => {
     withLibrary();
-    renderWithCallbacks();
+    renderPanel();
 
     const menu = await openActions();
     expect(
@@ -588,7 +593,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
   it('offers to open it in Architect 8 when Architect 8 is bundled', async () => {
     bundledLegacyArchitect.current = { version: '8.5.0', path: '/v8/' };
     withLibrary();
-    renderWithCallbacks();
+    renderPanel();
 
     const menu = await openActions();
     expect(
@@ -615,7 +620,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
 
   it('asks to upgrade from the menu, returning focus to the Actions trigger', async () => {
     withLibrary();
-    renderWithCallbacks();
+    renderPanel();
 
     await openMenuItem(/upgrade to schema 9/i);
 
@@ -634,7 +639,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
     downloadLegacyProtocolAsNetcanvasMock.mockResolvedValueOnce(undefined);
     const legacy = makeLegacyRow();
     withLibrary({ legacyProtocols: [legacy] });
-    renderWithCallbacks();
+    renderPanel();
 
     await openMenuItem(/download/i);
 
@@ -658,7 +663,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
       }),
     );
     withLibrary();
-    renderWithCallbacks();
+    renderPanel();
 
     await openMenuItem(/download/i);
     await waitFor(() =>
@@ -684,7 +689,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
       new UnresolvedAssetsError(['old-map.png']),
     );
     withLibrary();
-    renderWithCallbacks();
+    renderPanel();
 
     await openMenuItem(/download/i);
 
@@ -698,7 +703,7 @@ describe('<LibraryPanel /> Architect 8 protocols', () => {
   it('counts its resources in Architect 8’s library for the info dialog', async () => {
     countLegacyAssetsMock.mockResolvedValueOnce(4);
     withLibrary();
-    renderWithCallbacks();
+    renderPanel();
 
     await openMenuItem(/see more info/i);
 

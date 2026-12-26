@@ -4,6 +4,7 @@ import { auditArabicPage } from '@codaco/e2e-helpers/arabic-page-audit';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
+import { pendingArabicTranslations } from '../helpers/pending-translations.js';
 
 /**
  * Every page of Architect, shown in Arabic with a protocol that uses every
@@ -18,7 +19,10 @@ import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
  */
 test.use({ locale: 'ar' });
 
-/** Latin words Architect shows as they are in every language. */
+/**
+ * Latin words Architect shows as they are in every language, and the words of
+ * the messages that are still waiting for their Arabic translation.
+ */
 const UNTRANSLATED = [
   'Network Canvas',
   'Architect',
@@ -28,6 +32,7 @@ const UNTRANSLATED = [
   'API',
   'GeoJSON',
   'Bennett et al',
+  ...pendingArabicTranslations(),
 ];
 
 /** The stage editor's name field, as the Arabic catalog names it. */

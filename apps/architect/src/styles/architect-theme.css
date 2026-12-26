@@ -5,6 +5,8 @@
  * Sections 2-3 add Architect-only vocabulary.
  */
 
+@import './cut-paper.css';
+
 /* 1. Brand overrides (shared variable names, Architect values). */
 @layer theme {
   :root {

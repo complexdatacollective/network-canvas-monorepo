@@ -29,7 +29,7 @@ async function settle(page: Page) {
 
 // The start screen itself, so a blank or crashed page cannot pass for it.
 const startScreen = (page: Page) =>
-  page.getByRole('button', { name: 'Create a new protocol' });
+  page.getByRole('button', { name: 'Create a blank protocol' });
 
 // Keys of the app's IndexedDB `protocols` store, without going through
 // `readProtocolJson` (which requires a row to exist). A phantom protocol must

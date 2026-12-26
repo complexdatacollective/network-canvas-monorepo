@@ -1,11 +1,10 @@
 import { motion } from 'motion/react';
 
-type Intensity = 'bold' | 'medium' | 'dim';
+type Intensity = 'medium' | 'dim';
 
-// Overall opacity of the whole layer per app location. The start screen
-// ('bold') gets the most presence; stage editing ('dim') stays out of the way.
+// Overall opacity of the whole layer per app location. Stage editing
+// ('dim') stays out of the way.
 const LAYER_OPACITY: Record<Intensity, number> = {
-  bold: 0.45,
   medium: 0.22,
   dim: 0.1,
 };

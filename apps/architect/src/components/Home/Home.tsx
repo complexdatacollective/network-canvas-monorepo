@@ -1,22 +1,11 @@
-import {
-  BookOpen,
-  CodeXml,
-  FilePlus,
-  FolderOpen,
-  Upload,
-  Users,
-} from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { BookOpen, CodeXml, Users } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { ErrorCode, type FileRejection, useDropzone } from 'react-dropzone';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
 import type { ChoiceDialog } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { usePageActive } from '@codaco/fresco-ui/pageActivity';
-import Heading from '@codaco/fresco-ui/typography/Heading';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type {
   CurrentProtocol,
   ExtractedAsset,
@@ -34,7 +23,6 @@ import {
   openLegacyLibraryProtocol,
   openNetcanvasFile,
 } from '~/components/protocolOpenFlow';
-import { routeFocusTargetProps } from '~/components/RouteFocus';
 import { useAppDispatch } from '~/ducks/hooks';
 import {
   createNetcanvas,
@@ -57,20 +45,10 @@ import {
 } from '~/utils/protocolImportErrors';
 import { reportError } from '~/utils/reportError';
 
-import LibraryPanel from './LibraryPanel';
+import PaperBackground from './PaperBackground';
 import ProtocolLoadingOverlay from './ProtocolLoadingOverlay';
-import { TIMELINE_SCRIPT } from './timelineScript';
-import TransitMap from './TransitMap';
-
-// Rich-text tag renderers live at module scope so they keep one identity across
-// renders (an inline arrow returning JSX is a component defined during render).
-const renderActionSpan = (chunks: ReactNode[]) => (
-  <span className="text-action">{chunks}</span>
-);
-
-const renderCode = (chunks: ReactNode[]) => (
-  <code className="code">{chunks}</code>
-);
+import StartPanel from './StartPanel';
+import TemplatesPanel from './templates/TemplatesPanel';
 
 const configMessages = defineMessages({
   docs: {
@@ -98,38 +76,6 @@ const messages = defineMessages({
     defaultMessage: 'Name your protocol',
     description:
       'Title of the dialog on the start screen that asks the researcher to name the new protocol made from a chosen template or sample protocol.',
-  },
-  welcomeToArchitect: {
-    id: 'architect.home.home.welcomeToArchitect',
-    defaultMessage: 'Welcome to <span>Architect</span>',
-    description:
-      'Main heading of the start screen. span wraps the product name Architect, which is shown in an accent colour and is not translated.',
-  },
-  architectIsTheProtocolDesignerFor: {
-    id: 'architect.home.home.architectIsTheProtocolDesignerFor',
-    defaultMessage:
-      'Architect is the protocol designer for Network Canvas. Compose name generators, capture ordinal and categorical data, map connections, and explore narratives.',
-    description:
-      'Introductory paragraph under the main heading of the start screen, describing what Architect is for.',
-  },
-  createANewProtocol: {
-    id: 'architect.home.home.createANewProtocol',
-    defaultMessage: 'Create a new protocol',
-    description:
-      'Button on the start screen that opens the dialog for creating a new, empty protocol.',
-  },
-  openExistingProtocol: {
-    id: 'architect.home.home.openExistingProtocol',
-    defaultMessage: 'Open existing protocol',
-    description:
-      "Button on the start screen that opens the computer's file picker to choose a protocol file (.netcanvas) to open.",
-  },
-  orDropANetcanvasFileAnywhere: {
-    id: 'architect.home.home.orDropANetcanvasFileAnywhere',
-    defaultMessage:
-      'Or drop a <code>.netcanvas</code> file anywhere on this page',
-    description:
-      'Hint under the start-screen buttons: a protocol file can also be dragged onto the page to open it. code wraps the file extension .netcanvas, which is not translated.',
   },
 });
 
@@ -163,16 +109,6 @@ const Home = () => {
     loadAssets?: () => Promise<ExtractedAsset[]>;
     sourceRef?: ProtocolSourceRef;
   } | null>(null);
-  const [visibleCount, setVisibleCount] = useState(3);
-  // The map gains a station every few seconds, forever, so it only grows while
-  // the page is in front of the user. Out of sight the stations already moving
-  // settle and nothing more is drawn.
-  const pageActive = usePageActive();
-  useEffect(() => {
-    if (!pageActive) return undefined;
-    const id = setInterval(() => setVisibleCount((c) => c + 1), 2400);
-    return () => clearInterval(id);
-  }, [pageActive]);
   // The loading overlay covers async work (dispatch, asset loading) only. It
   // must be dismissed before any dialog is awaited, otherwise the spinner
   // (rendered at a high z-index) paints over the dialog and blocks its buttons.
@@ -244,8 +180,8 @@ const Home = () => {
     noClick: true,
     noKeyboard: true,
   });
-  // Templates are named before opening, so the new library entry lands in
-  // Recents under a user-chosen name. Selecting a template opens the naming
+  // Templates are named before opening, so the new protocol is saved
+  // in the library under a user-chosen name. Selecting a template opens the naming
   // dialog; confirming it fetches and instantiates the protocol.
   const handleOpenSample = useCallback(() => {
     setPendingTemplate({
@@ -372,6 +308,7 @@ const Home = () => {
   );
   return (
     <>
+      <PaperBackground />
       <ProtocolLoadingOverlay open={isLoading} />
       <NewProtocolDialog
         open={showNewDialog}
@@ -418,87 +355,27 @@ const Home = () => {
             </NavLink>
           ))}
           end={<AppUpdatePill />}
+          fullWidth
         />
 
-        {/* Hero section */}
-
-        <main className="laptop:px-0 mx-auto mt-8 flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-x-hidden overflow-y-auto px-8 pb-8">
-          <div className="tablet-landscape:flex-row laptop:gap-4 flex min-h-0 w-full min-w-0 flex-1 flex-col items-stretch gap-6">
-            <div
-              aria-hidden
-              className="tablet-landscape:block desktop:w-1/2 pointer-events-none hidden h-full w-2/5 shrink-0"
-            >
-              <TransitMap
-                stops={formatConfig(TIMELINE_SCRIPT, intl)}
-                count={visibleCount}
-              />
-            </div>
-
-            <div className="short:gap-3 laptop:gap-8 @container-size flex h-full min-w-0 flex-1 flex-col items-start justify-start gap-6 text-start">
-              <div className="flex w-full flex-col items-start gap-8">
-                <div className="flex w-full flex-col items-start gap-4">
-                  <Heading
-                    level="h1"
-                    variant="display-heading"
-                    margin="none"
-                    className="leading-[0.92] font-black tracking-tight"
-                    {...routeFocusTargetProps}
-                  >
-                    {intl.formatMessage(messages.welcomeToArchitect, {
-                      span: renderActionSpan,
-                    })}
-                  </Heading>
-                  <Paragraph
-                    intent="lead"
-                    emphasis="muted"
-                    margin="none"
-                    className="hidden max-w-xl [@container_(height>760px)]:block"
-                  >
-                    {intl.formatMessage(
-                      messages.architectIsTheProtocolDesignerFor,
-                    )}
-                  </Paragraph>
-                </div>
-
-                <div className="flex w-full flex-col items-start gap-3 @min-md:flex-row @min-md:flex-nowrap">
-                  <Button
-                    color="primary"
-                    onClick={() => setShowNewDialog(true)}
-                    className="@min-xl:h-16 @min-xl:px-8 @min-xl:text-lg"
-                  >
-                    <FilePlus />
-                    {intl.formatMessage(messages.createANewProtocol)}
-                  </Button>
-                  <Button
-                    color="default"
-                    variant="glass"
-                    onClick={openFileDialog}
-                    className="@min-xl:h-16 @min-xl:px-8 @min-xl:text-lg"
-                  >
-                    <FolderOpen />
-                    {intl.formatMessage(messages.openExistingProtocol)}
-                  </Button>
-                </div>
-
-                <Paragraph className="hint my-0 hidden items-center gap-1.5 [@container_(height>760px)]:flex">
-                  <Upload className="h-3.5 w-3.5" />
-                  {intl.formatMessage(messages.orDropANetcanvasFileAnywhere, {
-                    code: renderCode,
-                  })}
-                </Paragraph>
-              </div>
-
-              <LibraryPanel
-                templates={BUNDLED_TEMPLATES}
-                onOpenProtocol={handleOpenLibraryProtocol}
-                onOpenLegacyProtocol={handleOpenLegacyProtocol}
-                onUpgradeLegacyProtocol={handleUpgradeLegacyProtocol}
-                onOpenInLegacyArchitect={handleOpenInLegacyArchitect}
-                onOpenSample={handleOpenSample}
-                onOpenDevProtocol={handleOpenDevProtocol}
-                onOpenTemplate={handleOpenTemplate}
-              />
-            </div>
+        <main className="laptop:grid laptop:grid-rows-[minmax(0,1fr)] laptop:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] laptop:overflow-visible min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+          <StartPanel
+            onCreate={() => setShowNewDialog(true)}
+            onOpenFile={openFileDialog}
+            onOpenSample={handleOpenSample}
+            onOpenDevProtocol={handleOpenDevProtocol}
+            onOpenProtocol={handleOpenLibraryProtocol}
+            onOpenLegacyProtocol={handleOpenLegacyProtocol}
+            onUpgradeLegacyProtocol={handleUpgradeLegacyProtocol}
+            onOpenInLegacyArchitect={handleOpenInLegacyArchitect}
+          />
+          {/* Below the laptop breakpoint the page scrolls, and its end stays
+              clear of the floating Feedback button. */}
+          <div className="laptop:min-h-0 laptop:pt-0 laptop:pb-4 min-w-0 px-4 pt-4 pb-20">
+            <TemplatesPanel
+              templates={BUNDLED_TEMPLATES}
+              onUseTemplate={handleOpenTemplate}
+            />
           </div>
         </main>
       </div>

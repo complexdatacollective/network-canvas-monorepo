@@ -24,16 +24,8 @@
     "description": "Button-styled link in the error dialog for an invalid imported data file; opens the documentation page about supported resource types."
   },
   "architect.additional.home.libraryPanel.becauseYourWorkIsStoredLocally": {
-    "defaultMessage": "Because your work is stored locally, clearing Architect's app data, or using \"Clear all protocols\", will permanently remove it. Download the protocol as a <code>.netcanvas</code> file to save a copy or move it to another device. See our guide to <ExternalLink>saving and backing up your work</ExternalLink> for more.",
-    "description": "Paragraph in the Protocol Storage dialog warning that protocols saved in the browser are lost if app data is cleared or Clear all protocols is used. code wraps the file extension .netcanvas; ExternalLink wraps the link to the saving and backing up guide."
-  },
-  "architect.additional.home.libraryPanel.lookingForInspirationBrowseExampleResearch": {
-    "defaultMessage": "Looking for inspiration? Browse example research protocols in the <ExternalLink>Protocol Gallery</ExternalLink>.",
-    "description": "Paragraph in the Protocol Storage dialog suggesting example protocols. ExternalLink wraps the words Protocol Gallery, which link to the online gallery."
-  },
-  "architect.additional.home.libraryPanel.moreExamplesOfNetworkCanvasProtocols": {
-    "defaultMessage": "More examples of Network Canvas protocols can be found on our <ExternalLink>Protocol Gallery</ExternalLink>.",
-    "description": "Text of the Looking for more card on the start screen. ExternalLink wraps the words Protocol Gallery, which link to the online gallery of example protocols."
+    "defaultMessage": "Because your work is stored locally, clearing Architect's app data, or using \"Clear all locally saved protocols\", will permanently remove it. Download the protocol as a <code>.netcanvas</code> file to save a copy or move it to another device. See our guide to <ExternalLink>saving and backing up your work</ExternalLink> for more.",
+    "description": "Paragraph in the dialog with all of the researcher’s protocols warning that protocols saved in the browser are lost if app data is cleared or the button “Clear all locally saved protocols” is used. code wraps the file extension .netcanvas; ExternalLink wraps the link to the saving and backing up guide."
   },
   "architect.additional.pages.assetsPage.importExternalDataResourcesToUse": {
     "defaultMessage": "Import external data resources to use in your protocol — images, video, audio, or network data. See our <ExternalLink> documentation </ExternalLink> for more information.",
@@ -295,17 +287,9 @@
     "defaultMessage": "In use — cannot be deleted",
     "description": "Tooltip and accessible name of the disabled delete button in a row of the codebook variables table, shown when a stage uses the variable so it cannot be deleted."
   },
-  "architect.chrome.home.libraryPanel.anExampleIntroducingTheKeyFeatures": {
-    "defaultMessage": "An example introducing the key features and techniques available in Network Canvas.",
-    "description": "Description of the Sample Protocol in the Templates tab of the start screen; used only if the sample protocol has no description of its own."
-  },
   "architect.chrome.home.libraryPanel.thisProtocolHasNoDescription": {
     "defaultMessage": "This protocol has no description.",
     "description": "Shown in the protocol info dialog in place of the description when the protocol has none."
-  },
-  "architect.chrome.home.libraryPanel.yourProtocolsAreSavedOnlyOn": {
-    "defaultMessage": "{protocolCount, plural, one {Your protocol is saved only on this device. It is never uploaded to a server.} other {Your # protocols are saved only on this device. They are never uploaded to a server.}}",
-    "description": "Tooltip on the info button above the Recent list of the start screen, reassuring the researcher that protocols stay on this device. protocolCount is the number of saved protocols."
   },
   "architect.chrome.projectNav.projectActions.returnToStages": {
     "defaultMessage": "Return to Stages",
@@ -1035,10 +1019,6 @@
     "defaultMessage": "Drag and drop a file here to import it, or <span> click here to select a file from your computer </span> .",
     "description": "Instruction inside the file drop area for importing a resource. span wraps the words that work as a click target to open the computer's file picker."
   },
-  "architect.home.home.architectIsTheProtocolDesignerFor": {
-    "defaultMessage": "Architect is the protocol designer for Network Canvas. Compose name generators, capture ordinal and categorical data, map connections, and explore narratives.",
-    "description": "Introductory paragraph under the main heading of the start screen, describing what Architect is for."
-  },
   "architect.home.home.config.community": {
     "defaultMessage": "Community",
     "description": "Link in the top navigation bar of the start screen that opens the Network Canvas community forum in a new tab."
@@ -1047,29 +1027,21 @@
     "defaultMessage": "Docs",
     "description": "Link in the top navigation bar of the start screen that opens the Network Canvas documentation website in a new tab."
   },
-  "architect.home.home.createANewProtocol": {
-    "defaultMessage": "Create a new protocol",
-    "description": "Button on the start screen that opens the dialog for creating a new, empty protocol."
-  },
   "architect.home.home.nameYourProtocol": {
     "defaultMessage": "Name your protocol",
     "description": "Title of the dialog on the start screen that asks the researcher to name the new protocol made from a chosen template or sample protocol."
-  },
-  "architect.home.home.openExistingProtocol": {
-    "defaultMessage": "Open existing protocol",
-    "description": "Button on the start screen that opens the computer's file picker to choose a protocol file (.netcanvas) to open."
-  },
-  "architect.home.home.orDropANetcanvasFileAnywhere": {
-    "defaultMessage": "Or drop a <code>.netcanvas</code> file anywhere on this page",
-    "description": "Hint under the start-screen buttons: a protocol file can also be dragged onto the page to open it. code wraps the file extension .netcanvas, which is not translated."
   },
   "architect.home.home.protocolImportError": {
     "defaultMessage": "Protocol Import Error",
     "description": "Title of the error dialog shown when opening a bundled template or sample protocol from the start screen fails."
   },
-  "architect.home.home.welcomeToArchitect": {
-    "defaultMessage": "Welcome to <span>Architect</span>",
-    "description": "Main heading of the start screen. span wraps the product name Architect, which is shown in an accent colour and is not translated."
+  "architect.home.library.rowMeta": {
+    "defaultMessage": "Edited {updated}, {count, plural, one {# stage} other {# stages}}",
+    "description": "Summary line under the name of a protocol on the start screen. updated is when the protocol was last edited, either relative to now (“2 hours ago”) or as a date; count is the number of its stages (interview screens)."
+  },
+  "architect.home.library.yourProtocols": {
+    "defaultMessage": "Your protocols",
+    "description": "Heading on the start screen above the protocols that the researcher edited most recently, and title of the dialog with all of their protocols."
   },
   "architect.home.libraryPanel.added": {
     "defaultMessage": "Added",
@@ -1093,7 +1065,7 @@
   },
   "architect.home.libraryPanel.clearAllLocallySavedProtocols": {
     "defaultMessage": "Clear all locally saved protocols",
-    "description": "Accessible name and tooltip of the trash button above the Recent list that starts deleting every saved protocol on this device."
+    "description": "Button in the dialog with all of the researcher’s protocols. It asks for confirmation, and then deletes every protocol saved on this device."
   },
   "architect.home.libraryPanel.couldNotBeDeleted": {
     "defaultMessage": "\"{value1}\" could not be deleted.",
@@ -1133,15 +1105,7 @@
   },
   "architect.home.libraryPanel.includesExamplesOfEveryStageType": {
     "defaultMessage": "Includes examples of every stage type",
-    "description": "Description of the Development Protocol in the Templates tab; shown only in development builds of the app."
-  },
-  "architect.home.libraryPanel.lookingForMore": {
-    "defaultMessage": "Looking for more?",
-    "description": "Heading of the card on the start screen that points to the online Protocol Gallery of example protocols."
-  },
-  "architect.home.libraryPanel.noRecentProtocolsYet": {
-    "defaultMessage": "No recent protocols yet.",
-    "description": "Empty-state message in the Recent tab of the start screen when the researcher has no saved protocols."
+    "description": "Description on the card of the Development Protocol on the start screen; shown only in development builds of the app."
   },
   "architect.home.libraryPanel.nodeTypes": {
     "defaultMessage": "Node types",
@@ -1158,14 +1122,6 @@
   "architect.home.libraryPanel.property": {
     "defaultMessage": "Property",
     "description": "Column heading for protocol metadata property names."
-  },
-  "architect.home.libraryPanel.protocolStorage": {
-    "defaultMessage": "Protocol Storage",
-    "description": "Title of the dialog, opened from the info button above the Recent list, that explains where protocols are stored."
-  },
-  "architect.home.libraryPanel.recent": {
-    "defaultMessage": "Recent",
-    "description": "Tab label on the start screen for the list of protocols the researcher has recently opened or created."
   },
   "architect.home.libraryPanel.removeAll": {
     "defaultMessage": "Remove all",
@@ -1187,14 +1143,6 @@
     "defaultMessage": "Stages",
     "description": "Row label in the protocol info dialog, followed by the number of stages (interview screens) in the protocol."
   },
-  "architect.home.libraryPanel.templateCount": {
-    "defaultMessage": "{count, plural, one {# template} other {# templates}}",
-    "description": "Number of available protocol templates on the home page."
-  },
-  "architect.home.libraryPanel.templates": {
-    "defaultMessage": "Templates",
-    "description": "Tab label on the start screen for the list of template and sample protocols to start from."
-  },
   "architect.home.libraryPanel.value": {
     "defaultMessage": "Value",
     "description": "Column heading for protocol metadata values."
@@ -1207,81 +1155,173 @@
     "defaultMessage": "Your protocols are saved only on this device. They are never uploaded to a server.",
     "description": "First paragraph of the Protocol Storage dialog: protocols are kept only on this device and never uploaded."
   },
-  "architect.home.timelineScript.config.debrief": {
-    "defaultMessage": "Debrief",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.aCompleteExample": {
+    "defaultMessage": "A complete example that introduces the main features of Network Canvas.",
+    "description": "Description on the card of the Sample Protocol on the start screen."
   },
-  "architect.home.timelineScript.config.welcome": {
-    "defaultMessage": "Welcome",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.createABlankProtocol": {
+    "defaultMessage": "Create a blank protocol",
+    "description": "Button on the start screen that opens the dialog for creating a new, empty protocol."
   },
-  "architect.home.timelineScript.config.whoKnowsWhom": {
-    "defaultMessage": "Who knows whom",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.designYourNetworkInterview": {
+    "defaultMessage": "Design your network interview",
+    "description": "Main heading of the start screen for a researcher who has no saved protocols yet. A network interview is an interview about the people in a participant’s life and how they are connected."
   },
-  "architect.home.timelineScript.title.aboutYou": {
-    "defaultMessage": "About you",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.findProtocolsSharedByOthers": {
+    "defaultMessage": "Find protocols shared by other researchers in the <ExternalLink>Protocol Gallery</ExternalLink>.",
+    "description": "Note at the bottom of the start screen. ExternalLink wraps the words Protocol Gallery, which link to the online gallery of protocols."
   },
-  "architect.home.timelineScript.title.addAcquaintances": {
-    "defaultMessage": "Add acquaintances",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.manageProtocols": {
+    "defaultMessage": "Manage protocols",
+    "description": "Button beside the heading “Your protocols” on the start screen, shown when all of the researcher’s protocols are already listed. It opens a dialog that explains where protocols are stored and can remove all of them."
   },
-  "architect.home.timelineScript.title.agreeToTakePart": {
-    "defaultMessage": "Agree to take part",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.openAProtocolFile": {
+    "defaultMessage": "Open a protocol file",
+    "description": "Button on the start screen that opens the computer's file picker to choose a protocol file (.netcanvas) to open."
   },
-  "architect.home.timelineScript.title.discussSupport": {
-    "defaultMessage": "Discuss support",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.seeAllProtocols": {
+    "defaultMessage": "{count, plural, one {See all # protocol} other {See all # protocols}}",
+    "description": "Button beside the heading “Your protocols” on the start screen, shown when the researcher has more protocols than the three or four that are listed. It opens a dialog with all of them. count is the number of all protocols, which is always more than three."
   },
-  "architect.home.timelineScript.title.discussYourNetwork": {
-    "defaultMessage": "Discuss your network",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.startWithATemplate": {
+    "defaultMessage": "Start with a template or a blank protocol.",
+    "description": "Sentence under the main heading of the start screen for a researcher who has no saved protocols yet. The templates are cards beside it, and a button below it creates a blank protocol."
   },
-  "architect.home.timelineScript.title.drawSupportTies": {
-    "defaultMessage": "Draw support ties",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.welcomeBack": {
+    "defaultMessage": "Welcome back",
+    "description": "Main heading of the start screen for a researcher who has saved protocols on this device."
   },
-  "architect.home.timelineScript.title.findClassmates": {
-    "defaultMessage": "Find classmates",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.startPanel.youCanAlsoDropAFile": {
+    "defaultMessage": "You can also drop a .netcanvas file anywhere on this page.",
+    "description": "Hint under the buttons of the start screen: a protocol file can also be dragged onto the page to open it. The file extension .netcanvas is not translated."
   },
-  "architect.home.timelineScript.title.finishTheInterview": {
-    "defaultMessage": "Finish the interview",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.templates.allFeatures": {
+    "defaultMessage": "All features",
+    "description": "First option of the list “Filter by feature” on the start screen, which removes the filter."
   },
-  "architect.home.timelineScript.title.mapYourNetwork": {
-    "defaultMessage": "Map your network",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.templates.closePreview": {
+    "defaultMessage": "Close the preview",
+    "description": "Name and tooltip of the button with a cross that closes an opened template on the start screen, so that all the templates are shown again."
   },
-  "architect.home.timelineScript.title.nameCloseFriends": {
-    "defaultMessage": "Name close friends",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.templates.description.behaviouralInfluence": {
+    "defaultMessage": "This template asks who the participant exercises, eats, smokes or vapes, and drinks with. It also asks about the participant’s own behaviour.",
+    "description": "Description of the template “Behavioural Influence Networks” on the start screen, shown above the list of its stages when the researcher opens its card."
   },
-  "architect.home.timelineScript.title.rateCloseness": {
-    "defaultMessage": "Rate closeness",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.templates.description.careSupport": {
+    "defaultMessage": "This template asks separately about emotional support, information and advice, practical help, and financial help. It is written for studies of pregnancy and new parenthood.",
+    "description": "Description of the template “Care & Support Networks” on the start screen, shown above the list of its stages when the researcher opens its card."
   },
-  "architect.home.timelineScript.title.rateContact": {
-    "defaultMessage": "Rate contact",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room. Here the participant rates how often they are in contact with each person."
+  "architect.home.templates.description.ecoGenetic": {
+    "defaultMessage": "This template adds friends, colleagues, groups and health contacts to a family pedigree. It ends with a view of how the condition runs in the family.",
+    "description": "Description of the template “Colored Eco-Genetic Relationship Map (CEGRM)” on the start screen, shown above the list of its stages when the researcher opens its card."
   },
-  "architect.home.timelineScript.title.rateTieStrength": {
-    "defaultMessage": "Rate tie strength",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.templates.description.helpSeeking": {
+    "defaultMessage": "This template records services as well as people, and asks who helped the participant to reach each service. The names of people and the private notes about them are encrypted with the participant’s own passphrase.",
+    "description": "Description of the template “Help-Seeking After Intimate Partner Violence” on the start screen, shown above the list of its stages when the researcher opens its card."
   },
-  "architect.home.timelineScript.title.sortByGroup": {
-    "defaultMessage": "Sort by group",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.templates.description.lifeTransitions": {
+    "defaultMessage": "The interviewer builds a network map while the participant tells their story. The map shows who was there before the change, who has joined since, and how close each person was before and is now.",
+    "description": "Description of the template “Life Transitions & Turning Points” on the start screen, shown above the list of its stages when the researcher opens its card."
   },
-  "architect.home.timelineScript.title.sortByRelationship": {
-    "defaultMessage": "Sort by relationship",
-    "description": "Title of a stage in the illustrative home-page timeline, saying what happens on that stage. App demo copy, not an authored protocol; keep it short, as the label has little room."
+  "architect.home.templates.description.mentalHealth": {
+    "defaultMessage": "This template asks separately about people who give support and people who are difficult or draining. One person can be both. It also records who knows about the participant’s mental health.",
+    "description": "Description of the template “Mental Health Networks” on the start screen, shown above the list of its stages when the researcher opens its card."
   },
-  "architect.home.transitMap.protocolTimeline": {
-    "defaultMessage": "Protocol timeline",
-    "description": "Accessible title of the timeline diagram on the Architect home screen, which draws the stages of the protocol as stops on a transit line; read only by screen readers."
+  "architect.home.templates.description.sexualInjectionRisk": {
+    "defaultMessage": "This template records when each partnership started and ended, so that you can identify partnerships that overlap. The labels for partners are encrypted, and only the participant can read them.",
+    "description": "Description of the template “Sexual & Injection Risk Networks” on the start screen, shown above the list of its stages when the researcher opens its card."
+  },
+  "architect.home.templates.description.socialConnection": {
+    "defaultMessage": "This template includes three validated scales: UCLA-3, De Jong Gierveld and Lubben LSNS-6. It is designed for studies of older adults.",
+    "description": "Description of the template “Social Connection & Isolation” on the start screen, shown above the list of its stages when the researcher opens its card."
+  },
+  "architect.home.templates.description.transnational": {
+    "defaultMessage": "This template asks separately about people in the country where the participant lives now, in their country of origin and elsewhere abroad. Each person is then placed on a world map. It is available in English, Hungarian and Spanish.",
+    "description": "Description of the template “Transnational Networks” on the start screen, shown above the list of its stages when the researcher opens its card."
+  },
+  "architect.home.templates.exampleQuestion": {
+    "defaultMessage": "Example question",
+    "description": "Small label above a question that is quoted from the interview, on an opened template on the start screen."
+  },
+  "architect.home.templates.feature.consentForm": {
+    "defaultMessage": "Consent form",
+    "description": "Option of the list “Filter by feature” on the start screen: templates that ask participants for their consent before the interview."
+  },
+  "architect.home.templates.feature.encryptedNames": {
+    "defaultMessage": "Encrypted names",
+    "description": "Option of the list “Filter by feature” on the start screen: templates that encrypt the names of the people whom participants mention."
+  },
+  "architect.home.templates.feature.familyPedigree": {
+    "defaultMessage": "Family pedigree",
+    "description": "Option of the list “Filter by feature” on the start screen: templates that record a family pedigree, which is a diagram of how the members of a family are related."
+  },
+  "architect.home.templates.feature.sociogram": {
+    "defaultMessage": "Sociogram",
+    "description": "Option of the list “Filter by feature” on the start screen: templates with a Sociogram, a stage on which participants arrange people and draw the ties between them."
+  },
+  "architect.home.templates.feature.typesOfSupport": {
+    "defaultMessage": "Types of support",
+    "description": "Option of the list “Filter by feature” on the start screen: templates that ask which kinds of help people give, such as emotional support or practical help."
+  },
+  "architect.home.templates.feature.worldMap": {
+    "defaultMessage": "World map",
+    "description": "Option of the list “Filter by feature” on the start screen: templates in which participants place people on a world map."
+  },
+  "architect.home.templates.filterByFeature": {
+    "defaultMessage": "Filter by feature",
+    "description": "Label of the list on the start screen that chooses a feature. The templates that have the feature are then emphasized."
+  },
+  "architect.home.templates.matchingTemplates": {
+    "defaultMessage": "{matching, number} of {total, plural, one {# template} other {# templates}}",
+    "description": "Badge beside the heading “Templates” on the start screen while the templates are filtered. matching is the number of templates that have the chosen feature; total is the number of all templates."
+  },
+  "architect.home.templates.stageCount": {
+    "defaultMessage": "{count, plural, one {# stage} other {# stages}}",
+    "description": "Badge on an opened template on the start screen. count is the number of stages (interview screens) in the template."
+  },
+  "architect.home.templates.summary.behaviouralInfluence": {
+    "defaultMessage": "Compare the participant’s health behaviours with those of the people around them.",
+    "description": "Summary on the card of the template “Behavioural Influence Networks” on the start screen, shown under that name. It tells the researcher what an interview built from the template does."
+  },
+  "architect.home.templates.summary.careSupport": {
+    "defaultMessage": "Find out who helps during a period of care, and what kinds of help they give.",
+    "description": "Summary on the card of the template “Care & Support Networks” on the start screen, shown under that name. It tells the researcher what an interview built from the template does."
+  },
+  "architect.home.templates.summary.ecoGenetic": {
+    "defaultMessage": "Combine a family pedigree with a map of the support network around an inherited condition.",
+    "description": "Summary on the card of the template “Colored Eco-Genetic Relationship Map (CEGRM)” on the start screen, shown under that name. It tells the researcher what an interview built from the template does. A pedigree is a diagram of a family that shows how a condition is inherited."
+  },
+  "architect.home.templates.summary.helpSeeking": {
+    "defaultMessage": "Record the people and services that survivors turn to, with encrypted names and private notes.",
+    "description": "Summary on the card of the template “Help-Seeking After Intimate Partner Violence” on the start screen, shown under that name. It tells the researcher what an interview built from the template does. Survivors are people who have experienced violence by an intimate partner."
+  },
+  "architect.home.templates.summary.lifeTransitions": {
+    "defaultMessage": "Explore how a major life change affects a person’s relationships.",
+    "description": "Summary on the card of the template “Life Transitions & Turning Points” on the start screen, shown under that name. It tells the researcher what an interview built from the template does."
+  },
+  "architect.home.templates.summary.mentalHealth": {
+    "defaultMessage": "Record supportive and difficult relationships, and who knows about the participant’s mental health.",
+    "description": "Summary on the card of the template “Mental Health Networks” on the start screen, shown under that name. It tells the researcher what an interview built from the template does."
+  },
+  "architect.home.templates.summary.sexualInjectionRisk": {
+    "defaultMessage": "Record sexual and injecting partnerships and their dates, with encrypted labels for partners.",
+    "description": "Summary on the card of the template “Sexual & Injection Risk Networks” on the start screen, shown under that name. It tells the researcher what an interview built from the template does."
+  },
+  "architect.home.templates.summary.socialConnection": {
+    "defaultMessage": "Map close relationships, and measure loneliness and social isolation with validated scales.",
+    "description": "Summary on the card of the template “Social Connection & Isolation” on the start screen, shown under that name. It tells the researcher what an interview built from the template does. The scales are questionnaires whose measurements have been tested; UCLA-3, De Jong Gierveld and Lubben LSNS-6 are three of them."
+  },
+  "architect.home.templates.summary.transnational": {
+    "defaultMessage": "Map the important people in a migrant’s life, both nearby and abroad.",
+    "description": "Summary on the card of the template “Transnational Networks” on the start screen, shown under that name. It tells the researcher what an interview built from the template does."
+  },
+  "architect.home.templates.title": {
+    "defaultMessage": "Templates",
+    "description": "Heading on the start screen above the cards of the protocol templates that a researcher can start from."
+  },
+  "architect.home.templates.useThisTemplate": {
+    "defaultMessage": "Use this template",
+    "description": "Button on an opened template on the start screen. It asks for a name, and then makes a new protocol from the template."
   },
   "architect.hooks.useJsonPreview.protocolJSON": {
     "defaultMessage": "Protocol JSON",
@@ -1510,14 +1550,6 @@
   "architect.library.metadata.justNow": {
     "defaultMessage": "< 1 min ago",
     "description": "Time shown on a protocol row of the start screen for a change made less than a minute ago. The less-than sign is part of the text."
-  },
-  "architect.library.metadata.protocolMeta": {
-    "defaultMessage": "{count, plural, one {# stage} other {# stages}} · Added {created} · Edited {updated}",
-    "description": "Summary line on a protocol row of the start screen. count is the number of stages; created is the date added; updated is the date last edited."
-  },
-  "architect.library.metadata.templateMeta": {
-    "defaultMessage": "{stages, plural, one {# stage} other {# stages}} · {nodes, plural, one {# node type} other {# node types}} · {edges, plural, one {# edge type} other {# edge types}}",
-    "description": "Summary line on a template row of the start screen. stages is the number of stages; nodes is the number of node types; edges is the number of edge types."
   },
   "architect.localization.addBaseLanguage.cancel": {
     "defaultMessage": "Don’t add {base}",
@@ -2069,10 +2101,6 @@
   },
   "architect.presentation.numberedStage": {
     "defaultMessage": "{position, number}. {label}",
-    "description": "Complete presentation message. Preserve authored values; the translator controls spacing and punctuation."
-  },
-  "architect.presentation.protocolCount": {
-    "defaultMessage": "{count, plural, one {# protocol} other {# protocols}}",
     "description": "Complete presentation message. Preserve authored values; the translator controls spacing and punctuation."
   },
   "architect.presentation.sortOrder": {

@@ -51,6 +51,12 @@ export function useProtocolLibrary(): {
         setProtocols(rows);
         setOwnLoaded(true);
       },
+      // A library that cannot be read counts as loaded, and empty: the start
+      // screen waits for it before it shows its buttons.
+      error: (error: unknown) => {
+        reportError(error, { operation: 'library-list' });
+        setOwnLoaded(true);
+      },
     });
     return () => subscription.unsubscribe();
   }, []);

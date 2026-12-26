@@ -39,7 +39,7 @@ import Variables from '../Variables';
  * toolbar Undo is clicked; mounting `Timeline` here would need a router and the
  * reorder machinery for no extra confidence. The resource dialog
  * (`AssetBrowser.tsx`) already carried this sentence — it is where the wording
- * used here comes from (#1396) — and is left alone. `Home/LibraryPanel.tsx`'s
+ * used here comes from (#1396) — and is left alone. The start screen's
  * two "This cannot be undone." dialogs are deliberately NOT in this family:
  * they delete protocols and app data from the device, outside any protocol
  * timeline, and are correct as they stand.

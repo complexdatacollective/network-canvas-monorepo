@@ -65,6 +65,12 @@ type NavShellProps = {
    * narrow bar it moves to the foot of the drawer.
    */
   end?: React.ReactNode;
+  /**
+   * Extends the bar across the whole window, with the margin that the start
+   * screen leaves around its content. Otherwise the bar is no wider than the
+   * content of a project page.
+   */
+  fullWidth?: boolean;
 };
 
 // The bar reaches from the top of the header to its own foot: down past the
@@ -72,7 +78,12 @@ type NavShellProps = {
 const reachOfBar = (bar: HTMLElement, height: number): number =>
   bar.offsetTop + height;
 
-const NavShell = ({ leading, items, end }: NavShellProps) => {
+const NavShell = ({
+  leading,
+  items,
+  end,
+  fullWidth = false,
+}: NavShellProps) => {
   const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('nav-bar-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
@@ -113,13 +124,17 @@ const NavShell = ({ leading, items, end }: NavShellProps) => {
   return (
     <header
       ref={navHeight}
-      className="phone-landscape:px-6 pointer-events-none sticky top-0 z-20 w-full px-4 py-5 print:static print:hidden"
+      className={cx(
+        'pointer-events-none sticky top-0 z-20 w-full px-4 print:static print:hidden',
+        fullWidth ? 'py-4' : 'phone-landscape:px-6 py-5',
+      )}
     >
       <motion.div
         ref={barReach}
         className={cx(
           NAV_SURFACE,
-          'phone-landscape:pe-10 phone-landscape:ps-6 @container mx-auto flex max-w-7xl flex-wrap items-center gap-5 rounded-full py-3 ps-6 pe-6',
+          'phone-landscape:pe-10 phone-landscape:ps-6 @container mx-auto flex flex-wrap items-center gap-5 rounded-full py-3 ps-6 pe-6',
+          !fullWidth && 'max-w-7xl',
         )}
         variants={containerVariants}
         initial={animate ? 'hidden' : false}

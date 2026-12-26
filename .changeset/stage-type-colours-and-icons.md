@@ -8,8 +8,7 @@ Every kind of stage now has one colour and one icon, the same in every app. Stag
 
 **Architect**
 
-- The protocol timeline on the start screen draws each stage in its new colour and icon. Information stages are a lighter grey instead of charcoal.
-- Each stage in that timeline now carries the name of the interface it really uses, under a title that says what happens on the stage. Previously some stages showed the wrong type, such as a Sociogram labelled "Connections". The stage labels also have more padding and tighter, clearer type.
+- Each stage is drawn in its new colour and icon wherever Architect lists stages. Information stages are a lighter grey instead of charcoal.
 
 **Tailwind config (`@codaco/tailwind-config`)**
 

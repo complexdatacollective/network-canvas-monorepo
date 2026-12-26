@@ -62,7 +62,7 @@ const libraryRow = (page: Page, name: string) =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-test('lists an Architect 8 protocol in Recent with a badge naming its schema', async ({
+test('lists an Architect 8 protocol among the saved protocols with a badge naming its schema', async ({
   architectPage,
   seed,
 }) => {
@@ -71,8 +71,8 @@ test('lists an Architect 8 protocol in Recent with a badge naming its schema', a
   await seedLegacyStudy(architectPage);
 
   await expect(
-    architectPage.getByRole('tab', { name: 'Recent' }),
-  ).toHaveAttribute('aria-selected', 'true');
+    architectPage.getByRole('heading', { level: 1, name: 'Welcome back' }),
+  ).toBeVisible();
   const row = libraryRow(architectPage, LEGACY_NAME);
   await expect(row).toBeVisible();
   await expect(row).toContainText('Schema 8');
@@ -207,7 +207,9 @@ test('Clear all removes this library and leaves Architect 8’s alone', async ({
   });
   await expect(libraryRow(architectPage, 'To Be Cleared')).toBeVisible();
 
+  await architectPage.getByRole('button', { name: 'Manage protocols' }).click();
   await architectPage
+    .getByRole('dialog', { name: 'Your protocols' })
     .getByRole('button', { name: 'Clear all locally saved protocols' })
     .click();
   const dialog = architectPage.getByRole('dialog', {
@@ -246,11 +248,13 @@ test('never opens Architect 8’s library when there is none', async ({
     };
   });
   await architectPage.goto('/');
-  // The library view lists both libraries as it mounts; by the time it shows
-  // its empty Recent tab, the Architect 8 read has run.
-  await architectPage.getByRole('tab', { name: 'Recent' }).click();
+  // The start screen reads both libraries before it shows a title; by the time
+  // it shows the one for an empty library, the Architect 8 read has run.
   await expect(
-    architectPage.getByText('No recent protocols yet.'),
+    architectPage.getByRole('heading', {
+      level: 1,
+      name: 'Design your network interview',
+    }),
   ).toBeVisible();
 
   const opens = await architectPage.evaluate(() => window.__indexedDbOpens);

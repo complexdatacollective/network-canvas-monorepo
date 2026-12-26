@@ -51,6 +51,26 @@ Language Chooser page (its stage editor) and Preview Mode (the Preview language
 menu). Still outstanding for Translating Your Protocol: the **Change language**
 dialog, and a **Summary** tab stage listing a text in every language.
 
+## Architect start screen (December 2026)
+
+Architect's start screen was redesigned: the Recent and Templates tabs and the
+animated timeline are gone, and the templates are illustrated cards that are
+always visible. These images show the old screen. The English pages and
+descriptions already describe the new one, so replace each file under its
+present name.
+
+| Image                                 | Page                                                   | Capture                                                                                                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `architect/home-screen.png`           | `design-protocols/getting-started.en.mdx`              | The whole window, 1540 by 866 pixels at a device scale of 1, on a first visit (no saved protocols) and with no template open.                                                                                          |
+| `architect/library-tabs.png`          | `design-protocols/getting-started.en.mdx`              | The left panel only, from **Welcome back** to the end of the **Your protocols** list, at a device scale of 2. Save at least five protocols with example names first, so that the button reads **See all 5 protocols**. |
+| `cegrm-tutorial/template-library.jpg` | `design-protocols/tutorials/implementing-cegrm.en.mdx` | The whole window with the CEGRM card open. The present file is 3480 by 2386 pixels: use a window of 1740 by 1193 at a device scale of 2.                                                                               |
+
+Capture them from a production build of Architect in English, with the pointer
+away from the cards. The Spanish and French pages use the same files, and their
+descriptions are updated in the next translation pass.
+`architect/new-protocol-dialog.png` shows only the dialog, which has not
+changed.
+
 ## Narrative preset filters (schema 9)
 
 Schema 9 gives each Narrative preset a filter of its own and removes the

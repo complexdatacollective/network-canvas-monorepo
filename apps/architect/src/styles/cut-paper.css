@@ -1,0 +1,514 @@
+/*
+ * The start screen's cut-paper cards: their shapes, their colours, the levels
+ * of their artwork and the movement of those levels. Everything that a
+ * utility can express is written as utilities in the components in
+ * `src/components/Home`; this file has only what depends on `calc()` with
+ * several variables, on 3D transforms, on elliptical corners or on keyframes.
+ *
+ * `useCardParallax` sets --px, --py (pixels that the nearest level slides),
+ * --rx, --ry (tilt), --nx, --ny (pixels that the text slides) and --up (how
+ * far the card is raised, 0 to 1) on each card.
+ */
+
+:root {
+  --paper-shade: color-mix(
+    in oklab,
+    oklch(var(--cyber-grape)) 45%,
+    oklch(var(--rich-black))
+  );
+  --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The list of templates. Below the laptop breakpoint it is an ordinary grid;
+   from there the open card takes the room of the others, which become slim. */
+@utility paper-wall {
+  --wall-gap: 14px;
+  --card-name: clamp(24px, 3.7vw, 32px);
+  --card-text: clamp(14px, 1.8vw, 16px);
+  gap: var(--wall-gap);
+
+  @variant laptop {
+    --wall-gap: 16px;
+    --slim-w: clamp(98px, 12.7cqw, 154px);
+    --slim-h: clamp(44px, 14cqh - 22px, 112px);
+    --open-w: calc(
+      100cqw - (var(--wall-columns) - 1) * (var(--slim-w) + var(--wall-gap))
+    );
+    --sheet-w: clamp(236px, calc(var(--open-w) * 0.42), 420px);
+    --card-name: clamp(15px, min(2.85cqw, 3.7cqh), 36px);
+    --card-text: clamp(12.5px, min(1.4cqw, 1.82cqh), 16px);
+    transition:
+      grid-template-columns 0.6s var(--paper-ease),
+      grid-template-rows 0.6s var(--paper-ease);
+  }
+}
+
+@utility paper-card {
+  --px: 0;
+  --py: 0;
+  --rx: 0deg;
+  --ry: 0deg;
+  --nx: 0px;
+  --ny: 0px;
+  --up: 0;
+  --text-end: 0px;
+  --shadow-strength: 0.26;
+
+  /* The artwork's place in the card. A drawing is as high as the space under
+     the text allows: --art-clear is the part of the drawing's height that has
+     to stay below the text. */
+  --art-fit: calc((100% - var(--text-end) - 8px) / var(--art-clear));
+  --art-height: max(20%, min(100%, var(--art-fit)));
+  --art-x: 0px;
+  --art-y: 0px;
+
+  --cut-paper: oklch(var(--white));
+  --cut-table: oklch(var(--platinum));
+  --cut-ink: oklch(var(--cyber-grape));
+  --cut-slate: oklch(var(--slate-blue));
+  --cut-slate-dark: oklch(var(--slate-blue--dark));
+  --cut-lavender: color-mix(in oklab, var(--cut-slate) 9%, var(--cut-table));
+  --cut-lavender-2: color-mix(in oklab, var(--cut-slate) 17%, var(--cut-table));
+  --cut-lavender-3: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-table));
+
+  color: var(--cut-text);
+
+  &:nth-child(3n + 1) {
+    border-radius: 160px 5px 240px 4px / 4px 130px 5px 170px;
+  }
+  &:nth-child(3n + 2) {
+    border-radius: 5px 220px 4px 180px / 150px 4px 190px 5px;
+  }
+  &:nth-child(3n) {
+    border-radius: 4px 180px 6px 260px / 110px 5px 160px 4px;
+  }
+
+  /* In a stacked wall the artwork of the open card has a place of its own. */
+  &[data-mode='open'] {
+    --art-height: 100%;
+  }
+
+  @variant laptop {
+    --art-height: max(20%, min(var(--art-max), var(--art-fit)));
+
+    /* The lower corners of the wall follow the corners of its container. */
+    &[data-corner='start'] {
+      border-end-start-radius: 14px;
+    }
+    &[data-corner='end'] {
+      border-end-end-radius: 14px;
+    }
+
+    &[data-mode='open'] {
+      --art-height: max(24%, min(55%, var(--art-fit)));
+      --art-x: var(--sheet-w);
+    }
+    &[data-mode='band'] {
+      --art-height: calc(var(--band-height) * 1%);
+      --art-y: calc(var(--band-offset) * 1%);
+    }
+    &[data-mode='tall'] {
+      --art-height: calc(var(--slim-w) * var(--tall-width) * 0.0085);
+      --art-x: calc(var(--slim-w) * var(--tall-offset) * 0.01);
+    }
+    &[data-mode='corner'] {
+      --art-height: max(22%, min(72%, var(--art-fit)));
+    }
+  }
+
+  &[data-template='transnational-networks'] {
+    --cut-ground: var(--cut-slate);
+    --cut-text: var(--cut-paper);
+    --cut-b: oklch(var(--mustard));
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: var(--cut-slate-dark);
+    --cut-deep: color-mix(in oklab, var(--cut-slate-dark) 72%, var(--cut-ink));
+    --cut-e: var(--cut-paper);
+    --cut-rim: var(--cut-ink);
+  }
+  &[data-template='mental-health-networks'] {
+    --cut-ground: var(--cut-lavender);
+    --cut-text: var(--cut-ink);
+    --cut-a: oklch(var(--sea-green));
+    --cut-b: var(--fresco-purple);
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: var(--cut-lavender-2);
+    --cut-deep: var(--cut-lavender-3);
+  }
+  &[data-template='social-connection-isolation'] {
+    --shadow-strength: 0.42;
+    --cut-ground: var(--fresco-purple);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-slate);
+    --cut-c: oklch(var(--mustard));
+    --cut-d: color-mix(
+      in oklab,
+      var(--cut-slate-dark) 45%,
+      var(--fresco-purple)
+    );
+  }
+  &[data-template='behavioural-influence-networks'] {
+    --cut-ground: color-mix(
+      in oklab,
+      oklch(var(--sea-green)) 20%,
+      var(--cut-table)
+    );
+    --cut-text: var(--cut-ink);
+    --cut-a: var(--cut-slate);
+    --cut-b: oklch(var(--cerulean-blue));
+    --cut-c: var(--cut-ink);
+    --cut-d: var(--cut-lavender);
+    --cut-deep: var(--cut-lavender-2);
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='care-support-networks'] {
+    --shadow-strength: 0.45;
+    --cut-ground: var(--cut-ink);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-slate);
+    --cut-b: var(--cut-lavender-2);
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-ink));
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='sexual-injection-risk-networks'] {
+    --cut-ground: var(--cut-lavender-2);
+    --cut-text: var(--cut-ink);
+    --cut-a: var(--fresco-purple);
+    --cut-b: var(--cut-slate);
+    --cut-c: oklch(var(--mustard));
+    --cut-d: var(--cut-lavender-3);
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='ipv-help-seeking-networks'] {
+    --shadow-strength: 0.42;
+    --cut-ground: var(--fresco-purple);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-slate);
+    --cut-c: oklch(var(--mustard));
+    --cut-d: color-mix(
+      in oklab,
+      var(--cut-slate-dark) 42%,
+      var(--fresco-purple)
+    );
+    --cut-near: color-mix(
+      in oklab,
+      var(--cut-slate-dark) 70%,
+      var(--fresco-purple)
+    );
+    --cut-e: var(--cut-paper);
+    --cut-rim: oklch(var(--sea-green));
+    --cut-inside: color-mix(
+      in oklab,
+      oklch(var(--mustard)) 45%,
+      var(--cut-paper)
+    );
+  }
+  &[data-template='life-transition-networks'] {
+    --cut-ground: color-mix(
+      in oklab,
+      oklch(var(--cerulean-blue)) 17%,
+      var(--cut-table)
+    );
+    --cut-text: var(--cut-ink);
+    --cut-a: var(--cut-slate);
+    --cut-b: var(--cut-ink);
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: color-mix(
+      in oklab,
+      oklch(var(--cerulean-blue)) 30%,
+      var(--cut-table)
+    );
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='eco-genetic-relationship-maps'] {
+    --cut-ground: var(--cut-slate);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-paper);
+    --cut-b: oklch(var(--mustard));
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: var(--cut-slate-dark);
+    --cut-e: var(--fresco-purple);
+    --cut-f: oklch(var(--sea-green));
+  }
+
+  /* A template without the feature that the wall is filtered by. */
+  &[data-dimmed] {
+    --shadow-strength: 0.16;
+    --cut-ground: color-mix(in oklab, var(--cut-ink) 9%, var(--cut-table));
+    --cut-text: color-mix(in oklab, var(--cut-ink) 80%, var(--cut-table));
+    --cut-a: color-mix(in oklab, var(--cut-ink) 28%, var(--cut-table));
+    --cut-b: color-mix(in oklab, var(--cut-ink) 40%, var(--cut-table));
+    --cut-c: color-mix(in oklab, var(--cut-ink) 55%, var(--cut-table));
+    --cut-d: color-mix(in oklab, var(--cut-ink) 14%, var(--cut-table));
+    --cut-deep: color-mix(in oklab, var(--cut-ink) 19%, var(--cut-table));
+    --cut-near: var(--cut-deep);
+    --cut-e: var(--cut-table);
+    --cut-f: var(--cut-b);
+    --cut-rim: color-mix(in oklab, var(--cut-ink) 46%, var(--cut-table));
+    --cut-inside: var(--cut-table);
+  }
+}
+
+/* The card itself, which tilts. Its text lies outside it, because text on a
+   tilted layer is drawn blurred. */
+@utility paper-ground {
+  background: var(--cut-ground);
+  transform: perspective(950px) rotateX(var(--rx)) rotateY(var(--ry))
+    scale(calc(1 + var(--up) * 0.018));
+
+  [data-live] > & {
+    will-change: transform;
+  }
+  /* The focus indicator of the card's button follows the shape of the card. */
+  :has(> button:focus-visible) > &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 6px solid var(--focus-color);
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 3px oklch(var(--cyber-grape));
+  }
+}
+
+@utility paper-ground-shadow {
+  background: var(--paper-shade);
+  opacity: 0.24;
+  transform: translate(
+      calc(2px + var(--up) * 5px - var(--px) * 0.3px),
+      calc(4px + var(--up) * 9px - var(--py) * 0.3px)
+    )
+    perspective(950px) rotateX(var(--rx)) rotateY(var(--ry));
+
+  [data-live] > & {
+    will-change: transform;
+  }
+}
+
+/* The drawings are made for text that starts at the left. In a right-to-left
+   language the art moves to the other side: a drawing with no fixed direction
+   is mirrored, and a drawing that has one (the world map, the pedigree) keeps
+   its own direction and only changes its place. */
+@utility paper-art {
+  --mirror: 1;
+
+  &[data-mirrors] {
+    direction: ltr;
+    @variant rtl {
+      --mirror: -1;
+      transform: scaleX(-1);
+    }
+  }
+}
+
+@utility paper-level {
+  position: absolute;
+  bottom: var(--art-y);
+  inset-inline-end: var(--art-x);
+  height: var(--art-height);
+  aspect-ratio: 600 / 510;
+  max-width: none;
+  overflow: visible;
+  transition:
+    height 0.6s var(--paper-ease),
+    bottom 0.6s var(--paper-ease),
+    inset-inline-end 0.6s var(--paper-ease);
+
+  [data-live] & {
+    will-change: transform;
+  }
+}
+
+/* How far a level slides: the more, the nearer it is (--z). */
+@utility paper-level-pieces {
+  transform: translate(
+    calc(var(--px) * var(--z) * var(--mirror) * 1px),
+    calc(var(--py) * var(--z) * 1px)
+  );
+}
+
+/* The shadow of a level moves less than the level, and lies further away from
+   it when the card is raised. */
+@utility paper-level-shadow {
+  opacity: var(--shadow-strength);
+  fill: var(--paper-shade);
+  --cut-rim: var(--paper-shade);
+  transform: translate(
+    calc(
+      (
+          var(--px) * var(--z) * 0.52px + (1px + var(--lift) * 0.65px) *
+            (1 + var(--up) * 0.7)
+        ) *
+        var(--mirror)
+    ),
+    calc(
+      var(--py) * var(--z) * 0.52px + (2px + var(--lift) * 1.05px) *
+        (1 + var(--up) * 0.7)
+    )
+  );
+}
+
+@utility paper-part {
+  transform-box: view-box;
+  transition:
+    scale 0.6s var(--paper-ease),
+    translate 0.6s var(--paper-ease);
+}
+
+/* The text slides a little too, by whole device pixels, so that it stays
+   sharp. */
+@utility paper-text {
+  transform: translate(var(--nx), var(--ny));
+}
+
+/* The entrance of the pieces, once, when the start screen opens. */
+@utility paper-enter {
+  transform-box: view-box;
+  transform-origin: 300px 420px;
+  animation: 0.75s var(--paper-ease)
+    calc(var(--card-delay) + var(--enter-delay)) backwards;
+
+  &[data-from='left'] {
+    animation-name: paper-from-left;
+  }
+  &[data-from='right'] {
+    animation-name: paper-from-right;
+  }
+  &[data-from='below'] {
+    animation-name: paper-from-below;
+    animation-timing-function: cubic-bezier(0.24, 1.18, 0.4, 1);
+  }
+  &[data-from='horizon'] {
+    animation-name: paper-from-horizon;
+  }
+  &[data-from='centre'] {
+    animation-name: paper-from-centre;
+    transform-origin: 396px 446px;
+  }
+  &[data-from='fold'] {
+    animation-name: paper-unfold;
+    transform-origin: 322px 440px;
+  }
+  &[data-from='nowhere'] {
+    animation-name: paper-appear-last;
+  }
+}
+
+/* The opened card's text grows out of the closed card's, and back. */
+@utility paper-name-opens {
+  transform-origin: 0 0;
+  animation: paper-name-from-small 0.6s var(--paper-ease);
+  @variant rtl {
+    transform-origin: 100% 0;
+  }
+}
+
+@utility paper-name-closes {
+  @variant laptop {
+    transform-origin: 0 0;
+    animation: paper-name-from-large 0.6s var(--paper-ease);
+    @variant rtl {
+      transform-origin: 100% 0;
+    }
+  }
+}
+
+@utility paper-rises {
+  animation: paper-rise 0.5s var(--paper-ease) backwards;
+}
+
+@utility paper-sheet-slides {
+  --slide-from: 100%;
+  animation: paper-slide 0.6s var(--paper-ease) backwards;
+  @variant rtl {
+    --slide-from: -100%;
+  }
+}
+
+/* The summary returns when a slim card becomes wide enough for it again. */
+@utility paper-summary {
+  animation: paper-fade 0.25s 0.28s backwards;
+}
+
+@keyframes paper-from-left {
+  from {
+    transform: translate(-520px, 60px) rotate(-16deg);
+  }
+}
+@keyframes paper-from-right {
+  from {
+    transform: translate(520px, 60px) rotate(14deg);
+  }
+}
+@keyframes paper-from-below {
+  from {
+    transform: translateY(420px) rotate(10deg);
+  }
+}
+@keyframes paper-from-horizon {
+  from {
+    transform: translateY(320px);
+  }
+}
+@keyframes paper-from-centre {
+  from {
+    transform: scale(0.05) rotate(-80deg);
+  }
+}
+@keyframes paper-unfold {
+  from {
+    transform: scaleX(-0.9);
+  }
+}
+@keyframes paper-appear-last {
+  from,
+  96% {
+    opacity: 0;
+  }
+}
+@keyframes paper-name-from-small {
+  from {
+    transform: scale(0.75);
+  }
+}
+@keyframes paper-name-from-large {
+  from {
+    transform: scale(1.4);
+  }
+}
+@keyframes paper-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes paper-slide {
+  from {
+    transform: translateX(var(--slide-from));
+  }
+}
+@keyframes paper-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A small loose piece of paper, such as the Sample Protocol's card. */
+@utility paper-note {
+  border-radius: 5px 90px 4px 110px / 60px 4px 70px 5px;
+  filter: drop-shadow(
+    2px 4px 0 color-mix(in oklab, var(--paper-shade) 22%, transparent)
+  );
+}
+
+/* Fades the ends of a `ScrollArea` where there is more to scroll to, over
+   whatever lies behind it. `ScrollArea` publishes the two distances. */
+@utility paper-fades {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black min(24px, var(--scroll-area-overflow-y-start, 0px)),
+    black calc(100% - min(24px, var(--scroll-area-overflow-y-end, 0px))),
+    transparent
+  );
+}
