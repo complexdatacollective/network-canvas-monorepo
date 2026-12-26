@@ -25,6 +25,7 @@ export type MapStage = Readonly<{
   label: string;
   /** How the picture of the stage should look. */
   picture: IllustrationSettings;
+  hasFilter: boolean;
   finish?: FinishOutcome;
   links: readonly MapLink[];
 }>;
@@ -61,6 +62,13 @@ export type MapItem = MapStage | MapDecision | MapGroup;
 export const skipDecisionId = (stageId: string) => `skip:${stageId}`;
 
 type Stages = CurrentProtocol['stages'];
+
+/** Whether the stage shows only a part of the network. A narrative has a filter
+ * for each of its presets. */
+const hasFilter = (stage: Stages[number]): boolean =>
+  stage.type === 'Narrative'
+    ? stage.presets.some(({ filter }) => filter !== undefined)
+    : 'filter' in stage && stage.filter !== undefined;
 
 /** The position that skip logic leads to, as the interview decides it. */
 const skipTarget = (
@@ -121,6 +129,7 @@ export const mapItems = ({
       type: stage.type,
       label: stage.label,
       picture: getIllustrationSettings(stage, { codebook, stages }),
+      hasFilter: hasFilter(stage),
       ...(isFinish && { finish: stage.outcome }),
       links: isFinish ? [] : [{ to: 'next' }],
     };

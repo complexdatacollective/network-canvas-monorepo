@@ -59,6 +59,9 @@ export const wrapStyle: CSSProperties = {
   overflowWrap: 'anywhere',
 };
 
+/** The height of the icon below the name of a stage that has a filter. */
+export const FILTER_ICON = 20;
+
 type Request = Readonly<{
   text: string;
   className: string;
@@ -200,7 +203,9 @@ const metricsFor = (
       return Math.max(size.decision.leastHeight, Math.ceil(name) + 32);
     }
     const kind = item.kind === 'stage' ? measured(kindIn(item)).height : 0;
-    return Math.max(size.leastHeight, Math.ceil(kind + 4 + name) + 20);
+    const filter =
+      item.kind === 'stage' && item.hasFilter ? 4 + FILTER_ICON : 0;
+    return Math.max(size.leastHeight, Math.ceil(kind + 4 + name) + filter + 20);
   };
   const pictureWidth = (item: MapItem) => Math.round((heightOf(item) * 4) / 3);
   const widthOf = (item: MapItem) =>
