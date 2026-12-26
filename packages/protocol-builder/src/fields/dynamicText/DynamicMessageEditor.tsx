@@ -237,7 +237,7 @@ const valueEditorOf = (
     case 'attribute':
     case 'condition':
     case 'contextual':
-    case 'intrinsic':
+    case 'contextualAttribute':
     case undefined:
     default:
       return undefined;

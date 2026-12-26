@@ -10,7 +10,7 @@ import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import {
   type DynamicAttributeType,
-  dynamicAttributeTypesFor,
+  DYNAMIC_ATTRIBUTE_TYPES,
   isDynamicAttributeType,
 } from '@codaco/protocol-validation';
 
@@ -36,7 +36,6 @@ import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
 import type { OptionValue } from '../../form/arrayFields/Options.tsx';
 import { conditionIn } from '../../localization/conditionText.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../protocol-context.ts';
 import { CaseRules } from '../dynamicText/CaseRules.tsx';
 import {
   type TextDefinitions,
@@ -120,14 +119,13 @@ export const useTypeName = () => {
 };
 
 /**
- * Chooses the type of a dynamic attribute, from those that one of its owner can
- * have, once what the change would delete has been confirmed. A type that cannot be changed is shown, not offered: a
- * list of types reads as a choice.
+ * Chooses the type of a dynamic attribute, once what the change would delete has
+ * been confirmed. A type that cannot be changed is shown, not offered: a list of
+ * types reads as a choice.
  */
 export function TypeField({
   value,
   onChange,
-  owner,
   beforeChange,
   size: _size,
   ...props
@@ -136,7 +134,6 @@ export function TypeField({
   'select',
   {
     placeholder?: string;
-    owner: CodebookSubject;
     /** Makes the change with `change`, at once or after asking. */
     beforeChange: (next: DynamicAttributeType, change: () => void) => void;
   }
@@ -158,7 +155,7 @@ export function TypeField({
     <NativeSelectField
       {...props}
       value={value}
-      options={dynamicAttributeTypesFor(owner.entity).map((type) => ({
+      options={DYNAMIC_ATTRIBUTE_TYPES.map((type) => ({
         value: type,
         label: typeName(type),
       }))}

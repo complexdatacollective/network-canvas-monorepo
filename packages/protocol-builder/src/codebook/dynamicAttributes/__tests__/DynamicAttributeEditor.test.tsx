@@ -95,7 +95,7 @@ describe('the editor of a dynamic attribute', () => {
     ['a node type', FRIEND_OWNER, EVERY_TYPE],
     ['an edge type', KNOWS_OWNER, EVERY_TYPE],
     ['the ego', EGO_OWNER, EVERY_TYPE],
-    ['the interview', INTERVIEW_OWNER, EVERY_TYPE.slice(1)],
+    ['the interview', INTERVIEW_OWNER, EVERY_TYPE],
   ])(
     'offers %s only the types that can be given a value',
     async (_name, owner, offered) => {

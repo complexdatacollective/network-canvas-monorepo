@@ -11,13 +11,15 @@ import {
 import {
   type Codebook,
   type ContextualBindingEntry,
+  CONTEXTUAL_ATTRIBUTES,
   CONTEXTUAL_VALUES,
   definitionOwnersOf,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   FALSE_CASE,
   type FunctionUse,
-  type IntrinsicDynamicValue,
+  type InterviewContextualAttribute,
+  type NodeContextualAttribute,
   optionIdFromCaseKey,
   ownerDefinitionOf,
   type ParsedDynamicValuePath,
@@ -64,6 +66,24 @@ export const valueNamingMessages = defineMessages({
     defaultMessage: 'Interview ID',
     description:
       'Name of an interview attribute that a researcher can insert into text that a participant reads: the ID that identifies the interview.',
+  },
+  today: {
+    id: 'protocolBuilder.dynamicText.today',
+    defaultMessage: 'Today’s date',
+    description:
+      'Name of a value that Network Canvas supplies in text that a participant reads: the date on which the interview takes place.',
+  },
+  nodeType: {
+    id: 'protocolBuilder.dynamicText.nodeType',
+    defaultMessage: 'Node type',
+    description:
+      'Name of a value that Network Canvas supplies in text that a participant reads: the node type of the node that the text refers to, such as Person. Shown on its own for one node, and as “First node: Node type” or “Second node: Node type” for one of two nodes. A node is one entity in the network, which may not be a person.',
+  },
+  nodeNumber: {
+    id: 'protocolBuilder.dynamicText.nodeNumber',
+    defaultMessage: 'Node number',
+    description:
+      'Name of a value that Network Canvas supplies in text that a participant reads: the position of the node that the text refers to among the nodes of its node type, in the order in which they were added (1, 2, 3). Shown on its own for one node, and as “First node: Node number” or “Second node: Node number” for one of two nodes. A node is one entity in the network, which may not be a person.',
   },
   deletedFunction: {
     id: 'protocolBuilder.dynamicText.deletedFunction',
@@ -235,12 +255,24 @@ export type ValueNaming = Readonly<{
   edgeTypeName: (type: string) => string;
 }>;
 
-/** What each value that the interview knows is called. */
-const INTRINSIC_NAMES = {
+type NamedContextualAttribute =
+  | InterviewContextualAttribute
+  | NodeContextualAttribute;
+
+/** What each contextual attribute that has a name in text is called. */
+const CONTEXTUAL_ATTRIBUTE_NAMES = {
+  nodeType: valueNamingMessages.nodeType,
+  nodeNumber: valueNamingMessages.nodeNumber,
   protocolName: valueNamingMessages.protocolName,
   interviewLanguage: valueNamingMessages.interviewLanguage,
   interviewId: valueNamingMessages.interviewId,
-} as const satisfies Record<IntrinsicDynamicValue, unknown>;
+  today: valueNamingMessages.today,
+} as const satisfies Record<NamedContextualAttribute, unknown>;
+
+export const contextualAttributeName = (
+  intl: IntlShape,
+  attribute: NamedContextualAttribute,
+): string => intl.formatMessage(CONTEXTUAL_ATTRIBUTE_NAMES[attribute]);
 
 export const namingFor = (
   intl: IntlShape,
@@ -393,8 +425,10 @@ export const namingFor = (
     const parsed = parseDynamicValueName(name);
     if (parsed === undefined) return { text: name, dir: 'auto' };
     switch (parsed.kind) {
-      case 'intrinsic':
-        return intl.formatMessage(INTRINSIC_NAMES[parsed.name]);
+      case 'contextualAttribute': {
+        const named = contextualAttributeName(intl, parsed.attribute);
+        return 'role' in parsed ? ofEntity(parsed.role, named) : named;
+      }
       // A contextual value that the wording does not bind is shown under
       // the name that the text uses, which a researcher can still recognise.
       case 'contextual': {
@@ -439,7 +473,7 @@ export const namingFor = (
   };
   const valueLabel = (choice: DynamicValueChoice): PresentationalText => {
     switch (choice.kind) {
-      case 'intrinsic':
+      case 'contextualAttribute':
       case 'contextual':
       case 'condition':
       case 'function':
@@ -472,6 +506,14 @@ export const namingFor = (
     }
     const optionId = optionIdFromCaseKey(key);
     if (optionId === undefined) return undefined;
+    // A case of a node's type is a node type, which has a name and no label.
+    const parsed = parseDynamicValueName(argument);
+    if (
+      parsed?.kind === 'contextualAttribute' &&
+      parsed.attribute === 'nodeType'
+    ) {
+      return { text: nodeTypeName(optionId), dir: 'auto' };
+    }
     const option = optionsOf(argument).find(
       (each) => isRecord(each) && each.id === optionId,
     );
@@ -506,8 +548,13 @@ export const namingFor = (
         : interfaceLanguage(label, sources.interfaceLanguage);
     const shown = { name: presentationalTextValue(label), ...language };
     switch (parsed?.kind) {
-      case 'intrinsic':
-        return { ...shown, kind: 'text' };
+      case 'contextualAttribute':
+        return {
+          ...shown,
+          kind: variablePillKindOf(
+            CONTEXTUAL_ATTRIBUTES[parsed.attribute].type,
+          ),
+        };
       case 'label':
         return { ...shown, kind: 'label' };
       case 'condition':

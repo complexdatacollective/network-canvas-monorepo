@@ -28,6 +28,7 @@ export function startsWithNothingToShow({
     { stages, codebook: protocol.codebook },
     createInitialNetwork(),
     interviewDate(),
+    { protocolName: protocol.name },
   );
   return availability[stageIndex]?.kind === 'empty';
 }

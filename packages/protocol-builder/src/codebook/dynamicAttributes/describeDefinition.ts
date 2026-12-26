@@ -13,6 +13,7 @@ import {
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import { dateText } from '../../fields/dynamicText/functionCatalog.ts';
+import { contextualAttributeName } from '../../fields/dynamicText/valueNaming.ts';
 import {
   type ProtocolLocalization,
   resolveTranslation,
@@ -263,9 +264,10 @@ class Describer {
         )?.name;
       case 'function':
         return this.functionPhrase(parsed.id, within);
+      case 'contextualAttribute':
+        return contextualAttributeName(this.#intl, parsed.attribute);
       case 'condition':
       case 'label':
-      case 'intrinsic':
       case 'contextual':
       case undefined:
       default:

@@ -723,6 +723,7 @@ describe('PreviewSession', () => {
           call.payload.protocol,
           call.payload.session.network,
           interviewDate(),
+          {},
         ),
       ).toBe(4);
       expect(call.initialStageOverrideIndex).toBeUndefined();
@@ -762,6 +763,7 @@ describe('PreviewSession', () => {
           call.payload.protocol,
           call.payload.session.network,
           interviewDate(),
+          {},
         ),
       ).toBe(0);
       expect(call.initialStageOverrideIndex).toBe(3);

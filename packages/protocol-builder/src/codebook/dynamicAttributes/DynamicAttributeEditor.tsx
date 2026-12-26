@@ -476,7 +476,6 @@ function Definition({ edited, opened, definitions, usedBy }: DefinitionProps) {
             : intl.formatMessage(messages.typeFixed, { places: usedBy })
         }
         component={TypeField}
-        owner={edited.owner}
         placeholder={intl.formatMessage(messages.typePlaceholder)}
         initialValue={typeof opened.type === 'string' ? opened.type : undefined}
         readOnly={usedBy !== undefined}

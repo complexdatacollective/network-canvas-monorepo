@@ -242,6 +242,8 @@ async function buildSession(
       payload.protocol.localization,
     ),
     localization: payload.protocol.localization,
+    interviewId: base.id,
+    protocolName: payload.protocol.name,
     // Leave the previewed stage partially complete so interaction-driven
     // interfaces (ordinal/categorical bins, sociogram) still have
     // unplaced nodes to work with.

@@ -3519,9 +3519,21 @@
     "defaultMessage": "(no rules yet)",
     "description": "Stands in for the rules of a case that has none yet, in a caption such as “If (no rules yet)”."
   },
+  "protocolBuilder.dynamicText.nodeNumber": {
+    "defaultMessage": "Node number",
+    "description": "Name of a value that Network Canvas supplies in text that a participant reads: the position of the node that the text refers to among the nodes of its node type, in the order in which they were added (1, 2, 3). Shown on its own for one node, and as “First node: Node number” or “Second node: Node number” for one of two nodes. A node is one entity in the network, which may not be a person."
+  },
+  "protocolBuilder.dynamicText.nodeType": {
+    "defaultMessage": "Node type",
+    "description": "Name of a value that Network Canvas supplies in text that a participant reads: the node type of the node that the text refers to, such as Person. Shown on its own for one node, and as “First node: Node type” or “Second node: Node type” for one of two nodes. A node is one entity in the network, which may not be a person."
+  },
   "protocolBuilder.dynamicText.protocolName": {
     "defaultMessage": "Protocol name",
     "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking."
+  },
+  "protocolBuilder.dynamicText.today": {
+    "defaultMessage": "Today’s date",
+    "description": "Name of a value that Network Canvas supplies in text that a participant reads: the date on which the interview takes place."
   },
   "protocolBuilder.dynamicText.unreadable": {
     "defaultMessage": "This wording cannot be edited here, because the editor does not support the way it is written. It is shown below as it is stored.",

@@ -215,12 +215,11 @@ export const Type: Story = {
   render: () => (
     <>
       <FieldHarness<string> initial="number">
-        {({ edited, value, onChange }) => (
+        {({ value, onChange }) => (
           <UnconnectedField
             name="type"
             label="Type"
             component={TypeField}
-            owner={edited.owner}
             value={value}
             onChange={onChange}
             beforeChange={(_next, change) => change()}

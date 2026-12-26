@@ -101,9 +101,7 @@ const asOneType = (
 /**
  * What the functions in the rules at `site` can read. The node or the edge that
  * is filtered can be of any type, so the attributes of every type are there: a
- * function that reads one has no result for an entity of another type. The
- * values that the interview itself knows, such as the protocol's name, are not
- * read by rules.
+ * function that reads one has no result for an entity of another type.
  */
 const siteContext = (
   site: RuleSite | SortSite,
@@ -120,7 +118,6 @@ const siteContext = (
   const interview = codebook.interview?.dynamicAttributes;
   return {
     roles: rolesAt(site),
-    intrinsics: new Set<never>(),
     functions,
     variablesFor: (role) => attributes[role]?.variables,
     dynamicAttributesFor: (role) => attributes[role]?.dynamicAttributes,

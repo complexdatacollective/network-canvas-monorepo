@@ -632,7 +632,7 @@ export const entityGroups = (
     orderedGroup(
       'interview-attributes',
       [
-        ...choicesOf(undefined, 'intrinsic').toSorted(
+        ...choicesOf(undefined, 'contextualAttribute').toSorted(
           (a, b) =>
             INTERVIEW_ORDER.indexOf(a.variableId) -
             INTERVIEW_ORDER.indexOf(b.variableId),
@@ -649,8 +649,8 @@ export const entityGroups = (
         (id) => dynamicValueNameFor({ kind: 'interviewDynamicAttribute', id }),
       ),
     ),
-    // Never First letters or Initials: no value of the interview that they
-    // could read is a Text (`dynamicAttributeTypesFor`).
+    // First letters and Initials are not offered here, because each is offered
+    // with an entity whose text it can read.
     orderedGroup(
       'interview-functions',
       functionOptionsOf(

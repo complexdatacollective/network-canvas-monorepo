@@ -110,9 +110,9 @@ describe('dynamicValueChoices', () => {
       attributeName('ego', SMOKES),
       attributeName('ego', VAPES),
       attributeName('ego', DRINKS),
+      'interviewId',
       'protocolName',
       'interviewLanguage',
-      'interviewId',
     ]);
   });
 
@@ -135,16 +135,16 @@ describe('dynamicValueChoices', () => {
         .slice(0, firstEgo)
         .every((name) => roleOf(name)?.startsWith('dyad') === true),
     ).toBe(true);
-    const firstInterview = names.indexOf('protocolName');
+    const firstInterview = names.indexOf('interviewId');
     expect(
       names
         .slice(firstEgo, firstInterview)
         .every((name) => roleOf(name) === 'ego'),
     ).toBe(true);
     expect(names.slice(firstInterview)).toEqual([
+      'interviewId',
       'protocolName',
       'interviewLanguage',
-      'interviewId',
     ]);
   });
 
@@ -195,9 +195,9 @@ describe('dynamicValueChoices', () => {
     ).toEqual([
       interviewDynamicAttributeName(ADULTS),
       interviewDynamicAttributeName(TOTAL),
+      'interviewId',
       'protocolName',
       'interviewLanguage',
-      'interviewId',
     ]);
     expect(
       choices.find(({ name }) => name === interviewDynamicAttributeName(TOTAL)),

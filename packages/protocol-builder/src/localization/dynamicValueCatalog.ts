@@ -1,5 +1,7 @@
 import {
   CASED_VARIABLE_TYPES,
+  CONTEXTUAL_ATTRIBUTE_KEYS,
+  CONTEXTUAL_ATTRIBUTES,
   CONTEXTUAL_VALUES,
   type DynamicValueRole,
   type DynamicValueSiteContext,
@@ -12,8 +14,7 @@ import {
   type FunctionInput,
   functionInputs,
   type FunctionUse,
-  INTRINSIC_DYNAMIC_VALUES,
-  type IntrinsicDynamicValue,
+  isInterviewContextualAttribute,
   isAttributeDynamicValueRole,
   isLabelledDynamicValueRole,
   optionCaseKey,
@@ -45,7 +46,7 @@ export type DynamicValueChoice = Readonly<{
    * function, or a condition declared beside the text.
    */
   kind:
-    | 'intrinsic'
+    | 'contextualAttribute'
     | 'contextual'
     | 'attribute'
     | 'label'
@@ -230,26 +231,34 @@ export const dynamicValueChoices = (
 ): DynamicValueChoice[] => {
   const available = (parsed: ParsedDynamicValuePath) =>
     dynamicValueStatus(parsed, context);
-  const intrinsics =
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the keys of a const object are exactly IntrinsicDynamicValue, which is defined as keyof it
-    (Object.keys(INTRINSIC_DYNAMIC_VALUES) as IntrinsicDynamicValue[])
-      .filter(
-        (name) => available({ kind: 'intrinsic', name }).status === 'available',
-      )
-      .map((name): DynamicValueChoice => ({
-        name: dynamicValueNameFor({ kind: 'intrinsic', name }),
-        kind: 'intrinsic',
-        role: undefined,
-        variableId: name,
-        variableName: undefined,
-        variableType:
-          dynamicValueTypeOf({ kind: 'intrinsic', name }, context) ??
-          INTRINSIC_DYNAMIC_VALUES[name].type,
-        optional: INTRINSIC_DYNAMIC_VALUES[name].optional,
-        numeric: false,
-        options: [],
-        unshowable: undefined,
-      }));
+  // Today's date is offered as a function.
+  const ofInterview = CONTEXTUAL_ATTRIBUTE_KEYS.flatMap(
+    (attribute): DynamicValueChoice[] => {
+      if (!isInterviewContextualAttribute(attribute) || attribute === 'today') {
+        return [];
+      }
+      const parsed: ParsedDynamicValuePath = {
+        kind: 'contextualAttribute',
+        attribute,
+      };
+      const status = available(parsed);
+      if (status.status !== 'available') return [];
+      return [
+        {
+          name: dynamicValueNameFor(parsed),
+          kind: 'contextualAttribute',
+          role: undefined,
+          variableId: attribute,
+          variableName: undefined,
+          variableType: CONTEXTUAL_ATTRIBUTES[attribute].type,
+          optional: status.argument.optional,
+          numeric: status.argument.numeric,
+          options: [],
+          unshowable: undefined,
+        },
+      ];
+    },
+  );
   const labelOf = (role: DynamicValueRole): DynamicValueChoice[] => {
     if (!isLabelledDynamicValueRole(role)) return [];
     const parsed: ParsedDynamicValuePath = { kind: 'label', role };
@@ -421,7 +430,7 @@ export const dynamicValueChoices = (
     ...contextualChoices(context),
     ...attributes,
     ...interviewDynamicAttributes,
-    ...intrinsics,
+    ...ofInterview,
     ...functions,
     ...conditions,
   ];

@@ -163,7 +163,7 @@ describe('the numbers that logic can choose by', () => {
         choice('attribute', false),
         choice('function', true),
         choice('function', false),
-        choice('intrinsic', true),
+        choice('contextualAttribute', true),
       ]).map(({ name }) => name),
     ).toEqual(['attribute-true', 'function-true']);
   });

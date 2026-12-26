@@ -1,5 +1,6 @@
 import {
   type Codebook,
+  definitionContextualAttributes,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   ownerDefinitionOf,
@@ -50,7 +51,7 @@ export const ownerValueContext = ({
   const dynamicAttributes = without(definition?.dynamicAttributes, id);
   return {
     roles: new Set(role === undefined ? [] : [role]),
-    intrinsics: new Set<never>(),
+    contextualAttributes: definitionContextualAttributes(owner.entity),
     entityTypeOf: (of) =>
       of === role && 'type' in owner ? owner.type : undefined,
     variablesFor: (of) => (of === role ? variables : undefined),
