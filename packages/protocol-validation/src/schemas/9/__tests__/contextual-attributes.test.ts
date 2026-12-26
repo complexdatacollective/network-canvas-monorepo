@@ -944,8 +944,8 @@ describe('the node types that contextual attributes name', () => {
 it('lists every contextual attribute once', () => {
   expect(CONTEXTUAL_ATTRIBUTE_KEYS).toEqual([
     'nodeType',
-    'nodeNumber',
     'existingOrder',
+    'nodeNumber',
     'interviewId',
     'protocolName',
     'interviewLanguage',
