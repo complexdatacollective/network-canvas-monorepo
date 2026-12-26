@@ -1,6 +1,6 @@
 import { clamp } from 'es-toolkit';
 
-import type { MapDrawing } from './layout';
+import type { MapDrawing } from './layout.ts';
 
 export type MapSize = Readonly<{ width: number; height: number }>;
 

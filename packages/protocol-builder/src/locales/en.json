@@ -12875,6 +12875,78 @@
     "defaultMessage": "Order of values",
     "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the options of a categorical or ordinal attribute, or of a categorical dynamic attribute, in order. Nodes with the first option in the list come first."
   },
+  "protocolBuilder.stageActions.blockedAsLast": {
+    "defaultMessage": "It is the only stage that ends the interview. Add another finish stage first.",
+    "description": "Reason why a stage cannot be deleted."
+  },
+  "protocolBuilder.stageActions.blockedByPedigree": {
+    "defaultMessage": "The pedigree that is created on this stage is shown by {stages}. Change or delete those stages first.",
+    "description": "Reason why a stage cannot be deleted. stages is the name of another stage, or a list of names, each in quotation marks."
+  },
+  "protocolBuilder.stageActions.blockedBySkips": {
+    "defaultMessage": "The skip logic of {stages} leads to this stage. Change that skip logic first.",
+    "description": "Reason why a stage cannot be deleted. stages is the name of another stage, or a list of names, each in quotation marks."
+  },
+  "protocolBuilder.stageActions.blockedTitle": {
+    "defaultMessage": "“{stage}” cannot be deleted",
+    "description": "Title of the dialog that says why a stage cannot be deleted. stage is the name of the stage."
+  },
+  "protocolBuilder.stageActions.changed": {
+    "defaultMessage": "The protocol has changed in the meantime. Look at the stages, and then try again.",
+    "description": "Explains why a change to the stages of a protocol was not made."
+  },
+  "protocolBuilder.stageActions.copyName": {
+    "defaultMessage": "{stage} (copy)",
+    "description": "Name that a copy of a stage is given. stage is the name of the stage that was copied."
+  },
+  "protocolBuilder.stageActions.deleteDescription": {
+    "defaultMessage": "You can restore it with Undo until you stop editing this protocol.",
+    "description": "Body of the dialog that asks whether to delete a stage."
+  },
+  "protocolBuilder.stageActions.deleteStage": {
+    "defaultMessage": "Delete stage",
+    "description": "Button that deletes a stage."
+  },
+  "protocolBuilder.stageActions.deleteTitle": {
+    "defaultMessage": "Delete “{stage}”?",
+    "description": "Title of the dialog that asks whether to delete a stage. stage is the name of the stage."
+  },
+  "protocolBuilder.stageActions.failed": {
+    "defaultMessage": "The change could not be saved. Try again.",
+    "description": "Explains why a change to the stages of a protocol was not made."
+  },
+  "protocolBuilder.stageActions.notDeleted": {
+    "defaultMessage": "The stage could not be deleted. Try again.",
+    "description": "Shown in the dialog that asks whether to delete a stage, when the stage could not be deleted."
+  },
+  "protocolBuilder.stageActions.notDuplicated": {
+    "defaultMessage": "The stage was not duplicated",
+    "description": "Title of a message that is shown when a stage was not copied."
+  },
+  "protocolBuilder.stageActions.notMoved": {
+    "defaultMessage": "The stage was not moved",
+    "description": "Title of a message that is shown when a stage could not be moved to another place in the order of the stages."
+  },
+  "protocolBuilder.stageActions.quoted": {
+    "defaultMessage": "“{stage}”",
+    "description": "The name of a stage in quotation marks, as part of a list of names."
+  },
+  "protocolBuilder.stageActions.removeSkipLogic": {
+    "defaultMessage": "Remove skip logic",
+    "description": "Button that removes the skip logic of a stage."
+  },
+  "protocolBuilder.stageActions.removeSkipLogicDescription": {
+    "defaultMessage": "The stage is then always shown. You can restore the skip logic with Undo until you stop editing this protocol.",
+    "description": "Body of the dialog that asks whether to remove the skip logic of a stage."
+  },
+  "protocolBuilder.stageActions.removeSkipLogicTitle": {
+    "defaultMessage": "Remove the skip logic of “{stage}”?",
+    "description": "Title of the dialog that asks whether to remove the skip logic of a stage. stage is the name of the stage."
+  },
+  "protocolBuilder.stageActions.skipLogicNotRemoved": {
+    "defaultMessage": "The skip logic was not removed",
+    "description": "Title of a message that is shown when the skip logic of a stage could not be removed."
+  },
   "protocolBuilder.stageCheck.placeCodebookEgo": {
     "defaultMessage": "The ego in the codebook",
     "description": "Names the ego’s part of the codebook in a list of problems that the open stage’s unsaved changes cause. Ego is the glossary term for the participant at the centre of the network."
@@ -13187,6 +13259,10 @@
     "defaultMessage": "\"{stageName}\"",
     "description": "One name in quotation marks, as it appears in a list inside a sentence: usually the name of a stage, such as one of the stages that contain a rule, and sometimes a value that the researcher typed, such as an option value that a rule compares answers with. Use the quotation marks that your language puts around a quoted name. stageName is the name or value exactly as the researcher wrote it, and is not translated. A stage is one step of an interview."
   },
+  "protocolBuilder.stageName.unnamed": {
+    "defaultMessage": "Stage without a name",
+    "description": "Shown in place of the name of a stage that has no name: in lists and on the map of the stages of a protocol, in the list of changes between two versions, and in dialogs and messages about a stage."
+  },
   "protocolBuilder.stagePage.confirmDiscardNestedDraft.closeWithoutSaving": {
     "defaultMessage": "Close Without Saving",
     "description": "Button in the unsaved-changes confirmation dialog that closes the editor and discards the changes."
@@ -13242,6 +13318,158 @@
   "protocolBuilder.stageWording.title": {
     "defaultMessage": "Customize built-in wording",
     "description": "Title of the stage editor section, found on every stage type that has any, where the researcher can change the words Network Canvas supplies for the interface a participant uses on that stage, such as button labels, hints and messages. It can be switched on and off."
+  },
+  "protocolBuilder.stagesMap.after": {
+    "defaultMessage": "After “{previous}”",
+    "description": "A place in the order of the stages, shown while a stage is moved. previous is the name of the last stage."
+  },
+  "protocolBuilder.stagesMap.before": {
+    "defaultMessage": "Before “{next}”",
+    "description": "A place in the order of the stages, shown while a stage is moved. next is the name of the first stage."
+  },
+  "protocolBuilder.stagesMap.between": {
+    "defaultMessage": "Between “{previous}” and “{next}”",
+    "description": "A place in the order of the stages, shown while a stage is moved. previous and next are the names of the stages on each side."
+  },
+  "protocolBuilder.stagesMap.completed": {
+    "defaultMessage": "Completed",
+    "description": "Shown on the map for a stage that ends the interview: the interview is recorded as completed."
+  },
+  "protocolBuilder.stagesMap.endsWhen": {
+    "defaultMessage": "Skips to the end of the interview when {condition}.",
+    "description": "Describes a path on the map of the stages that has no stage after it. condition is one or more rules, such as “Age is less than 18”."
+  },
+  "protocolBuilder.stagesMap.finishOrder": {
+    "defaultMessage": "The stages that end the interview have to stay together after all other stages.",
+    "description": "Reason why a stage cannot be moved to a place."
+  },
+  "protocolBuilder.stagesMap.ineligible": {
+    "defaultMessage": "Ineligible",
+    "description": "Shown on the map for a stage that ends the interview: the participant is recorded as not eligible for the study."
+  },
+  "protocolBuilder.stagesMap.moving": {
+    "defaultMessage": "Moving “{stage}”. Choose a place on the path.",
+    "description": "Shown above the map while a stage is moved with the keyboard. stage is the name of the stage."
+  },
+  "protocolBuilder.stagesMap.noPlace": {
+    "defaultMessage": "There is no other place for “{stage}”",
+    "description": "Message shown when a person wants to move a stage that can only be where it is. stage is the name of the stage."
+  },
+  "protocolBuilder.stagesMap.notThere": {
+    "defaultMessage": "“{stage}” cannot go there",
+    "description": "Title of a message shown when a person drops a stage at a place where it cannot be. The sentence below says why. stage is the name of the stage."
+  },
+  "protocolBuilder.stagesMap.otherwise": {
+    "defaultMessage": "Otherwise",
+    "description": "Label on the map, on the path that the interview takes when the rules of the skip logic do not apply. Keep it very short."
+  },
+  "protocolBuilder.stagesMap.otherwiseContinues": {
+    "defaultMessage": "Otherwise, continues to “{stage}”.",
+    "description": "Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply. stage is the name of the next stage."
+  },
+  "protocolBuilder.stagesMap.otherwiseEnds": {
+    "defaultMessage": "Otherwise, skips to the end of the interview.",
+    "description": "Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply and there is no stage after it."
+  },
+  "protocolBuilder.stagesMap.otherwiseSkips": {
+    "defaultMessage": "Otherwise, skips to “{stage}”.",
+    "description": "Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply. stage is the name of the stage that the path leads to."
+  },
+  "protocolBuilder.stagesMap.show": {
+    "defaultMessage": "Show",
+    "description": "Label on the map, on the path that the interview takes when the rules of the skip logic apply and the stage is shown. Keep it very short."
+  },
+  "protocolBuilder.stagesMap.showWhole": {
+    "defaultMessage": "Show the whole interview",
+    "description": "Button that makes the map so small that all of the stages are visible."
+  },
+  "protocolBuilder.stagesMap.showsWhen": {
+    "defaultMessage": "Continues to “{stage}” when {condition}.",
+    "description": "Describes a path on the map of the stages. stage is the name of the next stage. condition is one or more rules, such as “Age is less than 18”."
+  },
+  "protocolBuilder.stagesMap.skip": {
+    "defaultMessage": "Skip",
+    "description": "Label on the map, on the path that the interview takes when the rules of the skip logic apply and the stage is skipped. Keep it very short."
+  },
+  "protocolBuilder.stagesMap.skipLogic": {
+    "defaultMessage": "Skip logic",
+    "description": "Shown on the map of the stages of a protocol, at the point before a stage where the path divides because the stage has skip logic."
+  },
+  "protocolBuilder.stagesMap.skipOrder": {
+    "defaultMessage": "“{destination}” has to stay after “{source}”, because “{source}” skips to it.",
+    "description": "Reason why a stage cannot be moved to a place. source is the name of a stage with skip logic, and destination is the name of the stage that the skip logic leads to."
+  },
+  "protocolBuilder.stagesMap.skipsWhen": {
+    "defaultMessage": "Skips to “{stage}” when {condition}.",
+    "description": "Describes a path on the map of the stages. stage is the name of the stage that the path leads to. condition is one or more rules, such as “Age is less than 18”."
+  },
+  "protocolBuilder.stagesMap.terminated": {
+    "defaultMessage": "Ended early",
+    "description": "Shown on the map for a stage that ends the interview: the interview is recorded as ended early."
+  },
+  "protocolBuilder.stagesMap.unchanged": {
+    "defaultMessage": "The stage is here now.",
+    "description": "Shown while a stage is moved, at the place that it was moved from."
+  },
+  "protocolBuilder.stagesMap.zoomIn": {
+    "defaultMessage": "Zoom in",
+    "description": "Button that makes the map larger."
+  },
+  "protocolBuilder.stagesMap.zoomOut": {
+    "defaultMessage": "Zoom out",
+    "description": "Button that makes the map smaller."
+  },
+  "protocolBuilder.stagesMapMenu.add": {
+    "defaultMessage": "Add stage here",
+    "description": "Command in the menu of the map, where there is no stage. It adds a stage at the nearest place on the path."
+  },
+  "protocolBuilder.stagesMapMenu.addSkipLogic": {
+    "defaultMessage": "Skip this stage when…",
+    "description": "Command in the menu of a stage without skip logic. It opens the part of the stage editor in which skip logic is added."
+  },
+  "protocolBuilder.stagesMapMenu.duplicate": {
+    "defaultMessage": "Duplicate",
+    "description": "Command in the menu of a stage on the map. It adds a copy of the stage after it."
+  },
+  "protocolBuilder.stagesMapMenu.edit": {
+    "defaultMessage": "Edit stage",
+    "description": "Command in the menu of a stage on the map. It opens the stage so that it can be changed."
+  },
+  "protocolBuilder.stagesMapMenu.editSkipLogic": {
+    "defaultMessage": "Edit skip logic",
+    "description": "Command in the menu of a stage with skip logic, and in the menu of the skip logic itself. It opens the part of the stage editor with the skip logic."
+  },
+  "protocolBuilder.stagesMapMenu.insertAfter": {
+    "defaultMessage": "Insert after",
+    "description": "Command in the menu of a stage on the map. It adds a stage after this one."
+  },
+  "protocolBuilder.stagesMapMenu.insertBefore": {
+    "defaultMessage": "Insert before",
+    "description": "Command in the menu of a stage on the map. It adds a stage before this one."
+  },
+  "protocolBuilder.stagesMapMenu.move": {
+    "defaultMessage": "Move…",
+    "description": "Command in the menu of a stage on the map. The person then chooses a new place for the stage with the keyboard or the pointer."
+  },
+  "protocolBuilder.stagesMapMenu.preview": {
+    "defaultMessage": "Preview from this stage",
+    "description": "Command in the menu of a stage on the map. It opens a preview of the interview that begins at this stage."
+  },
+  "protocolBuilder.stagesMapMenu.remove": {
+    "defaultMessage": "Delete stage",
+    "description": "Command in the menu of a stage on the map. It asks for confirmation first."
+  },
+  "protocolBuilder.stagesMapMenu.removeSkipLogic": {
+    "defaultMessage": "Remove skip logic",
+    "description": "Command in the menu of the skip logic of a stage on the map. The stage is then always shown."
+  },
+  "protocolBuilder.stagesMapMenu.view": {
+    "defaultMessage": "View stage",
+    "description": "Command in the menu of a stage on the map when the protocol cannot be changed. It opens the stage."
+  },
+  "protocolBuilder.stagesMapMenu.viewSkipLogic": {
+    "defaultMessage": "View skip logic",
+    "description": "Command in the menu of the skip logic of a stage when the protocol cannot be changed. It opens the part of the stage editor with the skip logic."
   },
   "protocolBuilder.subjectSection.edgeChangeConfirm": {
     "defaultMessage": "Change the edge type",

@@ -1,8 +1,9 @@
-import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import {
   expect,
   fireEvent,
+  fn,
   screen,
   userEvent,
   waitFor,
@@ -13,39 +14,102 @@ import {
   type CurrentProtocol,
   CurrentProtocolSchema,
 } from '@codaco/protocol-validation';
-import sample from '@codaco/protocols/sample';
 import transnational from '@codaco/protocols/templates/transnational-networks';
-import { withFrescoLocale } from '~/i18n/withFrescoLocale';
-import { createFakeClient } from '~/lib/protocol-editing/testing/createFakeClient';
-import type { SourceId } from '~/lib/protocol-editing/viewModels';
 
-import { at, storyParameters } from '../../_components/testing/storyParameters';
-import WorkspaceStoryFrame from '../_shell/testing/WorkspaceStoryFrame';
-import { longProtocol } from './__tests__/longProtocol';
-import StagesPage from './StagesPage';
+import type { EditorAccess, EditorPlace } from '../host/editorHost.ts';
+import { useEditorProtocol } from '../host/EditorHostProvider.tsx';
+import {
+  MapStoryHost,
+  mapViewports,
+  sampleProtocol,
+} from '../testing/mapStories.tsx';
+import {
+  createMemoryEditorHost,
+  type MemoryEditorHost,
+} from '../testing/memoryEditorHost.tsx';
+import { longProtocol } from './__tests__/longProtocol.ts';
+import { createMapViewMemory } from './mapViewMemory.ts';
+import StagesMap from './StagesMap.tsx';
 
-type ExampleProps = Readonly<{ source: SourceId; protocol: CurrentProtocol }>;
+type ExampleProps = Readonly<{
+  protocol: CurrentProtocol;
+  access?: EditorAccess;
+  /** The name of the stage that was open before. */
+  startsAt?: string;
+  /** Is given each change to the protocol. */
+  onEdit: (operation: Parameters<MemoryEditorHost['edit']>[0]) => void;
+  /** Is given each page that the map leads to through the host. */
+  onNavigate: (place: EditorPlace) => void;
+  onAddStage: (position: number) => void;
+  onOpenSkipLogic: (stageId: string) => void;
+}>;
 
-const Example = ({ source, protocol }: ExampleProps) => {
-  const [client] = useState(() => createFakeClient({ protocol }));
+const wholeProtocol = (protocol: CurrentProtocol) => protocol;
+
+const StoredMap = ({
+  startsAt,
+  onAddStage,
+  onOpenSkipLogic,
+}: Pick<ExampleProps, 'startsAt' | 'onAddStage' | 'onOpenSkipLogic'>) => {
+  const protocol = useEditorProtocol(wholeProtocol);
+  const [viewMemory] = useState(createMapViewMemory);
   return (
-    <WorkspaceStoryFrame source={source} client={client}>
-      <StagesPage stageId={undefined} />
-    </WorkspaceStoryFrame>
+    <div className="h-dvh">
+      <StagesMap
+        protocol={protocol}
+        startsAt={protocol.stages.find(({ label }) => label === startsAt)?.id}
+        viewMemory={viewMemory}
+        onAddStage={onAddStage}
+        onOpenSkipLogic={onOpenSkipLogic}
+      />
+    </div>
+  );
+};
+
+const Example = ({
+  protocol,
+  access,
+  onEdit,
+  onNavigate,
+  ...map
+}: ExampleProps) => {
+  const [host] = useState(() => {
+    const memory = createMemoryEditorHost({ protocol, access });
+    return {
+      ...memory,
+      edit: (operation: Parameters<MemoryEditorHost['edit']>[0]) => {
+        onEdit(operation);
+        return memory.edit(operation);
+      },
+      links: {
+        ...memory.links,
+        navigate: (place: EditorPlace) => {
+          onNavigate(place);
+          memory.links.navigate(place);
+        },
+      },
+    };
+  });
+  return (
+    <MapStoryHost host={host}>
+      <StoredMap {...map} />
+    </MapStoryHost>
   );
 };
 
 const protocol = CurrentProtocolSchema.parse(transnational);
 
 const meta = {
-  title: 'Dashboard/Protocol editor/Stages',
+  title: 'Stages map/StagesMap',
   component: Example,
-  decorators: [withFrescoLocale],
-  args: { source: 'draft', protocol },
-  parameters: {
-    ...storyParameters,
-    ...at('draft/stages'),
+  args: {
+    protocol,
+    onEdit: fn(),
+    onNavigate: fn(),
+    onAddStage: fn(),
+    onOpenSkipLogic: fn(),
   },
+  parameters: { viewport: mapViewports },
   globals: { viewport: { value: 'wide' } },
 } satisfies Meta<typeof Example>;
 
@@ -71,19 +135,6 @@ const openMap = async (canvasElement: HTMLElement) => {
   await waitFor(() => expect(itemsOf(map)[0]).toBeVisible());
   return map;
 };
-/** Undo is in the bottom bar, but only after there was something to undo. */
-const undoOf = (canvasElement: HTMLElement) => {
-  const editing = within(canvasElement).queryByRole('toolbar', {
-    name: 'Editing',
-  });
-  return editing && within(editing).queryByRole('button', { name: 'Undo' });
-};
-const expectUndo = (canvasElement: HTMLElement) =>
-  waitFor(async () => {
-    const undo = undoOf(canvasElement);
-    await expect(undo).toBeVisible();
-    await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
-  });
 const cardOf = (map: HTMLElement, name: string) =>
   within(map).getByRole('button', { name: new RegExp(`^${name}, `, 'u') });
 const order = (map: HTMLElement) =>
@@ -124,9 +175,12 @@ const letGo = (card: HTMLElement, target: Element) =>
 const LANGUAGE = 'Language';
 const CONSENT = 'Welcome and consent';
 const BACKGROUND = 'Your background and migration history';
+const LAST = 'Not Taking Part';
+const idOf = (name: string) =>
+  protocol.stages.find(({ label }) => label === name)?.id;
 
 /** A protocol with one skip to a second end. */
-export const Today: Story = {
+export const Default: Story = {
   play: async ({ canvasElement }) => {
     const map = await openMap(canvasElement);
     const card = cardOf(map, CONSENT);
@@ -165,13 +219,131 @@ export const PressOnTheMap: Story = {
     });
     await expect(map).toHaveFocus();
     await userEvent.keyboard('{End}');
-    await expect(cardOf(map, 'Not Taking Part')).toHaveFocus();
+    await expect(cardOf(map, LAST)).toHaveFocus();
+  },
+};
+
+/** A click on a stage opens it, and a click on skip logic opens that. */
+export const OpeningAStage: Story = {
+  play: async ({ canvasElement, args: { onNavigate, onOpenSkipLogic } }) => {
+    const map = await openMap(canvasElement);
+    await userEvent.click(cardOf(map, CONSENT));
+    await expect(onNavigate).toHaveBeenLastCalledWith({
+      page: 'stage',
+      stageId: idOf(CONSENT),
+    });
+    await userEvent.click(
+      within(map).getByRole('button', {
+        name: `Skip logic of “${BACKGROUND}”`,
+      }),
+    );
+    await expect(onOpenSkipLogic).toHaveBeenLastCalledWith(idOf(BACKGROUND));
+  },
+};
+
+/** The stage that was open before has the focus, and is in view. */
+export const ReturningFromAStage: Story = {
+  args: { startsAt: 'Place people on the map' },
+  play: async ({ canvasElement }) => {
+    const map = await openMap(canvasElement);
+    await waitFor(() =>
+      expect(cardOf(map, 'Place people on the map')).toHaveFocus(),
+    );
+  },
+};
+
+/** The line between two stages has a button that adds a stage there. */
+export const AddingAStage: Story = {
+  play: async ({ canvasElement, args: { onAddStage } }) => {
+    const map = await openMap(canvasElement);
+    const add = within(map).getByRole('button', {
+      name: `Add a stage after “${LANGUAGE}”`,
+    });
+    add.focus();
+    await expect(add).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await expect(onAddStage).toHaveBeenLastCalledWith(2);
+  },
+};
+
+/** The arrow keys choose a place, and Enter moves the stage there. */
+export const MovingWithKeys: Story = {
+  play: async ({ canvasElement, args: { onEdit } }) => {
+    const map = await openMap(canvasElement);
+    const before = order(map);
+    cardOf(map, LANGUAGE).focus();
+    await userEvent.keyboard('{Control>}d{/Control}');
+    await expect(
+      await screen.findByText(/^Moving “Language”/u, { selector: 'span' }),
+    ).toBeVisible();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(cardOf(map, LANGUAGE)).toHaveFocus());
+    await expect(order(map)).toEqual(before);
+
+    await userEvent.keyboard('{Control>}d{/Control}{Enter}');
+    await waitFor(() => expect(onEdit).toHaveBeenCalledOnce());
+    await waitFor(() => expect(order(map)).not.toEqual(before));
+
+    // The picture of this story is a stage that is being moved.
+    await waitFor(() => expect(cardOf(map, LANGUAGE)).toHaveFocus());
+    await userEvent.keyboard('{Control>}d{/Control}');
+    await screen.findByText(/^Moving “Language”/u, { selector: 'span' });
+  },
+};
+
+/** A stage is deleted only after a confirmation. */
+export const DeletingAStage: Story = {
+  play: async ({ canvasElement }) => {
+    const map = await openMap(canvasElement);
+    cardOf(map, LANGUAGE).focus();
+    await userEvent.keyboard('{Delete}');
+    const dialog = await screen.findByRole('dialog', {
+      name: `Delete “${LANGUAGE}”?`,
+    });
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete stage' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(map).queryByRole('button', { name: /^Language, /u }),
+      ).toBeNull(),
+    );
+  },
+};
+
+/** Skip logic leads to this stage, so the map says why it stays. */
+export const StageThatCannotBeDeleted: Story = {
+  play: async ({ canvasElement }) => {
+    const map = await openMap(canvasElement);
+    cardOf(map, LAST).focus();
+    await userEvent.keyboard('{Delete}');
+    await expect(
+      await screen.findByText(`“${LAST}” cannot be deleted`),
+    ).toBeVisible();
+  },
+};
+
+/** The stage stays, and the path past it goes away. */
+export const RemovingSkipLogic: Story = {
+  play: async ({ canvasElement }) => {
+    const map = await openMap(canvasElement);
+    const name = `Skip logic of “${BACKGROUND}”`;
+    within(map).getByRole('button', { name }).focus();
+    await userEvent.keyboard('{Delete}');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove skip logic' }),
+    );
+    await waitFor(() =>
+      expect(within(map).queryByRole('button', { name })).toBeNull(),
+    );
+    await expect(cardOf(map, BACKGROUND)).toBeInTheDocument();
   },
 };
 
 /** Several stages with skip logic, which skip to different stages. */
 export const Branching: Story = {
-  args: { protocol: CurrentProtocolSchema.parse(sample) },
+  args: { protocol: sampleProtocol },
   play: async ({ canvasElement }) => {
     const map = await openMap(canvasElement);
     await expect(
@@ -192,9 +364,13 @@ export const Long: Story = {
 };
 
 export const ReadOnly: Story = {
-  args: { source: 'v3' },
-  parameters: at('v3/stages'),
-  play: async ({ canvasElement }) => {
+  args: {
+    access: {
+      state: 'readOnly',
+      reason: { kind: 'publishedVersion', versionNumber: 2 },
+    },
+  },
+  play: async ({ canvasElement, args }) => {
     const map = await openMap(canvasElement);
     await expect(
       within(map).queryByRole('button', { name: /^Add a stage/u }),
@@ -205,19 +381,7 @@ export const ReadOnly: Story = {
     await carryTo(card, cardOf(map, BACKGROUND));
     await letGo(card, cardOf(map, BACKGROUND));
     await expect(order(map)).toEqual(before);
-  },
-};
-
-export const Empty: Story = {
-  args: { protocol: { ...protocol, stages: [] } },
-  play: async ({ canvasElement }) => {
-    await expect(
-      await within(canvasElement).findByRole(
-        'heading',
-        { name: 'Add the first stage' },
-        { timeout: 15_000 },
-      ),
-    ).toBeVisible();
+    await expect(args.onEdit).not.toHaveBeenCalled();
   },
 };
 
@@ -229,7 +393,7 @@ export const Dragging: Story = {
     fireEvent.pointerUp(window, { ...pointer, buttons: 0 });
     fireEvent.click(document.body);
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const map = await openMap(canvasElement);
     const before = order(map);
 
@@ -246,7 +410,7 @@ export const Dragging: Story = {
       expect(screen.queryByText('The stage is here now.')).toBeNull(),
     );
     await expect(order(map)).toEqual(before);
-    await expect(undoOf(canvasElement)).toBeNull();
+    await expect(args.onEdit).not.toHaveBeenCalled();
 
     await pickUp(card);
     const place = await within(map).findByRole('button', {
@@ -257,11 +421,11 @@ export const Dragging: Story = {
     await waitFor(() =>
       expect(order(map).slice(1, 3)).toEqual([before[2], before[1]]),
     );
-    await expectUndo(canvasElement);
+    await expect(args.onEdit).toHaveBeenCalledOnce();
 
     // A place that is refused says why, and the stage stays where it was.
     const moved = cardOf(map, LANGUAGE);
-    const last = cardOf(map, 'Not Taking Part');
+    const last = cardOf(map, LAST);
     await pickUp(moved);
     await carryTo(moved, last);
     const end = middleOf(last);
@@ -291,7 +455,7 @@ export const Dragging: Story = {
 
 /** So small that every stage is visible. The cards have only their names. */
 export const ZoomedOut: Story = {
-  args: { protocol: CurrentProtocolSchema.parse(sample) },
+  args: { protocol: sampleProtocol },
   play: async ({ canvasElement }) => {
     const map = await openMap(canvasElement);
     await userEvent.click(
@@ -354,7 +518,7 @@ const swipe = async (element: Element, distance: number) => {
 /** A finger moves the map wherever it lands, and moves a stage by the menu. */
 export const TouchScreen: Story = {
   globals: { viewport: { value: 'phone' } },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const map = await openMap(canvasElement);
     const before = order(map);
     const card = cardOf(map, CONSENT);
@@ -368,7 +532,7 @@ export const TouchScreen: Story = {
         ).toBeGreaterThan(0.8),
       );
       await expect(order(map)).toEqual(before);
-      await expect(undoOf(canvasElement)).toBeNull();
+      await expect(args.onEdit).not.toHaveBeenCalled();
     }
 
     // A still press opens the menu, and the map stays where it is under it.
@@ -408,6 +572,6 @@ export const TouchScreen: Story = {
         cards.indexOf(cardOf(map, LANGUAGE)) - 1,
       );
     });
-    await expectUndo(canvasElement);
+    await expect(args.onEdit).toHaveBeenCalledOnce();
   },
 };

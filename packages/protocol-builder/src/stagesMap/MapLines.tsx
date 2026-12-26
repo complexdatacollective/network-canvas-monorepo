@@ -1,9 +1,9 @@
 import { memo } from 'react';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { linePath, type MapDrawing } from '~/lib/protocol-editing/map/layout';
 
-import { addKey } from './AddStageButton';
+import { addKey } from './AddStageButton.tsx';
+import { linePath, type MapDrawing } from './layout.ts';
 
 const LINE = 'color-mix(in oklab, var(--text) 62%, var(--background))';
 

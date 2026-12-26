@@ -10,10 +10,10 @@ import {
   nearestInDirection,
   type Point,
 } from '@codaco/fresco-ui/canvas/spatialNavigation';
-import type { MapPlace } from '~/lib/protocol-editing/map/places';
-import type { PlaceSpot } from '~/lib/protocol-editing/map/spots';
 
-import { keyOfItem } from './mapElements';
+import { keyOfItem } from './mapElements.ts';
+import type { MapPlace } from './places.ts';
+import type { PlaceSpot } from './spots.ts';
 
 const isInDirection = (from: Point, to: Point, direction: Direction) => {
   switch (direction) {

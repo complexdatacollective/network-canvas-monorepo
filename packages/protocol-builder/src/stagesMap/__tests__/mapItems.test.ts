@@ -8,8 +8,8 @@ import {
 import type { CurrentProtocol, SkipLogic } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { mapItems, stagesOf } from '../mapItems';
-import { exampleProtocols } from './protocols';
+import { mapItems, stagesOf } from '../mapItems.ts';
+import { exampleProtocols } from './protocols.ts';
 
 const filter: SkipLogic['filter'] = { rules: [] };
 

@@ -1,9 +1,10 @@
 # @codaco/protocol-builder
 
 The React editors with which a researcher creates and edits a protocol:
-the stage editors, and the pages for the codebook, resources, languages, the
-summary and the details of a protocol. Architect and Fresco use the same
-editors. The package is private and is never published to npm.
+the stage editors, the map of the stages, and the pages for the codebook,
+resources, languages, the summary and the details of a protocol. Architect and
+Fresco use the same editors. Only Fresco shows the map of the stages
+(`./stagesMap/StagesMap`). The package is private and is never published to npm.
 
 The parts that need neither React nor a browser are in
 [`@codaco/protocol-builder-core`](../protocol-builder-core/README.md).

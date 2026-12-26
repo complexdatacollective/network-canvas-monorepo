@@ -5,20 +5,21 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import type { EditOutcome } from '@codaco/protocol-builder/host/editorHost';
-import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
-import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
-import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
+
+import type { EditOutcome } from '../host/editorHost.ts';
+import { useEditorHost } from '../host/EditorHostProvider.tsx';
+import { usePreviewLauncher } from '../preview/usePreviewLauncher.ts';
+import { itemButton } from './mapElements.ts';
 import {
   type MapItem,
   mapItems,
   skipDecisionId,
   stagesOf,
-} from '~/lib/protocol-editing/map/mapItems';
+} from './mapItems.ts';
 import {
   type DeletionBlock,
   deletionBlock,
@@ -26,151 +27,119 @@ import {
   type StageMove,
   withMoves,
   withoutSkipLogic,
-} from '~/lib/protocol-editing/map/places';
-import {
-  chooseInterfacePath,
-  protocolPath,
-  skipLogicPath,
-} from '~/lib/protocol-editing/paths';
-import { stageName } from '~/lib/protocol-editing/stageName';
-
-import { useProtocol } from '../_shell/ProtocolContext';
-import { itemButton } from './mapElements';
+} from './places.ts';
+import { stageName } from './stageName.ts';
 
 const messages = defineMessages({
   notMoved: {
-    id: 'fresco.useStageActions.notMoved',
+    id: 'protocolBuilder.stageActions.notMoved',
     defaultMessage: 'The stage was not moved',
     description:
       'Title of a message that is shown when a stage could not be moved to another place in the order of the stages.',
   },
   notDuplicated: {
-    id: 'fresco.useStageActions.notDuplicated',
+    id: 'protocolBuilder.stageActions.notDuplicated',
     defaultMessage: 'The stage was not duplicated',
     description:
       'Title of a message that is shown when a stage was not copied.',
   },
   removeSkipLogicTitle: {
-    id: 'fresco.useStageActions.removeSkipLogicTitle',
+    id: 'protocolBuilder.stageActions.removeSkipLogicTitle',
     defaultMessage: 'Remove the skip logic of “{stage}”?',
     description:
       'Title of the dialog that asks whether to remove the skip logic of a stage. stage is the name of the stage.',
   },
   removeSkipLogicDescription: {
-    id: 'fresco.useStageActions.removeSkipLogicDescription',
+    id: 'protocolBuilder.stageActions.removeSkipLogicDescription',
     defaultMessage:
       'The stage is then always shown. You can restore the skip logic with Undo until you stop editing this protocol.',
     description:
       'Body of the dialog that asks whether to remove the skip logic of a stage.',
   },
   removeSkipLogic: {
-    id: 'fresco.useStageActions.removeSkipLogic',
+    id: 'protocolBuilder.stageActions.removeSkipLogic',
     defaultMessage: 'Remove skip logic',
     description: 'Button that removes the skip logic of a stage.',
   },
   skipLogicNotRemoved: {
-    id: 'fresco.useStageActions.skipLogicNotRemoved',
+    id: 'protocolBuilder.stageActions.skipLogicNotRemoved',
     defaultMessage: 'The skip logic was not removed',
     description:
       'Title of a message that is shown when the skip logic of a stage could not be removed.',
   },
   changed: {
-    id: 'fresco.useStageActions.changed',
+    id: 'protocolBuilder.stageActions.changed',
     defaultMessage:
       'The protocol has changed in the meantime. Look at the stages, and then try again.',
     description:
       'Explains why a change to the stages of a protocol was not made.',
   },
   failed: {
-    id: 'fresco.useStageActions.failed',
+    id: 'protocolBuilder.stageActions.failed',
     defaultMessage: 'The change could not be saved. Try again.',
     description:
       'Explains why a change to the stages of a protocol was not made.',
   },
   copyName: {
-    id: 'fresco.useStageActions.copyName',
+    id: 'protocolBuilder.stageActions.copyName',
     defaultMessage: '{stage} (copy)',
     description:
       'Name that a copy of a stage is given. stage is the name of the stage that was copied.',
   },
   deleteTitle: {
-    id: 'fresco.useStageActions.deleteTitle',
+    id: 'protocolBuilder.stageActions.deleteTitle',
     defaultMessage: 'Delete “{stage}”?',
     description:
       'Title of the dialog that asks whether to delete a stage. stage is the name of the stage.',
   },
   deleteDescription: {
-    id: 'fresco.useStageActions.deleteDescription',
+    id: 'protocolBuilder.stageActions.deleteDescription',
     defaultMessage:
       'You can restore it with Undo until you stop editing this protocol.',
     description: 'Body of the dialog that asks whether to delete a stage.',
   },
   deleteStage: {
-    id: 'fresco.useStageActions.deleteStage',
+    id: 'protocolBuilder.stageActions.deleteStage',
     defaultMessage: 'Delete stage',
     description: 'Button that deletes a stage.',
   },
   notDeleted: {
-    id: 'fresco.useStageActions.notDeleted',
+    id: 'protocolBuilder.stageActions.notDeleted',
     defaultMessage: 'The stage could not be deleted. Try again.',
     description:
       'Shown in the dialog that asks whether to delete a stage, when the stage could not be deleted.',
   },
   blockedTitle: {
-    id: 'fresco.useStageActions.blockedTitle',
+    id: 'protocolBuilder.stageActions.blockedTitle',
     defaultMessage: '“{stage}” cannot be deleted',
     description:
       'Title of the dialog that says why a stage cannot be deleted. stage is the name of the stage.',
   },
   blockedBySkips: {
-    id: 'fresco.useStageActions.blockedBySkips',
+    id: 'protocolBuilder.stageActions.blockedBySkips',
     defaultMessage:
       'The skip logic of {stages} leads to this stage. Change that skip logic first.',
     description:
       'Reason why a stage cannot be deleted. stages is the name of another stage, or a list of names, each in quotation marks.',
   },
   quoted: {
-    id: 'fresco.useStageActions.quoted',
+    id: 'protocolBuilder.stageActions.quoted',
     defaultMessage: '“{stage}”',
     description:
       'The name of a stage in quotation marks, as part of a list of names.',
   },
   blockedAsLast: {
-    id: 'fresco.useStageActions.blockedAsLast',
+    id: 'protocolBuilder.stageActions.blockedAsLast',
     defaultMessage:
       'It is the only stage that ends the interview. Add another finish stage first.',
     description: 'Reason why a stage cannot be deleted.',
   },
   blockedByPedigree: {
-    id: 'fresco.useStageActions.blockedByPedigree',
+    id: 'protocolBuilder.stageActions.blockedByPedigree',
     defaultMessage:
       'The pedigree that is created on this stage is shown by {stages}. Change or delete those stages first.',
     description:
       'Reason why a stage cannot be deleted. stages is the name of another stage, or a list of names, each in quotation marks.',
-  },
-  moved: {
-    id: 'fresco.useStageActions.moved',
-    defaultMessage: '“{stage}” is now after “{previous}”.',
-    description:
-      'Spoken by a screen reader after a stage was moved. stage is the name of the stage, and previous is the name of the stage before it.',
-  },
-  movedToStart: {
-    id: 'fresco.useStageActions.movedToStart',
-    defaultMessage: '“{stage}” is now the first stage.',
-    description:
-      'Spoken by a screen reader after a stage was moved. stage is the name of the stage.',
-  },
-  duplicated: {
-    id: 'fresco.useStageActions.duplicated',
-    defaultMessage: 'A copy was added after “{stage}”.',
-    description:
-      'Spoken by a screen reader after a stage was copied. stage is the name of the stage that was copied.',
-  },
-  skipLogicRemoved: {
-    id: 'fresco.useStageActions.skipLogicRemoved',
-    defaultMessage: 'The skip logic of “{stage}” was removed.',
-    description:
-      'Spoken by a screen reader after the skip logic of a stage was removed. stage is the name of the stage.',
   },
 });
 
@@ -197,11 +166,15 @@ export const useStageActions = ({
   protocol: stored,
   announce,
   focusItem,
+  onAddStage,
+  onOpenSkipLogic,
 }: Readonly<{
   protocol: CurrentProtocol;
   announce: (sentence: string) => void;
   /** Focuses an item of the map as soon as it is there. */
   focusItem: (itemId: string) => void;
+  onAddStage: (position: number) => void;
+  onOpenSkipLogic: (stageId: string) => void;
 }>): Readonly<{
   protocol: CurrentProtocol;
   items: readonly MapItem[];
@@ -210,11 +183,8 @@ export const useStageActions = ({
   const intl = useAppIntl();
   const { add: addToast } = useToast();
   const { openDialog, confirm } = useDialog();
-  const { push } = useGuardedRouter();
-  const { adapter, edit, protocol: store } = useEditorHost();
-  const { summary, source } = useProtocol();
+  const { adapter, edit, links, protocol: store } = useEditorHost();
   const [moves, setMoves] = useState<readonly StageMove[]>([]);
-  const { lineageId } = summary;
   const protocol = useMemo(() => withMoves(stored, moves), [stored, moves]);
   const items = useMemo(() => mapItems(protocol), [protocol]);
   const stages = stagesOf(items);
@@ -260,11 +230,8 @@ export const useStageActions = ({
     const previous = at === -1 ? others.at(-1) : others[at - 1];
     announce(
       previous === undefined
-        ? intl.formatMessage(messages.movedToStart, { stage: nameOf(stageId) })
-        : intl.formatMessage(messages.moved, {
-            stage: nameOf(stageId),
-            previous: nameOf(previous.id),
-          }),
+        ? `“${nameOf(stageId)}” is now the first stage.`
+        : `“${nameOf(stageId)}” is now after “${nameOf(previous.id)}”.`,
     );
   };
 
@@ -282,9 +249,7 @@ export const useStageActions = ({
     });
     if (!isDone(outcome, intl.formatMessage(messages.notDuplicated))) return;
     focusItem(newStageId);
-    announce(
-      intl.formatMessage(messages.duplicated, { stage: nameOf(stageId) }),
-    );
+    announce(`A copy was added after “${nameOf(stageId)}”.`);
   };
 
   const removeSkipLogic = (stageId: string) => {
@@ -302,7 +267,7 @@ export const useStageActions = ({
           protocol: withoutSkipLogic(current, stageId),
         });
         if (isDone(outcome, intl.formatMessage(messages.skipLogicNotRemoved))) {
-          announce(intl.formatMessage(messages.skipLogicRemoved, { stage }));
+          announce(`The skip logic of “${stage}” was removed.`);
         }
       },
       finalFocus: () =>
@@ -355,20 +320,15 @@ export const useStageActions = ({
     });
   };
 
-  const add = (position: number) =>
-    void push(chooseInterfacePath(lineageId, position));
-
   return {
     protocol,
     items,
     actions: {
-      open: (stageId) =>
-        void push(protocolPath(lineageId, source, { page: 'stage', stageId })),
-      openSkipLogic: (stageId) =>
-        void push(skipLogicPath(lineageId, source, stageId)),
-      add,
+      open: (stageId) => links.navigate({ page: 'stage', stageId }),
+      openSkipLogic: onOpenSkipLogic,
+      add: onAddStage,
       insert: (stageId, side) =>
-        add(indexOf(stageId) + (side === 'after' ? 1 : 0)),
+        onAddStage(indexOf(stageId) + (side === 'after' ? 1 : 0)),
       preview: (stageId) => void preview(stageId),
       duplicate: (stageId) => void duplicate(stageId),
       removeSkipLogic: (stageId) => void removeSkipLogic(stageId),

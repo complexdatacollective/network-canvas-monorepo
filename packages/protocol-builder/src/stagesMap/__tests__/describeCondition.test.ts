@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   fixtureProtocol,
   fixtureStageId,
   fixtureTypeId,
-} from '@codaco/protocol-builder/testing/protocolFixture';
-
-import { describeCondition } from '../describeCondition';
+} from '../../testing/protocolFixture.ts';
+import { describeCondition } from '../describeCondition.ts';
 
 describe('the description of a condition', () => {
   it('names each function that its rules compare', () => {

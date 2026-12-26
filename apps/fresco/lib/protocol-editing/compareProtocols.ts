@@ -3,6 +3,8 @@ import { isEqual, omit } from 'es-toolkit';
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import type { OwnerRef } from '@codaco/protocol-builder/display/codebookLinks';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
+import { describeCondition } from '@codaco/protocol-builder/stagesMap/describeCondition';
+import { stageName } from '@codaco/protocol-builder/stagesMap/stageName';
 import {
   type CurrentProtocol,
   getLocaleMetadata,
@@ -10,8 +12,6 @@ import {
 } from '@codaco/protocol-validation';
 import { shapeChanges } from '~/lib/protocol/shapeChanges';
 
-import { describeCondition } from './describeCondition';
-import { stageName } from './stageName';
 import type { ProtocolChange } from './viewModels';
 
 const messages = defineMessages({

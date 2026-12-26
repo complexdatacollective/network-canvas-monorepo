@@ -22,8 +22,11 @@ import {
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import {
+  mapItems,
+  stagesOf,
+} from '@codaco/protocol-builder/stagesMap/mapItems';
 import GuardedLink from '~/components/navigation/GuardedLink';
-import { mapItems, stagesOf } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import FollowerNote from '../_together/FollowerNote';

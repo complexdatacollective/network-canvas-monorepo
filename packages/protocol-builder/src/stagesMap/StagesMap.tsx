@@ -28,95 +28,52 @@ import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessib
 import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useToast } from '@codaco/fresco-ui/Toast';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { layOut, type MapEdge } from '~/lib/protocol-editing/map/layout';
-import type { MapPlace } from '~/lib/protocol-editing/map/places';
-import { insertSpots } from '~/lib/protocol-editing/map/spots';
 
-import { useProtocol } from '../_shell/ProtocolContext';
-import AddStageButton, { addKey } from './AddStageButton';
-import type { ItemHandlers } from './itemHandlers';
-import { itemButton, keyOfItem } from './mapElements';
-import MapLines from './MapLines';
-import MapMenu, { type MenuTarget } from './MapMenu';
-import { useCardMetrics } from './mapMetrics';
-import { CarriedStage, MoveNotice, MovePlaces } from './MovingStage';
-import SkipDecision, { PathLabel } from './SkipDecision';
-import StageCard from './StageCard';
-import { useMapDrag } from './useMapDrag';
-import { useMapKeys, useMoveKeys } from './useMapKeys';
-import { useMapText } from './useMapText';
-import { useMapSize, useMapView } from './useMapView';
-import { useStageActions } from './useStageActions';
+import { useEditorReadOnly } from '../host/EditorHostProvider.tsx';
+import AddStageButton, { addKey } from './AddStageButton.tsx';
+import type { ItemHandlers } from './itemHandlers.ts';
+import { layOut, type MapEdge } from './layout.ts';
+import { itemButton, keyOfItem } from './mapElements.ts';
+import MapLines from './MapLines.tsx';
+import MapMenu, { type MenuTarget } from './MapMenu.tsx';
+import { useCardMetrics } from './mapMetrics.ts';
+import type { MapViewMemory } from './mapViewMemory.ts';
+import { CarriedStage, MoveNotice, MovePlaces } from './MovingStage.tsx';
+import type { MapPlace } from './places.ts';
+import SkipDecision, { PathLabel } from './SkipDecision.tsx';
+import { insertSpots } from './spots.ts';
+import StageCard from './StageCard.tsx';
+import { useMapDrag } from './useMapDrag.ts';
+import { useMapKeys, useMoveKeys } from './useMapKeys.ts';
+import { useMapText } from './useMapText.ts';
+import { useMapSize, useMapView } from './useMapView.ts';
+import { useStageActions } from './useStageActions.ts';
 
 const messages = defineMessages({
-  map: {
-    id: 'fresco.StagesMap.map',
-    defaultMessage: 'Map of the stages',
-    description:
-      'Accessible name of the region that shows the stages of a protocol as cards that are connected by lines.',
-  },
-  help: {
-    id: 'fresco.StagesMap.help',
-    defaultMessage:
-      'Use the arrow keys to go to another stage. Press Shift and F10 to open the menu of a stage.',
-    description:
-      'Explains to people who use a screen reader how to use the map of the stages of a protocol.',
-  },
-  add: {
-    id: 'fresco.StagesMap.add',
-    defaultMessage: 'Add a stage after “{stage}”',
-    description:
-      'Accessible name of a button on a line of the map. It adds a stage there. stage is the name of the stage before it.',
-  },
-  addFirst: {
-    id: 'fresco.StagesMap.addFirst',
-    defaultMessage: 'Add a stage at the start',
-    description:
-      'Accessible name of a button on the first line of the map. It adds a stage before all others.',
-  },
-  zoom: {
-    id: 'fresco.StagesMap.zoom',
-    defaultMessage: 'Zoom',
-    description:
-      'Accessible name of the toolbar with the buttons that make the map larger or smaller.',
-  },
   zoomIn: {
-    id: 'fresco.StagesMap.zoomIn',
+    id: 'protocolBuilder.stagesMap.zoomIn',
     defaultMessage: 'Zoom in',
     description: 'Button that makes the map larger.',
   },
   zoomOut: {
-    id: 'fresco.StagesMap.zoomOut',
+    id: 'protocolBuilder.stagesMap.zoomOut',
     defaultMessage: 'Zoom out',
     description: 'Button that makes the map smaller.',
   },
   showWhole: {
-    id: 'fresco.StagesMap.showWhole',
+    id: 'protocolBuilder.stagesMap.showWhole',
     defaultMessage: 'Show the whole interview',
     description:
       'Button that makes the map so small that all of the stages are visible.',
   },
-  moving: {
-    id: 'fresco.StagesMap.moving',
-    defaultMessage:
-      'Moving “{stage}”. {place}. Use the arrow keys to choose another place, Enter to move the stage there, or Escape to cancel.',
-    description:
-      'Spoken by a screen reader when a person begins to move a stage with the keyboard. stage is the name of the stage. place is where it goes now, for example “Between “A” and “B””.',
-  },
-  notMoved: {
-    id: 'fresco.StagesMap.notMoved',
-    defaultMessage: '“{stage}” was not moved.',
-    description:
-      'Spoken by a screen reader when a person cancels the move of a stage. stage is the name of the stage.',
-  },
   noPlace: {
-    id: 'fresco.StagesMap.noPlace',
+    id: 'protocolBuilder.stagesMap.noPlace',
     defaultMessage: 'There is no other place for “{stage}”',
     description:
       'Message shown when a person wants to move a stage that can only be where it is. stage is the name of the stage.',
   },
   notThere: {
-    id: 'fresco.StagesMap.notThere',
+    id: 'protocolBuilder.stagesMap.notThere',
     defaultMessage: '“{stage}” cannot go there',
     description:
       'Title of a message shown when a person drops a stage at a place where it cannot be. The sentence below says why. stage is the name of the stage.',
@@ -140,18 +97,27 @@ type StagesMapProps = Readonly<{
   protocol: CurrentProtocol;
   /** The stage that was open before. It gets the focus. */
   startsAt: string | undefined;
+  /** Where the map keeps its view while another page is open. */
+  viewMemory: MapViewMemory;
+  /** Leads to the choice of an interface for a stage at this position. */
+  onAddStage: (position: number) => void;
+  /** Leads to the skip logic of a stage. */
+  onOpenSkipLogic: (stageId: string) => void;
 }>;
 
 /** The stages of a protocol on the paths between them. */
 export default function StagesMap({
   protocol: stored,
   startsAt,
+  viewMemory,
+  onAddStage,
+  onOpenSkipLogic,
 }: StagesMapProps) {
   const intl = useAppIntl();
   const direction = useDirection();
   const { add: addToast } = useToast();
   const { announce } = useAccessibilityAnnouncements();
-  const { readOnly, mapView } = useProtocol();
+  const readOnly = useEditorReadOnly();
   const viewportRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   /** The item that gets the focus as soon as it is on the map. */
@@ -172,6 +138,8 @@ export default function StagesMap({
       wanted.current = id;
       lookForWanted();
     },
+    onAddStage,
+    onOpenSkipLogic,
   });
 
   const size = useMapSize(viewportRef);
@@ -185,7 +153,7 @@ export default function StagesMap({
     size,
     items,
     drawing,
-    memory: mapView,
+    memory: viewMemory,
     startsAt,
     isMenuOpen,
   });
@@ -290,11 +258,7 @@ export default function StagesMap({
     drag.cancel();
     itemButton(moving.stageId)?.focus({ preventScroll: true });
     showKey(moving.stageId);
-    say(
-      intl.formatMessage(messages.notMoved, {
-        stage: text.nameOfStage(moving.stageId),
-      }),
-    );
+    say(`“${text.nameOfStage(moving.stageId)}” was not moved.`);
   };
   useMoveKeys({
     isMoving: isMovingByKeys,
@@ -315,10 +279,7 @@ export default function StagesMap({
       return;
     }
     say(
-      intl.formatMessage(messages.moving, {
-        stage,
-        place: text.describePlace(place, stageId),
-      }),
+      `Moving “${stage}”. ${text.describePlace(place, stageId)}. Use the arrow keys to choose another place, Enter to move the stage there, or Escape to cancel.`,
     );
   };
 
@@ -430,10 +391,8 @@ export default function StagesMap({
         spot={spot}
         label={
           spot.from === undefined
-            ? intl.formatMessage(messages.addFirst)
-            : intl.formatMessage(messages.add, {
-                stage: text.nameOfStage(spot.from),
-              })
+            ? 'Add a stage at the start'
+            : `Add a stage after “${text.nameOfStage(spot.from)}”`
         }
         isTabStop={tabStop === key}
         isShown={hovered === key}
@@ -474,7 +433,7 @@ export default function StagesMap({
             viewportRef={viewportRef}
             contentRef={contentRef}
             panZoom={panZoom}
-            label={intl.formatMessage(messages.map)}
+            label="Map of the stages"
             contentClassName="group/map"
             onKeyDown={onMapKey}
             isFocusable
@@ -495,7 +454,10 @@ export default function StagesMap({
               }}
               onBlur={() => setFocused(null)}
             >
-              <p className="sr-only">{intl.formatMessage(messages.help)}</p>
+              <p className="sr-only" lang="en">
+                Use the arrow keys to go to another stage. Press Shift and F10
+                to open the menu of a stage.
+              </p>
               {hasFonts && <MapLines drawing={drawing} lit={lit} open={open} />}
               <ol>
                 {(hasFonts ? drawing.nodes : []).map((node, index) => {
@@ -590,7 +552,7 @@ export default function StagesMap({
         />
       )}
       <SegmentedToolbar
-        aria-label={intl.formatMessage(messages.zoom)}
+        aria-label="Zoom"
         size="sm"
         className="max-tablet-portrait:inset-e-4 absolute inset-e-8 bottom-4 z-20 print:hidden"
         onKeyDown={(event: KeyboardEvent<HTMLElement>) => {

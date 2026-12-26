@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { layOut, type MapMetrics } from '../layout';
-import { mapItems } from '../mapItems';
-import type { MapPlace } from '../places';
-import { placesFor } from '../places';
-import { insertSpots, placeAt, placeSpots } from '../spots';
-import { exampleProtocols } from './protocols';
+import { layOut, type MapMetrics } from '../layout.ts';
+import { mapItems } from '../mapItems.ts';
+import type { MapPlace } from '../places.ts';
+import { placesFor } from '../places.ts';
+import { insertSpots, placeAt, placeSpots } from '../spots.ts';
+import { exampleProtocols } from './protocols.ts';
 
 const metrics: MapMetrics = {
   direction: 'ltr',

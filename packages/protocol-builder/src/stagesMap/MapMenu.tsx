@@ -18,97 +18,88 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '@codaco/fresco-ui/DropdownMenu';
-import type {
-  MapDecision,
-  MapStage,
-} from '~/lib/protocol-editing/map/mapItems';
 
-import type { StageActions } from './useStageActions';
+import type { MapDecision, MapStage } from './mapItems.ts';
+import type { StageActions } from './useStageActions.ts';
 
 const messages = defineMessages({
   edit: {
-    id: 'fresco.MapMenu.edit',
+    id: 'protocolBuilder.stagesMapMenu.edit',
     defaultMessage: 'Edit stage',
     description:
       'Command in the menu of a stage on the map. It opens the stage so that it can be changed.',
   },
   view: {
-    id: 'fresco.MapMenu.view',
+    id: 'protocolBuilder.stagesMapMenu.view',
     defaultMessage: 'View stage',
     description:
       'Command in the menu of a stage on the map when the protocol cannot be changed. It opens the stage.',
   },
   preview: {
-    id: 'fresco.MapMenu.preview',
+    id: 'protocolBuilder.stagesMapMenu.preview',
     defaultMessage: 'Preview from this stage',
     description:
       'Command in the menu of a stage on the map. It opens a preview of the interview that begins at this stage.',
   },
   duplicate: {
-    id: 'fresco.MapMenu.duplicate',
+    id: 'protocolBuilder.stagesMapMenu.duplicate',
     defaultMessage: 'Duplicate',
     description:
       'Command in the menu of a stage on the map. It adds a copy of the stage after it.',
   },
   move: {
-    id: 'fresco.MapMenu.move',
+    id: 'protocolBuilder.stagesMapMenu.move',
     defaultMessage: 'Move…',
     description:
       'Command in the menu of a stage on the map. The person then chooses a new place for the stage with the keyboard or the pointer.',
   },
   addSkipLogic: {
-    id: 'fresco.MapMenu.addSkipLogic',
+    id: 'protocolBuilder.stagesMapMenu.addSkipLogic',
     defaultMessage: 'Skip this stage when…',
     description:
       'Command in the menu of a stage without skip logic. It opens the part of the stage editor in which skip logic is added.',
   },
   editSkipLogic: {
-    id: 'fresco.MapMenu.editSkipLogic',
+    id: 'protocolBuilder.stagesMapMenu.editSkipLogic',
     defaultMessage: 'Edit skip logic',
     description:
       'Command in the menu of a stage with skip logic, and in the menu of the skip logic itself. It opens the part of the stage editor with the skip logic.',
   },
   viewSkipLogic: {
-    id: 'fresco.MapMenu.viewSkipLogic',
+    id: 'protocolBuilder.stagesMapMenu.viewSkipLogic',
     defaultMessage: 'View skip logic',
     description:
       'Command in the menu of the skip logic of a stage when the protocol cannot be changed. It opens the part of the stage editor with the skip logic.',
   },
   removeSkipLogic: {
-    id: 'fresco.MapMenu.removeSkipLogic',
+    id: 'protocolBuilder.stagesMapMenu.removeSkipLogic',
     defaultMessage: 'Remove skip logic',
     description:
       'Command in the menu of the skip logic of a stage on the map. The stage is then always shown.',
   },
   insertBefore: {
-    id: 'fresco.MapMenu.insertBefore',
+    id: 'protocolBuilder.stagesMapMenu.insertBefore',
     defaultMessage: 'Insert before',
     description:
       'Command in the menu of a stage on the map. It adds a stage before this one.',
   },
   insertAfter: {
-    id: 'fresco.MapMenu.insertAfter',
+    id: 'protocolBuilder.stagesMapMenu.insertAfter',
     defaultMessage: 'Insert after',
     description:
       'Command in the menu of a stage on the map. It adds a stage after this one.',
   },
   remove: {
-    id: 'fresco.MapMenu.remove',
+    id: 'protocolBuilder.stagesMapMenu.remove',
     defaultMessage: 'Delete stage',
     description:
       'Command in the menu of a stage on the map. It asks for confirmation first.',
   },
   add: {
-    id: 'fresco.MapMenu.add',
+    id: 'protocolBuilder.stagesMapMenu.add',
     defaultMessage: 'Add stage here',
     description:
       'Command in the menu of the map, where there is no stage. It adds a stage at the nearest place on the path.',
-  },
-  map: {
-    id: 'fresco.MapMenu.map',
-    defaultMessage: 'Stages',
-    description:
-      'Accessible name of the menu that opens on the map where there is no stage.',
   },
 });
 
@@ -139,7 +130,7 @@ export default function MapMenu({
   if (target === null) return null;
   if ('position' in target) {
     return (
-      <ContextMenuContent aria-label={intl.formatMessage(messages.map)}>
+      <ContextMenuContent aria-label="Stages">
         <DropdownMenuItem
           icon={<SquarePlus />}
           onClick={() => actions.add(target.position)}

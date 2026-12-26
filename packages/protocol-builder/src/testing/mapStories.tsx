@@ -1,0 +1,204 @@
+import { useDirection } from '@base-ui/react/direction-provider';
+import { Toast } from '@base-ui/react/toast';
+import { type CSSProperties, type ReactNode, useMemo } from 'react';
+
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import { Toaster } from '@codaco/fresco-ui/Toast';
+import {
+  type CurrentProtocol,
+  CurrentProtocolSchema,
+} from '@codaco/protocol-validation';
+import sample from '@codaco/protocols/sample';
+
+import type { ProtocolEditorHost } from '../host/editorHost.ts';
+import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
+import type { ItemHandlers } from '../stagesMap/itemHandlers.ts';
+import { layOut } from '../stagesMap/layout.ts';
+import {
+  type MapDecision,
+  mapItems,
+  type MapStage,
+} from '../stagesMap/mapItems.ts';
+import { useCardMetrics } from '../stagesMap/mapMetrics.ts';
+import SkipDecision, { PathLabel } from '../stagesMap/SkipDecision.tsx';
+import StageCard from '../stagesMap/StageCard.tsx';
+import { useMapText } from '../stagesMap/useMapText.ts';
+
+export const sampleProtocol = CurrentProtocolSchema.parse(sample);
+
+/** The sample protocol with only these stages. */
+export const protocolOf = (...names: readonly string[]): CurrentProtocol => ({
+  ...sampleProtocol,
+  stages: names.map((name) => {
+    const stage = sampleProtocol.stages.find(({ label }) => label === name);
+    if (stage === undefined) throw new Error(`There is no stage “${name}”`);
+    return stage;
+  }),
+});
+
+/** The protocol after one of its stages is given another name. */
+export const renamed = (
+  protocol: CurrentProtocol,
+  name: string,
+  label: string,
+): CurrentProtocol => ({
+  ...protocol,
+  stages: protocol.stages.map((stage) =>
+    stage.label === name ? { ...stage, label } : stage,
+  ),
+});
+
+/** What the map works out for a protocol before it draws anything. */
+export const useMapParts = (protocol: CurrentProtocol, isPhone = false) => {
+  const direction = useDirection();
+  const items = useMemo(() => mapItems(protocol), [protocol]);
+  const text = useMapText(protocol, items);
+  const { metrics, hasFonts } = useCardMetrics(items, text, isPhone, direction);
+  const drawing = useMemo(() => layOut(items, metrics), [items, metrics]);
+  return { items, text, metrics, hasFonts, drawing };
+};
+
+export type MapParts = ReturnType<typeof useMapParts>;
+
+export const stageIn = ({ items }: MapParts, name: string): MapStage => {
+  const stage = items.find(
+    (item) => item.kind === 'stage' && item.label === name,
+  );
+  if (stage?.kind !== 'stage') throw new Error(`There is no stage “${name}”`);
+  return stage;
+};
+
+/** The skip logic of the stage with this name. */
+export const decisionIn = (parts: MapParts, name: string): MapDecision => {
+  const { id } = stageIn(parts, name);
+  const decision = parts.items.find(
+    (item) => item.kind === 'decision' && item.guards === id,
+  );
+  if (decision?.kind !== 'decision') {
+    throw new Error(`“${name}” has no skip logic`);
+  }
+  return decision;
+};
+
+/** A zoom at which the cards show only an icon and a name. */
+export const FAR = 0.5;
+
+type PieceStyle = CSSProperties & Readonly<{ '--map-scale': number }>;
+
+/** A part of the map at a zoom, with the size that it has on the screen. */
+export const MapPiece = ({
+  width,
+  height,
+  scale = 1,
+  children,
+}: Readonly<{
+  width: number;
+  height: number;
+  scale?: number;
+  children: ReactNode;
+}>) => {
+  const style: PieceStyle = {
+    'position': 'absolute',
+    'left': 0,
+    'top': 0,
+    width,
+    height,
+    'transform': `scale(${scale})`,
+    'transformOrigin': '0 0',
+    '--map-scale': scale,
+  };
+  return (
+    <div
+      className="relative shrink-0"
+      style={{ width: width * scale, height: height * scale }}
+    >
+      <div
+        className="group/map"
+        data-far={scale < 0.65 ? '' : undefined}
+        style={style}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};
+
+/** The stages, the skip logic and the names of the paths of a protocol. */
+export const MapItems = ({
+  parts: { drawing, metrics, text },
+  handlers,
+  movingId,
+}: Readonly<{
+  parts: MapParts;
+  handlers: ItemHandlers;
+  /** The stage that is being moved. */
+  movingId?: string;
+}>) => (
+  <>
+    {drawing.nodes.map((node) => {
+      const { item } = node;
+      if (item.kind === 'group') return null;
+      return item.kind === 'stage' ? (
+        <StageCard
+          key={node.id}
+          node={node}
+          stage={item}
+          metrics={metrics}
+          text={text}
+          isTabStop={false}
+          isMenuOpen={false}
+          isMoving={item.id === movingId}
+          isReadOnly={false}
+          handlers={handlers}
+        />
+      ) : (
+        <SkipDecision
+          key={node.id}
+          node={node}
+          decision={item}
+          metrics={metrics}
+          text={text}
+          isTabStop={false}
+          isMenuOpen={false}
+          isMoving={item.guards === movingId}
+          handlers={handlers}
+        />
+      );
+    })}
+    {drawing.edges.map(({ id, label }) =>
+      label === undefined ? null : (
+        <PathLabel
+          key={id}
+          label={label}
+          text={text}
+          isTabStop={false}
+          isLit={false}
+          handlers={handlers}
+        />
+      ),
+    )}
+  </>
+);
+
+/** What an app has around the map. */
+export const MapStoryHost = ({
+  host,
+  children,
+}: Readonly<{ host: ProtocolEditorHost; children: ReactNode }>) => (
+  <EditorHostProvider host={host}>
+    <Toast.Provider limit={7}>
+      <DndStoreProvider>
+        <DialogProvider>{children}</DialogProvider>
+      </DndStoreProvider>
+      <Toaster />
+    </Toast.Provider>
+  </EditorHostProvider>
+);
+
+export const mapViewports = {
+  options: {
+    wide: { name: 'Wide', styles: { width: '1440px', height: '900px' } },
+    phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
+  },
+};

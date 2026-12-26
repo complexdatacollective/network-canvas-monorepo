@@ -8,8 +8,10 @@ import {
 } from 'react';
 
 import { usePanZoom } from '@codaco/fresco-ui/canvas/usePanZoom';
-import type { MapDrawing } from '~/lib/protocol-editing/map/layout';
-import type { MapItem } from '~/lib/protocol-editing/map/mapItems';
+
+import type { MapDrawing } from './layout.ts';
+import type { MapItem } from './mapItems.ts';
+import type { MapViewMemory } from './mapViewMemory.ts';
 import {
   type MapSize,
   openingView,
@@ -17,9 +19,7 @@ import {
   viewThatShows,
   wholeScale,
   wholeView,
-} from '~/lib/protocol-editing/map/view';
-
-import type { MapViewMemory } from './mapViewMemory';
+} from './view.ts';
 
 /** Below this scale the cards change to their far view, with larger names. */
 const FAR_SCALE = 0.65;

@@ -7,9 +7,9 @@ import {
   type MapDrawing,
   type MapMetrics,
   type MapPoint,
-} from '../layout';
-import { type MapItem, mapItems } from '../mapItems';
-import { exampleProtocols } from './protocols';
+} from '../layout.ts';
+import { type MapItem, mapItems } from '../mapItems.ts';
+import { exampleProtocols } from './protocols.ts';
 
 const metrics: MapMetrics = {
   direction: 'ltr',

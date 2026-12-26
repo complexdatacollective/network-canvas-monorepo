@@ -1,4 +1,4 @@
-import type { MapView } from '~/lib/protocol-editing/map/view';
+import type { MapView } from './view.ts';
 
 /** Keeps the view of the map while another page of the protocol is open. */
 export type MapViewMemory = Readonly<{

@@ -1,12 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 
-import type { MapMetrics } from '~/lib/protocol-editing/map/layout';
-import type {
-  MapDecision,
-  MapItem,
-  MapLink,
-  MapStage,
-} from '~/lib/protocol-editing/map/mapItems';
+import type { MapMetrics } from './layout.ts';
+import type { MapDecision, MapItem, MapLink, MapStage } from './mapItems.ts';
 
 /** Sizes in pixels at a zoom of 100%. */
 export const BADGE = 44;

@@ -1,4 +1,4 @@
-import type { MapDecision, MapGroup, MapItem, MapLink } from './mapItems';
+import type { MapDecision, MapGroup, MapItem, MapLink } from './mapItems.ts';
 
 export type MapPoint = readonly [x: number, y: number];
 

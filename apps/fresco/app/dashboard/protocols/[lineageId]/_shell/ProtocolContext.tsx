@@ -17,6 +17,10 @@ import {
 } from '@codaco/protocol-builder/codebookPage/codebookView';
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import {
+  createMapViewMemory,
+  type MapViewMemory,
+} from '@codaco/protocol-builder/stagesMap/mapViewMemory';
+import {
   CURRENT_SCHEMA_VERSION,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
@@ -28,11 +32,6 @@ import type {
   SourceId,
   VersionSummary,
 } from '~/lib/protocol-editing/viewModels';
-
-import {
-  createMapViewMemory,
-  type MapViewMemory,
-} from '../_stages/mapViewMemory';
 
 const messages = defineMessages({
   connecting: {

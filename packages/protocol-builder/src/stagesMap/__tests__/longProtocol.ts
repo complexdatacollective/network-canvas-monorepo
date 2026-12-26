@@ -37,7 +37,7 @@ const kept = [
     .slice(0, STAGES - finishes.length),
   ...finishes,
 ];
-const keptIds = new Set(kept.map(({ id }) => id));
+const keptIds = new Set<string>(kept.map(({ id }) => id));
 
 /** The sample protocol again and again, with 200 stages and 500 attributes. */
 export const longProtocol = CurrentProtocolSchema.parse({

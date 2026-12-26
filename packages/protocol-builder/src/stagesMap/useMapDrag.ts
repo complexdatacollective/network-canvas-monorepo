@@ -9,14 +9,10 @@ import {
 
 import type { PanZoom } from '@codaco/fresco-ui/canvas/usePanZoom';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import type { MapDrawing } from '~/lib/protocol-editing/map/layout';
-import { type MapPlace, placesFor } from '~/lib/protocol-editing/map/places';
-import {
-  type MapSpot,
-  placeAt,
-  placeSpots,
-  type PlaceSpot,
-} from '~/lib/protocol-editing/map/spots';
+
+import type { MapDrawing } from './layout.ts';
+import { type MapPlace, placesFor } from './places.ts';
+import { type MapSpot, placeAt, placeSpots, type PlaceSpot } from './spots.ts';
 
 /** While the pointer is this near to a side of the map, the map moves. */
 const EDGE = 44;

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { layOut, type MapMetrics } from '../layout';
-import { mapItems } from '../mapItems';
+import { layOut, type MapMetrics } from '../layout.ts';
+import { mapItems } from '../mapItems.ts';
 import {
   openingView,
   viewAfterChange,
   viewThatShows,
   wholeScale,
-} from '../view';
-import { exampleProtocols } from './protocols';
+} from '../view.ts';
+import { exampleProtocols } from './protocols.ts';
 
 const metrics: MapMetrics = {
   direction: 'ltr',

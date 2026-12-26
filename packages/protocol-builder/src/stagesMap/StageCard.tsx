@@ -1,7 +1,5 @@
 import { createElement, memo, useId } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
 import { useDragSource } from '@codaco/fresco-ui/dnd/useDragSource';
 import { StageBadge } from '@codaco/fresco-ui/stages/StageBadge';
 import {
@@ -9,11 +7,11 @@ import {
   stageTypeIcon,
 } from '@codaco/fresco-ui/stages/stageTypes';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import StagePicture from '@codaco/protocol-builder/interfaces/StagePicture';
-import type { MapNode } from '~/lib/protocol-editing/map/layout';
-import type { MapStage } from '~/lib/protocol-editing/map/mapItems';
 
-import type { ItemHandlers } from './itemHandlers';
+import StagePicture from '../interfaces/StagePicture.tsx';
+import type { ItemHandlers } from './itemHandlers.ts';
+import type { MapNode } from './layout.ts';
+import type { MapStage } from './mapItems.ts';
 import {
   BADGE,
   type CardMetrics,
@@ -22,18 +20,9 @@ import {
   nameClassName,
   STRIP,
   wrapStyle,
-} from './mapMetrics';
-import MoreButton from './MoreButton';
-import type { MapText } from './useMapText';
-
-const messages = defineMessages({
-  more: {
-    id: 'fresco.StageCard.more',
-    defaultMessage: 'More actions for “{stage}”',
-    description:
-      'Accessible name of the button on a stage of the map that opens a menu, for example to move or delete the stage. stage is the name of the stage.',
-  },
-});
+} from './mapMetrics.ts';
+import MoreButton from './MoreButton.tsx';
+import type { MapText } from './useMapText.ts';
 
 type Look = 'plain' | 'open' | 'lifted';
 
@@ -167,7 +156,6 @@ function StageCard({
   isReadOnly,
   handlers,
 }: StageCardProps) {
-  const intl = useAppIntl();
   const { id } = stage;
   const description = text.descriptionOf(stage);
   const descriptionId = useId();
@@ -233,9 +221,7 @@ function StageCard({
       )}
       {!isMoving && (
         <MoreButton
-          label={intl.formatMessage(messages.more, {
-            stage: text.nameOf(stage),
-          })}
+          label={`More actions for “${text.nameOf(stage)}”`}
           isTabStop={isTabStop}
           isShown={isMenuOpen}
           onOpen={() => handlers.openMenu(id)}

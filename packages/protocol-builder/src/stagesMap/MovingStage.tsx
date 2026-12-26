@@ -7,17 +7,17 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { PanZoom } from '@codaco/fresco-ui/canvas/usePanZoom';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type { MapStage } from '~/lib/protocol-editing/map/mapItems';
-import type { MapPlace } from '~/lib/protocol-editing/map/places';
-import type { PlaceSpot } from '~/lib/protocol-editing/map/spots';
 
-import type { CardMetrics } from './mapMetrics';
-import { StageFace } from './StageCard';
-import type { MapText } from './useMapText';
+import type { MapStage } from './mapItems.ts';
+import type { CardMetrics } from './mapMetrics.ts';
+import type { MapPlace } from './places.ts';
+import type { PlaceSpot } from './spots.ts';
+import { StageFace } from './StageCard.tsx';
+import type { MapText } from './useMapText.ts';
 
 const messages = defineMessages({
   moving: {
-    id: 'fresco.MovingStage.moving',
+    id: 'protocolBuilder.stagesMap.moving',
     defaultMessage: 'Moving “{stage}”. Choose a place on the path.',
     description:
       'Shown above the map while a stage is moved with the keyboard. stage is the name of the stage.',

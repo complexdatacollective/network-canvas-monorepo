@@ -1,8 +1,8 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import type { MapDrawing, MapNode } from './layout';
-import { skipDecisionId } from './mapItems';
-import type { MapPlace } from './places';
+import type { MapDrawing, MapNode } from './layout.ts';
+import { skipDecisionId } from './mapItems.ts';
+import type { MapPlace } from './places.ts';
 
 export type MapSpot = Readonly<{ x: number; y: number }>;
 

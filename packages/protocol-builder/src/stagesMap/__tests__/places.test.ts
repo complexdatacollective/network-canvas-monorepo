@@ -6,21 +6,21 @@ import {
 } from '@codaco/protocol-builder-core/stages/stageGuards';
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
-  fixtureProtocol,
-  fixtureTypeId,
-} from '@codaco/protocol-builder/testing/protocolFixture';
-import {
   type CurrentProtocol,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 
 import {
+  fixtureProtocol,
+  fixtureTypeId,
+} from '../../testing/protocolFixture.ts';
+import {
   deletionBlock,
   placesFor,
   withMoves,
   withoutSkipLogic,
-} from '../places';
-import { exampleProtocols } from './protocols';
+} from '../places.ts';
+import { exampleProtocols } from './protocols.ts';
 
 const named = (name: string): CurrentProtocol => {
   const found = exampleProtocols.find(([known]) => known === name);

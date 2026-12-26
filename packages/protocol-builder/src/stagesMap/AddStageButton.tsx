@@ -1,7 +1,8 @@
 import { Plus } from 'lucide-react';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type { InsertSpot } from '~/lib/protocol-editing/map/spots';
+
+import type { InsertSpot } from './spots.ts';
 
 export const addKey = (edgeId: string) => `add:${edgeId}`;
 

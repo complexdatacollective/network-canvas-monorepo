@@ -8,8 +8,11 @@ import Section from '@codaco/fresco-ui/Section';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import PageHeader from '@codaco/fresco-ui/typography/PageHeader';
 import { ProtocolDetailsFields } from '@codaco/protocol-builder/details/ProtocolDetailsCard';
+import {
+  mapItems,
+  stagesOf,
+} from '@codaco/protocol-builder/stagesMap/mapItems';
 import Link from '~/components/Link';
-import { mapItems, stagesOf } from '~/lib/protocol-editing/map/mapItems';
 import { protocolPath } from '~/lib/protocol-editing/paths';
 
 import { useProtocol } from '../_shell/ProtocolContext';

@@ -1,23 +1,21 @@
 import { Split } from 'lucide-react';
 import { memo, useId } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+
+import type { ItemHandlers } from './itemHandlers.ts';
 import {
   linePath,
   type MapLabel,
   type MapNode,
   type MapPoint,
-} from '~/lib/protocol-editing/map/layout';
-import type { MapDecision } from '~/lib/protocol-editing/map/mapItems';
-
-import type { ItemHandlers } from './itemHandlers';
+} from './layout.ts';
+import type { MapDecision } from './mapItems.ts';
 import {
   type CardMetrics,
   FAR_LINE_HEIGHT,
@@ -25,18 +23,9 @@ import {
   pathNameClassName,
   TIP,
   wrapStyle,
-} from './mapMetrics';
-import MoreButton, { targetClassName } from './MoreButton';
-import type { MapText } from './useMapText';
-
-const messages = defineMessages({
-  more: {
-    id: 'fresco.SkipDecision.more',
-    defaultMessage: 'More actions for the skip logic of “{stage}”',
-    description:
-      'Accessible name of the button on the map that opens a menu, to edit or remove the skip logic of a stage. stage is the name of the stage.',
-  },
-});
+} from './mapMetrics.ts';
+import MoreButton, { targetClassName } from './MoreButton.tsx';
+import type { MapText } from './useMapText.ts';
 
 const hexagon = (width: number, height: number) => {
   const middle = height / 2;
@@ -80,7 +69,6 @@ function SkipDecision({
   isMoving,
   handlers,
 }: SkipDecisionProps) {
-  const intl = useAppIntl();
   const { id } = decision;
   const descriptionId = useId();
   const { width, height } = node;
@@ -172,9 +160,7 @@ function SkipDecision({
       </span>
       {!isMoving && (
         <MoreButton
-          label={intl.formatMessage(messages.more, {
-            stage: text.nameOfStage(decision.guards),
-          })}
+          label={`More actions for the skip logic of “${text.nameOfStage(decision.guards)}”`}
           isTabStop={isTabStop}
           isShown={isMenuOpen}
           onOpen={() => handlers.openMenu(id)}

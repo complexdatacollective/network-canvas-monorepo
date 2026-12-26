@@ -1,11 +1,12 @@
 import type { IntlShape } from '@codaco/app-i18n/messages';
-import { functionReadingAtSite } from '@codaco/protocol-builder/rules/functionReadingAtSite';
-import { describeRule } from '@codaco/protocol-builder/rules/ruleDescription';
 import {
   type CurrentProtocol,
   type Filter,
   stageDynamicValueContext,
 } from '@codaco/protocol-validation';
+
+import { functionReadingAtSite } from '../rules/functionReadingAtSite.ts';
+import { describeRule } from '../rules/ruleDescription.ts';
 
 /**
  * The rules of a filter of a stage as one clause, such as “Age is less than
