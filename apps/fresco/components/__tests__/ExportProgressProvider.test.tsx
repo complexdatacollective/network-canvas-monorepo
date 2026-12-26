@@ -14,12 +14,12 @@ import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 const { runBatchedExport } = vi.hoisted(() => ({ runBatchedExport: vi.fn() }));
 vi.mock('~/lib/export/runBatchedExport', () => ({ runBatchedExport }));
-const { commitInterviewExport, download } = vi.hoisted(() => ({
+const { commitInterviewExport, downloadBlob } = vi.hoisted(() => ({
   commitInterviewExport: vi.fn(),
-  download: vi.fn(),
+  downloadBlob: vi.fn(),
 }));
 vi.mock('~/actions/interviews', () => ({ commitInterviewExport }));
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({ downloadBlob }));
 vi.mock('~/lib/posthog-client', () => ({ captureClientException: vi.fn() }));
 
 const finished = vi.fn();
@@ -72,10 +72,8 @@ const finishedExport = (warnings: ExportWarning[]) => ({
 beforeEach(() => {
   finished.mockReset();
   runBatchedExport.mockReset();
-  download.mockReset();
+  downloadBlob.mockReset();
   commitInterviewExport.mockReset().mockResolvedValue({ error: null });
-  URL.createObjectURL = vi.fn(() => 'blob:export');
-  URL.revokeObjectURL = vi.fn();
 });
 
 describe('the end of an export', () => {
@@ -252,7 +250,7 @@ describe('an export that leaves out test interviews', () => {
       screen.getByText(/All 2 selected interviews are test interviews/),
     ).toBeVisible();
     expect(screen.queryByText(/has downloaded|Export complete/)).toBeNull();
-    expect(download).not.toHaveBeenCalled();
+    expect(downloadBlob).not.toHaveBeenCalled();
     expect(commitInterviewExport).not.toHaveBeenCalled();
   });
 
@@ -271,7 +269,7 @@ describe('an export that leaves out test interviews', () => {
         '1 interview could not be exported. 1 test interview was left out.',
       ),
     ).toBeVisible();
-    expect(download).not.toHaveBeenCalled();
+    expect(downloadBlob).not.toHaveBeenCalled();
     expect(commitInterviewExport).not.toHaveBeenCalled();
   });
 
@@ -281,6 +279,6 @@ describe('an export that leaves out test interviews', () => {
     expect(
       await screen.findByText('There were no interviews to export.'),
     ).toBeVisible();
-    expect(download).not.toHaveBeenCalled();
+    expect(downloadBlob).not.toHaveBeenCalled();
   });
 });

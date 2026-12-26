@@ -182,7 +182,8 @@ export function downloadBlob(blob: Blob, suggestedName: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Late enough for a large file: the browser may not have read it yet.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 // Structural check rather than `instanceof Error`: DOMException predates the

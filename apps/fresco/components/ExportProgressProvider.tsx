@@ -12,12 +12,12 @@ import {
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import { formatExportWarnings } from '@codaco/network-exporters/messages';
 import { ensureError } from '@codaco/shared-consts';
 import { commitInterviewExport } from '~/actions/interviews';
 import ExportToastContent from '~/components/ExportProgress/ExportToastContent';
 import ExportWarningToastContent from '~/components/ExportProgress/ExportWarningToastContent';
-import { useDownload } from '~/hooks/useDownload';
 import { runBatchedExport } from '~/lib/export/runBatchedExport';
 import { captureClientException } from '~/lib/posthog-client';
 import type { FrescoExportOptions } from '~/schemas/export';
@@ -140,7 +140,6 @@ export function ExportProgressProvider({
   children: React.ReactNode;
 }) {
   const { add, update, close } = useToast();
-  const download = useDownload();
   const intl = useAppIntl();
 
   // Tracks whether an export is in flight, so the beforeunload warning can
@@ -248,9 +247,7 @@ export function ExportProgressProvider({
         }
 
         const date = new Date().toISOString().slice(0, 10);
-        const objectUrl = URL.createObjectURL(blob);
-        download(objectUrl, `fresco-export-${date}.zip`);
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+        downloadBlob(blob, `fresco-export-${date}.zip`);
 
         // One toast per kind of warning. Each stays until dismissed: the
         // researcher needs to read what was affected, and the success toast
@@ -322,7 +319,7 @@ export function ExportProgressProvider({
         exportingRef.current = false;
       }
     },
-    [add, update, close, download, intl],
+    [add, update, close, intl],
   );
 
   return (

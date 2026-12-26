@@ -6,6 +6,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 
 const messages = defineMessages({
   copyFrescoRecoveryCodes: {
@@ -79,15 +80,10 @@ export default function RecoveryCodes({ codes }: RecoveryCodesProps) {
       ...codes,
     ].join('\n');
 
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'fresco-recovery-codes.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([content], { type: 'text/plain' }),
+      'fresco-recovery-codes.txt',
+    );
   };
 
   const handleCopy = async () => {

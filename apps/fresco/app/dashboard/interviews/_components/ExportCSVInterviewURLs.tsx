@@ -7,8 +7,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import type { IncompleteInterviewUrlData } from '~/actions/interviews';
-import { useDownload } from '~/hooks/useDownload';
 import type { ProtocolOption } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
 
@@ -70,7 +70,6 @@ function ExportCSVInterviewURLs({
 }) {
   const intl = useAppIntl();
 
-  const download = useDownload();
   const [isExporting, setIsExporting] = useState(false);
   const { add } = useToast();
 
@@ -86,14 +85,10 @@ function ExportCSVInterviewURLs({
 
       const csv = stringifyCSV(csvData);
 
-      // Create a download link
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      // trigger the download
-      const fileName = `incomplete_interview_urls_${protocol.name}.csv`;
-      download(url, fileName);
-      // Clean up the URL object
-      URL.revokeObjectURL(url);
+      downloadBlob(
+        new Blob([csv], { type: 'text/csv' }),
+        `incomplete_interview_urls_${protocol.name}.csv`,
+      );
       add({
         title: <AppMessage message={messages.success} />,
         description: (

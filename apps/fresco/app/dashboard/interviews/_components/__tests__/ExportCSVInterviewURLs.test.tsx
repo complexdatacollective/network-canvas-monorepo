@@ -8,8 +8,10 @@ import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 import ExportCSVInterviewURLs from '../ExportCSVInterviewURLs';
 
-const { download } = vi.hoisted(() => ({ download: vi.fn() }));
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
+const { downloadBlob } = vi.hoisted(() => ({
+  downloadBlob: vi.fn((_blob: Blob, _name: string) => undefined),
+}));
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({ downloadBlob }));
 vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: vi.fn() }),
 }));
@@ -17,9 +19,6 @@ vi.mock('@codaco/fresco-ui/Toast', () => ({
 const protocol: ProtocolOption = { id: 'protocol-1', name: 'Wave 1.5' };
 
 it('stops a spreadsheet from running an identifier as a formula', async () => {
-  const createObjectURL = vi.fn((_blob: Blob) => 'blob:url');
-  URL.createObjectURL = createObjectURL;
-  URL.revokeObjectURL = vi.fn();
   render(
     <AppI18nProvider
       locale="en"
@@ -35,11 +34,11 @@ it('stops a spreadsheet from running an identifier as a formula', async () => {
 
   fireEvent.click(screen.getByRole('button'));
 
-  await expect(createObjectURL.mock.calls[0]?.[0].text()).resolves.toBe(
+  await expect(downloadBlob.mock.calls[0]?.[0].text()).resolves.toBe(
     "identifier,interview_url\r\n'=1+1,http://localhost:3000/interview/interview-1",
   );
-  expect(download).toHaveBeenCalledWith(
-    'blob:url',
+  expect(downloadBlob).toHaveBeenCalledWith(
+    expect.any(Blob),
     'incomplete_interview_urls_Wave 1.5.csv',
   );
 });

@@ -7,10 +7,12 @@ import type { ProtocolOption } from '~/queries/protocols';
 
 import { useExportParticipants } from '../ExportParticipants';
 
-const download = vi.hoisted(() => vi.fn());
+const { downloadBlob } = vi.hoisted(() => ({
+  downloadBlob: vi.fn((_blob: Blob, _name: string) => undefined),
+}));
 const addToast = vi.hoisted(() => vi.fn());
 
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => download }));
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({ downloadBlob }));
 vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: addToast }),
 }));
@@ -23,8 +25,6 @@ const participant: ParticipantExportRow = {
   label: 'Participant One',
 };
 
-const createObjectURL = vi.fn((_blob: Blob) => 'blob:url');
-
 const exportRows = async (
   participants: ParticipantExportRow[],
   protocols = [protocol],
@@ -32,7 +32,7 @@ const exportRows = async (
   const { result } = renderHook(() => useExportParticipants(protocols));
   result.current(participants);
 
-  const blob = createObjectURL.mock.calls[0]?.[0];
+  const blob = downloadBlob.mock.calls[0]?.[0];
   if (!blob) throw new Error('Expected a CSV file to be downloaded');
   return Papa.parse<Record<string, string>>(await blob.text(), {
     header: true,
@@ -42,9 +42,6 @@ const exportRows = async (
 describe('useExportParticipants', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // jsdom does not implement object URLs
-    URL.createObjectURL = createObjectURL;
-    URL.revokeObjectURL = vi.fn();
   });
 
   it('builds interview URLs the onboard route understands', async () => {
