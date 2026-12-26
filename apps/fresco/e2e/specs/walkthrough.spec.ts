@@ -2,12 +2,10 @@ import type { Page } from 'playwright/test';
 
 import { expect, test } from '../fixtures/app';
 import { createDraft } from '../fixtures/db';
-import { protocolWith } from '../fixtures/protocols';
+import { SMALL_STUDY } from '../fixtures/protocols';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import type { StageEditor } from '../pageobjects/StageEditor';
 import { StagesMap } from '../pageobjects/StagesMap';
-
-const SMALL_STUDY = protocolWith('Small study', ['Welcome', 'Consent']);
 
 const openStage = async (page: Page, lineageId: string, stage: string) => {
   await new ProtocolShell(page).open(lineageId);

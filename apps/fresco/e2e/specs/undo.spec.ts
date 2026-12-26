@@ -1,11 +1,9 @@
 import { expect, test } from '../fixtures/app';
 import { createDraft } from '../fixtures/db';
-import { protocolWith } from '../fixtures/protocols';
+import { SMALL_STUDY } from '../fixtures/protocols';
 import { EditRequest } from '../pageobjects/EditRequest';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { StagesMap } from '../pageobjects/StagesMap';
-
-const SMALL_STUDY = protocolWith('Small study', ['Welcome', 'Consent']);
 
 test('changes can be undone and made again after a reload', async ({
   page,
@@ -13,8 +11,7 @@ test('changes can be undone and made again after a reload', async ({
 }) => {
   const shell = new ProtocolShell(page);
   const map = new StagesMap(page);
-  await shell.open(await createDraft(db, SMALL_STUDY));
-  await shell.expectEditing();
+  await shell.openForEditing(await createDraft(db, SMALL_STUDY));
   await expect(shell.undo).toBeHidden();
 
   const editor = await map.openStage('Welcome');
@@ -46,8 +43,7 @@ test('nobody can undo a change that was made before a handover', async ({
   const ben = new ProtocolShell(secondPage);
   const adasMap = new StagesMap(page);
   const bensMap = new StagesMap(secondPage);
-  await ada.open(lineageId);
-  await ada.expectEditing();
+  await ada.openForEditing(lineageId);
   await adasMap.deleteStage('Consent');
   await expect(ada.undo).toBeEnabled();
 

@@ -2,13 +2,8 @@ import type { Locator } from 'playwright/test';
 
 import { expect, test } from '../fixtures/app';
 import { createDraft, stageNames } from '../fixtures/db';
-import { protocolWith } from '../fixtures/protocols';
-
-const boxOf = async (locator: Locator) => {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error('The element is not shown');
-  return box;
-};
+import { SMALL_STUDY } from '../fixtures/protocols';
+import { boxOf } from '../pageobjects/StageEditor';
 
 // Much of the interface is still in English in this language until the
 // translation pass before a release, so names of controls are not used here.
@@ -16,10 +11,7 @@ test('a protocol can be edited in Arabic, with the menu on the right', async ({
   page,
   db,
 }) => {
-  const lineageId = await createDraft(
-    db,
-    protocolWith('Small study', ['Welcome', 'Consent']),
-  );
+  const lineageId = await createDraft(db, SMALL_STUDY);
   await page.goto(`/dashboard/protocols/${lineageId}/draft/stages`);
   await page.getByRole('combobox', { name: /^Interface language/u }).click();
   await page.getByRole('option', { name: 'العربية' }).click();

@@ -9,14 +9,13 @@ import {
   stageNames,
 } from '../fixtures/db';
 import { downloadArchiveFrom, downloadFrom, textIn } from '../fixtures/files';
-import { protocolWith } from '../fixtures/protocols';
+import { SMALL_STUDY } from '../fixtures/protocols';
 import { EditRequest } from '../pageobjects/EditRequest';
 import { KeptChanges } from '../pageobjects/KeptChanges';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { StageEditor } from '../pageobjects/StageEditor';
 import { StagesMap } from '../pageobjects/StagesMap';
 
-const SMALL_STUDY = protocolWith('Small study', ['Welcome', 'Consent']);
 const RPC = '/api/protocol-editing/rpc';
 
 const person = (page: Page) => ({
@@ -32,8 +31,7 @@ async function open(adasPage: Page, bensPage: Page, db: Database) {
   const lineageId = await createDraft(db, SMALL_STUDY);
   const ada = person(adasPage);
   const ben = person(bensPage);
-  await ada.shell.open(lineageId);
-  await ada.shell.expectEditing();
+  await ada.shell.openForEditing(lineageId);
   await ben.shell.open(lineageId);
   await ben.shell.expectFollowing('ada');
   return { lineageId, ada, ben };
@@ -220,8 +218,7 @@ test('a duplicated tab gets an id of its own, and only one tab can edit', async 
 }) => {
   const lineageId = await createDraft(db, SMALL_STUDY);
   const first = person(page);
-  await first.shell.open(lineageId);
-  await first.shell.expectEditing();
+  await first.shell.openForEditing(lineageId);
   await first.map.openStage('Welcome');
   await first.editor.rename('Text of the first tab');
 

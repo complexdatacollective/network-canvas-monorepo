@@ -87,8 +87,7 @@ test('the page of a stage and the chooser of an interface are accessible', async
   );
   const shell = new ProtocolShell(page);
   const map = new StagesMap(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await map.choose('Welcome', 'Insert after');
   await expect(
     page.getByRole('dialog', { name: 'Select an Interface Type' }),
@@ -107,8 +106,7 @@ test('the page of a stage of a version is accessible', async ({ page, db }) => {
     protocolWith('Small study', ['Welcome']),
   );
   const shell = new ProtocolShell(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   await new PublishDialog(page).publish(1);
   await shell.open(lineageId, 'v1/stages');
   const editor = await new StagesMap(page).openStage('Welcome');
@@ -122,8 +120,7 @@ test('the window of a preview is accessible', async ({ page, db }) => {
     protocolWith('Small study', ['Welcome']),
   );
   const shell = new ProtocolShell(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   const waiting = page.waitForEvent('popup');
   await shell.preview.click();
   const preview = await waiting;

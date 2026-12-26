@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/app';
 import { createDraft, stageNames } from '../fixtures/db';
-import { protocolWith } from '../fixtures/protocols';
+import { SMALL_STUDY } from '../fixtures/protocols';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { StagesMap } from '../pageobjects/StagesMap';
 
@@ -8,13 +8,9 @@ test('a preview shows a stage that is not saved, and stores no interview', async
   page,
   db,
 }) => {
-  const lineageId = await createDraft(
-    db,
-    protocolWith('Small study', ['Welcome', 'Consent']),
-  );
+  const lineageId = await createDraft(db, SMALL_STUDY);
   const shell = new ProtocolShell(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   const editor = await new StagesMap(page).openStage('Consent');
   await editor.content.click();
   await page.keyboard.type('Not saved yet. ');

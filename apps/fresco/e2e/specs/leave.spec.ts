@@ -2,19 +2,15 @@ import type { Page } from 'playwright/test';
 
 import { expect, test } from '../fixtures/app';
 import { createDraft, type Database, stageNames } from '../fixtures/db';
-import { protocolWith } from '../fixtures/protocols';
+import { protocolWith, SMALL_STUDY } from '../fixtures/protocols';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { StagesMap } from '../pageobjects/StagesMap';
 
 /** Opens a stage from the map, and types a name that is not saved. */
 async function typeInStage(page: Page, db: Database) {
-  const lineageId = await createDraft(
-    db,
-    protocolWith('Small study', ['Welcome', 'Consent']),
-  );
+  const lineageId = await createDraft(db, SMALL_STUDY);
   const shell = new ProtocolShell(page);
-  await shell.open(lineageId);
-  await shell.expectEditing();
+  await shell.openForEditing(lineageId);
   const stages = page.url();
   const map = new StagesMap(page);
   const editor = await map.openStage('Welcome');

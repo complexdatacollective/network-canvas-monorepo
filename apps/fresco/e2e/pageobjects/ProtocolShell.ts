@@ -49,6 +49,12 @@ export class ProtocolShell {
     await expect(this.menu).toBeVisible();
   }
 
+  /** Opens the Stages page of the draft, for a person who can change it. */
+  async openForEditing(lineageId: string) {
+    await this.open(lineageId);
+    await this.expectEditing();
+  }
+
   /** Opens a page of the protocol with its link in the menu. */
   async choose(
     name:

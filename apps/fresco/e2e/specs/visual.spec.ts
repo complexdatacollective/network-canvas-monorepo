@@ -1,13 +1,12 @@
 import { expect, test } from '../fixtures/app';
 import { createDraft } from '../fixtures/db';
-import { branchingProtocol, protocolWith } from '../fixtures/protocols';
+import { branchingProtocol, SMALL_STUDY } from '../fixtures/protocols';
 import { expectPicture } from '../fixtures/visual';
 import { ProtocolShell } from '../pageobjects/ProtocolShell';
 import { ProtocolsPage } from '../pageobjects/ProtocolsPage';
 import { PublishDialog } from '../pageobjects/PublishDialog';
 import { StagesMap } from '../pageobjects/StagesMap';
 
-const SMALL_STUDY = protocolWith('Small study', ['Welcome', 'Consent']);
 const BRANCHING_STUDY = branchingProtocol('Small study');
 
 test('the form of a stage uses the width of a wide window', async ({
