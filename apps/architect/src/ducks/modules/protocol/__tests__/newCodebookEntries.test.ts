@@ -9,14 +9,12 @@ import {
   defaultNodeLabel,
   defaultNodeLabelWording,
   isEntityTypeId,
-  isVariableId,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
   createEdgeAsync,
   createTypeAsync,
-  createVariableAsync,
   updateTypeAsync,
 } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
@@ -123,25 +121,6 @@ describe('new codebook entries', () => {
     expect(isEntityTypeId(type)).toBe(true);
     const created = codebookOf(store)?.edge?.[type];
     expect(created?.name).toBe('Connaît');
-    expect(created).not.toHaveProperty('label');
-  });
-
-  it('gives a new variable only its name', async () => {
-    const store = makeStore();
-
-    const { variable } = await store
-      .dispatch(
-        createVariableAsync({
-          entity: 'node',
-          type: PERSON,
-          configuration: { name: 'âge {années}', type: 'number' },
-        }),
-      )
-      .unwrap();
-
-    expect(isVariableId(variable)).toBe(true);
-    const created = codebookOf(store)?.node?.[PERSON]?.variables?.[variable];
-    expect(created?.name).toBe('âge {années}');
     expect(created).not.toHaveProperty('label');
   });
 });

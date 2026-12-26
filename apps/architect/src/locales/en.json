@@ -103,26 +103,6 @@
     "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.",
     "description": "Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete an attribute or a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places."
   },
-  "architect.codebook.error.duplicateName": {
-    "defaultMessage": "Attribute with name \"{name}\" already exists",
-    "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
-  },
-  "architect.codebook.error.invalidName": {
-    "defaultMessage": "An attribute name can’t contain tabs, line breaks or other control characters.",
-    "description": "Actionable codebook write refusal for an attribute name that contains an invisible control character. Any script, spaces and punctuation are allowed in an attribute name."
-  },
-  "architect.codebook.error.missingAttribute": {
-    "defaultMessage": "Attribute \"{id}\" does not exist",
-    "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
-  },
-  "architect.codebook.error.missingName": {
-    "defaultMessage": "Enter a name for this attribute.",
-    "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
-  },
-  "architect.codebook.error.missingType": {
-    "defaultMessage": "Choose a type for this attribute.",
-    "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
-  },
   "architect.codebook.error.typeInUse": {
     "defaultMessage": "This type is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
     "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."

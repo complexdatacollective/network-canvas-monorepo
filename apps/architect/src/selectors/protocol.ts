@@ -46,11 +46,6 @@ export const getAssetManifest = (state: RootState) => {
   return protocol?.assetManifest ?? EMPTY_ASSET_MANIFEST;
 };
 
-export const getCodebook = (state: RootState) => {
-  const protocol = getProtocol(state);
-  return protocol?.codebook || null;
-};
-
 export const getStage = (state: RootState, id: string) => {
   const protocol = getProtocol(state);
   if (!protocol) return null;

@@ -1,36 +1,5 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 const errorMessages = defineMessages({
-  missingName: {
-    id: 'architect.codebook.error.missingName',
-    defaultMessage: 'Enter a name for this attribute.',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
-  missingType: {
-    id: 'architect.codebook.error.missingType',
-    defaultMessage: 'Choose a type for this attribute.',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
-  invalidName: {
-    id: 'architect.codebook.error.invalidName',
-    defaultMessage:
-      'An attribute name can’t contain tabs, line breaks or other control characters.',
-    description:
-      'Actionable codebook write refusal for an attribute name that contains an invisible control character. Any script, spaces and punctuation are allowed in an attribute name.',
-  },
-  duplicateName: {
-    id: 'architect.codebook.error.duplicateName',
-    defaultMessage: 'Attribute with name "{name}" already exists',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
-  missingAttribute: {
-    id: 'architect.codebook.error.missingAttribute',
-    defaultMessage: 'Attribute "{id}" does not exist',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
   attributeInUse: {
     id: 'architect.codebook.error.attributeInUse',
     defaultMessage:
@@ -60,28 +29,19 @@ import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/
 import { clearEncryptedAttributes } from '@codaco/protocol-builder-core/stages/encryptedAttributes';
 import {
   createEntityTypeId,
-  createVariableId,
   type Codebook,
   type EdgeDefinition,
   type EntityDefinition,
   type InterviewDefinition,
   type LayoutDefinition,
-  type Variable,
   withoutRosterLayoutNamesOf,
 } from '@codaco/protocol-validation';
 import { getEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
-import {
-  CodebookNameSchema,
-  normalizeCodebookName,
-  normalizeForComparison,
-} from '@codaco/shared-consts';
 import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import type { RootState } from '~/ducks/store';
-import { getVariablesForSubject } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getEntityTypeUsageHitsById } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
-import prune from '~/utils/prune';
 
 import { deleteStage } from './deleteStage';
 import {
@@ -109,13 +69,6 @@ type DeleteTypePayload = {
   type: string;
 };
 
-type CreateVariablePayload = {
-  entity: Entity;
-  type?: string;
-  variable: string;
-  configuration: Variable;
-};
-
 type SetLayoutPayload = {
   layoutId: string;
   definition: LayoutDefinition;
@@ -131,26 +84,6 @@ type DeleteVariablePayload = {
 const initialState: Codebook = {
   edge: {},
   node: {},
-};
-
-// Only categorical and ordinal options carry text a researcher typed; a boolean
-// variable's options are true and false. It runs on the variable as stored,
-// because an edit sends only what changed and so may not say the type.
-const withNormalizedOptionValues = (variable: Variable): Variable => {
-  if (
-    (variable.type !== 'categorical' && variable.type !== 'ordinal') ||
-    !Array.isArray(variable.options)
-  ) {
-    return variable;
-  }
-  return {
-    ...variable,
-    options: variable.options.map((option) =>
-      typeof option.value === 'string'
-        ? { ...option, value: normalizeCodebookName(option.value) }
-        : option,
-    ),
-  };
 };
 
 // Async thunks
@@ -222,63 +155,6 @@ export const createEdgeAsync = createAppAsyncThunk(
 
     dispatch(codebookSlice.actions.createType(payload));
     return { type, entity };
-  },
-);
-
-export const createVariableAsync = createAppAsyncThunk(
-  'codebook/createVariableAsync',
-  async (
-    {
-      entity,
-      type,
-      configuration,
-    }: { entity: Entity; type?: string; configuration: Partial<Variable> },
-    { dispatch, getState },
-  ) => {
-    const name = normalizeCodebookName(configuration.name ?? '');
-
-    if (name === '') {
-      throw new Error(createMessageError(errorMessages.missingName));
-    }
-
-    if (!configuration.type) {
-      throw new Error(createMessageError(errorMessages.missingType));
-    }
-
-    if (!CodebookNameSchema.safeParse(name).success) {
-      throw new Error(createMessageError(errorMessages.invalidName));
-    }
-
-    const state = getState();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- name and type are required above; the rest is the variable editor's configuration, which the protocol validation following every codebook change checks
-    const safeConfiguration = prune({
-      ...configuration,
-      name,
-    }) as Variable;
-
-    const variables = getVariablesForSubject(state, { entity, type });
-    const variableNameExists = Object.values(variables).some(
-      (existing) =>
-        normalizeForComparison(existing.name) === normalizeForComparison(name),
-    );
-
-    // We can't use same variable name twice.
-    if (variableNameExists) {
-      throw new Error(
-        createMessageError(errorMessages.duplicateName, { name }),
-      );
-    }
-
-    const variable = createVariableId();
-    const payload: CreateVariablePayload = {
-      entity,
-      type,
-      variable,
-      configuration: safeConfiguration,
-    };
-
-    dispatch(codebookSlice.actions.createVariable(payload));
-    return { entity, type, variable };
   },
 );
 
@@ -421,32 +297,6 @@ const getStateWithUpdatedType = (
   };
 };
 
-const getStateWithNewVariable = (
-  state: Codebook,
-  entity: Entity,
-  type: string | undefined,
-  variable: string,
-  configuration: Variable,
-): Codebook => {
-  if (entity !== 'ego' && !type) {
-    throw Error('Type must be specified for non ego nodes');
-  }
-
-  const existingTypeConfig =
-    entity === 'ego' || type === undefined ? state.ego : state[entity]?.[type];
-  const typeConfiguration: Partial<EntityDefinition> = existingTypeConfig ?? {};
-
-  const newVariables: Record<string, Variable> = {
-    ...existingTypeConfig?.variables,
-    [variable]: withNormalizedOptionValues(configuration),
-  };
-
-  return getStateWithUpdatedType(state, entity, type, {
-    ...typeConfiguration,
-    variables: newVariables,
-  });
-};
-
 // Codebook slice
 const codebookSlice = createSlice({
   name: 'codebook',
@@ -471,16 +321,6 @@ const codebookSlice = createSlice({
           ...omit(state[entity], type),
         },
       };
-    },
-    createVariable: (state, action: PayloadAction<CreateVariablePayload>) => {
-      const { entity, type, variable, configuration } = action.payload;
-      return getStateWithNewVariable(
-        state,
-        entity,
-        type,
-        variable,
-        configuration,
-      );
     },
     setInterview: (
       state,
