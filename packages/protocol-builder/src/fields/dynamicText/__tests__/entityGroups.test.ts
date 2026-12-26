@@ -98,7 +98,7 @@ const outline = (groups: ReturnType<typeof entityGroups>) =>
   }));
 
 describe('the groups of the Insert attribute menu', () => {
-  it('lists each entity’s label and attributes, dynamic ones included, then the interview’s, then the functions of each', () => {
+  it('lists each entity once, with its label, attributes, dynamic ones included, and functions, then the interview’s', () => {
     expect(
       outline(
         entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
@@ -119,25 +119,6 @@ describe('the groups of the Insert attribute menu', () => {
         action: undefined,
       },
       {
-        id: 'ego-attributes',
-        entity: 'Ego',
-        label: 'Attributes',
-        options: ['Name'],
-        action: undefined,
-      },
-      {
-        id: 'interview-attributes',
-        entity: 'Interview',
-        label: 'Attributes',
-        options: [
-          'Interview ID',
-          'Protocol name',
-          'Interview language',
-          'Interview date',
-        ],
-        action: undefined,
-      },
-      {
         id: 'node-functions',
         entity: 'Node',
         label: 'Functions',
@@ -150,10 +131,29 @@ describe('the groups of the Insert attribute menu', () => {
         action: undefined,
       },
       {
+        id: 'ego-attributes',
+        entity: 'Ego',
+        label: 'Attributes',
+        options: ['Name'],
+        action: undefined,
+      },
+      {
         id: 'ego-functions',
         entity: 'Ego',
         label: 'Functions',
         options: ['First letters (text, how many)', 'Initials (text)'],
+        action: undefined,
+      },
+      {
+        id: 'interview-attributes',
+        entity: 'Interview',
+        label: 'Attributes',
+        options: [
+          'Interview ID',
+          'Protocol name',
+          'Interview language',
+          'Interview date',
+        ],
         action: undefined,
       },
       {
