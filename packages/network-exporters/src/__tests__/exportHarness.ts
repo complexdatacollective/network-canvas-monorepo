@@ -20,7 +20,7 @@ const readAll = async (data: AsyncIterable<Uint8Array>) => {
 };
 
 /** An output that keeps every file as text, by name. */
-export const recordingOutput = () => {
+const recordingOutput = () => {
   const files = new Map<string, string>();
   const layer = Layer.succeed(Output, {
     begin: () => Effect.succeed({ id: 'recording' }),
@@ -34,21 +34,25 @@ export const recordingOutput = () => {
 };
 
 /**
- * Runs the whole export pipeline over `interviews` of one protocol, and keeps
- * every file it writes as text, by name.
+ * Runs the whole export pipeline over `interviews` of these protocols, by key.
+ * Keeps every file it writes as text, by name, and the keys that it asked for.
  */
-export const runRecordedExport = async (
+export const runRecordedExportOf = async (
   options: ExportOptions,
   interviews: InterviewExportInput[],
-  protocol: ProtocolExportInput,
+  protocols: Record<string, ProtocolExportInput>,
 ) => {
   const { files, layer: output } = recordingOutput();
+  const requested: (readonly string[])[] = [];
   const repositories = Layer.mergeAll(
     Layer.succeed(InterviewRepository, {
       getForExport: () => Effect.succeed(interviews),
     }),
     Layer.succeed(ProtocolRepository, {
-      getProtocols: () => Effect.succeed({ [protocol.hash]: protocol }),
+      getProtocols: (keys) => {
+        requested.push(keys);
+        return Effect.succeed(protocols);
+      },
     }),
   );
   const result = await Effect.runPromise(
@@ -61,8 +65,15 @@ export const runRecordedExport = async (
       );
     }).pipe(Effect.provide(Layer.mergeAll(repositories, output))),
   );
-  return { files, result };
+  return { files, result, requested };
 };
+
+/** `runRecordedExportOf`, for interviews of one protocol. */
+export const runRecordedExport = (
+  options: ExportOptions,
+  interviews: InterviewExportInput[],
+  protocol: ProtocolExportInput,
+) => runRecordedExportOf(options, interviews, { [protocol.hash]: protocol });
 
 /** The contents of the file whose name ends with `ending`, of one interview if an export has several. */
 export const fileFor = (

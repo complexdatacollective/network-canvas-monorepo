@@ -1,4 +1,3 @@
-import { Effect, Layer, Queue } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
@@ -7,25 +6,11 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
-import type { ExportEvent } from '../events';
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput, ProtocolExportInput } from '../input';
-import type { ExportOptions } from '../options';
-import { exportPipeline } from '../pipeline';
-import { InterviewRepository } from '../services/InterviewRepository';
-import { ProtocolRepository } from '../services/ProtocolRepository';
-import { recordingOutput } from './exportHarness';
+import { fileFor, runRecordedExportOf } from './exportHarness';
 import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testVariableId } from './testIds';
-
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
 
 const egoVariable = testVariableId('ego');
 
@@ -68,44 +53,18 @@ const run = async (
   interviews: InterviewExportInput[],
   protocols: Record<string, ProtocolExportInput>,
 ) => {
-  const { files, layer } = recordingOutput();
-  const requested: (readonly string[])[] = [];
-  const result = await Effect.runPromise(
-    Effect.gen(function* () {
-      const queue = yield* Queue.unbounded<ExportEvent>();
-      return yield* exportPipeline(
-        interviews.map(({ id }) => id),
-        options,
-        queue,
-      );
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          layer,
-          Layer.succeed(InterviewRepository, {
-            getForExport: () => Effect.succeed(interviews),
-          }),
-          Layer.succeed(ProtocolRepository, {
-            getProtocols: (keys) => {
-              requested.push(keys);
-              return Effect.succeed(protocols);
-            },
-          }),
-        ),
-      ),
-    ),
+  const { files, result, requested } = await runRecordedExportOf(
+    exportOptions(false),
+    interviews,
+    protocols,
   );
-  const fileOf = (id: string, ending: string) =>
-    [...files].find(
-      ([name]) => name.includes(`_${id}`) && name.endsWith(ending),
-    )?.[1] ?? '';
   return {
     result,
     requested,
     graphOf: (id: string) =>
-      /<graph [^>]*>/.exec(fileOf(id, '.graphml'))?.[0] ?? '',
+      /<graph [^>]*>/.exec(fileFor(files, '.graphml', `_${id}`))?.[0] ?? '',
     egoOf: (id: string) =>
-      fileOf(id, '_ego.csv')
+      fileFor(files, '_ego.csv', `_${id}`)
         .split('\r\n')
         .slice(0, 2)
         .map((line) => line.split(',')),
