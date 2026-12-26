@@ -40,6 +40,7 @@ import {
   interviewDateWithheld,
   mayLackEncryptedAnswers,
   withoutEncryptedAnswers,
+  withoutInterviewId,
   withoutTodaysDate,
   withoutWithheldAttributes,
 } from './withheldAttributes';
@@ -284,6 +285,7 @@ async function run(
   // A start date is missing, so its columns are written blank.
   let datesWithheld = false;
   let todayWithheld = false;
+  let interviewIdWithheld = false;
   let encryptedAnswersMissing = false;
   for (const [key, rows] of byRecord) {
     const base = rows.find((r) => !r.redcap_repeat_instrument) ?? {};
@@ -348,8 +350,10 @@ async function run(
     )
       todayWithheld = true;
     const outcome = base.nc_outcome || file?.finish?.outcome || null;
+    const interviewId = base.nc_session_id || stored?.session.id;
+    if (!interviewId) interviewIdWithheld = true;
     sessions.push({
-      id: base.nc_session_id || file?.session.id || `redcap-${ctx.pid}-${key}`,
+      id: interviewId || `redcap-${ctx.pid}-${key}`,
       participantIdentifier: record,
       startTime: started ? new Date(started) : NO_DATE,
       finishTime: finished ? new Date(finished) : null,
@@ -377,10 +381,14 @@ async function run(
     );
   }
 
-  // The date of an interview is what Today's date is in its export.
-  if (todayWithheld) {
+  // The date of an interview is what Today's date is in its export. The ID that
+  // stands in for a withheld one names the files, and is not the interview ID.
+  for (const withoutValue of [
+    ...(todayWithheld ? [withoutTodaysDate] : []),
+    ...(interviewIdWithheld ? [withoutInterviewId] : []),
+  ]) {
     for (const [hash, input] of Object.entries(protocols)) {
-      const without = withoutTodaysDate(input.codebook);
+      const without = withoutValue(input.codebook);
       protocols[hash] = { ...input, codebook: without.codebook };
       for (const name of without.withheld) withheld.add(name);
     }

@@ -15,6 +15,7 @@ import {
   dynamicAttributeReading,
 } from '@codaco/network-query/label-reading';
 import {
+  deterministicProtocolObjectId,
   dynamicValueNameFor,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
@@ -30,6 +31,7 @@ import {
   interviewDateWithheld,
   mayLackEncryptedAnswers,
   withoutEncryptedAnswers,
+  withoutInterviewId,
   withoutTodaysDate,
   withoutWithheldAttributes,
 } from '../src/exportPage/withheldAttributes.ts';
@@ -445,6 +447,44 @@ test("a Label shows nothing in place of a value that reads today's date when dat
     ],
   };
   assert.equal(labelIn(withoutTodaysDate(from).codebook), showsName);
+});
+
+test('what reads the interview ID is left out when the ID is withheld', () => {
+  const [SHOWN_ID, PILOT] = [id(35), id(36)];
+  const comparesId = {
+    rules: [
+      {
+        type: 'contextual' as const,
+        id: deterministicProtocolObjectId(id(904))('interview ID rule'),
+        options: {
+          attribute: 'interviewId' as const,
+          operator: 'CONTAINS' as const,
+          value: '^pilot',
+        },
+      },
+    ],
+  };
+  const from = labelled(
+    `${showsName} ({interviewId}, ${shown({ kind: 'interviewDynamicAttribute', id: SHOWN_ID })})${cases(id(47), ' in the pilot', '')} {protocolName}`,
+  );
+  const person = from.node?.[PERSON];
+  if (person?.conditions === undefined || from.interview === undefined)
+    throw new Error('No definitions');
+  person.conditions[id(47)] = comparesId;
+  from.interview.conditions = { [id(48)]: comparesId };
+  from.interview.dynamicAttributes = {
+    ...from.interview.dynamicAttributes,
+    [SHOWN_ID]: {
+      name: 'shown_id',
+      type: 'text',
+      value: { value: 'interviewId' },
+    },
+    [PILOT]: { name: 'pilot', type: 'boolean', conditionId: id(48) },
+  };
+  const { codebook: kept, withheld } = withoutInterviewId(from);
+  assert.deepEqual(withheld, ['Interview.shown_id', 'Interview.pilot']);
+  assert.deepEqual(namesIn(kept), everything);
+  assert.equal(labelIn(kept), `${showsName} (, ) {protocolName}`);
 });
 
 test('a Label shows nothing in place of an answer or a count that is withheld', () => {

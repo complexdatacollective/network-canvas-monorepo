@@ -567,6 +567,48 @@ describe('readsReachedFrom', () => {
 });
 
 describe('dynamicAttributesReading', () => {
+  it('finds those that read the interview ID, and not those that read the name of the protocol', () => {
+    const codebook = codebookWith({
+      interview: {
+        dynamicAttributes: attributes({
+          shown: {
+            name: 'Shown',
+            type: 'text',
+            value: { value: 'interviewId' },
+          },
+          through: {
+            name: 'Through',
+            type: 'text',
+            value: { value: ofInterview('shown') },
+          },
+          pilot: boolean('Pilot', 'is-pilot'),
+          study: {
+            name: 'Study',
+            type: 'text',
+            value: { value: 'protocolName' },
+          },
+        }),
+        conditions: {
+          [testId('is-pilot')]: {
+            rules: [
+              rule('contextual', {
+                attribute: 'interviewId',
+                operator: 'CONTAINS',
+                value: '^pilot',
+              }),
+            ],
+          },
+        },
+      },
+    });
+    expect(
+      dynamicAttributesReading(
+        codebook,
+        ({ kind }) => kind === 'interviewId',
+      ).map(({ name }) => name),
+    ).toEqual(['Shown', 'Through', 'Pilot']);
+  });
+
   it('names every dynamic attribute, of any owner, that makes a read', () => {
     const codebook = codebookWith({
       person: {

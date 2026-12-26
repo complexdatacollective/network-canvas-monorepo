@@ -60,7 +60,8 @@ export const labelRef = (type: string): DefinitionRef => ({
  * - `nodeNumber`, the position of a node among the nodes of its type;
  * - `nodeCount`, how many nodes of a type there are;
  * - `edges`, which edges of `type`, or of any type, a node has;
- * - `today`, today's date, which Years since also reads.
+ * - `today`, today's date, which Years since also reads;
+ * - `interviewId`, the ID of the interview, which an export may not have.
  *
  * `path` is where it is read, from the codebook: in the definition itself, or
  * in a condition of its owner. `presenceOnly`: the read is made by an EXISTS or
@@ -74,6 +75,7 @@ export type DefinitionRead = Readonly<{ path: Path; presenceOnly: boolean }> &
     | Readonly<{ kind: 'nodeCount'; type: string }>
     | Readonly<{ kind: 'edges'; type?: string }>
     | Readonly<{ kind: 'today' }>
+    | Readonly<{ kind: 'interviewId' }>
   );
 
 /** The functions of `owner` that a rule or a name reads, as a definition. */
@@ -215,7 +217,9 @@ export const nameReads = (
       );
     }
     case 'contextualAttribute':
-      if (parsed.attribute === 'today') return [{ ...read, kind: 'today' }];
+      if (parsed.attribute === 'today' || parsed.attribute === 'interviewId') {
+        return [{ ...read, kind: parsed.attribute }];
+      }
       return parsed.attribute === 'nodeNumber' &&
         owner.entity === 'node' &&
         parsed.role === 'node'
@@ -343,6 +347,7 @@ const readKey = (read: DefinitionRead): string => {
     case 'edges':
       return JSON.stringify([read.kind, read.type]);
     case 'today':
+    case 'interviewId':
     default:
       return JSON.stringify([read.kind]);
   }

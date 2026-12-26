@@ -225,6 +225,7 @@ export function withoutWithheldAttributes(
         );
       case 'definition':
       case 'today':
+      case 'interviewId':
         return false;
       default: {
         const unhandled: never = read;
@@ -335,6 +336,22 @@ export function withoutTodaysDate(codebook: ExportedCodebook): CodebookWithout {
   const { codebook: without, dynamicNames } = withoutReading(
     codebook,
     ({ kind }) => kind === 'today',
+  );
+  return { codebook: without, withheld: dynamicNames };
+}
+
+/**
+ * `codebook` without the dynamic attributes that read the interview ID, and with
+ * Labels that do not show it. For an export in which REDCap withholds that ID
+ * from the user: they would be worked out from the ID that the page makes for
+ * the files in its place.
+ */
+export function withoutInterviewId(
+  codebook: ExportedCodebook,
+): CodebookWithout {
+  const { codebook: without, dynamicNames } = withoutReading(
+    codebook,
+    ({ kind }) => kind === 'interviewId',
   );
   return { codebook: without, withheld: dynamicNames };
 }
