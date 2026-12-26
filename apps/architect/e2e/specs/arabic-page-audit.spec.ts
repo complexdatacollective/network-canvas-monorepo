@@ -5,6 +5,13 @@ import {
   auditArabicPage,
 } from '@codaco/e2e-helpers/arabic-page-audit';
 
+import ar from '../../src/locales/ar.json' with { type: 'json' };
+import en from '../../src/locales/en.json' with { type: 'json' };
+import {
+  messagePattern,
+  pendingArabicTranslations,
+} from '../helpers/pending-translations.js';
+
 /**
  * The audit `arabic.spec.ts` runs, checked on pages written out by hand. It
  * reads layout, so it is checked here in a real browser rather than in
@@ -91,6 +98,74 @@ test('accepts the listed untranslated words, and only those', async ({
   const issues = await audit(page, body, { untranslated: ['Architect'] });
   expect(issues).toHaveLength(1);
   expect(issues[0]).toContain('Interviewer');
+});
+
+test('accepts a message that is not translated yet, but not its words elsewhere', async ({
+  page,
+}) => {
+  const untranslatedMessages = [
+    'Create a blank protocol',
+    'Edited {updated}, {count, plural, one {# stage} other {# stages}}',
+    'Find protocols in the <ExternalLink>Protocol Gallery</ExternalLink>.',
+    'Close the preview',
+  ].map(messagePattern);
+  expect(
+    await audit(
+      page,
+      [
+        '<button><svg></svg> Create a blank\n protocol </button>',
+        '<p>Edited قبل ٣ أيام, ١٢ stages</p>',
+        '<p>Find protocols in the <a href="#">Protocol Gallery</a>.</p>',
+        '<button title="Close the preview">×</button>',
+      ].join(''),
+      { untranslatedMessages },
+    ),
+  ).toEqual([]);
+
+  const faults = [
+    '<p>Create protocol</p>',
+    '<p>Stages</p>',
+    '<p>إنشاء: Create a blank protocol</p>',
+    '<p>Create a blank protocol now</p>',
+    // The value is not part of the message.
+    '<p>Edited yesterday, 3 stages</p>',
+    '<p>Find protocols in the <a href="#">Preview</a>.</p>',
+    '<p>المعرض: <a href="#">Protocol Gallery</a>.</p>',
+    '<button title="Close">×</button>',
+  ];
+  for (const fault of faults) {
+    expect(
+      await audit(page, fault, { untranslatedMessages }),
+      fault,
+    ).not.toEqual([]);
+  }
+});
+
+test('accepts none of Architect’s translated messages in English', async ({
+  page,
+}) => {
+  const pending = pendingArabicTranslations();
+  const translated = Object.entries(en)
+    .filter(([id]) => id in ar)
+    .map(([, { defaultMessage }]) => defaultMessage)
+    // Messages without values or tags, that the audit reports by themselves
+    // and whose English is not also that of a message that is not translated.
+    .filter(
+      (message) =>
+        !/[{<'«“]/.test(message) &&
+        /[A-Za-z]{2}/.test(message) &&
+        !pending.some((source) =>
+          new RegExp(`^(?:${source})$`, 'su').test(message),
+        ),
+    );
+  expect(translated.length).toBeGreaterThan(500);
+
+  const body = translated.map((message) => `<p>${message}</p>`).join('');
+  const strict = await audit(page, body);
+  expect(await audit(page, body, { untranslatedMessages: pending })).toEqual(
+    strict,
+  );
+  expect(strict.length).toBeGreaterThan(500);
 });
 
 test('ignores what nobody reads and what the caller excludes', async ({

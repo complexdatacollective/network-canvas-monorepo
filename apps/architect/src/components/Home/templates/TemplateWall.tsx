@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 
+import { useMediaQuery } from '~/hooks/useMediaQuery';
 import type { BundledTemplate } from '~/templates';
 
 import ClosedTemplate from './ClosedTemplate';
@@ -17,12 +18,17 @@ import {
   cardBeside,
   cardMode,
   lowerCorner,
+  placeCards,
   wallShape,
   wallTracks,
+  wideCards,
 } from './wallLayout';
 
 /** In seconds, between the entrances of neighbouring cards. */
 const ENTRANCE_STEP = 0.05;
+
+/** The `laptop` breakpoint, from which the wall fills the window. */
+const FILLS_WINDOW = '(min-width: 1280px)';
 
 /** A dialog, or the button of a menu or a list that is open. */
 const OPEN_POPUP =
@@ -59,6 +65,8 @@ const TemplateWall = ({
   };
 
   const rightToLeft = useDirection() === 'rtl';
+  const fillsWindow = useMediaQuery(FILLS_WINDOW, true);
+  const wide = wideCards(templates.length, openIndex);
   const { columns, rows } = wallShape(templates.length);
   const openColumn = openIndex === null ? null : openIndex % columns;
   const openRow = openIndex === null ? null : Math.floor(openIndex / columns);
@@ -90,28 +98,33 @@ const TemplateWall = ({
     const cards = Array.from(currentTarget.children);
     const index = cards.findIndex((card) => card.contains(target));
     if (index === -1) return;
+    // A wall that fills the window has a place for each card, also while the
+    // open card covers it. In a smaller window it has two columns or one.
+    const drawnColumns = fillsWindow
+      ? columns
+      : getComputedStyle(currentTarget).gridTemplateColumns.split(' ').length;
     const next = cardBeside({
       index,
       key: event.key,
-      // The layout on the screen, which has fewer columns in a small window.
-      columns:
-        getComputedStyle(currentTarget).gridTemplateColumns.split(' ').length,
-      count: templates.length,
+      places: placeCards({
+        count: templates.length,
+        columns: drawnColumns,
+        wide: fillsWindow ? [] : wide,
+      }),
+      columns: drawnColumns,
       rightToLeft,
     });
     event.preventDefault();
     if (next === undefined) return;
-    if (openIndex === null) {
-      cards[next]?.querySelector('button')?.focus();
+    if (openIndex === null || next === openIndex) {
+      // The button of a closed card, or the heading of the open one.
+      cards[next]
+        ?.querySelector<HTMLElement>('button, [tabindex="-1"]')
+        ?.focus();
     } else {
       open(next);
     }
   };
-
-  // In two columns, an open card has a row of its own, and so has the last card
-  // when the others leave it without a neighbour.
-  const lastIsAlone =
-    (templates.length - (openIndex === null ? 0 : 1)) % 2 === 1;
 
   const layout: CSSProperties & Record<`--${string}`, string | number> = {
     '--wall-columns': columns,
@@ -139,7 +152,7 @@ const TemplateWall = ({
               template={template}
               mode={cardMode(index, openIndex, columns)}
               matches={matches}
-              alone={lastIsAlone && index === templates.length - 1}
+              alone={index !== openIndex && wide.includes(index)}
               corner={lowerCorner(index, { columns, rows })}
               entranceDelay={
                 ((index % columns) + Math.floor(index / columns)) *

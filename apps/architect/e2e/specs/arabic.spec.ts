@@ -19,10 +19,7 @@ import { pendingArabicTranslations } from '../helpers/pending-translations.js';
  */
 test.use({ locale: 'ar' });
 
-/**
- * Latin words Architect shows as they are in every language, and the words of
- * the messages that are still waiting for their Arabic translation.
- */
+/** Latin words Architect shows as they are in every language. */
 const UNTRANSLATED = [
   'Network Canvas',
   'Architect',
@@ -32,7 +29,6 @@ const UNTRANSLATED = [
   'API',
   'GeoJSON',
   'Bennett et al',
-  ...pendingArabicTranslations(),
 ];
 
 /** The stage editor's name field, as the Arabic catalog names it. */
@@ -132,7 +128,10 @@ for (const { name, open } of PAGES) {
     await page.evaluate(() => document.fonts.ready);
 
     expect(
-      await page.evaluate(auditArabicPage, { untranslated: UNTRANSLATED }),
+      await page.evaluate(auditArabicPage, {
+        untranslated: UNTRANSLATED,
+        untranslatedMessages: pendingArabicTranslations(),
+      }),
     ).toEqual([]);
     expect(errors).toEqual([]);
   });

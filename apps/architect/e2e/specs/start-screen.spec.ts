@@ -98,6 +98,46 @@ test('the arrow keys move between the templates in the direction of the key', as
   }
 });
 
+test('in two columns the arrow keys go to the card that is drawn there', async ({
+  architectPage: page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto('/');
+  const cards = page
+    .getByRole('list', { name: 'Protocol templates' })
+    .locator('> li');
+  await expect(cards).toHaveCount(9);
+
+  // The ninth card has a row of its own, below the eighth.
+  await cards.nth(7).getByRole('button').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(cards.nth(8).getByRole('button')).toBeFocused();
+
+  // An open card has a row of its own too, and a later card takes its place.
+  for (let open = 0; open < 9; open += 1) {
+    await cards.nth(open).getByRole('button', { expanded: false }).click();
+    const from = open === 0 ? 1 : 0;
+    const beside = await cards.evaluateAll((all, index) => {
+      const boxes = all.map((card) =>
+        card instanceof HTMLElement
+          ? { left: card.offsetLeft, top: card.offsetTop }
+          : { left: 0, top: 0 },
+      );
+      return boxes.findIndex(
+        ({ left, top }) =>
+          top === boxes[index]?.top && left > (boxes[index]?.left ?? 0),
+      );
+    }, from);
+    expect(beside).toBeGreaterThan(0);
+
+    await cards.nth(from).getByRole('button').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(cards.nth(beside).getByRole('heading')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(cards.nth(beside).getByRole('button')).toBeFocused();
+  }
+});
+
 test('Escape closes a template from the other side of the page, but not from under a dialog', async ({
   architectPage: page,
 }) => {

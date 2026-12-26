@@ -536,6 +536,9 @@ importers:
       '@codaco/vitest-config':
         specifier: workspace:^
         version: link:../../tooling/vitest
+      '@formatjs/icu-messageformat-parser':
+        specifier: 'catalog:'
+        version: 3.5.22
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.64.1

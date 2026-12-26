@@ -112,6 +112,14 @@ describe('<TemplatesPanel />', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('leads with an arrow key to the card that is open already', async () => {
+    renderPanel();
+    await userEvent.click(face(second.name));
+    act(() => face(first.name).focus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('heading', { name: second.name })).toHaveFocus();
+  });
+
   it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])(
     'leaves an arrow key with %s to the browser',
     (modifier) => {

@@ -73,6 +73,7 @@
     "@codaco/e2e-helpers": "workspace:^",
     "@codaco/storybook-config": "workspace:^",
     "@codaco/vitest-config": "workspace:^",
+    "@formatjs/icu-messageformat-parser": "catalog:",
     "@playwright/test": "catalog:",
     "@storybook/addon-a11y": "catalog:",
     "@storybook/addon-docs": "catalog:",
