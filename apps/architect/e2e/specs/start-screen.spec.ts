@@ -1,8 +1,161 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 
 const NAME = 'Care & Support Networks';
+
+const template = (page: Page, name: string) =>
+  page.getByRole('button', { name: new RegExp(`^${name}`) });
+
+const openTemplate = (page: Page, name: string) =>
+  page.getByRole('region', { name });
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 1366, height: 650 },
+]) {
+  test(`an opened template fills a wall that is only ${viewport.height} px of window high`, async ({
+    architectPage: page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await template(page, NAME).click();
+
+    const card = openTemplate(page, NAME);
+    // The area that scrolls, which contains the description and the stages.
+    const visibleHeight = await card
+      .getByRole('list', { name: 'Stages' })
+      .evaluate((list) => {
+        let area = list.parentElement;
+        while (area && getComputedStyle(area).overflowY === 'visible') {
+          area = area.parentElement;
+        }
+        if (!area) throw new Error('The stages do not scroll');
+        return area.clientHeight;
+      });
+    expect(visibleHeight).toBeGreaterThanOrEqual(240);
+
+    // The other cards are out of the accessibility tree and the tab order.
+    const wall = page.getByRole('list', { name: 'Protocol templates' });
+    await expect(wall.getByRole('button', { expanded: false })).toHaveCount(0);
+    await card.getByRole('button', { name: 'Close the preview' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(
+      page.getByRole('combobox', { name: 'Filter by feature' }),
+    ).toBeFocused();
+
+    // The arrow keys open the templates beside it, as they do on a higher wall.
+    await card.getByRole('button', { name: 'Close the preview' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(
+      page.getByRole('heading', { name: 'Sexual & Injection Risk Networks' }),
+    ).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(
+      template(page, 'Sexual & Injection Risk Networks'),
+    ).toBeFocused();
+    await expect(wall.getByRole('button', { expanded: false })).toHaveCount(9);
+  });
+}
+
+test('the arrow keys move between the templates in the direction of the key', async ({
+  architectPage: page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+
+  // With no card open they move the focus, in three columns.
+  await template(page, 'Transnational Networks').focus();
+  for (const [key, name] of [
+    ['ArrowRight', 'Mental Health Networks'],
+    ['ArrowDown', NAME],
+    ['ArrowLeft', 'Behavioural Influence Networks'],
+    ['ArrowLeft', 'Behavioural Influence Networks'],
+    ['ArrowUp', 'Transnational Networks'],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(template(page, name)).toBeFocused();
+  }
+  await expect(
+    page.getByRole('button', { name: 'Close the preview' }),
+  ).toHaveCount(0);
+
+  // With a card open they open the card beside it.
+  await page.keyboard.press('Enter');
+  for (const [key, name] of [
+    ['ArrowRight', 'Mental Health Networks'],
+    ['ArrowDown', NAME],
+    ['ArrowLeft', 'Behavioural Influence Networks'],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole('heading', { name })).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: 'Close the preview' }),
+    ).toHaveCount(1);
+  }
+});
+
+test('Escape closes a template from the other side of the page, but not from under a dialog', async ({
+  architectPage: page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await template(page, NAME).click();
+  const card = openTemplate(page, NAME);
+
+  const create = page.getByRole('button', { name: 'Create a blank protocol' });
+  await create.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toBeVisible();
+
+  await expect(create).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+});
+
+for (const width of [1440, 1000]) {
+  test(`the shadow of the templates’ container is not cut off at ${width} px`, async ({
+    architectPage: page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const room = await page
+      .getByRole('region', { name: 'Templates', exact: true })
+      .evaluate((container) => {
+        // How far the visible part of the shadow reaches below the container:
+        // half of the blur, beyond which it is too faint to be seen.
+        const lengths = getComputedStyle(container).boxShadow.matchAll(
+          /(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g,
+        );
+        const reach = Math.max(
+          ...Array.from(
+            lengths,
+            ([, , y, blur, spread]) =>
+              Number(y) + Number(spread) + Number(blur) / 2,
+          ),
+        );
+        let clearance = Number.POSITIVE_INFINITY;
+        for (let box = container.parentElement; box; box = box.parentElement) {
+          if (getComputedStyle(box).overflowY === 'visible') continue;
+          box.scrollTop = box.scrollHeight;
+          clearance = Math.min(
+            clearance,
+            box.getBoundingClientRect().bottom -
+              container.getBoundingClientRect().bottom,
+          );
+        }
+        return { reach, clearance };
+      });
+    expect(room.reach).toBeGreaterThan(0);
+    expect(room.clearance).toBeGreaterThanOrEqual(room.reach);
+  });
+}
 
 test('an opened template fits a small laptop window, and asks for a name before it starts a protocol', async ({
   architectPage: page,

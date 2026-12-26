@@ -21,7 +21,7 @@ const messages = defineMessages({
     defaultMessage:
       'Every protocol and resource saved in this version of Architect will be permanently removed. This cannot be undone. Schema 8 protocols stay in Architect 8 and are not removed.',
     description:
-      'Description in the dialog confirming "Clear all protocols" on the home screen. Only this version of Architect\'s own library is removed; protocols that belong to Architect 8 (schema 8) are kept, because they live in Architect 8\'s separate library on the same device.',
+      "Description in the dialog that asks for confirmation after the researcher presses the button “Clear all locally saved protocols”. Only this version of Architect's own library is removed; protocols that belong to Architect 8 (schema 8) are kept, because they live in Architect 8's separate library on the same device.",
   },
   removeAll: {
     id: 'architect.home.libraryPanel.removeAll',

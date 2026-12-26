@@ -4,6 +4,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { BundledTemplate } from '~/templates';
 import { cx } from '~/utils/cva';
 
+import FilterMatch from './FilterMatch';
 import { publishTextEnd } from './publishTextEnd';
 import { templateDetails } from './templateDetails';
 import TemplateName from './TemplateName';
@@ -13,13 +14,20 @@ const LONG_NAME = 43;
 
 type ClosedTemplateProps = {
   template: BundledTemplate;
+  /** Whether it matches the filter; null without a filter. */
+  matches: boolean | null;
   onOpen: () => void;
   /** Whether the card has just been closed, and so takes the focus back. */
   closed: boolean;
 };
 
 /** A template's name and summary, on a button that opens the template. */
-const ClosedTemplate = ({ template, onOpen, closed }: ClosedTemplateProps) => {
+const ClosedTemplate = ({
+  template,
+  matches,
+  onOpen,
+  closed,
+}: ClosedTemplateProps) => {
   const intl = useAppIntl();
   const button = useRef<HTMLButtonElement>(null);
   const details = templateDetails[template.id];
@@ -59,8 +67,8 @@ const ClosedTemplate = ({ template, onOpen, closed }: ClosedTemplateProps) => {
               template.name.length > LONG_NAME
                 ? 'laptop:max-w-none laptop:text-[calc(var(--card-name)*0.79)] laptop:group-data-[mode=band]/card:text-[clamp(14px,2cqw,20px)]'
                 : 'laptop:max-w-[28cqw] laptop:group-data-[mode=band]/card:text-[clamp(15px,2.35cqw,25px)]',
-              // The artwork of a slim card above or below begins about half way.
-              'laptop:group-data-[mode=band]/card:max-w-1/2',
+              // The artwork of a slim card above or below begins before the middle.
+              'laptop:group-data-[mode=band]/card:max-w-2/5',
               'laptop:group-data-[mode=tall]/card:w-[calc(var(--slim-w)-20px)] laptop:group-data-[mode=tall]/card:text-[clamp(12px,1.4cqw,16px)] laptop:group-data-[mode=tall]/card:leading-tight laptop:group-data-[mode=tall]/card:text-wrap',
               'laptop:group-data-[mode=corner]/card:w-[calc(var(--slim-w)-20px)] laptop:group-data-[mode=corner]/card:text-[clamp(12px,1.4cqw,16px)] laptop:group-data-[mode=corner]/card:leading-tight laptop:group-data-[mode=corner]/card:text-wrap',
               closed && 'paper-name-closes',
@@ -73,6 +81,7 @@ const ClosedTemplate = ({ template, onOpen, closed }: ClosedTemplateProps) => {
               ? intl.formatMessage(details.summary)
               : template.description}
           </span>
+          <FilterMatch matches={matches} />
         </span>
       </span>
     </button>

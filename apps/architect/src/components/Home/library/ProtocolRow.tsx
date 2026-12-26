@@ -261,13 +261,13 @@ const ProtocolRow = ({
                   lang="en"
                   onPointerDown={() => {
                     pressingTrigger.current = true;
-                    window.addEventListener(
-                      'pointerup',
-                      () => {
-                        pressingTrigger.current = false;
-                      },
-                      { once: true },
-                    );
+                    const release = () => {
+                      pressingTrigger.current = false;
+                      window.removeEventListener('pointerup', release);
+                      window.removeEventListener('pointercancel', release);
+                    };
+                    window.addEventListener('pointerup', release);
+                    window.addEventListener('pointercancel', release);
                   }}
                   onClick={(event) => event.stopPropagation()}
                   icon={

@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -83,14 +90,43 @@ describe('<TemplatesPanel />', () => {
     },
   );
 
-  it('leaves the card open for an Escape that belongs to something else', async () => {
+  it('closes the card with an Escape from outside the wall, unless an open list uses it', async () => {
     renderPanel();
     await userEvent.click(face(first.name));
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    const filter = screen.getByRole('combobox', { name: 'Filter by feature' });
+    await userEvent.click(filter);
+    await screen.findByRole('option', { name: 'World map' });
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(filter).toHaveAttribute('aria-expanded', 'false'),
+    );
     expect(
       screen.getByRole('button', { name: 'Close the preview' }),
     ).toBeInTheDocument();
+
+    act(() => filter.focus());
+    await userEvent.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('button', { name: 'Close the preview' }),
+    ).not.toBeInTheDocument();
   });
+
+  it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])(
+    'leaves an arrow key with %s to the browser',
+    (modifier) => {
+      renderPanel();
+      const button = face(first.name);
+      act(() => button.focus());
+      expect(
+        fireEvent.keyDown(button, { key: 'ArrowDown', [modifier]: true }),
+      ).toBe(true);
+      expect(button).toHaveFocus();
+
+      expect(fireEvent.keyDown(button, { key: 'ArrowDown' })).toBe(false);
+      expect(button).not.toHaveFocus();
+    },
+  );
 
   it('counts and marks the templates that have a feature', async () => {
     renderPanel();
@@ -109,6 +145,30 @@ describe('<TemplatesPanel />', () => {
       .filter((card) => !('dimmed' in card.dataset))
       .map((card) => card.dataset.template);
     expect(emphasized).toEqual(['transnational-networks']);
+  });
+
+  it('says on each card whether it matches the filter, while there is one', async () => {
+    renderPanel();
+    const matches = () =>
+      screen
+        .getAllByText('Matches the filter')
+        .map((text) => text.closest('li')?.dataset.template);
+    expect(screen.queryByText(/match(es)? the filter/)).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Filter by feature' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'World map' }),
+    );
+    expect(matches()).toEqual(['transnational-networks']);
+    const others = screen.getAllByText('Does not match the filter');
+    expect(others).toHaveLength(BUNDLED_TEMPLATES.length - 1);
+    for (const text of others) expect(text).toHaveAttribute('lang', 'en');
+
+    // An open card says it too.
+    await userEvent.click(face('Transnational Networks'));
+    expect(matches()).toEqual(['transnational-networks']);
   });
 
   it.each([
@@ -130,4 +190,14 @@ describe('<TemplatesPanel />', () => {
       reducedMotion.current = false;
     },
   );
+
+  it('leaves no trace of a cursor that crosses a card within one frame', () => {
+    renderPanel();
+    const [card] = screen.getAllByRole('listitem');
+    if (!card) throw new Error('No card');
+    fireEvent.pointerMove(card, { pointerType: 'mouse' });
+    expect('live' in card.dataset).toBe(true);
+    fireEvent.pointerLeave(card, { pointerType: 'mouse' });
+    expect('live' in card.dataset).toBe(false);
+  });
 });

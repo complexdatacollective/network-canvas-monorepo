@@ -6,13 +6,12 @@ Architect has a new start screen.
 
 - The templates are always visible, as illustrated cards. Select a card to see
   a description of the template, an example question, and a list of its stages
-  before you decide to use it. **Filter by feature** highlights the
-  templates that have a particular feature, such as encrypted names or a
-  family pedigree.
+  before you decide to use it. **Filter by feature** highlights the templates
+  that have a particular feature, such as encrypted names or a family pedigree.
 - **Your protocols** lists up to four of the protocols that you edited most
-  recently.
-  The button beside the list opens the complete list, where you can also read
-  about where your protocols are stored and clear all locally saved protocols.
+  recently. The button beside the list opens the complete list, where you can
+  also read about where your protocols are stored and clear all locally saved
+  protocols.
 - **Create a new protocol** is now **Create a blank protocol**, and **Open
   existing protocol** is now **Open a protocol file**. You can still drop a
   `.netcanvas` file anywhere on the page.

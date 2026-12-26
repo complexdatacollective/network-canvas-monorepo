@@ -53,23 +53,18 @@ dialog, and a **Summary** tab stage listing a text in every language.
 
 ## Architect start screen (December 2026)
 
-Architect's start screen was redesigned: the Recent and Templates tabs and the
-animated timeline are gone, and the templates are illustrated cards that are
-always visible. These images show the old screen. The English pages and
-descriptions already describe the new one, so replace each file under its
-present name.
+Architect's start screen was redesigned, and the three images that show it were
+recaptured on 26 December 2026 from a production build in English, with
+headless Chromium: `architect/home-screen.png` (a first visit),
+`architect/library-tabs.png` (the panel of a researcher who has saved
+protocols) and `cegrm-tutorial/template-library.jpg` (the CEGRM template open).
+The notice about installing Architect was dismissed first. The version shown in
+the first and third images is 8.5.3, the version in `package.json` on that day.
 
-| Image                                 | Page                                                   | Capture                                                                                                                                                                                                                |
-| ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `architect/home-screen.png`           | `design-protocols/getting-started.en.mdx`              | The whole window, 1540 by 866 pixels at a device scale of 1, on a first visit (no saved protocols) and with no template open.                                                                                          |
-| `architect/library-tabs.png`          | `design-protocols/getting-started.en.mdx`              | The left panel only, from **Welcome back** to the end of the **Your protocols** list, at a device scale of 2. Save at least five protocols with example names first, so that the button reads **See all 5 protocols**. |
-| `cegrm-tutorial/template-library.jpg` | `design-protocols/tutorials/implementing-cegrm.en.mdx` | The whole window with the CEGRM card open. The present file is 3480 by 2386 pixels: use a window of 1740 by 1193 at a device scale of 2.                                                                               |
-
-Capture them from a production build of Architect in English, with the pointer
-away from the cards. The Spanish and French pages use the same files, and their
-descriptions are updated in the next translation pass.
-`architect/new-protocol-dialog.png` shows only the dialog, which has not
-changed.
+Outstanding: the Spanish and French pages use the same files, and their text and
+descriptions still describe the old screen. They are updated in the next
+translation pass: `getting-started.es.mdx`, `getting-started.fr.mdx`,
+`implementing-cegrm.es.mdx` and `implementing-cegrm.fr.mdx`.
 
 ## Narrative preset filters (schema 9)
 

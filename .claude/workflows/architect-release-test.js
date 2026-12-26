@@ -452,21 +452,22 @@ const startScreen = `
   and a "Sample Protocol" card. It is headed "Design your network interview"
   while no protocol is saved in this browser, and "Welcome back" once one is.
 - Saved protocols are in the panel's "Your protocols" list, which appears only
-  when there is at least one. It shows at most the FOUR most recently edited, so
-  a protocol missing from it is not necessarily gone: the button beside the
+  when there is at least one. It shows at most the FOUR most recently edited,
+  so a protocol missing from it is not necessarily gone: the button beside the
   list's heading ("See all N protocols", or "Manage protocols" when the list
   already shows them all) opens a dialog with the complete list. Look there
   before concluding that a protocol is missing or was deleted.
 - Each protocol, in the panel and in the dialog, has an actions menu ("Open",
   "See more info", "Download", "Delete"; one with a "Schema" badge has no
   "Delete"). To delete one, find it in the panel or the dialog by its exact
-  name, choose "Delete" from its own menu and confirm. The dialog also holds "Clear all locally saved protocols", which
-  you must never press.
+  name, choose "Delete" from its own menu and confirm. The dialog
+  also holds "Clear all locally saved protocols", which you must never press.
 - The "Templates" area on the right is always visible. Selecting a template's
   card opens it in place, showing its description, an example question, its
   stages and "Use this template", which asks for a name for the copy. "Close
   the preview" or Escape closes it again. "Filter by feature" turns the cards
-  that do not match gray: leave it on "All features" unless a check says otherwise.
+  that do not match gray: leave it on "All features" unless a check says
+  otherwise.
 `;
 
 // How every checklist slice reports, whichever browser it drives.

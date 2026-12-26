@@ -88,7 +88,10 @@ export const useCardParallax = (
 
   const moveTo = (pose: Pose) => {
     // `data-live` puts the levels on layers of their own while they move.
+    // They leave them when the spring comes to rest, or here if a cursor that
+    // crossed the card within one frame never moved it.
     if (pose.up > 0) card.current?.setAttribute('data-live', '');
+    else if (up.get() === 0) card.current?.removeAttribute('data-live');
     targetX.set(pose.x);
     targetY.set(pose.y);
     targetUp.set(pose.up);

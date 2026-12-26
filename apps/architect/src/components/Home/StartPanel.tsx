@@ -121,9 +121,9 @@ type StartPanelProps = ProtocolLibraryActions & {
 
 /**
  * The researcher's own way in: a blank protocol, a file, the protocols that
- * they worked on, or the Sample Protocol. It is empty until the library has
- * loaded, because its title and buttons depend on whether there are any saved
- * protocols.
+ * they worked on, or the Sample Protocol. It is empty until the library counts
+ * as loaded, because its title and buttons depend on whether there are any
+ * saved protocols.
  */
 const StartPanel = ({
   onCreate,
@@ -143,6 +143,8 @@ const StartPanel = ({
   const tall = useMediaQuery(TALL_WINDOW);
 
   const returning = rows.length > 0;
+  // Otherwise the dialog would open by itself with the next saved protocol.
+  if (showAll && !returning) setShowAll(false);
   const roomy = tall || !returning;
   const listed = short ? RECENT_PROTOCOLS_SHORT : RECENT_PROTOCOLS;
   const buttonSize = roomy && !short ? 'lg' : 'md';
@@ -301,7 +303,7 @@ const StartPanel = ({
       )}
 
       <AllProtocolsDialog
-        open={showAll && returning}
+        open={showAll}
         onClose={() => setShowAll(false)}
         rows={rows}
         // The button goes with the last protocol, and then the title remains.

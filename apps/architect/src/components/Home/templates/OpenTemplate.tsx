@@ -14,6 +14,7 @@ import type { BundledTemplate } from '~/templates';
 import { cx } from '~/utils/cva';
 
 import { exampleQuestion } from './exampleQuestion';
+import FilterMatch from './FilterMatch';
 import { publishTextEnd } from './publishTextEnd';
 import StageList from './StageList';
 import { templateDetails } from './templateDetails';
@@ -51,12 +52,19 @@ const SHORT_WALL = '(min-width: 1280px) and (max-height: 760px)';
 
 type OpenTemplateProps = {
   template: BundledTemplate;
+  /** Whether it matches the filter; null without a filter. */
+  matches: boolean | null;
   onClose: () => void;
   onUse: () => void;
 };
 
 /** What a template contains, and the button that starts a protocol from it. */
-const OpenTemplate = ({ template, onClose, onUse }: OpenTemplateProps) => {
+const OpenTemplate = ({
+  template,
+  matches,
+  onClose,
+  onUse,
+}: OpenTemplateProps) => {
   const intl = useAppIntl();
   const headingId = useId();
   const stagesId = useId();
@@ -66,6 +74,9 @@ const OpenTemplate = ({ template, onClose, onUse }: OpenTemplateProps) => {
   const short = useMediaQuery(SHORT_WALL);
   const { protocol } = template;
   const details = templateDetails[template.id];
+  const stageCount = intl.formatMessage(messages.stageCount, {
+    count: protocol.stages.length,
+  });
   const question =
     details && exampleQuestion(protocol, details.question, intl.locale);
 
@@ -120,6 +131,7 @@ const OpenTemplate = ({ template, onClose, onUse }: OpenTemplateProps) => {
             >
               <TemplateName name={template.name} />
             </Heading>
+            <FilterMatch matches={matches} />
           </div>
           <Paragraph
             margin="none"
@@ -138,20 +150,22 @@ const OpenTemplate = ({ template, onClose, onUse }: OpenTemplateProps) => {
         <Surface
           spacing="none"
           noContainer
-          className="flex h-full flex-col gap-2 py-3"
+          // On a low wall there is no row above the area that scrolls: the
+          // cross is beside it, and the number of stages scrolls with the rest.
+          className="low-wall:grid-rows-[minmax(0,1fr)_auto] grid h-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto] gap-y-2 py-3"
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 ps-4 pe-3">
+          <div className="low-wall:hidden flex items-center ps-4">
             <Badge id={stagesId} tone="neutral" appearance="outline" size="lg">
-              {intl.formatMessage(messages.stageCount, {
-                count: protocol.stages.length,
-              })}
+              {stageCount}
             </Badge>
-            <CloseButton
-              title={intl.formatMessage(messages.closePreview)}
-              onClick={onClose}
-            />
           </div>
+          <CloseButton
+            title={intl.formatMessage(messages.closePreview)}
+            onClick={onClose}
+            className="low-wall:col-start-2 low-wall:row-start-1 me-3"
+          />
           <ScrollArea
+            className="low-wall:col-span-1 low-wall:col-start-1 low-wall:row-start-1 col-span-2"
             aria-labelledby={stagesId}
             nameWhenScrollableOnly
             viewportClassName="flex flex-col gap-3 px-4"
@@ -160,6 +174,14 @@ const OpenTemplate = ({ template, onClose, onUse }: OpenTemplateProps) => {
               if (event.key.startsWith('Arrow')) event.stopPropagation();
             }}
           >
+            <Badge
+              tone="neutral"
+              appearance="outline"
+              size="lg"
+              className="low-wall:inline-flex hidden shrink-0 self-start"
+            >
+              {stageCount}
+            </Badge>
             {short && questionBlock}
             {details && (
               <Paragraph intent="smallText" margin="none">
@@ -168,8 +190,13 @@ const OpenTemplate = ({ template, onClose, onUse }: OpenTemplateProps) => {
             )}
             <StageList protocol={protocol} />
           </ScrollArea>
-          <div className="shrink-0 px-4">
-            <Button color="primary" onClick={onUse} className="w-full">
+          <div className="col-span-2 px-4">
+            {/* Its name takes two lines in some languages. */}
+            <Button
+              color="primary"
+              onClick={onUse}
+              className="h-auto min-h-12 w-full leading-tight whitespace-normal"
+            >
               {intl.formatMessage(messages.startFromTemplate)}
             </Button>
           </div>

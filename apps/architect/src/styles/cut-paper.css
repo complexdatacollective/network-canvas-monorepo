@@ -19,6 +19,12 @@
   --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* A wall, from the laptop breakpoint, on which an open card between slim ones
+   would show less than 240px of its sheet's scrolling area. The open card then
+   covers the wall. The height is that of the wall itself, because banners above
+   the page take room from it too. */
+@custom-variant low-wall (@container template-wall (height < 620px));
+
 /* The list of templates. Below the laptop breakpoint it is an ordinary grid;
    from there the open card takes the room of the others, which become slim. */
 @utility paper-wall {
@@ -34,6 +40,9 @@
     --open-w: calc(
       100cqw - (var(--wall-columns) - 1) * (var(--slim-w) + var(--wall-gap))
     );
+    @variant low-wall {
+      --open-w: 100cqw;
+    }
     --sheet-w: clamp(236px, calc(var(--open-w) * 0.42), 420px);
     --card-name: clamp(15px, min(2.85cqw, 3.7cqh), 36px);
     --card-text: clamp(12.5px, min(1.4cqw, 1.82cqh), 16px);
@@ -61,6 +70,8 @@
   --art-height: max(20%, min(100%, var(--art-fit)));
   --art-x: 0px;
   --art-y: 0px;
+  /* Towards the end of the line, as a part of the drawing's own width. */
+  --art-shift: 0%;
 
   --cut-paper: oklch(var(--white));
   --cut-table: oklch(var(--platinum));
@@ -102,14 +113,21 @@
     &[data-mode='open'] {
       --art-height: max(24%, min(55%, var(--art-fit)));
       --art-x: var(--sheet-w);
+      @variant low-wall {
+        border-end-start-radius: 14px;
+        border-end-end-radius: 14px;
+      }
     }
     &[data-mode='band'] {
       --art-height: calc(var(--band-height) * 1%);
       --art-y: calc(var(--band-offset) * 1%);
     }
     &[data-mode='tall'] {
-      --art-height: calc(var(--slim-w) * var(--tall-width) * 0.0085);
-      --art-x: calc(var(--slim-w) * var(--tall-offset) * 0.01);
+      --art-height: max(
+        20%,
+        min(var(--slim-w) * var(--tall-width) * 0.0085, var(--art-fit))
+      );
+      --art-shift: calc(var(--tall-offset) / var(--tall-width) * -100%);
     }
     &[data-mode='corner'] {
       --art-height: max(22%, min(72%, var(--art-fit)));
@@ -198,11 +216,7 @@
     );
     --cut-e: var(--cut-paper);
     --cut-rim: oklch(var(--sea-green));
-    --cut-inside: color-mix(
-      in oklab,
-      oklch(var(--mustard)) 45%,
-      var(--cut-paper)
-    );
+    --cut-inside: oklch(var(--mustard));
   }
   &[data-template='life-transition-networks'] {
     --cut-ground: color-mix(
@@ -291,11 +305,16 @@
    its own direction and only changes its place. */
 @utility paper-art {
   --mirror: 1;
+  --art-end: 1;
 
+  @variant rtl {
+    --art-end: -1;
+  }
   &[data-mirrors] {
     direction: ltr;
     @variant rtl {
       --mirror: -1;
+      --art-end: 1;
       transform: scaleX(-1);
     }
   }
@@ -305,6 +324,7 @@
   position: absolute;
   bottom: var(--art-y);
   inset-inline-end: var(--art-x);
+  translate: calc(var(--art-shift) * var(--art-end));
   height: var(--art-height);
   aspect-ratio: 600 / 510;
   max-width: none;
@@ -312,7 +332,8 @@
   transition:
     height 0.6s var(--paper-ease),
     bottom 0.6s var(--paper-ease),
-    inset-inline-end 0.6s var(--paper-ease);
+    inset-inline-end 0.6s var(--paper-ease),
+    translate 0.6s var(--paper-ease);
 
   [data-live] & {
     will-change: transform;

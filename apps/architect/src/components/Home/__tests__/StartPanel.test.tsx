@@ -464,7 +464,7 @@ describe('<StartPanel /> complete list', () => {
     );
   });
 
-  it('closes when the last protocol goes', async () => {
+  it('closes when the last protocol goes, and stays closed when there is one again', async () => {
     useProtocolLibraryMock.mockReturnValue({
       protocols: makeRows(1),
       isLoaded: true,
@@ -478,6 +478,16 @@ describe('<StartPanel /> complete list', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: makeRows(1),
+      isLoaded: true,
+    });
+    rerender(<StartPanel {...callbacks} />);
+    expect(
+      screen.getByRole('button', { name: 'Manage protocols' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

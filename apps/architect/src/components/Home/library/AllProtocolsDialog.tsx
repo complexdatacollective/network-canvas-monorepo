@@ -21,7 +21,7 @@ const messages = defineMessages({
     defaultMessage:
       'Your protocols are saved only on this device. They are never uploaded to a server.',
     description:
-      'First paragraph of the Protocol Storage dialog: protocols are kept only on this device and never uploaded.',
+      'First paragraph in the dialog with all of the researcher’s protocols: protocols are kept only on this device and are never uploaded.',
   },
   becauseYourWorkIsStoredLocally: {
     id: 'architect.additional.home.libraryPanel.becauseYourWorkIsStoredLocally',
