@@ -40,8 +40,11 @@ const write = (file, source) => {
   writeFileSync(file, source);
 };
 
+/** The file from its first heading, without the note to authors above it. */
+const guideIn = (markdown) => markdown.replace(/^[^]*?(?=^##? )/m, '');
+
 const moduleOf = (markdown) =>
-  `${GENERATED}export default \`${markdown.replaceAll(/[\\`]|\$\{/g, '\\$&')}\`;\n`;
+  `${GENERATED}export default \`${guideIn(markdown).replaceAll(/[\\`]|\$\{/g, '\\$&')}\`;\n`;
 
 const loaderOf = (name, path) => {
   const load = `import('./guides/${path}.ts')`;

@@ -17,6 +17,7 @@ export const createValue = <T>(initial: T) => {
     readable,
     set: (next: T) => {
       value = next;
+      // A copy, because a listener may unsubscribe while this is running.
       for (const listener of Array.from(listeners)) listener();
     },
   };

@@ -97,7 +97,6 @@ const ProjectActions = ({
         intent: 'destructive',
         title,
         description: errorText(error),
-        actions: { primary: { label: 'OK', value: true } },
       }),
     [openDialog],
   );

@@ -1,9 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 import { protocolAsShown } from '@codaco/protocol-builder-core/derived/translationRows';
 
 import {
@@ -21,28 +17,11 @@ import Stages from './components/Stages.tsx';
 import SummaryContext from './components/SummaryContext.tsx';
 import { getCodebookIndex } from './helpers.ts';
 
-const messages = defineMessages({
-  heading: {
-    id: 'protocolBuilder.protocolSummary.page.heading',
-    defaultMessage: 'Protocol Summary',
-    description:
-      'Heading of the Protocol Summary page, a printable overview of the whole protocol.',
-  },
-});
-
-type ProtocolSummaryPageProps = Readonly<{
-  /** Whether the page has its own heading, which a host may show itself. */
-  showHeading?: boolean;
-}>;
-
 /**
  * The printable summary of the open protocol. The host loads
  * `protocol-summary.css` and hides its own bars in print.
  */
-export default function ProtocolSummaryPage({
-  showHeading = true,
-}: ProtocolSummaryPageProps) {
-  const intl = useAppIntl();
+export default function ProtocolSummaryPage() {
   const { adapter, protocol: source } = useEditorHost();
   const protocolId = useSyncExternalStore(
     source.subscribe,
@@ -69,15 +48,6 @@ export default function ProtocolSummaryPage({
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index }}
       >
-        {showHeading && (
-          <Heading
-            level="h1"
-            className="print:hidden"
-            {...routeFocusTargetProps}
-          >
-            {intl.formatMessage(messages.heading)}
-          </Heading>
-        )}
         {/* Attribute pills, each alone in a table cell, are drawn smaller. A
           pill in a line of text is left alone: it is already sized to the
           text, and a transform would leave its full width blank beside it. */}

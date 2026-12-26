@@ -1,10 +1,4 @@
-import {
-  createElement,
-  type ReactNode,
-  useCallback,
-  useRef,
-  useState,
-} from 'react';
+import { createElement, useCallback, useRef, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -45,12 +39,6 @@ const messages = defineMessages({
       'Cannot delete this resource because it is used within your interview. Remove any uses of the resource, and try again.',
     description:
       'Body of the dialog explaining that a resource used by a stage cannot be deleted until its uses are removed.',
-  },
-  oK: {
-    id: 'protocolBuilder.assetBrowser.assetBrowser.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses an informational or error dialog in the resource library.',
   },
   deleteResource: {
     id: 'protocolBuilder.assetBrowser.assetBrowser.deleteResource',
@@ -164,27 +152,6 @@ export default function ResourceLibrary({
     queueMicrotask(() => replaceInputRef.current?.click());
   }, []);
 
-  const acknowledge = useCallback(
-    (
-      intent: 'info' | 'destructive',
-      title: typeof messages.cannotDeleteResource,
-      description: ReactNode,
-    ) =>
-      void openDialog({
-        type: 'acknowledge',
-        intent,
-        title: createElement(AppMessage, { message: title }),
-        description,
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
-      }),
-    [openDialog],
-  );
-
   const handleReplaceFileChosen = async (file: File | undefined) => {
     setReplacingId(null);
     // A picker opened before the protocol went read-only is still open, and
@@ -199,11 +166,14 @@ export default function ResourceLibrary({
       mode: 'repairMissing',
     });
     if (outcome.status === 'failed') {
-      acknowledge(
-        'destructive',
-        messages.couldNotAddTheFile,
-        outcome.failure.message,
-      );
+      void openDialog({
+        type: 'acknowledge',
+        intent: 'destructive',
+        title: createElement(AppMessage, {
+          message: messages.couldNotAddTheFile,
+        }),
+        description: outcome.failure.message,
+      });
       return;
     }
     // The resource being repaired may already be in use, and Fresco drops
@@ -222,13 +192,16 @@ export default function ResourceLibrary({
         Object.hasOwn(protocol.getSnapshot().protocol.assetManifest ?? {}, id);
 
       if (inUse()) {
-        acknowledge(
-          'info',
-          messages.cannotDeleteResource,
-          createElement(AppMessage, {
+        void openDialog({
+          type: 'acknowledge',
+          intent: 'info',
+          title: createElement(AppMessage, {
+            message: messages.cannotDeleteResource,
+          }),
+          description: createElement(AppMessage, {
             message: messages.cannotDeleteThisResourceBecauseIt,
           }),
-        );
+        });
         return;
       }
 
@@ -265,7 +238,7 @@ export default function ResourceLibrary({
         },
       });
     },
-    [acknowledge, confirm, protocol, resources, undoScope],
+    [confirm, openDialog, protocol, resources, undoScope],
   );
 
   return (

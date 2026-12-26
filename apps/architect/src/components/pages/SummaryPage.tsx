@@ -41,7 +41,7 @@ const SummaryPage = () => {
           )}
         />
       </div>
-      <ProtocolSummaryPage showHeading={false} />
+      <ProtocolSummaryPage />
     </div>
   );
 };

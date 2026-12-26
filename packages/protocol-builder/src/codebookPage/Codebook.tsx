@@ -26,6 +26,7 @@ import {
 } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { scrollParent } from '@codaco/fresco-ui/utils/scrollParent';
 
 import type { CodebookVariableInlineEditorHandle } from '../codebook/components/CodebookVariableInlineEditor.tsx';
 import type { CodebookLink } from '../display/codebookLinks.ts';
@@ -70,7 +71,7 @@ import {
 import { type UndoScope, useCodebookDeletion } from './useCodebookDeletion.tsx';
 import { useCodebookEditors } from './useCodebookEditors.tsx';
 import { useCurrentSection } from './useCurrentSection.ts';
-import { scrollerOf, useCutAboveHeadings } from './useCutAboveHeadings.ts';
+import { useCutAboveHeadings } from './useCutAboveHeadings.ts';
 
 const messages = defineMessages({
   nothingMatches: {
@@ -178,7 +179,7 @@ const withAttributes = (
 
 /** The room that the page already leaves above what is scrolled into view. */
 const scrollPaddingAbove = (element: HTMLElement): number => {
-  const scroller = scrollerOf(element);
+  const scroller = scrollParent(element);
   return scroller === null
     ? 0
     : Number.parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;

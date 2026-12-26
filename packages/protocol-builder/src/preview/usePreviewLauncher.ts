@@ -1,10 +1,9 @@
-import { createElement, type ReactNode, useCallback, useState } from 'react';
+import { createElement, useCallback, useState } from 'react';
 
 import {
   createMessageError,
   defineMessages,
   formatMessageError,
-  type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import {
   AppErrorMessage,
@@ -19,12 +18,6 @@ import { useEditorHost } from '../host/EditorHostProvider.tsx';
 import { useSingleFlight } from '../stagePage/useSingleFlight.ts';
 
 const messages = defineMessages({
-  oK: {
-    id: 'protocolBuilder.preview.launcher.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog shown when the interview preview cannot open, because the browser blocked its window or opening it failed.',
-  },
   previewRefused: {
     id: 'protocolBuilder.preview.launcher.previewRefused',
     defaultMessage: 'The preview could not be opened',
@@ -85,24 +78,6 @@ export function usePreviewLauncher<TArgs extends unknown[]>(
 
   const run = useCallback(
     async (...args: TArgs) => {
-      const explain = (
-        intent: 'info' | 'destructive',
-        title: MessageDescriptor,
-        description: ReactNode,
-      ) =>
-        void openDialog({
-          type: 'acknowledge',
-          intent,
-          title: createElement(AppMessage, { message: title }),
-          description,
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
-        });
-
       const options = preview.options.getSnapshot();
       let refusal: string | null = null;
       const launchOf = (target: PreviewTarget): PreviewLaunch | null => {
@@ -124,18 +99,28 @@ export function usePreviewLauncher<TArgs extends unknown[]>(
             ? { kind: 'withdrawn' as const }
             : await preview.open(launch);
         if (refusal !== null) {
-          explain('info', messages.previewRefused, refusal);
+          void openDialog({
+            type: 'acknowledge',
+            intent: 'info',
+            title: createElement(AppMessage, {
+              message: messages.previewRefused,
+            }),
+            description: refusal,
+          });
           return;
         }
         if (kind === 'withdrawn') return;
         if (kind === 'popup-blocked') {
-          explain(
-            'info',
-            messages.previewPopupBlocked,
-            createElement(AppMessage, {
+          void openDialog({
+            type: 'acknowledge',
+            intent: 'info',
+            title: createElement(AppMessage, {
+              message: messages.previewPopupBlocked,
+            }),
+            description: createElement(AppMessage, {
               message: messages.yourBrowserBlockedThePreviewPopup,
             }),
-          );
+          });
           return;
         }
         recordEvent({
@@ -150,11 +135,12 @@ export function usePreviewLauncher<TArgs extends unknown[]>(
           formatMessageError(error.message, intl) !== undefined
             ? error.message
             : createMessageError(messages.failedToOpenPreview);
-        explain(
-          'destructive',
-          messages.previewFailed,
-          createElement(AppErrorMessage, { error: explained }),
-        );
+        void openDialog({
+          type: 'acknowledge',
+          intent: 'destructive',
+          title: createElement(AppMessage, { message: messages.previewFailed }),
+          description: createElement(AppErrorMessage, { error: explained }),
+        });
       } finally {
         setIsOpening(false);
       }

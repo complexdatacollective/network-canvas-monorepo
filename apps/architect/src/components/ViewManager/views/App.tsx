@@ -49,12 +49,6 @@ const messages = defineMessages({
     description:
       'Body of the error dialog shown when files the operating system launched Architect with could not be read. failedCount is the number of files that failed.',
   },
-  oK: {
-    id: 'architect.viewManager.views.app.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses an error dialog (launched file unreadable, or autosave failed).',
-  },
   autosaveFailed: {
     id: 'architect.viewManager.views.app.autosaveFailed',
     defaultMessage: 'Autosave failed',
@@ -91,12 +85,6 @@ const FileLaunchFailureReporter = () => {
               failedCount: failedCount,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
         });
       }
     };
@@ -122,12 +110,6 @@ const AutosaveFailureReporter = () => {
         description: createElement(AppMessage, {
           message: finalMessages.storageFailure,
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
       });
     };
 

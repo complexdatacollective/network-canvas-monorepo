@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 
+import { remPixels } from '../display/remPixels.ts';
 import {
   besideColumn,
   besideTarget,
@@ -47,9 +48,6 @@ const PANEL_REM = 30;
 const MIN_PANEL_REM = 18;
 /** The shortest the panel becomes to fit above or below a section, in rem. */
 const MIN_TALL_REM = 16;
-
-const remPixels = () =>
-  Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 /** The editor's content: the stage form, which the panel keeps clear of. */
 const contentColumn = (formId: string) =>

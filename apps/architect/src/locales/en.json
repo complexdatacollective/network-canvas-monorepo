@@ -19,10 +19,6 @@
     "defaultMessage": "In order to open it, you will need to install a version of Architect that supports schema version {value1}.",
     "description": "Second paragraph of the error dialog for a protocol made for a newer schema. value1 is the schema version number of the protocol; it is the version of the protocol file format, not of the app."
   },
-  "architect.additional.protocolOpenDialogs.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses an error or warning dialog shown when opening a protocol."
-  },
   "architect.additional.protocolOpenDialogs.pleaseSeeOurDocumentationOnProtocol": {
     "defaultMessage": "Please see our <ExternalLink> documentation on protocol schemas </ExternalLink> to locate an appropriate version, and for further information on this topic.",
     "description": "Last paragraph of the error dialog for a protocol made for a newer schema. The <ExternalLink> tag wraps the words that link to the documentation on protocol schemas."
@@ -419,10 +415,6 @@
     "defaultMessage": "Node types",
     "description": "Row label in the protocol info dialog, followed by the number of node types in the protocol's codebook."
   },
-  "architect.home.libraryPanel.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses an information or error dialog on the start screen."
-  },
   "architect.home.libraryPanel.open": {
     "defaultMessage": "Open",
     "description": "Menu item on a protocol row of the start screen that opens that protocol for editing."
@@ -683,10 +675,6 @@
     "defaultMessage": "Export",
     "description": "Toolbar button that opens a menu of ways to get the protocol out of Architect: Download (save it as a file) and Send to Interviewer."
   },
-  "architect.projectNav.projectActions.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the dialog reporting the result of saving the protocol to source."
-  },
   "architect.projectNav.projectActions.protocolSourceSaved": {
     "defaultMessage": "Protocol source saved",
     "description": "Title of the dialog confirming the protocol was written to the source files."
@@ -863,10 +851,6 @@
     "defaultMessage": "Your protocol wasn’t sent to Interviewer",
     "description": "Title of the dialog shown when \"Send to Interviewer\" (an item in the Export menu), which opens Interviewer (the app that runs interviews) in a new browser tab and passes it the protocol, did not manage to pass it on."
   },
-  "architect.sendToInterviewer.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that closes the dialog explaining why the protocol was not sent to Interviewer."
-  },
   "architect.sendToInterviewer.unresolvedAssets": {
     "defaultMessage": "These resources could not be read, so your protocol was not sent: {assetList}. Add the files again in Resources, then send the protocol.",
     "description": "Body of the dialog shown when the protocol could not be sent to Interviewer because some of its resources (images, audio, video or other files added to the protocol) could not be read. assetList is a list of the resource names. Resources is the name of the page where they are managed."
@@ -903,10 +887,6 @@
     "defaultMessage": "Discard unsaved stage changes?",
     "description": "Title of the confirmation dialog shown when the researcher cancels or leaves the stage editor while the stage has unsaved changes."
   },
-  "architect.stageEditor.stageEditor.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the Stage not found dialog."
-  },
   "architect.stageEditor.stageEditor.stageNotFound": {
     "defaultMessage": "Stage not found",
     "description": "Title of the info dialog shown when the researcher opens the address of a stage that no longer exists in the protocol."
@@ -926,10 +906,6 @@
   "architect.storageUnavailableBanner.downloadNetcanvas": {
     "defaultMessage": "Download .netcanvas",
     "description": "Button in the storage-unavailable banner. Downloads the protocol as a .netcanvas file so work is not lost. The extension .netcanvas is the file format name and stays as it is."
-  },
-  "architect.storageUnavailableBanner.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the dialogs shown after a failed attempt to download the protocol from the storage-unavailable banner."
   },
   "architect.storageUnavailableBanner.someAssetsCouldNotBeExported": {
     "defaultMessage": "Some resources could not be read",
@@ -999,10 +975,6 @@
     "defaultMessage": "{browserName} rarely removes Network Canvas data automatically, but data stored in a browser tab is not guaranteed. Use the install icon in the browser's address bar to install Architect now and protect your protocols from being deleted.",
     "description": "Warning banner at the top of the screen shown when Architect is running in a browser tab rather than installed, because the browser could delete the stored protocols. browserName is the browser, e.g. Chrome. For browsers that rarely delete data; no install button is available, so it tells the researcher to use the address bar install icon."
   },
-  "architect.utility.utils.downloadActiveProtocol.oK": {
-    "defaultMessage": "OK",
-    "description": "Label of the button that closes the dialog explaining why a protocol download failed or was refused."
-  },
   "architect.utility.utils.downloadActiveProtocol.someAssetsCouldNotBeExported": {
     "defaultMessage": "Some resources could not be read",
     "description": "Title of the dialog shown when downloading the protocol is refused because some uploaded resources could not be read."
@@ -1026,9 +998,5 @@
   "architect.viewManager.views.app.launchedCouldNotBeRead": {
     "defaultMessage": "{failedCount, plural, one {The launched file could not be read. It may have been moved, deleted, or become unavailable since it was opened.} other {# launched files could not be read. They may have been moved, deleted, or become unavailable since they were opened.}}",
     "description": "Body of the error dialog shown when files the operating system launched Architect with could not be read. failedCount is the number of files that failed."
-  },
-  "architect.viewManager.views.app.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses an error dialog (launched file unreadable, or autosave failed)."
   }
 }

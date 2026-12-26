@@ -18,7 +18,6 @@ import {
 import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
 import {
   collectLocalizedStrings,
-  type CurrentProtocol,
   type LanguageChange,
   type LocaleTag,
   type LocalizedStringHit,
@@ -133,17 +132,9 @@ const messages = defineMessages({
     description:
       'Title of the dialog shown when a change to the languages of a protocol, such as adding a language, could not be saved. The reason is given under it.',
   },
-  close: {
-    id: 'protocolBuilder.languages.languageActions.close',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog shown when a change to the languages of a protocol could not be saved.',
-  },
 });
 
 const NO_TEXTS: readonly LocalizedStringHit[] = [];
-
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
 
 const followUnchanged = () => ({ rewrite: unchangedText });
 
@@ -207,7 +198,7 @@ export const useLanguageActions = (
   const intl = useAppIntl();
   const host = useEditorHost();
   const { openDialog, confirm } = useDialog();
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const languageName = useLanguageName();
   const offerBaseLanguage = useBaseLanguageOffer();
   const declared = protocol.localization.locales;
@@ -311,9 +302,6 @@ export const useLanguageActions = (
         intent: 'destructive',
         title: intl.formatMessage(messages.notSaved),
         description: <AppErrorMessage error={failure} />,
-        actions: {
-          primary: { label: intl.formatMessage(messages.close), value: true },
-        },
         finalFocus,
       });
     },

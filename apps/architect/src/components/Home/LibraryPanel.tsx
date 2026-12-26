@@ -212,12 +212,6 @@ const messages = defineMessages({
     description:
       'Body of the dialog shown when downloading a protocol is stopped because some resource files could not be read. value1 is the protocol name; assetList is the list of unreadable resource files.',
   },
-  oK: {
-    id: 'architect.home.libraryPanel.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses an information or error dialog on the start screen.',
-  },
   downloadFailed: {
     id: 'architect.home.libraryPanel.downloadFailed',
     defaultMessage: 'Download failed',
@@ -906,12 +900,6 @@ const LibraryPanel = ({
             description: createElement(DownloadRefusalMessage, {
               problem: error.problem,
             }),
-            actions: {
-              primary: {
-                label: createElement(AppMessage, { message: messages.oK }),
-                value: true,
-              },
-            },
             finalFocus: resolveFocus,
           });
           return;
@@ -933,12 +921,6 @@ const LibraryPanel = ({
                 assetList: { list: error.assetNames },
               }),
             }),
-            actions: {
-              primary: {
-                label: createElement(AppMessage, { message: messages.oK }),
-                value: true,
-              },
-            },
             finalFocus: resolveFocus,
           });
           return;
@@ -959,12 +941,6 @@ const LibraryPanel = ({
               value1: name,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
           finalFocus: resolveFocus,
         });
       } finally {
@@ -1028,12 +1004,6 @@ const LibraryPanel = ({
               value1: protocol.name,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
           finalFocus: resolveFocus,
         });
       }
@@ -1143,12 +1113,6 @@ const LibraryPanel = ({
           </Paragraph>
         </>
       ),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: messages.oK }),
-          value: true,
-        },
-      },
     });
   }, [openDialog]);
   const handleClearAll = useCallback(async () => {
@@ -1186,12 +1150,6 @@ const LibraryPanel = ({
         description: createElement(AppMessage, {
           message: messages.architectSStoredDataCouldNotBe,
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
       });
     }
   }, [openDialog]);

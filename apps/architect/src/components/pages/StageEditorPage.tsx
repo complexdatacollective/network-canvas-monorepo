@@ -77,11 +77,6 @@ const messages = defineMessages({
     description:
       'Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview.',
   },
-  oK: {
-    id: 'architect.stageEditor.stageEditor.oK',
-    defaultMessage: 'OK',
-    description: 'Button that dismisses the Stage not found dialog.',
-  },
   discardUnsavedStageChanges: {
     id: 'architect.stageEditor.stageEditor.discardUnsavedStageChanges',
     defaultMessage: 'Discard unsaved stage changes?',
@@ -165,12 +160,6 @@ const StageEditorRoute = () => {
       description: createElement(AppMessage, {
         message: messages.thatStageNoLongerExistsIt,
       }),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: messages.oK }),
-          value: true,
-        },
-      },
     });
     setLocation('/protocol');
   }, [openDialog, setLocation, stageMissing]);

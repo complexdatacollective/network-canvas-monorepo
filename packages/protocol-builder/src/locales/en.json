@@ -375,10 +375,6 @@
     "defaultMessage": "Import resource",
     "description": "Heading of the section of the resource library where the researcher uploads a new resource (image, video, audio, network data, GeoJSON or API key)."
   },
-  "protocolBuilder.assetBrowser.assetBrowser.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses an informational or error dialog in the resource library."
-  },
   "protocolBuilder.assetBrowser.assetBrowser.resourceLibrary": {
     "defaultMessage": "Resource library",
     "description": "Heading of the section listing all resources (uploaded files and API keys) stored in the protocol."
@@ -415,10 +411,6 @@
     "defaultMessage": "No resources to display.",
     "description": "Message shown in place of the resource cards when no resources match the selected filter or the protocol has none."
   },
-  "protocolBuilder.assetBrowser.duplicateRowsWarning.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the duplicate-rows warning dialog."
-  },
   "protocolBuilder.assetBrowser.preview.closePreview": {
     "defaultMessage": "Close preview",
     "description": "Button in the footer of the resource preview dialog that closes the dialog."
@@ -454,10 +446,6 @@
   "protocolBuilder.assetBrowser.useExternalDataDownload.downloadFailed": {
     "defaultMessage": "Download failed",
     "description": "Title of the error dialog shown when downloading a resource file from the resource library fails."
-  },
-  "protocolBuilder.assetBrowser.useExternalDataDownload.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the download-failed error dialog."
   },
   "protocolBuilder.assetMetadata.apikey": {
     "defaultMessage": "API key",
@@ -2733,11 +2721,11 @@
   },
   "protocolBuilder.copyButton.copied": {
     "defaultMessage": "Copied!",
-    "description": "Label of a button that copies technical details, for the two seconds after they have been copied to the clipboard."
+    "description": "Label of a button that copies something, such as technical details or an API key, for the two seconds after it has been copied to the clipboard."
   },
   "protocolBuilder.copyButton.couldNotCopy": {
     "defaultMessage": "Could not copy",
-    "description": "Label of a button that copies technical details, for the two seconds after the browser refused to copy them to the clipboard."
+    "description": "Label of a button that copies something, such as technical details or an API key, for the two seconds after the browser refused to copy it to the clipboard."
   },
   "protocolBuilder.createLayoutDialog.nameHint": {
     "defaultMessage": "The columns for node positions in exported data are named after the layout.",
@@ -4131,10 +4119,6 @@
     "defaultMessage": "Error: {value1} is not formatted correctly",
     "description": "Title of the error dialog shown when an imported data file is invalid. value1 is the file name."
   },
-  "protocolBuilder.form.autoFileDrop.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the error dialog shown when a file import fails."
-  },
   "protocolBuilder.form.autoFileDrop.thatFileCouldNotBeAdded": {
     "defaultMessage": "That file could not be added",
     "description": "Title of the error dialog shown when importing a file as a resource fails for a reason other than invalid data formatting."
@@ -5015,10 +4999,6 @@
     "defaultMessage": "Only the words of each case can be changed here.",
     "description": "Note in the settings of conditional text or of a conditional section, where its rules and cases are shown but cannot be changed."
   },
-  "protocolBuilder.inputControl.label": {
-    "defaultMessage": "Input control",
-    "description": "Label of the drop-down list in which the researcher chooses how the participant answers a field of a form: a text box, a slider, a set of buttons."
-  },
   "protocolBuilder.integerField.notAWholeNumber": {
     "defaultMessage": "This has to be a whole number of people.",
     "description": "Refusal shown against a box that counts people when the researcher has typed something that is not a whole number — a decimal on its way to being one, or a stray character. Every control this rule guards counts people, which is why the sentence names them rather than saying \"a whole number\"."
@@ -5330,10 +5310,6 @@
   "protocolBuilder.languages.languageActions.chooseOne": {
     "defaultMessage": "Choose a language.",
     "description": "Error when the dialog that records the translations of a protocol language as another language is submitted without a language."
-  },
-  "protocolBuilder.languages.languageActions.close": {
-    "defaultMessage": "OK",
-    "description": "Button that closes the dialog shown when a change to the languages of a protocol could not be saved."
   },
   "protocolBuilder.languages.languageActions.languageLabel": {
     "defaultMessage": "Language",
@@ -9587,10 +9563,6 @@
     "defaultMessage": "Failed to open preview",
     "description": "Fallback body of the Preview Failed dialog, used when the error gives no more specific reason that could be shown instead."
   },
-  "protocolBuilder.preview.launcher.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that closes the dialog shown when the interview preview cannot open, because the browser blocked its window or opening it failed."
-  },
   "protocolBuilder.preview.launcher.previewFailed": {
     "defaultMessage": "Preview Failed",
     "description": "Title of the error dialog shown when opening the preview window failed unexpectedly."
@@ -9858,10 +9830,6 @@
   "protocolBuilder.protocolSummary.layouts.setBy": {
     "defaultMessage": "Created on",
     "description": "Row label in the table for one layout in the printable protocol summary. The row lists the stages on which participants or the automatic layout place nodes in the layout, so the layout is created there. Read by the researcher and by anyone they share the printed summary with."
-  },
-  "protocolBuilder.protocolSummary.page.heading": {
-    "defaultMessage": "Protocol Summary",
-    "description": "Heading of the Protocol Summary page, a printable overview of the whole protocol."
   },
   "protocolBuilder.protocolSummary.protocolCard.lastModified": {
     "defaultMessage": "Last Modified: {value1}",

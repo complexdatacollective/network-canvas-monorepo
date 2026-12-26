@@ -20,12 +20,6 @@ const utilityMessages = defineMessages({
     description:
       'Title of the dialog shown when downloading the protocol is refused because some uploaded resources could not be read.',
   },
-  oK: {
-    id: 'architect.utility.utils.downloadActiveProtocol.oK',
-    defaultMessage: 'OK',
-    description:
-      'Label of the button that closes the dialog explaining why a protocol download failed or was refused.',
-  },
   yourProtocolCouldNotBeDownloaded: {
     id: 'architect.utility.utils.downloadActiveProtocol.yourProtocolCouldNotBeDownloaded',
     defaultMessage: 'Your protocol could not be downloaded',
@@ -74,12 +68,6 @@ const runDownload = async (
         description: createElement(DownloadRefusalMessage, {
           problem: result.problem,
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: utilityMessages.oK }),
-            value: true,
-          },
-        },
       });
       return false;
     }
@@ -95,12 +83,6 @@ const runDownload = async (
             assetList: { list: result.assetNames },
           }),
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: utilityMessages.oK }),
-            value: true,
-          },
-        },
       });
       return false;
     }
@@ -119,12 +101,6 @@ const runDownload = async (
       description: createElement(AppMessage, {
         message: utilityMessages.somethingWentWrongWhilePreparingThe,
       }),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: utilityMessages.oK }),
-          value: true,
-        },
-      },
     });
     return false;
   }

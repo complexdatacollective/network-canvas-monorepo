@@ -26,11 +26,6 @@ const messages = defineMessages({
     description:
       'Second paragraph of the duplicate-rows warning dialog, advising the researcher to remove duplicate rows from the CSV file before importing it.',
   },
-  oK: {
-    id: 'protocolBuilder.assetBrowser.duplicateRowsWarning.oK',
-    defaultMessage: 'OK',
-    description: 'Button that dismisses the duplicate-rows warning dialog.',
-  },
 });
 
 /**
@@ -82,12 +77,6 @@ export const warnAboutDuplicateRows = (
         </Paragraph>
       </>
     ),
-    actions: {
-      primary: {
-        label: createElement(AppMessage, { message: messages.oK }),
-        value: true,
-      },
-    },
     ...(finalFocus ? { finalFocus } : {}),
   });
 };

@@ -8,13 +8,14 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
-import { TableBody, TableCell, TableRow } from '@codaco/fresco-ui/Table';
+import { TableBody } from '@codaco/fresco-ui/Table';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import type { LayoutWithUsage } from '../display/codebookUsage.ts';
 import ReadOnlyAddButton from '../host/ReadOnlyAddButton.tsx';
 import {
   describeUsage,
+  EmptySectionRow,
   Nothing,
   RowDetails,
   RowFrame,
@@ -141,16 +142,9 @@ const LayoutsSectionRows = ({
         }
       />
       {expanded && section.layouts.length === 0 && (
-        <TableRow className="h-auto transition-none hover:bg-transparent!">
-          <TableCell
-            colSpan={columns.length}
-            className="w-auto px-4 py-4 text-sm whitespace-normal"
-          >
-            <Paragraph emphasis="muted" margin="none">
-              {intl.formatMessage(messages.none)}
-            </Paragraph>
-          </TableCell>
-        </TableRow>
+        <EmptySectionRow columnCount={columns.length}>
+          {intl.formatMessage(messages.none)}
+        </EmptySectionRow>
       )}
       {expanded &&
         section.layouts.map((layout) => (

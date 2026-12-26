@@ -99,12 +99,6 @@ const messages = defineMessages({
     description:
       'Body of the error dialog shown when writing the protocol to the source files failed. protocolName is the protocol name; technical details follow below it.',
   },
-  oK: {
-    id: 'architect.projectNav.projectActions.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses the dialog reporting the result of saving the protocol to source.',
-  },
   protocolSourceSaved: {
     id: 'architect.projectNav.projectActions.protocolSourceSaved',
     defaultMessage: 'Protocol source saved',
@@ -371,12 +365,6 @@ const ProjectActions = ({
             />
           ),
           children: <ProtocolFailureDetails detail={detail} />,
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
         });
         return;
       }
@@ -397,12 +385,6 @@ const ProjectActions = ({
             removedCount: result.removedAssets.length,
           },
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
       });
     } catch (error) {
       const { message } = reportError(error);
@@ -419,12 +401,6 @@ const ProjectActions = ({
           />
         ),
         children: <ProtocolFailureDetails detail={message} />,
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
       });
     } finally {
       setIsSavingSource(false);

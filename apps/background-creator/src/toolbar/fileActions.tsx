@@ -59,7 +59,6 @@ async function acknowledge(
     description,
     intent: 'warning',
     children,
-    actions: { primary: { label: 'OK', value: true } },
   });
 }
 

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 /**
- * Publishes one element's own height on the document root, under `variable`,
- * for parts of the page laid out around it that are not inside it.
+ * Publishes one element's own height on `scope`, the document root unless one
+ * is given, under `variable`, for parts of the page laid out around it that
+ * are not inside it.
  *
  * Measured rather than declared, for blocks whose height is not a number a
  * stylesheet could carry: what they hold changes from screen to screen, their
@@ -28,22 +29,32 @@ type BlockReach<T extends HTMLElement> = (element: T, height: number) => number;
 
 const ownHeight = (_element: HTMLElement, height: number): number => height;
 
+/**
+ * The element that carries the variable, for readers that are all inside it.
+ * Nothing is published where it is `null`. Declare it at module level, as with
+ * `BlockReach`.
+ */
+type BlockScope<T extends HTMLElement> = (element: T) => HTMLElement | null;
+
+const documentRoot = (): HTMLElement => document.documentElement;
+
 export function usePublishedBlockHeight<T extends HTMLElement = HTMLElement>(
   variable: string,
   reach: BlockReach<T> = ownHeight,
+  scope: BlockScope<T> = documentRoot,
 ): RefObject<T | null> {
   const element = useRef<T>(null);
 
   useLayoutEffect(() => {
     const target = element.current;
-    if (!target) return undefined;
+    const root = target && scope(target);
+    if (!target || !root) return undefined;
 
-    const root = document.documentElement;
     const publish = (height: number) => {
       if (height <= 0) return;
       const value = `${reach(target, height)}px`;
-      // Setting the variable restyles the whole document, so it is set only
-      // when it changes.
+      // Setting the variable restyles all that is inside `root`, so it is set
+      // only when it changes.
       if (root.style.getPropertyValue(variable) === value) return;
       root.style.setProperty(variable, value);
     };
@@ -68,7 +79,7 @@ export function usePublishedBlockHeight<T extends HTMLElement = HTMLElement>(
       observer.disconnect();
       root.style.removeProperty(variable);
     };
-  }, [variable, reach]);
+  }, [variable, reach, scope]);
 
   return element;
 }

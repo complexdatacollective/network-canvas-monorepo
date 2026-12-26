@@ -12,6 +12,7 @@ import {
   OrderedList,
   UnorderedList,
 } from '@codaco/fresco-ui/typography/UnorderedList';
+import { isLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   type ContextualAttribute,
   contextualAttributeDefinition,
@@ -247,12 +248,6 @@ const directionLabel = (direction: string | undefined, intl: IntlShape) =>
 const renderProperty = (content: ReactNode) => () => content;
 
 const renderSmall = (chunks: ReactNode[]) => <small>{chunks}</small>;
-
-const isLocalizedString = (value: unknown): value is LocalizedString =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  Object.values(value).every((text) => typeof text === 'string');
 
 const renderLocalizedText = (text: unknown) =>
   isLocalizedString(text) ? <SummaryMarkdown value={text} /> : null;

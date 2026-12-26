@@ -6,6 +6,7 @@ import type {
   Stage,
 } from '@codaco/protocol-validation';
 
+import { createValue } from '../host/createValue.ts';
 import type { Readable } from '../host/editorHost.ts';
 import {
   NOTHING_STAGED,
@@ -64,25 +65,15 @@ const CLOSED: OpenStageDraft = Object.freeze({
 });
 
 export function createOpenStageStore(): OpenStageStore {
-  const listeners = new Set<() => void>();
-  let draft = CLOSED;
+  const { readable, set } = createValue(CLOSED);
   let registered: OpenStage | null = null;
 
   const announce = (next: OpenStageDraft) => {
-    if (next === draft) return;
-    draft = next;
-    // A copy, because a listener may unsubscribe while this is running.
-    for (const listener of Array.from(listeners)) listener();
+    if (next !== readable.getSnapshot()) set(next);
   };
 
   return {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    getSnapshot: () => draft,
+    ...readable,
     publish: announce,
     close: () => announce(CLOSED),
     registerStage: (stageId, carry) => {

@@ -497,8 +497,6 @@ const useTableForm = () => {
   return formStore;
 };
 
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
-
 /** Reads the protocol as it is when the answer is called. */
 const useGetProtocol = () => {
   const { protocol } = useEditorHost();
@@ -692,7 +690,7 @@ export const useTranslationDraft = ({
  * that the language falls back to, places the field.
  */
 export const useUsedInTable = (row: TranslationRow, locale: LocaleTag) => {
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   return useFormStore((form) =>
     expectedLocalesOf(
       row.path,
@@ -707,7 +705,7 @@ export const useUsedInTable = (row: TranslationRow, locale: LocaleTag) => {
  * only when a cell changes what is there.
  */
 export const useInTableAt = (path: readonly (string | number)[]): unknown => {
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   return useFormStore((form) =>
     valueAtPath(protocolInTable(protocol, form.getFormValues()), path),
   );
@@ -813,7 +811,7 @@ export const useDefinitionsInTable = (
   const formStore = useTableForm();
   const words = useWords();
   const getProtocol = useGetProtocol();
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const groups = useEditorProtocol(translationGroupsOf);
   const stableOwner = useStablePath(owner);
   const cellPath = useStablePath(cell?.path);

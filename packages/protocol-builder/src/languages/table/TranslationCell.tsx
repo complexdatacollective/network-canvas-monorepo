@@ -41,7 +41,6 @@ import {
   type LocaleTag,
   type LocalizedString,
   type LocalizedStringFormat,
-  type CurrentProtocol,
   getStageNodeTypes,
   type Stage,
 } from '@codaco/protocol-validation';
@@ -267,8 +266,6 @@ const cellMarkdownComponents = {
   h5: headingAsParagraph('h4'),
   h6: headingAsParagraph('h4'),
 };
-
-const wholeProtocol = (protocol: CurrentProtocol) => protocol;
 
 /** The file a block names, as the protocol being translated holds it. */
 const useProtocolAsset = (assetId: string) =>
@@ -1240,7 +1237,7 @@ const useDynamicSite = (
   site: DynamicMessageSite;
   owner: EditorOwner | null;
 }> => {
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const stablePath = useStablePath(path);
   const history = useCellLogicHistory(path, locale);
   const definitions = useDefinitionsInTable(
@@ -1453,7 +1450,7 @@ const FormContentCell = ({
   ...props
 }: TranslationCellProps & { formPath: TranslationRow['path'] }) => {
   const { row, locale, localization, labelledBy } = props;
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const { site, owner } = useDynamicSite(row.path, 'formField', locale);
   // The levels of heading that the form's declaration allows, as the stage
   // editor offers them.
@@ -1811,7 +1808,7 @@ const CellWordingSlot = ({
   localization: ProtocolLocalization;
   children: ReactNode;
 }>) => {
-  const protocol = useEditorProtocol(wholeProtocol);
+  const protocol = useEditorProtocol();
   const codebook = protocol.codebook;
   const stages = protocol.stages;
   const source = useMemo(

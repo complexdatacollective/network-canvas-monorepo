@@ -7,7 +7,7 @@ import {
   resolveNodeShapeReference,
 } from '@codaco/protocol-validation';
 
-import { resolveProtocolColor } from './resolveProtocolColor.ts';
+import { protocolColor } from '../protocolColor.ts';
 
 type EntityIconSize = 'default' | 'small' | 'tiny';
 
@@ -56,9 +56,9 @@ const graphicVariants = cva({
 
 const edgeIconStyle = (
   color: ColorReference,
-): React.CSSProperties & Record<`--${string}`, string> => ({
-  '--icon-tone-primary': resolveProtocolColor(color, { dark: true }),
-  '--icon-tone-secondary': resolveProtocolColor(color),
+): React.CSSProperties & Record<`--${string}`, string | undefined> => ({
+  '--icon-tone-primary': protocolColor(color, { dark: true }),
+  '--icon-tone-secondary': protocolColor(color),
 });
 
 const renderIcon = ({
