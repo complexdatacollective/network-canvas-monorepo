@@ -82,6 +82,7 @@ export async function generateSyntheticSessions(
       protocol.protocol.localization,
     ),
     localization: protocol.protocol.localization,
+    protocolName: protocol.name,
   };
   const generated: GeneratedRow[] = [];
 
@@ -89,10 +90,12 @@ export async function generateSyntheticSessions(
     let completedCount = 0;
 
     for (let i = 0; i < count; i++) {
+      const id = uuid();
       const { network, stageMetadata, currentStep, droppedOut } =
-        generateNetwork(genOptions);
+        generateNetwork({ ...genOptions, interviewId: id });
 
       const session = await createSession({
+        id,
         protocolHash,
         protocolName: protocol.name,
         caseId: `synthetic-${uuid()}`,
@@ -132,6 +135,7 @@ export async function generateSyntheticSessions(
         for (const row of toFix) {
           const { network, stageMetadata, currentStep } = generateNetwork({
             ...genOptions,
+            interviewId: row.sessionId,
             simulateDropOut: false,
           });
           await updateSession(row.sessionId, {

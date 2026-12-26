@@ -378,7 +378,11 @@ describe('a schema 8 interview written by this app', () => {
     const before = await rawRow('sessions', 'session-b');
 
     await expect(
-      markSessionUnfinished('session-b', { stages: [], codebook: {} }),
+      markSessionUnfinished('session-b', {
+        stages: [],
+        codebook: {},
+        localization: { defaultLocale: 'en', locales: ['en'] },
+      }),
     ).rejects.toThrow(/not at schema 9/);
     expect(await rawRow('sessions', 'session-b')).toEqual(before);
   });

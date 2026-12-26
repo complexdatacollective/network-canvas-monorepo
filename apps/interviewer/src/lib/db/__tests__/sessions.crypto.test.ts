@@ -541,6 +541,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -568,6 +569,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: stagesWithFinishRoute,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -611,10 +613,11 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
       });
       const protocol = {
         stages,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           ego: { variables: { [born]: { name: 'born', type: 'datetime' } } },
         },
-      } satisfies Pick<CurrentProtocol, 'stages' | 'codebook'>;
+      } satisfies Pick<CurrentProtocol, 'stages' | 'codebook' | 'localization'>;
       await markSessionFinished(created.id, finish);
       await markSessionUnfinished(created.id, protocol);
       expect((await getSession(created.id))?.currentStep).toBe(0);
@@ -641,6 +644,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: stagesWithNoActiveAuthoredStage,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -662,6 +666,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -738,6 +743,7 @@ describe('sessions repo — finish stage and outcome', () => {
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const raw = await db.sessions.get(created.id);
@@ -784,6 +790,7 @@ describe('sessions repo — finish stage and outcome', () => {
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
     const reopened = await db.sessions.get(created.id);
     expect(reopened?.finishedAt).toBeNull();

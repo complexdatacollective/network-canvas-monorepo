@@ -43,6 +43,7 @@ import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-s
 import {
   getLocaleMetadata,
   type LocalizationDeclaration,
+  resolveProtocolLocale,
 } from '@codaco/protocol-validation';
 import { Interviewer8Frame } from '~/components/Interviewer8Frame';
 import { offlineMessages } from '~/components/offlineMessages';
@@ -560,6 +561,15 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
         protocol.protocol,
         session.network,
         interviewDate(session.finishedAt),
+        {
+          interviewId: session.id,
+          protocolName: protocol.protocol.name,
+          interviewLanguage: resolveProtocolLocale(
+            null,
+            requestedLocales,
+            protocol.protocol.localization,
+          ),
+        },
       );
       const hasNoAvailableAuthoredStage =
         lastAvailableStage === undefined && protocol.protocol.stages.length > 0;
@@ -618,6 +628,7 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
     getAuthorizedInterviewId,
     setAuthorizedInterviewId,
     reviewRequested,
+    requestedLocales,
     isLiveRoute,
     writeStates,
   ]);

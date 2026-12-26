@@ -96,6 +96,7 @@ export async function getSessionsForExport(
 }
 
 export async function createSession(args: {
+  id?: string;
   protocolHash: string;
   protocolName: string;
   caseId: string;
@@ -126,7 +127,7 @@ export async function markSessionFinished(
 
 export async function markSessionUnfinished(
   id: string,
-  protocol: Pick<CurrentProtocol, 'stages' | 'codebook'>,
+  protocol: Pick<CurrentProtocol, 'stages' | 'codebook' | 'localization'>,
 ): Promise<void> {
   return dexieSessions.markSessionUnfinished(id, protocol);
 }

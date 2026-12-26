@@ -7,8 +7,12 @@ import {
   type SessionFinish,
 } from '@codaco/interview';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  resolveProtocolLocale,
+} from '@codaco/protocol-validation';
 import type { NcNetwork } from '@codaco/shared-consts';
+import { browserLanguages } from '~/i18n/preference';
 
 import { db } from './db';
 import {
@@ -303,6 +307,8 @@ export async function getSessionsForExport(
 }
 
 export async function createSession(args: {
+  /** The session's ID, for a caller that already used it. */
+  id?: string;
   protocolHash: string;
   protocolName: string;
   caseId: string;
@@ -311,7 +317,7 @@ export async function createSession(args: {
 }): Promise<StoredSession> {
   const now = new Date().toISOString();
   const session: StoredSession = {
-    id: uuid(),
+    id: args.id ?? uuid(),
     protocolHash: args.protocolHash,
     protocolName: args.protocolName,
     caseId: args.caseId,
@@ -504,7 +510,7 @@ export function markSessionFinished(
  */
 export function markSessionUnfinished(
   id: string,
-  protocol: Pick<CurrentProtocol, 'stages' | 'codebook'>,
+  protocol: Pick<CurrentProtocol, 'stages' | 'codebook' | 'localization'>,
 ): Promise<void> {
   return enqueueSessionMutation(id, async () => {
     const existingRow = await db.sessions.get(id);
@@ -525,6 +531,15 @@ export function markSessionUnfinished(
       existing.network,
       // The finish is being undone, so the interview reads today's date again.
       interviewDate(null),
+      {
+        interviewId: id,
+        protocolName: existing.protocolName,
+        interviewLanguage: resolveProtocolLocale(
+          null,
+          browserLanguages(),
+          protocol.localization,
+        ),
+      },
     );
     const currentStep = lastAvailableStage ?? 0;
     const { progress } = getInterviewProgress(protocol.stages, currentStep);
