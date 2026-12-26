@@ -189,6 +189,10 @@ each one in the same way as an attribute of its type:
   the interview started and finished, not the participant's time zone, so for
   an interview that finished near midnight the date can differ from the date
   that the participant saw.
+- **The interview's own values**: a dynamic attribute or a Label can use the ID
+  of the interview and the name of the protocol, which the exporter reads from
+  the export input. It cannot use the language of the interview, which is not
+  saved with the interview.
 - **No value**: the CSV cells are empty, including the cell of every option of a
   Categorical dynamic attribute, and GraphML has no `<data>` element. The column
   and the `<key>` are always declared.

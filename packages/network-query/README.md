@@ -4,11 +4,13 @@ utility for querying against a network
 
 ## Methods
 
-### `createInterviewReads({ network, codebook, today })`
+### `createInterviewReads({ network, codebook, today, interviewValues })`
 
-Returns what rules can read of an interview: its whole network, its codebook
-and today's date (`YYYY-MM-DD`). Create it again when any of the three
-changes. The other methods take `reads`, which is `{ interview, functions }`:
+Returns what rules can read of an interview: its whole network, its codebook,
+today's date (`YYYY-MM-DD`), and its own values. `interviewValues` is
+`{ interviewId, protocolName, interviewLanguage }`. Leave out a value that is
+not known, and rules then treat it as missing. Create the object again when
+anything in it changes. The other methods take `reads`, which is `{ interview, functions }`:
 this object, and the functions of the stage that contains the rules.
 
 ### `getQuery(query)(reads)`
