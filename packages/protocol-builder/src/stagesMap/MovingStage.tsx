@@ -30,7 +30,7 @@ const Chip = ({
 }: Readonly<{ isRefused: boolean; children: ReactNode }>) => (
   <span
     className={cx(
-      'font-heading block w-max max-w-[19rem] rounded-sm px-3 py-1.5 text-center text-sm leading-snug font-bold text-balance shadow-md',
+      'font-heading block w-max max-w-[19rem] shrink-0 rounded-sm px-3 py-1.5 text-center text-sm leading-snug font-bold text-balance shadow-md',
       isRefused
         ? 'bg-surface text-text ring-warning ring-2'
         : 'bg-primary text-primary-contrast',
@@ -93,8 +93,9 @@ export function MovePlaces({
             />
           )}
           {by === 'keys' && (
+            // It has no width, so that the message extends equally to both sides.
             <span
-              className="absolute"
+              className="absolute flex w-0 justify-center"
               style={{
                 left: 0,
                 top: 'calc(14px / var(--map-scale, 1))',
@@ -102,11 +103,9 @@ export function MovePlaces({
                 transformOrigin: '0 0',
               }}
             >
-              <span className="block" style={{ transform: 'translateX(-50%)' }}>
-                <Chip isRefused={refused}>
-                  {text.describePlace(option, stageId)}
-                </Chip>
-              </span>
+              <Chip isRefused={refused}>
+                {text.describePlace(option, stageId)}
+              </Chip>
             </span>
           )}
         </span>
