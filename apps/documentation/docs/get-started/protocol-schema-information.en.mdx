@@ -182,7 +182,7 @@ A node type, an edge type, the ego (`ego`) and the interview (`interview`) can e
 | `boolean`     | `conditionId`: the id of an entry in the `conditions` of the same owner. The value is true when its rules are met, and false when they are not.                                                                    |
 | `categorical` | `options`: at least two, each with an `id`, a `value` and a translatable `label`, as for a categorical attribute. `value`: cases, each of whose values is `{ "option": … }`, which contains the `id` of an option. |
 
-A dynamic attribute of the interview cannot have the type `text`, because the interview has no value that contains text.
+The value of a `text` dynamic attribute of the interview can only be `interviewId`, `protocolName`, another `text` dynamic attribute of the interview, or a function that gives text, because the interview has no ordinary attributes.
 
 Cases are written as `{ "cases": [{ "conditionId": …, "when": "met", "value": … }], "otherwise": … }`. `conditionId` is the id of an entry in the `conditions` of the same owner, and `when` is `met` or `notMet`. The first case that applies gives the value. If none applies, the value is `otherwise`, and if there is no `otherwise`, the dynamic attribute has no value. For example, this is a dynamic attribute of the interview that is the number of people and places together:
 

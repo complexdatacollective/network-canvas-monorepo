@@ -17,9 +17,9 @@ A new node type is given a Label that needs no setting up and never needs updati
 
 1. the node's name, if it has one. This is the answer to the first of the node's Text attributes that has an answer and whose name contains "name". Capital and lower-case letters count as the same. An attribute called just "name" is tried first, then the others in the order of the [codebook](/en/design-protocols/key-concepts/codebook). For example, a node type with an attribute called `name`, `first_name` or `alter_name` shows its answer;
 2. otherwise, the answer to a Text attribute whose name contains "label", found in the same way;
-3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. See [Functions](/en/design-protocols/key-concepts/dynamic-attributes#functions) for how nodes are numbered after one is deleted, and how the cards of a roster are numbered.
+3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. See [Contextual attributes](/en/design-protocols/key-concepts/dynamic-attributes#contextual-attributes) for how nodes are numbered after one is deleted, and how the cards of a roster are numbered.
 
-This Label is built with two [functions](/en/design-protocols/key-concepts/dynamic-attributes#functions), **Find attribute** and **Node number**, and [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text). It does not refer to any particular attribute, so it does not need to change when you create, rename or delete attributes. A node type with no attributes shows "Node 1", "Node 2" and so on, and it shows names as soon as it has an attribute such as `name`. Renaming an attribute can change what the Label finds.
+This Label is built with the [function](/en/design-protocols/key-concepts/dynamic-attributes#functions) **Find attribute**, the [contextual attribute](/en/design-protocols/key-concepts/dynamic-attributes#contextual-attributes) **Node number**, and [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text). It does not refer to any particular attribute, so it does not need to change when you create, rename or delete attributes. A node type with no attributes shows "Node 1", "Node 2" and so on, and it shows names as soon as it has an attribute such as `name`. Renaming an attribute can change what the Label finds.
 
 Only Text attributes are searched. To label nodes with a number or another kind of answer, [change the Label](#changing-the-label).
 
@@ -41,7 +41,7 @@ On the **Codebook** page, the Label is the first row of its node type, above the
 
 The Label is one line of text. You can type words and emoji, make words bold or italic, and use the buttons at the end of the line to insert:
 
-- the **attributes** and **dynamic attributes** of the node, the dynamic attributes of the interview, and **functions**, with **Attribute** in the **Insert** menu or by typing `{`;
+- the **attributes** and **dynamic attributes** of the node, the dynamic attributes of the interview, **contextual attributes** such as **Node number**, and **functions**, with **Attribute** in the **Insert** menu or by typing `{`;
 - **conditional text**, which shows different words in different cases, with **Conditional text** in the **Insert** menu (see [The Insert menu](/en/design-protocols/key-concepts/piped-text#the-insert-menu)).
 
 These work as they do in the text of a stage (see [Piped Text](/en/design-protocols/key-concepts/piped-text)), with one difference: a Label can show an encrypted attribute, which the node shows once the participant has entered their passphrase.
@@ -71,7 +71,7 @@ On a [Per Alter Edge Form](/en/design-protocols/interface-documentation/per-alte
 
 ## A Label That Is Blank
 
-If a node's label comes out blank, the node shows no label. For example, a Label that shows only the `nickname` attribute is blank for a node whose nickname was never given. To avoid this, add conditional text whose cases depend on **Rules**, with the rule that `nickname` **exists**. Show the nickname in the **If** case, and show something else in **Otherwise**, such as the word "Person" followed by the **Node number** function.
+If a node's label comes out blank, the node shows no label. For example, a Label that shows only the `nickname` attribute is blank for a node whose nickname was never given. To avoid this, add conditional text whose cases depend on **Rules**, with the rule that `nickname` **exists**. Show the nickname in the **If** case, and show something else in **Otherwise**, such as the word "Person" followed by the **Node number**.
 
 ## How Participants See the Label
 

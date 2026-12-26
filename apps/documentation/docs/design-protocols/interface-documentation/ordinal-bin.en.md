@@ -25,7 +25,7 @@ An Ordinal Bin screen can include multiple [prompts](/en/design-protocols/key-co
 
 <AppOnly app="current">
 
-In the prompt dialog, **Bucket order** sets the order of the nodes that have not been placed yet, and **Bin order** sets the order of the nodes in each bin. Each contains a list of sort rules, which can sort the nodes by an attribute, a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes) or a [function](/en/design-protocols/key-concepts/dynamic-attributes#functions). To sort the nodes by the order in which they were added, choose the function **Existing order**.
+In the prompt dialog, **Bucket order** sets the order of the nodes that have not been placed yet, and **Bin order** sets the order of the nodes in each bin. Each contains a list of sort rules, which can sort the nodes by an attribute, a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes), a [contextual attribute](/en/design-protocols/key-concepts/dynamic-attributes#contextual-attributes) or a [function](/en/design-protocols/key-concepts/dynamic-attributes#functions). To sort the nodes by the order in which they were added, choose **Existing order**.
 
 ### Customize built-in wording
 

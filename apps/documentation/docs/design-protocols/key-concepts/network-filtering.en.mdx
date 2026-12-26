@@ -97,7 +97,9 @@ network.
 
 In a schema 9 protocol, a rule can also test a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes) of the node type or the edge type that it is about. Dynamic attributes are listed with the ordinary attributes, and have the same operators as an ordinary attribute of their type. For example, a stage can show only the alters whose `age_group` includes Child.
 
-A rule about a **Function** compares the result of a [function](/en/design-protocols/key-concepts/dynamic-attributes#functions) for each node or each edge, such as whether **Node number** is at most 5. The function must read a value of the node or of the edge that is filtered, and not of both.
+A rule about a **Function** compares the result of a [function](/en/design-protocols/key-concepts/dynamic-attributes#functions) for each node or each edge, such as whether a node's **Number of edges** is at most 5. The function must read a value of the node or of the edge that is filtered, and not of both.
+
+A rule about **All node types** compares the [contextual attribute](/en/design-protocols/key-concepts/dynamic-attributes#contextual-attributes) **Node number** of each node, such as whether it is at most 5. The rule applies to the nodes of every type.
 
 A rule about [**Number of edges**](/en/design-protocols/key-concepts/dynamic-attributes#number-of-edges) can keep the nodes whose number of edges is the highest, or the lowest, among nodes of their type. The node is compared with every node of its type in the interview, and not only with the nodes that match the other rules. For example, suppose that a filter has two rules, and that all rules must match. The first rule is that **Number of edges** for the Friend type is the highest among nodes of its type, and the second is that `age` is at least 18. If the only person with the highest number of Friend edges is 16 years old, the stage shows no one. The adult with the next highest number is not shown instead.
 
