@@ -4,6 +4,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import type { RichTextFieldBlockViewProps } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
+import { buildVariableRoleMap } from '../../codebook/variableRoles.ts';
 import VariablePickerField, {
   type CreateOptionOutcome,
 } from '../../fields/VariablePickerField.tsx';
@@ -12,7 +13,6 @@ import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import {
   fieldAttributeGroup,
   formFieldsGroup,
-  roleMapFor,
   useFormDocumentEnvironment,
   useFormStageEnvironment,
 } from './formDocumentEnvironment.ts';
@@ -146,7 +146,7 @@ export function StageAttributePicker({
   const { variable, component } = block.attributes;
   const message = environment.content[environment.locale];
   const roleMap = useMemo(
-    () => roleMapFor(stage.protocolContext, stage.rules.answeredFor),
+    () => buildVariableRoleMap(stage.protocolContext, stage.rules.answeredFor),
     [stage.protocolContext, stage.rules.answeredFor],
   );
   const group = useMemo(

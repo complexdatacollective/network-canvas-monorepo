@@ -19,7 +19,6 @@ import {
 } from '../collectableTypes.ts';
 import { useCreateVariableEditor } from '../create-variable/useCreateVariableEditor.tsx';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
-import { useFormDocumentEnvironment } from './formDocumentEnvironment.ts';
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
 
 /** What each type of attribute is, as the type step explains it. */
@@ -131,7 +130,6 @@ type NewAttribute = Readonly<{
  * needs options or a scale. The attribute is collected with `component`, the
  * input control chosen for it, where one was, and an attribute with options
  * starts with `seedOptions`. `created` is told the new attribute's id.
- * Without `createAttribute` (outside a stage editor), nothing is created.
  * `clearRefusal` clears a refused create, for a caller that leaves the type
  * step and stays mounted. `cancelled` is told that the codebook's editor was
  * cancelled, for a caller in a popover: what is in the popover cannot take
@@ -145,7 +143,7 @@ export function useNewAttribute({
   cancelled,
 }: Readonly<{
   subject: AttributeSubject | undefined;
-  createAttribute: FieldCodebookWrites['createAttribute'] | undefined;
+  createAttribute: FieldCodebookWrites['createAttribute'];
   created: (variableId: string) => void;
   seedOptions?: readonly OptionSeed[] | undefined;
   cancelled?: () => void;
@@ -169,7 +167,6 @@ export function useNewAttribute({
       });
       return { status: 'created' };
     }
-    if (createAttribute === undefined) return { status: 'created' };
     const outcome = await createAttribute(name, type, component);
     if (outcome.status === 'refused') {
       setRefusal(outcome.message);
@@ -199,18 +196,6 @@ export function useNewAttribute({
         />
       ),
   };
-}
-
-/** Creates a form field's new attribute (`useNewAttribute`). */
-export function useNewFieldAttribute(
-  createAttribute: FieldCodebookWrites['createAttribute'] | undefined,
-  created: (variableId: string) => void,
-  cancelled: () => void,
-): NewAttribute {
-  // The translation table draws the form too, and creates no attribute there.
-  const { editing } = useFormDocumentEnvironment();
-  const subject = editing.kind === 'stage' ? editing.subject : undefined;
-  return useNewAttribute({ subject, createAttribute, created, cancelled });
 }
 
 /**

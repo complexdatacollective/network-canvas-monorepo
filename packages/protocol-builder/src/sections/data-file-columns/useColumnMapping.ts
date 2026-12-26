@@ -34,6 +34,7 @@ import { useResourceInspection } from '../../resources/components/useResourceIns
 import type { DataFileColumn } from '../../resources/types.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useLatest } from '../../state/useLatest.ts';
+import { COLLECTABLE_TYPES } from '../canvas/codebookChoices.ts';
 import type { FieldCodebookWrites } from '../form-document/fieldCodebookWrites.ts';
 
 /**
@@ -546,17 +547,6 @@ export function useColumnMappingRule(
   );
 }
 
-/** The types that a new attribute for a column can have, if they can store it. */
-const NEW_ATTRIBUTE_TYPES = [
-  'text',
-  'number',
-  'boolean',
-  'datetime',
-  'scalar',
-  'categorical',
-  'ordinal',
-] as const satisfies readonly VariableType[];
-
 /**
  * The values of the options that a new categorical or ordinal attribute needs
  * in order to store `column`: one for each different value of the column, in
@@ -594,7 +584,7 @@ export const creatableTypesFor = (
   column: DataFileColumn,
 ): readonly VariableType[] => {
   const options = optionValuesFor(column)?.map((value) => ({ value }));
-  return NEW_ATTRIBUTE_TYPES.filter((type) =>
+  return COLLECTABLE_TYPES.filter((type) =>
     type === 'categorical' || type === 'ordinal'
       ? options !== undefined && columnCanBeStoredIn(column, { type, options })
       : columnCanBeStoredIn(column, { type }),

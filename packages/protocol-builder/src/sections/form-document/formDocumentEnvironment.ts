@@ -16,10 +16,7 @@ import {
   markListed,
   typeNameOf,
 } from '../../codebook/attributeAvailability.ts';
-import {
-  buildVariableRoleMap,
-  type VariableRoleMap,
-} from '../../codebook/variableRoles.ts';
+import type { VariableRoleMap } from '../../codebook/variableRoles.ts';
 import { variableTypeForComponent } from '../../codebook/variableValidation.ts';
 import {
   entityGroupMessages,
@@ -230,12 +227,6 @@ const subjectHeading = (
   if (subject?.entity === 'edge') return entityHeading(intl, 'edge', undefined);
   return entityHeading(intl, 'node', nodeTypeColor(codebook, subject?.type));
 };
-
-/** The role map, read once for every list that a form editor draws. */
-export const roleMapFor = (
-  protocolContext: ProtocolBuilderProtocolContext,
-  answeredFor: string | undefined,
-): VariableRoleMap => buildVariableRoleMap(protocolContext, answeredFor);
 
 /**
  * The attributes that a field of the form can collect, as one group of the

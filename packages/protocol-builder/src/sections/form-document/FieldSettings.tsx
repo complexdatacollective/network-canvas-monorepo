@@ -19,7 +19,7 @@ import { formDocumentMessages as messages } from './formDocumentMessages.ts';
 import { InputControlSettings } from './InputControlSettings.tsx';
 import {
   NewAttributeTypeStep,
-  useNewFieldAttribute,
+  useNewAttribute,
 } from './NewAttributeTypeStep.tsx';
 
 /**
@@ -45,7 +45,7 @@ export function FieldSettings({
   /** The field's attribute; undefined while it has none, or a deleted one. */
   variable: Readonly<Variable> | undefined;
 }>) {
-  const { writes } = useFormStageEnvironment();
+  const { subject, writes } = useFormStageEnvironment();
   const chooseAttribute = useChooseAttribute(block);
   // The name of the attribute being created, while its type is chosen.
   const [creating, setCreating] = useState<string | undefined>(undefined);
@@ -58,15 +58,16 @@ export function FieldSettings({
   // to the type that opened the editor or, once the type step has gone, to
   // the picker, which shows the new attribute.
   const [ended, setEnded] = useState(0);
-  const newAttribute = useNewFieldAttribute(
-    writes.createAttribute,
-    (variableId) => {
+  const newAttribute = useNewAttribute({
+    subject,
+    createAttribute: writes.createAttribute,
+    created: (variableId) => {
       setCreating(undefined);
       setEnded((count) => count + 1);
       chooseAttribute(variableId, true);
     },
-    () => setEnded((count) => count + 1),
-  );
+    cancelled: () => setEnded((count) => count + 1),
+  });
   const settings = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (ended === 0) return;

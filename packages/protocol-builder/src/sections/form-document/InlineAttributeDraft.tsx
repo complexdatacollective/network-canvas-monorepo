@@ -44,9 +44,6 @@ type Written = Readonly<{ options: unknown; parameters: unknown }>;
  * codebook change made in a stage editor, it is kept with the stage until the
  * stage is saved (Save stage writes it, Cancel throws it away).
  *
- * The one writer of both popups of a field (its settings and its input
- * control's popup), in place of a dialog with its own Save.
- *
  * The controls work on a draft of their own, seeded from the attribute as it
  * is when the popup opens. A value that the controls refuse, such as an
  * option that has a label and no value yet, stays on the screen and is not
