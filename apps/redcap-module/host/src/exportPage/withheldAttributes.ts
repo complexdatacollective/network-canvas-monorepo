@@ -122,16 +122,18 @@ function withoutReading(
   // the ones that read others are found too, and Find attribute is judged by
   // every attribute that it could find.
   const dynamicAttributes = dynamicAttributesReading(codebook, reads);
-  const dynamicNames = dynamicAttributes.flatMap(({ owner, id, name }) => {
-    const definition = ownerIn(
-      without,
-      owner.entity,
-      'type' in owner ? owner.type : undefined,
-    );
-    if (definition?.dynamicAttributes === undefined) return [];
-    delete definition.dynamicAttributes[id];
-    return [`${definition.name}.${name}`];
-  });
+  const dynamicNames = dynamicAttributes.flatMap(
+    ({ owner, id, definition: { name } }) => {
+      const definition = ownerIn(
+        without,
+        owner.entity,
+        'type' in owner ? owner.type : undefined,
+      );
+      if (definition?.dynamicAttributes === undefined) return [];
+      delete definition.dynamicAttributes[id];
+      return [`${definition.name}.${name}`];
+    },
+  );
   const names = attributes.flatMap(
     ({ entity, typeId, variableId, variableName }) => {
       const definition = ownerIn(without, entity, typeId);
