@@ -1,5 +1,3 @@
-import { Redacted } from 'effect';
-
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { useAppIntl } from '@codaco/app-i18n/react';
 import type {
@@ -7,7 +5,7 @@ import type {
   ReadOnlyReason,
 } from '@codaco/protocol-builder-core/contract/schemas';
 
-import { readOnlyMessage } from '../host/readOnlyMessage.ts';
+import { stageReadOnlyMessage } from './stageReadOnlyMessage.ts';
 
 const messages = defineMessages({
   heldBy: {
@@ -92,22 +90,10 @@ export function stageReadOnlyNotice(
   reason: ReadOnlyReason | undefined,
   isProtocolReadOnly: boolean,
 ): string {
-  if (reason === undefined) {
-    return holder === undefined
-      ? intl.formatMessage(messages.heldByNobodyNamed)
-      : intl.formatMessage(messages.heldBy, {
-          holder: Redacted.value(holder.displayName),
-        });
-  }
-  const { message, values } = readOnlyMessage(
-    {
-      ...messages,
-      person: messages.protocolHeldBy,
-      ownOtherTab: isProtocolReadOnly
-        ? messages.protocolOwnOtherTab
-        : messages.ownOtherTab,
-    },
+  const { message, values } = stageReadOnlyMessage(messages, {
     reason,
-  );
+    holder,
+    isProtocolReadOnly,
+  });
   return intl.formatMessage(message, values);
 }

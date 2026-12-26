@@ -1,12 +1,10 @@
-import { Redacted } from 'effect';
-
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type {
   Presence,
   ReadOnlyReason,
 } from '@codaco/protocol-builder-core/contract/schemas';
 
-import { readOnlyMessage } from '../host/readOnlyMessage.ts';
+import { stageReadOnlyMessage } from './stageReadOnlyMessage.ts';
 
 /**
  * What an edit that reached nothing because editing had been taken away is
@@ -27,7 +25,7 @@ import { readOnlyMessage } from '../host/readOnlyMessage.ts';
  * refusal already on screen follows a change of language.
  */
 const messages = defineMessages({
-  readOnly: {
+  heldByNobodyNamed: {
     id: 'protocolBuilder.shell.readOnlyRefusal',
     defaultMessage:
       'This stage is read-only, so your change was not made. Somebody else is editing it.',
@@ -109,22 +107,10 @@ export function readOnlyRefusal(
   holder: Presence | undefined,
   isProtocolReadOnly = false,
 ): string {
-  if (reason === undefined) {
-    return holder === undefined
-      ? createMessageError(messages.readOnly)
-      : createMessageError(messages.heldBy, {
-          holder: Redacted.value(holder.displayName),
-        });
-  }
-  const { message, values } = readOnlyMessage(
-    {
-      ...messages,
-      person: messages.protocolHeldBy,
-      ownOtherTab: isProtocolReadOnly
-        ? messages.protocolOwnOtherTab
-        : messages.ownOtherTab,
-    },
+  const { message, values } = stageReadOnlyMessage(messages, {
     reason,
-  );
+    holder,
+    isProtocolReadOnly,
+  });
   return createMessageError(message, values);
 }

@@ -39,37 +39,30 @@ export const isUnansweredWording = (
     lacksDefaultLanguageWording(value, defaultLocale));
 
 /**
- * The rule of a required wording field. Fresco's `required` rule passes any
- * object, so wording with text only in another language would pass it; this
- * one refuses it with the field's required message.
+ * The rules of a required wording field, as props to spread onto its `Field`.
+ * Fresco's `required` rule passes any object, so wording with text only in
+ * another language would pass it; `custom` refuses that with the same message.
+ * Outside a protocol, where there is no default language, there is only the
+ * `required` rule.
  */
-const defaultLanguageTextRule = (
-  defaultLocale: LocaleTag,
-  message: string = REQUIRED,
-): CustomFieldValidation => ({
-  schema: z.unknown().check(
-    z.superRefine((value, ctx) => {
-      if (lacksDefaultLanguageWording(value, defaultLocale)) {
-        ctx.addIssue({ code: 'custom', input: value, message });
-      }
-    }),
-  ),
-});
-
-/**
- * `defaultLanguageTextRule` for the open protocol, for the `custom` prop of
- * a required wording field beside its `required` rule. Nothing outside a
- * protocol, where there is no default language.
- */
-export function useDefaultLanguageTextRule(
-  message: string = REQUIRED,
-): CustomFieldValidation | undefined {
+export function useRequiredWording(message: string = REQUIRED): Readonly<{
+  required: string;
+  custom?: CustomFieldValidation;
+}> {
   const defaultLocale = useProtocolLocalization()?.defaultLocale;
-  return useMemo(
-    () =>
-      defaultLocale === undefined
-        ? undefined
-        : defaultLanguageTextRule(defaultLocale, message),
-    [defaultLocale, message],
-  );
+  return useMemo(() => {
+    if (defaultLocale === undefined) return { required: message };
+    return {
+      required: message,
+      custom: {
+        schema: z.unknown().check(
+          z.superRefine((value, ctx) => {
+            if (lacksDefaultLanguageWording(value, defaultLocale)) {
+              ctx.addIssue({ code: 'custom', input: value, message });
+            }
+          }),
+        ),
+      },
+    };
+  }, [defaultLocale, message]);
 }

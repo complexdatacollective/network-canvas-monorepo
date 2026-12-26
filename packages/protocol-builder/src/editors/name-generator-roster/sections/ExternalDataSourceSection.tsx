@@ -9,7 +9,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
-import { useDefaultLanguageTextRule } from '../../../form/defaultLanguageText.ts';
+import { useRequiredWording } from '../../../form/defaultLanguageText.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { nodePanelsMessages } from '../../../sections/panels/NodePanelsSection.tsx';
 import RosterCardProperties from './RosterCardProperties.tsx';
@@ -109,7 +109,7 @@ const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
 export default function ExternalDataSourceSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
-  const defaultLanguageText = useDefaultLanguageTextRule(PANEL_TITLE_REQUIRED);
+  const requiredWording = useRequiredWording(PANEL_TITLE_REQUIRED);
 
   return (
     <BuilderSection
@@ -123,10 +123,7 @@ export default function ExternalDataSourceSection() {
         dynamicValues="stageText"
         label={intl.formatMessage(nodePanelsMessages.panelTitleLabel)}
         hint={intl.formatMessage(messages.panelTitleHint)}
-        required={PANEL_TITLE_REQUIRED}
-        {...(defaultLanguageText !== undefined && {
-          custom: defaultLanguageText,
-        })}
+        {...requiredWording}
       />
       <Field<typeof AssetPickerField>
         name={DATA_SOURCE}

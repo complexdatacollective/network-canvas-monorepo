@@ -156,7 +156,7 @@ export function withoutValueAt<T>(container: T, path: ObjectPath): T {
  * renumbering an array's surviving entries, so an emptied array is not
  * evidence that the array itself should go.
  */
-function isEmptyDictionary(value: unknown): boolean {
+export function isEmptyDictionary(value: unknown): boolean {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -203,14 +203,7 @@ export function withoutMissingValues(value: unknown): unknown {
   for (const [key, entry] of Object.entries(value)) {
     if (entry === undefined) continue;
     const kept = withoutMissingValues(entry);
-    if (
-      kept !== null &&
-      typeof kept === 'object' &&
-      !Array.isArray(kept) &&
-      Object.keys(kept).length === 0
-    ) {
-      continue;
-    }
+    if (isEmptyDictionary(kept)) continue;
     result[key] = kept;
   }
   return result;

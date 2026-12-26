@@ -10,8 +10,7 @@ import {
   LocalizedRichTextField,
 } from '../../../fields/LocalizedStringField.tsx';
 import SlotVariableField from '../../../fields/SlotVariableField.tsx';
-import { useDefaultLanguageTextRule } from '../../../form/defaultLanguageText.ts';
-import { REQUIRED } from '../../../form/requiredField.ts';
+import { useRequiredWording } from '../../../form/defaultLanguageText.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -67,7 +66,7 @@ export default function NodeConfigurationSection() {
   const waiting = personSubject === null;
   const { committedFields } = useStageEditorForm();
   const supplied = useSuppliedStageWording('FamilyPedigree');
-  const defaultLanguageText = useDefaultLanguageTextRule();
+  const requiredWording = useRequiredWording();
 
   return (
     <BuilderSection
@@ -113,10 +112,7 @@ export default function NodeConfigurationSection() {
                   NAME_FIELD_PATHS.prompt,
                   supplied,
                 )}
-                required={REQUIRED}
-                {...(defaultLanguageText !== undefined && {
-                  custom: defaultLanguageText,
-                })}
+                {...requiredWording}
               />
               {/* Markdown, edited like a form field's hint, which it is
                   shown as. */}
@@ -131,10 +127,7 @@ export default function NodeConfigurationSection() {
                   NAME_FIELD_PATHS.hint,
                   supplied,
                 )}
-                required={REQUIRED}
-                {...(defaultLanguageText !== undefined && {
-                  custom: defaultLanguageText,
-                })}
+                {...requiredWording}
               />
             </>
           )}

@@ -24,7 +24,7 @@ import {
   commandsFromDraftChange,
   type StageFormDraft,
 } from '../stageDocument.ts';
-import { withoutValueAt } from './absentValues.ts';
+import { isEmptyDictionary, withoutValueAt } from './absentValues.ts';
 import {
   type StageFormStoreApi,
   useStageEditorForm,
@@ -571,15 +571,6 @@ function readInside(value: unknown, relative: ObjectPath): unknown {
   // Every node reachable inside a container field's value is itself a value.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return getValue(value as Record<string, unknown>, relative);
-}
-
-function isEmptyDictionary(value: unknown): boolean {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 0
-  );
 }
 
 /**
