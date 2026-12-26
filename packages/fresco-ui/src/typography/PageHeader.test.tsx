@@ -7,7 +7,7 @@ import PageHeader from './PageHeader';
 const text = { headerText: 'Protocols', subHeaderText: 'All your protocols.' };
 
 describe('PageHeader', () => {
-  it('is only the heading and the line below it without actions or a status', () => {
+  it('is only the heading and the line below it without actions', () => {
     const { container } = render(<PageHeader {...text} />);
     const header = container.firstElementChild;
     expect(header).toHaveAttribute('class', 'mx-auto max-w-3xl');
@@ -16,17 +16,12 @@ describe('PageHeader', () => {
     );
   });
 
-  it('shows the actions and the status, outside the heading', () => {
+  it('shows the actions outside the heading', () => {
     render(
-      <PageHeader
-        {...text}
-        status={<span>Draft</span>}
-        actions={<button type="button">Publish</button>}
-      />,
+      <PageHeader {...text} actions={<button type="button">Publish</button>} />,
     );
     const heading = screen.getByRole('heading', { level: 1 });
     expect(heading).toHaveAccessibleName('Protocols');
-    expect(screen.getByText('Draft')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
     expect(screen.getByText('All your protocols.')).toBeInTheDocument();
   });

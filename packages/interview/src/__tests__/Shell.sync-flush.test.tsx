@@ -91,7 +91,6 @@ function renderShell(onSync: SyncHandler) {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics
-      hideNavigation
       flags={{ isE2E: true }}
     />,
   );
@@ -230,7 +229,6 @@ describe('Shell store handlers', () => {
       analytics={{ installationId: 'test', hostApp: 'test' }}
       posthogClient={posthogClient}
       disableAnalytics={posthogClient === undefined}
-      hideNavigation
       flags={{ isE2E: true }}
     />
   );

@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
 
 import Paragraph from '../typography/Paragraph';
 import { StageBadge } from './StageBadge';
@@ -18,7 +17,7 @@ const meta = {
       description: {
         component: `The icon of a stage type on a disc in its colour, with a white ring. The colours and the icons are those of \`STAGE_TYPES\`.
 
-The badge is decoration where the stage type is written out beside it. Give it a \`label\` where it is not.
+The badge is decoration, so write the stage type out beside it.
 
 A protocol can name a stage type that this build does not know. The badge then shows a neutral disc.`,
       },
@@ -55,17 +54,8 @@ export const Sizes: Story = {
   ),
 };
 
-export const WithLabel: Story = {
-  args: { type: 'Sociogram', label: 'Sociogram' },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('img', { name: 'Sociogram' }),
-    ).toBeInTheDocument();
-  },
-};
-
 export const UnknownStageType: Story = {
-  args: { type: 'StageFromTheFuture', label: 'Unknown stage type' },
+  args: { type: 'StageFromTheFuture' },
 };
 
 export const RightToLeft: Story = {

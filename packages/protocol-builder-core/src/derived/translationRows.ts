@@ -26,8 +26,8 @@ import { memoizeByProtocol } from './memoizeByProtocol.ts';
  * `withSuppliedWording`): each text Network Canvas words holds the protocol's
  * own translation where it has one and Network Canvas's where it does not.
  * The protocol itself holds only what its author changed, so this is what a
- * page that lists, translates or prints every text reads. Never stored: a
- * change is written through the protocol's own operations.
+ * page that lists, translates or prints every text reads, and what is sent for
+ * review. Never stored: a change is written through the protocol's own operations.
  */
 export const protocolAsShown = memoizeByProtocol((protocol) =>
   withSuppliedWording(protocol),

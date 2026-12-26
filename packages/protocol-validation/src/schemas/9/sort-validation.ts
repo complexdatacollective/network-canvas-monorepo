@@ -1,6 +1,6 @@
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import { definitionOwnersOf, ownerDefinitionOf } from './codebook/owners.ts';
+import { dynamicAttributesOf } from './codebook/owners.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import {
   CONTEXTUAL_ATTRIBUTES,
@@ -69,15 +69,10 @@ const propertyProblem = (
   nodeTypes: readonly string[],
   { codebook, site }: SortContext,
 ): string | undefined => {
-  const found = definitionOwnersOf(codebook).flatMap((owner) => {
-    const definition = readOwnProperty(
-      ownerDefinitionOf(codebook, owner)?.dynamicAttributes,
-      property,
-    );
-    return definition === undefined ? [] : [{ owner, name: definition.name }];
-  })[0];
+  const found = dynamicAttributesOf(codebook).find(({ id }) => id === property);
   if (found === undefined) return undefined;
-  const { owner, name } = found;
+  const { owner, definition } = found;
+  const { name } = definition;
   if (!SORT_SITES[site].dynamicAttributes) {
     return `The rows of a data file cannot be sorted by the dynamic attribute "${name}", because the file does not contain its values. Sort by an attribute that a column is mapped to, or by "Existing order".`;
   }

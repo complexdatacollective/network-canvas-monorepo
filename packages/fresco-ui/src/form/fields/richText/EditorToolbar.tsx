@@ -23,6 +23,7 @@ import {
   iconButtonVariants,
 } from '../../../Button';
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
+import Kbd from '../../../Kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../Tooltip';
 import { cx } from '../../../utils/cva';
 import { ariaShortcut, shownShortcut } from './keys';
@@ -140,17 +141,7 @@ export function KeyCap({
 }: Readonly<{ shortcut?: string; typed?: string; className?: string }>) {
   const shown = shortcut === undefined ? typed : shownShortcut(shortcut);
   if (shown === undefined) return null;
-  return (
-    <kbd
-      dir="ltr"
-      className={cx(
-        'font-body shrink-0 rounded-xs border border-current/40 px-1.5 py-px text-xs whitespace-nowrap',
-        className,
-      )}
-    >
-      {shown}
-    </kbd>
-  );
+  return <Kbd keys={shown} className={className} />;
 }
 
 /**

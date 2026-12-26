@@ -2,7 +2,7 @@ import { readOwnProperty } from '@codaco/shared-consts';
 
 import {
   type DefinitionOwner,
-  definitionOwnersOf,
+  dynamicAttributesOf,
   ownerDefinitionOf,
   ownerPath,
 } from './codebook/owners.ts';
@@ -590,11 +590,7 @@ export const encryptedAnswerReadBy = (
 export const codebookDynamicAttributeStarts = (
   codebook: ValuesCodebook | undefined,
 ): TextReadStart[] =>
-  definitionOwnersOf(codebook).flatMap((owner) =>
-    Object.keys(
-      ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
-    ).map((id) => ({
-      name: ownDynamicAttributeName(owner.entity, id),
-      place: { kind: 'codebook', ...owner },
-    })),
-  );
+  dynamicAttributesOf(codebook).map(({ owner, id }) => ({
+    name: ownDynamicAttributeName(owner.entity, id),
+    place: { kind: 'codebook', ...owner },
+  }));

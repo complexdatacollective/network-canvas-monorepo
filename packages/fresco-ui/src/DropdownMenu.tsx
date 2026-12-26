@@ -77,7 +77,7 @@ function DropdownMenu({
   return (
     // A controlled menu shows its content whenever it is open, including when
     // opened by the caller rather than by its trigger.
-    <MenuItemsContext.Provider value={{ mounted: open, setMounted }}>
+    <MenuItemsContext.Provider value={{ mounted: open }}>
       <Menu.Root
         {...props}
         open={open}

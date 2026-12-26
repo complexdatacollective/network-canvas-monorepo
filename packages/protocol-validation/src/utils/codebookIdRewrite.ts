@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
 import {
   dynamicValueNameFor,
   optionCaseKey,
@@ -13,6 +15,7 @@ import {
   isTypeHit,
   walkSchemaReferences,
 } from './schemaReferenceWalk.ts';
+import { variableRecordsIn } from './textOwners.ts';
 
 /** The entity a set of codebook variables belongs to. */
 export type VariableOwner =
@@ -41,40 +44,10 @@ export type CodebookIdRenames = {
   layoutId?: (layoutId: string) => string;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const ownerKey = (owner: VariableOwner): string =>
   owner.entity === 'ego' ? 'ego' : `${owner.entity}/${owner.type}`;
 
-type VariableRecord = {
-  owner: VariableOwner;
-  variables: Record<string, unknown>;
-};
-
 const ENTITIES = ['node', 'edge'] as const;
-
-const variableRecordsOf = (codebook: unknown): VariableRecord[] => {
-  if (!isRecord(codebook)) return [];
-  const records: VariableRecord[] = [];
-  for (const entity of ENTITIES) {
-    const types = codebook[entity];
-    if (!isRecord(types)) continue;
-    for (const [type, definition] of Object.entries(types)) {
-      if (isRecord(definition) && isRecord(definition.variables)) {
-        records.push({
-          owner: { entity, type },
-          variables: definition.variables,
-        });
-      }
-    }
-  }
-  const ego = codebook.ego;
-  if (isRecord(ego) && isRecord(ego.variables)) {
-    records.push({ owner: { entity: 'ego' }, variables: ego.variables });
-  }
-  return records;
-};
 
 /**
  * The entity a filter rule's attribute belongs to, read from the rule as the
@@ -158,7 +131,7 @@ export const rewriteCodebookIds = (
       ? new Map(Object.keys(layouts).map((key) => [key, renameLayout(key)]))
       : undefined;
 
-  const records = variableRecordsOf(codebook);
+  const records = variableRecordsIn(codebook);
   const variableRenames = new Map<string, Map<string, string>>();
   const renameVariable = renames.variableId;
   if (renameVariable !== undefined) {

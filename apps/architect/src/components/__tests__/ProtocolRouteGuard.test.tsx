@@ -16,7 +16,6 @@ import protocols from '~/ducks/modules/protocols';
 import protocolValidation from '~/ducks/modules/protocolValidation';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import { guardState } from '~/hooks/useProtocolNavGuard';
-import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { openStage } from '~/protocolBuilder/editorDrafts';
 import {
   closeStageDraft,
@@ -86,9 +85,12 @@ const openReadOnlyStageEditor = () => {
   publishStageDraft({ stage, unsaved: false, editing: false });
 };
 
-// A page as the routes render one: it asks the guard whether to offer editing.
+// A page as the routes render one: it asks whether to offer editing.
 const Editor = () => (
-  <div data-testid="editor" data-read-only={String(useProtocolReadOnly())}>
+  <div
+    data-testid="editor"
+    data-read-only={String(useProtocolAccessMode() === 'read-only')}
+  >
     Editor
   </div>
 );

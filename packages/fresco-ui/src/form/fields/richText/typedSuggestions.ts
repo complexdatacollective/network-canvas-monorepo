@@ -22,6 +22,40 @@ export type TypedSuggestionHooks = {
 };
 
 /**
+ * Acts on a key in a list of suggestions, and says whether the list took it:
+ * the arrow keys highlight the next option or the one before, round from
+ * either end to the other, and Enter or Tab picks the one highlighted.
+ */
+export const takeSuggestionKey = <Option>(
+  event: KeyboardEvent,
+  {
+    options,
+    highlighted,
+    onHighlight,
+    onPick,
+  }: Readonly<{
+    options: readonly Option[];
+    highlighted: Option | undefined;
+    onHighlight: (option: Option) => void;
+    onPick: (option: Option) => void;
+  }>,
+): boolean => {
+  if (highlighted === undefined) return false;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    const index = options.indexOf(highlighted) + step;
+    const next = options[(index + options.length) % options.length];
+    if (next !== undefined) onHighlight(next);
+    return true;
+  }
+  if (event.key === 'Enter' || event.key === 'Tab') {
+    onPick(highlighted);
+    return true;
+  }
+  return false;
+};
+
+/**
  * Follows what is typed to ask for suggestions (`:smi`, `/ima`, …) and
  * reports it, so the field can draw a list beside the caret while the
  * keyboard stays in the text. `read` finds it at the end of the text of the

@@ -73,7 +73,7 @@ const messages = defineMessages({
 // Shown across the protocol editor whenever this tab does not own the saved
 // copy of the open protocol. Both tabs share one library row, so only the tab
 // holding the lock edits it; every page here still renders, with its editing
-// controls disabled (`useProtocolReadOnly`). Non-blocking, so the protocol
+// controls disabled (`useProtocolAccessMode`). Non-blocking, so the protocol
 // stays browsable, with the thing that actually resolves the situation spelled
 // out.
 //

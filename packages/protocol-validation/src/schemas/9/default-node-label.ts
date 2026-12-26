@@ -301,22 +301,9 @@ type NodeLabelOwner = Readonly<{
 }>;
 
 /**
- * What labels the nodes of a node type: its Label's text in each language,
- * and the node type's own conditions and functions, which it reads. The one
- * lookup that every reader of a node's Label uses. A node type read
- * leniently, as one that the codebook does not describe, has no text.
+ * A node type's Label in each language. A node type read leniently, as one
+ * that the codebook does not describe, has none.
  */
-export type NodeLabelDefinition = Readonly<{
-  text: LocalizedString;
-  conditions: Conditions;
-  functions: Functions;
-}>;
-
-/** The Label of a node type (see `NodeLabelDefinition`). */
-export const nodeLabelDefinition = (
-  nodeDefinition: NodeLabelOwner,
-): NodeLabelDefinition => ({
-  text: heldTranslations(nodeDefinition.label),
-  conditions: nodeDefinition.conditions ?? {},
-  functions: nodeDefinition.functions ?? {},
-});
+export const nodeLabelText = ({
+  label,
+}: Pick<NodeLabelOwner, 'label'>): LocalizedString => heldTranslations(label);

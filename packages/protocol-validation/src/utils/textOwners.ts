@@ -1,7 +1,8 @@
 import { isRecord } from '@codaco/shared-consts';
 
-// Only its type: this module loads no schema.
+// Only types: this module loads no schema.
 import type { DefinitionOwner } from '../schemas/9/codebook/owners.ts';
+import type { VariableOwner } from './codebookIdRewrite.ts';
 
 /**
  * Where an owner of definitions sits in the codebook: a node type
@@ -94,6 +95,27 @@ export const codebookOwnersIn = (codebook: unknown): CodebookOwner[] => {
     }),
   ];
 };
+
+type VariableRecord = Readonly<{
+  owner: VariableOwner;
+  variables: Record<string, unknown>;
+}>;
+
+/**
+ * Every record of attributes in `codebook`, read leniently, with its owner:
+ * each node type's, each edge type's and the ego's.
+ */
+export const variableRecordsIn = (codebook: unknown): VariableRecord[] =>
+  codebookOwnersIn(codebook).flatMap(
+    ({ owner, definition }): VariableRecord[] => {
+      const { variables } = definition;
+      if (!isRecord(variables)) return [];
+      if ('type' in owner) return [{ owner, variables }];
+      return owner.entity === 'ego'
+        ? [{ owner: { entity: owner.entity }, variables }]
+        : [];
+    },
+  );
 
 /**
  * Every owner of text in `protocol` that can declare conditions and

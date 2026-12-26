@@ -13,13 +13,12 @@ import {
   type ContextualBindingEntry,
   CONTEXTUAL_ATTRIBUTES,
   CONTEXTUAL_VALUES,
-  definitionOwnersOf,
+  dynamicAttributesOf,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   FALSE_CASE,
   type FunctionUse,
   optionIdFromCaseKey,
-  ownerDefinitionOf,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   TRUE_CASE,
@@ -121,16 +120,8 @@ export const storedDynamicAttribute = (
   codebook: Readonly<Codebook> | undefined,
   id: string,
 ) =>
-  codebook === undefined
-    ? undefined
-    : definitionOwnersOf(codebook)
-        .map((owner) =>
-          readOwnProperty(
-            ownerDefinitionOf(codebook, owner)?.dynamicAttributes,
-            id,
-          ),
-        )
-        .find((definition) => definition !== undefined);
+  dynamicAttributesOf(codebook).find((attribute) => attribute.id === id)
+    ?.definition;
 
 /** A translatable string as it is read, with its language where known. */
 type LabelTranslation = Readonly<{

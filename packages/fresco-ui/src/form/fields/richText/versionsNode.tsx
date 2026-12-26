@@ -154,16 +154,9 @@ export type RichTextVersionsAttributes = Readonly<{
   meta?: unknown;
 }>;
 
-/**
- * What a version's own editor is built from, supplied by the field that holds
- * the versions: the same placeholders, formatting and versions as the field,
- * on one line.
- */
+/** What the field that holds versions gives to them and to their Show fields. */
 type NestedEditing = Readonly<{
-  extensions: AnyExtension[];
   editable: boolean;
-  /** Told which editor has the caret, so the toolbar acts on it. */
-  onFocusEditor: (editor: Editor) => void;
   /** What a value is called, for the words of an element's pill. */
   tokenLabel?: (id: string) => string | undefined;
   /** Asks the consumer to open an element's settings. */
@@ -425,12 +418,19 @@ const contentOf = (doc: JSONContent): JSONContent[] =>
 function VersionEditor({
   version,
   meta,
+  placeholder,
+  onTrigger,
+  insertCommand,
   onChange,
   field,
 }: {
   version: RichTextVersion;
   /** The `meta` of the set of versions this one belongs to. */
   meta: unknown;
+  placeholder: string;
+  /** Absent when the Show field has no insert tools. */
+  onTrigger?: (editor: Editor, position: number) => void;
+  insertCommand: TypedSuggestionHooks;
   onChange: (content: JSONContent[]) => void;
   /** The Show field's own name and classes, and where its editor is reported. */
   field: Readonly<{
@@ -463,12 +463,23 @@ function VersionEditor({
       ? version.label
       : intl.formatList(labels, { type: 'unit', style: 'short' }));
 
-  const extensions = nested?.extensions;
-  const schema = useMemo(
+  const placeholderRef = useRef(placeholder);
+  useLayoutEffect(() => {
+    placeholderRef.current = placeholder;
+  });
+  const [placeholderOf] = useState(() => () => placeholderRef.current);
+  const support = nested?.versionField;
+  const extensions = useMemo(
     () =>
-      extensions !== undefined && extensions.length > 0
-        ? getSchema(extensions)
-        : undefined,
+      support?.createExtensions({
+        ...(onTrigger !== undefined && { onTrigger }),
+        insertCommand,
+        placeholder: placeholderOf,
+      }) ?? [],
+    [support, onTrigger, insertCommand, placeholderOf],
+  );
+  const schema = useMemo(
+    () => (extensions.length > 0 ? getSchema(extensions) : undefined),
     [extensions],
   );
   // A version can arrive holding a mark the field does not offer (a link,
@@ -484,7 +495,7 @@ function VersionEditor({
 
   const editor = useEditor(
     {
-      extensions: nested?.extensions ?? [],
+      extensions,
       content: lineOf(content),
       editable: nested?.editable ?? false,
       editorProps: {
@@ -500,11 +511,8 @@ function VersionEditor({
         writtenRef.current = written;
         onChangeRef.current(written);
       },
-      onFocus: ({ editor: focused }) => {
-        nested?.onFocusEditor(focused);
-      },
     },
-    [nested?.extensions],
+    [extensions],
   );
 
   // The outer document is the record: an undo there, or a value replaced by
@@ -1270,12 +1278,6 @@ export function RichTextVersionField({
   // Show field's text scrolls.
   const anchorRef = useRef<HTMLSpanElement>(null);
   useFollowCaret(anchorRef, openedAt, placeOverCaret);
-  const placeholderText = placeholder ?? support?.placeholder ?? '';
-  const placeholderRef = useRef(placeholderText);
-  useLayoutEffect(() => {
-    placeholderRef.current = placeholderText;
-  });
-  const offersTrigger = insertTools?.list !== undefined;
   // Where the keyboard goes as a menu over the Show field closes, as in the
   // field's toolbar: back to this text once something is put in, or after
   // `{` was typed here; otherwise to the menu's button.
@@ -1290,28 +1292,6 @@ export function RichTextVersionField({
       setCaretReturnsTo(typedIn);
     },
     [setCaretReturnsTo],
-  );
-  const extensions = useMemo(
-    () =>
-      support?.createExtensions({
-        ...(offersTrigger && { onTrigger }),
-        insertCommand,
-        placeholder: () => placeholderRef.current,
-      }) ?? [],
-    [support, offersTrigger, onTrigger, insertCommand],
-  );
-  const ownNested = useMemo(
-    (): NestedEditing | null =>
-      nested === null
-        ? null
-        : {
-            ...nested,
-            extensions,
-            // The field's toolbar does not act on a Show field: it has its
-            // own.
-            onFocusEditor: () => undefined,
-          },
-    [nested, extensions],
   );
   // Which marks are on, and what the Show field's controls can do at its
   // caret, as `editor.can()` says of the command each runs. Read from `own`
@@ -1430,7 +1410,7 @@ export function RichTextVersionField({
   if (
     internals === undefined ||
     support === undefined ||
-    ownNested === null ||
+    nested === null ||
     attributes === null ||
     attributes === undefined ||
     version === undefined
@@ -1438,7 +1418,7 @@ export function RichTextVersionField({
     return null;
   }
 
-  const editable = ownNested.editable;
+  const editable = nested.editable;
   const openListAt = (menu: ShowFieldList['menu'], at: CaretAt | null) => {
     // Opened from the toolbar, the list hands nothing back unless something
     // is picked from it.
@@ -1539,7 +1519,7 @@ export function RichTextVersionField({
   };
 
   return (
-    <NestedEditingContext.Provider value={ownNested}>
+    <NestedEditingContext.Provider value={nested}>
       <div
         className={support.containerClassName}
         data-version-field={versionKey}
@@ -1563,6 +1543,9 @@ export function RichTextVersionField({
         <VersionEditor
           version={version}
           meta={attributes.meta ?? null}
+          placeholder={placeholder ?? support.placeholder}
+          onTrigger={insertTools?.list === undefined ? undefined : onTrigger}
+          insertCommand={insertCommand}
           onChange={(content) => {
             const current = handle.attributes();
             if (current === undefined) return;

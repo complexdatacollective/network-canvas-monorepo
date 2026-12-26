@@ -23,6 +23,7 @@ import type { Plugin } from 'vite';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation/schema-version';
+import { isRecord } from '@codaco/shared-consts';
 
 const PROTOCOL_SOURCE_ENDPOINT = '/__architect/protocol-source/save';
 const PROTOCOL_SOURCE_AUTHORING_HEADER =
@@ -72,9 +73,6 @@ type ProtocolManifestEntry = {
 type ProtocolManifest = {
   protocols: ProtocolManifestEntry[];
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isProtocolSourceKind = (value: unknown): value is ProtocolSourceKind =>
   value === 'template' ||
@@ -505,10 +503,10 @@ export const saveProtocolSource = async (
   }
 };
 
-const sendJson = (
+export const sendJson = (
   response: ServerResponse,
-  body: SourceSaveResponse,
-  statusCode = body.ok ? 200 : 400,
+  statusCode: number,
+  body: unknown,
 ) => {
   response.statusCode = statusCode;
   response.setHeader('Content-Type', 'application/json');
@@ -522,12 +520,13 @@ const handleSourceSave = async (
 ) => {
   try {
     const body = await readJsonBody(request);
-    sendJson(response, await saveProtocolSource(repoRoot, body));
+    const saved = await saveProtocolSource(repoRoot, body);
+    sendJson(response, saved.ok ? 200 : 400, saved);
   } catch (error) {
-    sendJson(response, {
+    sendJson(response, 400, {
       ok: false,
       error: error instanceof Error ? error.message : String(error),
-    });
+    } satisfies SourceSaveResponse);
   }
 };
 
@@ -547,26 +546,18 @@ export const createProtocolSourceAuthoringPlugin = ({
 
     server.middlewares.use(PROTOCOL_SOURCE_ENDPOINT, (request, response) => {
       if (request.method !== 'POST') {
-        response.statusCode = 405;
-        response.setHeader('Content-Type', 'application/json');
-        response.end(
-          JSON.stringify({
-            ok: false,
-            error: 'Method not allowed.',
-          } satisfies SourceSaveResponse),
-        );
+        sendJson(response, 405, {
+          ok: false,
+          error: 'Method not allowed.',
+        } satisfies SourceSaveResponse);
         return;
       }
 
       if (!isAuthorizedSourceSaveRequest(request)) {
-        sendJson(
-          response,
-          {
-            ok: false,
-            error: 'Source-save request is not authorized.',
-          },
-          403,
-        );
+        sendJson(response, 403, {
+          ok: false,
+          error: 'Source-save request is not authorized.',
+        } satisfies SourceSaveResponse);
         return;
       }
 

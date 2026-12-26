@@ -37,23 +37,6 @@ type DragSourceEndResult = {
   droppedOnTarget: boolean;
 };
 
-/**
- * What a keyboard drag says at each step, in the language of the page. A name
- * is undefined when neither the drag nor the drop target has one.
- */
-type DragAnnouncements = {
-  /** The drag has started. Say which keys move, drop and cancel. */
-  pickedUp?: (name: string | undefined) => string;
-  /** The drag has moved to a drop target, the `position`th of `total`. */
-  overTarget?: (target: {
-    position: number;
-    total: number;
-    name: string | undefined;
-  }) => string;
-  /** The drag ended without a drop. A drop is announced by its target's host. */
-  cancelled?: (name: string | undefined) => string;
-};
-
 type DragSourceOptions = {
   /**
    * What a drag from here carries, read when the drag starts. Without it the
@@ -70,8 +53,6 @@ type DragSourceOptions = {
   id?: string;
   /** The name announced while a keyboard drag carries what is dragged. */
   announcedName?: string;
-  /** Replaces the English that a keyboard drag announces. */
-  announcements?: DragAnnouncements;
   /**
    * What follows the pointer. Defaults to a copy of the element. A drag that
    * carries several things shows it on a stack, with their number.
@@ -153,7 +134,6 @@ export function useDragSource(
     payload,
     id,
     announcedName,
-    announcements,
     preview,
     sourceMoves = false,
     scrollAware = true,
@@ -173,7 +153,6 @@ export function useDragSource(
     payload,
     sourceId,
     announcedName,
-    announcements,
     preview,
     sourceMoves,
     onDragMove,
@@ -184,7 +163,6 @@ export function useDragSource(
       payload,
       sourceId,
       announcedName,
-      announcements,
       preview,
       sourceMoves,
       onDragMove,
@@ -194,14 +172,6 @@ export function useDragSource(
 
   const elementRef = useRef<HTMLElement | null>(null);
   const { announce } = useAccessibilityAnnouncements();
-  /** Announces what the host says for a step, or else the English. */
-  const announceStep = useCallback(
-    (own: string | undefined, english: string) => {
-      if (own === undefined) announce(english);
-      else announce(own, elementRef.current ?? undefined);
-    },
-    [announce],
-  );
   const { onDragStart: reportDragStart } = useDragFeedback();
   const storeApi = useDndStoreApi();
 
@@ -329,14 +299,12 @@ export function useDragSource(
       setCurrentDropTargetIndex(-1);
       // A successful drop is announced by the host of the target.
       if (droppedOn === null) {
-        const name = draggedNameRef.current;
-        announceStep(
-          latestRef.current.announcements?.cancelled?.(name),
-          `Drop cancelled, ${name ?? 'Item'} returned to original position`,
+        announce(
+          `Drop cancelled, ${draggedNameRef.current ?? 'Item'} returned to original position`,
         );
       }
     },
-    [announceStep, endInStore, setMode],
+    [announce, endInStore, setMode],
   );
 
   const startKeyboardDrag = useCallback(
@@ -350,13 +318,11 @@ export function useDragSource(
       if (!started) return;
       setMode('keyboard');
       reportDragStart();
-      const name = draggedNameRef.current;
-      announceStep(
-        latestRef.current.announcements?.pickedUp?.(name),
-        `${name ?? 'Item'} grabbed, use arrow keys to navigate to drop targets, press Escape to cancel`,
+      announce(
+        `${draggedNameRef.current ?? 'Item'} grabbed, use arrow keys to navigate to drop targets, press Escape to cancel`,
       );
     },
-    [startInStore, setMode, reportDragStart, announceStep],
+    [startInStore, setMode, reportDragStart, announce],
   );
 
   const setDragRef = useCallback(
@@ -401,17 +367,10 @@ export function useDragSource(
           compatibleTargets.length,
           target.announcedName,
         );
-        announceStep(
-          latestRef.current.announcements?.overTarget?.({
-            position: nextIndex + 1,
-            total: compatibleTargets.length,
-            name: target.announcedName,
-          }),
-          getKeyboardDragAnnouncement('navigate', description),
-        );
+        announce(getKeyboardDragAnnouncement('navigate', description));
       }
     },
-    [currentDropTargetIndex, storeApi, announceStep],
+    [currentDropTargetIndex, storeApi, announce],
   );
 
   const handleKeyDown = useCallback(

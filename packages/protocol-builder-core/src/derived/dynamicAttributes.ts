@@ -221,13 +221,3 @@ export const dynamicAttributeUses = (
 
 /** `dynamicAttributeUses` of a whole protocol, worked out once for each. */
 export const dynamicAttributeUsesOf = memoizeByProtocol(dynamicAttributeUses);
-
-/** The id and the name of every dynamic attribute of the codebook. */
-export const dynamicAttributeNames = (
-  codebook: Codebook,
-): readonly Readonly<{ id: string; name: string }>[] =>
-  definitionOwnersOf(codebook).flatMap((owner) =>
-    Object.entries(
-      ownerDefinitionOf(codebook, owner)?.dynamicAttributes ?? {},
-    ).map(([id, { name }]) => ({ id, name })),
-  );

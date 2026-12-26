@@ -15,6 +15,7 @@ import type { EditorView } from '@tiptap/pm/view';
 
 import { blockFitsAt, isOneEmptyLine } from './allowedHere';
 import { blockDragPlugin, endBlockDrag } from './blockDrag';
+import { ariaShortcut, modIsCommand, modKeyName } from './keys';
 import { firstSettingsControlIn } from './settingsControls';
 
 /**
@@ -423,24 +424,6 @@ const isWrittenIn = (target: EventTarget | null, container: Node): boolean => {
 };
 
 /**
- * Whether Mod is the Command key, as it is on Apple's platforms, where
- * ProseMirror reads it as Meta. Elsewhere it is Control.
- */
-export const modIsCommand = (): boolean =>
-  typeof navigator !== 'undefined' &&
-  /Mac|iP(hone|[oa]d)/.test(navigator.platform);
-
-/** Mod, as `aria-keyshortcuts` names it. */
-const modKeyName = (): 'Meta' | 'Control' =>
-  modIsCommand() ? 'Meta' : 'Control';
-
-/**
- * Mod-Shift-F, which puts in a field, as `aria-keyshortcuts` names it: on
- * the editor, and on a button that does the same.
- */
-const insertFieldKeyShortcut = (): string => `${modKeyName()}+Shift+F`;
-
-/**
  * Whether a field can go in at the selection of `state`: where Mod-Shift-F
  * puts one in (`fieldBlockInsertion`, which asks the same of the field it
  * makes). Not in a document without fields, and not with the caret in a list.
@@ -466,7 +449,7 @@ const blockKeyShortcuts = (state: EditorState): string => {
     'Escape',
     `${mod}+Shift+ArrowUp`,
     `${mod}+Shift+ArrowDown`,
-    ...(fieldFitsAt(state) ? [insertFieldKeyShortcut()] : []),
+    ...(fieldFitsAt(state) ? [ariaShortcut('Mod-Shift-F')] : []),
   ].join(' ');
 };
 

@@ -1,4 +1,14 @@
-import { modIsCommand } from './sectionBlocks';
+/**
+ * Whether Mod is the Command key, as it is on Apple's platforms, where
+ * ProseMirror reads it as Meta. Elsewhere it is Control.
+ */
+export const modIsCommand = (): boolean =>
+  typeof navigator !== 'undefined' &&
+  /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+
+/** Mod, as `aria-keyshortcuts` names it. */
+export const modKeyName = (): 'Meta' | 'Control' =>
+  modIsCommand() ? 'Meta' : 'Control';
 
 /** Each modifier as it is shown on Apple's platforms, elsewhere, and to ARIA. */
 const MODIFIERS: Readonly<
@@ -13,7 +23,7 @@ const modifierOf = (part: string) =>
     ? {
         apple: '⌘',
         other: 'Ctrl',
-        aria: modIsCommand() ? 'Meta' : 'Control',
+        aria: modKeyName(),
       }
     : MODIFIERS[part];
 

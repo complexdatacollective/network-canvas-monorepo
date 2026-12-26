@@ -2,7 +2,7 @@ import {
   collectEntityTypeReferences,
   messageWithoutNodeTypeVersions,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
+import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
 import { setAtPath } from '../operations/setAtPath.ts';
 import type { SectionDoc } from '../sections/apply.ts';
@@ -74,13 +74,7 @@ export const writesWithoutNodeType = (
     const document = changed.get(section) ?? documents[section];
     if (document === undefined) continue;
     const next = structuredClone(document);
-    const message = path.reduce<unknown>(
-      (value, key) =>
-        typeof value === 'object' && value !== null
-          ? Reflect.get(value, key)
-          : undefined,
-      next,
-    );
+    const message = valueAtPath(next, path);
     if (typeof message !== 'string') continue;
     setAtPath(next, path, messageWithoutNodeTypeVersions(message, typeId));
     changed.set(section, next);

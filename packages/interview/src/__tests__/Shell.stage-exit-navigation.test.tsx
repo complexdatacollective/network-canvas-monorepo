@@ -108,7 +108,6 @@ function ControlledShell({
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics
-      hideNavigation
     />
   );
 }

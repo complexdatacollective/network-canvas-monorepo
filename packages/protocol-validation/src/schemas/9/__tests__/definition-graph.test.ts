@@ -605,7 +605,7 @@ describe('dynamicAttributesReading', () => {
       dynamicAttributesReading(
         codebook,
         ({ kind }) => kind === 'interviewId',
-      ).map(({ name }) => name),
+      ).map(({ definition }) => definition.name),
     ).toEqual(['Shown', 'Through', 'Pilot']);
   });
 
@@ -640,17 +640,19 @@ describe('dynamicAttributesReading', () => {
       },
     });
     expect(
-      dynamicAttributesReading(codebook, (read) => read.kind === 'today'),
+      dynamicAttributesReading(codebook, (read) => read.kind === 'today').map(
+        ({ owner, id }) => ({ owner, id }),
+      ),
     ).toEqual([
-      { owner: node, id: testId('years'), name: 'Years' },
-      { owner: node, id: testId('older'), name: 'Older' },
-      { owner: interview, id: testId('mean'), name: 'Mean' },
+      { owner: node, id: testId('years') },
+      { owner: node, id: testId('older') },
+      { owner: interview, id: testId('mean') },
     ]);
     expect(
       dynamicAttributesReading(
         codebook,
         (read) => read.kind === 'attribute' && read.id === AGE,
-      ).map(({ name }) => name),
+      ).map(({ definition }) => definition.name),
     ).toEqual(['Age twice']);
   });
 });

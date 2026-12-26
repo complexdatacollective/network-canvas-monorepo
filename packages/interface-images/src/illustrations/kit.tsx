@@ -59,18 +59,15 @@ const CANVAS_SCALE = 3;
 export const CanvasBackground = ({
   setting,
   x = WIDTH / 2,
-  opacity = 0.1,
 }: {
   setting: CanvasBackgroundSetting;
   /** The centre of the circles. */
   x?: number;
-  /** The strength of the circles. */
-  opacity?: number;
 }) => {
   if (setting === 'blank') return null;
   if (setting === 'circles') {
     return (
-      <g fill={color.ink} fillOpacity={opacity}>
+      <g fill={color.ink} fillOpacity={0.1}>
         {[138, 92, 46].map((r) => (
           <circle key={r} cx={x} cy={HEIGHT / 2} r={r} />
         ))}
@@ -178,29 +175,19 @@ type EdgeProps = {
   from: Point;
   to: Point;
   slot?: number;
-  stroke?: string;
   width?: number;
-  opacity?: number;
 };
 
 /** A tie between two centres. Draw edges before nodes, so nodes cover the ends. */
-export const Edge = ({
-  from,
-  to,
-  slot = 0,
-  stroke = edgeFill(slot),
-  width = 5,
-  opacity,
-}: EdgeProps) => (
+export const Edge = ({ from, to, slot = 0, width = 5 }: EdgeProps) => (
   <line
     x1={from.x}
     y1={from.y}
     x2={to.x}
     y2={to.y}
-    stroke={stroke}
+    stroke={edgeFill(slot)}
     strokeWidth={width}
     strokeLinecap="round"
-    opacity={opacity}
   />
 );
 

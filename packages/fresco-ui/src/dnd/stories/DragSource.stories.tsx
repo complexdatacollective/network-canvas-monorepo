@@ -157,7 +157,7 @@ return <div {...dragProps}>Draggable Item</div>;
 Escape cancels a drag, whether it is made with the pointer or the keyboard. After a pointer drag, \`onDragEnd\` is called with \`{ cancelled: true, droppedOnTarget: false }\`.
 
 ## Announcements
-A keyboard drag is announced in English. Pass \`announcements\` (\`pickedUp\`, \`overTarget\` and \`cancelled\`) to say each step in the language of the page.
+A keyboard drag is announced in English.
         `,
       },
     },

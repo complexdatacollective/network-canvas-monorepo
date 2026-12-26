@@ -394,6 +394,7 @@ export {
 export {
   type DefinitionOwner,
   definitionOwnersOf,
+  dynamicAttributesOf,
   ownerDefinitionOf,
   ownerPath,
 } from './schemas/9/codebook/owners.ts';
@@ -523,9 +524,8 @@ export {
   defaultNodeLabelText,
   defaultNodeLabelWording,
   englishNodeLabelWording,
-  type NodeLabelDefinition,
   nodeLabelAfterLanguageChange,
-  nodeLabelDefinition,
+  nodeLabelText,
   withDefaultNodeLabel,
 } from './schemas/9/default-node-label.ts';
 // One line of markdown, with values between its pieces, as the words it

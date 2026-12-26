@@ -57,6 +57,28 @@ describe('controls embedded in a separately localized region', () => {
     expect(region.isConnected).toBe(false);
   });
 
+  it('marks what is announced in the language of an element with that language', () => {
+    function Announce() {
+      const { announce } = useAccessibilityAnnouncements();
+      return (
+        <div lang="ar" style={{ direction: 'rtl' }}>
+          <button onClick={(event) => announce('رُفع', event.currentTarget)}>
+            Announce
+          </button>
+          <button onClick={() => announce('Drag cancelled')}>Cancel</button>
+        </div>
+      );
+    }
+    render(<Announce />);
+    const region = screen.getByRole('status');
+    fireEvent.click(screen.getByRole('button', { name: 'Announce' }));
+    expect(region).toHaveAttribute('lang', 'ar');
+    expect(region).toHaveAttribute('dir', 'rtl');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(region).toHaveAttribute('lang', 'en');
+    expect(region).toHaveAttribute('dir', 'ltr');
+  });
+
   it('fulfills deferred autofocus once and preserves later focus through locale and disabled changes', async () => {
     const control = (locale: string, disabled: boolean) => (
       <AppI18nProvider

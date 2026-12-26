@@ -1,3 +1,4 @@
+import { protocolAsShown } from '@codaco/protocol-builder-core/derived/translationRows';
 import type {
   Finding,
   ReviewProvider,
@@ -18,7 +19,6 @@ import { requestOwnModelReview } from '@codaco/protocol-builder-core/review/ownM
 import {
   editProtocol,
   fixStaysInBounds,
-  protocolAsReviewed,
   recordFix,
 } from '@codaco/protocol-builder-core/review/protocolFix';
 import {
@@ -829,7 +829,7 @@ export function createReviewSession(
   const noteFixesTakenOut = () => {
     if (!record?.review) return;
     const { review } = record;
-    const reviewed = protocolAsReviewed(current().protocol);
+    const reviewed = protocolAsShown(current().protocol);
     let changed = false;
     const findings = review.findings.map((stored) => {
       if (stored.decision !== 'fix' || !stored.written) return stored;
@@ -938,7 +938,7 @@ export function createReviewSession(
     const clears = storage.clearCount?.();
     // What is sent, and what every fix is recorded against: the protocol with
     // the wording a participant is shown written out.
-    const reviewed = protocolAsReviewed(current().protocol);
+    const reviewed = protocolAsShown(current().protocol);
     const written = locale();
     // Shared only on a choice the researcher made, and only a review the
     // service wrote: one from the researcher's own model never reaches it.
@@ -1123,8 +1123,8 @@ export function createReviewSession(
       // editor would write the stage back as it was before.
       try {
         openStage?.carryIntoOpenStage(
-          protocolAsReviewed(protocol),
-          protocolAsReviewed(outcome.protocol),
+          protocolAsShown(protocol),
+          protocolAsShown(outcome.protocol),
         );
       } catch (error) {
         host.reportError(error, 'protocolReview.carryIntoOpenStage');
@@ -1175,7 +1175,7 @@ export function createReviewSession(
       ) {
         return 'invalid';
       }
-      const reviewed = protocolAsReviewed(protocol);
+      const reviewed = protocolAsShown(protocol);
       if (!fixFits(reviewed, stored.operations, stored.targets)) {
         return 'changed';
       }

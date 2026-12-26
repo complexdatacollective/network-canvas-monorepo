@@ -87,13 +87,7 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
           }}
         />
         <StageEditorChrome
-          formId={context.formId}
-          readOnly={context.readOnly}
-          sections={context.sections}
-          problems={context.problems}
-          check={context.check}
-          elsewhere={context.elsewhere}
-          history={context.history}
+          {...context}
           outlineHost={null}
           onCancel={() => undefined}
         />

@@ -223,11 +223,13 @@ import {
   SECTION_GROUP,
 } from './richText/sectionBlocks';
 import { shownSelection } from './richText/shownSelection';
+import { SuggestionOption } from './richText/SuggestionOption';
 import { type HeadingLevel, TextStyleMenu } from './richText/TextStyleMenu';
 import { toolbarMessages } from './richText/toolbarMessages';
 import { TouchingText } from './richText/touchingText';
 import {
   createTypedSuggestions,
+  takeSuggestionKey,
   typedInsertCommand,
   type TypedSuggestionHooks,
   useTypedInsertCommand,
@@ -529,11 +531,6 @@ export {
 const NO_SETTINGS: RichTextVersionsOptions['settings'] = [];
 
 const swallowKeystroke = () => true;
-
-/** The ref of a list's highlighted option, for a list too long for its room. */
-const scrollOptionIntoView = (option: HTMLElement | null) => {
-  option?.scrollIntoView({ block: 'nearest' });
-};
 
 /** The element a node at `position` is drawn as, for anchoring to. */
 const elementAt = (into: Editor, position: number | null) => {
@@ -2179,6 +2176,12 @@ export default function RichTextEditorField({
         : suggestEmoji(emojiList, typedEmoji.typed.slice(1)),
     [typedEmoji, emojiList],
   );
+  const highlightedEmoji =
+    typedEmoji === null ? undefined : suggestions[typedEmoji.index];
+  const highlightEmoji = (suggestion: EmojiSuggestion) => {
+    if (typedEmoji === null) return;
+    setTypedEmoji({ ...typedEmoji, index: suggestions.indexOf(suggestion) });
+  };
   const emojiMenuList = useMemo(
     () => (emojiList === null ? [] : emojiMenuItems(emojiList)),
     [emojiList],
@@ -2208,24 +2211,13 @@ export default function RichTextEditorField({
   // reach what they act on through what was last drawn.
   const emojiKeys = useRef<(event: KeyboardEvent) => boolean>(() => false);
   useLayoutEffect(() => {
-    emojiKeys.current = (event) => {
-      if (typedEmoji === null || suggestions.length === 0) return false;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        setTypedEmoji({
-          ...typedEmoji,
-          index:
-            (typedEmoji.index + step + suggestions.length) % suggestions.length,
-        });
-        return true;
-      }
-      if (event.key === 'Enter' || event.key === 'Tab') {
-        const picked = suggestions[typedEmoji.index] ?? suggestions[0];
-        if (picked !== undefined) pickEmoji(picked);
-        return true;
-      }
-      return false;
-    };
+    emojiKeys.current = (event) =>
+      takeSuggestionKey(event, {
+        options: suggestions,
+        highlighted: highlightedEmoji,
+        onHighlight: highlightEmoji,
+        onPick: pickEmoji,
+      });
   });
   const [emojiHooks] = useState<TypedSuggestionHooks>(() => ({
     onTyped: (typedIn, found) => {
@@ -2280,9 +2272,6 @@ export default function RichTextEditorField({
   // The buttons that what a menu's item opens is placed beside.
   const insertButtonRef = useRef<HTMLButtonElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
-  // The version being written, when the caret is in one: the toolbar acts on
-  // it rather than on the line around it.
-  const [versionEditor, setVersionEditor] = useState<Editor | null>(null);
   const changeModeRef = useRef(changeMode);
   const linkSelectionRef = useRef<SelectionBookmark | null>(null);
   const linkInputRef = useRef<HTMLInputElement>(null);
@@ -2291,16 +2280,13 @@ export default function RichTextEditorField({
   const [isEditingExistingLink, setIsEditingExistingLink] = useState(false);
   const [isLinkPopoverOpen, setIsLinkPopoverOpen] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  // Whether the researcher is working in the field: its text, a version's
-  // own editor, its toolbar, or a menu the toolbar opened. Expanded versions
-  // fold back to their pill once it is false. Leaving, the version folds but
-  // stays mounted, so the toolbar would go on acting on its hidden text the
-  // next time it is used directly: it acts on the field's line again.
+  // Whether the researcher is working in the field: its text, a
+  // version's Show field, its toolbar, or a menu the toolbar opened.
   const {
     focusWithin: isActive,
     onFocus: activeOnFocus,
     onBlur: activeOnBlur,
-  } = useFocusWithin(() => setVersionEditor(null));
+  } = useFocusWithin();
   const options = normalizeToolbarOptions(toolbarOptions, singleLine);
   const holdsAssetBlocks = assetBlocks !== undefined && !singleLine;
   // What a block's view is told of the field around it.
@@ -2567,56 +2553,9 @@ export default function RichTextEditorField({
   // The field's own editor, once there is one, keeps the history of every
   // edit, those made in a version's own editor included.
   const [sharedHistory] = useState(() => new FieldEditorHistory());
-  const emptyVersionText = intl.formatMessage(messages.emptyVersion);
-  // What each version of a piece of text is edited with: everything the
-  // field's own line can hold, on one line. A version has no history of its
-  // own: an edit in it is an edit of the field's line, undone from either.
   // An empty version says that it shows nothing, which is a choice the text
   // can make, such as leaving out a greeting's name when it is not known.
-  const versionExtensions = useMemo(
-    () =>
-      offersVersions
-        ? createCustomExtensions({
-            headingLevels: [],
-            // A version holds no headings, so none needs re-levelling.
-            enclosingHeadingDepth: 0,
-            // The field's toolbar acts on the version being written, with
-            // the same buttons.
-            enableBold: options.bold,
-            enableItalic: options.italic,
-            enableBulletList: false,
-            enableOrderedList: false,
-            enableLinks: options.links,
-            enableThematicBreak: false,
-            singleLine: true,
-            placeholder: () => emptyVersionText,
-            placeholderWhenReadOnly: true,
-            inlineValues: offersInlineValues ? sources.inlineValues : undefined,
-            interfaceLang: intl.locale,
-            versions: offersVersions,
-            trigger: triggerCharacter,
-            onTrigger,
-            emojiSuggestions,
-            insertCommand,
-            history: sharedHistory,
-          })
-        : [],
-    [
-      intl.locale,
-      options.bold,
-      options.italic,
-      options.links,
-      offersInlineValues,
-      sources,
-      offersVersions,
-      triggerCharacter,
-      onTrigger,
-      emojiSuggestions,
-      insertCommand,
-      sharedHistory,
-      emptyVersionText,
-    ],
-  );
+  const emptyVersionText = intl.formatMessage(messages.emptyVersion);
   // Where the trigger was typed, for the insert tools to open beside, and
   // the emoji suggested for a name being typed, under it: each kept beside
   // its place in the text as the text scrolls.
@@ -2767,9 +2706,7 @@ export default function RichTextEditorField({
   );
   const nestedEditing = useMemo(
     () => ({
-      extensions: versionExtensions,
       editable: !disabled && !readOnly,
-      onFocusEditor: setVersionEditor,
       tokenLabel,
       onActivate: activateVersions,
       valueSpec,
@@ -2777,10 +2714,8 @@ export default function RichTextEditorField({
       caseLabel,
     }),
     [
-      versionExtensions,
       disabled,
       readOnly,
-      setVersionEditor,
       tokenLabel,
       activateVersions,
       valueSpec,
@@ -2880,7 +2815,6 @@ export default function RichTextEditorField({
       },
       onFocus: ({ editor: focused }) => {
         caretPlaced.add(focused);
-        setVersionEditor(null);
       },
       onBlur: ({ editor: blurEditor }) => {
         if (changeModeRef.current === 'blur') {
@@ -2924,19 +2858,13 @@ export default function RichTextEditorField({
         ? 'block'
         : undefined;
 
-  const target =
-    versionEditor !== null && !versionEditor.isDestroyed
-      ? versionEditor
-      : editor;
-
   // Track editor state changes to update toolbar button states. Read from
-  // the editor being written in now, not the one the hook was last told of:
-  // told of a version's editor as the caret moves into it, the hook keeps
-  // the field's own editor until the version's next transaction.
+  // the editor drawn now, not from the snapshot, which keeps the editor that
+  // a rebuild replaced until something changes in the new one.
   const editorState = useEditorState({
-    editor: target,
+    editor,
     selector: () => {
-      const e = target;
+      const e = editor;
       return {
         isBold: e?.isActive('bold') ?? false,
         isItalic: e?.isActive('italic') ?? false,
@@ -3096,13 +3024,12 @@ export default function RichTextEditorField({
     // Where the caret is now: the editor picked in may have been replaced
     // by one holding the same document while the menu was open.
     const opened = triggered;
-    const picked = target;
+    const picked = editor;
     if (picked === null) return null;
     const pickedRange = {
       from: picked.state.selection.from,
       to: picked.state.selection.to,
     };
-    const pickedInField = picked === editor;
     setTriggered(null);
     setOpenMenu(null);
     if (opened !== null && !opened.editor.isDestroyed) {
@@ -3130,12 +3057,10 @@ export default function RichTextEditorField({
     }
     // The field's editor as it is now: the one picked in may have been
     // replaced since, without yet knowing it.
-    const into =
-      pickedInField || picked.isDestroyed ? latestEditor.current : picked;
+    const into = latestEditor.current;
     if (into === null || into.isDestroyed) return null;
-    // The same place in the editor that took the picked one's place, when
-    // that was the field's own; otherwise wherever its caret is.
-    if (into !== picked && pickedInField) {
+    // The same place in the editor that took the picked one's place.
+    if (into !== picked) {
       const size = into.state.doc.content.size;
       into.commands.setTextSelection({
         from: Math.min(pickedRange.from, size),
@@ -3181,11 +3106,6 @@ export default function RichTextEditorField({
     const into = latestEditor.current;
     return into === null || into.isDestroyed || !into.isEditable ? null : into;
   };
-  // The text being written: a version's, or else the field's.
-  const writingIn = () =>
-    target !== null && !target.isDestroyed && target.isEditable
-      ? target
-      : currentEditor();
   useLayoutEffect(() => {
     drawnCommands.current = {
       insertInlineValue: (valueId, inserting = {}) => {
@@ -3212,11 +3132,9 @@ export default function RichTextEditorField({
         if (isDisabled) return;
         insertItem({ id: 'content', label: '', content });
       },
-      // Each in the text being written, a version's or else the field's,
-      // at its caret, and only where it can go there: a version's line
-      // takes no field or conditional section.
+      // Each at the caret, and only where it can go there.
       insertFieldBlock: (attrs) => {
-        const into = writingIn();
+        const into = currentEditor();
         if (into === null || !offersFieldBlocks) return null;
         return elementAt(
           into,
@@ -3224,12 +3142,12 @@ export default function RichTextEditorField({
         );
       },
       insertConditionalSection: (meta, cases) => {
-        const into = writingIn();
+        const into = currentEditor();
         if (into === null || !offersConditionalSections) return null;
         return elementAt(into, insertConditionalSection(into, meta, cases));
       },
       insertVersions: (insert) => {
-        const into = writingIn();
+        const into = currentEditor();
         if (into === null || !offersVersions || isDisabled) return null;
         const before = into.state;
         if (!into.commands.command(asOwnUndoStep(versionsInsertion(insert)))) {
@@ -3274,19 +3192,19 @@ export default function RichTextEditorField({
         if (into !== null) refreshInlineValueDataIn(into, refresh);
       },
       focus: () => {
-        if (target === null || target.isDestroyed) return;
+        if (editor === null || editor.isDestroyed) return;
         // Here and now, not through the focus command, which waits for the
         // next frame: a menu or list that has just closed took focus with
         // it, and keys typed before that frame reached no element at all.
-        target.view.focus();
-        if (target.view.hasFocus()) {
-          target.commands.scrollIntoView();
+        editor.view.focus();
+        if (editor.view.hasFocus()) {
+          editor.commands.scrollIntoView();
           return;
         }
         // Behind a modal dialog that is still closing, the page is inert and
         // the text cannot take focus yet: the focus command tries again on
         // the next frame.
-        target.commands.focus();
+        editor.commands.focus();
       },
       returnFocus: () => handCaretBack(editor) && insertButtonRef.current,
     };
@@ -3319,7 +3237,6 @@ export default function RichTextEditorField({
     return null;
   }
 
-  const actOn = target ?? editor;
   // Each control is available where its command can run at the caret (see
   // `availableAt`), in a field that can be edited.
   const available = editorState.can;
@@ -3339,10 +3256,10 @@ export default function RichTextEditorField({
       : undefined;
 
   const prepareLinkPopoverState = () => {
-    const previousHref = actOn.getAttributes('link').href;
+    const previousHref = editor.getAttributes('link').href;
     // As a bookmark, so that a caret between blocks (a gap) comes back as
     // that, not as a text caret where there is no line.
-    linkSelectionRef.current = actOn.state.selection.getBookmark();
+    linkSelectionRef.current = editor.state.selection.getBookmark();
     setLinkHref(typeof previousHref === 'string' ? previousHref : '');
     setIsEditingExistingLink(typeof previousHref === 'string');
     setLinkValidationMessage('');
@@ -3364,7 +3281,7 @@ export default function RichTextEditorField({
     extendLinkRange = false,
   }: { extendLinkRange?: boolean } = {}) => {
     const selection = linkSelectionRef.current;
-    const chain = actOn.chain().focus();
+    const chain = editor.chain().focus();
 
     if (selection) {
       chain.command(({ tr }) => {
@@ -3441,12 +3358,7 @@ export default function RichTextEditorField({
       .run();
     if (inserted) revealInserted(into);
   };
-  const highlighted =
-    typedEmoji === null ? undefined : suggestions[typedEmoji.index];
-
   const showHistory = options.history;
-  // Undone or redone in the field's history, with the caret handed back to
-  // the editor it was in: a version's, while that version is still there.
   // A press that closes the list or settings of an element that is removed
   // when they close (such as a field that still has no attribute) removes
   // that element before the press reaches the button: it is taken back out
@@ -3459,12 +3371,7 @@ export default function RichTextEditorField({
     historyPress.current = { mark: removalMark(editor) };
   };
   const stepInHistory = (step: 'undo' | 'redo') => {
-    if (actOn === editor) {
-      editor.chain().focus()[step]().run();
-      return;
-    }
-    editor.commands[step]();
-    if (!actOn.isDestroyed) actOn.commands.focus();
+    editor.chain().focus()[step]().run();
   };
   const actInHistory = (step: 'undo' | 'redo', event: ReactMouseEvent) => {
     const press = historyPress.current;
@@ -3527,11 +3434,11 @@ export default function RichTextEditorField({
     // still drawn for a moment as it was when it was open, and a choice made
     // in that moment would arrive with what was true then.
     if (textStyleUnavailable || !editor.isEditable) return false;
-    if (level === undefined) actOn.chain().focus().setParagraph().run();
+    if (level === undefined) editor.chain().focus().setParagraph().run();
     // A heading made from the toolbar is scrolled to the middle of the page,
     // as everything the toolbar puts in is (`revealInserted`).
-    else if (actOn.chain().focus().setHeading({ level }).run()) {
-      revealInserted(actOn);
+    else if (editor.chain().focus().setHeading({ level }).run()) {
+      revealInserted(editor);
     }
     return true;
   };
@@ -3549,15 +3456,15 @@ export default function RichTextEditorField({
     : [];
 
   const toggleMark = (mark: FormattingMark) => {
-    if (mark === 'bold') actOn.chain().focus().toggleBold().run();
-    else actOn.chain().focus().toggleItalic().run();
+    if (mark === 'bold') editor.chain().focus().toggleBold().run();
+    else editor.chain().focus().toggleItalic().run();
   };
   const pressMark = (mark: FormattingMark) => {
     // Here and now: the focus command waits for the next frame, and what was
     // typed before it would go to the button, where a space presses it again.
     // Not for Italic in the More menu: the open menu would take the focus back,
     // and the focus command does nothing later if the text already has it.
-    actOn.view.focus();
+    editor.view.focus();
     toggleMark(mark);
   };
   const boldButton = options.bold && (
@@ -3587,14 +3494,14 @@ export default function RichTextEditorField({
       ordered: !isDisabled && available.orderedList,
     },
     onPick: (kind: ListKind) => {
-      const chain = actOn.chain().focus();
+      const chain = editor.chain().focus();
       const changed = (
         kind === 'bullet' ? chain.toggleBulletList() : chain.toggleOrderedList()
       ).run();
       // A list made from the toolbar is scrolled to the middle of the page
       // (`madeListAt`); one taken away is not.
       if (changed && activeList !== kind) {
-        revealInserted(actOn, madeListAt(actOn));
+        revealInserted(editor, madeListAt(editor));
       }
     },
   };
@@ -3735,7 +3642,7 @@ export default function RichTextEditorField({
       !isDisabled && offersConditionalSections && available.conditionalSection,
     canInsertVersions: !isDisabled && offersVersions && available.versions,
     canInsertInline: !isDisabled && available.text,
-    versionPlace: versionPlaceOf(triggered?.editor ?? actOn),
+    versionPlace: versionPlaceOf(editor),
     openList: (at) => openMenuAt('list', at),
   };
   const insertState: RichTextInsertState = {
@@ -3780,7 +3687,7 @@ export default function RichTextEditorField({
             // line after it that the caret moves to.
             onSelect: () => {
               let placed: number | undefined;
-              const inserted = actOn
+              const inserted = editor
                 .chain()
                 .focus()
                 .command(
@@ -3789,7 +3696,7 @@ export default function RichTextEditorField({
                   }),
                 )
                 .run();
-              if (inserted) revealInserted(actOn, placed);
+              if (inserted) revealInserted(editor, placed);
             },
           },
         ]
@@ -4042,37 +3949,13 @@ export default function RichTextEditorField({
             onMouseDown={(event) => event.preventDefault()}
           >
             <MenuScrollArea>
-              {suggestions.map((suggestion, index) => (
-                <div
+              {suggestions.map((suggestion) => (
+                <SuggestionOption
                   key={suggestion.emoji}
-                  ref={
-                    index === typedEmoji.index
-                      ? scrollOptionIntoView
-                      : undefined
-                  }
-                  role="option"
-                  aria-selected={index === typedEmoji.index}
-                  tabIndex={-1}
-                  data-highlighted={index === typedEmoji.index || undefined}
-                  className={cx(
-                    'flex cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm select-none',
-                    'data-highlighted:bg-primary data-highlighted:text-primary-contrast',
-                  )}
-                  // Before the editor would lose the caret to the click.
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    pickEmoji(suggestion);
-                  }}
-                  // Highlighted where the pointer is moved, not where the list
-                  // passes under a pointer that stays still: the list follows
-                  // the caret as the text scrolls, and the browser tells the
-                  // emoji it passes under that the pointer entered them.
-                  onMouseMove={(event) => {
-                    if (event.movementX === 0 && event.movementY === 0) return;
-                    if (index !== typedEmoji.index) {
-                      setTypedEmoji({ ...typedEmoji, index });
-                    }
-                  }}
+                  highlighted={suggestion === highlightedEmoji}
+                  onPick={() => pickEmoji(suggestion)}
+                  onHighlight={() => highlightEmoji(suggestion)}
+                  className="gap-2 px-2 py-1"
                 >
                   <span aria-hidden>{suggestion.emoji}</span>
                   <span
@@ -4081,7 +3964,7 @@ export default function RichTextEditorField({
                   >
                     :{suggestion.names[0]}:
                   </span>
-                </div>
+                </SuggestionOption>
               ))}
             </MenuScrollArea>
           </Surface>
@@ -4098,9 +3981,9 @@ export default function RichTextEditorField({
           lang="en"
           className="sr-only"
         >
-          {highlighted === undefined
+          {highlightedEmoji === undefined
             ? ''
-            : `${highlighted.emoji} ${highlighted.names[0] ?? ''}`}
+            : `${highlightedEmoji.emoji} ${highlightedEmoji.names[0] ?? ''}`}
         </span>
       )}
       {offersInlineValues && (

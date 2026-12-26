@@ -17,11 +17,11 @@ import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import ProjectActions from '~/components/ProjectNav/ProjectActions';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
-import { createVariableAsync } from '~/ducks/modules/protocol/codebook';
+import { updateTypeAsync } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
-import { getCodebook } from '~/selectors/protocol';
+import { getProtocol } from '~/selectors/protocol';
 import {
   templateTypeId,
   templateVariableId,
@@ -87,7 +87,7 @@ const queryNameField = () =>
 const search = () =>
   screen.getByRole('searchbox', { name: 'Search the codebook' });
 const storedName = ({ store }: Page, id = CONTACT_FREQ) =>
-  getCodebook(store.getState())?.node?.[PERSON]?.variables?.[id]?.name;
+  getProtocol(store.getState())?.codebook.node?.[PERSON]?.variables?.[id]?.name;
 const question = (name: string) => screen.findByRole('dialog', { name });
 
 const rename = async ({ user }: Page, from: string, to: string) => {
@@ -99,16 +99,24 @@ const rename = async ({ user }: Page, from: string, to: string) => {
 };
 
 const createAttribute = async ({ store }: Page, name: string) => {
-  const { variable } = await store
+  const id = testId(name);
+  const person = getProtocol(store.getState())?.codebook.node?.[PERSON];
+  await store
     .dispatch(
-      createVariableAsync({
+      updateTypeAsync({
         entity: 'node',
         type: PERSON,
-        configuration: { name, type: 'text', component: 'Text' },
+        configuration: {
+          ...person,
+          variables: {
+            ...person?.variables,
+            [id]: { name, type: 'text', component: 'Text' },
+          },
+        },
       }),
     )
     .unwrap();
-  return variable;
+  return id;
 };
 
 const querySection = (name: string) =>
@@ -236,7 +244,7 @@ describe('undo and redo on the Codebook page', () => {
     await user.click(button('Save changes'));
     await waitFor(() => expect(queryNameField()).not.toBeInTheDocument());
     expect(
-      getCodebook(store.getState())?.node?.[PERSON]?.variables?.[id],
+      getProtocol(store.getState())?.codebook.node?.[PERSON]?.variables?.[id],
     ).toMatchObject({ name: 'just_made', type: 'number' });
   });
 

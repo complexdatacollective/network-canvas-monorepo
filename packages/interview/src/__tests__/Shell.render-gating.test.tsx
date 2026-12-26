@@ -146,7 +146,6 @@ function ControlledShell({
         analytics={{ installationId: 'test', hostApp: 'test' }}
         posthogClient={posthogClient}
         disableAnalytics={!posthogClient}
-        hideNavigation
       />
     </>
   );
@@ -168,7 +167,6 @@ function ControlledReviewShell() {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       reviewMode
-      hideNavigation
     />
   );
 }
@@ -189,7 +187,6 @@ function ControlledNoActiveStageReviewShell() {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       reviewMode
-      hideNavigation
     />
   );
 }

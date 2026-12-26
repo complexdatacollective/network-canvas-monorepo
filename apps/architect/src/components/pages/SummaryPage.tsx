@@ -1,12 +1,10 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
 import ProtocolSummaryPage from '@codaco/protocol-builder/summary/ProtocolSummaryPage';
 import PageHeading from '~/components/ProjectNav/PageHeading';
 import { pageInsetClasses } from '~/components/ProjectNav/pageInset';
-import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';
-import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
+import { PAGE_BARS } from '~/utils/pageBars';
 
 const messages = defineMessages({
   protocolSummary: {
@@ -24,15 +22,10 @@ const messages = defineMessages({
   },
 });
 
-const BARS = hostBarsStyle({
-  top: `var(${NAV_HEIGHT_VARIABLE})`,
-  bottom: `var(${ACTION_TOOLBAR_REACH_VARIABLE}, 6rem)`,
-});
-
 const SummaryPage = () => {
   const intl = useAppIntl();
   return (
-    <div className="w-full" style={BARS}>
+    <div className="w-full" style={PAGE_BARS}>
       <div className={cx(pageInsetClasses, 'w-full print:hidden')}>
         <PageHeading
           title={intl.formatMessage(messages.protocolSummary)}
