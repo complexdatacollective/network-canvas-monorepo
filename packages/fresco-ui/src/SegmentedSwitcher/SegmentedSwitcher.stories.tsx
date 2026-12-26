@@ -224,6 +224,37 @@ export const Glass: Story = {
 // Every segment off at once, as a disabled field's control is.
 export const Disabled: Story = { args: { disabled: true } };
 
+/** Labels that do not fit in their container take more lines. */
+export const LongLabelsWhereNarrow: Story = {
+  render: () => {
+    const [value, setValue] = useState<'all' | 'any'>('all');
+    return (
+      <div data-narrow="" className="w-72">
+        <SegmentedSwitcher
+          aria-label="Matching"
+          size="sm"
+          value={value}
+          onValueChange={setValue}
+          options={[
+            { value: 'all', label: 'All of the rules must match' },
+            { value: 'any', label: 'Any one rule can match' },
+          ]}
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const box = canvasElement.querySelector('[data-narrow]');
+    await expect(box?.scrollWidth).toBe(box?.clientWidth);
+    for (const segment of canvas.getAllByRole('button')) {
+      const label = segment.querySelector('span')?.getBoundingClientRect();
+      const { height } = segment.getBoundingClientRect();
+      await expect(label?.height).toBeLessThanOrEqual(height);
+    }
+  },
+};
+
 /**
  * The switcher centred in a container whose contents depend on the choice, as
  * in a dialog whose fields change with it. Picking "Data" adds a panel below,

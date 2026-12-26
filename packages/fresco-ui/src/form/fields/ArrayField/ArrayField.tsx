@@ -14,6 +14,7 @@ import {
   type ComponentType,
   createContext,
   forwardRef,
+  type ReactNode,
   type Ref,
   useCallback,
   useContext,
@@ -41,7 +42,10 @@ import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import useSmoothHeight from '../../../hooks/useSmoothHeight';
 import useTokenRadius from '../../../hooks/useTokenRadius';
-import Surface, { useSurfaceSeries } from '../../../layout/Surface';
+import Surface, {
+  type SurfaceSeries,
+  useSurfaceSeries,
+} from '../../../layout/Surface';
 import {
   controlVariants,
   groupSpacingVariants,
@@ -140,7 +144,12 @@ const arrayFieldVariants = cva({
  */
 const compactArrayFieldVariants = cva({
   composes: [stateVariants],
-  base: 'relative flex w-full min-w-0 flex-col gap-2 rounded text-wrap',
+  base: 'relative flex w-full min-w-0 flex-col rounded text-wrap',
+  variants: {
+    // Rows that are joined, or that have something drawn between them, have no
+    // gap of the list's own.
+    spaced: { true: 'gap-2', false: '' },
+  },
 });
 
 /** How much room a list takes (`ArrayFieldCustomProps.density`). */
@@ -185,6 +194,13 @@ const getItemAnimationProps = {
   }),
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.6 },
+};
+
+/** The same for what is drawn between two rows, which only fades. */
+const separatorAnimationProps = {
+  initial: (hasOpened: boolean) => ({ opacity: hasOpened ? 0 : 1 }),
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
 };
 
 /**
@@ -379,6 +395,33 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
    * @default 'default'
    */
   density?: ArrayFieldDensity;
+
+  /**
+   * Draws the rows of a compact list as one block: there is no gap between
+   * them, and only the outer corners of the first row and the last row are
+   * rounded. A row is lifted out of the block while it is dragged, as a card
+   * with four round corners and a shadow, and the rows that stay keep the
+   * corners of their places.
+   *
+   * @default false
+   */
+  joined?: boolean;
+
+  /**
+   * What is drawn between each two rows of a compact list, in place of the gap
+   * between them. It belongs to the place and not to a row, so it stays there
+   * while a row is dragged past it. It is not an item of the list, and a
+   * screen reader does not read it, so what it says has to be said elsewhere,
+   * such as in the name of the list.
+   */
+  separator?: ReactNode;
+
+  /**
+   * The surface series of the rows. Rows are otherwise on the accent series:
+   * from its first level, or one level deeper in a list that is already on an
+   * accent surface.
+   */
+  rowSeries?: SurfaceSeries;
 
   /**
    * Optional function to extract an ID from an item.
@@ -597,6 +640,11 @@ type ArrayFieldItemWrapperProps<T extends Record<string, unknown>> = {
   hasOpened: boolean;
   /** Whether the row is edited in a dialog that it morphs into. */
   hasEditor: boolean;
+  joined: boolean;
+  /** Whether the row is the first, or the last, of those that are drawn. */
+  isFirst: boolean;
+  isLast: boolean;
+  rowSeries: SurfaceSeries | undefined;
   onCancel: () => void;
   onChange?: (value: T) => void;
   // Answers the same way `onMoveItem` below does, and for the same reason: a
@@ -643,6 +691,10 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     isNewItem,
     hasOpened,
     hasEditor,
+    joined,
+    isFirst,
+    isLast,
+    rowSeries,
     onDeleteItem,
     onDiscardItem,
     onEditItem,
@@ -672,6 +724,14 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
   // from (and settles on) square corners.
   const itemRef = useRef<HTMLLIElement>(null);
   const itemRadius = useTokenRadius(itemRef);
+  const [isDragged, setIsDragged] = useState(false);
+  const isLifted = joined && isDragged;
+  // A number for each corner, or none for any before the class has been read:
+  // `useTokenRadius` can only put back a radius that has all four.
+  const cornerRadius = (isOuter: boolean) =>
+    itemRadius === undefined || !joined || isDragged || isOuter
+      ? itemRadius
+      : 0;
   const itemRefs = useMergeRefs({ itemRef, ref });
   // A removed row stays mounted for as long as its exit animation runs. It is
   // not part of the list any more: leaving it in the accessibility tree and in
@@ -725,12 +785,19 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
       noContainer
       // Naming the series starts it again from its first level, which would
       // draw the row in the colour of an accent row that the list is in.
-      {...(!isOnAccent && ({ series: 'accent' } as const))}
+      {...(rowSeries !== undefined
+        ? { series: rowSeries }
+        : !isOnAccent && ({ series: 'accent' } as const))}
       {...(density === 'compact' &&
-        ({ spacing: 'none', shadow: 'none' } as const))}
+        ({ spacing: 'none', shadow: isLifted ? 'md' : 'none' } as const))}
       ref={itemRefs}
       data-item-id={itemId}
-      style={{ borderRadius: itemRadius }}
+      style={{
+        borderTopLeftRadius: cornerRadius(isFirst),
+        borderTopRightRadius: cornerRadius(isFirst),
+        borderBottomLeftRadius: cornerRadius(isLast),
+        borderBottomRightRadius: cornerRadius(isLast),
+      }}
       // Motion 14.6 makes every Reorder.Item a tab stop for its own
       // grab-and-move keys. Items reorder through their drag handle, so the
       // item itself stays out of the tab order.
@@ -738,9 +805,21 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
       value={item}
       dragListener={false}
       dragControls={dragControls}
-      onDragStart={() => onDragStartItem(item._internalId)}
-      onDragEnd={onDragEndItem}
-      className={cx(itemVariants({ density }), resolvedItemClasses)}
+      onDragStart={() => {
+        setIsDragged(true);
+        onDragStartItem(item._internalId);
+      }}
+      onDragEnd={() => {
+        setIsDragged(false);
+        onDragEndItem();
+      }}
+      className={cx(
+        itemVariants({ density }),
+        resolvedItemClasses,
+        // Over what is drawn between the rows. Motion writes a `z-index` of its
+        // own on the row, which is not enough for that.
+        isLifted && 'z-2!',
+      )}
       aria-hidden={isPresent ? undefined : true}
       inert={!isPresent}
       custom={hasOpened}
@@ -814,6 +893,9 @@ export default function ArrayField<T extends Record<string, unknown>>({
   immediateAdd = false,
   itemClasses,
   density = 'default',
+  joined = false,
+  separator,
+  rowSeries,
   disabled,
   readOnly,
   className,
@@ -1292,11 +1374,14 @@ export default function ArrayField<T extends Record<string, unknown>>({
               latestItemsRef.current = reorderedItems;
               setItems(reorderedItems);
             }}
-            className={(density === 'compact'
-              ? compactArrayFieldVariants
-              : arrayFieldVariants)({
-              state: getInputState(inputStateProps),
-            })}
+            className={
+              density === 'compact'
+                ? compactArrayFieldVariants({
+                    state: getInputState(inputStateProps),
+                    spaced: !joined && separator === undefined,
+                  })
+                : arrayFieldVariants({ state: getInputState(inputStateProps) })
+            }
             ref={groupRef}
             style={{ borderRadius: groupRadius }}
             // Reorder.Group renders a <ul>, but Safari drops list semantics
@@ -1328,13 +1413,13 @@ export default function ArrayField<T extends Record<string, unknown>>({
                   {resolvedEmptyStateMessage}
                 </motion.li>
               )}
-              {renderableItems.map((item) => {
+              {renderableItems.flatMap((item, position) => {
                 const index = items.findIndex(
                   (candidate) => candidate._internalId === item._internalId,
                 );
                 const committedIndex = committedIndexById.get(item._internalId);
 
-                return (
+                const row = (
                   <ArrayFieldItemWrapper
                     key={item._internalId}
                     item={item}
@@ -1345,6 +1430,10 @@ export default function ArrayField<T extends Record<string, unknown>>({
                     isSortable={effectiveSortable}
                     hasOpened={hasOpened}
                     hasEditor={EditorComponent !== undefined}
+                    joined={joined}
+                    isFirst={position === 0}
+                    isLast={position === renderableItems.length - 1}
+                    rowSeries={rowSeries}
                     onDeleteItem={
                       isInteractionDisabled ? undefined : requestDelete
                     }
@@ -1376,6 +1465,24 @@ export default function ArrayField<T extends Record<string, unknown>>({
                     readOnly={readOnly ?? false}
                   />
                 );
+                if (separator === undefined || position === 0) return [row];
+                return [
+                  // Found by its place, so that it stays there as rows move.
+                  <motion.li
+                    key={`separator-${position}`}
+                    aria-hidden
+                    layout="position"
+                    className="relative w-full select-none"
+                    custom={hasOpened}
+                    variants={separatorAnimationProps}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                  >
+                    {separator}
+                  </motion.li>,
+                  row,
+                ];
               })}
             </AnimatePresence>
           </Reorder.Group>
