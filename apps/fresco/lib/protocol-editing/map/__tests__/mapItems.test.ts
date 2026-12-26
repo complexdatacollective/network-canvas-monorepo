@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol, SkipLogic } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { mapItems, stagesOf } from '../mapItems';
 import { exampleProtocols } from './protocols';
@@ -25,11 +30,14 @@ const finish = (id: string) => ({
 });
 
 const skipLinksOf = (stages: CurrentProtocol['stages'], name: string) =>
-  mapItems({ stages }).find(({ id }) => id === `skip:${testId(name)}`)?.links;
+  mapItems({ stages, codebook: {} }).find(
+    ({ id }) => id === `skip:${testId(name)}`,
+  )?.links;
 
 describe('mapItems', () => {
   it('puts a decision before a stage with skip logic', () => {
     const items = mapItems({
+      codebook: {},
       stages: [
         information('first'),
         information('second', { action: 'SKIP', filter }),
@@ -45,6 +53,38 @@ describe('mapItems', () => {
     ]);
     expect(items[1]).toMatchObject({ guards: testId('second') });
     expect(items[3]).toMatchObject({ finish: 'ineligible', links: [] });
+  });
+
+  it('gives a stage the colors of its own types and its background', () => {
+    const person = testTypeId('person');
+    const [stage] = stagesOf(
+      mapItems({
+        codebook: {
+          node: { [person]: nodeTypeFixture({ color: 'node-color-seq-4' }) },
+        },
+        stages: [
+          {
+            id: testId('map'),
+            type: 'Sociogram',
+            label: 'Map',
+            subject: { entity: 'node', types: [person] },
+            layout: testVariableId('layout'),
+            background: { image: testId('picture') },
+            prompts: [
+              {
+                id: testId('prompt'),
+                text: { en: 'Place them' },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(stage?.picture).toMatchObject({
+      colors: { node: ['node-color-seq-4'] },
+      background: { assetId: testId('picture') },
+    });
   });
 
   it('links a match past the stage for SKIP, and to it for SHOW', () => {

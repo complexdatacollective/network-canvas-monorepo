@@ -13211,10 +13211,6 @@
     "defaultMessage": "Stage type",
     "description": "Small label below the name of the stage being edited, above the name of its type, such as “Ego Form” or “Sociogram”. A stage is one step of an interview. The Walkthrough and Documentation buttons, which are about this type of stage, follow it."
   },
-  "protocolBuilder.stageTypeImage.preview": {
-    "defaultMessage": "Preview of {interfaceName}",
-    "description": "Alternative text for a screenshot of an interview interface. interfaceName is the localized interface name, or an unchanged identifier for an unknown future interface."
-  },
   "protocolBuilder.stageWording.description": {
     "defaultMessage": "Optionally edit the wording for interface elements used by this stage type. Default wording is provided for built-in languages.",
     "description": "Explains the stage editor section titled “Customize built-in wording”. Interface elements are the buttons, hints and messages the participant sees on the stage. Built-in languages are the languages Network Canvas itself supplies this wording in; for other languages the researcher writes it."

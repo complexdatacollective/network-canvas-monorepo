@@ -1,3 +1,7 @@
+import {
+  getIllustrationSettings,
+  type IllustrationSettings,
+} from '@codaco/interface-images/illustrationSettings';
 import type {
   CurrentProtocol,
   Filter,
@@ -18,6 +22,8 @@ export type MapStage = Readonly<{
   id: string;
   type: CurrentProtocol['stages'][number]['type'];
   label: string;
+  /** How the picture of the stage should look. */
+  picture: IllustrationSettings;
   finish?: FinishOutcome;
   links: readonly MapLink[];
 }>;
@@ -94,7 +100,8 @@ const skipDecision = (
  */
 export const mapItems = ({
   stages,
-}: Pick<CurrentProtocol, 'stages'>): MapItem[] =>
+  codebook,
+}: Pick<CurrentProtocol, 'stages' | 'codebook'>): MapItem[] =>
   stages.flatMap((stage, position): MapItem[] => {
     const isFinish = stage.type === 'FinishSession';
     const item: MapStage = {
@@ -102,6 +109,7 @@ export const mapItems = ({
       id: stage.id,
       type: stage.type,
       label: stage.label,
+      picture: getIllustrationSettings(stage, { codebook, stages }),
       ...(isFinish && { finish: stage.outcome }),
       links: isFinish ? [] : [{ to: 'next' }],
     };

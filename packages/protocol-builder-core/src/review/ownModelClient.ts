@@ -145,13 +145,34 @@ const post = (
   });
 
 /**
+ * `answer` without each `<think>…</think>` in it. One that is never closed
+ * stays. It reads the tags in one pass, so that an answer that repeats
+ * `<think>` many times takes no longer than any other of its length.
+ */
+const withoutReasoning = (answer: string): string => {
+  let kept = '';
+  let keptUpTo = 0;
+  let opened: number | undefined;
+  for (const tag of answer.matchAll(/<\/?think>/giu)) {
+    if (!tag[0].startsWith('</')) {
+      opened ??= tag.index;
+    } else if (opened !== undefined) {
+      kept += answer.slice(keptUpTo, opened);
+      keptUpTo = tag.index + tag[0].length;
+      opened = undefined;
+    }
+  }
+  return kept + answer.slice(keptUpTo);
+};
+
+/**
  * The JSON object in a model's answer. A model that is not held to a schema
  * may show its reasoning first (`<think>…</think>`), wrap the answer in a
  * code fence, or add a sentence around it; the object is what is between the
  * first `{` and the last `}` of what remains.
  */
 export const extractAnswerJson = (answer: string): string => {
-  const text = answer.replaceAll(/<think>[\s\S]*?<\/think>/giu, '');
+  const text = withoutReasoning(answer);
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   return start === -1 || end <= start ? text : text.slice(start, end + 1);

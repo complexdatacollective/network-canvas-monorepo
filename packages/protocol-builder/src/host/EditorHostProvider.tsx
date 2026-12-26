@@ -57,16 +57,20 @@ export function EditorHostProvider({
 }
 
 export function useEditorHost(): ProtocolEditorHost {
-  const host = useContext(EditorHostContext);
+  const host = useOptionalEditorHost();
   if (host === undefined) {
     throw new Error('useEditorHost was used outside EditorHostProvider');
   }
   return host;
 }
 
+/** The host, for a component that is also shown where there is none. */
+export const useOptionalEditorHost = (): ProtocolEditorHost | undefined =>
+  useContext(EditorHostContext);
+
 /** Whether a stage is named with its number, also where no host is given. */
 export const useStageNumbers = (): boolean =>
-  useContext(EditorHostContext)?.numbersStages !== false;
+  useOptionalEditorHost()?.numbersStages !== false;
 
 /**
  * `select` must return the same value for the same protocol: a member of the

@@ -30,6 +30,7 @@ const stage = (id: string, to?: string): MapItem => ({
   id,
   type: to === undefined ? 'FinishSession' : 'Information',
   label: id,
+  picture: { colors: {}, background: 'circles' },
   links: to === undefined ? [] : [{ to }],
 });
 

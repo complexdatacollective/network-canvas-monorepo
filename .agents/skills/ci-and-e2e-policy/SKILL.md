@@ -315,9 +315,6 @@ their E2E gates. Functional failures do not start regeneration, and no PNG
 changes means no snapshot PR.
 
 Keep Interview ARIA snapshot updates in the targeted local matrix workflow.
-Do not confuse E2E PNG baselines with `@codaco/interface-images`, whose
-committed WebP files are generated locally for stage thumbnails and
-documentation. CI and Netlify consume those files without regenerating them.
 
 #### Video steps cannot run locally on arm64
 

@@ -9,7 +9,7 @@ import {
   stageTypeIcon,
 } from '@codaco/fresco-ui/stages/stageTypes';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
+import StagePicture from '@codaco/protocol-builder/interfaces/StagePicture';
 import type { MapNode } from '~/lib/protocol-editing/map/layout';
 import type { MapStage } from '~/lib/protocol-editing/map/mapItems';
 
@@ -73,13 +73,10 @@ export function StageFace({
           className="block h-full shrink-0 overflow-hidden rounded-s-[16px]"
           style={{ width: metrics.pictureWidth(stage) }}
         >
-          <StageTypeImage
+          <StagePicture
             type={stage.type}
-            ratio="4:3"
-            sizes="20rem"
-            loading="eager"
-            alt=""
-            className="block size-full object-contain"
+            settings={stage.picture}
+            className="block size-full"
           />
         </span>
         <span

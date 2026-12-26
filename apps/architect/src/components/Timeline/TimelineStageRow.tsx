@@ -19,8 +19,9 @@ import {
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import type { IllustrationSettings } from '@codaco/interface-images/illustrationSettings';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
-import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
+import StagePicture from '@codaco/protocol-builder/interfaces/StagePicture';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import filterIcon from '~/images/timeline/filter-icon.svg';
 import skipLogicIcon from '~/images/timeline/skip-logic-icon.svg';
@@ -58,6 +59,8 @@ export type TimelineRowStage = {
 
 type TimelineStageRowProps = {
   stage: TimelineRowStage;
+  /** How the stage's picture should look. */
+  illustrationSettings?: IllustrationSettings;
   index: number;
   stageCount: number;
   onOpen: (stageId: string) => void;
@@ -110,6 +113,7 @@ type TimelineStageRowProps = {
  */
 const TimelineStageRow = ({
   stage,
+  illustrationSettings,
   index,
   stageCount,
   onOpen,
@@ -252,11 +256,9 @@ const TimelineStageRow = ({
         onKeyDown={readOnly ? undefined : reorder.onKeyDown}
         className="focusable block w-full max-w-44 justify-self-end"
       >
-        <StageTypeImage
+        <StagePicture
           type={stage.type}
-          alt=""
-          ratio="4:3"
-          sizes="14rem"
+          settings={illustrationSettings}
           className="border-navy-taupe bg-navy-taupe pointer-events-none w-full rounded-sm border-4 shadow transition-transform duration-300 ease-in-out select-none group-hover:scale-105"
         />
       </button>

@@ -164,11 +164,11 @@ describe('the stages of a protocol', () => {
     expect(stops).toHaveLength(2);
   });
 
-  it('show each picture whole', async () => {
+  it('show the illustration of their interface', async () => {
     await open();
-    const picture = card(CONSENT).querySelector('img');
-    expect(picture).toHaveClass('object-contain');
-    expect(picture).not.toHaveClass('object-cover');
+    expect(
+      card(CONSENT).querySelector('svg[data-interface="EgoForm"]'),
+    ).toBeInTheDocument();
   });
 
   it.each([
