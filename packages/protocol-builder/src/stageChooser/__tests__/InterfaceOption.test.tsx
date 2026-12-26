@@ -22,10 +22,9 @@ describe('new-stage interface option', () => {
     render(<InterfaceOption type="NameGenerator" onClick={vi.fn()} />);
 
     // Exactly the title: a button with no explicit label takes its name from
-    // everything inside it, which here was the title twice (the screenshot's
-    // alt, then the heading), the whole description sentence and every tag —
-    // so a researcher moving through this dialog's buttons heard one
-    // paragraph per card and the title of the next one only after it.
+    // everything inside it: the title, the whole description sentence and
+    // every tag. A researcher moving through this dialog's buttons would hear
+    // one paragraph per card, and the title of the next one only after it.
     const option = screen.getByRole('button');
     expect(option).toHaveAccessibleName('Name Generator (using forms)');
 

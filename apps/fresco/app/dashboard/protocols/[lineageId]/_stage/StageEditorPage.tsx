@@ -20,11 +20,12 @@ import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHea
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
 import { SectionHeaderActionContext } from '@codaco/protocol-builder/form/sectionHeaderAction';
+import { useStageIllustrationSettings } from '@codaco/protocol-builder/form/useStageIllustrationSettings';
 import {
   useEditorAccess,
   useEditorHost,
 } from '@codaco/protocol-builder/host/EditorHostProvider';
-import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
+import StagePicture from '@codaco/protocol-builder/interfaces/StagePicture';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import { isStageType } from '@codaco/protocol-builder/stage-types';
@@ -264,6 +265,15 @@ const useStageSession = (hasUnsavedWork: () => boolean) => {
 
 const renderHeader = () => <StageHeader />;
 
+/** The picture of the open stage, with the changes that are not saved yet. */
+const OpenStagePicture = ({ type }: Readonly<{ type: StageType }>) => (
+  <StagePicture
+    type={type}
+    settings={useStageIllustrationSettings()}
+    className="block size-full rounded-sm"
+  />
+);
+
 function StageWorkspace({
   stage,
   rescuedFrom = null,
@@ -282,6 +292,7 @@ function StageWorkspace({
   const [protocolId] = useState(() => stored.getSnapshot().protocolId);
   const { register, discardAll } = useNestedDraftRegistry();
   const { summary, source, client, protocol, readOnly } = useProtocol();
+  const [pictureHost, setPictureHost] = useState<HTMLElement | null>(null);
   const [outlineHost, setOutlineHost] = useState<HTMLElement | null>(null);
   const [noticeHost, setNoticeHost] = useState<HTMLElement | null>(null);
   const hasUnsavedWork = useHasUnsavedWork();
@@ -368,6 +379,8 @@ function StageWorkspace({
         isKept={isKept}
         onStaySaved={onStaySaved}
       />
+      {pictureHost !== null &&
+        createPortal(<OpenStagePicture type={stage.type} />, pictureHost)}
       {outlineHost !== null &&
         createPortal(<StageOutline sections={sections} />, outlineHost)}
       <StageWalkthrough
@@ -429,15 +442,10 @@ function StageWorkspace({
         <div className="grid grid-cols-1 gap-6 @min-[52rem]:grid-cols-[minmax(0,1fr)_12rem] @min-[52rem]:gap-8">
           <div className="min-w-0 @min-[52rem]:order-last @min-[52rem]:pt-27">
             <div className="flex flex-col gap-5 @min-[52rem]:sticky @min-[52rem]:top-[calc(var(--protocol-covered-top)+1.5rem)] @min-[52rem]:max-h-[calc(var(--protocol-builder-page-height)-var(--protocol-covered-top)-var(--protocol-covered-bottom)-1.5rem)] @min-[52rem]:overflow-y-auto">
-              <div className="@max-[52rem]:hidden">
-                <StageTypeImage
-                  type={stage.type}
-                  ratio="4:3"
-                  sizes="12rem"
-                  alt=""
-                  className="h-auto w-full rounded-sm"
-                />
-              </div>
+              <div
+                ref={setPictureHost}
+                className="aspect-4/3 @max-[52rem]:hidden"
+              />
               <div ref={setOutlineHost} />
             </div>
           </div>

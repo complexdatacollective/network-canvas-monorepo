@@ -478,8 +478,8 @@ type StoryArgs = {
 
 const meta: Meta<StoryArgs> = {
   title: 'Interfaces/FamilyPedigree',
-  // The interview builder is shared with the capture story, and the waits
-  // for the canvas with the canvas stories.
+  // The interview builder and the waits for the canvas are shared with the
+  // canvas stories.
   excludeStories: ['buildInterview', 'nextFrame', 'settled'],
   parameters: { layout: 'fullscreen' },
   // Protocol settings for the stage, each story starting from the ones that

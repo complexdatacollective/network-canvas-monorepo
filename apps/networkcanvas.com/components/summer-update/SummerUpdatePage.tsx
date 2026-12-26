@@ -14,7 +14,7 @@ import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import InterfacePicture from '@codaco/interface-images/InterfacePicture';
+import InterfaceIllustration from '@codaco/interface-images/InterfaceIllustration';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import { Footer } from '~/components/layout/Footer';
 import { Reveal } from '~/components/ui/Reveal';
@@ -752,18 +752,14 @@ export function SummerUpdatePage() {
                           className="inline-block size-4"
                         />
                       </NativeLink>
-                      {'screenshotType' in activeInterface ? (
-                        <div className="mt-6 aspect-video overflow-hidden rounded">
-                          <InterfacePicture
-                            type={activeInterface.screenshotType}
-                            ratio="16:9"
-                            sizes="(min-width: 64rem) 30vw, 100vw"
-                            alt={t('features.previewAlt', {
-                              name: activeInterface.name,
-                            })}
-                            className="size-full object-cover"
-                          />
-                        </div>
+                      {'illustrationType' in activeInterface ? (
+                        <InterfaceIllustration
+                          type={activeInterface.illustrationType}
+                          label={t('features.previewAlt', {
+                            name: activeInterface.name,
+                          })}
+                          className="mt-6 w-full rounded"
+                        />
                       ) : null}
                     </motion.div>
                   </AnimatePresence>

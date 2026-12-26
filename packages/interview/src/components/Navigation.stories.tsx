@@ -1,18 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { isValidElement, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
+import type { StageType } from '@codaco/protocol-validation';
 
 import { testId, testTypeId } from '../__tests__/testIds';
-import { buildEncryptedNameInterview } from '../storybook-support/encryptedNameInterview';
+import { ANALYTICS_STAGE_TYPES } from '../analytics/events';
+import { buildStageInterview } from '../storybook-support/stageInterview';
 import StoryInterviewShell from '../storybook-support/StoryInterviewShell';
 import WithMotion from '../storybook-support/WithMotion';
 import { TEXT_SCALE_OPTIONS } from './Navigation';
 
 // Middle (non-Information) stages the demo cycles through as the stage count
-// grows. Each is a real interface type with a generated preview image.
+// grows.
 const MIDDLE_STAGES = [
   {
     type: 'NameGenerator',
@@ -1581,46 +1583,10 @@ export const ReadyToContinueAcrossScreens: Story = {
   },
 };
 
-type StageBuilder = {
-  build: () => SyntheticInterview;
-  currentStep: number;
-};
-
-// Each interface's capture story already builds a realistic interview for it,
-// rendered as `<CaptureStory build={build} currentStep={n} />`. The playground
-// reads those props, so every interface with such a story is offered here.
-type CaptureModule = { Capture?: { render?: unknown } };
-const captureModules = import.meta.glob<CaptureModule>(
-  '../interfaces/*/*.capture.stories.tsx',
-  { eager: true },
-);
-
-const STAGE_BUILDERS: Record<string, StageBuilder> = {
-  ProtectedNameGenerator: {
-    build: buildEncryptedNameInterview,
-    currentStep: 1,
-  },
-};
-for (const [path, module] of Object.entries(captureModules)) {
-  const render = module.Capture?.render;
-  if (typeof render !== 'function') continue;
-  const element = (render as () => unknown)();
-  if (!isValidElement<{ build?: unknown; currentStep?: unknown }>(element)) {
-    continue;
-  }
-  const { build, currentStep } = element.props;
-  if (typeof build !== 'function') continue;
-  const name = path.split('/').at(-1)?.replace('.capture.stories.tsx', '');
-  if (!name) continue;
-  STAGE_BUILDERS[name] = {
-    build: build as () => SyntheticInterview,
-    currentStep: typeof currentStep === 'number' ? currentStep : 1,
-  };
-}
-const STAGE_NAMES = Object.keys(STAGE_BUILDERS).toSorted();
+const PROTECTED_NAME_GENERATOR = 'ProtectedNameGenerator';
 
 type PlaygroundArgs = {
-  stage: string;
+  stage: StageType | typeof PROTECTED_NAME_GENERATOR;
   exit: boolean;
   textSize: boolean;
   languages: boolean;
@@ -1629,17 +1595,12 @@ type PlaygroundArgs = {
 };
 
 const NavigationPlayground = (args: PlaygroundArgs) => {
-  const builder = STAGE_BUILDERS[args.stage] ?? STAGE_BUILDERS['NameGenerator'];
   const rawPayload = useMemo(() => {
-    if (!builder) return null;
-    const si = builder.build();
-    if (args.languages) si.setLocalization(SEVERAL_LANGUAGES);
-    return SuperJSON.stringify(
-      si.getInterviewPayload({ currentStep: builder.currentStep }),
-    );
-  }, [builder, args.languages]);
-
-  if (!rawPayload) return null;
+    const localization = args.languages ? SEVERAL_LANGUAGES : undefined;
+    return args.stage === PROTECTED_NAME_GENERATOR
+      ? buildEncryptedNamePayload(localization)
+      : SuperJSON.stringify(buildStageInterview(args.stage, localization));
+  }, [args.stage, args.languages]);
 
   return (
     <div className="flex h-dvh w-full">
@@ -1684,7 +1645,7 @@ export const Playground: StoryObj<PlaygroundArgs> = {
     stage: {
       name: 'Stage type',
       control: { type: 'select' },
-      options: STAGE_NAMES,
+      options: [...ANALYTICS_STAGE_TYPES, PROTECTED_NAME_GENERATOR],
       description:
         'The interface on screen. ProtectedNameGenerator adds the passphrase toast.',
     },

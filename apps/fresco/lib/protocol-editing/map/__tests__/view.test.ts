@@ -23,14 +23,14 @@ const metrics: MapMetrics = {
   headingWidth: () => 200,
 };
 const drawingOf = (stages: Parameters<typeof mapItems>[0]['stages']) =>
-  layOut(mapItems({ stages }), metrics);
+  layOut(mapItems({ stages, codebook }), metrics);
 
 const defined = <T>(value: T | undefined): T => {
   if (value === undefined) throw new Error('The example has too few stages');
   return value;
 };
 
-const [, { stages }] = defined(
+const [, { stages, codebook }] = defined(
   exampleProtocols.find(([name]) => name === 'sample'),
 );
 const size = { width: 1100, height: 800 };

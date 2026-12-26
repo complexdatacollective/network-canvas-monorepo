@@ -130,16 +130,12 @@ export const Today: Story = {
   play: async ({ canvasElement }) => {
     const map = await openMap(canvasElement);
     const card = cardOf(map, CONSENT);
-    const picture = card.querySelector('img');
+    const picture = card.querySelector('svg[data-interface="EgoForm"]');
     if (picture === null) throw new Error('The card has no picture');
     // The whole picture is shown, without empty space beside it.
-    await waitFor(() => expect(picture.naturalWidth).toBeGreaterThan(0));
     const box = picture.getBoundingClientRect();
     const frame = picture.parentElement?.getBoundingClientRect();
-    await expect(box.width / box.height).toBeCloseTo(
-      picture.naturalWidth / picture.naturalHeight,
-      1,
-    );
+    await expect(box.width / box.height).toBeCloseTo(4 / 3, 1);
     await expect(box.width).toBeLessThanOrEqual((frame?.width ?? 0) + 0.5);
     await expect(box.height).toBeLessThanOrEqual((frame?.height ?? 0) + 0.5);
 
@@ -365,7 +361,7 @@ export const TouchScreen: Story = {
 
     for (const distance of [-200, 200]) {
       const { top } = card.getBoundingClientRect();
-      await swipe(card.querySelector('img') ?? card, distance);
+      await swipe(card.querySelector('svg[data-interface]') ?? card, distance);
       await waitFor(() =>
         expect(
           (card.getBoundingClientRect().top - top) / distance,

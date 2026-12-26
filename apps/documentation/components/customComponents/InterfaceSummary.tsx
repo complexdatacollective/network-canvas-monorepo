@@ -3,10 +3,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import InterfacePicture from '@codaco/interface-images/InterfacePicture';
-import manifest, {
-  type InterfaceType,
-} from '@codaco/interface-images/manifest';
+import InterfaceIllustration, {
+  isIllustratedInterface,
+} from '@codaco/interface-images/InterfaceIllustration';
 import Link from '~/components/Link';
 import type {
   AppCompatibility,
@@ -14,24 +13,20 @@ import type {
   InterfaceCompatibility,
 } from '~/lib/interfaceCompatibility';
 
-const isInterfaceType = (type: string): type is InterfaceType =>
-  Object.hasOwn(manifest, type);
-
 // InterfaceMeta renders its facts and its availability as two grid items, so
-// on a wide container the facts sit beside the screenshot and the
+// on a wide container the facts sit beside the illustration and the
 // availability spans the full width beneath both.
 export const InterfaceSummary = ({
   type,
   children,
 }: {
-  /** Manifest key for the interface; renders its generated screenshot as the
-   * hero image (square on narrow screens, 16:9 otherwise). */
+  /** The interface's stage type; its illustration is the hero image. */
   type: string;
   children: ReactNode;
 }) => {
   const t = useTranslations('InterfaceSummary');
   const tName = useTranslations('InterfaceNames');
-  if (!isInterfaceType(type)) {
+  if (!isIllustratedInterface(type)) {
     throw new Error(
       `<InterfaceSummary> received unknown interface type "${type}"`,
     );
@@ -39,13 +34,10 @@ export const InterfaceSummary = ({
   const name = tName.has(type) ? tName(type) : type;
   return (
     <div className="@container my-8">
-      <div className="grid gap-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(12rem,2fr)] @2xl:gap-x-8">
-        <InterfacePicture
+      <div className="grid gap-6 @lg:grid-cols-[minmax(0,3fr)_minmax(12rem,2fr)] @lg:gap-x-8">
+        <InterfaceIllustration
           type={type}
-          ratio="16:9"
-          artDirection={[{ media: '(max-width: 40rem)', ratio: '1:1' }]}
-          sizes="(min-width: 40rem) 40rem, 100vw"
-          alt={t('screenshotAlt', { name })}
+          label={t('screenshotAlt', { name })}
           className="w-full rounded"
         />
         {children}
@@ -143,7 +135,7 @@ const Availability = ({
   const t = useTranslations('InterfaceSummary');
   const locale = useLocale();
   return (
-    <div className="border-outline bg-input rounded border px-5 py-4 @2xl:col-span-2">
+    <div className="border-outline bg-input rounded border px-5 py-4 @lg:col-span-2">
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-3">
         {ROLES.map(({ role, label }) => (
           <div key={role} className="contents">
@@ -196,7 +188,7 @@ export const InterfaceMeta = ({
 
   return (
     <>
-      <dl className="grid content-start gap-x-8 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-1">
+      <dl className="grid content-start gap-x-8 gap-y-4 @md:grid-cols-2 @lg:grid-cols-1">
         <Fact label={t('type')}>
           <span className="text-lg font-bold">{type}</span>
         </Fact>
