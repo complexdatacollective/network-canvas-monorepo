@@ -1,13 +1,11 @@
 'use client';
 
-import { ChevronRight } from 'lucide-react';
-import { Fragment } from 'react';
-
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { ProblemSteps } from '@codaco/protocol-builder/issues/ProblemPlaces';
 import type {
   FrescoPlace,
   Issue,
@@ -51,21 +49,7 @@ const Location = ({ parts }: Readonly<{ parts: readonly string[] }>) => {
       <p dir="auto" className="font-heading text-match-parent font-bold">
         {name}
       </p>
-      {steps.length > 0 && (
-        <p className="flex flex-wrap items-center gap-1 text-sm font-semibold">
-          {steps.map((step, position) => (
-            <Fragment key={`${position}-${step}`}>
-              {position > 0 && (
-                <ChevronRight
-                  aria-hidden
-                  className="size-3.5 shrink-0 rtl:-scale-x-100"
-                />
-              )}
-              <bdi>{step}</bdi>
-            </Fragment>
-          ))}
-        </p>
-      )}
+      {steps.length > 0 && <ProblemSteps steps={steps} />}
     </>
   );
 };

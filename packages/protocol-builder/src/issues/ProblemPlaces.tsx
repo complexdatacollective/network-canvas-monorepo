@@ -5,6 +5,25 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 
 import type { DescribedPlace } from './describeProtocolProblems.ts';
 
+/** The parts of a place that lead to a problem, from the outside in. */
+export const ProblemSteps = ({
+  steps,
+}: Readonly<{ steps: readonly string[] }>) => (
+  <span className="flex flex-wrap items-center gap-1 text-sm font-semibold">
+    {steps.map((step, position) => (
+      <Fragment key={`${position}-${step}`}>
+        {position > 0 && (
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 shrink-0 rtl:-scale-x-100"
+          />
+        )}
+        <bdi>{step}</bdi>
+      </Fragment>
+    ))}
+  </span>
+);
+
 const Place = ({
   place,
   nameInEnglish,
@@ -28,21 +47,7 @@ const Place = ({
       >
         {place.problems.map((problem) => (
           <li key={problem.key} className="m-0 p-0">
-            {problem.steps.length > 0 && (
-              <span className="flex flex-wrap items-center gap-1 text-sm font-semibold">
-                {problem.steps.map((step, position) => (
-                  <Fragment key={`${position}-${step}`}>
-                    {position > 0 && (
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-3.5 shrink-0 rtl:-scale-x-100"
-                      />
-                    )}
-                    <bdi>{step}</bdi>
-                  </Fragment>
-                ))}
-              </span>
-            )}
+            {problem.steps.length > 0 && <ProblemSteps steps={problem.steps} />}
             <span
               dir="auto"
               lang={problem.inEnglish ? 'en' : undefined}
