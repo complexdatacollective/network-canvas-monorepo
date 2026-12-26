@@ -429,6 +429,47 @@ describe('the side panels a name generator shows', () => {
     });
   });
 
+  it('says that a rule about Node number goes when the panel stops reading the interview', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People you named earlier'),
+          dataSource: 'existing',
+          filter: {
+            rules: [
+              {
+                id: testId('node number'),
+                type: 'contextual',
+                options: {
+                  attribute: 'node_number',
+                  operator: 'GREATER_THAN',
+                  value: 2,
+                },
+              },
+            ],
+          },
+        },
+      ]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await chooseImportedNetwork(harness, dialog);
+    const remove = await screen.findByRole('button', {
+      name: 'Delete the rules',
+    });
+    expect(
+      screen.getByText(/a contextual attribute such as Node number/),
+    ).toBeInTheDocument();
+    await harness.user.click(remove);
+    await saveTheRow(harness, dialog);
+
+    const saved = panelsOf(await harness.submit())[0];
+    expect(saved).toMatchObject({ dataSource: 'roster_data' });
+    expect(saved).not.toHaveProperty('filter');
+  });
+
   it('drops the rules on a dynamic attribute, the interview and a function with it, and keeps the rest', async () => {
     const DYNAMIC = testId('dynamic attribute');
     const NUMBER_OF_EDGES = testId('function');

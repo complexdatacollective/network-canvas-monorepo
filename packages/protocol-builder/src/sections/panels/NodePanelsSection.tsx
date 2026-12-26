@@ -272,12 +272,12 @@ export const nodePanelsMessages = defineMessages({
     defaultMessage:
       'This will delete rules that an imported file cannot answer',
     description:
-      'Title of the dialog asked when a side panel stops listing the interview’s own network, because rules about edges (connections between people), the ego (the participant), the interview itself, a dynamic attribute or the result of a function cannot be answered by an imported file.',
+      'Title of the dialog asked when a side panel stops listing the interview’s own network, because rules about edges (connections between people), the ego (the participant), the interview itself, a dynamic attribute, a contextual attribute (a value that Network Canvas supplies, such as Node number) or the result of a function cannot be answered by an imported file.',
   },
   unanswerableRulesClearDescription: {
     id: 'protocolBuilder.nodePanels.unanswerableRulesClearDescription',
     defaultMessage:
-      'Rules about edges, the ego, the interview, a dynamic attribute or the result of a function test data from the interview that the participant is taking. An imported file is not part of the interview, so those rules would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.',
+      'Rules about edges, the ego, the interview, a dynamic attribute, a contextual attribute such as Node number, or the result of a function test data from the interview that the participant is taking. An imported file is not part of the interview, so those rules would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.',
     description:
       'Body of the dialog asked when a side panel stops listing the interview’s own network, naming both answers: delete the rules that an imported file cannot answer, or cancel and keep reading the interview.',
   },
