@@ -508,7 +508,7 @@ describe('the results', () => {
     );
 
     await userEvent.click(
-      within(panel).getByRole('link', { name: 'Open stage 2' }),
+      within(panel).getByRole('link', { name: 'Open stage' }),
     );
     expect(screen.getByTestId('location')).toHaveTextContent(
       `/protocol/stage/${NAMES_STAGE_ID}`,
@@ -1237,7 +1237,7 @@ describe('one problem at a time, in the panel', () => {
       within(dialog).getByText(/You chose to fix this yourself\./),
     ).toBeVisible();
     expect(
-      within(dialog).getByRole('link', { name: 'Open stage 1' }),
+      within(dialog).getByRole('link', { name: 'Open stage' }),
     ).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(findingOf(store, 'title').status).toBe('done');

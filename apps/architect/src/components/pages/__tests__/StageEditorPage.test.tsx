@@ -75,9 +75,6 @@ describe('the stage editor’s page', () => {
       screen.getByRole('heading', { level: 1, name: stage.label }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(`Stage ${index + 1} of ${protocol.stages.length}`),
-    ).toBeInTheDocument();
-    expect(
       await screen.findByRole('button', { name: 'Walkthrough' }),
     ).toBeInTheDocument();
     expect(

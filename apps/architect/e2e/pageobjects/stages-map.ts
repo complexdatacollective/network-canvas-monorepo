@@ -17,6 +17,11 @@ const middleOf = async (locator: Locator): Promise<Point> => {
   return { x: x + width / 2, y: y + height / 2 };
 };
 
+const scrollToMiddle = (locator: Locator) =>
+  locator.evaluate((element) =>
+    element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+  );
+
 /** The map of the stages on the Stages page. */
 export class StagesMap {
   /** The frame of the map. A wide drawing scrolls sideways inside it. */
@@ -148,26 +153,30 @@ export class StagesMap {
   /** Drags a stage to a place that accepts it, such as "Before “Welcome”". */
   async drag(stage: string, name: string) {
     const place = this.place(name);
-    await this.carry(stage, async () =>
+    await this.carry(
+      stage,
       // The mark takes the place of the button when the place is chosen.
-      middleOf((await place.count()) > 0 ? place : this.chosenPlace()),
+      async () => ((await place.count()) > 0 ? place : this.chosenPlace()),
+      ({ y, height }) => y + height / 2,
     );
   }
 
   /** Drops a stage before the skip logic of another one, which refuses it. */
   async dropBeforeDecision(stage: string, guarded: string) {
-    await this.carry(stage, async () => {
-      const { x, y, width } = await boxOf(this.decision(guarded));
-      return { x: x + width / 2, y: y - BESIDE };
-    });
+    await this.carry(
+      stage,
+      async () => this.decision(guarded),
+      ({ y }) => y - BESIDE,
+    );
   }
 
   /** Drops a stage after the last one, which refuses it. */
   async dropAfterLast(stage: string, last: string) {
-    await this.carry(stage, async () => {
-      const { x, y, width, height } = await boxOf(this.card(last));
-      return { x: x + width / 2, y: y + height + BESIDE };
-    });
+    await this.carry(
+      stage,
+      async () => this.card(last),
+      ({ y, height }) => y + height + BESIDE,
+    );
   }
 
   /** The mark on the line where the stage goes when it is dropped now. */
@@ -177,26 +186,45 @@ export class StagesMap {
 
   /**
    * Drags a card until the place at the target is marked, and releases it. The
-   * page scrolls while the pointer is near its edge, so the target is measured
-   * again until the card has reached it.
+   * target is at the middle of the element that `nextTo` finds, at the height
+   * that `heightAt` gives.
+   *
+   * The page scrolls while the pointer is near its edge, and on a slow machine
+   * it goes far past the target before the pointer moves away again. The edge
+   * is therefore used only to bring the target into view. Then the target is
+   * put in the middle of the page, where the pointer can reach it without any
+   * more scrolling.
    */
-  private async carry(stage: string, target: () => Promise<Point>) {
+  private async carry(
+    stage: string,
+    nextTo: () => Promise<Locator>,
+    heightAt: (box: Point & { height: number }) => number,
+  ) {
+    const target = async (): Promise<Point> => {
+      const box = await boxOf(await nextTo());
+      return { x: box.x + box.width / 2, y: heightAt(box) };
+    };
     await this.waitUntilRevealed();
     const card = this.card(stage);
-    await card.evaluate((element) =>
-      element.scrollIntoView({ block: 'center', behavior: 'instant' }),
-    );
+    await scrollToMiddle(card);
     // Also waits until the card has stopped moving.
     await card.hover();
     const from = await middleOf(card);
     await this.page.mouse.down();
     await this.page.mouse.move(from.x, from.y + 12, { steps: 3 });
+    await expect(this.chosenPlace()).toBeAttached();
+
+    const lowest = await this.page.evaluate(() => window.innerHeight - 1);
+    const { x, y } = await target();
+    if (y < 0 || y > lowest) {
+      await this.page.mouse.move(x, y < 0 ? 1 : lowest, { steps: 10 });
+      await expect(await nextTo()).toBeInViewport();
+      await this.page.mouse.move(x, lowest / 2);
+    }
     await expect(async () => {
+      await scrollToMiddle(await nextTo());
       const to = await target();
-      // At the edge of the window, the page scrolls towards the target.
-      const lowest = await this.page.evaluate(() => window.innerHeight - 1);
-      const y = Math.min(Math.max(to.y, 1), lowest);
-      await this.page.mouse.move(to.x, y, { steps: 10 });
+      await this.page.mouse.move(to.x, to.y, { steps: 10 });
       const wanted = await target();
       const chosen = await middleOf(this.chosenPlace());
       expect(Math.abs(chosen.x - wanted.x)).toBeLessThan(5);

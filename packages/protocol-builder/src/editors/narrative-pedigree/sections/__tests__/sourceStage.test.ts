@@ -61,7 +61,7 @@ describe('the pedigrees a narrative pedigree may read', () => {
     expect(options).toEqual([
       {
         value: fixtureStageId('family-pedigree-1'),
-        label: 'Family Pedigree',
+        label: { text: 'Family Pedigree', dir: 'auto' },
       },
     ]);
     expect(problem).toBeNull();

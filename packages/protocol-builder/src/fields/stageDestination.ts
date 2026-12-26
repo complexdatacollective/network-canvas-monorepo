@@ -1,5 +1,6 @@
 import { createAppIntl, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import type { SkipLogicDestination } from '@codaco/protocol-validation';
 
 /**
@@ -37,7 +38,8 @@ export type StagePlacement = Readonly<{ index: number; isNew: boolean }>;
 
 export type SkipLogicDestinationOption = Readonly<{
   value: string;
-  label: string;
+  /** The name of a stage reads in its own direction. */
+  label: PresentationalText;
   disabled?: boolean;
 }>;
 
@@ -331,7 +333,9 @@ export function stageDestinationOptions(
     }
     options.push({
       value: `${STAGE_ROUTE_PREFIX}${stage.id}`,
-      label: stage.label || intl.formatMessage(messages.untitledStage),
+      label: stage.label
+        ? { text: stage.label, dir: 'auto' }
+        : intl.formatMessage(messages.untitledStage),
     });
   });
 

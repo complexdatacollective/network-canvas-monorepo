@@ -629,7 +629,7 @@ describe('the Review page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('asks the model to write no stage numbers, because Fresco shows none', async () => {
+  it('gives the model no stage numbers, and asks it to write none', async () => {
     const fetched = vi.fn(
       (_url: string, _init: RequestInit) => new Promise<never>(() => undefined),
     );
@@ -637,8 +637,22 @@ describe('the Review page', () => {
     await reviewed({}, []);
     await startReview();
     await waitFor(() => expect(fetched).toHaveBeenCalled());
-    expect(fetched.mock.calls[0]?.[1].body).toEqual(
-      expect.stringContaining('app shows no numbers on stages'),
+    const body = fetched.mock.calls[0]?.[1].body;
+    if (typeof body !== 'string') throw new Error('the request has no body');
+    const { messages } = JSON.parse(body) as {
+      messages: { role: string; content: string }[];
+    };
+    const [system, message] = ['system', 'user'].map(
+      (role) => messages.find((sent) => sent.role === role)?.content ?? '',
+    );
+    expect(system).toContain('never by a number or by its position');
+    const stages = /<stage_list>\n(.*)\n<\/stage_list>/u.exec(message ?? '');
+    expect(JSON.parse(stages?.[1] ?? '')).toEqual(
+      reviewedProtocol.stages.map(({ id, type, label }) => ({
+        id,
+        type,
+        label,
+      })),
     );
   });
 

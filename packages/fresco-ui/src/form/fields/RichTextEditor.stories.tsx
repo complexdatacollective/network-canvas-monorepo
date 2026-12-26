@@ -3004,3 +3004,33 @@ export const NarrowToolbar: Story = {
     ).toBeInTheDocument();
   },
 };
+
+/**
+ * Italic chosen from the More menu leaves the keyboard in the text, so that
+ * what is typed next replaces what is selected.
+ */
+export const NarrowToolbarItalicKeepsTyping: Story = {
+  ...NarrowToolbar,
+  parameters: { chromatic: { disableSnapshot: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = await canvas.findByRole('textbox', { name: 'Page content' });
+    await userEvent.click(editor);
+    await userEvent.keyboard(withMod('a'));
+    await userEvent.click(await canvas.findByRole('button', { name: 'More' }));
+    const menu = within(await body.findByRole('menu'));
+    await userEvent.click(
+      menu.getByRole('menuitemcheckbox', { name: /^Italic/ }),
+    );
+    await waitFor(() =>
+      expect(body.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    await expect(editor.querySelector('em')).toHaveTextContent(
+      'This is simple content.',
+    );
+    await waitFor(() => expect(editor).toHaveFocus());
+    await userEvent.keyboard('new words');
+    await expect(editor).toHaveTextContent(/^new words$/);
+  },
+};

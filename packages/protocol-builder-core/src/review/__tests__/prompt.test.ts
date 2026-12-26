@@ -28,7 +28,10 @@ const REQUEST: ReviewMaterial = {
 };
 
 // Recorded from the Worker's own prompt, before it moved to this package.
-// Update it only together with an intended change of the prompt.
+// Update it only together with an intended change of the prompt. It was changed
+// afterwards only for these reasons:
+// - stages are listed, and referred to, by their labels and not by numbers;
+// - contextual attributes replace three functions and the sort property "@type".
 it('is, byte for byte, the prompt that is on record', () => {
   const message = buildReviewMessage({
     locale: 'fr',

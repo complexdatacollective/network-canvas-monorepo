@@ -691,12 +691,8 @@ const destinationOptions = (): string[] => {
 /** The stages the interview may continue at, as the researcher will see them. */
 // The fixture ends at its finish stage, which is offered as ending the
 // interview rather than as a stage.
-const stagesFrom = (index: number, displaced: number): string[] =>
-  fixtureStageLabels()
-    .slice(index, -1)
-    .map(
-      (label, offset) => `Stage ${index + offset + 1 + displaced} — ${label}`,
-    );
+const stagesFrom = (index: number): string[] =>
+  fixtureStageLabels().slice(index, -1);
 
 /** Long enough for a proposal that is still armed to have written the field. */
 const settle = () =>
@@ -797,10 +793,10 @@ describe('a stage being created', () => {
     await switchSkipLogicOn(harness);
 
     // Everything from the insertion point onwards, including the stage this
-    // one displaces — numbered as the interview will be once it exists.
+    // one displaces.
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      ...stagesFrom(INFORMATION_INDEX, 1),
+      ...stagesFrom(INFORMATION_INDEX),
       'End the interview',
     ]);
   });
@@ -836,7 +832,7 @@ describe('a stage the interview already contains', () => {
 
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      ...stagesFrom(INFORMATION_INDEX + 1, 0),
+      ...stagesFrom(INFORMATION_INDEX + 1),
       'End the interview',
     ]);
   });

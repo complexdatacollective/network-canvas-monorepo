@@ -3552,13 +3552,21 @@ export default function RichTextEditorField({
     if (mark === 'bold') actOn.chain().focus().toggleBold().run();
     else actOn.chain().focus().toggleItalic().run();
   };
+  const pressMark = (mark: FormattingMark) => {
+    // Here and now: the focus command waits for the next frame, and what was
+    // typed before it would go to the button, where a space presses it again.
+    // Not for Italic in the More menu: the open menu would take the focus back,
+    // and the focus command does nothing later if the text already has it.
+    actOn.view.focus();
+    toggleMark(mark);
+  };
   const boldButton = options.bold && (
     <MarkButton
       key="bold"
       mark="bold"
       active={editorState.isBold}
       disabled={isDisabled || !available.bold}
-      onToggle={toggleMark}
+      onToggle={pressMark}
     />
   );
   const italicButton = options.italic && (
@@ -3567,7 +3575,7 @@ export default function RichTextEditorField({
       mark="italic"
       active={editorState.isItalic}
       disabled={isDisabled || !available.italic}
-      onToggle={toggleMark}
+      onToggle={pressMark}
     />
   );
 

@@ -17,7 +17,8 @@ afterEach(() => {
 //   paragraph, and the title of a form is an h3;
 // - the Label of a node type is printed on its own, before the layouts, instead
 //   of in the table of dynamic attributes, and its pill has a kind of its own;
-// - a rule about the participant starts with "Ego".
+// - a rule about the participant starts with "Ego";
+// - stages have no numbers, so the box that had the number of each is gone.
 it('prints the sample protocol as the same document as before', async () => {
   // Local times, because the cover prints both in the time zone of the reader.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 0, 2, 3, 4, 5) });
