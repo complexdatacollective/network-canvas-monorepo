@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '~/lib/db';
 import { createVersion, day } from '~/lib/db/__tests__/database/versionFixture';
@@ -7,6 +7,8 @@ import { wait } from '~/lib/protocol-draft/__tests__/draftFixture';
 import { lineageIdOf, lineageWhere, versionNumberOf } from '../lineage';
 import { fillInRoot, lockProtocolHash, withLineageLock } from '../lineageLock';
 import { resolveLiveVersion } from '../liveVersion';
+
+vi.mock('server-only', () => ({}));
 
 beforeEach(async () => {
   await prisma.protocol.deleteMany();

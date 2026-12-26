@@ -9,7 +9,8 @@ import {
 import { addEvent } from '~/lib/activityFeed';
 import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
-import { acquireLease } from '~/lib/protocol-draft/lease';
+import { createVersion } from '~/lib/db/__tests__/database/versionFixture';
+import { editAs } from '~/lib/protocol-draft/__tests__/draftFixture';
 import { createProtocol } from '~/lib/protocol-draft/openDraft';
 import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { sweepAfterResponse } from '~/lib/storage/unreferencedFiles';
@@ -29,20 +30,12 @@ const DAY = 86_400_000;
 
 const storeVersion = (
   id: string,
-  version: { lineageId?: string; versionNumber?: number; liveSince?: Date },
+  columns: Parameters<typeof createVersion>[1] = {},
 ) =>
-  prisma.protocol.create({
-    data: {
-      id,
-      hash: 'hash',
-      name: 'Friends.netcanvas',
-      ownName: 'Friends',
-      schemaVersion: 9,
-      lastModified: new Date(),
-      stages: [],
-      codebook: {},
-      ...version,
-    },
+  createVersion(id, {
+    name: 'Friends.netcanvas',
+    ownName: 'Friends',
+    ...columns,
   });
 
 beforeEach(async () => {
@@ -52,13 +45,13 @@ beforeEach(async () => {
   await prisma.user.deleteMany();
   await prisma.user.create({ data: { id: 'u', username: 'ada' } });
   await prisma.protocol.deleteMany();
-  await storeVersion('one', {});
+  await storeVersion('one');
   await storeVersion('two', {
     lineageId: 'one',
     versionNumber: 2,
     liveSince: new Date(Date.now() + DAY),
   });
-  await storeVersion('other', {});
+  await storeVersion('other');
 });
 
 describe('makeVersionLive', () => {
@@ -138,16 +131,15 @@ describe('publishing a draft', () => {
     const { lineageId } = await createProtocol({
       document: createEmptyProtocol({ name: 'Study' }),
     });
-    const lease = await acquireLease(
-      lineageId,
-      { userId: 'u', username: 'ada', tabId: 'tab' },
-      { takeOver: false },
-    );
-    if (lease.status !== 'acquired') throw new Error(lease.status);
+    const { tabId, fence } = await editAs(lineageId, {
+      userId: 'u',
+      username: 'ada',
+      tabId: 'tab',
+    });
     return {
       lineageId,
-      tabId: 'tab',
-      fence: lease.editor.fence,
+      tabId,
+      fence,
       requestId: 'request',
       reviewedSequence: 0n,
     };

@@ -43,6 +43,7 @@ import {
   ben,
   clearDrafts,
   createDraft,
+  editAs,
   expireLease,
   makeIdle,
 } from './draftFixture';
@@ -57,11 +58,7 @@ const KEY_VALUE = 'a-secret-key-value';
 let requests = 0;
 const nextRequest = () => `request-${(requests += 1)}`;
 
-const take = async (person: Person) => {
-  const outcome = await acquireLease(LINEAGE, person, { takeOver: true });
-  if (outcome.status !== 'acquired') throw new Error(outcome.status);
-  return outcome.editor;
-};
+const take = (person: Person) => editAs(LINEAGE, person, true);
 
 const rename = (editor: Editor, name: string, requestId = nextRequest()) =>
   applyToDraft({

@@ -2,7 +2,8 @@ import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protoco
 import { protocolSections } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { prisma } from '~/lib/db';
 
-import type { Person } from '../types';
+import { acquireLease } from '../lease';
+import type { Editor, Person } from '../types';
 
 export const ada: Person = { userId: 'ada', username: 'ada', tabId: 'ada-1' };
 export const ben: Person = { userId: 'ben', username: 'ben', tabId: 'ben-1' };
@@ -27,6 +28,17 @@ export const createDraft = (lineageId: string) => {
     INSERT INTO "ProtocolDraft" ("lineageId", name, sections, "updatedAt")
     VALUES (${lineageId}, 'Study', ${JSON.stringify(sections)}::jsonb,
             '2026-01-01')`;
+};
+
+/** Gives `person` the lease of the draft. */
+export const editAs = async (
+  lineageId: string,
+  person = ada,
+  takeOver = false,
+): Promise<Editor> => {
+  const lease = await acquireLease(lineageId, person, { takeOver });
+  if (lease.status !== 'acquired') throw new Error(lease.status);
+  return lease.editor;
 };
 
 export const expireLease = (lineageId: string) => prisma.$executeRaw`

@@ -10,10 +10,10 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { prisma } from '~/lib/db';
 
 import { applyToDraft, planContextOf, readDraft } from '../draftStore';
-import { acquireLease, renewLease } from '../lease';
+import { renewLease } from '../lease';
 import type { Editor } from '../types';
 import { watchDraft } from '../watchDraft';
-import { ada, clearDrafts, createDraft, expireLease } from './draftFixture';
+import { clearDrafts, createDraft, editAs, expireLease } from './draftFixture';
 
 vi.mock('server-only', () => ({}));
 
@@ -67,9 +67,7 @@ const revisionsOf = (events: Awaited<ReturnType<typeof watch>>) =>
 beforeEach(async () => {
   await clearDrafts();
   await createDraft(LINEAGE);
-  const lease = await acquireLease(LINEAGE, ada, { takeOver: false });
-  if (lease.status !== 'acquired') throw new Error(lease.status);
-  editor = lease.editor;
+  editor = await editAs(LINEAGE);
 });
 
 describe('watchDraft', () => {

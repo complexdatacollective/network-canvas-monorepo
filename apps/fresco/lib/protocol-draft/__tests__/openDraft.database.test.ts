@@ -1,4 +1,3 @@
-import { Effect, Layer } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withSuppliedWording } from '@codaco/interview/supplied-wording';
@@ -16,8 +15,6 @@ import { prisma, type TransactionClient } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { deleteLineages } from '~/lib/protocol/deleteLineages';
 import { withLineageLock } from '~/lib/protocol/lineageLock';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 
 import {
   applyToDraft,
@@ -26,7 +23,7 @@ import {
   readEventsAfter,
   undoState,
 } from '../draftStore';
-import { acquireLease, releaseLease } from '../lease';
+import { releaseLease } from '../lease';
 import {
   confirmMigration,
   copyDraft,
@@ -35,7 +32,7 @@ import {
   openDraft,
 } from '../openDraft';
 import type { Editor } from '../types';
-import { ada, ben, clearDrafts, wait } from './draftFixture';
+import { ada, ben, clearDrafts, editAs, wait } from './draftFixture';
 
 vi.mock('server-only', () => ({}));
 
@@ -43,19 +40,10 @@ const { readFromStorage } = vi.hoisted(() => ({
   readFromStorage: vi.fn<(key: string) => Promise<Uint8Array>>(),
 }));
 
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        readAsset: (key) =>
-          Effect.tryPromise({
-            try: () => readFromStorage(key),
-            catch: (cause) =>
-              new AssetStorageError({ cause, userMessage: 'Failed' }),
-          }),
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({ readAsset: readFromStorage });
+});
 
 const files = new Map<string, string>();
 
@@ -184,12 +172,6 @@ const draftOf = async (lineageId: string) => {
 const protocolOf = async (lineageId: string) => {
   const { documents } = planContextOf(await draftOf(lineageId));
   return documents;
-};
-
-const edit = async (lineageId: string): Promise<Editor> => {
-  const lease = await acquireLease(lineageId, ada, { takeOver: false });
-  if (lease.status !== 'acquired') throw new Error(lease.status);
-  return lease.editor;
 };
 
 const rename = (lineageId: string, editor: Editor, name: string) =>
@@ -321,7 +303,7 @@ describe('opening a draft', () => {
   it('keeps a draft that exists', async () => {
     const { id } = await storeVersion(createEmptyProtocol({ name: 'Study' }));
     await openDraft(id);
-    await rename(id, await edit(id), 'Changed');
+    await rename(id, await editAs(id), 'Changed');
     const before = await draftOf(id);
 
     expect(await openDraft(id, id)).toEqual({ status: 'open' });
@@ -430,7 +412,7 @@ describe('opening a draft', () => {
 
     it('keeps the draft while somebody has it open to edit it', async () => {
       const { root, second } = await storeUnchanged();
-      await edit(root.id);
+      await editAs(root.id);
       expect(await upgrade(root.id)).toEqual({ status: 'open' });
       expect(await draftOf(root.id)).toMatchObject({
         baseVersionId: second.id,
@@ -439,7 +421,7 @@ describe('opening a draft', () => {
 
     it('keeps a draft with changes', async () => {
       const { root, second } = await storeUnchanged();
-      const editor = await edit(root.id);
+      const editor = await editAs(root.id);
       await rename(root.id, editor, 'Changed');
       await releaseLease(root.id, editor);
       expect(await upgrade(root.id)).toEqual({ status: 'open' });
@@ -686,7 +668,7 @@ describe('discarding a draft', () => {
     const root = await storeVersion(createEmptyProtocol({ name: 'First' }));
     await openDraft(root.id);
     const opened = await draftOf(root.id);
-    const editor = await edit(root.id);
+    const editor = await editAs(root.id);
     await rename(root.id, editor, 'Changed');
     const live = await storeVersion(createEmptyProtocol({ name: 'Second' }), {
       lineageId: root.id,
@@ -725,7 +707,7 @@ describe('discarding a draft', () => {
   it('returns to a version that becomes live at the same time', async () => {
     const root = await storeVersion(createEmptyProtocol({ name: 'First' }));
     await openDraft(root.id);
-    const editor = await edit(root.id);
+    const editor = await editAs(root.id);
     const second = createEmptyProtocol({ name: 'Second' });
     let discarded: ReturnType<typeof discardDraft> | undefined;
     await withLineageLock(root.id, async (tx) => {
@@ -758,7 +740,7 @@ describe('discarding a draft', () => {
       assets: { connect: { assetId: 'map' } },
     });
     await openDraft(id);
-    const editor = await edit(id);
+    const editor = await editAs(id);
     await applyToDraft({
       lineageId: id,
       editor,
@@ -790,7 +772,7 @@ describe('discarding a draft', () => {
   it('leaves no draft when the live version has schema 8, which can then be opened again', async () => {
     const { id } = await storeLegacyVersion();
     await confirmMigration({ lineageId: id, authoringLocale: 'es' });
-    const editor = await edit(id);
+    const editor = await editAs(id);
     await rename(id, editor, 'Changed');
 
     expect(
@@ -831,7 +813,7 @@ describe('discarding a draft', () => {
         },
       },
     });
-    const editor = await edit(lineageId);
+    const editor = await editAs(lineageId);
 
     expect(
       await discardDraft({ lineageId, editor, requestId: 'discard' }),
@@ -854,7 +836,7 @@ describe('discarding a draft', () => {
         ? (await storeVersion(document)).id
         : (await createProtocol({ document })).lineageId;
       await openDraft(lineageId);
-      const editor = await edit(lineageId);
+      const editor = await editAs(lineageId);
       await rename(lineageId, editor, 'Changed');
       const before = await draftOf(lineageId);
 
@@ -894,7 +876,7 @@ describe('copying a draft', () => {
     });
     expect(await draftOf(id)).toEqual(source);
 
-    const editor = await edit(copied.lineageId);
+    const editor = await editAs(copied.lineageId);
     await rename(copied.lineageId, editor, 'Changed');
     expect(await draftOf(id)).toEqual(source);
   });

@@ -1,8 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { prisma } from '~/lib/db';
-import { createVersion, day } from '~/lib/db/__tests__/database/versionFixture';
-import { type Prisma } from '~/lib/db/generated/client';
+import {
+  createInterview,
+  createVersion,
+  day,
+} from '~/lib/db/__tests__/database/versionFixture';
 
 import { listInterviewsToExport } from '../interviews';
 
@@ -11,24 +14,6 @@ vi.mock('next/cache', () => ({ cacheLife: vi.fn() }));
 vi.mock('~/lib/cache', () => ({ safeCacheTag: vi.fn() }));
 
 const time = day(1);
-
-const createInterview = async (
-  protocolId: string,
-  columns: Partial<Prisma.InterviewUncheckedCreateInput> = {},
-) => {
-  const participant = await prisma.participant.create({
-    data: { identifier: crypto.randomUUID() },
-  });
-  await prisma.interview.create({
-    data: {
-      protocolId,
-      participantId: participant.id,
-      network: {},
-      finishTime: time,
-      ...columns,
-    },
-  });
-};
 
 beforeEach(async () => {
   await prisma.interview.deleteMany();
@@ -41,10 +26,10 @@ it('counts the completed interviews that were never exported, for each protocol'
   await createVersion('b', { lineageId: 'a', versionNumber: 2 });
   await createVersion('c', { lineageId: 'a', versionNumber: 3 });
   await createVersion('other');
-  await createInterview('a');
-  await createInterview('b');
-  await createInterview('b');
-  await createInterview('other');
+  await createInterview('a', { finishTime: time });
+  await createInterview('b', { finishTime: time });
+  await createInterview('b', { finishTime: time });
+  await createInterview('other', { finishTime: time });
 
   expect(await listInterviewsToExport()).toEqual([
     { lineageId: 'a', count: 3, versions: [1, 2] },
@@ -54,9 +39,9 @@ it('counts the completed interviews that were never exported, for each protocol'
 
 it('leaves out interviews in progress, exported interviews and test interviews', async () => {
   await createVersion('a');
-  await createInterview('a', { finishTime: null });
-  await createInterview('a', { exportTime: time });
-  await createInterview('a', { isSynthetic: true });
+  await createInterview('a');
+  await createInterview('a', { finishTime: time, exportTime: time });
+  await createInterview('a', { finishTime: time, isSynthetic: true });
 
   expect(await listInterviewsToExport()).toEqual([]);
 });

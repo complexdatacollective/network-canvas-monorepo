@@ -1,18 +1,14 @@
 import { createHash } from 'node:crypto';
 
-import { Effect, Layer } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { planCommitResources } from '@codaco/protocol-builder-core/planning/operationPlans';
 import { ASSETS_SECTION } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { prisma } from '~/lib/db';
-import { AssetStorageError } from '~/lib/storage/errors';
-import { AssetStorage } from '~/lib/storage/services/AssetStorage';
 import { sweepFiles } from '~/lib/storage/sweepFiles';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
 import { applyToDraft, planContextOf, readDraft } from '../draftStore';
-import { acquireLease } from '../lease';
 import {
   discardStaged,
   listStaged,
@@ -20,7 +16,7 @@ import {
   stageUpload,
 } from '../stagedResources';
 import type { Editor } from '../types';
-import { ada, clearDrafts, createDraft, wait } from './draftFixture';
+import { ada, clearDrafts, createDraft, editAs, wait } from './draftFixture';
 
 const { storageConfig } = vi.hoisted(() => ({
   storageConfig: vi.fn<() => Promise<{ provider: string }>>(),
@@ -34,33 +30,23 @@ vi.mock('~/lib/storage/fileUrl', () => ({
     Promise.resolve((key: string) => `/api/assets/${key}`),
 }));
 vi.mock('~/lib/storage/config', () => ({ getStorageConfig: storageConfig }));
-vi.mock('~/lib/storage/layers/StorageLayer', () => ({
-  getStorageLayer: () =>
-    Promise.resolve(
-      Layer.mock(AssetStorage, {
-        copyAsset: (from, to) => {
-          const contents = files.get(from);
-          if (!contents) {
-            return Effect.fail(
-              new AssetStorageError({ cause: 'gone', userMessage: 'gone' }),
-            );
-          }
-          files.set(to, contents);
-          afterCopy(from);
-          return Effect.void;
-        },
-        deleteAssets: () => Effect.void,
-        readAsset: (key) => {
-          const contents = files.get(key);
-          return contents
-            ? Effect.succeed(contents)
-            : Effect.fail(
-                new AssetStorageError({ cause: 'gone', userMessage: 'gone' }),
-              );
-        },
-      }),
-    ),
-}));
+vi.mock('~/lib/storage/layers/StorageLayer', async () => {
+  const { mockStorage } = await import('~/lib/storage/__tests__/mockStorage');
+  return mockStorage({
+    copyAsset: async (from, to) => {
+      const contents = files.get(from);
+      if (!contents) throw new Error('gone');
+      files.set(to, contents);
+      afterCopy(from);
+    },
+    deleteAssets: async () => undefined,
+    readAsset: async (key) => {
+      const contents = files.get(key);
+      if (!contents) throw new Error('gone');
+      return contents;
+    },
+  });
+});
 
 const LINEAGE = 'study';
 const EDIT = {
@@ -120,9 +106,7 @@ beforeEach(async () => {
   await prisma.unreferencedFile.deleteMany();
   await clearDrafts();
   await createDraft(LINEAGE);
-  const lease = await acquireLease(LINEAGE, ada, { takeOver: false });
-  if (lease.status !== 'acquired') throw new Error(lease.status);
-  editor = lease.editor;
+  editor = await editAs(LINEAGE);
 });
 
 describe('stageUpload', () => {
