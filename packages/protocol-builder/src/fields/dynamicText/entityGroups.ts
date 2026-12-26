@@ -249,7 +249,7 @@ const choiceDescription = (
  * The option of `choice` in any list of attributes. A function has no type: it
  * is not an attribute, and its pill (`pillFor`) says what it is.
  */
-export const choiceOption = (
+const choiceOption = (
   naming: ValueNaming,
   choice: DynamicValueChoice,
 ): VariablePickerOption => {
