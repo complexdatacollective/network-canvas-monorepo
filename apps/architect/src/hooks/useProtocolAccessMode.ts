@@ -26,8 +26,10 @@ import { isStageEditorPath } from './useProtocolNavGuard';
  * - `read-only`: this tab does not own the saved copy. Every page still
  *   renders, so the researcher can browse the whole protocol, but no control
  *   on it may edit — including undo and redo, which mutate the protocol and
- *   would be reverted on screen without ever reaching disk. Pages ask
- *   `useProtocolReadOnly`.
+ *   would be reverted on screen without ever reaching disk. Controls that
+ *   only read (navigation, search, filters, preview, print, download) stay
+ *   available. The persistence gate (`getProtocolOwnedHere`) is the backstop:
+ *   a control that misses this has its write dropped rather than saved.
  * - `held-stage-editor`: this tab does not own the saved copy, but the stage
  *   editor on screen was granted its stage before that happened (the tab was
  *   demoted mid-edit, or a bfcache restore re-claimed the protocol and a peer

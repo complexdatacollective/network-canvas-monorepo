@@ -107,13 +107,8 @@ const mount = (freeze = false) => {
     held.check = context.check;
     return (
       <StageEditorChrome
-        formId={context.formId}
-        readOnly={context.readOnly}
-        sections={context.sections}
-        problems={context.problems}
+        {...context}
         check={checkFor(context.check, frozen)}
-        elsewhere={context.elsewhere}
-        history={context.history}
         outlineHost={null}
         onCancel={() => undefined}
       />

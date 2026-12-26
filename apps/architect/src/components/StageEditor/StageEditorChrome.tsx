@@ -1,13 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
-import type {
-  StageCheck,
-  StageElsewhereStore,
-  StageHistoryStore,
-  StageProblemsStore,
-  StageSectionsStore,
-} from '@codaco/protocol-builder/stage-editor-contract';
+import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import { previewBlockOf } from '@codaco/protocol-builder/stagePage/previewBlock';
 import SharedStageEditorChrome from '@codaco/protocol-builder/stagePage/StageEditorChrome';
 import StageTitle from '@codaco/protocol-builder/stagePage/StageTitle';
@@ -18,23 +12,8 @@ import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
 import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
-type StageEditorActionsProps = Readonly<{
-  /** The DOM id of the stage form, so the toolbar's save control can submit it. */
-  formId: string;
-  /** Whether the package opened this stage read-only. */
-  readOnly: boolean;
-  /** The refusals no section of the editor answers for. */
-  problems: StageProblemsStore;
-  /** The sections of the stage on screen, as the editor publishes them. */
-  sections: StageSectionsStore;
-  /** The editor's one check of the draft, which Preview obeys as Save does. */
-  check: StageCheck;
-  /** The problems the draft causes outside the open stage. */
-  elsewhere: StageElsewhereStore;
-  /** The editor's own undo history. */
-  history: StageHistoryStore;
-  onCancel: () => void;
-}>;
+type StageEditorActionsProps = StageEditorActionContext &
+  Readonly<{ onCancel: () => void }>;
 
 type StageEditorChromeProps = StageEditorActionsProps &
   Readonly<{
@@ -50,34 +29,18 @@ type StageEditorChromeProps = StageEditorActionsProps &
  * in the route's left column. The stage's TITLE is `StageEditorHeader`.
  */
 export default function StageEditorChrome({
-  formId,
-  readOnly,
-  sections,
-  problems,
-  check,
-  elsewhere,
-  history,
   outlineHost,
-  onCancel,
+  ...actions
 }: StageEditorChromeProps) {
   const currentSection = useWalkthroughState((state) => state.section);
   return (
     <SharedStageEditorChrome
-      sections={sections}
+      sections={actions.sections}
       outlineHost={outlineHost}
       currentSection={currentSection}
     >
       <StageWalkthrough coveredTop={`var(${NAV_HEIGHT_VARIABLE})`} />
-      <StageEditorActions
-        formId={formId}
-        readOnly={readOnly}
-        problems={problems}
-        sections={sections}
-        check={check}
-        elsewhere={elsewhere}
-        history={history}
-        onCancel={onCancel}
-      />
+      <StageEditorActions {...actions} />
     </SharedStageEditorChrome>
   );
 }

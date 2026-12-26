@@ -93,23 +93,9 @@ const savedTarget: StageEditTarget = {
   sectionId: sectionId({ kind: 'stage', stageId: STAGE_ID }),
 };
 
-const chrome = ({
-  formId,
-  readOnly,
-  sections,
-  problems,
-  check,
-  elsewhere,
-  history,
-}: StageEditorActionContext) => (
+const chrome = (context: StageEditorActionContext) => (
   <StageEditorChrome
-    formId={formId}
-    readOnly={readOnly}
-    sections={sections}
-    problems={problems}
-    check={check}
-    elsewhere={elsewhere}
-    history={history}
+    {...context}
     outlineHost={null}
     onCancel={() => undefined}
   />

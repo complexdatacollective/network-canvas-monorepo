@@ -82,7 +82,13 @@ const readStagesPage = (params: URLSearchParams): EditorPlace => {
   return stageId === null ? { page: 'stages' } : { page: 'stages', stageId };
 };
 
-const readNewStage = (params: URLSearchParams): EditorPlace | null => {
+/**
+ * The new stage that an address asks for, or null where it names no stage type.
+ * A position that is not a number is left out.
+ */
+export const readNewStage = (
+  params: URLSearchParams,
+): Extract<EditorPlace, { page: 'newStage' }> | null => {
   const type = params.get('type');
   if (!isStageType(type)) return null;
   const position = params.get('insertAtIndex');

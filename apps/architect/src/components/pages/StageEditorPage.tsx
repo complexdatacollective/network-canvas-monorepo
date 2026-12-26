@@ -20,7 +20,6 @@ import { SectionHeaderActionContext } from '@codaco/protocol-builder/form/sectio
 import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
-import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import StageEditorScroller from '@codaco/protocol-builder/stagePage/StageEditorScroller';
@@ -38,28 +37,29 @@ import StageEditorChrome, {
 } from '~/components/StageEditor/StageEditorChrome';
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
+import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import {
   getLeavePersistence,
   guardState,
   stageDiscardDescriptions,
 } from '~/hooks/useProtocolNavGuard';
-import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import {
   openStage,
   registerStageDialogDraft,
   useStageDraft,
 } from '~/protocolBuilder/editorDrafts';
+import { readNewStage } from '~/protocolBuilder/editorPlaces';
 import { getProtocol, getStage, getStageIndex } from '~/selectors/protocol';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
-import { NAV_BAR_REACH_VARIABLE } from '~/utils/navHeight';
+import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 
 const ACTION_TOOLBAR_REACH = `var(${ACTION_TOOLBAR_REACH_VARIABLE})`;
 
 // The list rests below the navigation bar's own height, which is more than
 // the bar covers of the page that scrolls under it.
 const OUTLINE_BARS = hostBarsStyle({
-  top: 'var(--architect-nav-height)',
+  top: `var(${NAV_HEIGHT_VARIABLE})`,
   bottom: ACTION_TOOLBAR_REACH,
 });
 
@@ -126,11 +126,9 @@ const StageEditorRoute = () => {
 
   // The create flow carries its interface and its place in the interview on the
   // URL, so a new stage can be linked to the way an existing one is.
-  const urlParams = new URLSearchParams(window.location.search);
-  const rawInsertAtIndex = urlParams.get('insertAtIndex');
-  const insertAtIndex =
-    rawInsertAtIndex === null ? undefined : Number(rawInsertAtIndex);
-  const requestedType = urlParams.get('type');
+  const newStage = readNewStage(new URLSearchParams(window.location.search));
+  const insertAtIndex = newStage?.position;
+  const requestedType = newStage?.type ?? null;
 
   // "new" is the create flow rather than a stage id.
   const stageId = rawStageId === 'new' ? null : (rawStageId ?? null);
@@ -179,7 +177,7 @@ const StageEditorRoute = () => {
   // show on this URL, so it goes to the stage list, as a create with no
   // interface does. Only when read-only: an editor granted its new stage before
   // another tab took the protocol keeps it, held, like any other draft.
-  const protocolReadOnly = useProtocolReadOnly();
+  const protocolReadOnly = useProtocolAccessMode() === 'read-only';
   const refusedCreate = stageId === null && protocolReadOnly;
   useEffect(() => {
     if (refusedCreate) setLocation('/protocol', { replace: true });
@@ -208,7 +206,7 @@ const StageEditorRoute = () => {
   // stage that is not a finish stage asked for past the first one goes before
   // it, so what it can skip to and read from is decided from there.
   const createPosition =
-    protocol === null || requestedType === null || !isStageType(requestedType)
+    protocol === null || requestedType === null
       ? (insertAtIndex ?? 0)
       : creationIndex(protocol.stages, { type: requestedType }, insertAtIndex);
 
@@ -216,7 +214,7 @@ const StageEditorRoute = () => {
     if (stageId !== null) {
       return { stageId };
     }
-    if (requestedType === null || !isStageType(requestedType)) return undefined;
+    if (requestedType === null) return undefined;
     // No fields: the package seeds a new stage from the interface's own
     // template, which is the same template Architect used to seed it.
     return { stageType: requestedType, position: createPosition };
@@ -311,23 +309,9 @@ const StageEditorRoute = () => {
     intl.formatMessage(messages.newStage);
 
   const renderChrome = useCallback(
-    ({
-      formId,
-      readOnly,
-      sections,
-      problems,
-      check,
-      elsewhere,
-      history,
-    }: StageEditorActionContext) => (
+    (context: StageEditorActionContext) => (
       <StageEditorChrome
-        formId={formId}
-        readOnly={readOnly}
-        sections={sections}
-        problems={problems}
-        check={check}
-        elsewhere={elsewhere}
-        history={history}
+        {...context}
         outlineHost={outlineHost}
         onCancel={cancel}
       />
