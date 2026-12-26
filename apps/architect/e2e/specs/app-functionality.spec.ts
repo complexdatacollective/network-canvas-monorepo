@@ -244,22 +244,22 @@ test('clears all stored protocols', async ({ architectPage, seed }) => {
 
   await expect(architectPage.getByText('To Be Cleared')).toBeVisible();
 
+  await architectPage.getByRole('button', { name: 'Manage protocols' }).click();
   await architectPage
+    .getByRole('dialog', { name: 'Your protocols' })
     .getByRole('button', { name: 'Clear all locally saved protocols' })
     .click();
-  // LibraryPanel's `handleClearAll` opens a `type: 'choice'` dialog titled
+  // `useClearLibrary` opens a `type: 'choice'` dialog titled
   // "Remove all data?"; `dialog-primary` is the confirm ("Remove all") action.
   await architectPage.getByTestId('dialog-primary').click();
 
   // `clearAllStorage()` calls `location.reload()` on success, so the library
-  // re-renders from a now-empty IndexedDB. With nothing recent, the panel
-  // opens on Templates; the Recent tab shows its empty state.
+  // re-renders from a now-empty IndexedDB, as on a first visit.
   await expect(
-    architectPage.getByRole('tab', { name: 'Templates' }),
-  ).toHaveAttribute('aria-selected', 'true');
-  await architectPage.getByRole('tab', { name: 'Recent' }).click();
-  await expect(
-    architectPage.getByText('No recent protocols yet.'),
+    architectPage.getByRole('heading', {
+      level: 1,
+      name: 'Design your network interview',
+    }),
   ).toBeVisible();
   await expect(architectPage.getByText('To Be Cleared')).toHaveCount(0);
 });
@@ -315,7 +315,7 @@ test('does not leave a cleared protocol in browser history', async ({
   const { protocol } = loadAllInterfacesFixture();
   await seed(protocol, { name: 'Browser History Seed' });
   // The seed writes directly to IndexedDB after the start screen has already
-  // rendered. Reload so the Recent collection reads the new library row.
+  // rendered. Reload so the list of protocols reads the new library row.
   await architectPage.reload();
 
   await architectPage

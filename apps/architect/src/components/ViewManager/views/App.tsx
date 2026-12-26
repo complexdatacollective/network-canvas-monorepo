@@ -193,16 +193,14 @@ const AppContents = () => {
     if (location === '/') resetRunOnce();
   }, [location]);
 
-  const lightsIntensity =
-    location === '/'
-      ? 'bold'
-      : location.startsWith('/protocol/stage/')
-        ? 'dim'
-        : 'medium';
+  const lightsIntensity = location.startsWith('/protocol/stage/')
+    ? 'dim'
+    : 'medium';
 
   return (
     <>
-      <BackgroundLights intensity={lightsIntensity} />
+      {/* The start screen has a background of its own. */}
+      {location !== '/' && <BackgroundLights intensity={lightsIntensity} />}
       <FileLaunchFailureReporter />
       <AutosaveFailureReporter />
       <StartupProtocolFailureReporter />

@@ -4,6 +4,7 @@ import { auditArabicPage } from '@codaco/e2e-helpers/arabic-page-audit';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
+import { pendingArabicTranslations } from '../helpers/pending-translations.js';
 
 /**
  * Every page of Architect, shown in Arabic with a protocol that uses every
@@ -127,7 +128,10 @@ for (const { name, open } of PAGES) {
     await page.evaluate(() => document.fonts.ready);
 
     expect(
-      await page.evaluate(auditArabicPage, { untranslated: UNTRANSLATED }),
+      await page.evaluate(auditArabicPage, {
+        untranslated: UNTRANSLATED,
+        untranslatedMessages: pendingArabicTranslations(),
+      }),
     ).toEqual([]);
     expect(errors).toEqual([]);
   });

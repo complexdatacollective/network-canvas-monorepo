@@ -42,44 +42,6 @@ const seedOneProtocol = async (
   await seed(protocol, { name });
 };
 
-test('keeps the protocol library shadow inside the home scrollport', async ({
-  architectPage,
-}) => {
-  await architectPage.goto('/');
-
-  const bottomClearance = await architectPage
-    .getByRole('tablist', { name: 'Protocol library' })
-    .evaluate((tablist) => {
-      let panel = tablist.parentElement;
-      while (panel && getComputedStyle(panel).boxShadow === 'none') {
-        panel = panel.parentElement;
-      }
-      if (!panel) {
-        throw new Error('Could not find the shadow-casting library panel');
-      }
-
-      let scrollport = panel.parentElement;
-      while (
-        scrollport &&
-        !['auto', 'scroll'].includes(getComputedStyle(scrollport).overflowY)
-      ) {
-        scrollport = scrollport.parentElement;
-      }
-      if (!scrollport) {
-        throw new Error('Could not find the library panel scrollport');
-      }
-
-      return (
-        scrollport.getBoundingClientRect().bottom -
-        panel.getBoundingClientRect().bottom
-      );
-    });
-
-  // The panel's medium elevation needs the page's existing 2rem bottom gap
-  // inside the scrollport. At zero clearance the scrollport clips the shadow.
-  expect(bottomClearance).toBeGreaterThanOrEqual(32);
-});
-
 test('arrow keys move between row menu actions, and Escape returns to the Actions button', async ({
   architectPage,
   seed,
@@ -150,24 +112,25 @@ test('closing See more info returns focus to the row Actions button', async ({
   }).toPass();
 });
 
-test('closing the Clear all and storage dialogs restores their exact trigger', async ({
+test('closing the list of all protocols, and the dialog on top of it, restores their exact trigger', async ({
   architectPage,
   seed,
 }) => {
-  // Pinning test. The issue reports these landing on `<body>` or the page
-  // header; on this tree they already restore their trigger (fixed by #1387).
-  // Kept so the filed description cannot quietly become true again.
   await seedOneProtocol(seed, 'Dialog Study');
   await architectPage.goto('/');
 
-  const clearAll = architectPage.getByRole('button', {
+  const manage = architectPage.getByRole('button', {
+    name: 'Manage protocols',
+  });
+  const allProtocols = architectPage.getByRole('dialog', {
+    name: 'Your protocols',
+  });
+  await manage.click();
+  await expect(allProtocols).toBeVisible();
+
+  const clearAll = allProtocols.getByRole('button', {
     name: 'Clear all locally saved protocols',
   });
-  // Every dialog button is addressed through its OWN dialog. A dismissed
-  // dialog is kept mounted for its exit animation, so its footer buttons carry
-  // the same `dialog-*` test ids as the next dialog's while both are in the
-  // document — an unscoped `getByTestId('dialog-primary')` resolves to two
-  // elements and fails on strict mode as soon as the timing goes that way.
   const clearAllDialog = architectPage.getByRole('dialog', {
     name: 'Remove all data?',
   });
@@ -177,22 +140,14 @@ test('closing the Clear all and storage dialogs restores their exact trigger', a
   await expect(clearAllDialog).toBeHidden();
   await expect(clearAll).toBeFocused();
 
-  const storageInfo = architectPage.getByRole('button', {
-    name: 'Where your protocols are stored',
-  });
-  const storageDialog = architectPage.getByRole('dialog', {
-    name: 'Protocol Storage',
-  });
-  await storageInfo.click();
-  await expect(storageDialog).toBeVisible();
-  await storageDialog.getByTestId('dialog-primary').click();
-  await expect(storageDialog).toBeHidden();
-  await expect(storageInfo).toBeFocused();
+  await architectPage.keyboard.press('Escape');
+  await expect(allProtocols).toBeHidden();
+  await expect(manage).toBeFocused();
 
   // "Every Home dialog restores its exact trigger" includes the ones that are
   // not row actions at all.
   const createNew = architectPage.getByRole('button', {
-    name: 'Create a new protocol',
+    name: 'Create a blank protocol',
   });
   await createNew.click();
   const createDialog = architectPage.getByRole('dialog', {
@@ -202,26 +157,6 @@ test('closing the Clear all and storage dialogs restores their exact trigger', a
   await createDialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(createDialog).toHaveCount(0);
   await expect(createNew).toBeFocused();
-});
-
-test('dismissing the protocol gallery card moves focus to the Templates tab', async ({
-  architectPage,
-}) => {
-  await architectPage.goto('/');
-  await architectPage.getByRole('tab', { name: 'Templates' }).click();
-
-  const galleryCard = architectPage.getByRole('group', {
-    name: 'Protocol gallery',
-  });
-  const dismiss = galleryCard.getByRole('button', { name: 'Dismiss' });
-  await dismiss.focus();
-  await dismiss.click();
-
-  await expect(galleryCard).toHaveCount(0);
-  await expect(
-    architectPage.getByRole('tab', { name: 'Templates' }),
-  ).toBeFocused();
-  expect(await activeElementDescription(architectPage)).not.toBe('none');
 });
 
 test.describe('malformed protocol import', () => {

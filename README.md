@@ -135,7 +135,7 @@ the bundled research templates. Start it from the monorepo root:
 pnpm --filter @codaco/architect dev:protocols
 ```
 
-Open a protocol from Architect's **Templates** tab (or the Sample or
+Open one of the **Templates** on Architect's start screen (or the Sample or
 Development protocol), then use **Save to source** in the editor toolbar. The
 mode validates the protocol and writes it back to its canonical entry in
 [`packages/protocols`](./packages/protocols), including the associated assets.

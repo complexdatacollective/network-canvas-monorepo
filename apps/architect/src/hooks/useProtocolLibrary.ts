@@ -13,11 +13,16 @@ import {
 } from '~/utils/protocolLibrary';
 import { reportError } from '~/utils/reportError';
 
+/** In milliseconds. The start screen shows nothing of the library before. */
+const LONGEST_WAIT = 1000;
+
 // Reactively read the saved-protocol library. Dexie's `liveQuery` re-emits
 // whenever the `protocols` table changes (add/update/delete), so the home
 // screen stays in sync without manual refetching. `isLoaded` flips true once
 // every source has emitted, so callers can distinguish "still loading" from
-// "empty".
+// "empty". A read may never settle, for example while another tab blocks an
+// upgrade of the database, so after `LONGEST_WAIT` the library counts as loaded
+// with what is known; whatever is read later is still listed.
 //
 // Architect 8's library is a second, read-only source: its protocols are
 // listed beside this app's own, with what the researcher decided about each.
@@ -40,15 +45,27 @@ export function useProtocolLibrary(): {
   }>({ protocols: [], choices: [] });
   const [ownLoaded, setOwnLoaded] = useState(false);
   const [legacyLoaded, setLegacyLoaded] = useState(false);
+  const [waitIsOver, setWaitIsOver] = useState(false);
   // Whether the last read found Architect 8's library, and a counter that
   // re-subscribes the legacy query once a missing library has appeared.
   const [legacyFound, setLegacyFound] = useState(true);
   const [legacySubscription, setLegacySubscription] = useState(0);
 
   useEffect(() => {
+    const timer = setTimeout(() => setWaitIsOver(true), LONGEST_WAIT);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     const subscription = liveQuery(() => listProtocols()).subscribe({
       next: (rows) => {
         setProtocols(rows);
+        setOwnLoaded(true);
+      },
+      // A library that cannot be read counts as loaded, and empty: the start
+      // screen waits for it before it shows its buttons.
+      error: (error: unknown) => {
+        reportError(error, { operation: 'library-list' });
         setOwnLoaded(true);
       },
     });
@@ -106,6 +123,6 @@ export function useProtocolLibrary(): {
     protocols,
     legacyProtocols: legacy.protocols,
     legacyChoices: legacy.choices,
-    isLoaded: ownLoaded && legacyLoaded,
+    isLoaded: waitIsOver || (ownLoaded && legacyLoaded),
   };
 }

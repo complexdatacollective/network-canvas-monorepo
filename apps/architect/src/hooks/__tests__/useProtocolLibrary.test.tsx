@@ -57,6 +57,49 @@ describe('useProtocolLibrary', () => {
     expect(result.current.isLoaded).toBe(false);
   });
 
+  it('counts its own library as loaded, and empty, when it cannot be read', async () => {
+    const error = new Error('unreadable');
+    mocks.listProtocols.mockRejectedValue(error);
+
+    const { result } = renderHook(() => useProtocolLibrary());
+
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.protocols).toEqual([]);
+    expect(result.current.legacyProtocols).toEqual(legacy);
+    expect(mocks.reportError).toHaveBeenCalledWith(error, {
+      operation: 'library-list',
+    });
+  });
+
+  it('waits at most a second for a read that does not settle, and lists what arrives later', async () => {
+    let finishReading: (rows: typeof own) => void = () => undefined;
+    mocks.listProtocols.mockReturnValue(
+      new Promise((resolve) => {
+        finishReading = resolve;
+      }),
+    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { result } = renderHook(() => useProtocolLibrary());
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      expect(result.current.isLoaded).toBe(false);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(result.current.isLoaded).toBe(true);
+      expect(result.current.protocols).toEqual([]);
+
+      vi.useRealTimers();
+      finishReading(own);
+      await waitFor(() => expect(result.current.protocols).toEqual(own));
+      expect(result.current.isLoaded).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('still lists Architect 8’s protocols when the choices cannot be read', async () => {
     mocks.listLegacyProtocolChoices.mockRejectedValue(new Error('blocked'));
 

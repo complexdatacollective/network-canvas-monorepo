@@ -62,7 +62,7 @@ const libraryRow = (page: Page, name: string) =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-test('lists an Architect 8 protocol in Recent with a badge naming its schema', async ({
+test('lists an Architect 8 protocol among the saved protocols with a badge naming its schema', async ({
   architectPage,
   seed,
 }) => {
@@ -71,8 +71,8 @@ test('lists an Architect 8 protocol in Recent with a badge naming its schema', a
   await seedLegacyStudy(architectPage);
 
   await expect(
-    architectPage.getByRole('tab', { name: 'Recent' }),
-  ).toHaveAttribute('aria-selected', 'true');
+    architectPage.getByRole('heading', { level: 1, name: 'Welcome back' }),
+  ).toBeVisible();
   const row = libraryRow(architectPage, LEGACY_NAME);
   await expect(row).toBeVisible();
   await expect(row).toContainText('Schema 8');
@@ -207,7 +207,9 @@ test('Clear all removes this library and leaves Architect 8’s alone', async ({
   });
   await expect(libraryRow(architectPage, 'To Be Cleared')).toBeVisible();
 
+  await architectPage.getByRole('button', { name: 'Manage protocols' }).click();
   await architectPage
+    .getByRole('dialog', { name: 'Your protocols' })
     .getByRole('button', { name: 'Clear all locally saved protocols' })
     .click();
   const dialog = architectPage.getByRole('dialog', {
@@ -230,32 +232,68 @@ test('Clear all removes this library and leaves Architect 8’s alone', async ({
   expect(await readLegacyLibraryFingerprint(architectPage)).toBe(before);
 });
 
-test('never opens Architect 8’s library when there is none', async ({
-  architectPage,
-}) => {
-  // Opening a missing database creates it. Dexie deletes a database it
-  // created by mistake again, so its absence afterwards alone would not show
-  // that it was never opened: record every open the page makes as well.
-  await architectPage.addInitScript(() => {
-    const opens: string[] = [];
-    window.__indexedDbOpens = opens;
-    const open = indexedDB.open.bind(indexedDB);
-    indexedDB.open = (name: string, version?: number) => {
-      opens.push(name);
-      return open(name, version);
-    };
-  });
-  await architectPage.goto('/');
-  // The library view lists both libraries as it mounts; by the time it shows
-  // its empty Recent tab, the Architect 8 read has run.
-  await architectPage.getByRole('tab', { name: 'Recent' }).click();
-  await expect(
-    architectPage.getByText('No recent protocols yet.'),
-  ).toBeVisible();
+for (const { speed, delay } of [
+  { speed: 'answers at once', delay: 0 },
+  // The start screen waits for its libraries for at most a second.
+  { speed: 'takes longer than the start screen waits for', delay: 1500 },
+]) {
+  test(`never opens Architect 8’s library when there is none, and the check for it ${speed}`, async ({
+    architectPage,
+  }) => {
+    // Opening a missing database creates it. Dexie deletes a database it
+    // created by mistake again, so its absence afterwards alone would not show
+    // that it was never opened: record every open the page makes as well.
+    await architectPage.addInitScript((wait) => {
+      const opens: string[] = [];
+      window.__indexedDbOpens = opens;
+      const open = indexedDB.open.bind(indexedDB);
+      indexedDB.open = (name: string, version?: number) => {
+        opens.push(name);
+        return open(name, version);
+      };
 
-  const opens = await architectPage.evaluate(() => window.__indexedDbOpens);
-  // The recorder works: this app opened its own library through it.
-  expect(opens).toContain(PROTOCOL_DB_NAME);
-  expect(opens).not.toContain(LEGACY_DB_NAME);
-  expect(await readDatabaseNames(architectPage)).not.toContain(LEGACY_DB_NAME);
-});
+      const databases = indexedDB.databases.bind(indexedDB);
+      indexedDB.databases = async () => {
+        if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+        return databases();
+      };
+
+      const transactions: string[] = [];
+      window.__indexedDbTransactions = transactions;
+      // oxlint-disable-next-line typescript/unbound-method -- called below with the database it is meant for
+      const { transaction } = IDBDatabase.prototype;
+      IDBDatabase.prototype.transaction = function (names, ...rest) {
+        transactions.push(
+          [...(typeof names === 'string' ? [names] : names)].join(),
+        );
+        return transaction.call(this, names, ...rest);
+      };
+    }, delay);
+    await architectPage.goto('/');
+    await expect(
+      architectPage.getByRole('heading', {
+        level: 1,
+        name: 'Design your network interview',
+      }),
+    ).toBeVisible();
+
+    // The title can be shown while Architect 8's library is still being looked
+    // for. The remembered choices are read only after that has finished, in a
+    // transaction of their own (Dexie begins one over all stores when it opens
+    // the database).
+    const choicesAreRead = () =>
+      architectPage.evaluate(() =>
+        window.__indexedDbTransactions?.includes('legacyProtocolChoices'),
+      );
+    if (delay > 0) expect(await choicesAreRead()).toBe(false);
+    await expect.poll(choicesAreRead).toBe(true);
+
+    const opens = await architectPage.evaluate(() => window.__indexedDbOpens);
+    // The recorder works: this app opened its own library through it.
+    expect(opens).toContain(PROTOCOL_DB_NAME);
+    expect(opens).not.toContain(LEGACY_DB_NAME);
+    expect(await readDatabaseNames(architectPage)).not.toContain(
+      LEGACY_DB_NAME,
+    );
+  });
+}

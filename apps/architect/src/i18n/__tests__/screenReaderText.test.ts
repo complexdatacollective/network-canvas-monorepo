@@ -22,8 +22,6 @@ const SHOWN_AS_WELL: Record<string, string> = {
     'the same text is the button tooltip',
   'components/StageEditor/walkthrough/WalkthroughToolbarControl.tsx: messages.start':
     'a toolbar icon button shows its name as a tooltip',
-  'components/Home/LibraryPanel.tsx: messages.clearAllLocallySavedProtocols':
-    'the button has the same text as a visible tooltip',
   'components/Localization/LanguageList.tsx: messages.editTranslations':
     'the same text is the button tooltip',
   'components/Localization/LanguageList.tsx: messages.changeLanguage':

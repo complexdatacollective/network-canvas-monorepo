@@ -122,3 +122,16 @@ describe('the menu Architect’s navigation bar opens on a narrow screen', () =>
     expect(openMenu('rtl').style.transform).toContain('translateX(-100%)');
   });
 });
+
+describe('the width of Architect’s navigation bar', () => {
+  it('is limited unless a page asks for the full width', () => {
+    const { rerender } = render(<NavShell />, {
+      wrapper: ArchitectI18nProvider,
+    });
+    const bar = screen.getByRole('banner').firstElementChild;
+    expect(bar).toHaveClass('max-w-7xl');
+
+    rerender(<NavShell fullWidth />);
+    expect(bar).not.toHaveClass('max-w-7xl');
+  });
+});

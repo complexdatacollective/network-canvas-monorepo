@@ -29,8 +29,15 @@ vi.mock('~/components/AppUpdate/AppUpdatePill', () => ({
   default: () => null,
 }));
 
+type NewProtocolDialogProps = { open: boolean; initialName?: string };
+const openNameDialog = vi.hoisted(() => ({
+  current: undefined as NewProtocolDialogProps | undefined,
+}));
 vi.mock('~/components/NewProtocolDialog', () => ({
-  default: () => null,
+  default: (props: NewProtocolDialogProps) => {
+    if (props.open) openNameDialog.current = props;
+    return null;
+  },
 }));
 
 // The items are `NavLink`s, which need the navigation menu around them.
@@ -95,13 +102,25 @@ type LegacyHandler = (
 const libraryProps = vi.hoisted(() => ({
   current: undefined as
     | {
+        onOpenFile: () => void;
+        onOpenSample: () => void;
         onOpenLegacyProtocol: LegacyHandler;
         onUpgradeLegacyProtocol: LegacyHandler;
         onOpenInLegacyArchitect: (id: string) => void;
       }
     | undefined,
 }));
-vi.mock('../LibraryPanel', () => ({
+type TemplatesProps = { onUseTemplate: (template: BundledTemplate) => void };
+const templatesProps = vi.hoisted(() => ({
+  current: undefined as TemplatesProps | undefined,
+}));
+vi.mock('../templates/TemplatesPanel', () => ({
+  default: (props: TemplatesProps) => {
+    templatesProps.current = props;
+    return null;
+  },
+}));
+vi.mock('../StartPanel', () => ({
   default: (props: NonNullable<typeof libraryProps.current>) => {
     libraryProps.current = props;
     return null;
@@ -121,53 +140,44 @@ vi.mock('../ProtocolLoadingOverlay', () => ({
   default: ({ open }: { open: boolean }) =>
     open ? <div data-testid="protocol-loading-overlay" /> : null,
 }));
-// The illustration itself is out of scope; what Home feeds it is recorded.
-const transitMapCounts = vi.hoisted((): number[] => []);
-vi.mock('../TransitMap', () => ({
-  default: ({ count }: { count: number }) => {
-    transitMapCounts.push(count);
-    return null;
-  },
-}));
+import type { BundledTemplate } from '~/templates';
+import { sampleProtocol } from '~/templates/sample-protocol';
 
 import Home from '../Home';
 
 describe('<Home />', () => {
-  it('grows the timeline illustration only while its window is focused', async () => {
-    vi.useFakeTimers();
-    let focused = true;
-    const hasFocus = vi
-      .spyOn(document, 'hasFocus')
-      .mockImplementation(() => focused);
-    const latestCount = () => transitMapCounts.at(-1);
-    const elapse = (ms: number) =>
-      act(async () => {
-        await vi.advanceTimersByTimeAsync(ms);
-      });
-    const emulateFocus = async (next: boolean) => {
-      focused = next;
-      window.dispatchEvent(new Event(next ? 'focus' : 'blur'));
-      // The blur check runs a task later.
-      await elapse(1);
+  it('asks for a name before a template or the Sample Protocol opens', async () => {
+    const { openBundledTemplate } =
+      await import('~/ducks/modules/userActions/userActions');
+    render(<Home />);
+
+    const template: BundledTemplate = {
+      id: 'care',
+      name: 'Care study',
+      description: '',
+      protocol: sampleProtocol,
+      sourceRef: { kind: 'template', id: 'care' },
     };
 
-    try {
-      render(<Home />);
-      const atMount = latestCount() ?? 0;
-      await elapse(2400 * 2);
-      expect(latestCount()).toBe(atMount + 2);
+    act(() => {
+      templatesProps.current?.onUseTemplate(template);
+    });
+    expect(openNameDialog.current?.initialName).toBe('Care study');
 
-      await emulateFocus(false);
-      await elapse(2400 * 3);
-      expect(latestCount()).toBe(atMount + 2);
+    act(() => {
+      libraryProps.current?.onOpenSample();
+    });
+    expect(openNameDialog.current?.initialName).toBe('Sample Protocol');
+    expect(openBundledTemplate).not.toHaveBeenCalled();
+  });
 
-      await emulateFocus(true);
-      await elapse(2400);
-      expect(latestCount()).toBe(atMount + 3);
-    } finally {
-      hasFocus.mockRestore();
-      vi.useRealTimers();
-    }
+  it('opens the file picker from the panel', () => {
+    openFileDialogMock.mockReset();
+    render(<Home />);
+    act(() => {
+      libraryProps.current?.onOpenFile();
+    });
+    expect(openFileDialogMock).toHaveBeenCalledOnce();
   });
 
   it('reopens a protocol after migration is approved', async () => {

@@ -64,7 +64,7 @@ const hasFileAssets = (protocol: CurrentProtocol): boolean =>
     (entry) => entry.type !== 'apikey' && Boolean(entry.source),
   );
 
-// Research-grounded starting points shown in Architect's "Templates" tab. The
+// Research-grounded starting points shown on Architect's start screen. The
 // canonical, validated source for each template lives in
 // `packages/protocols/templates/<id>/protocol.json`; the Vite glob above bundles
 // those files directly so there are no generated JSON copies to drift.

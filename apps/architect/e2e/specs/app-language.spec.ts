@@ -128,12 +128,10 @@ test('lays Architect out right to left in Arabic, with a protocol name written i
   await selectLanguage(page, 'ar');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(
-    page.getByRole('button', { name: 'إنشاء بروتوكول جديد' }),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'المجتمع' })).toBeVisible();
   // The name is the researcher's own text. It keeps its own reading direction
   // and still starts where the Arabic around it starts.
-  const name = page.getByRole('heading', { name: 'Research_Name_1' });
+  const name = page.getByTitle('Research_Name_1');
   await expect(name).toHaveCSS('direction', 'ltr');
   await expect(name).toHaveCSS('text-align', 'right');
   await page.reload();
