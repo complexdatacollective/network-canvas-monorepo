@@ -8,7 +8,13 @@ import {
 import type { CurrentProtocol, SkipLogic } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { mapItems, stagesOf } from '../mapItems.ts';
+import {
+  isOtherwise,
+  type MapItem,
+  mapItems,
+  stagesOf,
+  targetOf,
+} from '../mapItems.ts';
 import { exampleProtocols } from './protocols.ts';
 
 const filter: SkipLogic['filter'] = { rules: [] };
@@ -162,4 +168,43 @@ describe('mapItems', () => {
       );
     },
   );
+});
+
+describe('targetOf', () => {
+  const stage = (id: string): MapItem => ({
+    kind: 'stage',
+    id,
+    type: 'Information',
+    label: id,
+    picture: { colors: {}, background: 'circles' },
+    links: [{ to: 'next' }],
+  });
+  const items = [stage('one'), stage('two'), stage('three')];
+
+  it('finds the next item or the item with the id', () => {
+    expect(targetOf(items, 0, { to: 'next' })?.id).toBe('two');
+    expect(targetOf(items, 0, { to: 'three' })?.id).toBe('three');
+  });
+
+  it('finds nothing after the last item', () => {
+    expect(targetOf(items, 2, { to: 'next' })).toBeUndefined();
+    expect(targetOf(items, 0, { to: 'end' })).toBeUndefined();
+  });
+});
+
+describe('isOtherwise', () => {
+  it('is the last outcome of a decision point', () => {
+    const links = [{ to: 'end', name: 'Under 18' }, { to: 'next' }] as const;
+    const decision = {
+      kind: 'decision',
+      id: 'eligibility',
+      label: 'Eligibility check',
+      links,
+    } as const;
+
+    expect(links.map((link) => isOtherwise(decision, link))).toEqual([
+      false,
+      true,
+    ]);
+  });
 });

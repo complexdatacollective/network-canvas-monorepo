@@ -2,6 +2,7 @@ import { useDirection } from '@base-ui/react/direction-provider';
 import {
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type SyntheticEvent,
   type TouchEvent,
   useLayoutEffect,
@@ -32,8 +33,9 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { useEditorReadOnly } from '../host/EditorHostProvider.tsx';
 import AddStageButton, { addKey } from './AddStageButton.tsx';
 import type { ItemHandlers } from './itemHandlers.ts';
-import { layOut, type MapEdge } from './layout.ts';
+import { layOut, type MapEdge, type MapNode } from './layout.ts';
 import { itemButton, keyOfItem } from './mapElements.ts';
+import { allItems } from './mapItems.ts';
 import MapLines from './MapLines.tsx';
 import MapMenu, { type MenuTarget } from './MapMenu.tsx';
 import { useCardMetrics } from './mapMetrics.ts';
@@ -43,6 +45,7 @@ import type { MapPlace } from './places.ts';
 import SkipDecision, { PathLabel } from './SkipDecision.tsx';
 import { insertSpots } from './spots.ts';
 import StageCard from './StageCard.tsx';
+import StageGroup from './StageGroup.tsx';
 import { useMapDrag } from './useMapDrag.ts';
 import { useMapKeys, useMoveKeys } from './useMapKeys.ts';
 import { useMapText } from './useMapText.ts';
@@ -166,22 +169,29 @@ export default function StagesMap({
     () => new Map(drawing.nodes.map((node) => [node.id, node])),
     [drawing],
   );
+  // A group has no button of its own, so the keys go past it.
+  const stops = useMemo(
+    () => drawing.nodes.filter(({ item }) => item.kind !== 'group'),
+    [drawing],
+  );
   const points = useMemo(
     () =>
       new Map<string, Point>([
-        ...drawing.nodes.map(
+        ...stops.map(
           ({ id, path, y, height }) =>
             [id, { x: path, y: y + height / 2 }] as const,
         ),
         ...spots.map(({ edgeId, x, y }) => [addKey(edgeId), { x, y }] as const),
       ]),
-    [drawing, spots],
+    [stops, spots],
   );
   const decisions = useMemo(
     () =>
       new Set(
-        items.flatMap((item) =>
-          item.kind === 'decision' ? [item.guards] : [],
+        allItems(items).flatMap((item) =>
+          item.kind === 'decision' && item.guards !== undefined
+            ? [item.guards]
+            : [],
         ),
       ),
     [items],
@@ -285,15 +295,20 @@ export default function StagesMap({
 
   const stageOf = (key: string) => {
     const item = nodes.get(key)?.item;
-    return item?.kind === 'decision' ? item.guards : null;
+    return item?.kind === 'decision' ? (item.guards ?? null) : null;
   };
   const isStage = (key: string) => nodes.get(key)?.item.kind === 'stage';
 
   const targetAt = (key: string | null, at: Point): MenuTarget | null => {
     const item = key === null ? undefined : nodes.get(key)?.item;
-    if (item !== undefined && item.kind !== 'group') {
+    if (
+      item?.kind === 'stage' ||
+      (item?.kind === 'decision' && item.guards !== undefined)
+    ) {
       return { item, label: text.labelOf(item) };
     }
+    // Nothing can be done yet with a decision point that has no stage.
+    if (item?.kind === 'decision') return null;
     if (readOnly) return null;
     const line = spots.find(({ edgeId }) => addKey(edgeId) === key);
     if (line !== undefined) return { position: line.position };
@@ -312,14 +327,14 @@ export default function StagesMap({
   const openItem = (key: string) => {
     if (moving !== null) return;
     const guarded = stageOf(key);
-    if (guarded === null) actions.open(key);
-    else actions.openSkipLogic(guarded);
+    if (guarded !== null) actions.openSkipLogic(guarded);
+    else if (isStage(key)) actions.open(key);
   };
   const onMapKey = useMapKeys({
     points,
     ends: {
-      first: drawing.nodes[0]?.id ?? '',
-      last: drawing.nodes.at(-1)?.id ?? '',
+      first: stops[0]?.id ?? '',
+      last: stops.at(-1)?.id ?? '',
     },
     actions: {
       focus: focusKey,
@@ -378,9 +393,7 @@ export default function StagesMap({
   );
 
   const tabStop =
-    current !== null && points.has(current)
-      ? current
-      : (drawing.nodes[0]?.id ?? null);
+    current !== null && points.has(current) ? current : (stops[0]?.id ?? null);
   const menuItem =
     isMenuOpen && target !== null && 'item' in target ? target.item.id : null;
   const spotAfter = new Map(spots.map((spot) => [spot.from ?? '', spot]));
@@ -415,6 +428,68 @@ export default function StagesMap({
       showWhole: { name: intl.formatMessage(messages.showWhole) },
     },
   });
+
+  const mapItem = (node: MapNode): ReactNode => {
+    const { id, item } = node;
+    const labels = drawing.edges.flatMap(({ id: edgeId, label }) =>
+      label?.decision.id === id ? [{ edgeId, label }] : [],
+    );
+    return (
+      <li key={id}>
+        {node === drawing.nodes[0] && addButton('')}
+        {item.kind === 'stage' && (
+          <StageCard
+            node={node}
+            stage={item}
+            metrics={metrics}
+            text={text}
+            isTabStop={tabStop === id}
+            isMenuOpen={menuItem === id}
+            isMoving={moving?.stageId === id}
+            handlers={handlers}
+          />
+        )}
+        {item.kind === 'decision' && (
+          <SkipDecision
+            node={node}
+            decision={item}
+            metrics={metrics}
+            text={text}
+            isTabStop={tabStop === id}
+            isMenuOpen={menuItem === id}
+            isMoving={moving !== null && moving.stageId === item.guards}
+            handlers={handlers}
+          />
+        )}
+        {item.kind === 'group' && (
+          <>
+            <StageGroup
+              node={node}
+              group={item}
+              metrics={metrics}
+              text={text}
+            />
+            <ol aria-label={`Items in “${item.label}”`}>
+              {drawing.nodes
+                .filter(({ groups }) => groups.at(-1) === id)
+                .map(mapItem)}
+            </ol>
+          </>
+        )}
+        {labels.map(({ edgeId, label }) => (
+          <PathLabel
+            key={edgeId}
+            label={label}
+            text={text}
+            isTabStop={tabStop === id}
+            isLit={lit.has(edgeId)}
+            handlers={handlers}
+          />
+        ))}
+        {addButton(id)}
+      </li>
+    );
+  };
 
   return (
     <div className="relative size-full">
@@ -462,55 +537,10 @@ export default function StagesMap({
               </p>
               {hasFonts && <MapLines drawing={drawing} lit={lit} open={open} />}
               <ol>
-                {(hasFonts ? drawing.nodes : []).map((node, index) => {
-                  const { id, item } = node;
-                  const labels = drawing.edges.flatMap(
-                    ({ id: edgeId, label }) =>
-                      label?.decision.id === id ? [{ edgeId, label }] : [],
-                  );
-                  return (
-                    <li key={id}>
-                      {index === 0 && addButton('')}
-                      {item.kind === 'stage' && (
-                        <StageCard
-                          node={node}
-                          stage={item}
-                          metrics={metrics}
-                          text={text}
-                          isTabStop={tabStop === id}
-                          isMenuOpen={menuItem === id}
-                          isMoving={moving?.stageId === id}
-                          handlers={handlers}
-                        />
-                      )}
-                      {item.kind === 'decision' && (
-                        <SkipDecision
-                          node={node}
-                          decision={item}
-                          metrics={metrics}
-                          text={text}
-                          isTabStop={tabStop === id}
-                          isMenuOpen={menuItem === id}
-                          isMoving={
-                            moving !== null && moving.stageId === item.guards
-                          }
-                          handlers={handlers}
-                        />
-                      )}
-                      {labels.map(({ edgeId, label }) => (
-                        <PathLabel
-                          key={edgeId}
-                          label={label}
-                          text={text}
-                          isTabStop={tabStop === id}
-                          isLit={lit.has(edgeId)}
-                          handlers={handlers}
-                        />
-                      ))}
-                      {addButton(id)}
-                    </li>
-                  );
-                })}
+                {hasFonts &&
+                  drawing.nodes
+                    .filter(({ groups }) => groups.length === 0)
+                    .map(mapItem)}
               </ol>
               {moving !== null && (
                 <MovePlaces

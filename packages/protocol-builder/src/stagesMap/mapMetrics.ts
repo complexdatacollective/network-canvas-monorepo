@@ -1,7 +1,14 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 
 import type { MapMetrics } from './layout.ts';
-import type { MapDecision, MapItem, MapLink, MapStage } from './mapItems.ts';
+import {
+  allItems,
+  type MapDecision,
+  type MapGroup,
+  type MapItem,
+  type MapLink,
+  type MapStage,
+} from './mapItems.ts';
 
 /** Sizes in pixels at a zoom of 100%. */
 /** The width of each pointed end of a decision point. */
@@ -29,10 +36,12 @@ const sizes = {
 
 /** What the map writes on an item and its paths. */
 export type MapText = Readonly<{
-  /** The language in which the names of the stages are written. */
+  /** The language in which the names in the protocol are written. */
   lang: string;
   nameOf: (item: MapItem) => string;
   kindOf: (stage: MapStage) => string;
+  /** The number of stages in a group. */
+  countOf: (group: MapGroup) => string;
   pathNameOf: (decision: MapDecision, link: MapLink) => string;
 }>;
 
@@ -114,11 +123,17 @@ export type CardMetrics = MapMetrics &
     pictureWidth: (item: MapItem) => number;
     /** The largest size at which all of a name fits in the far view. */
     farNameSize: (item: MapItem) => number;
+    /** The same for the heading of a group that has this width. */
+    farHeadingSize: (group: MapGroup, width: number) => number;
   }>;
 
 const FAR_SIZES = [28, 26, 24, 22, 20, 18];
 const FAR_LEAST = 16;
 export const FAR_LINE_HEIGHT = 1.15;
+
+/** What is beside the name of a group in its heading: the icon, the space
+ * between the parts, and the space at both ends. */
+const HEADING = { near: 68, far: 76 };
 
 const longestWordOf = (name: string) => {
   const words = name.split(/\s+/u).filter((word) => word.length < 14);
@@ -158,16 +173,21 @@ const metricsFor = (
     className: kindClassName,
     width: size.kind,
   });
+  const countIn = (group: MapGroup): Request => ({
+    text: text.countOf(group),
+    className: kindClassName,
+  });
   const pathName = (decision: MapDecision, link: MapLink): Request => ({
     text: text.pathNameOf(decision, link),
     className: pathNameClassName,
   });
   const measured = measure(
-    items.flatMap((item) => [
+    allItems(items).flatMap((item) => [
       nameIn(item),
       nameOnOneLine(item),
       longestWord(item),
       ...(item.kind === 'stage' ? [kindIn(item)] : []),
+      ...(item.kind === 'group' ? [countIn(item)] : []),
       ...(item.kind === 'decision'
         ? item.links.map((link) => pathName(item, link))
         : []),
@@ -197,7 +217,9 @@ const metricsFor = (
     labelHeight: 28,
     headingHeight: 48,
     headingWidth: (group) =>
-      Math.ceil(measured(nameOnOneLine(group)).width) + 140,
+      Math.ceil(
+        measured(nameOnOneLine(group)).width + measured(countIn(group)).width,
+      ) + HEADING.near,
     widths: { name: size.name, kind: size.kind },
     decisionNameWidth: size.decision.name,
     pictureWidth,
@@ -216,6 +238,14 @@ const metricsFor = (
             word * scale <= width && lines * candidate * FAR_LINE_HEIGHT <= room
           );
         }) ?? FAR_LEAST
+      );
+    },
+    farHeadingSize: (group, width) => {
+      const line = measured(nameOnOneLine(group)).width;
+      return (
+        FAR_SIZES.find(
+          (candidate) => (line * candidate) / FAR_LEAST <= width - HEADING.far,
+        ) ?? FAR_LEAST
       );
     },
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { layOut, type MapMetrics } from '../layout.ts';
+import { FIRST_EDGE, layOut, type MapMetrics } from '../layout.ts';
 import { mapItems } from '../mapItems.ts';
 import type { MapPlace } from '../places.ts';
 import { placesFor } from '../places.ts';
@@ -57,6 +57,34 @@ describe.each(exampleProtocols)(
     });
   },
 );
+
+it('does not take the first line in a group for the start of the interview', () => {
+  const drawing = layOut(
+    [
+      {
+        kind: 'group',
+        id: 'group',
+        label: 'Module',
+        links: [{ to: 'next' }],
+        items: [
+          {
+            kind: 'stage',
+            id: 'one',
+            type: 'Information',
+            label: 'One',
+            picture: { colors: {}, background: 'circles' },
+            links: [{ to: 'next' }],
+          },
+        ],
+      },
+    ],
+    metrics,
+  );
+
+  expect(
+    insertSpots(drawing, { stages: [] }).map(({ edgeId }) => edgeId),
+  ).toEqual([FIRST_EDGE]);
+});
 
 describe('the place for a card that is dropped', () => {
   const allowed: MapPlace = { beforeId: 'a', reason: null };

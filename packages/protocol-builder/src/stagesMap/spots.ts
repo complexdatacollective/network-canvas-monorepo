@@ -1,6 +1,6 @@
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-import type { MapDrawing, MapNode } from './layout.ts';
+import { FIRST_EDGE, type MapDrawing, type MapNode } from './layout.ts';
 import { skipDecisionId } from './mapItems.ts';
 import type { MapPlace } from './places.ts';
 
@@ -26,6 +26,8 @@ export const insertSpots = (
 ): InsertSpot[] =>
   edges.flatMap(({ id, from, spot }) => {
     if (spot === undefined) return [];
+    // The first line in a group is not the start of the interview.
+    if (from === undefined && id !== FIRST_EDGE) return [];
     const before =
       from === undefined ? -1 : stages.findIndex((stage) => stage.id === from);
     if (from !== undefined && before === -1) return [];
@@ -54,7 +56,7 @@ export const placeSpots = (
   );
   return places.flatMap((place) => {
     if (place.beforeId === null) {
-      const last = nodes.at(-1);
+      const last = nodes.findLast(({ groups }) => groups.length === 0);
       if (last === undefined) return [];
       const y = last.y + last.height + BESIDE;
       return [{ place, at: { x: last.path, y } }];

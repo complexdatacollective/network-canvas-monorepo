@@ -50,7 +50,9 @@ const Example = ({
   };
   const skipped = new Set(
     parts.items.flatMap((item) =>
-      item.kind === 'decision' ? [item.guards] : [],
+      item.kind === 'decision' && item.guards !== undefined
+        ? [item.guards]
+        : [],
     ),
   );
   return (

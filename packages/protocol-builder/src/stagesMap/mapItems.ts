@@ -13,6 +13,7 @@ import type {
  * it, or to the end of the group or interview that contains it. */
 export type MapLink = Readonly<{
   to: string;
+  /** The name of an outcome of a decision point. */
   name?: string;
   when?: Filter;
 }>;
@@ -28,14 +29,24 @@ export type MapStage = Readonly<{
   links: readonly MapLink[];
 }>;
 
-export type MapDecision = Readonly<{
+type Decision = Readonly<{
   kind: 'decision';
   id: string;
-  /** The stage whose skip logic this is. */
-  guards: string;
   /** One for each outcome. The last one is taken when no other matches. */
   links: readonly MapLink[];
 }>;
+
+export type MapSkipLogic = Decision &
+  Readonly<{
+    /** The stage whose skip logic this is. */
+    guards: string;
+  }>;
+
+/** A decision point that does not belong to a stage. */
+type MapDecisionPoint = Decision &
+  Readonly<{ guards?: undefined; label: string }>;
+
+export type MapDecision = MapSkipLogic | MapDecisionPoint;
 
 export type MapGroup = Readonly<{
   kind: 'group';
@@ -73,7 +84,7 @@ const skipDecision = (
   stages: Stages,
   position: number,
   stageId: string,
-): MapDecision => {
+): MapSkipLogic => {
   const target = stages[skipTarget(skipLogic, stages, position)];
   const skip =
     target === undefined
@@ -118,9 +129,27 @@ export const mapItems = ({
       : [skipDecision(stage.skipLogic, stages, position, stage.id), item];
   });
 
+/** The items and the contents of their groups, in the order of the interview. */
+export const allItems = (items: readonly MapItem[]): MapItem[] =>
+  items.flatMap((item) =>
+    item.kind === 'group' ? [item, ...allItems(item.items)] : [item],
+  );
+
 /** The stages among the items, in the order of the interview. */
 export const stagesOf = (items: readonly MapItem[]): MapStage[] =>
-  items.flatMap((item) => {
-    if (item.kind === 'stage') return [item];
-    return item.kind === 'group' ? stagesOf(item.items) : [];
-  });
+  allItems(items).filter((item) => item.kind === 'stage');
+
+/** The item that a link of the item at this position leads to. There is none
+ * where the link leads to the end of the items. */
+export const targetOf = (
+  items: readonly MapItem[],
+  position: number,
+  { to }: MapLink,
+): MapItem | undefined =>
+  to === 'next' ? items[position + 1] : items.find(({ id }) => id === to);
+
+/** Whether a path is the one that is taken when no rules apply. */
+export const isOtherwise = (decision: MapDecision, link: MapLink) =>
+  decision.guards === undefined
+    ? link === decision.links.at(-1)
+    : link.when === undefined;

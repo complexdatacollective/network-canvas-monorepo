@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
 } from '@codaco/fresco-ui/DropdownMenu';
 
-import type { MapDecision, MapStage } from './mapItems.ts';
+import type { MapSkipLogic, MapStage } from './mapItems.ts';
 import type { StageActions } from './useStageActions.ts';
 
 const messages = defineMessages({
@@ -105,7 +105,7 @@ const messages = defineMessages({
 
 /** What a menu belongs to. */
 export type MenuTarget =
-  | Readonly<{ item: MapStage | MapDecision; label: string }>
+  | Readonly<{ item: MapStage | MapSkipLogic; label: string }>
   /** A place where a stage can be added. */
   | Readonly<{ position: number }>;
 

@@ -11,12 +11,16 @@ import type {
 import { interfaceDisplayName } from '../interfaces/interfaceNames.ts';
 import { describeCondition } from './describeCondition.ts';
 import {
+  allItems,
+  isOtherwise,
   type MapDecision,
+  type MapGroup,
   type MapItem,
   type MapLink,
   type MapStage,
   skipDecisionId,
   stagesOf,
+  targetOf,
 } from './mapItems.ts';
 import type { MapText as MeasuredText } from './mapMetrics.ts';
 import type { MapPlace } from './places.ts';
@@ -101,6 +105,36 @@ const messages = defineMessages({
     description:
       'Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply. stage is the name of the next stage.',
   },
+  leadsTo: {
+    id: 'protocolBuilder.stagesMap.leadsTo',
+    defaultMessage: '“{path}” leads to “{destination}”.',
+    description:
+      'Describes a path that leaves a decision point on the map of the stages. path is the name of the path, such as “Under 18”. destination is the name of the stage, group or decision point that the path leads to.',
+  },
+  leadsToGroupEnd: {
+    id: 'protocolBuilder.stagesMap.leadsToGroupEnd',
+    defaultMessage: '“{path}” leads to the end of the group “{group}”.',
+    description:
+      'Describes a path that leaves a decision point on the map of the stages. path is the name of the path, such as “Under 18”. group is the name of the group of stages that contains the decision point.',
+  },
+  leadsToEnd: {
+    id: 'protocolBuilder.stagesMap.leadsToEnd',
+    defaultMessage: '“{path}” leads to the end of the interview.',
+    description:
+      'Describes a path that leaves a decision point on the map of the stages. path is the name of the path, such as “Under 18”.',
+  },
+  otherwiseGroupEnd: {
+    id: 'protocolBuilder.stagesMap.otherwiseGroupEnd',
+    defaultMessage: 'Otherwise, continues to the end of the group “{group}”.',
+    description:
+      'Describes the path that is taken from a decision point on the map of the stages when no other path applies. group is the name of the group of stages that contains the decision point.',
+  },
+  stageCount: {
+    id: 'protocolBuilder.stagesMap.stageCount',
+    defaultMessage: '{count, plural, one {# stage} other {# stages}}',
+    description:
+      'Shown on the map of the stages beside the name of a group. count is the number of stages in the group.',
+  },
   before: {
     id: 'protocolBuilder.stagesMap.before',
     defaultMessage: 'Before “{next}”',
@@ -165,7 +199,8 @@ export const useMapText = (
   const intl = useAppIntl();
   return useMemo(() => {
     const stages = stagesOf(items);
-    const byId = new Map(items.map((item) => [item.id, item]));
+    const byId = new Map(allItems(items).map((item) => [item.id, item]));
+    const groups = [...byId.values()].filter((item) => item.kind === 'group');
     const labels = new Map(stages.map(({ id, label }) => [id, label]));
 
     const nameOfStage = (stageId: string) =>
@@ -178,10 +213,43 @@ export const useMapText = (
     const destinationOf = ({ to }: MapLink) => {
       const item = byId.get(to);
       if (item === undefined) return null;
-      return nameOfStage(item.kind === 'decision' ? item.guards : item.id);
+      return item.kind === 'decision' && item.guards !== undefined
+        ? nameOfStage(item.guards)
+        : nameOf(item);
+    };
+
+    const describeOutcome = (decision: MapDecision, link: MapLink) => {
+      const group = groups.find((one) => one.items.includes(decision));
+      const siblings = group?.items ?? items;
+      const target = targetOf(siblings, siblings.indexOf(decision), link);
+      if (target !== undefined) {
+        const destination = nameOf(target);
+        return isOtherwise(decision, link)
+          ? intl.formatMessage(messages.otherwiseContinues, {
+              stage: destination,
+            })
+          : intl.formatMessage(messages.leadsTo, {
+              path: link.name,
+              destination,
+            });
+      }
+      if (group !== undefined) {
+        return isOtherwise(decision, link)
+          ? intl.formatMessage(messages.otherwiseGroupEnd, {
+              group: group.label,
+            })
+          : intl.formatMessage(messages.leadsToGroupEnd, {
+              path: link.name,
+              group: group.label,
+            });
+      }
+      return isOtherwise(decision, link)
+        ? intl.formatMessage(messages.otherwiseEnds)
+        : intl.formatMessage(messages.leadsToEnd, { path: link.name });
     };
 
     const describePath = (decision: MapDecision, link: MapLink) => {
+      if (decision.guards === undefined) return describeOutcome(decision, link);
       const isDefault = link === decision.links.at(-1);
       const next = nameOfStage(decision.guards);
       if (isDefault) {
@@ -213,7 +281,9 @@ export const useMapText = (
         case 'stage':
           return nameOfStage(item.id);
         case 'decision':
-          return intl.formatMessage(messages.skipLogic);
+          return item.guards === undefined
+            ? item.label
+            : intl.formatMessage(messages.skipLogic);
         case 'group':
         default:
           return item.label;
@@ -268,17 +338,24 @@ export const useMapText = (
         stage.finish === undefined
           ? typeOf(stage)
           : intl.formatMessage(outcomes[stage.finish]),
+      countOf: (group: MapGroup) =>
+        intl.formatMessage(messages.stageCount, {
+          count: stagesOf(group.items).length,
+        }),
       pathNameOf: (decision, link) => {
-        if (link.when === undefined) {
+        if (isOtherwise(decision, link)) {
           return intl.formatMessage(messages.otherwise);
         }
+        if (link.name !== undefined) return link.name;
         return intl.formatMessage(
           link === decision.links.at(-1) ? messages.show : messages.skip,
         );
       },
       labelOf: (item) => {
         if (item.kind === 'decision') {
-          return `Skip logic of “${nameOfStage(item.guards)}”`;
+          return item.guards === undefined
+            ? `${item.label}, decision point`
+            : `Skip logic of “${nameOfStage(item.guards)}”`;
         }
         if (item.kind === 'group') return item.label;
         const name = nameOfStage(item.id);

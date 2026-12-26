@@ -8,7 +8,7 @@ import {
   type MapMetrics,
   type MapPoint,
 } from '../layout.ts';
-import { type MapItem, mapItems } from '../mapItems.ts';
+import { allItems, type MapItem, mapItems } from '../mapItems.ts';
 import { exampleProtocols } from './protocols.ts';
 
 const metrics: MapMetrics = {
@@ -40,7 +40,7 @@ const branching: readonly MapItem[] = [
   {
     kind: 'decision',
     id: 'eligibility',
-    guards: 'module',
+    label: 'Eligibility check',
     links: [{ to: 'ineligible', name: 'Under 18' }, { to: 'next' }],
   },
   {
@@ -53,7 +53,7 @@ const branching: readonly MapItem[] = [
       {
         kind: 'decision',
         id: 'inside',
-        guards: 'two',
+        label: 'Inside',
         links: [{ to: 'end' }, { to: 'next' }],
       },
       stage('two', 'next'),
@@ -62,7 +62,7 @@ const branching: readonly MapItem[] = [
   {
     kind: 'decision',
     id: 'use',
-    guards: 'both',
+    label: 'Substance use',
     links: [
       { to: 'drugs', name: 'Uses drugs' },
       { to: 'alcohol', name: 'Drinks alcohol' },
@@ -96,12 +96,33 @@ const crowded: readonly MapItem[] = [
   stage('ending'),
 ];
 
+/** Two streams that join each other after the default path has ended. */
+const streams: readonly MapItem[] = [
+  {
+    kind: 'decision',
+    id: 'role',
+    label: 'Role',
+    links: [
+      { to: 'clinician', name: 'Clinician' },
+      { to: 'carer', name: 'Carer' },
+      { to: 'next' },
+    ],
+  },
+  stage('other'),
+  stage('clinician', 'closing'),
+  stage('carer', 'support'),
+  stage('support', 'closing'),
+  stage('closing', 'ending'),
+  stage('ending'),
+];
+
 const examples = [
   ...exampleProtocols.map(
     ([name, protocol]) => [name, mapItems(protocol)] as const,
   ),
   ['a branching interview', branching] as const,
   ['a crowded interview', crowded] as const,
+  ['an interview with two streams', streams] as const,
 ];
 
 const overlaps = (
@@ -237,6 +258,22 @@ describe('layOut', () => {
         label: edge.label && mirrorBox(edge.label),
       })),
     });
+  });
+
+  it('puts the contents of a group between the group and the next item', () => {
+    const ids = layOut(branching, metrics).nodes.map(({ id }) => id);
+
+    expect(ids).toEqual(allItems(branching).map(({ id }) => id));
+  });
+
+  it('opens the outcomes of a decision on alternate sides', () => {
+    const { nodes } = layOut(streams, metrics);
+    const pathOf = (id: string) =>
+      nodes.find((node) => node.id === id)?.path ?? Number.NaN;
+
+    expect(pathOf('clinician')).toBeLessThan(pathOf('role'));
+    expect(pathOf('carer')).toBeGreaterThan(pathOf('role'));
+    expect(pathOf('closing')).toBe(pathOf('clinician'));
   });
 
   it('draws nothing for a protocol without stages', () => {
