@@ -3,7 +3,11 @@ import { stringify } from 'superjson';
 
 import { safeCacheTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
-import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
+import {
+  LINEAGE_COLUMNS,
+  displayNameOf,
+  groupByLineage,
+} from '~/lib/protocol/lineage';
 
 /**
  * One entry for each protocol. Its id is the id of the lineage, which every
@@ -11,15 +15,7 @@ import { displayNameOf, groupByLineage } from '~/lib/protocol/lineage';
  */
 async function prisma_getProtocols() {
   const rows = await prisma.protocol.findMany({
-    select: {
-      id: true,
-      lineageId: true,
-      versionNumber: true,
-      name: true,
-      ownName: true,
-      importedAt: true,
-      liveSince: true,
-    },
+    select: LINEAGE_COLUMNS,
     orderBy: { importedAt: 'asc' },
   });
 

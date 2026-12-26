@@ -6,6 +6,7 @@ import { prisma, type TransactionClient } from '~/lib/db';
 import type { Asset } from '~/lib/db/generated/client';
 import { isSameAsVersion } from '~/lib/protocol-draft/isSameAsVersion';
 import {
+  LINEAGE_COLUMNS,
   displayNameOf,
   groupByLineage,
   lineageIdOf,
@@ -77,13 +78,7 @@ export async function findCandidates(
   const [versions, drafts] = await Promise.all([
     prisma.protocol.findMany({
       select: {
-        id: true,
-        lineageId: true,
-        versionNumber: true,
-        liveSince: true,
-        importedAt: true,
-        name: true,
-        ownName: true,
+        ...LINEAGE_COLUMNS,
         hash: true,
         assets: resources,
       },

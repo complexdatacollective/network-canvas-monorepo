@@ -5,6 +5,7 @@ import { Prisma } from '~/lib/db/generated/client';
 import { isSameAsPublished } from '~/lib/protocol-draft/isSameAsPublished';
 import { readLease } from '~/lib/protocol-draft/lease';
 import {
+  LINEAGE_COLUMNS,
   displayNameOf,
   groupByLineage,
   lineagesWhere,
@@ -44,15 +45,7 @@ export async function readDeletionSummary(
 ): Promise<DeletionSummary[]> {
   const rows = await client.protocol.findMany({
     where: lineagesWhere(lineageIds),
-    select: {
-      id: true,
-      lineageId: true,
-      versionNumber: true,
-      liveSince: true,
-      importedAt: true,
-      name: true,
-      ownName: true,
-    },
+    select: LINEAGE_COLUMNS,
   });
   const counts = await client.$queryRaw<InterviewCounts[]>`
     SELECT "protocolId",
