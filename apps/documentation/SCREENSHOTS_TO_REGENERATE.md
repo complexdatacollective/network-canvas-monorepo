@@ -629,8 +629,10 @@ date**, are now contextual attributes. Their pills have a small frame around a
 dot at the end, and the **Sort by** control of a sort rule lists them under
 **All node types**.
 
-No image in the English pages shows one of these values, so nothing has to be
-retaken for this change. `piped-text/insert-menu.png` ends above the contextual
-attributes of the first node, so it still matches.
-`architect-guide/roster-sort.png` is out of date (its sort rule has a control
-named **Attribute** instead of **Sort by**), but no page shows it.
+No image in the English pages shows one of these values.
+`piped-text/insert-menu.png` ends above the contextual attributes of the first
+node, so it still matches.
+
+Outstanding: `architect-guide/roster-sort.png` (Building a Protocol). Its sort
+rule has a control named **Attribute** instead of **Sort by**, and the attribute
+is not shown as a pill. The section list also has the old names of sections.
