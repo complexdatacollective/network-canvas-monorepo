@@ -56,7 +56,12 @@ export const missingModules = (log) =>
     )
     .map((line) => line.trim());
 
-async function waitUntilHealthy({ origin, readLog, startTimeoutMs, pollMs }) {
+export async function waitUntilHealthy({
+  origin,
+  readLog,
+  startTimeoutMs = 180_000,
+  pollMs = 1_000,
+}) {
   const deadline = Date.now() + startTimeoutMs;
   let last = 'no answer';
   while (Date.now() < deadline) {
@@ -82,8 +87,8 @@ export async function checkPages({
   manifest,
   expectedPages,
   readLog,
-  startTimeoutMs = 180_000,
-  pollMs = 1_000,
+  startTimeoutMs,
+  pollMs,
 }) {
   const paths = pagePaths(manifest);
   await waitUntilHealthy({ origin, readLog, startTimeoutMs, pollMs });

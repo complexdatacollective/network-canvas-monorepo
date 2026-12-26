@@ -26,6 +26,7 @@ import { basename, join } from 'node:path';
 
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 
+import { waitUntilHealthy } from './check-image-pages.mjs';
 import {
   interviewVersionProblems,
   liveVersion,
@@ -573,15 +574,17 @@ async function sweepPhase() {
       const restartedAt = new Date().toISOString();
       const container = frescoContainer(laneName);
       execFileSync('docker', ['restart', container], { stdio: 'ignore' });
-      await healthy();
+      const readLog = () =>
+        execFileSync('docker', ['logs', '--since', restartedAt, container], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+      await waitUntilHealthy({ origin: config.baseUrl, readLog });
       const after = await read();
       const problems = sweepProblems(before, after, { unused, used });
-      const log = execFileSync(
-        'docker',
-        ['logs', '--since', restartedAt, container],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-      );
-      const line = /^Deleted \d+ files that nothing uses\.$/m.exec(log)?.[0];
+      const line = /^Deleted \d+ files that nothing uses\.$/m.exec(
+        readLog(),
+      )?.[0];
       if (line !== 'Deleted 1 files that nothing uses.')
         problems.push(`the start-up log says: ${line ?? 'nothing about it'}`);
       return outcome(
@@ -590,19 +593,6 @@ async function sweepPhase() {
       );
     }),
   );
-}
-
-async function healthy() {
-  const deadline = Date.now() + 180_000;
-  for (;;) {
-    const answered = await fetch(`${config.baseUrl}/api/health`)
-      .then((response) => response.ok)
-      .catch(() => false);
-    if (answered) return;
-    if (Date.now() > deadline)
-      throw new Error('the container did not answer after its restart');
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
 }
 
 try {
